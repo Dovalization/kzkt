@@ -207,25 +207,6 @@ export function importTraces(
 
 /**
  * The measured pair written onto the nodes it was measured from.
- *
- * **This is the condition the whole sizing claim is conditional on.** `ROADMAP.md`:
- * "supply measured figures and the same arithmetic sizes" — and an import is
- * precisely somebody supplying them, from spans their own system emitted. Until
- * the pair was settable the importer read both quantiles out of the export and
- * then threw the tail away, because `serviceTimeMs` took one number and the
- * registry's ratio invented the other.
- *
- * Sparse, per invariant 3: a quantile that measured zero is not written, since
- * zero here means the spans carried no usable time rather than that the work
- * was free. The two halves are written independently for the same reason — a
- * service with a real tail and a sub-millisecond median states the tail alone,
- * and keeps the registry's median rather than claiming to be instantaneous.
- *
- * `provenance` says which figures these are, which is what makes the claim
- * per-figure rather than a mode: a design where the store was measured and the
- * app server was guessed can size the store and say so. The field has been in
- * the schema since `@1` and written by both importers; this is the first thing
- * that writes it beside a number a user would act on.
  */
 const withMeasuredServiceTimes = (
   design: Design,

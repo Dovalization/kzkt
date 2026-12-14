@@ -8,24 +8,6 @@ import type { Skipped } from "kzkt/design/import-result";
 /**
  * What a trace says each service's own work costs, as against what the
  * registry assumed.
- *
- * **A trace carries the two numbers the model most guesses at**, and the
- * importer read neither until now: `serviceTimeMs.p50` and `.p99` are
- * `rule-of-thumb` figures for a generic component, and every span in an export
- * states what one really took. the evidence notes have the sizing argument; this is
- * the measurement half of it.
- *
- * **It reports, and `import-traces.ts` writes.** The split is the registry: this
- * file reads spans and nothing else, so it has no assumed pair to compare
- * against and no component to attribute a measurement to.
- *
- * Both were reported and neither was written until the pair became settable —
- * the `serviceTimeMs` param took ONE number, the p50, and the resolver imposed
- * the registry's own p99/p50 ratio on top of it, so handing the model a
- * measured median made it invent a tail. Measured tails run flatter than
- * generic shapes, so the invention was not small: a service whose real ratio is
- * 1.5 got the app server's 3.75. The report survives the writing, because the
- * comparison is what tells a user whether the registry was close.
  */
 
 /**
@@ -38,11 +20,6 @@ const isReceive = (span: OtelSpan): boolean =>
 /**
  * Where a request enters the work of a service: a server span, or a consumer
  * span that handles a message.
- *
- * A stream and a receive are the two that do not, and each has a proof: the
- * `message` events of the span, and its `messaging.operation`. Without a proof
- * the span counts, and the preview names the operation that sets the p99 so a
- * user can correct what the import did not prove. Phase 57, decision 6.
  */
 export const handlesRequest = (span: OtelSpan): boolean =>
   (span.kind === "server" && !span.isStream) || (span.kind === "consumer" && !isReceive(span));
@@ -215,19 +192,6 @@ const buildOwnWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[
 
 /**
  * How many requests a tail needs before it is one.
- *
- * Nearest-rank puts the p99 at `floor(n × 0.99)`, so below a hundred samples
- * the "p99" IS the largest thing observed — the maximum of a small draw, which
- * systematically understates a tail because the slow one percent has not
- * happened yet. Understating a tail is the flattering direction, and flattering
- * is the specific failure this tool cannot afford: somebody checks one number
- * against production, finds it optimistic, and never opens it again.
- *
- * The median has no such bias, so it carries no threshold. A median of nine
- * requests is a weak median; a p99 of nine requests is not a p99.
- *
- * Exported because the import preview has to SAY which rows were withheld and
- * why, and a second `100` in the UI is the drift this codebase keeps finding.
  */
 export const MIN_TAIL_REQUEST_COUNT = 100;
 

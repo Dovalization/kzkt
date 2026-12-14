@@ -1,13 +1,7 @@
 import { z } from "zod";
 
 /**
- * The OTLP trace JSON subset this importer reads, and nothing past it — not an
- * OTLP client, no gRPC, no protobuf, no collector connection. Zod strips
- * unknown keys, so a real export carrying span events, links and a dozen other
- * attributes parses and contributes nothing beyond what is declared here.
- *
- * Raw trace JSON rather than the Collector's `servicegraph` metrics, because it
- * is what people already have from any backend (Phase 10).
+ * The OTLP trace JSON subset this importer reads, and nothing past it.
  */
 
 const OtelAttribute = z.object({

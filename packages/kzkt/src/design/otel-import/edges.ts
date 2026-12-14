@@ -71,17 +71,7 @@ const startsOwnCall = (span: OtelSpan): boolean =>
 /**
  * How many times each service was entered from outside itself. A root span
  * counts the same as one whose parent is in another service, since both mean
- * the call arrived from outside. An internal span is a sub-operation rather
- * than a fresh call, and counts for neither an edge nor an invocation.
- *
- * A call that the service starts on its own is not an entry, so it does not
- * count. `cart` of the OpenTelemetry demo served four requests and made one
- * such call to `flagd`. The count was five, so its four calls to the cache
- * read as a fanout of 0.8, and the board gave the cache 0.1 rps against an
- * observed 0.125.
- *
- * A service that no request enters is the exception. Its own calls are all
- * that it does, so they are its count.
+ * the call arrived from outside.
  */
 export function buildInvocationsByService(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
   const spanById = toSpanById(spans);
@@ -141,12 +131,6 @@ export function findEntryServiceName(spans: readonly OtelSpan[]): string | undef
  * `from` starts on its own, and `buildInvocationsByService` gives a service with no
  * entry the count of its own calls. So `from` always has a count of at least
  * one by the time a pair naming it as caller exists at all.
- *
- * A producer span with a consumer span as its child is a message. When one of
- * the two names a broker that the import knows, `inferDependencies` makes the
- * two edges through that broker, and a direct edge here would count the
- * message twice. With no such broker, the direct edge stays and is
- * asynchronous.
  */
 export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
   const spanById = toSpanById(spans);

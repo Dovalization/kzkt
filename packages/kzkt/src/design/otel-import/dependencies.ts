@@ -106,8 +106,7 @@ interface DependencyTally {
 
 /**
  * Every datastore and queue dependency this batch names, the edges between
- * each one and the services, and what could not be placed. The fanout
- * denominator is the same `buildInvocationsByService` count `inferEdges` divides by.
+ * each one and the services, and what could not be placed.
  *
  * That denominator is never missing: a span naming a dependency belongs to some
  * service, and `buildInvocationsByService` counts either that span or whichever one
@@ -116,11 +115,6 @@ interface DependencyTally {
  * call that the service starts on its own, and a service with no entry takes
  * the count of its own calls. So the calling service always has a count before
  * the edge can exist.
- *
- * A message has a direction, and the kind of its span gives it: a producer
- * span is an edge to the destination, a consumer span is an edge from it. When
- * a service has a span that says the direction, its spans that say none add no
- * edge.
  */
 export function inferDependencies(spans: readonly OtelSpan[]): InferDependenciesResult {
   const invocationCounts = buildInvocationsByService(spans);
