@@ -194,9 +194,10 @@ SLOs from the scenario, and it holds the findings until the user submits it
 (`scenario/findings-gate.ts`). A design shows its findings at once. The difference is in the
 session, and not in the document.
 
-A scenario design that sends no request class out of an entry node does not pass. The check reads
-the edges, not the solved figures. An attempt keeps the registry version that it was solved
-against, so a later registry change to its figures can be found.
+Every objective of a scenario design that sends no request class out of an entry node grades as not
+modelled. The check reads the edges, not the solved figures. An attempt keeps the registry version
+that it was solved against, so a later registry change to its figures can be found. Nothing reads it
+yet.
 
 ## The canonical form
 
