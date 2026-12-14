@@ -2,7 +2,8 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEndpointLookup, resolveEdgeAttachments } from "@/board/edge-attachments";
-import { buildEdgePath, resolveCrossedStubs } from "@/board/edge-geometry";
+import { buildEdgePath, getStubWithinFreeSpace, resolveCrossedStubs } from "@/board/edge-geometry";
+import { getExtentBounds } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
@@ -117,5 +118,64 @@ describe("the stubs of two facing ends", () => {
       from: 36,
       to: 36,
     });
+  });
+});
+
+describe("the floor of a bottom stub", () => {
+  const FOOTER_DROP = 24;
+
+  it("holds when the stubs meet and the bottom end is the source", () => {
+    const ends = {
+      from: { x: 0, y: -96 },
+      fromSide: "bottom",
+      to: { x: 0, y: -132 },
+      toSide: "top",
+    } as const;
+
+    expect(resolveCrossedStubs({ ...ends, fromStub: 48, toStub: 48 })).toEqual({
+      from: FOOTER_DROP,
+      to: 12,
+    });
+  });
+
+  it("holds when the stubs meet and the bottom end is the target", () => {
+    const ends = {
+      from: { x: 0, y: 0 },
+      fromSide: "top",
+      to: { x: 0, y: 36 },
+      toSide: "bottom",
+    } as const;
+
+    expect(resolveCrossedStubs({ ...ends, fromStub: 48, toStub: 48 })).toEqual({
+      from: 12,
+      to: FOOTER_DROP,
+    });
+  });
+
+  it("holds when a card in front shortens the stub", () => {
+    const port = { x: 0, y: -96 };
+    const cardFortyEightBelow = getExtentBounds({ x: 0, y: -240 });
+
+    expect(getStubWithinFreeSpace({ port, side: "bottom", stub: 48 }, [cardFortyEightBelow])).toBe(
+      FOOTER_DROP,
+    );
+  });
+});
+
+describe("the room in front of a stub", () => {
+  it("ends before the crest of the card in front, not at its face", () => {
+    const port = { x: 0, y: -96 };
+    const cardSeventyTwoBelow = getExtentBounds({ x: 0, y: -264 });
+
+    expect(getStubWithinFreeSpace({ port, side: "bottom", stub: 48 }, [cardSeventyTwoBelow])).toBe(
+      28,
+    );
+  });
+
+  it("ends before the footer of the card in front on a top stub", () => {
+    const port = { x: 0, y: 96 };
+    const cardSeventyTwoAbove = getExtentBounds({ x: 0, y: 264 });
+
+    expect(getStubWithinFreeSpace({ port, side: "top", stub: 48 }, [cardSeventyTwoAbove])).toBe(24);
   });
 });

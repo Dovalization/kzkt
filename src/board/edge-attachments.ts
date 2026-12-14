@@ -429,10 +429,10 @@ export function resolveEdgeAttachments(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const cardsInTheWay = design.nodes.flatMap((node) => {
+    const extentsInTheWay = design.nodes.flatMap((node) => {
       const position = lookup(node.id)?.position;
       const isEndCard = node.id === edge.from.nodeId || node.id === edge.to.nodeId;
-      return position && !isEndCard ? [getCardBounds(position)] : [];
+      return position && !isEndCard ? [getExtentBounds(position)] : [];
     });
     const { from: fromStub, to: toStub } = resolveCrossedStubs({
       from,
@@ -443,7 +443,7 @@ export function resolveEdgeAttachments(
           side: fromSide,
           stub: stubLengthByEnd.get(`${edge.id}:from`) ?? getPlainStub(fromSide),
         },
-        cardsInTheWay,
+        extentsInTheWay,
       ),
       to,
       toSide,
@@ -453,7 +453,7 @@ export function resolveEdgeAttachments(
           side: toSide,
           stub: stubLengthByEnd.get(`${edge.id}:to`) ?? getPlainStub(toSide),
         },
-        cardsInTheWay,
+        extentsInTheWay,
       ),
     });
     const leaving = buildOffsetPoint(from, fromSide, fromStub);

@@ -84,14 +84,41 @@ export const buildOffsetPoint = (from: Point, side: EdgeSide, distance: number):
 });
 
 /**
+ * Whether two ends face each other with the target ahead of the source, so that the route
+ * between them is a Z and not a wrap.
+ */
+export const isFacingTowardTarget = (
+  from: Point,
+  fromSide: EdgeSide,
+  to: Point,
+  toSide: EdgeSide,
+): boolean => {
+  const direction = OUTWARD[fromSide];
+  const outwardOfTarget = OUTWARD[toSide];
+  const isFacing = outwardOfTarget.x === -direction.x && outwardOfTarget.y === -direction.y;
+  const gap = isTopOrBottom(fromSide)
+    ? (to.y - from.y) * direction.y
+    : (to.x - from.x) * direction.x;
+
+  return isFacing && gap > 0;
+};
+
+/**
+ * The shortest stub a side may have. A bottom stub is drawn from the foot of the footer, and an
+ * opening footer takes the footer's drop off the stub, so a shorter one would push the port past
+ * its own turn.
+ */
+const getStubFloor = (side: EdgeSide): number => (side === "bottom" ? getFooterDrop(1) : 0);
+
+/**
  * The stubs of two ends that face each other, brought to meet when they would cross.
  *
  * A Z between two facing sides needs the end of the first stub to come before the end of the
  * second. When the cards are close, the stubs together are longer than the gap and the two turns
  * pass each other, so the edge doubles back. Both turns then sit at the midpoint of the two stub
  * ends. That point does not move when a footer opens, because an opening footer shortens a stub by
- * as much as it moves the port. A target that lies behind its source is a wrap, not a tight gap,
- * and keeps its stubs.
+ * as much as it moves the port. A bottom stub keeps its floor, and the other stub takes what is
+ * left. A target that lies behind its source is a wrap, not a tight gap, and keeps its stubs.
  */
 export const resolveCrossedStubs = (ends: {
   from: Point;
@@ -103,25 +130,23 @@ export const resolveCrossedStubs = (ends: {
 }): { from: number; to: number } => {
   const { from, fromSide, fromStub, to, toSide, toStub } = ends;
   const unchanged = { from: fromStub, to: toStub };
+  if (!isFacingTowardTarget(from, fromSide, to, toSide)) return unchanged;
+
   const isOnVerticalAxis = isTopOrBottom(fromSide);
-  const direction = OUTWARD[fromSide];
-  const outwardOfTarget = OUTWARD[toSide];
-  const isFacing = outwardOfTarget.x === -direction.x && outwardOfTarget.y === -direction.y;
-  if (!isFacing) return unchanged;
+  const sign = isOnVerticalAxis ? OUTWARD[fromSide].y : OUTWARD[fromSide].x;
+  const getAhead = (point: Point): number => (isOnVerticalAxis ? point.y : point.x) * sign;
+  const fromEnd = getAhead(from) + fromStub;
+  const toEnd = getAhead(to) - toStub;
+  if (toEnd >= fromEnd) return unchanged;
 
-  const sign = isOnVerticalAxis ? direction.y : direction.x;
-  const getAlong = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
-  const isTargetAhead = (getAlong(to) - getAlong(from)) * sign > 0;
-  const fromEnd = getAlong(from) + sign * fromStub;
-  const toEnd = getAlong(to) - sign * toStub;
-  const isCrossed = (toEnd - fromEnd) * sign < 0;
-  if (!isTargetAhead || !isCrossed) return unchanged;
-
-  const meeting = (fromEnd + toEnd) / 2;
+  const earliest = getAhead(from) + getStubFloor(fromSide);
+  const latest = getAhead(to) - getStubFloor(toSide);
+  const middle = (fromEnd + toEnd) / 2;
+  const meeting = earliest > latest ? earliest : Math.min(latest, Math.max(earliest, middle));
 
   return {
-    from: Math.max(0, (meeting - getAlong(from)) * sign),
-    to: Math.max(0, (getAlong(to) - meeting) * sign),
+    from: Math.max(0, meeting - getAhead(from)),
+    to: Math.max(0, getAhead(to) - meeting),
   };
 };
 
@@ -129,7 +154,8 @@ export const resolveCrossedStubs = (ends: {
  * A stub shortened to half the room in front of its port, when a card stands in that room.
  *
  * A stub that reaches the face of a card turns on the face, and the leg that follows runs along
- * it. Half the room puts the turn in the middle of the gap.
+ * it. Half the room puts the turn in the middle of the gap. The obstacles are extents, so a stub
+ * never turns under the crest of the card in front or inside its footer.
  */
 export const getStubWithinFreeSpace = (
   end: { port: Point; side: EdgeSide; stub: number },
@@ -151,8 +177,9 @@ export const getStubWithinFreeSpace = (
 
     return distance > 0 ? [distance] : [];
   });
+  if (room.length === 0) return stub;
 
-  return room.length === 0 ? stub : Math.min(stub, Math.min(...room) / 2);
+  return Math.max(getStubFloor(side), Math.min(stub, Math.min(...room) / 2));
 };
 
 export const isTopOrBottom = (side: EdgeSide): boolean => side === "top" || side === "bottom";
