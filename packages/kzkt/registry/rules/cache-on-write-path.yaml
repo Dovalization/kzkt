@@ -28,9 +28,4 @@ match:
       to:
         node:
           archetype: cache
-          # The message below promises a datastore behind this cache, and on a
-          # cache with nothing behind it that promise is false — the writes
-          # reach nothing, because the cache is where the data lives.
-          # `cache.is-the-store` is that case, and it is a different finding
-          # with a different repair.
           hasDownstream: true

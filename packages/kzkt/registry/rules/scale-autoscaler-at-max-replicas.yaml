@@ -26,8 +26,6 @@ match:
       status: [saturated, shedding]
       atMaxReplicas: true
 
-# The status is a last-pass reading at an unsettled solve, the same reasoning
-# `scale.fixed-fleet-saturated` applies to its own.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

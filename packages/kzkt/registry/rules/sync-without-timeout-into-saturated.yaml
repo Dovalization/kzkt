@@ -27,19 +27,12 @@ match:
         node:
           status: saturated
 
-# The dependency's own status is a last-pass number at an unsettled
-# solve, the same reasoning `retry.storm` applies to its own solved-state
-# field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# Same value source as retry.without-timeout, for the same reason. The wait
-# here is the saturated wait, so the timeout does not hide the saturation: it
-# stops a wait with no end. Giving the target room is the repair that lowers
-# the wait. ADR-049.
 fix:
   field: timeoutMs
   valueFrom:

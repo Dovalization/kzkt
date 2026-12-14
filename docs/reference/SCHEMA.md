@@ -109,6 +109,9 @@ stop moving. MODEL.md has each equation. Three results come from this shape:
 The solver stops after 64 iterations (`simulation/solver/graph.ts`). A solve that reaches the cap
 has a status other than `converged`.
 
+A rule that reads a solved figure lists the findings of an unsettled solve in `supersededBy`, because
+an unsettled solve stops at figures that prove nothing.
+
 ## Decisions on the shape
 
 **`caveats` on a component** lists what it does not do: "a cache does NOT help writes". A caveat is
@@ -121,9 +124,21 @@ affects nothing is a note. So a reader can see which controls move the numbers.
 the plausibility of a language model from going into the numbers (CLAUDE.md, invariant 10).
 
 **`keySkew` on a sharded store** shows that more replicas do not repair a hot partition, until the
-replicas give that partition a second copy. Copies are `replicas / shardCount`. On four partitions,
-the eighth replica is the first that helps the hot one, and the write never scales
+replicas give that partition a second copy. Copies are `max(1, replicas / shardCount)`, as a share
+of a copy for each machine. On four partitions, the first four machines add nothing for the hot one.
+Each machine after them adds a quarter of a copy, and the write never scales
 (`docs/evidence/scope-sharding.md`, MODEL.md).
+
+**`inboundEdgeMode` on a component** sets how a new edge into it starts. A queue, a log and a topic
+start `async`, because handing work over is their purpose. A held connection starts `async` too,
+because a `sync` edge puts the whole session on the call wait of the caller. A caller that waits for
+the answer sets `awaited`.
+
+**The two rules for a refused write read the ends of an edge differently.** `async.silent-loss` fires
+when the target is `shedding` or `saturated`, because a refused publish is gone. It has no bound on the
+archetype of the target: a producer that does not wait loses a write to a saturated service as to a
+broker. `queue.consumer-cannot-keep-up` fires on `saturated` only, because a consumer that sheds is
+protecting itself, and a buffer holds its work as backlog.
 
 **A rule predicate asks about one node or one edge.** Three predicates ask about a relationship:
 

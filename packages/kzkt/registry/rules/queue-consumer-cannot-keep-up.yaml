@@ -18,17 +18,6 @@ explain: >-
   The model has no clock, so it shows the surplus as loss at the consumer, not
   as a backlog that grows.
 
-# Both archetypes, because the shape is the same and `worker`'s own
-# caveats already name both: work does not "get faster by adding replicas if
-# what feeds it is the actual bottleneck — check the queue or stream in front
-# of it first."
-#
-# `saturated` and not `shedding`. Saturation is `utilisation >= 1` — offered
-# exceeds what the fleet can serve — which is exactly and only the condition
-# where the backlog grows. `shedding` is the band a component declares it will
-# refuse work in BEFORE that (`shedAbove`), which is a graceful state rather
-# than a losing one, and firing there would make this rule noisy on a
-# component behaving as designed.
 match:
   kind: edge
   where:
@@ -40,9 +29,6 @@ match:
         node:
           status: saturated
 
-# The consumer's status is a solved-state field, so this claim is about a
-# number still in flight at an unsettled solve — the same reasoning
-# `sync.without-timeout-into-saturated` and `retry.storm` apply to theirs.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

@@ -22,10 +22,6 @@ explain: >-
   The model has no clock, so it cannot say how long the queue takes to fill,
   only that it will.
 
-# `receivesTraffic` rather than a status. A queue nobody consumes reads
-# `healthy` at 2% — the observation this rule exists for (A12) — and at 0× it
-# reads `idle`, while it still has no consumer. The walk behind the clause does
-# not read a rate, so the finding holds still when the slider moves.
 match:
   kind: node
   where:

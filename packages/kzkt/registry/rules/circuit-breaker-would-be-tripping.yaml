@@ -26,7 +26,7 @@ explain: >-
 # Real breaker defaults trip around a 50% error rate (Hystrix, resilience4j);
 # latency-sensitive configs commonly go lower, 20-25%. 0.2 sits at the
 # sensitive end of that real range deliberately: this rule's own message
-# already hedges ("these numbers assume it never trips") rather than
+# already hedges ("these figures assume it never trips") rather than
 # asserting failure, so firing early — before every real config would agree
 # it tripped — is more useful than waiting for a threshold a lenient breaker
 # wouldn't reach.
@@ -37,19 +37,12 @@ match:
       hasCircuitBreaker: true
       timeoutRate: { gte: 0.2 }
 
-# timeoutRate at an unsettled solve is the last pass, not a fixed point, the
-# same reasoning `retry.storm` already applies to its own solved-state
-# field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# Provably correct only when the dependency's own latency explains the
-# whole timeout rate — one that itself waits on a dependency of its own
-# needs capacity there instead, which this fix cannot see, and it throws
-# rather than guess. Phase 13.
 fix:
   field: to.replicas
   valueFrom: { kind: replicasForTimeoutRate }

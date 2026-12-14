@@ -32,13 +32,6 @@ explain: >-
 # headline caveat — and firing on one would be advice to do the thing the
 # registry says does not work. Queues and streams are sized by partitions.
 # `spof.single-instance-store` is the rule that speaks for a store.
-#
-# Why this exists at all: on our registry `app-server` is weaker per
-# replica than four of six stores, so a fresh three-tier design saturates its
-# app tier first and pins the store below 71% at ANY traffic. The corpus does
-# not have the problem — all three starters autoscale their stateless tiers —
-# so this is about the blank canvas, and it was found by building twelve
-# textbook systems and sizing four of them wrong the same way.
 match:
   kind: node
   where:
@@ -47,8 +40,6 @@ match:
       status: [saturated, shedding]
       autoscales: false
 
-# The status is a last-pass reading at an unsettled solve, the same reasoning
-# `service.blocked-not-busy` applies to its own solved-state field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

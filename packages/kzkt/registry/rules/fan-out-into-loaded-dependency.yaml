@@ -19,10 +19,7 @@ explain: >-
 # 0.8 sits deliberately below every registry component's `shedAbove` (0.9-0.99):
 # the dependency is under real strain but not yet actively shedding, which fits
 # this rule's own "which lever is cheaper" framing — a cost comparison worth
-# making early, not a failure alarm. It used to be described as sitting between
-# that band and the 0.7 at which the `queueing` status fired on throughput; that
-# status no longer has a throughput branch, so this threshold is now the only
-# thing in the product that speaks for the band below shedding.
+# making early, not a failure alarm.
 match:
   kind: edge
   where:
@@ -32,17 +29,11 @@ match:
         node:
           utilisation: { gte: 0.8 }
 
-# The dependency's utilisation is a last-pass number at an unsettled solve,
-# the same reasoning `retry.storm` applies to its own solved-state field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# Clearing value comes from the `gt: 1` above — 1 is pass-through, the
-# boundary that no longer satisfies it. Scaling the dependency instead is real
-# repair too, but it needs a re-solve search this fix does not do yet.
-# Phase 12.
 fix:
   field: fanout

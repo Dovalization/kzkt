@@ -32,20 +32,12 @@ match:
         node:
           status: saturated
 
-# Amplification at an unconverged solve is the last iteration, not a fixed
-# point, so this claim would be about a number still in flight. `SolveStatus`
-# is exhaustive and the other three arms each report themselves, so deferring
-# to all three is exactly "only when converged".
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# The only rule whose fix calls solve() — amplification is a genuine
-# fixed-point output (retried load raising offered load raising failure rate
-# raising more retries), with no algebraic shortcut through a cycle the
-# solver builds for exactly that reason. Phase 13.
 fix:
   field: to.replicas
   valueFrom: { kind: scaleOutSearch }

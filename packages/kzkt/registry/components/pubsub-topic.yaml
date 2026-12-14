@@ -26,8 +26,6 @@ caveats:
 
 icon: stream
 
-# A publish is fire-and-forget: the publisher is acknowledged and the deliveries
-# happen without it, the same first guess `event-stream` and `queue` take.
 inboundEdgeMode: async
 
 ports:
@@ -80,8 +78,6 @@ baseline:
     p50: 10
     p99: 45
   concurrency: 8192
-  # An accept buffer, not retention — the field where this and `event-stream`
-  # differ by three orders of magnitude, on purpose.
   queueCapacity: 1000
   shedAbove: 0.98
   baseErrorRate: 0.0002

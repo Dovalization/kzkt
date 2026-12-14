@@ -306,6 +306,9 @@ limit too. That wait is the pool wait.
 | The inspector shows the derivation under "Why it serves less"                                                                                                                                 | the user can argue with a figure only when its terms show. The pool wait selects its call                                                                                                                                    | `derivation-panel.tsx`                                 |
 | Where the pass that shares a full node sets the ceiling of a caller, the derivation shows the hold below the step. `poolWait` holds the shared wait.                                          | the settled walk does not see that wait, so its terms gave a ceiling on `checkout.fan-out` at 7.05× to 8.5× and at 15× to 20×, 5 to 11% low. No figure moved.                                                                | `shared-wait.ts` `toSharedWaitTerms`                   |
 
+Measured on 2026-12-12: a second replica clears three of four full pools, an async call or a zero
+`networkMs` clears all four, and a timeout clears none.
+
 The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
 jump in its hold. The precision of the search then decided its step. It closed on the history
 cache, which was 3.7% full, or on the full ledger. The shared wait of §4 ran only with the
@@ -681,6 +684,9 @@ component declaring a zero-width pair, and no shipped scenario contains one.
 An `async` edge is off the caller's clock and off its failure; `awaited: true` puts it on both
 exactly as if it were `sync`, by widening the set of edges the walk recurses into and nothing
 else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries included.
+
+`realtime.held-connection-sync` matches `awaited: true`, not `mode: sync`, because an awaited async
+edge also charges the whole session to the caller.
 
 ---
 

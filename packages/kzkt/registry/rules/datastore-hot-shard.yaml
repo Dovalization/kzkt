@@ -18,18 +18,6 @@ explain: >-
   shard. More replicas help only until the hot shard's leader has a machine to
   itself.
 
-# The two clauses together are the whole claim: this store is over its ceiling,
-# and skew is a material part of why — an even key would serve half again as
-# much. `skewPenalty` is the ratio between utilisation and its even-key
-# counterfactual, so the rule keeps firing when skew compounds a store that
-# would be over its ceiling even with an even key — the case a bound on the
-# even-key utilisation alone went quiet on, at exactly the loads where the
-# skew does the most damage.
-#
-# On an even key the penalty is 1 by construction, so this cannot fire on a
-# store that is merely working hard — nor on one that is only leader-bound,
-# which caps the even-key counterfactual too.
-#
 # 1.5 is a judgement: skew costing a third of the reachable capacity is worth
 # a finding; less is tuning. It lives here rather than in the solver because
 # judgements belong where they can be argued with.
@@ -41,31 +29,12 @@ match:
       utilisation: { gte: 1 }
       skewPenalty: { gte: 1.5 }
 
-# `utilisation` and `skewPenalty` are both last-pass numbers at an unsettled
-# solve, the same reasoning `retry.storm` already applies to its own
-# solved-state field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# Capacity clears `utilisation`, and only past the partition count. A hot
-# partition is readable from every machine holding a COPY of it, and copies are
-# `replicas / shards` — so on a four-partition store the second, third and
-# fourth machine do nothing for the hot one, and the eighth is the first that
-# gives it a second copy. `skewPenalty` moves with the fleet too now, where it
-# used to reduce to `1 + keySkew × (shards − 1)` and ignore `replicas`
-# entirely.
-#
-# Which makes SCHEMA's claim for `keySkew` — "the parameter that makes
-# 'just add replicas' visibly fail to fix a hot partition" — true in the range
-# anyone is in, and false past it. That is the honest shape and neither of the
-# two formulas before 2026-08-31 could express it.
-# scope-sharding §8.
-# `keySkew` itself is off-limits as a fix: it is asserted the same way
-# `hitRate` is, and turning it down would be the identical non-fix the
-# corpus already rejected for that field. Phase 13.
 fix:
   field: replicas
   valueFrom: { kind: replicasForUtilisation }

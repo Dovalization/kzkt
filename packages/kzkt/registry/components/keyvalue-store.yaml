@@ -120,12 +120,6 @@ params:
     multiline: true
     placeholder: Engine, persistence mode, eviction policy...
 
-# The cache's numbers, because it is the same engine doing the same lookup. What
-# differs is the archetype: `cache` absorbs reads at a hit rate and forwards the
-# misses, and there is nothing here to forward to. `costUnits` is higher than the
-# cache's 0.8 for the reason `cache.yaml` gives for being cheap — it is "the
-# smaller instance of the two" — and a store holding the record is not sized to
-# be the smaller instance of anything.
 baseline:
   replicaCapacityRps: 50000
   serviceTimeMs:

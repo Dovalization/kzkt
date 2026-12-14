@@ -83,12 +83,6 @@ params:
     placeholder: Provider, retrieval tier, lifecycle policy, restore SLA...
 
 baseline:
-  # No `replicaCapacityRps`. It is DERIVED — `concurrency / serviceTimeMs` — for the
-  # reason `realtime-server` states: the rate an archive sustains is not a fact
-  # anybody measures, it falls out of how many restores it will hold at once and
-  # how long each one takes. 64 jobs at three minutes each is about twenty a
-  # minute, and declaring a rate beside those two would be a third number free
-  # to disagree with them. `rateFromConcurrency` does the arithmetic.
   serviceTimeMs:
     p50: 180000
     p99: 300000

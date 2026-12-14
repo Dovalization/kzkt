@@ -23,7 +23,6 @@ caveats:
 
 icon: stream
 
-# Appending to a log is fire-and-forget, for the reason a queue's is.
 inboundEdgeMode: async
 
 ports:

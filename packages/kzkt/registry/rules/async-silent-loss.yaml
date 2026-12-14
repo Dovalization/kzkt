@@ -23,31 +23,6 @@ explain: >-
   An edge out of a queue or a stream is left out, because the buffer keeps what
   its consumer cannot take. "Consumer cannot keep up" names that case.
 
-# `awaited: false` is the whole rule, and it is the reason this is worth
-# saying at all. An `async` edge the caller declared it `awaits` propagates the
-# failure like a `sync` one — `awaitedEdges` includes it — so the loss is
-# already in the caller's error rate and already on the board. Only the
-# unawaited case is invisible, which is what makes invisibility the finding
-# rather than the loss.
-#
-# `shedding` AND `saturated`, where `queue.consumer-cannot-keep-up` takes
-# saturation alone and argues that shedding is "a graceful state rather than a
-# losing one". That is right from the CONSUMER's side, where the broker refusing
-# is the broker protecting itself. It is not right from the producer's: a
-# refused publish is a publish that did not happen, and the message is gone
-# whether the component refused it early and politely or late and hard. The two
-# rules read the same word from opposite ends of the same edge.
-#
-# A bound on the FROM end, and it names what the rule leaves out: a queue or a
-# stream. An edge out of a buffer is its consumer's pull, and a consumer that
-# cannot keep up does not lose the work — the buffer holds it as backlog.
-# `queue.consumer-cannot-keep-up` names that case, and this rule firing beside
-# it would say the work is gone when it is waiting. Phase 54, A69.
-#
-# No bound on the TO end. The shape is a property of the RELATIONSHIP — nobody
-# is waiting, and the far end is turning work away — and a producer writing
-# into a saturated service it does not wait on loses the write exactly as it
-# would into a broker.
 match:
   kind: edge
   where:
@@ -60,10 +35,6 @@ match:
         node:
           status: [shedding, saturated]
 
-# The target's status is a solved-state field, so this claim is about a number
-# still in flight at an unsettled solve — the same reasoning
-# `queue.consumer-cannot-keep-up` and `sync.without-timeout-into-saturated` apply to
-# theirs.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

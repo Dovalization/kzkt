@@ -104,9 +104,6 @@ baseline:
     p50: 90
     p99: 350
   concurrency: 16384
-  # The field this component exists to state. Nothing else in the corpus
-  # declares zero, and it is what makes the shed cliff arrive with no plateau
-  # in front of it.
   queueCapacity: 0
   shedAbove: 0.9
   baseErrorRate: 0.0001

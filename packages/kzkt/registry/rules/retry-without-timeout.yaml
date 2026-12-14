@@ -29,11 +29,6 @@ match:
       hasRetry: true
       hasTimeout: false
 
-# hasTimeout is a presence check, not a threshold — there is no boundary in
-# `match` to derive a timeout from, unlike Tier 1a's fixes. The value is the
-# caller's p99 wait on this edge at 8×, the top of the range the fix preview
-# checks, with a margin of 4. A timeout below that wait fails calls the design
-# would serve at a busier hour. ADR-049.
 fix:
   field: timeoutMs
   valueFrom:

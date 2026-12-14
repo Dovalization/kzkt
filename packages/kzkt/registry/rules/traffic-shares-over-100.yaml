@@ -22,9 +22,6 @@ explain: >-
   An edge with no share sends the whole rate, and two such edges are the
   ordinary case of a request that calls both. They count for nothing here.
 
-# `gt: 1.0001` rather than `gt: 1`. Shares are fractions added in floating
-# point, and 0.7 + 0.1 + 0.2 lands a hair above 1 — a split that the inspector
-# shows as exactly 100% must not fire.
 match:
   kind: node
   where:

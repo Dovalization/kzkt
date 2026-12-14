@@ -22,32 +22,8 @@ explain: >-
   Or stop holding a thread on the call: make the call asynchronous, or move
   the data nearer to this node.
 
-# `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else,
-# so the status alone IS the case of a full thread pool. The bound keeps the
-# MESSAGE true: "not busy" is false about a node at 89% of its capacity. A full
-# thread pool at 0.7 or more is `service.thread-pool-full-near-capacity`, which
-# starts where this rule stops, so the two never name one node.
-#
-# `waitsOnCall` keeps the message true. A user can set a small pool on a node that
-# calls nothing, and its own work fills that pool: no call waits, and the card
-# names no node to read. Neither rule names that node until it sheds, and then
-# `scale.fixed-fleet-saturated` does.
-#
-# A known limit, MODEL.md §8 item 37: a small pool that its own work fills, with a
-# short call beside it, still names that call, and this rule blames it. The card's
-# "Waits on" row reads the same waited-on call, so the two agree. The repairs that
-# add threads come first, and they are right in that case too.
-#
-# Measured on 2026-12-12: on the shipped starters from 1x to 16x, there are 10
-# full thread pools, at a utilisation from 0.50 to 0.69, and this rule fires on
-# all of them. `region.split`'s gateway, which was the one miss at 0.80 on
-# 2026-12-07, is healthy at 8x now.
-#
-# `archetype: [service, proxy]` because both model bounded `concurrency` the
-# same way — a proxy holding synchronous calls open exhibits the identical
-# symptom a service does. This rule shipped in Phase 3 against `service`
-# alone, before `api-gateway`/`load-balancer` existed as
-# concurrency-bound nodes; the match had gone stale as the registry grew.
+# `archetype: [service, proxy]` because both model bounded `concurrency` the same way — a
+# proxy holding synchronous calls open exhibits the identical symptom a service does.
 match:
   kind: node
   where:
@@ -57,9 +33,6 @@ match:
       utilisation: { lt: 0.7 }
       waitsOnCall: true
 
-# This node's own utilisation and status are last-pass numbers at an
-# unsettled solve, the same reasoning `retry.storm` already applies to
-# its own solved-state field.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

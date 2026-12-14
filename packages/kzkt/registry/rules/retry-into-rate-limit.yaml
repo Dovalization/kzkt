@@ -18,11 +18,6 @@ explain: >-
   limit instead of spending it. If the limit is too low for the traffic, ask the
   provider for a higher one.
 
-# Amplification above 1 is retry traffic that the solve found, rather than a
-# policy that the document declares: an edge that states `attempts: 1`, or whose
-# calls never fail, sends nothing twice. `refusedShare` is the share of the
-# retried calls that the limit of the target refuses, so the rule fires only
-# where a retried request class meets the limit.
 match:
   kind: edge
   where:

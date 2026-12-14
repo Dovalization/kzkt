@@ -22,19 +22,6 @@ explain: >-
   The model cannot express a reply inside the socket. To wait for a reply,
   draw a separate edge for the request.
 
-# Only this component. `service` alone is every app server, where a caller
-# waiting is not just fine but the norm.
-#
-# `awaited` rather than `mode: sync`, and the difference was a live
-# defect: `async` with `awaited: true` put 909,234ms on the headline — the exact
-# number this rule's `explain` argues with — and fired nothing.
-#
-# The carve-out that let it through was deliberate and is withdrawn. It read
-# "a caller that genuinely blocks on a reply over the connection says so by
-# setting `awaited`, and then means it", which grants an escape hatch for a
-# thing the model cannot express: `serviceTimeMs` here is the SESSION, so
-# awaiting it charges the session however it was spelled. Somebody says they
-# mean the reply and gets the session.
 match:
   kind: edge
   where:
@@ -44,10 +31,5 @@ match:
         node:
           component: realtime-server
 
-# `async` without `awaited` is fire-and-forget, which is the repair the explain
-# names — and it is TWO fields, which is why the fix names the predicate rather
-# than `mode`. An `async` edge still declaring `awaited: true` is on the budget
-# exactly as a `sync` one is, so flipping the mode alone would leave this
-# finding standing.
 fix:
   field: awaited

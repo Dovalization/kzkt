@@ -21,14 +21,6 @@ explain: >-
   Cache warming and request coalescing are real answers too, and the model does
   not show them.
 
-# Matched on the miss edge rather than on the cache, because the claim needs
-# somewhere for the load to GO. A node matcher fires on a cache with nothing
-# behind it, where "it hands the reads to what is behind it" is a sentence about
-# nothing — the disconnected cache is a half-drawn design, and a rule that is
-# vacuously true on one is how a corpus loses its credibility.
-#
-# `from` exists for exactly this, and needs no new predicate: an edge out of the
-# cache cannot exist unless there is an origin on the other end of it.
 match:
   kind: edge
   where:
@@ -43,8 +35,5 @@ match:
           # it, and a warning would be noise on a cache doing little.
           hitRate: { gte: 0.8 }
 
-# `from.replicas`, not `replicas` — the fixable value lives on the cache node
-# at this edge's `from`, not on the edge itself. Same `eq: 1` boundary as
-# spof.single-instance-store's own fix. Phase 12.
 fix:
   field: from.replicas
