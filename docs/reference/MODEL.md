@@ -488,6 +488,10 @@ request waits behind `queueCapacity × replicas` requests draining at `nominalRp
 almost never fills and Erlang-C is the wait; at capacity it fills and every admitted request waits
 the whole of it.
 
+**So the wait steps at capacity, and the step is as large as the one below.** In `feed.read-path`
+at 13.25×, `posts` is held at 99.9% of its rate, with a p99 of 19.4 ms at that point. At 13.5× a
+caller held at the limit of a second store puts `posts` at 100.3%, with a p99 of 120.6 ms there. No event simulation measures how sharp the real step is.
+
 It read "anything is being refused" until 2026-09-01, which every component reaches at its own
 `shedAbove` of 0.9 to 0.99 — so the plateau landed on nodes turning away one request in a thousand,
 and every scenario stepped there:
