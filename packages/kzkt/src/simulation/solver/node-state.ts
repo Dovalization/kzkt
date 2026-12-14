@@ -39,8 +39,8 @@ function deriveUtilisation(
   settled: LastIterationNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
-  const { offeredRps, admittedRps, writeRps, capacity, replicas, resolved } = settled;
-  const isRateLimited = admittedRps < offeredRps;
+  const { offeredRps, conformingRps, writeRps, capacity, replicas, resolved } = settled;
+  const isRateLimited = conformingRps < offeredRps;
   const isSkewed = capacity.shards > 1 && capacity.hottestShardShare > 1 / capacity.shards;
 
   const writeCost = writeChargeMultiplier(settled.archetype, replicas, capacity, resolved);
@@ -59,7 +59,7 @@ function deriveUtilisation(
   // actually serve, then whether skew eats into what they can reach. Each
   // clause appears only when it moves the number, so an untouched store still
   // reads as one product.
-  const loadLabel = isRateLimited ? "admitted" : "offered";
+  const loadLabel = isRateLimited ? "conforming" : "offered";
   const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : loadLabel;
   // `toCapacity`'s own form, so the terms below give the result above them.
   const capacityTerm = isSkewed
@@ -72,14 +72,14 @@ function deriveUtilisation(
       ...(isRateLimited ? [{ label: "offered", value: offeredRps, unit: "rps" as const }] : []),
       ...(isReplicationBound
         ? [
-            { label: "reads", value: admittedRps - writeRps, unit: "rps" as const },
+            { label: "reads", value: conformingRps - writeRps, unit: "rps" as const },
             { label: "writes", value: writeRps, unit: "rps" as const },
             { label: "writeCost", value: writeCost, unit: "count" as const },
             ...(writeSlowdown === 1
               ? []
               : [{ label: "writeSlowdown", value: writeSlowdown, unit: "count" as const }]),
           ]
-        : [{ label: loadLabel, value: admittedRps, unit: "rps" as const }]),
+        : [{ label: loadLabel, value: conformingRps, unit: "rps" as const }]),
       // The fleet that produced this number, which is the scaled one wherever a
       // policy grew it. Showing the declared count would print working that
       // does not reach the answer above it.
@@ -96,7 +96,7 @@ function deriveUtilisation(
           ]
         : []),
     ],
-    result: getChargedRps(admittedRps, writeRps, writeCost) / capacity.effectiveRps,
+    result: getChargedRps(conformingRps, writeRps, writeCost) / capacity.effectiveRps,
     ...(contributors.length > 0 ? { contributors } : {}),
   };
 }
@@ -130,9 +130,9 @@ export interface LastIterationNode {
   servedByRequestClass: RequestClassRates;
   offeredRps: number;
   /** What the node let in past its rate limit. `offeredRps` where the node states no limit. */
-  admittedRps: number;
+  conformingRps: number;
   /**
-   * The write share of what the node admitted. Carried rather than recomputed
+   * The write share of what the node let in. Carried rather than recomputed
    * because `utilisation` is charged with it and the derivation has to show
    * the same split the number was made from — see `writeCostMultiplier`.
    */
@@ -176,7 +176,7 @@ export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): Node
   if (hasCapacity && utilisation > resolved.shedAbove) return "shedding";
   // After the fleet's own statuses: a fleet that is full behind its limit needs more of
   // itself, and that is the larger problem.
-  if (settled.admittedRps < offeredRps) return "limited";
+  if (settled.conformingRps < offeredRps) return "limited";
   if (!hasCapacity) return "healthy";
   /*
    * Little's Law, and the ONLY cause of this status: a node whose in-flight
@@ -486,9 +486,11 @@ const getInFlight = (
 
 const toRateLimitState = (
   rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]>,
-  admittedRps: number,
+  conformingRps: number,
 ): NonNullable<NodeState["rateLimit"]> =>
-  isByRequestClassWrapped(rateLimitRps) ? { admittedRps } : { limitRps: rateLimitRps, admittedRps };
+  isByRequestClassWrapped(rateLimitRps)
+    ? { conformingRps }
+    : { limitRps: rateLimitRps, conformingRps };
 
 export const toNodeState = (
   settled: LastIterationNode,
@@ -546,7 +548,7 @@ export const toNodeState = (
       : {}),
     ...(settled.node.rateLimitRps === undefined
       ? {}
-      : { rateLimit: toRateLimitState(settled.node.rateLimitRps, settled.admittedRps) }),
+      : { rateLimit: toRateLimitState(settled.node.rateLimitRps, settled.conformingRps) }),
     // The SERVED population's wait. A request shed at the door fails fast and
     // is not in this number, which is the right reading rather than a gap: the
     // alternative is an average over two populations, one of which waited

@@ -1,8 +1,8 @@
 import { getRatesAt, sumRpsAt } from "./by-request-class";
 import {
-  getAdmittedRates,
   getCapacityAt,
   getChargedRpsAt,
+  getConformingRates,
   getQueuedServiceRatioAt,
 } from "./design-index";
 import { combineErrorRates } from "./edge";
@@ -79,11 +79,11 @@ export const getNodeIterationTerms = (
         offeredTotal,
       )
     : servedTotal;
-  // Admitted, because a rate limit refuses at its door and what it refuses never queues.
+  // Conforming, because a rate limit refuses at its door and what it refuses never queues.
   const chargedOffered = entry
     ? getChargedRpsAt(
         entry,
-        getAdmittedRates(entry, getRatesAt(nodeId, offered)),
+        getConformingRates(entry, getRatesAt(nodeId, offered)),
         designIndex.writeRequestClassIds,
         offeredTotal,
       )

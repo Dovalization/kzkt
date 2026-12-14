@@ -4,8 +4,8 @@ import {
   buildDesignIndex,
   canCeilingBind,
   findUnreachedRequestClassIds,
-  getAdmittedRates,
   getCapacityAt,
+  getConformingRates,
   getEntryRates,
   toRequestClassIds,
 } from "./design-index";
@@ -78,10 +78,10 @@ export function solve(
       const servedByRequestClass = getRatesAt(nodeId, flow.served);
       const offeredRps = sumRps(offeredByRequestClass);
       // What the node let in past its rate limit, which is all of it with no limit. The
-      // fleet is busy with what it admitted, and a refusal at the door costs it nothing.
-      const admittedByRequestClass = getAdmittedRates(entry, offeredByRequestClass);
-      const admittedRps = sumRps(admittedByRequestClass);
-      const writeRps = writeRate(admittedByRequestClass, designIndex.writeRequestClassIds);
+      // fleet is busy with what it let in, and a refusal at the door costs it nothing.
+      const conformingByRequestClass = getConformingRates(entry, offeredByRequestClass);
+      const conformingRps = sumRps(conformingByRequestClass);
+      const writeRps = writeRate(conformingByRequestClass, designIndex.writeRequestClassIds);
 
       // A write is applied by every replica, so it is charged more than a read
       // against the same capacity — `writeChargeMultiplier`. `offeredRps` stays
@@ -94,7 +94,7 @@ export function solve(
       const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
 
       const chargedRps = getChargedRps(
-        admittedRps,
+        conformingRps,
         writeRps,
         writeChargeMultiplier(entry.component?.archetype, replicas, capacity, entry.resolved),
       );
@@ -110,7 +110,7 @@ export function solve(
           offeredByRequestClass,
           servedByRequestClass,
           offeredRps,
-          admittedRps,
+          conformingRps,
           writeRps,
           throughputRps: sumRps(servedByRequestClass),
           utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,

@@ -202,7 +202,7 @@ export interface NodeState {
    * The rate limit the node states, and what it let in under it. Absent where it states none.
    * `limitRps` is absent for a limit per request class, which has no one total.
    */
-  rateLimit?: { limitRps?: number; admittedRps: number };
+  rateLimit?: { limitRps?: number; conformingRps: number };
   latencyP99Ms: number;
   /**
    * The median, of the request type that sets `latencyP99Ms`. So the two are the

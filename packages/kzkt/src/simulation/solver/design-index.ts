@@ -403,7 +403,7 @@ export const getCapacityAt = (entry: DesignIndexEntry, offeredRps: number): Capa
  * limit, and the rest refused at once. A bare limit is shared across the classes in
  * proportion. With no limit, the rates themselves, so the arithmetic is unchanged.
  */
-export const getAdmittedRates = (
+export const getConformingRates = (
   entry: DesignIndexEntry | undefined,
   rates: RequestClassRates,
 ): RequestClassRates => {
@@ -430,10 +430,10 @@ export const getThroughputAt = (
   rates: RequestClassRates,
 ): RequestClassRates => {
   const entry = designIndex.nodes.get(nodeId);
-  const admitted = getAdmittedRates(entry, rates);
-  const fraction = getThroughputShare(entry, admitted, designIndex.writeRequestClassIds);
+  const conforming = getConformingRates(entry, rates);
+  const fraction = getThroughputShare(entry, conforming, designIndex.writeRequestClassIds);
 
-  return new Map([...admitted].map(([id, rate]) => [id, rate * fraction]));
+  return new Map([...conforming].map(([id, rate]) => [id, rate * fraction]));
 };
 
 export const getThroughputByNode = (

@@ -49,14 +49,14 @@ describe("a node that states a rate limit", () => {
     const { gateway: unlimited, ...unlimitedRest } = solveNodes(chain(), 80);
     const { rateLimit, ...gatewayFigures } = gateway ?? unlimited ?? ({} as NodeState);
 
-    expect(rateLimit).toEqual({ limitRps: 100, admittedRps: 80 });
+    expect(rateLimit).toEqual({ limitRps: 100, conformingRps: 80 });
     expect(gatewayFigures).toEqual(unlimited);
     expect(rest).toEqual(unlimitedRest);
   });
 
   it("reports no one total for a limit per request class", () => {
     const gateway = gatewayOf(chain({ rateLimitRps: { byRequestClass: { checkout: 10 } } }), 100);
-    expect(gateway.rateLimit).toEqual({ admittedRps: 90 });
+    expect(gateway.rateLimit).toEqual({ conformingRps: 90 });
   });
 
   it("serves its limit and refuses the rest", () => {
@@ -84,8 +84,8 @@ describe("a node that states a rate limit", () => {
     const labels = (gateway.derivation?.terms ?? []).map((term) => term.label);
 
     expect(gateway.utilisation).toBeCloseTo(100 / 15000, 9);
-    expect(gateway.derivation?.equation).toContain("admitted");
-    expect(labels).toEqual(expect.arrayContaining(["offered", "admitted"]));
+    expect(gateway.derivation?.equation).toContain("conforming");
+    expect(labels).toEqual(expect.arrayContaining(["offered", "conforming"]));
   });
 
   it("limits only the request classes that a limit for each class names", () => {

@@ -105,7 +105,10 @@ describe("the colour of a card's status word", () => {
     },
     {
       name: "rate limited",
-      nodeState: buildState({ status: "limited", rateLimit: { limitRps: 100, admittedRps: 100 } }),
+      nodeState: buildState({
+        status: "limited",
+        rateLimit: { limitRps: 100, conformingRps: 100 },
+      }),
       token: STATUS_COLOUR.limited,
     },
     { name: "failing", nodeState: buildState({ errorRate: 0.5 }), token: STATUS_COLOUR.saturated },
