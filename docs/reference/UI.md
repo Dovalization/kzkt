@@ -86,9 +86,10 @@ old edge was. A panel that never takes the space cannot leave a hole in it.
 shrinks with the findings, and the traffic slider moves the findings. The board refits only
 when the user opens, closes or collapses the panel, or picks another tab. A refit under a drag zooms the board while the hand is on it.
 
-**The inspector scrolls, and a fade shows when more lies below.** The inspector hides its
-scrollbar. A fade of 24 px in the panel's own colour covers the foot of its scroll region. The
-fade clears over the last 24 px of scrolling. A browser without scroll timelines shows no fade.
+**The inspector scrolls, and a fade shows when more lies below.** The inspector keeps its
+scrollbar, which is the drag handle for a mouse with a classic scrollbar. A fade of 24 px in the
+panel's own colour covers the foot of its scroll region. The fade clears over the last 24 px of
+scrolling. A browser without scroll timelines shows no fade.
 
 ### The node face — direction, decided 2026-09-03
 
@@ -232,8 +233,8 @@ the label of the replicas row, as the word alone, in the status colour: `pool ex
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
-**One order decides which word a card writes.** The statuses `saturated`, `shedding`, `queueing`
-and `down` win over `failing`. The word `failing` wins over the statuses `healthy` and `idle`,
+**One order decides which word a card writes.** The statuses `saturated`, `shedding`, `queueing`,
+`limited` and `down` win over `failing`. The word `failing` wins over the statuses `healthy` and `idle`,
 when the error rate of the node is 1% or more. A node with none of these is quiet. The source is
 `formatStatusWord` and `isFailingBehindItsStatus` in `node-figures.ts`, and the badges follow
 the same order (`node-badges.ts`).
@@ -243,8 +244,8 @@ outline and a ring on the crest. A card is quiet when it writes no status word: 
 `healthy` or `idle`, and it is not failing. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
 `getCardStatusColour` reads off the row that writes the status (`theme.ts`).
 
-The colours are amber for `shedding` and `pool exhausted`, red for `failing` and `saturated`,
-and violet for `down`. A selected card keeps the selection colour on its outline.
+The colours are amber for `shedding`, `pool exhausted` and `rate limited`, red for `failing`
+and `saturated`, and violet for `down`. A selected card keeps the selection colour on its outline.
 
 The ring shows at every zoom tier. At the shape tier the body is hidden, and the ring, the
 outline and the badges show the status (`node-card.ts`, `CREST_RING`). At that tier a badge is

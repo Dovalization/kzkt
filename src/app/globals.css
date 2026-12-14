@@ -520,9 +520,9 @@ body {
   display: none;
 }
 
-/* The inspector's scroll region hides its scrollbar, so a fade at its foot says that more lies
-   below. It is a sticky strip in the panel's own colour that a scroll timeline fades out over the
-   last 24 px of scrolling. Without scroll timelines, or with nothing to scroll, it stays clear. */
+/* A fade at the foot of the inspector's scroll region says that more lies below. It is a sticky
+   strip in the panel's own colour that a scroll timeline fades out over the last 24 px of
+   scrolling. Without scroll timelines, or with nothing to scroll, it stays clear. */
 @supports (animation-timeline: scroll()) {
   .inspector-scroll::after {
     content: "";
