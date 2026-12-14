@@ -9,44 +9,6 @@ import type { RetryPolicy } from "../design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * `Design` ↔ the shape that goes in a file, and nothing about YAML.
- *
- * The seam is deliberate and it is the one `scripts/build-registry.ts` already
- * argued for: the parsed document is the honest midpoint between text and typed
- * value. This module is the pure half — no `yaml`, no I/O, no clock — and the
- * parser and the emitter sit above it, owning the `yaml` dependency alone.
- *
- * FORMAT is the specification, and where the two disagree the
- * specification is right. Three of its rules live here rather than there:
- *
- * - **Id-bearing arrays become maps keyed by id** (§4.3), which is the single
- *   decision that lets plain `git merge` be mostly-correct on a design.
- * - **Declared keys are written in declaration order and data keys in
- *   code-unit order** (§4.2, §4.4). Explicit construction rather than a spread
- *   of the source, because insertion order IS the emitted order and a spread
- *   would inherit whatever order the caller happened to build.
- * - **A value the format may not carry is refused, naming the path** — a
- *   non-finite number (§4.5) or a param key that names a secret (§4.8). Both
- *   live in `checks.ts`, and the parser runs the same two on the way in.
- *
- * What is NOT here: `-0` normalising to `0`, which §4.5 puts on the write path
- * and which only a text writer can act on — `JSON.stringify(-0)` is already
- * `"0"`, so there is nothing for this layer to do about it.
- *
- * ── One file, two documents ──────────────────────────────────
- *
- * `layout` and `workload` are sections of the design file rather than sidecars
- * beside it, and the invariants they used to be justified by are untouched,
- * because both were always about the MODEL. Invariant 4 says the workload is
- * not part of the `Design`, and it is not: `fromDesignDocument` produces a
- * design with no workload in it and `toWorkload` is a separate door.
- * Invariant 5 says deleting the layout leaves a valid design, and it does: no
- * `layout:` key says exactly what no layout.yaml said. A file is a container,
- * and using a model invariant to justify a file boundary was a category error.
- * Phase 31.5.
- */
-
-/**
  * The FILE's version. The model carries no version tag: `Design` has no `schema` field, because
  * nothing read it and the version that `migrate.ts` walks is this one.
  */
@@ -80,17 +42,6 @@ const WorkloadSection = z.object({
 });
 type WorkloadSection = z.infer<typeof WorkloadSection>;
 
-/**
- * `Design`'s `meta`, plus the two fields that describe the file and not the
- * design (§5.2).
- *
- * They live on the FILE rather than on the document, and so do not survive
- * `fromDesignDocument`: a design loaded, edited and saved is a fresh write of
- * current content, and "the file this came from had been migrated" is history
- * about a file that no longer exists in that form. Carrying them into `Design`
- * would put file provenance in the in-memory type for the sake of a sentence
- * nothing reads.
- */
 const DocumentMeta = Design.shape.meta.unwrap().extend({
   writtenBy: z.string().optional(),
   migratedFrom: z.string().optional(),
@@ -101,16 +52,6 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  * Derived from `Design` rather than restated, so a field added to the type
  * cannot be silently absent from the file: a new REQUIRED field stops
  * `toDesignDocument` compiling until it is given a position in the order.
- *
- * `id` is not omitted here because `Design` no longer has one — a design is
- * identified by where it lives (§3).
- *
- * **`layout` and `routes` are last, and that is the key order the emitter
- * writes.** They are the generated half of the file: a reader scanning a diff
- * should reach the end of what somebody designed before the coordinates start,
- * and a rearranged board should not push a semantic hunk down the page.
- * `routes` follows `layout` because a route is read against the positions it
- * was pinned between.
  */
 export const DesignDocument = Design.omit({
   nodes: true,
@@ -288,27 +229,6 @@ const buildGroupValue = (group: Group): GroupValue => ({
   ...(group.owners === undefined ? {} : { owners: group.owners }),
 });
 
-/**
- * `x`, `y`, `layer`, then whatever the renderer added.
- *
- * **`x` and `y` are rounded, and `layer` is not.** A coordinate is a position
- * on a board whose grid is 48 units across, so a fraction of a unit is noise
- * that churns the diff and reads as a number nobody chose — and the board
- * snaps, so a rounded value is what a drag produces anyway. Rounding here is
- * the net under that: an imported design, or a hand-edited file, gets integers
- * without the board having to have been the thing that placed them.
- *
- * `layer` is a paint order, where a fraction is the entire signal rather than
- * noise — `layer: 1.5` is somebody putting a node between two others, and
- * rounding it would silently restack their board. Nothing this codebase writes
- * produces one, which is exactly why the rule has to be stated: the value of a
- * fractional layer is that a hand-edited file may have one.
- *
- * The one mapping in this format that keeps unknown keys instead of dropping
- * them (§6): `LayoutHint` is a loose object because renderer-specific extras
- * are its stated purpose, and nothing in this section is semantic — delete it
- * whole and the design still simulates.
- */
 const buildLayoutHintValue = (hint: LayoutHint): LayoutHint => {
   const { x, y, layer, ...extras } = hint;
 
@@ -353,16 +273,6 @@ const buildRequestClassValue = (requestClass: RequestClass): RequestClassValue =
   ...(requestClass.color === undefined ? {} : { color: requestClass.color }),
 });
 
-/**
- * An override has to name what it overrides, and the TYPE says so now.
- *
- * This carried a refusal — `WorkloadInput` made `id` optional on a profile's
- * request classes, so a writer could be handed an override naming no request class, and
- * there is no key to file that under. Phase 19 filed it for its gate rather
- * than editing the schema mid-phase; the gate decided on 2026-08-25 that the
- * schema was the wrong shape, `id` became required, and the throw became
- * unreachable. Phase 19.
- */
 const buildProfileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
   label: profile.label,
   rps: profile.rps,

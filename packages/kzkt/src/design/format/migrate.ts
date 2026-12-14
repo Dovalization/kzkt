@@ -1,26 +1,5 @@
 import { FormatError, UnsupportedVersionError } from "./errors";
 
-/**
- * The version chain, and the refusal that comes before it.
- *
- * Files in this format live in repositories that outlive the build that wrote
- * them, so FORMAT §8's four rules are the ones that keep an old file
- * readable and a new one from being read wrongly. Three of them are here; the
- * fourth — that a migration is never silent — is the `migratedFromSchemaVersion` this
- * returns, which the parser turns into a missing position map (§8.4) and an app
- * can turn into an offer to write the file back.
- *
- * Everything in here runs on the RAW parsed value, before Zod. That is rule 2
- * made structural: an unknown newer version must fail by name rather than as a
- * heap of validation issues about fields this build has never heard of, and the
- * user will be someone whose colleague upgraded first.
- *
- * There is one kind, because there is one file. The layout and the workload
- * versioned independently while they were sidecars (§8.3); merged into the
- * design document they have no version of their own to state, and a shape that
- * can hold several kinds with one member in it is a shape describing a past.
- */
-
 export type SchemaKind = "design";
 
 /**
@@ -148,28 +127,8 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
     input as Record<string, unknown>,
   );
 
-  /*
-   * **A migration that moved nothing is not a migration**, and saying so is
-   * what keeps §8.1 rule 0 from costing something it never meant to.
-   *
-   * The schema bumps for every addition, and most additions are an optional
-   * field — so the common step is identity, and a file written before it is
-   * still exactly the file it was. Reporting that as migrated would be false
-   * twice over: §8.4 drops the position map for a migrated document, so every
-   * existing file in the world would lose its `kzkt check` annotations the day
-   * an unrelated field was added; and §8.2 says a document declares the lowest
-   * version expressing its content, so a file with none of the new field is
-   * RIGHT to keep saying what it says, and an offer to rewrite it would be an
-   * offer to make it less readable to somebody else.
-   *
-   * Reference identity is the test because a step that transforms builds a new
-   * object and one that does not returns its argument. Conservative in the
-   * direction that matters: a rebuilt-but-identical value loses positions,
-   * which is a lost annotation rather than a wrong one.
-   *
-   * The stamp is the runner's rather than each step's, so a migration only ever
-   * has to describe what it does to the CONTENT.
-   */
+  // A step that transforms builds a new object, and one that moves nothing returns its argument.
+  // The stamp is the runner's, so a step only describes what it does to the content.
   const hasMoved = value !== input;
   return from === schema.latestSchemaVersion || !hasMoved
     ? { value, migratedFromSchemaVersion: undefined, migratedFromSchemaLine: undefined }

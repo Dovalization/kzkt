@@ -2,21 +2,6 @@ import { isMap, isNode, isScalar, isSeq } from "yaml";
 
 import type { Document, LineCounter } from "yaml";
 
-/**
- * Where each value sat in the file it was parsed from.
- *
- * The CI gate reads this to point an annotation at `checkout.design.yaml:47`
- * rather than at the file, and that is most of the difference between a gate a team
- * leaves on and one they mute. Retaining positions was cheap while the parser
- * was being written and would have been expensive once the parse path had
- * consumers. Phase 19 has the argument.
- *
- * A migrated document has no position map at all rather than an approximate
- * one (FORMAT §8.4): a line number that is sometimes wrong is worse
- * than none, because a user who follows one to the wrong field stops trusting
- * all of them and cannot tell which kind they are looking at.
- */
-
 export interface SourcePosition {
   /** 1-based, as an editor and a forge both count. */
   line: number;

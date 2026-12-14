@@ -10,23 +10,6 @@ import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
 import type { z } from "zod";
 
-/**
- * A document ↔ the bytes on disk, and the only module here that knows YAML.
- *
- * **The `yaml` dependency stops at this file, and callers reach it through a
- * dynamic `import()`.** That is the treatment `import-form.tsx` already gives
- * the same parser — see `kubernetes-import/manifest.ts` — and it keeps ~40KB
- * off every page load for a cost that falls on whoever opens a design from a
- * repository. The split point is the caller's `import()`, not an async
- * function in here, which is why everything below is synchronous.
- *
- * Emission is pinned harder than "valid YAML" because FORMAT exists
- * to be implemented twice: two libraries' ideas of when a string needs quotes
- * differ, and the first time they disagree is a design that round-trips
- * through one tool and changes under the other. §4.1 and §4.7 are the rules,
- * and `getScalarStyle` is where they are enforced rather than inherited.
- */
-
 export interface ParsedDocument<T> {
   document: T;
   /**
@@ -135,21 +118,6 @@ const toFormatError = (error: z.ZodError): FormatError => {
 };
 
 /**
- * Text → a document of the current version, in the one order that works.
- *
- * Syntax, then the numbers, then the version, then the shape. The version has
- * to come before Zod (§8.1 rule 2), and the non-finite walk has to come before
- * the version, so that the path it names is a path into the file the user is
- * looking at rather than into whatever a migration turned it into.
- *
- * **`parseDesignText` is the API; this is exported so a test can drive the
- * version machinery with a synthetic schema.** That mattered more when every
- * shipped schema was at `@1` with an empty chain and migration was unreachable
- * through the wrapper. It still earns its keep: a synthetic chain can be given
- * a gap, a version far in the future, or three steps, none of which the real
- * one has.
- */
-/**
  * Where a duplicate key sits: the path of the mapping that holds it, and the
  * key. The parser's own message gives a line and nothing else, and a person
  * with a long file wants to know which collection to look in.
@@ -179,6 +147,11 @@ const findDuplicateKey = (
   return found[0];
 };
 
+/**
+ * Syntax, then the numbers, then the version, then the shape. The version comes before Zod (FORMAT
+ * §8.1 rule 2), and the non-finite walk comes before the version, so that a path it names is a path
+ * into the file that the user reads.
+ */
 export const parseVersionedText = <T>(
   zodSchema: z.ZodType<T>,
   versioned: VersionedSchema,
