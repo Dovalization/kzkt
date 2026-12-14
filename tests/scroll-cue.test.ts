@@ -26,6 +26,14 @@ describe("the cue at the foot of a scroll region", () => {
     expect(bottomPanelSource.match(/"scroll-cue /g)).toHaveLength(1);
   });
 
+  it("draws the chevron in the colour of --muted-foreground", () => {
+    const mutedForeground = /--muted-foreground:\s*(#[0-9a-f]{6});/i.exec(globalsCss)?.[1];
+    expect(mutedForeground, "--muted-foreground is not a hex colour in globals.css").toBeDefined();
+    const encodedColour = (mutedForeground ?? "").replace("#", "%23");
+
+    expect(readRule(FADE_SELECTOR)).toContain(`stroke='${encodedColour}'`);
+  });
+
   it("is declared only where scroll timelines exist, so that nothing else changes without them", () => {
     const supportsBlock = globalsCss.slice(
       globalsCss.indexOf("@supports (animation-timeline: scroll())"),
