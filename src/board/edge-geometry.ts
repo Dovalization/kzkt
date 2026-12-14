@@ -1,3 +1,4 @@
+import { GRID_STEP } from "./grid";
 import { getFooterDrop } from "./node-frame";
 import { CREST_RISE } from "./node-geometry";
 
@@ -25,11 +26,23 @@ export interface EdgeEndNode {
 export const ORTHOGONAL_STUB = 24;
 
 /**
+ * How far above a card's top edge every top elbow sits: the stub and the crest's rise, rounded up
+ * to the grid. The elbow is then on the grid for every slot, whatever the height of the port.
+ */
+export const TOP_ELBOW_HEIGHT = Math.ceil((ORTHOGONAL_STUB + CREST_RISE) / GRID_STEP) * GRID_STEP;
+
+/**
  * The plain stub for an end on this side. On the bottom side it is measured from the
  * foot of the footer, so a footer that opens shortens the end and never moves the route.
+ * On the top side it is measured from the top edge, so a port on the crest's rim, which stands
+ * `riseUnits` above that edge, turns at the same height as a port on the edge.
  */
-export const getPlainStub = (side: EdgeSide): number =>
-  side === "bottom" ? ORTHOGONAL_STUB + getFooterDrop(1) : ORTHOGONAL_STUB;
+export const getPlainStub = (side: EdgeSide, riseUnits: number = 0): number => {
+  if (side === "bottom") return ORTHOGONAL_STUB + getFooterDrop(1);
+  if (side === "top") return TOP_ELBOW_HEIGHT - riseUnits;
+
+  return ORTHOGONAL_STUB;
+};
 
 /**
  * Every edge as a polyline, whichever shape it is drawn in.

@@ -9,7 +9,7 @@ import {
 } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { getExtentBounds, getExtentSize } from "./node-frame";
-import { getCardBounds } from "./node-geometry";
+import { getCardBounds, getCrestRiseAt } from "./node-geometry";
 import {
   buildAlignedOffsets,
   getLatticeIndex,
@@ -274,7 +274,9 @@ export function resolveEdgeAttachments(
       const offset = offsets[index];
       if (!position || offset === undefined) return;
 
-      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(position, side, offset));
+      const port = getPointAtOffset(position, side, offset);
+      placed.set(`${entry.edgeId}:${entry.end}`, port);
+      const riseUnits = side === "top" ? getCrestRiseAt(position, port.x) : 0;
       /*
        * Nested outward in the order the offsets already run, so the approaches do
        * not cross each other on their way in — the same ordering the offsets use,
@@ -283,8 +285,8 @@ export function resolveEdgeAttachments(
       stubLengthByEnd.set(
         `${entry.edgeId}:${entry.end}`,
         hasWaypoints(design.routes?.[entry.edgeId])
-          ? getPlainStub(side)
-          : getPlainStub(side) + index * STUB_PITCH,
+          ? getPlainStub(side, riseUnits)
+          : getPlainStub(side, riseUnits) + index * STUB_PITCH,
       );
     });
 
