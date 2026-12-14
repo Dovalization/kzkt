@@ -147,22 +147,6 @@ const withShards = (resolved: ResolvedCapacity, shards: number): ResolvedCapacit
   sharding: { ...resolved.sharding, shards: shards },
 });
 
-/**
- * What a node WOULD reach at a hypothetical `replicas`/`shards`, through
- * the solver's own arithmetic rather than a copy of it.
- *
- * **It was a copy until 2026-08-31, and the copy went stale the moment the
- * formula moved.** `toCapacity` changed a shard's ceiling from a share of the
- * fleet to the machine it lives on, and this file kept the old expression — so
- * the resolver and the solver disagreed about capacity, which is the one thing
- * a fix resolver must not do: it searches for a number that clears a finding
- * the solver raised, and a search against different arithmetic can return a
- * number that does not.
- *
- * Nothing caught it, because every fixture happened to sit where the two forms
- * agree. Calling `toCapacity` is the durable answer — there is one formula now,
- * and no way for the second to drift.
- */
 const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: number): number =>
   toCapacity(replicas, withShards(resolved, shards)).effectiveRps;
 
@@ -253,8 +237,7 @@ const getOwnHoldMeanMs = (resolved: ResolvedCapacity, writeShare: number): numbe
  * `clears` is monotonic — false up to some point, true from then on, which
  * every capacity-based fix in this file satisfies: more replicas never
  * makes latency or utilisation worse. Doubles to find an upper bound, then
- * bisects within it — local and pure, no `solve()` anywhere in it, unlike
- * the search Phase 13 scopes for `retry.storm`.
+ * bisects within it.
  * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
  * a fix genuinely out of capacity's reach, not a failure of the search.
  */
@@ -400,11 +383,6 @@ const assertNoStatedRateLimit = (rule: Rule, subjectId: string, node: NodeInstan
 /**
  * The minimum `replicas` — and, if replicas alone cannot, `shards` too — that
  * brings a node's `utilisation` under the threshold its rule states.
- *
- * Reading the solved `offeredRps` once is safe because it is
- * upstream-determined, not inflated by this node's own saturation.
- * Phase 13 has the derivation, and why capacity can never clear
- * the `skewPenalty` conjunct.
  */
 const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
@@ -452,12 +430,7 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
 /**
  * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
  * `shards` too — that brings the edge's own `timeoutRate` under the
- * threshold its rule states. Searched rather than inverted: every stage is easy
- * to evaluate forward, hard to invert as one expression, and the composition
- * stays monotonic (Phase 13).
- *
- * The three guards below all protect one assumption — that the solved
- * `offeredRps` stays true across every candidate searched.
+ * threshold its rule states.
  */
 const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
@@ -563,12 +536,6 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
  * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
  * `shards` too — that brings the edge's own `amplification` under the
  * threshold its rule states.
- *
- * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
- * fixed-point output with no local formula to search instead, so a candidate is
- * evaluated by building the design this fix would produce and solving it.
- * Phase 13 has why the other two fixes' preconditions do not
- * apply here, and why an unsettled solve never counts as clearing.
  */
 const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, input } = context;
@@ -709,16 +676,6 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
 
   switch (bareField) {
     /*
-     * Taking an edge OFF the caller's budget, which is two fields rather than
-     * one — `mode: async` and no `awaited`.
-     *
-     * Its own arm rather than `mode`'s, because `mode`'s reads the rule's own
-     * `mode` predicate to know which way to flip and a rule matching the
-     * `awaited` condition states none. It also has to clear the edge's own
-     * `awaited`: an `async` edge that still declares `awaited: true` is on the
-     * budget exactly as a `sync` one is, so flipping the mode alone would
-     * leave the finding standing and the fix button proving nothing.
-     *
      * `undefined` REMOVES the key rather than storing `false` — `patchEdge`
      * reads a missing key back as `undefined` and `clearedBy` treats that as a
      * clear, which is also what keeps the design sparse (invariant 3).

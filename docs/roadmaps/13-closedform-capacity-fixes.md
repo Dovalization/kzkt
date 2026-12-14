@@ -333,6 +333,8 @@ a field at all — requiring their absence would make this rule's own fix inappl
 every case the rule fires on. Both gaps close themselves once the mechanism stops
 approximating and starts calling the real solver.
 
+A candidate whose solve does not converge never clears the finding. An unsettled solve stops at figures that prove nothing.
+
 **Monotonicity, confirmed rather than assumed**, closing the one thing this record left
 unverified since the gate: a new test re-solves the same design at `replicas` 1, 2 and 3 and
 asserts `amplification` strictly decreases across all three — 2.61 → 2.10 → 1.0005 in the
