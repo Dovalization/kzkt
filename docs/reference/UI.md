@@ -400,6 +400,28 @@ A dialog for an action that cannot be undone has one step. The subject, the warn
 
 The dialog asks for a typed phrase only when nothing can recover the work. A confirm button under the pointer does not stop a person who acts without reading. A phrase on every action teaches people to type past it. The match is exact. It is not trimmed and it is not case-folded, because "almost typed it" is no evidence that the person read the row.
 
+### A group shows its kind with an outline
+
+The outline says what crossing the edge means. The glyph says which tag. Every group panel has the same neutral fill.
+
+A boundary is what a crossing means, and there are three. A group with no boundary has a solid outline. Crossing its edge means nothing.
+
+A network boundary has a dashed outline. Crossing it is a hop that costs time and crosses a security line. A failure domain has a doubled outline, two thin lines. Its contents fail together.
+
+Each suggested tag names one boundary and one glyph. The tag `trust-zone` is a network boundary with a shield. The tag `external` marks a service that the design calls and does not run, such as a payment provider. It is also a network boundary, with a globe.
+
+The tag `deployment` is a failure domain with a server. The tag `logical` has no boundary and no glyph. A tag that a user types freely draws nothing.
+
+A group with several tags takes the outline of its strongest boundary, in the order network, failure domain, none. It shows one glyph for each tag, in the order trust zone, external, deployment. A group nested in a tagged group takes no kind from it.
+
+The kind is a boundary and not a hue. The hues of the board are spent on status and on category, so a third meaning in colour reads as one of those two. A dashed line is also the convention in threat modelling for a trust boundary.
+
+The board draws these from `groupKindsById`, which `getGroupKindsById` in `src/board/group-kinds.ts` resolves from the tags. The renderer never reads `tags`. Dash length, the gap between the two lines and the glyph size are screen pixels, so the outline keeps its shape at every zoom tier. The glyph follows the name, which is drawn at every tier.
+
+To add a tag, add it to `SUGGESTED_GROUP_TAGS`. The compiler then asks for a row in `GROUP_KIND_LOOK`, which names its boundary and its glyph. Put the tag in the precedence list beside it. If the glyph is new, add its drawing to `type-icons.ts`. Add one panel to the story `GroupKinds`.
+
+A new outline appears only with a new kind of boundary. For that, add a row to `GROUP_BOUNDARY_OUTLINE` and to its precedence list. A test checks that the tables, the lists and the tags agree.
+
 ---
 
 ## 3. Colour and type

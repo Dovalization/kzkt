@@ -159,7 +159,7 @@ algebra over the design. No rate goes into the walk, so its answer is the same a
 factor.
 
 **Groups nest, and they carry tags.** For a tag, a node is in the nearest group with that tag that holds it, directly or through nested groups (`parentId`, `childIds`). The tags are an open set, and
-`SUGGESTED_GROUP_TAGS` gives `deployment`, `trust-zone` and `logical` as starters. One group can
+`SUGGESTED_GROUP_TAGS` gives `deployment`, `trust-zone`, `external` and `logical` as starters. One group can
 carry more than one tag. Tags let a rule ask what fails together and what crosses a trust boundary.
 `network.cross-zone-sync-call` is a rule that needs them (`docs/roadmaps/06-group-authoring.md`).
 
