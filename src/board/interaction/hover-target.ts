@@ -191,7 +191,7 @@ const resolve = (
   }
 
   if (hit.kind === "badgeGroup") {
-    const at = resolvePositions(design).get(hit.nodeId);
+    const position = resolvePositions(design).get(hit.nodeId);
     // The whole run's box, so the tooltip sits under the group it names rather
     // than under whichever disc the pointer happened to enter.
     const badgeGroupCounts = showing.badgeGroupCounts?.get(hit.nodeId);
@@ -202,7 +202,9 @@ const resolve = (
       index: hit.index,
       screen: buildProjectedRect(
         projector,
-        at && badgeGroupCounts && getStatusBadgeGroupBounds(at, badgeGroupCounts, hit.index),
+        position &&
+          badgeGroupCounts &&
+          getStatusBadgeGroupBounds(position, badgeGroupCounts, hit.index),
         point,
       ),
     };
@@ -218,9 +220,11 @@ const resolve = (
   if (hit.kind === "port") return { kind: "port", nodeId: hit.nodeId, side: hit.side };
 
   const waitsOnRowIndex = showing.waitsOnRows?.get(hit.nodeId);
-  const at = resolvePositions(design).get(hit.nodeId);
+  const position = resolvePositions(design).get(hit.nodeId);
   const waitsOnRow =
-    waitsOnRowIndex === undefined || !at ? undefined : getBodyRowBounds(at, waitsOnRowIndex);
+    waitsOnRowIndex === undefined || !position
+      ? undefined
+      : getBodyRowBounds(position, waitsOnRowIndex);
   const world = projector.unproject(point);
   const isOverWaitsOnRow =
     hit.kind === "node" &&

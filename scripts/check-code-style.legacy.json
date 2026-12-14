@@ -163,7 +163,6 @@
       "whatAReloadDoes": 1
     },
     "src/board/arrange.ts": {
-      "at": 1,
       "landedAt": 1
     },
     "src/board/brandes-koepf.ts": {

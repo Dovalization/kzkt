@@ -219,15 +219,15 @@ export const planDuplicate = (
   if (originals.length === 0) return undefined;
 
   const copies = originals.map((node) => {
-    const at = positions.get(node.id);
+    const position = positions.get(node.id);
     const copy = { ...node, id: newId() };
     return {
       command: {
         op: "addNode" as const,
         node: copy,
-        ...(at === undefined
+        ...(position === undefined
           ? {}
-          : { layout: { x: at.x + DUPLICATE_OFFSET, y: at.y + DUPLICATE_OFFSET } }),
+          : { layout: { x: position.x + DUPLICATE_OFFSET, y: position.y + DUPLICATE_OFFSET } }),
       },
       id: copy.id,
     };
@@ -325,7 +325,9 @@ export function attachKeyboardControls({
 
     const target = buildMoveDesign(design.getState().design);
     const settled = new Map(
-      [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, snapStep)] as const),
+      [...target.positions].map(
+        ([nodeId, position]) => [nodeId, snapPoint(position, snapStep)] as const,
+      ),
     );
     const moves = planNodeMove(
       target,

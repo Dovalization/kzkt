@@ -82,14 +82,14 @@ const toMoveGrab = (
   const placed = resolvePositions(design);
   const origins = new Map(
     nodeIds.flatMap((nodeId) => {
-      const at = placed.get(nodeId);
-      return at ? [[nodeId, at] as const] : [];
+      const position = placed.get(nodeId);
+      return position ? [[nodeId, position] as const] : [];
     }),
   );
 
   const grabbed = [...origins].reduce<{ id: string; away: number } | undefined>(
-    (nearest, [nodeId, at]) => {
-      const away = Math.hypot(at.x - world.x, at.y - world.y);
+    (nearest, [nodeId, position]) => {
+      const away = Math.hypot(position.x - world.x, position.y - world.y);
       return nearest && nearest.away <= away ? nearest : { id: nodeId, away };
     },
     undefined,

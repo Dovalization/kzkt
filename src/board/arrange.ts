@@ -42,15 +42,16 @@ export function alignNodes(
   alignment: Alignment,
 ): Map<string, Point> {
   const placed = nodeIds.flatMap((id) => {
-    const at = positions.get(id);
-    return at ? [{ id, at }] : [];
+    const position = positions.get(id);
+    return position ? [{ id, position }] : [];
   });
   if (placed.length < 2) return new Map();
 
   const extent = getCardSizeAlong(alignment);
   const axis = AXIS_OF_ALIGNMENT[alignment];
-  const getAlongCoordinate = (at: Point): number => (axis === "horizontal" ? at.x : at.y);
-  const values = placed.map(({ at }) => getAlongCoordinate(at));
+  const getAlongCoordinate = (position: Point): number =>
+    axis === "horizontal" ? position.x : position.y;
+  const values = placed.map(({ position }) => getAlongCoordinate(position));
 
   const target =
     alignment === "left" || alignment === "top"
@@ -63,9 +64,9 @@ export function alignNodes(
           extent / 2;
 
   return new Map(
-    placed.map(({ id, at }) => [
+    placed.map(({ id, position }) => [
       id,
-      axis === "horizontal" ? { x: target, y: at.y } : { x: at.x, y: target },
+      axis === "horizontal" ? { x: target, y: position.y } : { x: position.x, y: target },
     ]),
   );
 }
@@ -80,30 +81,33 @@ export function distributeNodes(
 ): Map<string, Point> {
   const placed = nodeIds
     .flatMap((id) => {
-      const at = positions.get(id);
-      return at ? [{ id, at }] : [];
+      const position = positions.get(id);
+      return position ? [{ id, position }] : [];
     })
     .sort((left, right) =>
-      axis === "horizontal" ? left.at.x - right.at.x : left.at.y - right.at.y,
+      axis === "horizontal"
+        ? left.position.x - right.position.x
+        : left.position.y - right.position.y,
     );
   if (placed.length < 3) return new Map();
 
   const extent = axis === "horizontal" ? CARD_SIZE.width : CARD_SIZE.height;
-  const at = (entry: { at: Point }): number => (axis === "horizontal" ? entry.at.x : entry.at.y);
+  const getAlongCoordinate = (entry: { position: Point }): number =>
+    axis === "horizontal" ? entry.position.x : entry.position.y;
 
   const first = placed[0];
   const last = placed[placed.length - 1];
   if (!first || !last) return new Map();
 
-  const length = at(last) + extent - at(first);
+  const length = getAlongCoordinate(last) + extent - getAlongCoordinate(first);
   const gap = (length - placed.length * extent) / (placed.length - 1);
 
   return new Map(
     placed.map((entry, index) => [
       entry.id,
       axis === "horizontal"
-        ? { x: at(first) + index * (extent + gap), y: entry.at.y }
-        : { x: entry.at.x, y: at(first) + index * (extent + gap) },
+        ? { x: getAlongCoordinate(first) + index * (extent + gap), y: entry.position.y }
+        : { x: entry.position.x, y: getAlongCoordinate(first) + index * (extent + gap) },
     ]),
   );
 }
@@ -190,8 +194,8 @@ export function buildFlowArrangement(
 ): FlowArrangement {
   const within = new Set(nodeIds);
   const placed = nodeIds.flatMap((id) => {
-    const at = positions.get(id);
-    return at ? [{ id, at }] : [];
+    const position = positions.get(id);
+    return position ? [{ id, position }] : [];
   });
   if (placed.length < 2) return { moved: new Map(), routes: new Map(), refused: false };
 
@@ -209,7 +213,7 @@ export function buildFlowArrangement(
     y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2,
   });
 
-  const before = toCentre(placed.map(({ at }) => at));
+  const before = toCentre(placed.map(({ position }) => position));
   const after = toCentre(Object.values(laid.layout));
   const delta = snapPoint({ x: before.x - after.x, y: before.y - after.y }, step);
   const landedAt = (shift: Point) =>

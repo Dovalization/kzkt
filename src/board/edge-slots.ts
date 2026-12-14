@@ -22,8 +22,8 @@ const SIDES: EdgeSide[] = ["top", "right", "bottom", "left"];
  * the nearest wall. Distances to all four rather than a quadrant test, because a card is
  * not square in general and the diagonals would lie about a wide one.
  */
-const getNearestSide = (at: Point, near: Point): EdgeSide => {
-  const box = getCardBounds(at);
+const getNearestSide = (position: Point, near: Point): EdgeSide => {
+  const box = getCardBounds(position);
   const away: Record<EdgeSide, number> = {
     left: Math.abs(near.x - box.minX),
     right: Math.abs(near.x - box.maxX),
@@ -111,10 +111,10 @@ export const buildCandidatePortPoints = (
   /** The ports another edge chosen, from `collectChosenPorts`. Those dots are not offered. */
   withheld: ReadonlySet<string> = new Set(),
 ): { side: EdgeSide; point: Point; slot: number }[] => {
-  const at = lookup(nodeId)?.position;
-  if (!at) return [];
+  const position = lookup(nodeId)?.position;
+  if (!position) return [];
 
-  const sides = near === undefined ? SIDES : [getNearestSide(at, near)];
+  const sides = near === undefined ? SIDES : [getNearestSide(position, near)];
 
   return sides.flatMap((side) => {
     /*
@@ -124,11 +124,11 @@ export const buildCandidatePortPoints = (
      * dots. That is the honest count — every one of them is a place the drop can land and
      * a place the file can name — and only the one card under the pointer draws them.
      */
-    const span = buildSideSpan(at, side);
+    const span = buildSideSpan(position, side);
 
     return Array.from({ length: getPortsPerSide(span) }, (_, slot) => ({
       side,
-      point: getPointAtOffset(at, side, getPortOffset(span, side, slot)),
+      point: getPointAtOffset(position, side, getPortOffset(span, side, slot)),
       slot,
     })).filter(({ slot }) => !withheld.has(`${side}:${String(slot)}`));
   });
@@ -253,8 +253,8 @@ export const findCandidateNodeAt = (
   if (covering) return covering[0];
 
   const retainedNodeId = current === unreachable ? undefined : current;
-  const at = retainedNodeId === undefined ? undefined : positions.get(retainedNodeId);
-  if (at && isWithinRevealDistance(at, pointer, projector, RELEASE_DISTANCE_PX))
+  const position = retainedNodeId === undefined ? undefined : positions.get(retainedNodeId);
+  if (position && isWithinRevealDistance(position, pointer, projector, RELEASE_DISTANCE_PX))
     return retainedNodeId;
 
   return offering.reduce<{ id: string; away: number } | undefined>((nearest, [id, position]) => {

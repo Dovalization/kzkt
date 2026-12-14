@@ -129,8 +129,8 @@ export const getLandingSpot = (
   step: SnapStep,
 ): Point | undefined => {
   const positions = resolvePositions(design);
-  const at = positions.get(nodeId);
-  if (!at) return undefined;
+  const position = positions.get(nodeId);
+  if (!position) return undefined;
 
   const pitch = getPitchAt(step);
 
@@ -145,7 +145,7 @@ export const getLandingSpot = (
           ? { x: 0, y: pitch.down }
           : { x: 0, y: -pitch.down };
 
-  const lands = { x: at.x + delta.x, y: at.y + delta.y };
+  const lands = { x: position.x + delta.x, y: position.y + delta.y };
 
   /*
    * The SAME rule the palette drop is judged by (49.6), rather than a second

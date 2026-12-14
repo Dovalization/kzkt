@@ -119,7 +119,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
     const other = lookup(otherId);
     if (!here || !other) return undefined;
 
-    const at = here.position;
+    const position = here.position;
     const towards = other.position;
 
     const chosenSide = design.routes?.[edge.id]?.[end]?.side;
@@ -130,7 +130,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
       edgeId: edge.id,
       end,
       nodeId,
-      side: chosenSide ?? getFacingSide(at, towards),
+      side: chosenSide ?? getFacingSide(position, towards),
       towards,
     };
   };
@@ -270,11 +270,11 @@ export function resolveEdgeAttachments(
     );
 
     ordered.forEach((entry, index) => {
-      const at = lookup(entry.nodeId)?.position;
+      const position = lookup(entry.nodeId)?.position;
       const offset = offsets[index];
-      if (!at || offset === undefined) return;
+      if (!position || offset === undefined) return;
 
-      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(at, side, offset));
+      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(position, side, offset));
       /*
        * Nested outward in the order the offsets already run, so the approaches do
        * not cross each other on their way in — the same ordering the offsets use,
@@ -304,8 +304,8 @@ export function resolveEdgeAttachments(
    * is the part that could have gone elsewhere.
    */
   const cards = design.nodes.flatMap((node) => {
-    const at = lookup(node.id)?.position;
-    return at ? [getCardBounds(at)] : [];
+    const position = lookup(node.id)?.position;
+    return position ? [getCardBounds(position)] : [];
   });
 
   /*
@@ -323,8 +323,8 @@ export function resolveEdgeAttachments(
    */
   const extentByNode = new Map(
     design.nodes.flatMap((node) => {
-      const at = lookup(node.id)?.position;
-      return at ? [[node.id, getExtentBounds(at)] as const] : [];
+      const position = lookup(node.id)?.position;
+      return position ? [[node.id, getExtentBounds(position)] as const] : [];
     }),
   );
 
@@ -370,17 +370,17 @@ export function resolveEdgeAttachments(
       (index) => declared[index] as Point,
     );
 
-    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; bends: Point[] }>(
-      ({ at, isHorizontal, bends }, waypoint) => ({
-        at: waypoint,
+    const walked = waypoints.reduce<{ point: Point; isHorizontal: boolean; bends: Point[] }>(
+      ({ point, isHorizontal, bends }, waypoint) => ({
+        point: waypoint,
         isHorizontal: !isHorizontal,
         bends: [
           ...bends,
-          isHorizontal ? { x: waypoint.x, y: at.y } : { x: at.x, y: waypoint.y },
+          isHorizontal ? { x: waypoint.x, y: point.y } : { x: point.x, y: waypoint.y },
           waypoint,
         ],
       }),
-      { at: leaving, isHorizontal: !isTopOrBottom(fromSide), bends: [] },
+      { point: leaving, isHorizontal: !isTopOrBottom(fromSide), bends: [] },
     );
 
     /*
@@ -398,13 +398,15 @@ export function resolveEdgeAttachments(
     const getAlongCoordinate = (point: Point): number => (walked.isHorizontal ? point.x : point.y);
     const isReversing =
       corner !== undefined &&
-      Math.sign(getAlongCoordinate(arriving) - getAlongCoordinate(walked.at)) ===
-        -Math.sign(getAlongCoordinate(walked.at) - getAlongCoordinate(corner));
+      Math.sign(getAlongCoordinate(arriving) - getAlongCoordinate(walked.point)) ===
+        -Math.sign(getAlongCoordinate(walked.point) - getAlongCoordinate(corner));
     const isClosingOnFreeAxis = walked.isHorizontal !== isReversing;
 
     return [
       ...walked.bends,
-      isClosingOnFreeAxis ? { x: arriving.x, y: walked.at.y } : { x: walked.at.x, y: arriving.y },
+      isClosingOnFreeAxis
+        ? { x: arriving.x, y: walked.point.y }
+        : { x: walked.point.x, y: arriving.y },
     ];
   };
 
