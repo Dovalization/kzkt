@@ -16,7 +16,13 @@ import {
   getRowBox,
 } from "@/board/edge-label-placement";
 import { getFooterDrop } from "@/board/node-frame";
-import { BODY_INSET, CREST_RISE, getStackDepth } from "@/board/node-geometry";
+import {
+  BODY_INSET,
+  CREST,
+  CREST_RISE,
+  getCrestCentre,
+  getStackDepth,
+} from "@/board/node-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { buildEdgeAnnotationObstacles, buildEdgeAnnotationRequests } from "@/render/edge-labels";
 import { buildEdgeBadges } from "@/render/edge-layer";
@@ -59,16 +65,16 @@ const toDesign = (id: string): Design => {
 };
 
 /** Region's label beside a finding on its one vertical edge, and the badge the board paints there. */
-const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
+const placeBesidePaintedBadge = (isFooterOpen: boolean, sessionsDropUnits: number = CREST_RISE) => {
   const starterDesign = toDesign("region.split");
   const sessions = starterDesign.layout?.sessions;
   // The top port of the session cache rides the crest, which takes CREST_RISE from the run.
-  // The card sits that far lower, so the run keeps the length that this test measures.
+  // The card sits that far lower, so the run keeps the length that the first test measures.
   const design: Design = {
     ...starterDesign,
     layout: {
       ...starterDesign.layout,
-      sessions: { ...sessions, x: sessions?.x ?? 0, y: (sessions?.y ?? 0) - CREST_RISE },
+      sessions: { ...sessions, x: sessions?.x ?? 0, y: (sessions?.y ?? 0) - sessionsDropUnits },
     },
   };
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
@@ -110,7 +116,12 @@ const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
   const centre = projector.project(painted.centre);
   const radius = EDGE_BADGE_RADIUS * projector.getScaleAt(painted.centre);
 
+  const sessionsPosition = design.layout?.sessions;
+  if (!sessionsPosition) throw new Error("fixture: the starter lost its session cache");
+  const crestCentre = projector.project(getCrestCentre(sessionsPosition));
+
   return {
+    crest: { centre: crestCentre, radius: CREST.radius * projector.getScaleAt(sessionsPosition) },
     plate: getRowBox(row),
     badge: {
       minX: centre.x - radius,
@@ -138,5 +149,14 @@ describe("an edge label and the badge the board paints", () => {
       plate.maxY > badge.minY;
 
     expect(isOverlapping).toBe(false);
+  });
+
+  it("clears the crest of the session cache on the starter as it is laid out", () => {
+    const { plate, crest } = placeBesidePaintedBadge(false, 0);
+    const nearestX = Math.min(Math.max(crest.centre.x, plate.minX), plate.maxX);
+    const nearestY = Math.min(Math.max(crest.centre.y, plate.minY), plate.maxY);
+    const distanceToCrest = Math.hypot(nearestX - crest.centre.x, nearestY - crest.centre.y);
+
+    expect(distanceToCrest).toBeGreaterThanOrEqual(crest.radius);
   });
 });
