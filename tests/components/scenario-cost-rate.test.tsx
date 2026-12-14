@@ -37,9 +37,10 @@ describe("the dollars per cost unit, in the Objectives panel", () => {
     open();
 
     await user.type(rateField(), "0,05");
+    expect(screen.getByLabelText("rate")).toHaveTextContent("0.05");
+    await user.tab();
 
     expect(rateField()).toHaveValue("0.05");
-    expect(screen.getByLabelText("rate")).toHaveTextContent("0.05");
   });
 
   it("puts the figure back in the box when a user leaves it with text that is not a number", async () => {

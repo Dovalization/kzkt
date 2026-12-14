@@ -1,10 +1,40 @@
+import { useState } from "react";
+
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
-import type { ChangeEvent, ComponentProps, KeyboardEvent } from "react";
+import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent } from "react";
 
 type NumberInputProps = Omit<ComponentProps<"input">, "type">;
 
 const TYPED_CHARACTERS = /^[0-9.,+\-eE]*$/;
+
+const DIGIT_GROUP = /^[0-9]{3}$/;
+const WHOLE_NUMBER = /^[+-]?[0-9]+$/;
+const NON_ZERO_DIGIT = /[1-9]/;
+
+/**
+ * The figure a typed text means, as text a caller can parse, or `undefined` while it means none
+ * yet. A comma followed by exactly three digits, after a whole number that is not zero, groups
+ * thousands: "10,000" is 10000 and "1,234" is 1234. Any other single comma is the decimal point:
+ * "1,5" is 1.5 and "0,125" is 0.125. A text that ends in a comma is not read.
+ */
+const readTypedFigure = (typed: string): string | undefined => {
+  if (!typed.includes(",")) return typed;
+  if (typed.endsWith(",")) return undefined;
+
+  const [whole = "", ...afterCommas] = typed.split(",");
+  const isGrouped =
+    WHOLE_NUMBER.test(whole) &&
+    NON_ZERO_DIGIT.test(whole) &&
+    afterCommas.every((group) => DIGIT_GROUP.test(group));
+  if (isGrouped) return [whole, ...afterCommas].join("");
+  if (afterCommas.length === 1) return `${whole}.${afterCommas.join("")}`;
+  return undefined;
+};
+
+/** A point and a comma together are refused, as a letter is: the comma's meaning is unknown. */
+const isRefused = (typed: string): boolean =>
+  !TYPED_CHARACTERS.test(typed) || (typed.includes(".") && typed.includes(","));
 
 const countDecimals = (figure: number): number => figure.toString().split(".")[1]?.length ?? 0;
 
@@ -29,8 +59,10 @@ function findNextGridValue(
  * `<input type="number">` draws its value with the decimal separator of the browser, so a user
  * with a Portuguese browser saw "0,125" in a field beside a figure that read "0.125" (A87), and
  * `lang` on the page does not change that. A text field with the same role shows what the app
- * gives it. A typed comma becomes a point, and a typed letter is refused, as in the native field.
- * A paste loses its surrounding spaces. ArrowUp and ArrowDown move to the next value on the grid of
+ * gives it. The caller gets the figure that `readTypedFigure` reads, with a point, and the field
+ * shows the text as typed until it loses focus, so a comma that groups thousands survives the
+ * keys before its third digit. A typed letter is refused, as in the native field, and so is a
+ * point beside a comma. A paste loses its surrounding spaces. ArrowUp and ArrowDown move to the next value on the grid of
  * `step`, counted from `min`, and stay inside `min` and `max`, as in the native field. The spin
  * buttons and the wheel are gone.
  */
@@ -40,9 +72,14 @@ export function NumberInput({
   step: stepAttribute = 1,
   onChange,
   onKeyDown,
+  onBlur,
   value,
   ...props
 }: NumberInputProps) {
+  const callerText = value === undefined ? "" : String(value);
+  const [typed, setTyped] = useState<{ text: string; callerText: string }>();
+  const shownText = typed?.callerText === callerText ? typed.text : value;
+
   const min = minAttribute === undefined ? undefined : Number(minAttribute);
   const max = maxAttribute === undefined ? undefined : Number(maxAttribute);
   const hasStepGrid = stepAttribute !== "any";
@@ -52,10 +89,20 @@ export function NumberInput({
   const valueNow = hasNumber ? parsed : undefined;
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const typed = event.target.value.trim();
-    if (!TYPED_CHARACTERS.test(typed)) return;
-    event.target.value = typed.replace(",", ".");
+    const text = event.target.value.trim();
+    if (isRefused(text)) return;
+
+    const figure = readTypedFigure(text);
+    setTyped({ text, callerText: figure ?? callerText });
+    if (figure === undefined) return;
+
+    event.target.value = figure;
     onChange?.(event);
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLInputElement>): void => {
+    setTyped(undefined);
+    onBlur?.(event);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -89,9 +136,10 @@ export function NumberInput({
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={valueNow}
-      value={value}
+      value={shownText}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
+      onBlur={handleBlur}
       {...props}
     />
   );
