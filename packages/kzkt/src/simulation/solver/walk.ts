@@ -37,80 +37,14 @@ import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { Edge } from "kzkt/design/design";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
-/**
- * One round's answer: every node, every request class, walked once.
- *
- * **Split from `graph.ts` when that file crossed its line budget, and the seam
- * was the one its own module doc already named** — it said it tied the pieces
- * together "across the whole graph AND across rounds", which is two jobs. This
- * is the first: what one pass over the graph derives, given a fixed offered
- * load. `graph.ts` keeps the second, the iteration that decides what that load
- * should be.
- *
- * The walk is post-order — children before parents — because at each node both
- * latency and failure are pure functions of children already final. They are
- * computed together rather than in two passes: `getEdgeTimeoutRate` needs only the
- * target's latency, `getEdgeErrorRate` needs that plus the target's own failure
- * rate, and `getResidualErrorRate` feeds the CALLER's failure one level up, so
- * sequencing them as two walks would need a second pass with a circular
- * dependency between them.
- */
-
-/**
- * One node, for one request class, in one round: its own latency and failure rate,
- * folded together with the downstream services it waits on.
- *
- * A node's failure rate is the LAST thing computed at it, not the first —
- * `getEdgeTimeoutRate` needs only the target's latency, `getEdgeErrorRate` needs
- * that plus the target's own failure rate, and `getResidualErrorRate` feeds the
- * CALLER's failure rate one level up. Latency and failure are computed
- * together in one post-order walk (children before parent) because at each
- * node both are pure functions of children already final — sequencing them
- * as two separate walks would need a second pass with a circular dependency
- * between them.
- *
- * Latency is per request class, matching the schema: `carries` zeroes an edge's
- * reach when a request class does not use it, and `timeoutMs`/`retry`/`fanout` are
- * all `ByRequestClass`, so two request classes can walk different waits through the
- * same node. `NodeState.latencyP99Ms` still shows one number — the worst
- * request class's, taken in `solve.ts` — because the board has one line, not
- * because the walk is request-class-blind.
- *
- * Memoized on `(nodeId, requestClassId)`, but only when the walk did not hit its own
- * cycle guard — caching a truncated result would make a cyclic design's answer
- * depend on which path reached a node first, rather than being the same
- * regardless of path.
- *
- * Everything fixed for the whole round travels in `IterationWalk`, so the recursive
- * call carries only what actually varies down the graph: which node, which
- * request class, and what is already on the stack.
- */
 export interface WalkResult {
   latencyMs: number;
   /**
    * Where `latencyMs` went, and it SUMS to `latencyMs` by construction rather
    * than by a reconciliation step — every term is one of the two already on the
    * line that computes it.
-   *
-   * Emitted because "343ms" alone cannot answer the question a user actually
-   * has, which is whether this node is slow or merely WAITING on something slow.
-   * A client with no service time of its own reads 100% downstream, which is the
-   * honest reading of a source that only forwards.
    */
   breakdown: LatencySplit;
-  /**
-   * The same walk on the registry's stated p50.
-   *
-   * Carried rather than scaled from `latencyMs`, because `serviceTimeMs.p50` is
-   * a number a contributor supplied and the alternative was a constant. The
-   * declared pairs are not exponential — 45/12, 18/3, 4/1, against the 6.64 an
-   * exponential demands — so no single ratio derives one from the other, and
-   * `system.p50` was `p99 × 0.35` with nothing behind the 0.35.
-   *
-   * Walking both costs one more `max` per node and keeps the two consistent by
-   * construction: same queueing factor, same timeout truncation, same expected
-   * attempts.
-   */
   latencyP50Ms: number;
   /**
    * The p50's downstream half, alone.
@@ -121,31 +55,10 @@ export interface WalkResult {
    */
   callWaitP50Ms: number;
   errorRate: number;
-  /** Where `errorRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
   errorBreakdown: ErrorBreakdown;
-  /**
-   * True if this result, or any child's, re-entered a node already on the walk
-   * stack — the signature of a synchronous cycle.
-   *
-   * It reports a fact about the WALK rather than a defect in the answer. The
-   * seed the re-entry reads is last round's, so a cycle's latency converges
-   * over rounds the way its load does; what this drives is the check that it
-   * actually did.
-   */
   enteredCycle: boolean;
 }
 
-/**
- * What a cycle re-enters into: last round's answer for the part of a node's
- * cost that lies BEYOND it.
- *
- * Its own service and queueing are recomputed from this round's load rather
- * than carried, because those are functions of load and load has already
- * moved. Only the downstream terms are self-referential, so only they need a
- * previous value — and seeding with all zeros is exactly the truncation this
- * replaced, which is what makes round one, and every acyclic design, identical
- * to before.
- */
 export interface CycleSeed {
   callWaitP99Ms: number;
   callWaitP50Ms: number;
@@ -157,29 +70,14 @@ export interface IterationWalk {
   designIndex: DesignIndex;
   offered: ReadonlyMap<string, RequestClassRates>;
   served: ReadonlyMap<string, RequestClassRates>;
-  /**
-   * Last round's downstream terms, or nothing on the first round.
-   *
-   * **This is the whole of the change that puts latency into the fixed
-   * point.** `walkNode` used to answer a re-entry with the node's own latency
-   * and no downstream term at all, which under-reported latency — therefore
-   * timeout rate, therefore retries — in exactly the topology most likely to
-   * have a storm, and said so in a finding. Reading last round's value instead
-   * makes latency iterate alongside load: a cycle whose wait is bounded (by a
-   * timeout, or by the drain plateau) settles, and one that is genuinely
-   * unbounded is reported as unbounded rather than as a floor.
-   */
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   /**
    * The nodes whose thread pool binds this round, at the rate it lets through.
    * A node absent from it is held by its rate or by nothing.
    */
   ceilings: ReadonlyMap<string, number>;
-  /** Shared across every node and request class in the round; see the note above. */
   memo: Map<string, WalkResult>;
-  /** One node's own terms, derived once per round and read by every request class's walk. */
   nodeTerms: Map<string, NodeIterationTerms>;
-  /** What a node's callers wait for beyond it, per request class — see `walkDownstream`. */
   downstream: Map<string, Downstream>;
   /** The wait in a full node for a thread beyond the mean hold, once per node. */
   poolWaits: Map<string, number>;
@@ -207,13 +105,6 @@ export interface Downstream {
   enteredCycle: boolean;
 }
 
-/**
- * What a node waits for beyond itself, for one request class: each synchronous child
- * walked, and the slowest of them per quantile. `seen` already holds the node.
- *
- * Its own function because two readers need it: the node's latency, and the
- * mean hold of a full node, which reads every request class before any one is done.
- */
 /** The call's step wait, where the walk does not already see its target's queue full. */
 export const getStepWaitMs = (round: IterationWalk, edge: Edge): number => {
   const waitMs = round.stepWaits.get(edge.id);
@@ -259,13 +150,6 @@ function walkDownstream(
     );
     return {
       edge,
-      // What fraction of this node's requests, for this request class, actually make
-      // the call down this edge: the node's own forwarded fraction (a cache
-      // sends only its misses), times the edge's share, and zero outright when
-      // `carries` excludes the request class. One number drives both halves below,
-      // because the wait a request might suffer and the failure it might
-      // inherit are both conditional on the same event — the request actually
-      // going down the edge.
       reach: getEdgeReach(
         edge,
         requestClassId,
@@ -283,25 +167,6 @@ function walkDownstream(
     };
   });
 
-  // The slowest synchronous child decides the wait, per quantile — but only
-  // among the children enough requests actually visit. The q-quantile of a
-  // mixture cannot live on a path fewer than 1−q of requests take, so each
-  // track keeps a child only when its reach clears that bar. Behind an
-  // 85%-hit cache the store stays in the p99 (15% of requests miss, far more
-  // than 1%) and leaves the p50 — the median request is a hit and never goes
-  // downstream, which is the latency a cache buys and the walk previously
-  // never showed. Which child is slowest can still differ between tracks; a
-  // p50 path is not the p99 path scaled down. This is a two-point reading of
-  // the mixture, and its one sharp edge is stated rather than hidden: a reach
-  // crossing 1−q moves that track in a step, not a slide.
-  //
-  // A fanned-out edge waits for the slowest of its N parallel calls, so the
-  // target's latency is widened through `maxOfN` — its own two walked
-  // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
-  // The timeout side stays per call, deliberately: each of the N calls races
-  // the timeout on its own, and what fan-out multiplies about FAILURE is
-  // already `getFanoutErrorRate`'s to say.
-  //
   // Fitted once per child and read at both tracks — the mixture a retried call
   // inverts depends on the edge and its target, not on the level. Only for the
   // children the p99 can see: a child under that gate is under the p50's too.
@@ -455,12 +320,6 @@ const getOwnWorkShare = (hold: RequestClassHold): number => {
   return meanTotalMs > 0 ? ownWorkMeanMs / meanTotalMs : 1;
 };
 
-/**
- * How long a request holds a thread at this node, on average over the traffic
- * it serves, and the closed network of one replica's pool where it has one.
- * The effective holding time is `threads ÷` the most that closed network
- * serves, which counts the wait for a server inside the threads.
- */
 export const getHoldingTime = (
   round: IterationWalk,
   nodeId: string,
@@ -515,15 +374,6 @@ export const getHoldingTime = (
   };
 };
 
-/**
- * How long a request holds a thread at this node, on average over the traffic
- * it serves: its own work and its wait on synchronous calls. A full node's own
- * work is not inflated, as in `nodeLatencyMs`, and the wait in the queue in
- * front is never in it.
- *
- * Walked from the node itself, so the answer does not depend on which path
- * reached it.
- */
 export const getHoldingTimeMeanMs = (
   round: IterationWalk,
   nodeId: string,
@@ -618,15 +468,6 @@ const getPoolWaitP99Ms = (
       )
     : meanMs;
 
-/**
- * The pool wait of a node below its limit, from its closed network: the closed
- * network's whole wait, less the wait for a server that the congestion factor
- * already charges to the node's own work.
- *
- * A node that no ceiling can limit has none, because nothing answers for the
- * arrivals above the limit of its pool. Where its rate comes from its threads,
- * the threads are its servers and the congestion factor charges the whole wait.
- */
 const getPoolWaitBelowLimit = (
   round: IterationWalk,
   nodeId: string,
@@ -667,11 +508,6 @@ interface LatencyQuantiles {
   p99Ms: number;
 }
 
-/**
- * A latency with a pool wait. The p50 gets the median of an exponential wait,
- * which is `ln 2 ×` its mean. The p99 is the larger of two sums: the p99 of one
- * part with the mean of the other.
- */
 const getLatencyWithPoolWait = (
   p50Ms: number,
   p99Ms: number,
@@ -708,7 +544,7 @@ export function walkNode(
    * the congestion width, `Cs²` — stays on the default, because those are
    * properties of a fleet and a fleet has one of each whatever mix it serves.
    * The extra work a write does is charged to CAPACITY separately, through
-   * `writeServiceRatio` in `chargedLoad`.
+   * `writeServiceRatio` in `writeChargeMultiplier`.
    */
   const serviceTime = getServiceTimeMs(designIndex, entry, requestClassId);
   const serviceP99 = serviceTime?.p99 ?? 0;
@@ -722,10 +558,6 @@ export function walkNode(
   const nodeP50 = getNodeLatencyMs(serviceP50, stretchFactor, latencyDrainMs, isFull, poolWait);
 
   if (visiting.has(nodeId)) {
-    // The guard still stops the recursion — walking on would not terminate —
-    // but the wait beyond this node is no longer invented as zero. It is what
-    // the last round found, which is the same relationship `advanceIteration` has
-    // to load: this round's answer is a function of the last one's.
     const seed = round.previous?.get(nodeId)?.get(requestClassId);
     const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;
     const callWaitP50Ms = seed?.callWaitP50Ms ?? 0;
@@ -813,7 +645,6 @@ export function walkNode(
     return reach * attenuateResidual(openShare, edge.fallback);
   });
 
-  // Nested rather than spread directly, so `errorBreakdown` and `errorRate` cannot drift.
   const inheritedErrorRate = combineErrorRates(...residuals);
   const errorRate = combineErrorRates(nodeErrorRate, inheritedErrorRate);
   const hasEnteredCycle = enteredCycle;

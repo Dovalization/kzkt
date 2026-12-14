@@ -623,8 +623,7 @@ never settles reports a last pass that any change to the trajectory rewrites, wh
 beside it already says. `docs/evidence/scope-solver-performance.md`
 
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `share`
-moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and the comment
-says "a step, not a slide" without saying how big.
+moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms.
 
 And **fan-out is retried per call**, which it was not until 2026-09-01. The wait widened the target
 pair to the slowest of N first and retried that, so one attempt was a whole batch — while load and

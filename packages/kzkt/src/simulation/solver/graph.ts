@@ -32,49 +32,8 @@ export interface IterationResult {
  * edge does to a single call lives in `edge.ts`, what one node is lives in
  * `node.ts`, and `solve.ts` takes the `Flow` this produces and shapes it into
  * `SolveResult`.
- *
- * **Two fixed points, not one, since latency joined the iteration.** Load is
- * the outer question and always was. A synchronous cycle makes the WAIT
- * self-referential too — a caller waits for a callee waiting for the caller —
- * so `walk.ts` reads last iteration's downstream terms on re-entry and this file
- * asks, separately, whether those stopped moving. `hasLatencyConverged` is that
- * question, and it is asked only where a cycle exists, because everywhere else
- * latency is a pure function of load and the load test already answers it.
  */
 
-/**
- * One fixed-point step, `F(offered)`. Everything downstream of `offered` —
- * served, latency, failure and timeout rates, attempt multipliers — is
- * derived fresh within the iteration rather than carried from the last one, so
- * the fixed point stays well-defined over `offered` alone.
- *
- * The seam retries actually circulate through: each edge's contribution is
- * multiplied by `getAmplification`, sourced from the TARGET's derived
- * failure rate this iteration. `attempts: 1` (the default when no `retry` is
- * set — invariant 3/6, never resolved from a registry default) makes the
- * multiplier exactly `1` for any failure rate, so a design with no retries
- * anywhere reproduces today's plain fan-out × share forwarding bit for bit.
- *
- * Shedding and retrying are two separate, stacked multipliers, not one
- * combined factor. Shedding happens once, at the SOURCE, baked into `served`
- * before an edge is even considered — admission control: "I refuse to try."
- * Retrying happens AT THE EDGE, on top of that already-shed value —
- * "I tried, it didn't land, I try again." Because a shedding node's own
- * failure rate feeds every caller's edge failure rate and therefore that
- * caller's own multiplier, a saturated node's rejections cause MORE retried
- * load to land back on it next iteration — the loop that makes cascading
- * failure and retry storms emergent rather than scripted.
- *
- * No branch on `edge.mode` here. Async edges get exactly the same
- * `getAmplification` treatment as sync ones — a producer retrying a failed
- * publish is real load — sourced from `resolveIterationFacts`, which computes a
- * result for every node regardless of how (or whether) it's walk-reachable.
- * What keeps an UNAWAITED async edge out of the caller's latency and failure
- * rate is `DesignIndex.awaitedEdges` excluding it from the walk's own
- * recursion, not a check here. `awaited: true` puts it back in that set —
- * see `Edge.awaited` — and this function needs no change to honour that,
- * because it was never looking at `mode` to begin with.
- */
 export function advanceIteration(
   offered: ReadonlyMap<string, RequestClassRates>,
   designIndex: DesignIndex,
@@ -113,41 +72,11 @@ export function advanceIteration(
   return { offered: next, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
 }
 
-/**
- * Load propagates until it stops changing, rather than in one topological
- * sweep.
- *
- * A sweep needs a DAG, and nothing stops someone drawing a cycle — a retry
- * loop, a service calling back into its caller. Iterating handles both: an
- * acyclic graph settles in as many rounds as it is deep, and a cyclic one
- * either settles or does not. Not settling is not an error. It is reported as
- * a finding rather than thrown.
- *
- * Graph depth plus a geometric tail near criticality — the docs estimate
- * ~50, and 64 costs nothing against a loop that always settled well inside
- * the old cap of 24.
- */
 const MAX_ITERATIONS = 64;
 
-/**
- * Relative and per request class rather than absolute and request-class-blind, over the
- * union of both rounds' request class keys. `0.0001` is chosen so its crossover
- * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
- * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
- * to check. The floor exists only so the check stays finite near zero
- * traffic; at this magnitude it never binds inside the fixture range.
- *
- * Tested against the UNDAMPED next iteration — the residual `F(x) − x` — never
- * the damped step. A damped step is the residual times α, so testing it
- * quietly loosens ε by 1/α exactly when damping is active: at the 0.125
- * floor, a solve could declare itself settled while still 8ε from the fixed
- * point. Measured on the residual, ε means the same thing damped or not,
- * and with α = 1 the two tests are bit-identical.
- */
 const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
 const CONVERGENCE_FLOOR_RPS = 0.001;
 
-/** The same job `CONVERGENCE_FLOOR_RPS` does, in the unit latency is measured in. */
 const CONVERGENCE_FLOOR_MS = 0.001;
 
 const hasConverged = (
@@ -165,21 +94,6 @@ const hasConverged = (
     );
   });
 
-/**
- * Whether a cycle's latency has stopped moving, on the same terms as its load.
- *
- * **Only asked when a cycle exists, and that is what preserves the identity.**
- * Latency is a pure function of load everywhere else — walk the graph, read the
- * answer — so on an acyclic design "did load settle" already answers "did
- * latency settle", and adding a second test would change the iteration count on
- * every design that ships. A re-entry is the one place latency depends on its
- * own previous value, which is the only place a second fixed point exists to
- * ask about.
- *
- * The same relative epsilon `hasConverged` uses, against the same floor, so a
- * cycle is held to the load iteration's standard rather than a looser one
- * invented here.
- */
 const hasLatencyConverged = (
   previous: IterationFacts | undefined,
   current: IterationFacts,
@@ -204,58 +118,15 @@ const hasLatencyConverged = (
   });
 };
 
-/**
- * Damping state, threaded through the recursion so detection history and the
- * current factor ride along without growing `settle`'s parameter list.
- *
- * Each node has its own α. It starts at 1 (no damping), halves on a iteration
- * where that node flips, and doubles back after a calm iteration. A node that
- * never flips takes the undamped value exactly, so a flip at one end of a
- * large design no longer slows the rest of it. Every feedback signal in this model is a function of node totals and every stage
- * is non-decreasing, so started from the minimum state a design that never
- * oscillates reaches a non-decreasing, convergent sequence on its own —
- * damping exists for the non-monotonicity this model was built with:
- * per request class `fanout`/`share`/`carries` combined with proportional
- * shedding, where one request class's growth can push another's served share down
- * enough that a downstream total falls while an upstream one rises.
- *
- * It is no longer the only one. Autoscaling (`getCapacityAt`) makes
- * `effectiveRps` a `ceil` step in offered load, so shedding and the walk's ρ
- * are sawtooth in it — negative feedback with a discontinuity, which does not
- * guarantee a fixed point exists. `MODEL.md` §8 item 30 is a design with none,
- * and `settleInPasses` is what the solve does there.
- */
 interface SettleState {
   readonly alphaByNode: ReadonlyMap<string, number>;
   readonly previousDelta: ReadonlyMap<string, RequestClassRates> | undefined;
-  /**
-   * The last iteration's walked answer, which the next iteration's cycle re-entries
-   * read and which its latency-convergence test compares against.
-   *
-   * `undefined` on the first iteration, which is what makes that iteration — and every
-   * iteration of every acyclic design, where no re-entry ever happens — identical
-   * to the pre-iteration behaviour.
-   */
   readonly previousFacts: IterationFacts | undefined;
-  /**
-   * Whether the LOAD test passed on the iteration just finished.
-   *
-   * Read only at the cap, and it is what tells the two ways of running out
-   * apart. Load still moving is `growing`/`oscillating`/`unfinished` and
-   * `getDivergence` names the node; load settled while latency kept climbing is
-   * a different fact with a different repair, and reporting it as "still
-   * settling" would understate a cycle that never ends.
-   */
   readonly loadConvergedLastIteration: boolean;
-  /** Each node's rounds in a row with no sign flip, toward the next time its damping eases. */
   readonly calmIterationsByNode: ReadonlyMap<string, number>;
-  /** Whether any iteration flipped, which is what the cap reads as oscillation. */
   readonly hasOscillated: boolean;
-  /** The roots of the last iteration's ceiling searches, where this iteration's searches start. */
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
-  /** Each autoscaled node's replicas in each iteration so far, oldest first. */
   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
-  /** Whether a full node that callers share held one of them back in any iteration. */
   readonly hasCallerHeldAtFullNode: boolean;
 }
 
@@ -343,15 +214,7 @@ const buildFirstCallerFloors = (
   );
 };
 
-/**
- * The design index with a floor of replicas on each node in `floors`.
- *
- * A scaler that adds a replica can lower its own load, because the larger fleet
- * times out less and so is retried less. Where the load then falls below the
- * step, no fleet is a fixed point, and the scaler adds and removes the replica
- * in turn. A real scaler with a lower threshold to scale in keeps the larger
- * fleet, and so does the solve. `MODEL.md` §8 item 30.
- */
+/** MODEL.md §8 item 30 */
 export const withScaleFloors = (
   designIndex: DesignIndex,
   floors: ReadonlyMap<string, number>,
@@ -386,7 +249,6 @@ export const isOscillating = (
   offered?: ReadonlyMap<string, RequestClassRates>,
 ): boolean => buildFlippedNodeIds(previous, current, offered).size > 0;
 
-/** The nodes with a sign flip in any request class, by the test of `isOscillating`. */
 const buildFlippedNodeIds = (
   previous: ReadonlyMap<string, RequestClassRates> | undefined,
   current: ReadonlyMap<string, RequestClassRates>,
@@ -525,17 +387,6 @@ const applyDamping = (
  */
 const GROWTH_THRESHOLD_RATIO = 0.01;
 
-/**
- * Which of the three ways an iteration can fail to settle within budget.
- *
- * A flip first: an iteration that flipped at any iteration is `oscillating`,
- * whether or not it also trends in one direction. Damping eases back after a
- * calm iteration, so whether it is still on at the cap no longer says whether the
- * iteration flipped. Otherwise, compare the final iteration's movement against the
- * current total — still growing by more than `GROWTH_THRESHOLD_RATIO` is
- * `growing`; anything smaller is `unfinished`, a design that is basically flat
- * but has not yet crossed the (deliberately strict) relative-epsilon threshold.
- */
 export const classifyStalledStatus = (
   hasOscillated: boolean,
   offered: ReadonlyMap<string, RequestClassRates>,
@@ -561,13 +412,6 @@ interface ScoredNode {
   score: number;
 }
 
-/**
- * The highest-scoring node, or nothing when none scores above zero.
- *
- * Absence is `undefined` rather than a `{ nodeId: "" }` sentinel: an empty id
- * reads as a node, and the "did anything win" test then hides inside a falsy
- * string check that a real id could in principle fail.
- */
 const findHighestScoring = (
   nodeIds: readonly string[],
   score: (nodeId: string) => number,
@@ -578,19 +422,6 @@ const findHighestScoring = (
     return best && best.score >= value ? best : { nodeId, score: value };
   }, undefined);
 
-/**
- * The worst node to name when the iteration did not settle.
- *
- * Furthest past its own ceiling, when any node has one. That measure reads `0`
- * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
- * the design that most often reaches this function — scores zero everywhere and
- * picks nobody; the finding used to ship naming no node at all. The fallback
- * closes that with the only signal such a design has: the node carrying the most
- * load, and how fast that load is still moving.
- *
- * The two answers are different quantities, so `Divergence` is a union and each
- * arm names its own. See the note there.
- */
 export const getDivergence = (
   designIndex: DesignIndex,
   offered: ReadonlyMap<string, RequestClassRates>,
@@ -608,11 +439,6 @@ export const getDivergence = (
     const capacity = getCapacityAt(entry, sumConformingRpsAt(entry, nodeId, offered));
     if (capacity.effectiveRps <= 0) return 0;
 
-    // AT or past its ceiling, not merely on the way there. `findHighestScoring`
-    // accepts any positive score, so a 70-node acyclic chain reported its first
-    // node as over-capacity at 17% — the arm claimed the word on the strength
-    // of the node being busiest rather than being full.
-    // scope-simulation-audit P2.
     const utilisation = offeredHere / capacity.effectiveRps;
     return utilisation >= 1 ? utilisation : 0;
   });
@@ -639,69 +465,36 @@ export const getDivergence = (
   };
 };
 
-/**
- * Where the iteration stopped, and why. All `settle` can answer on its own:
- * everything derived FROM the fixed point — served rates, latency, failure —
- * is walked once afterwards, by `propagate`.
- */
 export interface LastIteration {
   offered: Map<string, RequestClassRates>;
   iterations: number;
   status: SolveStatus;
-  /** Which node to blame, and in what sense. Absent when it settled. */
   divergence?: Divergence;
-  /**
-   * Nodes on a synchronous cycle whose LATENCY was still moving at the cap.
-   *
-   * Empty when the iteration settled, and empty on every acyclic design. It is
-   * a second fixed point rather than a second opinion about the first:
-   * `status` is about load, and a cycle's latency can climb for ever while its
-   * load sits perfectly still — which is what happens when nothing on the loop
-   * declares a timeout, since a caller waits for a callee that is waiting for
-   * it.
-   */
   unsettledCycleNodeIds: readonly string[];
-  /** The floor of replicas each node holds because its scaler had no fixed point. */
   scaleFloors: ReadonlyMap<string, number>;
 }
 
-/** The fixed point, plus everything derived from it in one post-settle walk. */
 export interface Flow extends LastIteration {
   served: Map<string, RequestClassRates>;
-  /** The nodes whose thread pool binds at the settled load, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
   /**
    * What each node in `ceilings` holds a thread for: the terms the shared-wait pass divided by,
    * where it set the ceiling, and the settled walk's otherwise.
    */
   ceilingTerms: ReadonlyMap<string, CeilingTerms>;
-  /** `IterationState.stepWaits`, as the settled iteration set them. */
   stepWaits: ReadonlyMap<string, number>;
   latencyByNodeRequestClass: Map<string, Map<string, number>>;
   latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
   latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
   errorRateByNodeRequestClass: Map<string, Map<string, number>>;
   errorBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
-  /** Every node the walk found on a synchronous cycle, settled or not. */
   cycleNodeIds: readonly string[];
-  /** The nodes with no ceiling whose pool is at its limit at the settled load. */
   fullPoolNodeIds: readonly string[];
 }
 
-/**
- * What `settle` hands `propagate`: where the iteration stopped, and the seeds
- * it stopped on.
- *
- * The seeds ride along because the post-settle walk has to read them. Walking
- * the settled load with no seeds would answer every re-entry with zero again —
- * throwing away the whole iteration in its last step, and reporting the floor
- * this change exists to remove.
- */
 interface SettleResult {
   settled: LastIteration;
-  /** At the cap of an `oscillating` solve, the floors of the scalers that rose and then fell. */
   straddledFloors: ReadonlyMap<string, number>;
-  /** At that cap, whether a full node that callers share held one of them back in any iteration. */
   hasCallerHeldAtFullNode: boolean;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
@@ -784,13 +577,6 @@ const settle = (
   );
   const next = applyDamping(offered, undamped, alphaByNode, nodeIds, requestClassIds);
 
-  // Converged means the RESIDUAL is small — offered against F(offered), not
-  // against the damped step. See the note on the epsilon above.
-  //
-  // And, on a design with a synchronous cycle, that latency has stopped moving
-  // too. Load can settle while latency is still climbing — a cycle with no
-  // retries feeds nothing back into load at all — so stopping on the load test
-  // alone would report a cycle's first or second pass as its answer.
   const hasSettledLoad = hasConverged(offered, undampedDelta, nodeIds);
   const hasSettled =
     hasSettledLoad && hasLatencyConverged(state.previousFacts, facts, facts.cycleNodeIds);
@@ -822,16 +608,7 @@ const settle = (
       });
 };
 
-/**
- * `settle`, and up to two passes more where the first pass ended `oscillating`.
- * Where a scaler rose and then fell, one pass holds its most replicas as its
- * floor, from where the solve stopped. Where a full node that callers share
- * held one of them back, the last pass starts again on the declared fleet, and
- * that caller keeps the ceiling of its search.
- *
- * A pass is kept only where it settles the solve, and the answer is else the
- * first pass. `iterations` counts each pass. `MODEL.md` §8 items 30 and 32.
- */
+/** MODEL.md §8 items 30 and 32 */
 const settleInPasses = (
   declaredIndex: DesignIndex,
   entries: Map<string, RequestClassRates>,
@@ -895,7 +672,6 @@ const settleInPasses = (
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };
 
-/** How many times its load of the calm start each node is offered when the solve starts from a storm. */
 const STORM_FACTOR = 20;
 
 /**
