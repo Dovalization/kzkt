@@ -60,29 +60,7 @@ import type { FileChange } from "@/workspace/status";
 import type { ReactNode } from "react";
 
 /**
- * One git item on the status bar: what the repository is doing, and everything
- * you can do to it.
- *
- * **This is deliberately the shape Phase 38.5 deleted, and the record should
- * say so rather than let somebody rediscover it.** A status-bar popover held
- * the whole of git and reached 641 lines; Step 2 took it apart and moved every
- * control into the panel. Two things then argued it back:
- *
- * - a control row above the log stated the branch a second time, forty pixels
- *   from where the bar already said it, and
- * - a design with nothing uncommitted still paid a row for controls it could
- *   not use.
- *
- * **What is different this time, and what makes it defensible.** The commit log
- * has a panel of its own — it did not before, so the popover used to be the
- * only surface for history as well as for actions, which is what made the panel
- * below it decorative. And a hover on this item summarises the working tree
- * without opening anything, so the state is readable at a glance rather than
- * only after a press.
- *
- * **What would say this was wrong again:** the panel going quiet. If History
- * stops being where somebody reads what happened, this item has become the only
- * door a second time and the same growth follows. Phase 38.5
+ * One git item on the status bar: what the repository is doing, and everything you can do to it.
  */
 
 const LABEL: Record<LocalRepositoryState, string> = {
@@ -111,11 +89,8 @@ const SYNC_SAID: Record<"current" | "updated" | "unreachable", Parameters<typeof
 };
 
 /**
- * Why the sync refused, from what the copy holds.
- *
- * One sentence used to cover both, and it named commits that did not exist
- * when the work was uncommitted (A66). Neither kind is fixed by a push: the
- * remote is ahead, so the conflict dialog is where both go next.
+ * Why the sync refused, from what the copy holds. Neither kind is fixed by a push: the remote is ahead,
+ * so the conflict dialog is where both go next.
  */
 const refusedBecause = (
   snapshot: BoundRepository["snapshot"],
@@ -179,20 +154,13 @@ interface GitPanelProps {
 /**
  * The moment a branch becomes proposable, said out loud.
  *
- * **Called from the COMMIT path as well as the sync one, and the commit path is
- * the one that matters.** `BoundRepository.commit` has always pushed —
- * `repository-binding.ts` runs `refresh()` then `sendUnpushed()` — so by the
- * time anybody presses sync there is usually nothing left to send, and hooking
- * only sync meant the offer never appeared in the ordinary flow. That was found
- * by committing and pushing a real branch and watching nothing happen; the
- * unit tests could not see it, because what they check is the URL.
+ * Called from the COMMIT path as well as the sync one: `BoundRepository.commit` pushes, so by the time
+ * anybody presses sync there is usually nothing left to send. Sync keeps its call for a push that
+ * failed and is being retried.
  *
- * Sync keeps its call for the case that remains: a push that failed and is
- * being retried, which `push()` is separate from `commit()` for.
- *
- * **Guarded on `reached`, never on the snapshot.** The one in scope here was
- * captured before the push, so it still says work is outstanding — and a
- * failed push must not be followed by an offer to propose what did not arrive.
+ * **Guarded on `reached`, never on the snapshot.** The snapshot in scope was captured before the push,
+ * so it still says work is outstanding, and a failed push must not be followed by an offer to propose
+ * what did not arrive.
  */
 const offerToPropose = (repository: BoundRepository | null, reached: boolean) => {
   const remote = repository?.home.remote;
@@ -247,38 +215,6 @@ export function GitControls() {
    */
   const [isListOpen, setIsListOpen] = useState(false);
 
-  /*
-   * One panel, and a press only decides whether it stays.
-   *
-   * It had two depths for a while — a compact hover version that grew on press
-   * — and the actions moving behind a `⋯` took the reason away: what the
-   * expansion revealed was three full-width buttons, and a menu hides those in
-   * a corner of the line the branch is already on. What is left varies by STATE
-   * rather than by a toggle, since the commit form exists exactly when the
-   * working tree has something in it.
-   *
-   * That also retires the state machine the two depths needed, which is where
-   * both interaction bugs lived: a press that closed the panel while the
-   * pointer was still on the trigger, and a press Base UI answered with a
-   * dismissal of its own.
-   */
-  /**
-   * A press opens it, a press closes it, and hover does nothing.
-   *
-   * **Hover-to-open was right for a panel you read and wrong for one you use.**
-   * It arrived when this was a two-depth thing — a summary on hover that grew
-   * on press — and outlived the depth: the panel is a branch list, a commit
-   * form and two dialogs now, and every one of them needs the pointer to travel
-   * from the trigger into the content. That crossing is a gap, the gap is a
-   * `mouseleave`, and the panel would only survive it if you had ALREADY
-   * pressed to pin. So it flickered, and the things inside it could not be
-   * reached without knowing to press first.
-   *
-   * `isFixed` went with it. One press, one state, and the two interaction bugs
-   * that lived in the old machine cannot recur: a press that closed the panel
-   * while the pointer was still on the trigger, and a press Base UI answered
-   * with a dismissal of its own.
-   */
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
     if (!open) setIsListOpen(false);
@@ -361,12 +297,6 @@ export function GitControls() {
           <StatusItem
             className={cn(
               toneClass(state),
-              /*
-                The item marks itself as the one the panel belongs to, and does
-                no more than that. Growing the trigger was tried and reads
-                wrong: the thing that opened is the panel, so the panel is what
-                should move.
-              */
               "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
               isOpen && "bg-accent ring-1 ring-foreground/15",
             )}
@@ -535,12 +465,6 @@ function GitPanel({
             <span
               className={cn(
                 "ml-auto flex items-center gap-1 text-xs",
-                /*
-                  Toned by risk rather than by condition. Having no remote is
-                  permanent, and a permanent amber is an indicator nobody reads
-                  by the time it matters — so it takes the tone only once there
-                  is something here that exists nowhere else. ADR-007
-                */
                 commitsAhead > 0 || changes.length > 0
                   ? TEXT_TONE.warning
                   : "text-muted-foreground",
@@ -847,22 +771,12 @@ export function CommitItem() {
 /**
  * One control for the whole exchange with the remote, the way an editor has it.
  *
- * **Push and pull were two items and that was one too many.** They are not two
- * decisions: what a person wants is for this copy and the remote to agree, and
- * which direction that takes is a fact about the state rather than a choice
- * worth offering. It shipped as separate arrows for about an hour and reading
- * the bar meant working out which one applied.
+ * It takes first and sends second, which is git's own order: pushing onto a branch that has moved is
+ * rejected, and taking first is what makes the push a fast-forward. A `refused` sync stops there rather
+ * than pushing anyway, because the send would fail for the same reason the take did.
  *
- * So it takes first and sends second, which is git's own order and the only
- * safe one: pushing onto a branch that has moved is what gets rejected, and
- * taking first is what makes the push a fast-forward. A `refused` sync stops
- * there rather than pushing anyway — the remote moved AND there is work here,
- * so the send would fail for the same reason the take did.
- *
- * **The count is what the bar SHOWS, and it is outgoing only.** Incoming
- * commits are never counted — `behind` comes from a push the remote rejected,
- * not from comparing refs — so there is no `↓N` to pair with it, and printing
- * `0↓` would be a figure nobody checked beside one that was.
+ * **The count is what the bar SHOWS, and it is outgoing only.** `behind` comes from a push the remote
+ * rejected, not from comparing refs, so there is no `↓N` to pair with it.
  */
 export function SyncItem() {
   const repository = useRepositoryBinding();

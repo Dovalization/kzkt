@@ -47,32 +47,15 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactElement } from "react";
 
 /**
- * A competing tool can only print "add a replica" as a sentence. This is the answer this
- * project's own document model can give instead: preview the recomputed
- * result, then apply it as the real `Command` the rule's own `fix`
- * resolves to — Phase 12.
+ * Previews the recomputed result of a rule's fix, then applies it as the real `Command` the fix resolves
+ * to.
  *
- * Resolves on click, on a worker, and never touches the store until "Apply" —
- * the same non-committal property `blast-radius.tsx`'s own counterfactual
- * already has. This is not a counterfactual: confirming issues a real
- * `Command`, entering undo/diff/history exactly like a hand edit.
+ * It resolves on click, on a worker, and never touches the store until "Apply". Confirming issues a real
+ * `Command`, which enters undo, diff and history like a hand edit.
  *
- * Shown in a `Dialog` — the first one in this codebase. Every other preview
- * here renders inline, and node properties were explicitly kept OUT of a
- * modal twice over (`CLAUDE.md`, "Do not put node properties in a modal" —
- * a popover and a toggling card were both built and both removed for that
- * surface). Neither precedent quite fits here: a fix's own content — a full
- * sentence, two readings, two lists of cleared/introduced findings, and a
- * real commit action — outgrew a findings-popover row expanding in place,
- * and unlike a node's properties, a preview is one transient decision, not
- * a workspace someone leaves open while working. Re-examine if a future
- * preview needs the same weight; this is not a precedent for reaching for a
- * modal elsewhere by default.
- *
- * A capacity search that genuinely found nothing comes back as "unreachable",
- * not a bug (Phase 13), and its message shows in place of the numeric preview;
- * anything else `resolveFix` throws is a rule authoring bug and still
- * crashes loudly, on purpose.
+ * A capacity search that genuinely found nothing comes back as "unreachable", not a bug, and its message
+ * shows in place of the numeric preview. Anything else `resolveFix` throws is a rule authoring bug and
+ * still crashes loudly, on purpose.
  */
 
 interface FixPreviewProps {

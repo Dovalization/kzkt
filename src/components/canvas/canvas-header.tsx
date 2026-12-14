@@ -20,27 +20,15 @@ interface CanvasHeaderProps {
 /**
  * The page header: where you are, who you are, and who else can see this.
  *
- * These used to be a strip inside the inspector, which meant collapsing the
- * inspector took the account menu with it. They belong to the page rather than
- * to the panel, so they sit above both it and the board.
+ * There is no `"use client"`: it renders `account` and `history`, both already server-rendered nodes.
  *
- * Opening the inspector is NOT here — that control belongs on the thing it
- * opens, so it can stay in reach at the board's edge once the panel is gone.
- * See `InspectorToggle`. With it went the last hook in this file, which is why
- * there is no `"use client"`: it renders `account` and `history`, both already
- * server-rendered nodes.
- *
- * **`history` is wrapped in a fragment, and that is not decoration.** It is a
- * client component handed down as a prop from a server component, so it crosses
- * the RSC boundary as a client reference and is re-created on the client —
- * arriving without the internal "already checked for a key" mark that `jsx`
- * puts on children written inline here. Dropped straight into this row it is an
- * unkeyed element in a children array, and the reconciler says so: every child
- * in a list should have a unique key. The fragment is what the array holds
- * instead, and it IS written here, so it carries the mark and the node inside it
- * stops being an array element at all. `account` needs no wrapper: it is a
- * server component, so what crosses is its rendered output rather than a
- * reference to be re-created.
+ * **`history` is wrapped in a fragment, and that is not decoration.** It is a client component handed
+ * down as a prop from a server component, so it crosses the RSC boundary as a client reference and is
+ * re-created on the client, arriving without the internal "already checked for a key" mark that `jsx`
+ * puts on children written inline here. Dropped straight into this row it is an unkeyed element in a
+ * children array, and the reconciler says so. The fragment is what the array holds instead, and it IS
+ * written here, so it carries the mark. `account` needs no wrapper: it is a server component, so what
+ * crosses is its rendered output.
  */
 /**
  * The document's own name, live.

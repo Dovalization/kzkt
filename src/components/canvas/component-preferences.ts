@@ -3,26 +3,11 @@ import "client-only";
 import type { Archetype } from "kzkt/registry/component";
 
 /**
- * What this browser remembers about CHOOSING a component.
+ * What this browser remembers about CHOOSING a component. Neither preference is Design data: clearing
+ * either loses a convenience and no design.
  *
- * Two preferences, one module, because they are the same category and the same
- * test: neither is Design data. Invariant 12 bans storage that lets somebody use
- * the tool across a reload with no account, and names the carve-out this sits in
- * — "which panel is open, the grid step, theme". Clearing either loses a
- * convenience and no design: every component is still in the palette, in the
- * registry's own order.
- *
- * `localStorage` and not the workspace's IndexedDB, for the reason
- * `workspace/storage/recent.ts` gives about the branch memory: putting a
- * preference beside a repository makes it look like part of one, and a reader
- * would have to ask whether it is committed. It is not, and it should not look
- * like it might be.
- *
- * **Not namespaced by account, which is the one difference from `recent.ts`.**
- * That file namespaces because two accounts on one browser must not see each
- * other's designs. A starred component is a fact about a person's taste in
- * components, not about anyone's data — there is nothing to leak, and sharing
- * it across accounts on one machine is the behaviour somebody would expect.
+ * **Not namespaced by account, which is the one difference from `recent.ts`.** A starred component is a
+ * fact about a person's taste in components, not about anyone's data, so there is nothing to leak.
  */
 
 /** The ids the 19 components had before they took the names of their files, so a component starred under one keeps its star. */

@@ -191,19 +191,12 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
     : undefined;
 
 /**
- * What the board draws while an end is in the air: the line, and the design it
- * would leave behind.
+ * What the board draws while an end is in the air: the line, and the design it would leave behind.
  *
- * The rubber band starts at the port it was pulled from, not the node's centre.
- *
- * The design as the drag would leave it, while an end is over an anchor.
- *
- * **The ports either side move, not just the line.** An end leaving a side
- * re-spaces what stays behind and an end arriving re-spaces what is already
- * there — so a preview that redrew only the edge in hand showed the user a
- * card whose other edges were still where they had been, and then moved them
- * on release. Drawing the whole board from the provisional design is what makes
- * the release change nothing the user had not already seen.
+ * The rubber band starts at the port it was pulled from, not the centre of the node. The ports either
+ * side move, not just the line: an end leaving a side re-spaces what stays behind, and an end arriving
+ * re-spaces what is already there. Drawing the whole board from the provisional design is what makes
+ * the release change nothing that the user had not already seen.
  */
 /**
  * Where the loose end is pointing, and the route it would take to get there.
@@ -833,11 +826,6 @@ export function Board() {
       return created;
     });
 
-    // `writeRequestClassIds` used to have its own arm here, resolved straight from
-    // the store. It reads through `useSolveInput()` and its own effect now —
-    // see `writeRequestClassIdsRef` above — the same path `criticalEdges` and every
-    // other pushed value already took, rather than a second resolution this
-    // subscription had to keep in step with theirs by hand.
     /*
      * The document as the board should draw it, which mid-move is not the
      * document.

@@ -49,49 +49,19 @@ const LEVEL_DETAIL: Partial<
 /**
  * What an edge is doing, and what it was told to do.
  *
- * The board draws a track only when traffic is moving and colours it by health,
- * which is exactly the sentence a user cannot get without opening the
- * inspector and reading the blended, edge-wide numbers off it —
- * `state.byRequestClass` has always had this broken out by kind, `getFlowTracks`
- * already does the per-kind reduction for the render loop, and until now
- * nothing on the board surfaced it. `interaction-store` carried an unread
- * `edge` hover for exactly this reason: "the hit test already distinguishes
- * them and a tooltip is the obvious next reader."
+ * Worst track wins the border, the same precedence the node badge row and the headline p99 use.
  *
- * Worst track wins the border, the same precedence the node badge row and the
- * headline p99 use — a user glancing at the border colour should not have to
- * read every row to learn whether anything here is actually wrong.
+ * One panel carries the declaration of the edge too, because two panels about one edge end up
+ * disagreeing, and HTML and canvas cannot be layered against each other.
  *
- * **It carries the edge's DECLARATION too, once a chip is clicked.** Those
- * were briefly two surfaces — this panel on hover, and a face drawn in Pixi on
- * click — and two panels about one edge is how they end up disagreeing. The
- * split was never about subject: what an edge is doing and what it was
- * configured to do are the two halves of one reading, and the second is what
- * explains the first. A merged panel also ends the z-order problem outright,
- * since HTML and canvas cannot be layered against each other.
- *
- * Same exception to "the frame is not over the canvas" that `StatusBadgeTooltip`
- * already spends: one element, anchored to a screen point snapshotted on hover
- * rather than tracked live, alive only while hovering — which is never while the
- * camera moves, since `viewport-controls` clears hover the moment a gesture
- * starts. `CLAUDE.md` names the test; `hover-target.ts` records what point this
- * one uses and why.
+ * Same exception to "the frame is not over the canvas" that `StatusBadgeTooltip` spends: one element,
+ * anchored to a screen point snapshotted on hover, alive only while hovering. `CLAUDE.md` names the
+ * test; `hover-target.ts` records what point this one uses and why.
  */
 export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const hovered = useInteraction((state) => state.hovered);
-  /*
-   * SELECTION, not a fixed side of its own.
-   *
-   * The declaration used to open by clicking a chip on the board, and the chip
-   * is gone (Phase 44). Selection is the signal that already
-   * exists for "this is the edge I am working on", it is what clicking the line
-   * or a disc already sets, and it puts the same edge under the inspector — so
-   * reading the declaration and editing it are one gesture rather than two.
-   *
-   * The panel still lives only while hovering, so the screen anchor it was
-   * measured against is never stale. That is what keeps it inside `CLAUDE.md`'s
-   * test for HTML over the canvas, which a fixed panel had to bend.
-   */
+  // The declaration follows the selection, which is the signal for "this is the edge I am working on".
+  // The panel lives only while hovering, so the screen anchor it was measured against is never stale.
   const selectedEdges = useInteraction((state) => state.selection.edges);
   const design = useSolvedDesign();
   const solution = useSolution();
@@ -107,24 +77,14 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * toward it would be unreadable. A hover on the fixed edge itself collapses
    * into the same panel rather than raising a second one.
    */
-  /*
-   * A disc and a line raise the SAME panel.
-   *
-   * A separate `EdgeStatusTooltip` used to answer for the discs and this for
-   * the line, which meant two panels about one edge that could disagree about
-   * its tone — and did: this one keyed its ring on track health alone and drew
-   * green beside a red disc. One component, one ring, one subject.
-   */
+  // A disc and a line raise the same panel: one component, one ring, one subject.
   if (hovered?.kind !== "edge" && hovered?.kind !== "edgeBadge") return null;
   const subject = { edgeId: hovered.edgeId, screen: hovered.screen, side: hovered.panelSide };
   const isSelected = selectedEdges.has(subject.edgeId);
   /*
-   * The async explainer is PULL and the finding is PUSH, so they appear on
-   * different terms. A finding shows however you reached the edge — it is a
-   * verdict, and a user pointing anywhere at a failing edge should be told.
-   * Asynchrony shows only when you point at the disc that means it, because the
-   * line already draws it broken and `mode async` is a row below; volunteering
-   * a paragraph on every async edge is the nagging ADR-033 rules out.
+   * The async explainer is PULL and the finding is PUSH, so they appear on different terms. A finding
+   * shows however you reached the edge. Asynchrony shows only when you point at the disc that means
+   * it, because the line already draws it broken (ADR-033).
    */
   const hoveredBadge = hovered.kind === "edgeBadge" ? hovered.badge : undefined;
   const modeMark =

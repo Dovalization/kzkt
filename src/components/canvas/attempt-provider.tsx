@@ -16,15 +16,8 @@ import type { ReactNode } from "react";
 /**
  * What has been submitted, and whether the findings are showing.
  *
- * Outside `FindingsProvider` and inside `SolutionProvider`, which is the only
- * order that works: submitting freezes the solve input, and the gate reads
- * whether anything has been submitted.
- *
- * `isRevealed` is session state on purpose. Attempts persist for a signed-in
- * visitor — reloading keeps the record and the comparison — but the gate
- * closes again, because reopening a problem is starting work rather than
- * resuming a verdict. `ROADMAP.md` made the same call for the history
- * timeline.
+ * Outside `FindingsProvider` and inside `SolutionProvider`, which is the only order that works:
+ * submitting freezes the solve input, and the gate reads whether anything has been submitted.
  */
 interface AttemptState {
   submissions: Submission[];
@@ -99,18 +92,8 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
 
     setIsRevealed(true);
 
-    /*
-     * Kept for the visit and no longer.
-     *
-     * A `Submission` holds a design, a workload and a registry version, which is
-     * Design data — and invariant 12 leaves it nowhere durable to live. What is
-     * lost is comparing against your own past attempts across visits; what is
-     * kept is comparing within one, which is what `isRevealed` is already
-     * making a claim about.
-     *
-     * Nothing can fail here, which is why nothing reports. The verdict comes
-     * from a pure solve and is already on screen.
-     */
+    // A submission is session state: it is kept for the visit and no longer. Nothing can fail here, which
+    // is why nothing reports. The verdict comes from a pure solve and is already on screen.
     setSubmissions((previous) => [...previous, attempt]);
   }, [scenarioId, input]);
 

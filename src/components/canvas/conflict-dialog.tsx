@@ -36,33 +36,13 @@ import type { SolveInput } from "kzkt/simulation/output";
 /**
  * Two designs with no shared commit, as two designs you can read.
  *
- * **There is a merge base and still no text merge.** Phase 39 said "and there
- * cannot be", because the working copy's history was snapshots and a push
- * replayed commits under new shas — so the two lines shared no commit BY
- * CONSTRUCTION. Phase 39.5 made the working copy a clone, and this dialog kept
- * its shape: two complete designs is a better answer than conflict markers in a
- * file nobody edits by hand, and markers would stop it parsing at all.
- * Phase 39, Phase 39.5
+ * **There is a merge base and still no text merge.** Two complete designs are a better answer than
+ * conflict markers in a file nobody edits by hand, and markers would stop it parsing at all.
  *
- * **What the base changed is what the dialog can SAY.** One diff compares two
- * documents and cannot tell you who moved; two diffs from a common ancestor
- * name each side’s own work, and whether those touched different elements is a
- * set intersection rather than a resemblance — which is the line Phase 39 drew
- * between a claim this tool may make and one it may not.
+ * **Two situations reach it.** A branch that moved under uncommitted work, and a pre-39.5 working copy
+ * whose synthetic history had to be replaced. Identical state, different sentence: see `reason` below.
  *
- * **Two situations reach it.** A branch that moved under uncommitted work, and a
- * pre-39.5 working copy whose synthetic history had to be replaced. Identical
- * state, different sentence — see `reason` below.
- *
- * **A dialog rather than a second board**, and that is not a compromise:
- * `solve()` is pure and cheap, so running their version is a CALL, not a
- * canvas. The figures are the run. `fix-preview.tsx` established the shape —
- * solve two designs, show `compareSolves`, act from the footer — and this is
- * the same question with a different source for the second design.
- *
- * **It opens only on divergence.** All three of its actions assume something to
- * reconcile; opened deliberately on a branch that agrees with its remote, every
- * one of them is greyed and the dialog is a mode that does nothing.
+ * **It opens only on divergence.** All three of its actions assume something to reconcile.
  */
 
 /**
@@ -357,23 +337,9 @@ export function ConflictDialog() {
           ),
         };
 
-  /*
-   * **The second sentence the computation settles**, and the one Phase 39 could
-   * not have: whether the two sides touched different elements is an
-   * intersection over ids, not a judgement about which edits look independent.
-   * It says nothing about which version is better — only that replaying keeps
-   * both, which is a fact about the documents. Phase 39
-   */
   const isIndependent =
     base !== undefined && theirs !== undefined && isDisjoint(base, input.design, theirs.design);
 
-  /*
-   * The one sentence the tool is allowed to say, and only when the computation
-   * settles it: nothing dropped AND no behavioural difference. Everything else
-   * gets the figures and no advice — a claim derived from a computation is
-   * defensible, one derived from a resemblance is not, and the difference is
-   * invisible in the UI. Phase 39
-   */
   const isIdentical =
     difference !== undefined &&
     difference.affected.length === 0 &&
@@ -427,12 +393,6 @@ export function ConflictDialog() {
   const canReplay = repository.hasReplayable();
   const choices = canReplay ? "pick one, or replay yours onto theirs" : "pick one";
 
-  /*
-   * **The sentence has to follow the base, because it is a claim about git.**
-   * "There is no common commit" was true of every conflict this dialog could
-   * see when it was written, and Phase 39.5 made it false of most of them. A
-   * migration is where it is still true, and that branch already exists above.
-   */
   const origin =
     diverged.base === undefined ? (
       <>There is no common commit to merge from, so these are two whole designs.</>

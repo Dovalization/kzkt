@@ -27,17 +27,12 @@ export type ArrivalNotice = { unknownBranch: string } | { failure: string };
 /**
  * Put the working copy on the branch the address named.
  *
- * Three outcomes, and the first two are the whole point. **A branch this copy
- * already has** is checked out. **A branch it does not have** is created here
- * and given the remote's bytes as a snapshot commit — the same thing opening
- * a fresh clone does, because it is the same fact: this is what the remote
- * holds, and it is nobody's work.
+ * **A branch this copy already has** is checked out. **A branch it does not have** is created here and
+ * given the bytes of the remote as a snapshot commit.
  *
- * **A dirty tree keeps its branch**, and says so rather than being silently
- * obeyed. `ensureOnBranch` refuses it because a checkout rewrites the files,
- * and no address is worth discarding uncommitted work for — but the URL then
- * names a branch the canvas is not on, which is a thing somebody has to be
- * told rather than left to notice.
+ * **A dirty tree keeps its branch**, and says so rather than being silently obeyed. `ensureOnBranch`
+ * refuses it because a checkout rewrites the files, and no address is worth discarding uncommitted
+ * work for. But the URL then names a branch that the canvas is not on, which somebody has to be told.
  */
 export const arriveAtBranch = async ({
   workspaceId,

@@ -14,22 +14,12 @@ import type { Finding } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**
- * Everything the surface has to say, ranked — the solver's findings and the
- * registry's, merged through one comparator.
+ * Everything the surface has to say, ranked: the solver's findings and the registry's, merged through
+ * one comparator.
  *
- * A provider of its own rather than a wider `SolutionProvider`, because the two
- * are separate mechanisms and the engine says so: `solve()` reports facts about
- * an iteration, rules make claims about a design, and `SolveResult.findings`
- * stays solver-only. Folding rules into the solution provider would put a
- * contributor's YAML behind a name that promises the solver's answer.
- *
- * Nested inside it, because rules read the solution and never feed it. That
- * direction is the whole boundary: a rule can observe that a store is at 320%
- * and it cannot make it 321%.
- *
- * Memoised on `(design, solution)`. Both are needed — the solution for solved
- * state, the design for topology and params — and the solution already changes
- * whenever the design does, so this recomputes exactly as often as it must.
+ * A provider of its own, because `solve()` reports facts about an iteration, rules make claims about a
+ * design, and `SolveResult.findings` stays solver-only. Nested inside the solution provider, because
+ * rules read the solution and never feed it.
  */
 const FindingsContext = createContext<Finding[] | null>(null);
 
@@ -64,20 +54,11 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   const { workload } = useSolveInput();
 
   /**
-   * The gate, and it is here so that it is only here. The board's marks, the
-   * bar's badge and both tooltips all read this one context, so withholding at
-   * the source means they go quiet together and none of them learns that a
-   * withheld mode exists — they receive an empty list and behave exactly as
-   * they already do for a design with nothing wrong with it.
+   * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
+   * tooltips read this one context, so withholding at the source makes them go quiet together.
    *
-   * Here rather than inside `collectFindings`, which would be one fewer branch
-   * and the wrong layer. That function answers what a ruleset says about a
-   * design, which is a fact about the two of them; whether the user has
-   * earned it yet is a question about a screen. Pushing it down would also make
-   * the evaluator lie to its other callers — `tests/rule-corpus.test.ts` and
-   * the checks that validated the scenario starters both evaluate rules against
-   * designs, and one of them handed a scenario would get silence from a
-   * function whose name promises otherwise.
+   * Not inside `collectFindings`, which answers what a ruleset says about a design and has other callers
+   * (`tests/rule-corpus.test.ts` and the checks of the scenario starters) that need the rules to speak.
    */
   const { isRevealed } = useAttempts();
 

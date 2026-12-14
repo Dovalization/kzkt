@@ -39,38 +39,18 @@ import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
 
 /**
- * Right-click on the board: the things you can do to what you right-clicked
- * that are not worth a permanent control.
+ * Right-click on the board: the things you can do to what you right-clicked that are not worth a
+ * permanent control.
  *
- * **It still acts on the SELECTION, and still holds no hit test of its own.**
- * What changed is that a right-click now MAKES the selection first — in
- * `viewport-controls`, where the projector and the registry already are, so the
- * board keeps exactly one hit test rather than growing a second one in React
- * that could disagree about which of two stacked nodes you meant.
+ * It acts on the SELECTION and holds no hit test of its own: a right-click makes the selection first,
+ * in `viewport-controls`, so the board keeps exactly one hit test. The selection is the only way to
+ * address anything.
  *
- * That is also what keeps the lock honest, which was the original reason for
- * refusing a hit test here: `setSelection` is the gate, so right-clicking a node
- * somebody else holds refuses and names them exactly as a left-click does. The
- * selection is still the only way to address anything.
+ * No submenus. Base UI's `SubmenuRoot` puts a bare `<span aria-owns>` inside the parent `role="menu"`,
+ * and axe's `aria-required-children` refuses it.
  *
- * So the menu varies by TARGET without ever asking what the target was. Nodes
- * get the node items, anything inside a group also gets Ungroup, an edge gets
- * Reverse direction and Delete, and bare board — which the right-click cleared the selection
- * over — gets Select all. Every item shown is one that applies, with one
- * deliberate exception: Add node, which is about the board rather than about
- * what was right-clicked.
- *
- * No submenus. Base UI's `SubmenuRoot` puts a bare `<span aria-owns>` inside the
- * parent `role="menu"`, and axe's `aria-required-children` refuses it.
- *
- * Lock and Release were in this menu when it was scoped, went when locking
- * became selection, and have no subject at all now that multiplayer is gone.
- *
- * `render` on the trigger rather than a wrapper element: the board's own div is
- * the trigger, so this adds no box to the layout and nothing between the canvas
- * and its host. It is HTML over the canvas and it passes the test `CLAUDE.md`
- * sets — one element, anchored to the screen point of the click, gone as soon as
- * it is dismissed, and never alive while the camera moves.
+ * `render` on the trigger rather than a wrapper element: the board's own div is the trigger, so this
+ * adds no box to the layout. It is HTML over the canvas and it passes the test that `CLAUDE.md` sets.
  */
 
 interface BoardContextMenuProps {

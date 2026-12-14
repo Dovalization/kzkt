@@ -16,26 +16,10 @@ import { IssuesPanel } from "./issues-panel";
 import type { ReactNode } from "react";
 
 /**
- * The strip under the board, with more than one thing in it.
- *
- * The timeline has owned `grid-row: 3` since Phase 4; this is that row given
- * tabs, so the findings can live somewhere with the board's full width instead
- * of in a 384px popover hanging off a header button. Phase 18 has
- * the reasoning and the twelve arrangements that were rejected first — the
- * short version is that nearly every complaint about the findings panel was a
- * consequence of its width rather than of its layout.
- *
- * It does not reverse the decision that moved findings out of the sidebar. That
- * argument was that the sidebar is selection-driven while findings are a claim
- * about the whole design; a bottom panel is also a claim about the whole design.
+ * The strip under the board, with more than one thing in it: the findings, and the history of the design.
+ * A bottom panel is a claim about the whole design, as the findings are.
  */
 
-/**
- * Which tab is showing. Local to the session — see `BottomPanel`.
- *
- * `commits` is present only for a design with a repository, which since Phase 35
- * is every design that is not a scenario. A scenario keeps two.
- */
 type TabId = "issues" | "history";
 
 interface TabButtonProps {
@@ -78,15 +62,6 @@ export function useBottomPanel(): BottomPanelState {
 }
 
 export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
-  /*
-   * Issues on arrival, and whatever you picked after that.
-   *
-   * It was the Timeline, which is where the workspace had always opened — and
-   * the Timeline is a section of History since Phase 38.5, so the default had
-   * to move. Issues rather than History because it is the one tab every
-   * document has: a scenario has no repository, so History is absent for it
-   * entirely.
-   */
   const [activeId, setActiveId] = useState<TabId>("issues");
   // Remembered rather than local: collapsing this to see the board did not mean
   // "until I refresh". See `board-preferences.ts`.
@@ -127,17 +102,8 @@ interface TabDefinition {
 }
 
 /**
- * Issues on arrival, and whatever you picked after that.
- *
- * Two behaviours in one decision, both from Phase 18's gate: the
- * first is what the workspace has always done, so opening a design does not
- * suddenly land somewhere new; the second is the ordinary courtesy of a tab
- * strip. What it deliberately does NOT do is move on its own when a rule fires
- * — the badge changes and nothing else, because ADR-033's "advisory
- * must not nag" is easiest to violate exactly here.
- *
- * Session-only, and not persisted. Which tab you were on is not worth a write,
- * and reloading into the arrival state is the more predictable of the two.
+ * Issues on arrival, and whatever you picked after that. It does not move on its own when a rule fires:
+ * the badge changes and nothing else (ADR-033). Session-only, and not persisted.
  */
 export function BottomPanel() {
   const findings = useFindings();
@@ -159,40 +125,6 @@ export function BottomPanel() {
   }, [setPanelHeight]);
   const repository = useRepositoryBinding();
 
-  /*
-   * **Git names the two states, and the tabs follow it.** Work not committed is
-   * in the working tree; work committed is in the log. That is the shape
-   * Phase 37's gate settled, and it arrived in two halves:
-   * Changes at Phase 38.5, and the Timeline folding into it.
-   *
-   * **Two, and the second is one story rather than two halves.**
-   * Phase 37's gate objected to "a third account of the same
-   * thing" and asked for a split on committed versus uncommitted. Building that
-   * split raised the question it answers — what IS the difference — and merging
-   * turned out to be the stronger version of the same objection: one tab
-   * telling one story is fewer accounts than two.
-   *
-   * **The Timeline went, and so did the fixed side it owned.** Auditing it first made
-   * a case for keeping it — it solved every point, and its fixed side was the only way
-   * to compare an arbitrary earlier state against the current one. That case
-   * was answered by the model rather than by the feature: git is what this tool
-   * borrowed, and git has two subjects, a working tree and the commits behind
-   * it. An individual keystroke is not one of them, and a surface that made it
-   * one was a third account of the same thing after all — which is what the
-   * gate said before any of it was built.
-   *
-   * The commands survive as the undo and redo mechanism (invariant 8). What
-   * stopped is showing them. Phase 38.5
-   *
-   * Issues is the other tab and not a second account: it answers what is WRONG
-   * with the design, which is not the question History asks.
-   *
-   * **No badge on History, and the absence is the point.** It counted
-   * uncommitted files while the panel showed them; the working tree moved onto
-   * the status bar at Phase 38.5, so a count here would send a user to a
-   * panel that has nothing of the sort in it. The number is on the Commit
-   * button, beside the thing it is about.
-   */
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
     ...(repository === null
@@ -278,7 +210,6 @@ export function BottomPanel() {
   );
 }
 
-/** The badge counts findings, and the Issues panel lists each finding as one row. Phase 18. */
 function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
   return (
     <button

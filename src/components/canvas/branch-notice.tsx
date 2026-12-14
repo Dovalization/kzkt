@@ -10,22 +10,11 @@ import { useRepositoryBinding } from "./design-provider";
 /**
  * The address named a branch that nothing has, so say so and correct the URL.
  *
- * **A 404 was the first alternative and is worse.** A link that outlived the
- * branch it named is an ordinary thing — merged, deleted, or the design moved
- * off it — and "this page could not be found" sends somebody looking for a page
- * rather than for a branch. The design is on the default branch, which is where
- * a stranger's link lands anyway.
+ * The page can only ask the provider, and a branch made in this browser and never pushed is invisible
+ * to it, so the working copy is what turns what the page could not read into a verdict.
  *
- * **The second alternative was letting the SERVER decide, and that was the
- * bug.** The page can only ask the provider, and a branch made in this browser
- * and never pushed is invisible to it — so switching to a local-only branch
- * bounced straight back to the default with "no design on it". The page reports
- * what it could not read; the working copy is what turns that into a verdict,
- * and `unknownBranch` is the verdict.
- *
- * Renders nothing. It exists for the effect, which is the same pair a local
- * design runs inline: say what happened, then make the URL true again.
- * `local-design.tsx`
+ * Renders nothing. It exists for the effect, which is the same pair a local design runs inline: say
+ * what happened, then make the URL true again.
  */
 export function BranchNotice() {
   const repository = useRepositoryBinding();

@@ -32,24 +32,12 @@ import type { WriteLimitNote } from "./write-limit";
 /**
  * How much more traffic this design has in it, and what runs out first.
  *
- * **It lives on the traffic control because it is a fact about the slider.**
- * `TRAFFIC_LADDER` tops out at exactly the slider's own maximum, so a breaking
- * point is not a number to print beside the control — it is a POSITION on it.
- * Rendered as prose in a panel, the user had to map "gives way at 2x" onto a
- * track showing 4x in their head; rendered as a mark, the gap between here and
- * trouble is a distance, and dragging to it is how the claim gets checked.
+ * **It lives on the traffic control because it is a fact about the slider.** `TRAFFIC_LADDER` tops out
+ * at exactly the slider's own maximum, so a breaking point is a POSITION on the control, and dragging
+ * to it is how the claim gets checked.
  *
- * It was the inspector's empty state until then, on the argument that a
- * selection-driven panel makes "nothing selected" a dead end worth filling.
- * That was an argument about a vacancy rather than about fit — a whole-design
- * answer in a per-selection panel — and the vacancy closed when the inspector
- * started following the selection.
- *
- * **Still behind an ask.** The button was never a performance gate: on a small
- * design the whole ladder costs a few milliseconds. It is the pull half of
- * ADR-033, "an advisory must not nag" — the rules push what they
- * noticed, this and `BlastRadius` answer when asked. Making it live would make
- * it a third thing volunteering an opinion.
+ * **Still behind an ask.** The button is not a performance gate. It is the pull half of ADR-033: the
+ * rules push what they noticed, and this and `BlastRadius` answer when asked.
  */
 
 /**

@@ -21,30 +21,8 @@ import type { ChangeEvent, KeyboardEvent, ReactElement } from "react";
 /**
  * Naming a branch, with the derived name already in the field.
  *
- * **The name was never asked for, and that was right for one reason and wrong
- * for another.** Deriving it from the commit subject means the words somebody
- * has already typed become the branch, which beats a prompt asking for the same
- * words in a different box. But it is a GUESS, and a guess with no way to
- * correct it is a control that names your work for you — the first branch
- * anybody made here came out `update-design`, because that is what an untouched
- * draft says.
- *
- * So the guess stays and becomes a starting value. Open, Return, and it behaves
- * exactly as the button did; type first and it does not.
- *
- * **Where it starts from is a choice too, and the two choices interact.** From
- * the current branch, uncommitted work comes along — `git branch` only moves
- * HEAD, and the files on disk are untouched. From anywhere else the files have
- * to be rewritten, which is a checkout and needs a clean tree. The dialog says
- * which of those is about to happen rather than making somebody learn it, and
- * the other branches are simply unavailable while the tree is dirty.
- *
- * **Free text, normalised on submit rather than refused.** git rejects spaces,
- * `..`, `~`, `^`, `:` and a trailing `.lock`, and `toBranchName` already exists
- * to turn a sentence into something git takes — its own note says refusing on
- * git's behalf teaches nobody anything. What this adds is that the rewrite is
- * SHOWN before it happens, because silently renaming what somebody typed is the
- * other way to be unhelpful.
+ * From another branch than the current one, a checkout needs a clean tree: `git branch` only moves HEAD
+ * and leaves the files on disk, but anywhere else the files have to be rewritten.
  */
 
 interface BranchDialogProps {

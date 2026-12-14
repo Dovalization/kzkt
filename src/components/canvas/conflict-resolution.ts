@@ -14,38 +14,16 @@ import type { CommitAuthor } from "@/workspace/storage/history";
 /**
  * The three answers to a branch that moved under work that is still here.
  *
- * **Lifted out of `repository-binding.ts` when that file hit its line budget,
- * and it is the right seam rather than the convenient one.** Everything else in
- * the binding maintains a RELATIONSHIP that holds continuously — the tree stays
- * current, the state stays known. This is the opposite: three things somebody
- * chooses between, once, at a moment when the relationship has broken. It also
- * makes the phase's core testable without a binding.
- *
- * **There is a merge base now, and there is still no text merge.** Phase 39
- * wrote "and cannot be" here, because the working copy's history was snapshots
- * and a push replayed commits under new shas. Phase 39.5 made the copy a clone,
- * so `replayOntoTheirs` can derive what this browser DID rather than replaying
- * what it still remembers doing — and the answers stay three, because a base
- * makes the third one AVAILABLE rather than adding a fourth.
- * Phase 39
+ * This is a separate module from the binding because it is the opposite of what the binding does: three
+ * things somebody chooses between, once, at a moment when the relationship has broken.
  */
 
 /**
- * The design as it stood at the commit two lines last shared.
+ * The design as it stood at the commit two lines last shared. It is local and costs no request: the
+ * fetch that moved the tracking ref brought the objects with it.
  *
- * **A conflict's third input, and the one that could not be read before Phase
- * 39.5** — the working copy's history was snapshots and a push replayed commits
- * under new shas, so there was no shared commit to read a file at. It is local
- * and costs no request: the fetch that moved the tracking ref brought the
- * objects with it.
- *
- * `undefined` whenever the answer is not exactly one commit holding exactly one
- * readable file. `mergeBase` says why that is two real cases rather than a
- * defensive check, and the caller is then back to comparing two whole designs —
- * which is what it did for every conflict before a base existed at all.
- *
- * No `Design` crosses this boundary, for the reason `ConflictContext` gives
- * below: bytes in, bytes out.
+ * `undefined` whenever the answer is not exactly one commit holding exactly one readable file. No
+ * `Design` crosses this boundary: bytes in, bytes out.
  */
 export const readMergeBase = async (
   where: { workspaceId: string; repositoryId: RepositoryId; designPath: string },
@@ -216,11 +194,6 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         await refresh();
       });
 
-      // No push. Phase 39 pushed here so that the work survived somewhere
-      // other than one browser, and the audit found the push was the one exit
-      // of a dialog that could not close: a branch nobody asked for, on the
-      // remote. The git button offers the push, and says the branch is local
-      // until then. A65
       return name;
     },
 

@@ -12,25 +12,15 @@ import { useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 
 /**
- * The whole design, laid out by the calls between its nodes.
+ * The whole design, laid out by the calls between its nodes: the `buildFlowArrangement` that the
+ * inspector offers on a multi-selection, run over every node.
  *
- * The same `buildFlowArrangement` the inspector offers on a multi-selection, run over
- * every node — which the panel's own closing line already told people to do by
- * hand ("select everything to lay out the whole design"). A board grows one
- * node at a time and each one lands where a click put it, so the arrangement
- * nobody chose is the common case rather than the exception; making it a
- * selection-gated panel action put the fix behind knowing it was there.
+ * It does NOT reframe. `buildFlowArrangement` translates its result back onto the centre the nodes
+ * started from so that the camera survives, and a frame on top would spend that.
  *
- * It does NOT reframe. `buildFlowArrangement` translates its result back onto the
- * centre the nodes started from precisely so the camera survives, and a frame
- * on top would spend that. The frame button is the next one along.
- *
- * **It chooses every side again, in the same batch, and writes the new sides down.**
- * A side is a decision
- * about a layout, and this replaces the layout: an edge pulled from a node's
- * left because its target was on the left keeps leaving on the left after the
- * target moves to the right, and then runs backwards under its own card. Asking
- * the calls to decide the positions and not the routes is half an answer.
+ * It chooses every side again, in the same batch, and writes the new sides down. A side is a decision
+ * about a layout, and this replaces the layout: an edge pulled from the left of a node keeps leaving
+ * on the left after the target moves to the right, and then runs backwards under its own card.
  */
 const LABEL = "Arrange by flow";
 

@@ -52,30 +52,8 @@ const whyNotDelete = (name: string, current: string, fallback: string): string |
 /**
  * Every branch, with the two things you can do to one that is not this one.
  *
- * **Switching and deleting share a list because they share a question** — which
- * branch — and asking it twice, once in a picker and once in a confirm, is the
- * step that makes a delete feel like a form. Here the row IS the answer.
- *
- * **The confirm is a `DestructiveDialog`, and the objection to it was wrong.**
- * Two presses in the row shipped first, on the argument that a dialog launched
- * from a popover would be dismissed by the press that opened it. `PublishDialog`
- * had been doing exactly that from this same panel the whole time: the popover
- * closes and the dialog stays, which is the correct outcome rather than the
- * failure predicted. What the row-confirm actually was is a weaker guard —
- * unlabelled, one pointer-width from the trash it replaces, and gone in a
- * moment — for an action that can destroy commits nothing else has.
- *
- * **And it takes a `confirmPhrase`**, which the first version argued against on
- * the grounds that a branch is usually recoverable. It is not, here. A design's
- * branches live in ONE browser until somebody pushes them, so a local branch's
- * commits routinely exist nowhere else — which is the "nothing to come back to"
- * test the prop documents, met exactly. The name has to be typed, and it is the
- * name rather than a fixed word for the reason `dialog.tsx` gives: `DELETE`
- * becomes muscle memory, and a branch name cannot be typed without looking at
- * which row you are on.
- *
- * See `refs.ts` for why this does not refuse an unmerged branch the way
- * `git branch -d` does — the guard is here instead.
+ * See `refs.ts` for why this does not refuse an unmerged branch the way `git branch -d` does: the guard
+ * is here instead.
  */
 export function BranchList({
   branch,

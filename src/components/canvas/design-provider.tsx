@@ -44,15 +44,8 @@ const DesignStoreContext = createContext<DesignStore | null>(null);
 /**
  * Where a repository-backed design stands, and how to act on it now.
  *
- * `null` for a design with no working copy — a scenario attempt, or a canvas
- * opened before one exists — which is what the header reads to decide whether
- * there is anything to show at all. It said "a design that lives in Postgres"
- * until Phase 36 removed the last database, and then said it for four days.
- *
- * **The twelve actions come from `RepositoryActions`**, which this and
- * `RepositoryBinding` both extend rather than both restate. What is added here
- * is the two things a COMPONENT needs and the binding has no use for: where the
- * repository stands, and where it lives.
+ * `null` for a design with no working copy: a scenario attempt, or a canvas opened before one exists.
+ * The actions come from `RepositoryActions`, which this and `RepositoryBinding` both extend.
  */
 export interface BoundRepository extends RepositoryActions {
   snapshot: LocalRepositorySnapshot;
@@ -222,22 +215,12 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   });
 
   /**
-   * The server sent a document newer than this store's, so adopt it.
+   * The server sent a document newer than this store's, so adopt it. The store is built once from the
+   * `scene` prop, so a refresh that hands down a fresh `scene` changes nothing until this runs.
    *
-   * **Without this, `router.refresh()` recovers nothing.** The store is built
-   * once, in the initialiser above, from the `scene` prop; a refresh re-runs the
-   * server component and hands down a fresh `scene`, and until now the store
-   * ignored it. Both recovery paths this phase relies on went through that
-   * refresh — the resume gap wider than the replay buffer, and the save refused
-   * as stale — so both fetched the right document and then displayed the stale
-   * one. `reseed` was written for exactly this and had no caller: it was the
-   * other half of a mechanism nobody had joined up.
-   *
-   * Gated on the log TIP rather than on the prop changing identity, because a
-   * server render produces a new object every time and refreshes happen for
-   * reasons that have nothing to do with this document. Only a server that is
-   * genuinely ahead of what this client has persisted may overwrite it —
-   * anything else would throw away unsaved local work on a routine re-render.
+   * Gated on the log TIP rather than on the prop changing identity, because a server render produces a
+   * new object every time and refreshes happen for reasons that have nothing to do with this document.
+   * Only a server that is genuinely ahead of what this client has persisted may overwrite it.
    */
   useEffect(() => {
     if (scene.name !== "design") return;
@@ -308,10 +291,6 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
   }, [store, scene]);
 
-  /**
-   * Where this browser left this scenario, read once on mount, after an account's attempt from
-   * before ADR-047 is copied to the shared store. `"design"` scenes don't need this at all.
-   */
   useEffect(() => {
     if (scene.name !== "scenario") return;
 
@@ -353,16 +332,9 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   }, [store, scene]);
 
   /**
-   * Where a document goes as it changes.
-   *
-   * A `"design"` scene in a repository binds to it: edits land in a working tree and
-   * a commit happens when somebody asks, with no timer anywhere. A design in the tab writes to the
-   * tab, and every attempt to the store this browser shares, both debounced.
-   *
-   * **There used to be a third**, and it was the reason `startAutosave` existed:
-   * a named design in Postgres, saved on a debounce through a Server Action.
-   * Phase 35 deleted it along with the table, which is what left the cadence
-   * module small enough to live beside the one sink that still uses it.
+   * Where a document goes as it changes. A design in a repository binds to it: edits land in a working
+   * tree and a commit happens when somebody asks, with no timer anywhere. An attempt goes to the store
+   * that this browser shares, debounced.
    */
   useEffect(() => {
     // A later run with the same `boundHome` is not after a move.
@@ -381,16 +353,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         if (!binder.isBound) return;
         setRepositoryAt(snapshot);
 
-        /*
-         * `behind` means a write was refused because the branch moved, and a
-         * refresh is the fetch: the page resolves the branch again and hands
-         * the newer bytes down, where the effect above gives them to `pull`.
-         * It is the mechanism scope-repo-editing §2.6 argued
-         * for — the failed write, not a poll and not a webhook.
-         *
-         * On the TRANSITION only. A pull that finds the copy diverged reports
-         * `behind` again, and refreshing on every report would refresh forever.
-         */
+        // Refresh on the TRANSITION to `behind` only: a pull that finds the copy diverged reports `behind`
+        // again, and refreshing on every report would refresh forever.
         const isBehind = snapshot.state === "behind";
         if (isBehind && !wasBehind.current) router.refresh();
         wasBehind.current = isBehind;
@@ -411,11 +375,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     if (scene.name === "scenario") {
       const { scenarioId } = scene;
       /*
-       * No log: an attempt is scratch state, not a document with a record
-       * (Phase 16). The debounce survives the move off Postgres
-       * even though a local write costs nothing — `startAutosave` is also what
-       * coalesces a drag into one write, and a write per pointer frame would be
-       * a write per pointer frame wherever it lands.
+       * No log: an attempt is scratch state. The debounce coalesces a bend drag into one write.
        *
        * A save waits for the read, and writes only an edit: not one that the load replaced, and
        * not the attempt that the load put on the board.

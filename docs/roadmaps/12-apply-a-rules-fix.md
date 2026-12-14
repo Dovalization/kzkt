@@ -425,6 +425,10 @@ counterfactual question in exactly the sense a blast radius is: compute on click
 local state, never touch the store until confirmed. `fix-preview.tsx` follows that shape
 rather than inventing one.
 
+The preview shows in a `Dialog`, the first one in this codebase. The content of a fix outgrew a findings row that
+expands in place: a sentence, two readings, two lists of findings and a real commit action. A preview is one
+transient decision, not a workspace that somebody leaves open. This is not a precedent to use a modal elsewhere.
+
 Two supporting pieces: `compareFindings()`, the findings-side counterpart to the
 `compareSolves()` that already backed blast radius and design diff, and
 `resolveFixForFinding()`, which lifts `resolveFix` from one subject to a whole finding —

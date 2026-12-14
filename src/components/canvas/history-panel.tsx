@@ -8,23 +8,11 @@ import { CommitLog } from "./commit-log";
 import { useRepositoryBinding } from "./design-provider";
 
 /**
- * What this design's repository holds, and nothing else.
+ * What this design's repository holds, and nothing else: the commits, newest first. The controls are on
+ * the bar, in `git-controls.tsx`.
  *
- * **The panel is the log; the bar is the flow.** Phase 38.5 arrived at that in
- * three moves, and the middle one was wrong. The gate asked for two tabs split
- * on committed versus uncommitted; building it raised the question of what
- * separates them, and `git status` from `git log` turned out to be a division
- * inside one subject — so they merged. Then the merged panel still carried a
- * row of controls above the log, which put the branch a second time forty
- * pixels from where the status bar already said it, and charged a design with
- * nothing uncommitted for controls it could not use.
- *
- * So the controls went to the bar — `git-controls.tsx` — and this is what is
- * left: the commits, newest first. Phase 38.5
- *
- * **The one thing it still answers for is a branch that does not hold this
- * design**, because that is not a fact about the log — there is no log to show,
- * and the useful thing to offer is the branches that do have it.
+ * **The one thing it still answers for is a branch that does not hold this design**, because there is no
+ * log to show, and the useful thing to offer is the branches that do have it.
  */
 export function HistoryPanel() {
   const repository = useRepositoryBinding();
@@ -32,13 +20,6 @@ export function HistoryPanel() {
 
   const { state, branch, designOn, changes } = repository.snapshot;
 
-  /*
-   * A design that is not on this branch gets the offer instead of the log.
-   *
-   * There is nothing to show — the file is not there — and `switchTo` already
-   * exists, which is what lets this be a control rather than a sentence saying
-   * where to go. Phase 37
-   */
   if (state === "absent") {
     return (
       <div className="flex flex-col gap-2 px-3 py-3">

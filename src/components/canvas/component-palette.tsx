@@ -66,53 +66,20 @@ import type { KeyboardEvent } from "react";
 /**
  * The catalogue, over the middle of the board, on Cmd/Ctrl+Shift+P.
  *
- * The second way a component gets added, and until now there was only one:
- * drag a port, release on empty board, pick from a ranked menu. That gesture is
- * fast, contextual and creates the edge in the same motion, so it stays exactly
- * as it is — this does not replace it and there is no setting choosing between
- * them. What it adds is the two things a port drag cannot do. You cannot BROWSE
- * nineteen components through a menu that opens mid-gesture and shows five of
- * them until you ask for more. And you cannot put a node down before you know
- * what it connects to, which is how people actually sketch.
+ * The second way a component gets added, beside the port drag, which stays as it is. A node lands at
+ * the CAMERA FOCUS, and the dialog dismisses on the way.
  *
- * `ROADMAP.md` locked drag-from-port as the primary affordance "with `/` as the
- * keyboard route", and the keyboard route was never built. This is it, on the
- * shortcut a command palette has everywhere, so the missing route is the one
- * this closes rather than a reversal of that decision.
+ * **No `accepts` ranking here, and there cannot be one.** The port drag ranks because it knows what you
+ * dragged FROM; a palette has no source (invariant 7).
  *
- * **Summoned, not docked.** It was a panel fixed to the board's corner first,
- * and a catalogue that is always up is a catalogue permanently covering part of
- * the thing it adds to. A node lands at the CAMERA FOCUS — the world point under
- * the middle of the viewport — so it arrives where the user is already
- * looking, and the dialog dismisses on the way.
+ * A node arrives UNCONNECTED, which is legal: incompleteness lowers confidence, never availability
+ * (invariant 6).
  *
- * **No `accepts` ranking here, and there cannot be one.** The port drag ranks
- * because it knows what you dragged FROM; a palette has no source. Invariant 7
- * is untouched: `accepts` still sorts the menu that has something to sort
- * against, and still forbids nothing anywhere.
- *
- * A node arrives UNCONNECTED, which was already legal — `findIntegrityProblems`
- * does not flag an orphan, and the traffic bar reports a dash rather than a
- * perfect system when nothing is wired. Invariant 6 is why that is fine:
- * incompleteness lowers confidence, never availability.
- *
- * ── Starring is a key, not a control in the row ─────────────────────
- *
- * Point at a component and press ⇧⏎. The star it draws is a mark, not a button,
- * and that is the design rather than a workaround for the constraint below — a
- * row you can also aim at is a row with two targets in it.
- *
- * The constraint is real too, and it is why no version of an inline star
- * survives. `Command` is `cmdk`, whose list is `role="listbox"` and whose every
- * row is `role="option"` — both written AFTER the caller's props are spread, so
- * neither can be overridden. A listbox may contain no focusable element
- * ANYWHERE: inside a row the axe pass fails `nested-interactive`, beside the
- * row it fails `aria-required-children`, and `tabIndex={-1}` does not help
- * because axe counts programmatically focusable as focusable. All three were
- * built and all three failed.
- *
- * The row says whether it is starred twice over: the drawn star, and its own
- * accessible name.
+ * Starring is a key, not a control in the row. `Command` is `cmdk`, whose list is `role="listbox"` and
+ * whose every row is `role="option"`, both written AFTER the caller's props are spread. A listbox may
+ * contain no focusable element anywhere, so an inline star fails axe `nested-interactive` inside a row
+ * and `aria-required-children` beside it. The row says whether it is starred twice over: the drawn star,
+ * and its own accessible name.
  */
 
 const FAVOURITES = "Favourites";
@@ -332,11 +299,6 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    */
   const landsWhereAsked = pulledEdge?.landsAt;
 
-  /*
-   * The point the opening named: the end of a pull, a double-click, or "Add node". The card lands
-   * there when a placement click there would land it, and a placement starts there when it would not.
-   * ADR-044.
-   */
   const pointedAt = useInteraction((state) => state.palettePoint);
   const isPointedAtClear =
     pointedAt !== undefined &&
@@ -372,11 +334,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     ["Everything else", all.filter((component) => !isSuggested(component)).sort(byUse)],
   ];
 
-  /*
-   * Armed from a port, the field names the node the edge came out of — because
-   * the headings no longer do, and a user mid-gesture should not have to
-   * remember which port they pulled.
-   */
+  // Armed from a port, the field names the node the edge came out of, because the headings do not.
   const searchPlaceholder = source
     ? `Search to follow ${source.component.title}`
     : isScoped
@@ -416,25 +374,13 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   /**
    * Every key the palette adds, on the field, because the field always has it.
    *
-   * **On the INPUT and not the window, and that is what makes ⇧⏎ possible at
-   * all.** `cmdk` handles Enter on its root and does not check `shiftKey` — it
-   * prevents the default and selects whatever is highlighted, regardless. The
-   * input is a descendant of that root, so a handler here runs first and
-   * `stopPropagation` is what stops one keystroke both starring a component and
-   * placing it.
+   * **On the INPUT and not the window, and that is what makes ⇧⏎ possible at all.** `cmdk` handles Enter
+   * on its root and does not check `shiftKey`: it prevents the default and selects whatever is
+   * highlighted. The input is a descendant of that root, so a handler here runs first and
+   * `stopPropagation` stops one keystroke both starring a component and placing it.
    *
-   * ── The three keys ──────────────────────────────────────────
-   *
-   * `⇧⏎` stars, which is a VARIANT of what `⏎` does to the same row rather than
-   * a letter to memorise. Two letters one apart — ⌥Q then ⌥F, then ⌥F and ⌥S —
-   * were tried and were confusable in both spellings, and "starred" wants the
-   * letter S for showing them anyway.
-   *
-   * `⌥S` shows only the starred. A modifier because the field owns every
-   * unmodified character: a bare S is somebody typing "sql", not a shortcut.
-   *
-   * `Backspace` leaves the scope, but only on an EMPTY field — inside a search
-   * it is an ordinary Backspace, so correcting a typo never drops the scope.
+   * `⌥S` shows only the starred. A modifier, because the field owns every unmodified character.
+   * `Backspace` leaves the scope, but only on an EMPTY field.
    */
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && event.shiftKey) {
@@ -478,10 +424,6 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const chooseComponent = (component: ComponentDefinition) => {
     const { camera, setGesture, setPaletteOpen, snapStep } = interaction.getState();
 
-    /*
-     * The opening already decided where, so there is nothing left to aim. Arming a ghost here
-     * would hand back the job the pull, the click or the double-click already did. ADR-044.
-     */
     if (landsAt) {
       setPaletteOpen(false);
       setGesture({ kind: "idle" });

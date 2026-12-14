@@ -22,38 +22,12 @@ import { useSolveInput } from "./solution-provider";
 /**
  * What this design's repository holds, and what each commit did to the numbers.
  *
- * **The thing that was missing rather than untidy.** A repository-backed design
- * could be committed to, pushed, branched and reverted since Phase 32, and
- * never showed any of it: `workspace/storage/history.ts` has exported `readLog`
- * that whole time with nothing reading it. Phase 37
+ * **It reads a LIST, not a repository.** Every entry is `{ oid, message, author, timestamp }`, and a
+ * working copy that stopped being a git repository would produce the same shape.
  *
- * **It reads a LIST, not a repository**, which is why it survives the question
- * ADR-029 leaves open. Every entry is
- * `{ oid, message, author, timestamp }`, and a working copy that stopped being
- * a git repository would produce the same shape.
- *
- * **The sha shown is the REMOTE's, and only where there is one.** A local oid is
- * not the sha that lands — push replays commits and the remote mints its own —
- * and ADR-029 established by experiment that no reachable API can
- * make the two equal: GitHub's JSON normalises away the timezone offset that
- * git hashes, and its wire protocol sends no CORS headers. So a column of local
- * oids was a column of identifiers that are wrong everywhere except here, in
- * front of an audience equipped to notice.
- *
- * **Phase 39.5 made that paragraph obsolete, and the column is the oid again.**
- * The working copy is a clone and a push sends a packfile, so a commit's oid IS
- * the sha the remote holds — the same forty characters on both sides, which is
- * what the pairing table existed to work around. What the column distinguishes
- * now is whether the remote has the commit at all, because a commit that exists
- * in one browser is a different thing from one that is on a server, and that is
- * the distinction a user of this list actually needs.
- *
- * **Solved as well as diffed.** A commit that says "scaled to 6" has already
- * told you what changed; what a user wants next is what it DID, and this is
- * the one surface that can answer both. Each side is solved under the workload
- * its own file holds, so an old commit reads the request classes it was written
- * for; a file with no workload is solved under today's. The traffic slider is
- * today's.
+ * **Solved as well as diffed.** Each side is solved under the workload its own file holds, so an old
+ * commit reads the request classes it was written for; a file with no workload is solved under today's.
+ * The traffic slider is today's.
  */
 
 /**

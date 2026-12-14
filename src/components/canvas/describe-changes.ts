@@ -18,24 +18,12 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
 };
 
 /**
- * What changed between two designs, as lines somebody can read.
+ * What changed between two designs, as lines somebody can read. A plain module: no React, no hooks, no
+ * store. `commit-log.tsx` is the caller.
  *
- * **All that is left of a file called `design-diff`, and the rest went with
- * the strip.** That file was a popover comparing a PINNED point in the command
- * log against the current design, mounted by the edit strip and by nothing
- * else. Phase 38.5
- * retired both: the panel follows git's model now, where the things worth
- * comparing are commits and the working tree, not individual keystrokes. The
- * commands survive as the undo and redo mechanism — invariant 8 — they are
- * simply not a surface. Phase 38.5
- *
- * A plain module rather than a component, which is what it always was: no
- * React, no hooks, no store. `commit-log.tsx` is the caller.
- *
- * Node ids are useless on their own — "4badaa52 ×3 → ×8" names nothing — so
- * every line resolves through `nodeLabel`, and against the side the node
- * actually exists on: a removed node is not in the current design, and looking
- * it up there would print a truncated id for the one case the line is about.
+ * Node ids are useless on their own, so every line resolves through `nodeLabel`, and against the side
+ * the node actually exists on: a removed node is not in the current design, and looking it up there
+ * would print a truncated id for the one case the line is about.
  */
 export const describeChanges = (
   diff: DesignDiff,

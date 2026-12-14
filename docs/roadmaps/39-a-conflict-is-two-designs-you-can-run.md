@@ -603,3 +603,7 @@ from and yields `work`. And the dialog opens **only** on divergence: all three o
 assume something to reconcile, so a deliberate "compare with remote" would be a mode where every
 one of them is greyed. That is a different, read-only feature, scopeable when there is evidence
 rather than a guess.
+
+Later, "keep mine" stopped pushing (audit A65). The push was the one exit of a dialog that could not
+close, and it made a branch on the remote that nobody asked for. The git button offers the push, and
+says that the branch is local until then.

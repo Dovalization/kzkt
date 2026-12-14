@@ -12,30 +12,16 @@ import type { ReactNode } from "react";
 /**
  * The contexts a canvas runs on, in the one order they work in.
  *
- * Extracted because the nest was being written out by hand in three places and
- * the copies could disagree. That is worse than duplication: a test that nests
- * them itself proves its own arrangement works, not the app's, so reordering
- * them in `canvas.tsx` would leave every test green. Mounting this is the
- * only way a test exercises what actually ships.
- *
  * **The order is load-bearing and the nesting is the dependency graph.** Each
  * layer reads the one outside it and none reads inward:
  *
  *   Design       the document, and the store that mutates it
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
- *   Realtime     the room: presence, cursors, locks — reconciles the two above,
- *                which is why it sits under both and not between them
  *   Solution     solve(design, workload, trafficFactor) — needs both above
  *   Attempt      what has been submitted, and whether findings are showing —
  *                submitting freezes the solve input, so it reads Solution
  *   Findings     rules over the solution, gated by Attempt
- *
- * They stay five rather than collapsing, and each split has its reason recorded
- * where it lives. Briefly: the two stores have different lifetimes, since the
- * document is persisted and undone and the camera is neither; rules are not
- * solver output, so hiding them behind a name that promises the solver's answer
- * would misdescribe both; and what has been submitted outlives any one solve.
  *
  * Attempt and Findings look mergeable and are not. `AttemptState` folds in
  * `usdPerCostUnit`, which a keystroke-buffered field in `scenario-panel.tsx` moves, so
@@ -43,11 +29,8 @@ import type { ReactNode } from "react";
  * on each character typed into it. The split is buying render isolation, not
  * tidiness.
  *
- * The registry is deliberately NOT one of these. It was briefly a sixth
- * provider; it held a module constant, so it bought nothing at runtime and cost
- * seven dependency arrays that had to list values which never change.
- * `registry.ts` is the single import site instead, and `eslint.config.ts`
- * enforces that.
+ * The registry is deliberately NOT one of these: `registry.ts` is the single import site instead, and
+ * `eslint.config.ts` enforces that.
  */
 interface CanvasProvidersProps {
   children: ReactNode;
