@@ -126,7 +126,8 @@ describe("the share answered, beside the latency", () => {
     );
 
     expect(screen.getByTitle(ANSWERED_TITLE).textContent).toBe("of the 28% answered");
-    expect(screen.getByText(/72% errors/)).toBeTruthy();
+    expect(screen.getByText("72%")).toBeTruthy();
+    expect(screen.getByText(/errors$/)).toBeTruthy();
   });
 
   it("gives only the p99, the figure the share qualifies, while some requests are refused", () => {
@@ -170,5 +171,79 @@ describe("the share answered, beside the latency", () => {
     );
 
     expect(screen.queryByTitle(ANSWERED_TITLE)).toBeNull();
+  });
+});
+
+interface DropWidths {
+  slowestClass: number;
+  answeredWords: number;
+  errorsWord: number;
+  gap: number;
+}
+
+const readDropWidths = (container: HTMLElement): DropWidths => {
+  const readWidth = (element: Element | null | undefined): number => {
+    const match = /@max-\[(\d+)px\]/.exec(element?.getAttribute("class") ?? "");
+    if (!match?.[1]) throw new Error(`no container query on ${element?.outerHTML ?? "nothing"}`);
+    return Number(match[1]);
+  };
+
+  return {
+    slowestClass: readWidth(screen.getByTitle("The request class with the slowest p99")),
+    answeredWords: readWidth(screen.getByTitle(ANSWERED_TITLE)),
+    errorsWord: readWidth(screen.getByText(/errors$/)),
+    gap: readWidth(container.querySelector("header.traffic-bar > div")),
+  };
+};
+
+describe("what the bar gives up as it narrows", () => {
+  it("gives up the slowest class, then the words of the share, then the word errors, then the gap", () => {
+    const { container } = render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    const { slowestClass, answeredWords, errorsWord, gap } = readDropWidths(container);
+
+    expect(slowestClass).toBeGreaterThan(answeredWords);
+    expect(answeredWords).toBeGreaterThan(errorsWord);
+    expect(errorsWord).toBeGreaterThan(gap);
+  });
+
+  it("is a container query on the bar itself, so a window that is wide keeps every word", () => {
+    const { container } = render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(container.querySelector("header.traffic-bar")?.className).toContain("@container");
+    expect(screen.getByTitle(ANSWERED_TITLE).className).toMatch(/@max-\[\d+px\]:hidden/);
+    expect(screen.getByText(/errors$/).className).toMatch(/@max-\[\d+px\]:hidden/);
+  });
+
+  it("keeps in a title on the readings what it gives up, the class and the share answered", () => {
+    render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(
+      screen.getByTitle(
+        /^The request class with the slowest p99 is \S.* The p99 is of the 28% of the requests that are answered\.$/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("puts nothing about a share in that title while no request is refused", () => {
+    render(
+      <CanvasProviders scene={buildStarterScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.getByTitle(/^The request class with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
   });
 });

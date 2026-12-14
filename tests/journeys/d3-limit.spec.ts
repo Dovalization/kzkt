@@ -79,6 +79,8 @@ test("D3.1: the traffic that the design holds is below the traffic where it give
 });
 
 test("D3.3: the header gives the median as well as the tail", async ({ page }) => {
+  // Below 1,352 px the bar drops the class name, which is what the last check reads.
+  await page.setViewportSize({ width: 1600, height: 900 });
   const header = page.locator("header.traffic-bar");
 
   await expect(header.getByText(/^p99 /)).toBeVisible();

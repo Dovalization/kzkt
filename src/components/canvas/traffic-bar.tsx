@@ -54,6 +54,17 @@ interface ToolbarButtonProps {
  * `formatCostUnits` already uses it for the same job.
  */
 const NOTHING_MEASURED = "—";
+
+/**
+ * Where the bar gives up words, as its own width, in the order it gives them up as it narrows.
+ * `docs/reference/UI.md` has the measurements.
+ */
+const DROP_SLOWEST_CLASS = "@max-[1352px]:hidden";
+const DROP_ANSWERED_WORDS = "@max-[1129px]:hidden";
+const DROP_ERRORS_WORD = "@max-[914px]:hidden";
+const SHRINK_ERRORS_SLOT = "@max-[914px]:min-w-[4ch]";
+const CLOSE_GAP_COLUMN = "@max-[845px]:gap-x-2";
+const CLOSE_GAP_READINGS = "@max-[845px]:gap-2";
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
 const ERRORS_TITLE =
   "The share of requests that fail. It includes the base error rate of each component, which a healthy system has too.";
@@ -77,51 +88,58 @@ export function TrafficBar() {
   const errorsTitle = isMeasurable ? ERRORS_TITLE : NO_TRAFFIC_TITLE;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
+  const slowestTitle = slowestName && `The request class with the slowest p99 is ${slowestName}.`;
+  const answeredTitle =
+    hasVisibleErrors && `The p99 is of the ${answeredText} of the requests that are answered.`;
+  const readingsTitle = [slowestTitle, answeredTitle].filter(Boolean).join(" ") || undefined;
 
   const { setAnimating: setAnimating } = interaction.getState();
   const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
 
   return (
-    <header className="traffic-bar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2">
-      {/* Flow, not traffic — the numbers do not change when this is off, so
+    <header className="traffic-bar @container border-b border-border bg-card">
+      <div
+        className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2", CLOSE_GAP_COLUMN)}
+      >
+        {/* Flow, not traffic — the numbers do not change when this is off, so
           the icon is a transport control and never reads as a stop button for
           the simulation. */}
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                aria-label={flowLabel}
-                variant={isAnimating ? "secondary" : "outline"}
-                size="icon-sm"
-                className="shrink-0"
-                onClick={() => {
-                  setAnimating(!isAnimating);
-                }}
-              />
-            }
-          >
-            {isAnimating ? <Pause aria-hidden /> : <Play aria-hidden />}
-          </TooltipTrigger>
-          <TooltipContent>{flowLabel}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={flowLabel}
+                  variant={isAnimating ? "secondary" : "outline"}
+                  size="icon-sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    setAnimating(!isAnimating);
+                  }}
+                />
+              }
+            >
+              {isAnimating ? <Pause aria-hidden /> : <Play aria-hidden />}
+            </TooltipTrigger>
+            <TooltipContent>{flowLabel}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
 
-      <PaletteControl />
-      <ArrangeControl />
-      <BoardSettings />
-      <FitControl />
-      <ZoomControl />
-      <div className="flex items-center border-l border-border pl-2">
-        <TrafficControl />
-      </div>
+        <PaletteControl />
+        <ArrangeControl />
+        <BoardSettings />
+        <FitControl />
+        <ZoomControl />
+        <div className="flex items-center border-l border-border pl-2">
+          <TrafficControl />
+        </div>
 
-      {/* Nothing at rest. While a sweep runs it takes the width the readings
+        {/* Nothing at rest. While a sweep runs it takes the width the readings
           below give up, because a progress bar three centimetres wide is a
           decoration rather than a position. */}
-      <SweepTransport />
+        <SweepTransport />
 
-      {/*
+        {/*
         Both figures go to a dash when nothing carries the traffic, which is the
         same answer `gradeDesign` already gives and for the same reason: every
         metric here is a question about how the SERVED traffic fared, and
@@ -134,53 +152,67 @@ export function TrafficBar() {
         it. `objective.ts` has the argument, including why it is topological: no
         solver output can be tuned into accidentally satisfying it.
       */}
-      <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">
-        {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
+        <div
+          className={cn(
+            "ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground",
+            CLOSE_GAP_READINGS,
+          )}
+        >
+          {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
             node's own P99 and errors rows — one vocabulary, learned once,
             whether the figure is about a node or about the system. */}
-        <span className="flex items-center gap-1.5">
-          <Timer aria-hidden className="size-3.5" />
-          {slowestName && (
-            <span className="text-muted-foreground" title="The request class with the slowest p99">
-              Slowest: <span className="text-foreground">{slowestName}</span>
-            </span>
-          )}
-          {hasVisibleErrors ? (
-            // One sentence in one slot, 33 characters: "p99 " 4, the latency 7, " of the " 8, the share 5, " answered" 9.
-            <LiveFigure width={33}>
-              p99 {p99Text}{" "}
-              <span title="The share of requests that are answered at this traffic">
-                of the {answeredText} answered
+          <span className="flex items-center gap-1.5" title={readingsTitle}>
+            <Timer aria-hidden className="size-3.5" />
+            {slowestName && (
+              <span
+                className={cn("text-muted-foreground", DROP_SLOWEST_CLASS)}
+                title="The request class with the slowest p99"
+              >
+                Slowest: <span className="text-foreground">{slowestName}</span>
               </span>
-            </LiveFigure>
-          ) : (
-            <>
-              <span title={noTrafficTitle}>
-                p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+            )}
+            {hasVisibleErrors ? (
+              // One sentence in two slots of 11 and 21 characters, so that the second can go: "p99 " 4 and the latency 7, then "of the "
+              // 7, the share 5 and " answered" 9. The space between them is 1 more, as before.
+              <span>
+                <LiveFigure width={11}>p99 {p99Text}</LiveFigure>{" "}
+                <span
+                  className={DROP_ANSWERED_WORDS}
+                  title="The share of requests that are answered at this traffic"
+                >
+                  <LiveFigure width={21}>of the {answeredText} answered</LiveFigure>
+                </span>
               </span>
-              <span title={noTrafficTitle}>
-                p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
-              </span>
-            </>
-          )}
-        </span>
-        {/* Entry failure, not shed fraction — the headline changed meaning
+            ) : (
+              <>
+                <span title={noTrafficTitle}>
+                  p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+                </span>
+                <span title={noTrafficTitle}>
+                  p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
+                </span>
+              </>
+            )}
+          </span>
+          {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
             base error rates a healthy system still carries. Red from 1%: a
             baseline 0.1% glowing red forever is the nagging an advisory must
             not do, and 1 in 100 requests failing is where a user should look
             up. */}
-        <span
-          className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
-          title={errorsTitle}
-        >
-          <X aria-hidden className="size-3.5" />
-          <LiveFigure width={11}>
-            {isMeasurable
-              ? `${formatErrorRate(solution.system.errorRate)} errors`
-              : `${NOTHING_MEASURED} errors`}
-          </LiveFigure>
-        </span>
+          <span
+            className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
+            title={errorsTitle}
+          >
+            <X aria-hidden className="size-3.5" />
+            <span
+              className={cn("inline-block min-w-[11ch] text-left tabular-nums", SHRINK_ERRORS_SLOT)}
+            >
+              {isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED}
+              <span className={DROP_ERRORS_WORD}> errors</span>
+            </span>
+          </span>
+        </div>
       </div>
     </header>
   );
