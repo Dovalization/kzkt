@@ -31,11 +31,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * and a component that holds a projector re-renders on every pan — the exact
  * cost that got the per-node HTML overlay deleted. `CLAUDE.md` records the test
  * an HTML overlay has to pass; a snapshotted screen rect is what passes it.
- *
- * The MARK's box rather than the pointer's position, in both cases. Anchoring
- * to the pointer was tried and is wrong: entering a disc from the left and from
- * the right put the same tooltip in two different places, which reads as jitter
- * rather than as pointing at anything.
  */
 
 /**
@@ -124,11 +119,6 @@ export const buildHoverTarget = (
  * other half of that.** The bar says which way the segment goes; `col-resize` and
  * `row-resize` say which way it moves, which is the answer somebody actually
  * wants before they press. draw.io sets exactly these two on the same control.
- *
- * Only the handles have anything to say, so everything else is `default`. A
- * board that changed cursor over every card would be saying something about all
- * of them, and the thing worth pointing out is the mark that is not obviously a
- * control.
  */
 export const getBoardCursorName = (hit: Hit | undefined): string => {
   if (hit?.kind === "edgeSegment") return hit.isHorizontal ? "row-resize" : "col-resize";
@@ -165,8 +155,6 @@ const resolve = (
       kind: "edge",
       edgeId: hit.edgeId,
       screen: toScreenRect(anchor, anchor),
-      // Across the chord, away from the bow: the cards sit at the edge's ENDS,
-      // so the along-chord axis is exactly where they are.
       panelSide: attachment ? getEdgePanelSide(attachment.from, attachment.to, attachment) : "top",
     };
   }

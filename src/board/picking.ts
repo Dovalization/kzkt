@@ -25,36 +25,13 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
- * Hit-testing, in world space.
- *
- * One unprojection, then geometry on the ground plane — never N projections
- * compared in screen space. Both give the same answer for a point, so the
- * reason is not correctness but where the cost sits: unprojecting is O(1) in
- * the number of nodes and projecting is O(N), and screen-space comparison
- * quietly reintroduces the perspective into every test that was supposed to be
- * about the board.
- */
-
-/**
  * What the board is currently DRAWING per node, which the pointer has to agree with:
  * how many marks each status badge row carries, and which nodes have their stepper
  * plates revealed.
- *
- * Passed in rather than derived here, because both answers depend on the solve result and
- * `pickAt` is given a design. The caller has both, and keeping the dependency out of this
- * module is what stops a hit test needing to run the solver.
- *
- * `buildBoardShowing` below ASSEMBLES one and lives here anyway, which does not walk that back:
- * it still takes the solve result as an argument rather than reaching for it, so the
- * dependency stays inverted and the type sits beside the one function that builds it.
  */
 export interface BoardShowing {
   /**
    * The size of each group in each node's badge row, worst group first.
-   *
-   * A count was enough while every mark was its own target. Grouped, the pointer
-   * has to know where each run starts and ends — the row is not evenly spaced —
-   * so it takes the same counts the renderer laid the discs out from.
    */
   badgeGroupCounts?: ReadonlyMap<string, readonly number[]>;
   /**
@@ -81,12 +58,6 @@ export interface BoardShowing {
   isHoldingSomething?: boolean;
   /**
    * The one node offering its ports, while a line is in the air.
-   *
-   * Each node used to answer `isWithinRevealDistance` for itself, so every node the
-   * pointer was near offered at once — up to three across the corpus starters,
-   * and a quarter of the positions on `feed.read-path`. It is decided once now,
-   * and it HOLDS: `findCandidateNodeAt` has the two thresholds and why there are
-   * two. `board-view` draws on this same field.
    */
   candidateNodeId?: string;
   /**
@@ -116,12 +87,6 @@ export interface BoardShowing {
   edgeAnnotationIcons?: ReadonlyMap<string, EdgeLabelIconSpot>;
   /**
    * The edges drawing HANDLES, which is every selected one.
-   *
-   * Selecting an edge puts it in placement, the way choosing a component from
-   * the palette puts a node in one: its two ends become things you can pick up
-   * and put somewhere else, and every straight segment between them becomes a bar
-   * that slides. Nothing is drawn for an unselected edge, so nothing is
-   * hittable — the rule this whole type exists for.
    */
   edgeIdsWithHandles?: ReadonlySet<string>;
   /** The body row that names what each node waits on, by node id. */
@@ -244,14 +209,6 @@ export interface ScreenRect {
  * A drag means something different for each of these — reposition, pull a new
  * edge, select — so the controls switch on it once instead of asking questions
  * in a row and getting the order subtly wrong.
- *
- * There was a `toggle` here, for the chevron that opened a card. Cards do not open
- * any more — the body is always up — so the kind is gone rather than kept as a
- * no-op. Two things it taught are worth not relearning: clicking anywhere on a card
- * cannot toggle anything, because a press is the start of a drag until it is not, so
- * it had to resolve on pointer UP and every nudge short of the move threshold
- * flipped a card; and a hit area that leads an animation is a real inconsistency the
- * pointer can feel.
  */
 export type Hit =
   | { kind: "node"; nodeId: string }
@@ -355,11 +312,6 @@ export type Hit =
       segmentIndex: number;
       /**
        * Which way the segment lies, and so which way a drag moves it.
-       *
-       * On the hit rather than looked up again by whoever needs it: the picker
-       * held the handle to decide this was a hit at all, and both readers — the
-       * cursor the pointer takes and the gesture a press starts — would
-       * otherwise re-resolve the same route to ask it the same question.
        */
       isHorizontal: boolean;
     }
@@ -371,13 +323,6 @@ export type Hit =
 
 /**
  * The node a hit is ON, or nothing for the two kinds that name an edge.
- *
- * Written as one definition because it was four inline `kind !== "edge"` checks,
- * and every one of them became wrong the moment a second edge-shaped hit
- * existed: `edgeBadge` carries an `edgeId`, so "not an edge" stopped meaning
- * "has a `nodeId`". The compiler caught all four, which is the argument for the
- * union being spelled out rather than a `kind` plus an optional id — and the
- * argument for asking the question here once.
  *
  * `getHoveredNodeId` is the same question about a `Hovered` and stays separate:
  * that one deliberately answers YES for a badge, because hovering a mark
@@ -488,19 +433,8 @@ const pickInNode = (
  * — picking and painting disagreeing means clicking the visible node hits the
  * one behind it.
  *
- * Under the pitched camera that was "nearest the camera", and depth decided it.
- * Square-on, every ground point shares one depth, so depth decides nothing and
- * the tie-break IS the rule. `buildPlacedNodes` orders by layer and then by document
- * position, the painter walks that same list, and the last one lands on top.
- * This takes the last on a tie to match.
- *
  * Sharing one list is what makes that structural rather than a promise: a node
  * brought to the front moves in both, because there is only one order.
- *
- * Found by a test rather than by reasoning: with `<=` the incumbent survived a
- * tie, so picking returned the FIRST node while painting put the last on top —
- * exactly the disagreement this comment has always warned about, introduced by
- * the very change that made depth uniform.
  */
 export function pickAt(
   design: Design,
@@ -515,9 +449,6 @@ export function pickAt(
   /*
    * Resolved BEFORE the node loop, because the candidate sides a card offers
    * depend on which sides its edges already receive on — a whole-design answer.
-   * It used to sit below, with the edge hit tests that were its only readers,
-   * and moving the first reader above it turned every `pointermove` into a
-   * temporal-dead-zone throw.
    */
   const placedAttachments = buildEdgeAttachments(design, components);
   const attachments = toDrawnAttachments(

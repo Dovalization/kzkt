@@ -5,17 +5,6 @@ import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * What the pointer is over, and the two questions everything asks about it.
- *
- * Extracted from `board/store.ts`, where it was written and where it did
- * not belong. None of this is store state: `Hovered` is the vocabulary three
- * layers share — the renderer draws by it, hit-testing produces it, the store
- * merely holds one — and both functions are pure predicates over a value.
- *
- * The tell was `render/board-view.ts` importing the interaction store, which
- * reads as the renderer reaching into one and is the one thing it may not do.
- * It never was: it wanted a type and a helper. Moving them makes "the renderer
- * never reads a store" true by construction rather than on inspection, which is
- * what lets a lint rule say it.
  */
 
 /**
@@ -121,11 +110,6 @@ export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefi
  * Both count as the node: hovering a warning should still brighten that node's ports and
  * reveal its stepper, because the mark belongs to it. Without this, a pointer crossing the
  * status badge row would make the node's own controls disappear.
- *
- * Answered kind by kind rather than as "anything that is not an edge". The negative
- * form was right with three kinds and became a bug with four: an `edgeBadge` holds an
- * EDGE's id, and `!== "edge"` handed it back as a node's — reaching the stepper's
- * addressed set and `renderNodes`, where a UUID matching no node fails silently.
  *
  * The `never` is what stops that happening a second time, and is the same guard
  * `getHitNodeId` uses for the same question about a `Hit`: a fifth kind does not
