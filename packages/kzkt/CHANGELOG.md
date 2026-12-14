@@ -193,10 +193,27 @@ moves, and a design file does not change.
   and `scale.autoscaler-at-ceiling`.
 - **`kzkt explain` takes an old rule id too.** It explains the rule under its new id, and it writes
   the same kind of notice to stderr.
-- **A proposed timeout counts the network time of the call.** `sync.without-timeout-into-saturated`
-  and `retry.without-timeout` propose two times the declared p99 service time of the target, plus the `networkMs` of the
-  edge, once. The network time is spent inside the timeout. Before, a hop longer than the proposal
-  timed out every call, as 36 ms did on the 70 ms hop of `region.split`.
+- **A proposed timeout is four times the caller wait at 8×.** Each rule solves the design at 8×
+  traffic. The proposal is four times the p99 wait of the caller on the edge. The wait holds the
+  `networkMs` of the edge. The rules are `sync.without-timeout-into-saturated` and
+  `retry.without-timeout`.
+- **An async edge that nobody waits on has no caller wait.** Its proposal is four times the sum of
+  the p99 latency of the target at 8× and the `networkMs` of the edge.
+- **The old proposal failed calls that the design served.** It was two times the declared p99
+  service time of the target, plus the `networkMs` of the edge. On `region.split` at 1×, the
+  caller waits 133 ms, and the old proposal was 90 ms.
+- **The new proposal stops a wait with no end, and it does not lower the p99.** Below 8× the
+  timeout does not fire. On the starter designs the proposals run from 97 ms to 3.3 s, and the
+  served rate does not change from 1× to 8×. Above 8× a proposal can fail calls.
+- **The fix of these two rules solves the design one more time.** One extra solve at 8× serves all
+  the edges of a finding. It took 40 ms on the checkout starter and approximately 2.3 s on a
+  generated tree of 251 nodes with retries. No solver figure changes.
+- **`kzkt explain retry.without-timeout` says what the proposal does.** A tight timeout lowers the
+  p99 and raises the error rate. The proposal is well above the wait at 8×, so it never cuts off a
+  call that the design serves.
+- **The value source `downstreamServiceTime` of a rule fix is `callerWait`.** A program that reads
+  the rule registry finds `trafficFactor` on it. `marginFactor` multiplies the caller wait, and
+  not a declared percentile. `resolveFix` takes `solveAtTraffic` as an optional last argument.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach
