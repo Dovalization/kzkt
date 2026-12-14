@@ -288,7 +288,7 @@ export const RateLimited: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("spinbutton", { name: "Rate limit (req/s)" })).toHaveValue(100);
+    await expect(panel.getByRole("spinbutton", { name: "Rate limit (req/s)" })).toHaveValue("100");
     await expect(panel.getByText("43% refused")).toBeVisible();
     await expect(panel.getByText("Refuses above its rate limit of 100/s.")).toBeVisible();
     await expect(panel.queryByText("Autoscales with load")).toBeNull();
