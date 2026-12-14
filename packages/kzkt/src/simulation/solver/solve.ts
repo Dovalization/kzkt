@@ -30,26 +30,7 @@ import type {
   SolveResult,
 } from "kzkt/simulation/output";
 
-/**
- * The assembly point: builds the `DesignIndex` once, calls `propagate` to get
- * a settled `Flow`, and shapes that into `SolveResult` — the per-node figures
- * via `node.ts`'s `toNodeState`, the headline via `buildSystemMetrics` below, and
- * `solveFindings` for what only the solve itself (not a rule against the
- * design) can say.
- *
- * Pure: same input, same output, no clock, no ambient state, no registry
- * lookup of its own. That is what makes run history cheap (store designs,
- * re-derive results) and what makes a diff meaningful (any difference in the
- * output is attributable to a difference in the input).
- *
- * Per request class from the first line, because retrofitting request classes onto a
- * scalar solver means touching every line of it — and the per request class
- * breakdown is the whole payoff: "at 320%, of which 78% is analytics reads"
- * points at a fix, where "at 320%" points at a shrug.
- */
-
 export interface SolveOptions {
-  /** The registry, as an argument — the solver never loads it. */
   components: ReadonlyMap<string, ComponentDefinition>;
   /** Not part of `SolveInput`, so a cache keyed on the input holds calm solves only. */
   from?: SolveStart;
@@ -72,10 +53,6 @@ export function solve(
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
-  // Latency has to resolve across the whole graph before any node's status can
-  // be decided, because a caller's in-flight count depends on how long the services
-  // it calls keep it waiting — `propagate` already did that, per round, so this
-  // reads the settled answer rather than recomputing it.
   const settledNodes = new Map<string, LastIterationNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredByRequestClass = getRatesAt(nodeId, flow.offered);
@@ -87,9 +64,6 @@ export function solve(
       const conformingRps = sumRps(conformingByRequestClass);
       const writeRps = writeRate(conformingByRequestClass, designIndex.writeRequestClassIds);
 
-      // A write is applied by every replica, so it is charged more than a read
-      // against the same capacity — `writeChargeMultiplier`. `offeredRps` stays
-      // the rate that actually arrived, which is what the face reports.
       // The settled fleet, which is what every reading below is about: the
       // machines this node ended up running, not the ones it was declared with.
       // `costUnits` rides on it too, which is the whole point — a fleet that
@@ -239,11 +213,7 @@ export function solve(
  *
  * The walk answers every (node, request class) pair, and has to: a retry path or a
  * cycle seed may need a request class nothing currently flows through. A node's
- * HEADLINE is over the traffic it carries. Taking the maximum over every
- * request class was harmless while each saw the same service time at a node; once a
- * write costs more than a read, `feed.read-path`'s `authors` reported the
- * write figure on a store its writes never reach — `carries` keeps them off
- * the one edge into it. A node nothing reaches keeps every request class, so an idle
+ * HEADLINE is over the traffic it carries. A node nothing reaches keeps every request class, so an idle
  * card still shows a service time rather than a zero.
  */
 const keepArrivingClasses = <T>(
@@ -278,13 +248,6 @@ const getWorstValue = (
 /**
  * The worst request class's p95, fitted where it was walked.
  *
- * The other two headline quantiles each take their own maximum, which is
- * right: the slowest path at the median need not be the slowest at the tail.
- * Fitting a curve ACROSS those two maxima is what was wrong — a p50 of 20 from
- * one request class under a p99 of 36 from another gave a p95 of 30.3 describing
- * neither. Each pair is read at 95 where the walk produced it, and the
- * maximum comes after. scope-simulation-audit P4
- *
  * The union of both maps rather than either one, because a request class missing
  * from one of them is a pair with a zero half, not a pair to skip — which is
  * the reading `getRatesAt`'s own `?? 0` already takes everywhere else.
@@ -309,11 +272,6 @@ const getWorstLatencyP95Ms = (
   );
 };
 
-/**
- * The headline: one throughput, one latency curve, one availability —
- * collapses the whole graph's `NodeState`s and entry rates to the four
- * numbers the header shows. Nothing reads it back.
- */
 const buildSystemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
@@ -333,13 +291,6 @@ const buildSystemMetrics = (
   // second request class this headline is the slowest request class's tail regardless of
   // how little traffic it carries, so a nightly batch at half a percent of
   // the load owns the number the header shows.
-  //
-  // Left as the maximum on purpose. The walk gates a child out of a quantile
-  // when its reach falls under 1−q, and the same gate applied here would be
-  // consistent — but it needs a rule for the case where no request class clears the
-  // bar, it puts a second step-change into a headline number, and overstating
-  // a tail is the safe direction for a tool whose whole claim is that it does
-  // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
   const p99 = Math.max(
     0,
@@ -389,12 +340,6 @@ const buildSystemMetrics = (
   // walked failure rate at each entry point, weighted by how much traffic
   // enters there. The same quantity the node panel calls `errorRate`, at the
   // same boundary a user means by "availability".
-  //
-  // It replaced `(Σoffered − Σserved) / Σoffered` summed over every node,
-  // which was a different quantity wearing the same name: hop-weighted
-  // shedding. A request crossing three nodes counted three times, and
-  // `baseErrorRate` and timeouts never reached it at all, so a chain whose
-  // entry failure was visibly nonzero still headlined 100.0% available.
   const weightedEntryErrorRate = [...entries.entries()].reduce(
     (sum, [nodeId, rates]) =>
       sum +
@@ -415,10 +360,6 @@ const buildSystemMetrics = (
 
   return {
     totalRps,
-    // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
-    // had nothing behind the 0.35, and no single ratio could have been right:
-    // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
-    // do not even share a tail shape.
     p50,
     p95,
     p99,
@@ -431,20 +372,7 @@ const buildSystemMetrics = (
 
 /**
  * Facts about the ITERATION, and nothing else.
- *
- * There were seven findings here and they were three different kinds of claim
- * wearing one shape:
- *
- *   - facts about the solve — it did not settle, the walk was truncated. These.
- *   - a claim about the DESIGN — the retry storm. Indistinguishable from a rule,
- *     so it is one: `registry/rules/retry-storm.yaml`, where its threshold is
- *     reviewable data rather than a constant compiled into the solver.
- *   - disclosures about what the model does not cover — async latency, retry
- *     backoff. Those never go away and no edit clears them, which is the shape
- *     ADR-033 calls nagging. They are caveats on the edge they concern
- *     now, in the inspector: see `toModelLimits`.
- *
- * What is left is what only the solver can say. Every entry names a node when
+ * Every entry names a node when
  * `getDivergence` found one and fires regardless — `when` is the firing test,
  * `subjects` is what gets named, and for these two the distinction is real.
  */
@@ -485,13 +413,6 @@ interface SolveFinding {
 const toNodeSubjects = (ids: readonly string[]): FindingSubject[] =>
   ids.map((id) => ({ kind: "node", id }));
 
-/**
- * The worst node the iteration could name, or nothing.
- *
- * Empty is a real answer rather than a failure: a cycle in which nothing
- * declares a ceiling has no capacity ratio to rank by, and `getDivergence`'s
- * fallback still comes up empty on a design carrying no load at all.
- */
 const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>
   toNodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
 
@@ -520,14 +441,6 @@ const formatPct = (fraction: number): string =>
   Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
 
 /**
- * How bad it got, as a clause to append — or nothing, when the iteration could
- * not name a node.
- *
- * Leading space and trailing full stop live here so a caller writes
- * `` `…ceiling.${worstClause(facts)}` `` and gets a clean sentence either way.
- * The two arms quote different quantities because they ARE different: see
- * `Divergence`.
- *
  * "Moving" rather than "growing" for the second: it is the magnitude of the
  * round-over-round change, and under `oscillating` the load is not growing at
  * all — it is flipping direction, which is the case that arm most often

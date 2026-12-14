@@ -102,6 +102,7 @@ stop moving. MODEL.md has each equation. Three results come from this shape:
    does not settle is the narrower case: its status is `diverging`, `oscillating` or `unfinished`,
    against `converged` (`SolveStatus`, `simulation/output.ts`), and `solve.did-not-converge` finds
    it.
+   The threshold of the storm rule is data in `retry-storm.yaml`, which a reviewer can read.
 3. **A breaker becomes visible.** A breaker caps the iteration. Add one, and the same design
    settles. A breaker is a rule and not a field (ADR-018).
 

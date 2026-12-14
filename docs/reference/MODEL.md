@@ -695,6 +695,8 @@ else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries 
 | Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → growing; else unfinished                      | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                          | `graph.ts`                                |
 | An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                         | `graph.ts`                                |
 
+At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction.
+
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
 `effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
 hundred solves across two adversarial shapes all settled within eleven iterations, and the two

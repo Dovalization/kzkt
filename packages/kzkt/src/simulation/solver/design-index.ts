@@ -29,35 +29,12 @@ import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
 
-/**
- * The design, resolved once — and where load enters it.
- *
- * Its own file because both halves of the solve read it and neither owns it:
- * `walk.ts` walks it, `graph.ts` iterates over it, and importing one from the
- * other to reach a type they share would put a cycle between them for no
- * reason.
- */
-
-/**
- * One node, resolved once per `solve()` call rather than once per round.
- *
- * Before this, `propagate`'s closures each did `design.nodes.find(...)` —
- * O(V) — and re-ran `resolveCapacity` fresh every call, even though a node's
- * resolved capacity never changes mid-solve. Called from inside a round that
- * itself runs once per node per edge, that was O(V²) per round.
- */
 export interface DesignIndexEntry {
   node: NodeInstance;
   component: ComponentDefinition | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
-  /**
-   * Whether the service-time pair was measured rather than assumed — a fact
-   * about the node and its component, answered once here rather than by
-   * scanning the component's params on every walk.
-   */
   hasMeasuredServiceTime: boolean;
-  /** The congestion of this node at each utilisation the solve has asked about. */
   stretchFactorByUtilisation: Map<number, number>;
 }
 
@@ -235,26 +212,6 @@ export function buildDesignIndex(
   };
 }
 
-/**
- * How much of what arrived actually gets served.
- *
- * Two zeroes that mean opposite things, and conflating them was a real bug.
- * `Capacity.effectiveRps` is `0` both for a client — which declares no
- * `replicaCapacityRps` and is a traffic source rather than a server — and for a node
- * that declares capacity but has been scaled to zero replicas. The original
- * guard was `effectiveRps > 0`, which read both as "no ceiling" and served
- * everything, so a node the solver reported as `down` passed 100% of its load
- * with no errors.
- *
- * Nothing caught it because nothing produced a dead node: `toStatus` has
- * returned `down` since Milestone 1 and had no caller until the `withNodeDown`
- * counterfactual (`blast-radius.tsx`) gave it one. A declared-and-never-driven
- * branch agreeing with the rest of the model turns out to be a coincidence.
- *
- * `resolved.replicaCapacityRps` is the discriminator, exactly as it is in
- * `toStatus` — whether this thing has a throughput limit at all is a property
- * of the component, not of how many copies are running.
- */
 const getThroughputShare = (
   entry: DesignIndexEntry | undefined,
   rates: RequestClassRates,
@@ -266,76 +223,15 @@ const getThroughputShare = (
   const effectiveRps = getCapacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
-  // The shed threshold, not the capacity. `shedAbove` is described by
-  // `Baseline` as "utilisation at which it begins shedding rather than
-  // queueing" — a behavioural claim, and until now nothing behaved: a store
-  // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
-  // every request, so the word on the board meant nothing.
-  //
-  // A load shedder refuses work BEFORE saturation, on purpose, to keep latency
-  // bounded and the queue finite. So the rate it will accept is its shed
-  // threshold, and offering more than that gets the excess refused rather than
-  // queued. `shedAbove` defaults to 1, which is exactly the old behaviour —
-  // shedding only once capacity is genuinely gone.
   const admittedRps = effectiveRps * entry.resolved.shedAbove;
 
-  /*
-   * `queueDepth` is deliberately absent from this, and it looks like an
-   * omission until the arithmetic is done. It was raised as one.
-   *
-   * A bounded queue does bound the WAIT — `walk.ts` caps latency at
-   * `serviceP99 + queueCapacity ÷ effectiveRps` — so the intuition that a shorter
-   * queue should also mean more LOSS is a strong one. M/M/1/K says otherwise.
-   * Below saturation a queue blocks essentially nothing at any depth (2e-13 at
-   * ρ = 0.95 with the shallowest queue this registry ships), and above it the
-   * blocked fraction is exactly `1 − 1/ρ` for a queue of 512 and one of 16384
-   * alike: a full queue stays full, so what is lost is the excess arrival rate
-   * and the buffer only decides how long the survivors wait.
-   *
-   * So loss belongs to the capacity and the wait belongs to the
-   * queue, and the two really are independent here. What `shedAbove` adds on
-   * top is a mild pessimism near the knee — at ρ = 1 this loses 5% where
-   * M/M/1/K loses 0.2% — which is the safe direction and a fair stand-in for
-   * admission control that fires before the buffer fills.
-   */
-
-  /*
-   * Charged, because capacity is in read-equivalents and a write costs more
-   * than one of them. `writeCostMultiplier` reached `utilisation` and `status`
-   * and stopped there, so an unsharded store the face reported at 300% served
-   * every request and queued nothing — the model's own derivation said the
-   * primary was saturated while its behaviour said it was fine, and every rule
-   * keyed on `saturated` fired on a node with nothing wrong in its numbers.
-   * scope-simulation-audit N1.
-   *
-   * The FRACTION is what comes out, so it applies to the real rates: charging
-   * the load says how much of it fits, not how much arrived.
-   */
   const chargedOffered = getChargedRpsAt(entry, rates, writeRequestClassIds, offeredTotal);
 
-  // Proportional: a node under pressure drops request classes evenly rather than
-  // choosing between them. Picking which request class to sacrifice is a real
-  // feature (priority shedding) and a different one.
   const admittedShare = chargedOffered > admittedRps ? admittedRps / chargedOffered : 1;
   const burstDropShare = getBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
   return Math.min(admittedShare, 1 - burstDropShare);
 };
 
-/**
- * What this node's load costs the fleet, in the read-equivalents its capacity
- * is measured in.
- *
- * A read is served by one replica and a write by every copy of its partition
- * (`writeCostMultiplier`), so a rate map is not directly comparable to
- * `effectiveRps` until the writes in it are charged. Exported because three
- * readers need the same number and had three different answers: `solve.ts` for
- * the face, this file for what gets shed, and `walk.ts` for what queues.
- *
- * The fleet is sized on the CONFORMING load and uncharged, matching `solve.ts` — an
- * autoscaler answers the rate that gets past the rate limit, and it cannot see that a write
- * costs more than a read any more than it can see a hot partition
- * (`getScaledReplicas`).
- */
 export const getChargedRpsAt = (
   entry: DesignIndexEntry,
   rates: RequestClassRates,
@@ -353,12 +249,6 @@ export const getChargedRpsAt = (
     ),
   );
 
-/**
- * How much longer than a read the average request queued at one of this node's
- * machines takes — `getQueuedServiceRatio`, read from the same entry `getChargedRpsAt`
- * reads, so the drain and the charge cannot disagree about which requests are
- * writes or how many copies hold them.
- */
 export const getQueuedServiceRatioAt = (
   entry: DesignIndexEntry,
   rates: RequestClassRates,
@@ -376,25 +266,6 @@ export const getQueuedServiceRatioAt = (
     writeServiceRatio: writeServiceRatio(entry.resolved),
   });
 
-/**
- * This node's capacity at the load it is being offered.
- *
- * **The one thing about a node that is NOT fixed for the whole solve**, which
- * is why it is a function where `DesignIndexEntry.capacity` is a field. That
- * field is the fleet at its declared `replicas`, resolved once because it never
- * moves; a node with an autoscaling policy has a fleet that does.
- *
- * Absent policy returns the entry's own object, by reference — so a design that
- * declares no autoscaling does the same arithmetic it always did, and every
- * number it produces is identical to the digit.
- *
- * The circularity is real and the iteration already handles it: capacity
- * depends on offered load, which depends on the retries that failures provoke,
- * which depend on capacity. It converges because the loop is NEGATIVE — more
- * machines means fewer failures means fewer retries means less load to serve —
- * so each round moves less than the last, which is the condition the damped
- * Picard iteration in `graph.ts` was built for.
- */
 export const getCapacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacity =>
   entry.node.autoscale === undefined
     ? entry.capacity
@@ -425,17 +296,12 @@ export const getConformingRates = (
   );
 };
 
-/**
- * The rate a node lets in, summed: what its fleet is sized on. A refused request asks nothing of
- * a scaler. With no limit, exactly the offered rate.
- */
 export const sumConformingRpsAt = (
   entry: DesignIndexEntry | undefined,
   nodeId: string,
   byNode: ReadonlyMap<string, RequestClassRates>,
 ): number => sumRps(getConformingRates(entry, getRatesAt(nodeId, byNode)));
 
-/** What one node serves of the rates it is offered, held by its rate limit and its rate. */
 export const getThroughputAt = (
   nodeId: string,
   designIndex: DesignIndex,
@@ -458,15 +324,6 @@ export const getThroughputByNode = (
     ),
   );
 
-/**
- * Where each request class enters, and at what rate.
- *
- * A share scales with the traffic slider and an absolute rate does not, which
- * is the correct behaviour rather than a simplification: turning up user
- * traffic does not speed up your nightly batch job. That rule lives in
- * `../workload` because the reading above the canvas quotes the same
- * numbers; this only groups them by the node they arrive at.
- */
 export const getEntryRates = (
   input: SolveInput,
   designIndex: DesignIndex,
@@ -474,14 +331,6 @@ export const getEntryRates = (
   const entries = new Map<string, RequestClassRates>();
 
   toRequestClassEntryRates(input.workload, input.trafficFactor ?? 1)
-    // A request class whose `entryNodeId` names no node injects nothing — `advanceIteration`
-    // has always dropped it, because the target is not in the map it builds.
-    // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry
-    // rates, so a phantom half of the traffic diluted availability to 0.95 on
-    // a design where every real request succeeded. Reachable by ordinary use,
-    // since removing a node repoints no workload and `assertDesignIntegrity`
-    // never sees one (invariant 4).
-    // scope-simulation-audit P1.
     .filter((entry) => designIndex.nodes.has(entry.source))
     .forEach((entry) => {
       const atSource = entries.get(entry.source) ?? new Map<string, number>();
@@ -492,14 +341,6 @@ export const getEntryRates = (
   return entries;
 };
 
-/**
- * Request classes the design cannot carry, because nothing in it answers to the node
- * they name.
- *
- * Dropping them silently is what `getEntryRates` used to do by accident and now
- * does on purpose, so this is the half that keeps it from being silent — the
- * traffic a user declared and the board never showed.
- */
 export const findUnreachedRequestClassIds = (
   input: SolveInput,
   designIndex: DesignIndex,
@@ -554,12 +395,6 @@ const toEdgeName = (
   edge.label ??
   `${toNodeName(edge.from.nodeId, design, components)} → ${toNodeName(edge.to.nodeId, design, components)}`;
 
-/**
- * Node and edge values keyed to a request class that no longer exists.
- *
- * Silent otherwise: a key the solve never asks for is read by nothing, and a
- * `carries` list that names only such classes makes the edge carry no traffic.
- */
 export const findUnknownRequestClassValues = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
