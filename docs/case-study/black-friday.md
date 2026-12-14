@@ -68,7 +68,7 @@ How many orders, exactly? Checkout sends 122.9 orders a second against a limit o
 
 The provider card says it is offered 176 requests a second, not 123. The difference is the shop's own retry. We give the payment call two attempts, and the board flags it: each refused call that is retried spends the same limit again.
 
-That retry is the shop's choice, not the payment library's. Stripe's Node library retries a failed request once by default, but not a rate-limit refusal. It retries a 429 only when Stripe marks it as safe to retry, which Stripe does for a lock timeout, not for a rate limit. For a real rate limit, Stripe's advice is to retry on an exponential backoff schedule. We model a shop that wraps its payment call in a retry of its own, which is common and is the case worth seeing.
+That retry is the shop's choice: Stripe's Node library does not retry a rate-limit refusal, and Stripe advises an exponential backoff. We model a shop that wraps the call in a retry of its own, which is common.
 
 The retry does not save a single order. With it or without it, 18.8% of checkouts fail at 8.25×, because the provider answers 100 a second either way. What the retry does is make the failures slower: the median checkout goes from 447 ms without it to 634 ms with it, and the 99th percentile from 1.3 s to 1.8 s. Take the size of that cost loosely. For a retried call into a rate limit, the board's median reads about 15% high and its 99th percentile about 54% high against the simulation ([error table, `rate-limit-retried`](../reference/MODEL.md#92-the-error-table)). The direction holds: a retry that comes back at once into a full limit only adds wait.
 
@@ -104,7 +104,7 @@ Above 8.5× both checkout lines climb because the shop's own cart store and stor
 
 ## What did not break: the door-buster rows
 
-A sale concentrates orders on a few items, and inventory rows for those items are the classic hot key. We put inventory on DynamoDB, which documents "3,000 read units per second and 1,000 write units per second" for each partition (AWS developer guide). A reservation is a write. We give the table four partitions and a key skew of 0.8, which on the board sends 85% of reservations to the hottest partition: its fair quarter, plus 80% of the rest. At the peak that partition runs at 21%: 246 reservations a second, two items an order. A single door-buster item on its own key would need more than 500 orders a second to reach the per-key ceiling. That is a real risk for a bigger sale, but not for this one.
+A sale concentrates orders on a few items, and inventory rows for those items are the classic hot key. We put inventory on DynamoDB, which documents "3,000 read units per second and 1,000 write units per second" for each partition (AWS developer guide). A reservation is a write. We give the table four partitions and a key skew of 0.8. That sends 85% of reservations to the hottest partition, and at the peak it runs at 21%: 246 reservations a second, two items an order. A single door-buster item on its own key would need more than 500 orders a second to reach the per-key ceiling. That is a real risk for a bigger sale, but not for this one.
 
 ## How the board gets its numbers
 
@@ -118,12 +118,11 @@ The board does not grade itself. An event simulation sends requests one at a tim
 
 ## What the board does not model
 
-The refusal count rests on arithmetic, and the board checks it against a simulation. Four things sit outside it:
+The refusal count rests on arithmetic, and the board checks it against a simulation. Three things sit outside it:
 
 - **Bursts.** A real rate limiter usually lets a short burst through above its rate. The board's limit has no burst, so over a few seconds a real provider may answer a little more than the board shows. Over a minute at the peak, it cannot answer more than its rate.
 - **The limit on requests in flight.** Stripe has one, the board does not, and the arithmetic above stands in for it.
 - **Backoff.** The board's retry comes back at once. A retry on a backoff schedule spreads the second attempts out, but while the limit stays full, it still spends the same limit.
-- **Latency.** Every latency in this article carries the board's error on a chain of calls, and a retried call carries more. The error table says how much, row by row.
 
 That is why the tool lists its errors. Every figure above came with how far to trust it, because the board publishes:
 
