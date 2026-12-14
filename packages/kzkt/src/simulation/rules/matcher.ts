@@ -3,22 +3,6 @@ import { matchesEdge, matchesNode } from "./predicates";
 import type { RuleContext } from "./context";
 import type { Matcher } from "kzkt/registry/rule";
 
-/**
- * A matcher evaluates to a SET of subjects, not to a boolean over one.
- *
- * That is what lets the natural rule read naturally — an archetype clause and a
- * replica clause under one `all` — and it is what gives a finding something to
- * name. `all` intersects, `any` unions, `none` complements.
- *
- * Every operation is written as a filter over the design in document order
- * rather than as a set operation over the operands' results. Same answers, but the
- * ordering is then a property of the document instead of an accident of which
- * operand ran first — and `Finding.subjects` inherits it. Findings ride the same
- * determinism contract `solve()` does: a rule whose subjects reordered between
- * identical inputs would break run history exactly the way an unseeded RNG
- * would. The cost is O(V) per operation on a graph with tens of nodes.
- */
-
 export interface MatchSet {
   nodes: ReadonlySet<string>;
   edges: ReadonlySet<string>;

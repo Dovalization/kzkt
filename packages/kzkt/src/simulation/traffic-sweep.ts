@@ -55,22 +55,7 @@ export interface BreakingPoint {
   offeredRps: number;
 }
 
-/**
- * Which node gives way first, and at what traffic — an ordering, not a table.
- *
- * Nodes that cope all the way up the ladder are omitted rather than listed as
- * fine. The board already shows what is happening now; the only thing this adds
- * is what happens next, and padding it with everything that does not break
- * would bury the one line worth reading.
- *
- * **Ties break on utilisation, not on design order**, and that matters more than
- * it sounds. Backpressure means a service and the store it calls routinely give
- * way on the same rung — the store fills, its latency rises, and the caller's
- * concurrency runs out behind it. Ordered by position in the document, the
- * caller can come first, which reads as "the app server is the bottleneck" when
- * it is the symptom. Fullest-first puts the thing closest to its own ceiling at
- * the top, which is the likelier cause.
- */
+/** Which node gives way first, and at what traffic — an ordering, not a table. */
 export const findBreakingPoints = (
   sweep: readonly { trafficFactor: number; solution: Pick<RungSummary, "nodes"> }[],
 ): BreakingPoint[] => {

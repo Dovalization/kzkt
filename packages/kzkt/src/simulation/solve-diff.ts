@@ -2,17 +2,6 @@ import type { NodeStatus } from "kzkt/primitives";
 import type { SolveResult } from "kzkt/simulation/output";
 
 /**
- * What changed between two solves of one shape of question or another.
- *
- * Generic over WHY there are two: `blast-radius.tsx` diffs a real solve
- * against its own `withNodeDown`'s hypothetical one;
- * `commit-log.tsx` diffs a commit's own solve against its parent's, no
- * counterfactual involved. Both need the same answer to "what moved
- * and by how much", so it lives once, here, rather than twice with the two
- * callers quietly drifting apart on what counts as a material change.
- */
-
-/**
  * One node's share of the blast, which is mostly NOT a status change.
  *
  * The obvious reading of "what breaks if this dies" is "what else goes red",
@@ -77,11 +66,7 @@ export const compareSolves = (before: SolveResult, after: SolveResult): SolveCom
   totalRps: after.system.totalRps - before.system.totalRps,
 
   // Nodes on one side only are reported as such rather than dropped by a map
-  // lookup that returns nothing. That was this function's one open edge: keyed
-  // off `before`, a removed node fell out silently and an added one was never
-  // looked for, which was harmless while only the counterfactual called it —
-  // `withNodeDown` stops a node, it does not delete one — and is exactly what a
-  // design diff does on purpose.
+  // lookup that returns nothing.
   appeared: Object.keys(after.nodes).filter((nodeId) => !(nodeId in before.nodes)),
   disappeared: Object.keys(before.nodes).filter((nodeId) => !(nodeId in after.nodes)),
 

@@ -171,11 +171,7 @@ export interface IterationFacts {
    * Nodes whose walk, this iteration, re-entered a node already on the stack — the
    * signature of a genuine synchronous cycle.
    *
-   * A fact about the TOPOLOGY, not a defect in the answer. It used to be both:
-   * the guard truncated, so these numbers were a floor. They iterate now, and
-   * what this set drives is the question that replaces the old caveat — whether
-   * the iteration actually settled. `LastIteration.unsettledCycleNodeIds` is that
-   * answer.
+   * A fact about the TOPOLOGY, not a defect in the answer.
    */
   cycleNodeIds: readonly string[];
   /** The nodes with no ceiling whose pool is at its limit in this iteration. */

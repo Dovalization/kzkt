@@ -64,22 +64,6 @@ const matchesAny = <T>(actual: T | undefined, expected: T | T[]): boolean =>
   actual !== undefined &&
   (Array.isArray(expected) ? expected.includes(actual) : expected === actual);
 
-/**
- * What this param is actually worth on this node, registry default included.
- *
- * Design params are sparse (invariant 3) — absence means the default is in
- * force, not that the param has no value. Reading `node.params` raw would make
- * a rule disagree with both the solver, which resolves defaults through
- * `affects`, and the inspector, which falls back to `spec.default` for display.
- * A rule about a cache's hit rate has to see 0.85 on a cache nobody has
- * touched, because that is the hit rate.
- *
- * Text params resolve to nothing, deliberately. Invariant 10 keeps free text
- * out of the solver because that is where LLM plausibility would leak into the
- * numbers; a finding is deterministic output too, so the same boundary applies.
- * Enum params are strings and match normally — "partitioning strategy is
- * `range`" is exactly the kind of thing a rule should be able to say.
- */
 const resolveParam = (
   node: NodeInstance,
   component: ComponentDefinition | undefined,
@@ -103,17 +87,6 @@ const matchesParams = (
     return typeof actual === "number" && matchesPredicate(actual, want);
   });
 
-/**
- * The nearest group that holds the node, directly or through a nested group, and passes the test.
- *
- * Nested groups count (A11): a store in a subnet group inside a trust zone is in the trust zone.
- * Phase 6 kept this to direct membership "until a rule actually needs to ask that question", and
- * `network.cross-zone-sync-call` asks it. The NEAREST tagged group wins, because a trust zone
- * inside a trust zone is a boundary of its own.
- *
- * A group holds a nested group in `childIds`, or the nested group names it in `parentId`, and
- * `setGroup` accepts both, so the walk reads both. The visited set stops a cycle.
- */
 const findNearestGroup = (
   nodeId: string,
   groups: Group[],
@@ -135,7 +108,6 @@ const findNearestGroup = (
   return findAmong([nodeId]);
 };
 
-/** A node's own `owners`, or else those of the nearest group around it that names some (ADR-048). */
 const toOwners = (nodeId: string, context: RuleContext): ReadonlySet<string> => {
   const ownOwners = context.nodesById.get(nodeId)?.owners ?? [];
   if (ownOwners.length > 0) return new Set(ownOwners);

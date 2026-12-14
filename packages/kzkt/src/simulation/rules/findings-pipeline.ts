@@ -54,25 +54,6 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
     ];
   });
 
-/**
- * `supersededBy` asks whether the other rule FIRED, not whether it survived.
- *
- * That is the schema's own wording — "suppress when another rule already fired"
- * — and it is what makes this a single pass over a set computed once, rather
- * than a fixed point over the survivors.
- *
- * The cost is that a chain of three suppresses the first even when the middle
- * one is itself suppressed. Accepted: the middle rule did match, so the first
- * one's reason for standing down still holds.
- *
- * What single-pass buys is termination, NOT cycle-safety — two rules each
- * deferring to the other silence each other here just as they would under a
- * fixed point, and the design's actual problem gets reported by neither. That
- * is a corpus defect rather than an evaluation-time one, so it is rejected
- * where rules enter the process (`registry/validate.ts`) instead of being
- * worked around here. A rule that stops firing is the harder failure to notice,
- * which is exactly why it fails at build.
- */
 const findReportedFindings = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
   const fired = new Set(findings.map((finding) => finding.ruleId));
 
@@ -124,14 +105,6 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
  * beside `compareByRank` rather than in a renderer: a mark on the board and the panel's
  * top row disagreeing about which finding matters most would be two rankings,
  * and the second one would be the one nobody knew existed.
- *
- * One finding names several subjects (`evaluateRules` is deliberately one
- * finding per rule), so a rule firing on four edges marks all four. That is the
- * claim the rule made.
- *
- * Parameterised by kind rather than written twice. The node half arrived second
- * and was identical but for one string, which is the point at which a copy stops
- * being cheaper than an argument.
  */
 export const buildWorstFindingBySubject = (
   ranked: readonly Finding[],

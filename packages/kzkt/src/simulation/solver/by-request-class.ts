@@ -1,21 +1,4 @@
 /**
- * Two representations of "a value per request class," and the reads/writes
- * for both.
- *
- * `ByRequestClass<T>` is the DESIGN-time shape — a schema field that is either a
- * plain `T` or a per request class wrapper, so a uniform value stays a plain number
- * and only a genuinely per request class one pays for the wrapper. Every read goes
- * through `getRequestClassValue`, because the fallback order — named request class, then
- * `default`, then nothing — is the sort of thing three call sites would each
- * get slightly wrong.
- *
- * `RequestClassRates` is the SOLVER's live shape — a `Map<string, number>` of
- * request rates the walk carries round to round, never resolved from a
- * schema and never wrapped. Grouped in this file with `ByRequestClass<T>` because
- * both answer "read or combine a per request class value," just for two different
- * representations, and both are used everywhere else in `solver/`.
- */
-/**
  * Optionals are spelled `| undefined` to match what Zod infers under
  * `exactOptionalPropertyTypes`, where `default?: T` and `default?: T | undefined`
  * are different types and refuse to line up.
@@ -90,21 +73,8 @@ const spreadAcross = <T>(
  * One request class's value, changed, with every other request class left exactly as it
  * read before. `undefined` clears the request class rather than setting it.
  *
- * This lived in the edge inspector and dropped a uniform scalar on the floor:
- * editing fan-out for reads on an edge declaring `fanout: 3` left writes
- * falling back to 1, silently, because a scalar was replaced by a wrapper that
- * mentioned only the request class being edited. Invisible with one request class, and
- * reproducible in the browser the day a second one could exist.
- *
- * The scalar is materialised across the declared request classes rather than kept as
- * `default`, and that is the whole design. `default` looks like the tidier
- * answer and makes clearing a single request class impossible: `getRequestClassValue` reads
- * an absent key AS the default, so removing one would restore the value the
- * removal was meant to take away — which is the difference between "no
- * timeout on reads" and "the old timeout on reads".
- *
  * No collapse back to a scalar when every request class agrees. It would keep
- * documents smaller and make an edited-then-restored edge hash identical to
+ * documents smaller and make an edited-then-restored edge compare identical to
  * an untouched one, but a correct uniformity test needs deep equality for
  * `RetryPolicy` and a shallow one would work for numbers and quietly never
  * fire for objects — worse than not doing it.

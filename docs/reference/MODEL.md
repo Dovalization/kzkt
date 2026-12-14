@@ -499,6 +499,9 @@ capacity the model treats a declared shedder as holding its queue short, which i
 about `shedAbove` and not an independently established fact.
 `docs/evidence/scope-simulation-audit.md` §2.
 
+A node with no declared queue has no drain plateau. The ρ clamp of 0.985 is the only limit on its
+wait.
+
 **The rate is the fleet's own, not the fleet's reachable rate.** It divided by `effectiveRps`
 until 2026-09-03, which is skew-reduced — so a fleet-sized queue drained at a hot shard's rate and
 adding replicas LENGTHENED the plateau, overstating `feed.read-path`'s `posts` by 1.775× at 8×
@@ -841,7 +844,9 @@ same total (ADR-050). So the case comes from a file that was edited or merged by
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. `queueing`
 fires only when the thread pool is full (§1.5), so each status that it names is a limit. The
-**critical path** follows `setsCallerWait.p99` from each workload source.
+**critical path** follows `setsCallerWait.p99` from each workload source. It starts at each workload
+source, because every node flags its slowest call, and all the flags together make a forest, not a
+path. A tie flags each edge with the worst wait, so the path can branch.
 
 ---
 
@@ -860,7 +865,9 @@ The solve cache (`cache.ts`, 64 entries, outside the solver) keys on the canonic
 text params stripped, the workload, the registry version and the traffic factor. The registry
 snapshot in the key is empty, because the bundled registry is the one that the version names. The
 workload keeps only what the solver reads (`toSolverWorkload`): the rate, and the id, source, rate
-and kind of each request class. So a rename or a new colour of a request class is a hit.
+and kind of each request class. So a rename or a new colour of a request class is a hit. A node
+with only a note keeps an empty `params` in the key. That costs one cache entry, not a solve for
+each keystroke.
 
 ---
 
