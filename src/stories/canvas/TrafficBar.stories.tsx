@@ -128,13 +128,17 @@ const readBar = (canvasElement: HTMLElement) => {
   const row = bar.firstElementChild;
   if (!row) throw new Error("the traffic bar has no row");
 
+  const errorsWord = canvas.getByText(/errors$/);
+  const errorsFigure = errorsWord.parentElement;
+  if (!errorsFigure) throw new Error("the word errors has no figure beside it");
+
   return {
     bar,
     columnGap: getComputedStyle(row).columnGap,
     slowestClass: canvas.getByTitle(SLOWEST_TITLE),
     answeredWords: canvas.getByTitle(ANSWERED_TITLE),
-    errorsWord: canvas.getByText(/errors$/),
-    errorsFigure: canvas.getByText(/^\d+(\.\d)?%$/),
+    errorsWord,
+    errorsFigure,
     readingsTitle: canvas.getByTitle(/^The request class with the slowest p99 is \S/),
   };
 };
