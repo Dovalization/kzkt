@@ -194,14 +194,14 @@ export const findKeptWaypoints = (
  * higher and their lines do not cross between the card and the fan.
  */
 const buildPortOffsetComparator =
-  (side: EdgeSide, centre: Point) =>
+  (side: EdgeSide, centre: Point, getAsk: (claim: Claim) => number) =>
   (left: Claim, right: Claim): number => {
     const getAlongCoordinate = (point: Point): number => (isTopOrBottom(side) ? point.x : point.y);
     const getAcrossDistance = (point: Point): number =>
       Math.abs(isTopOrBottom(side) ? point.y - centre.y : point.x - centre.x);
 
-    const byRow = getAlongCoordinate(left.towards) - getAlongCoordinate(right.towards);
-    if (byRow !== 0) return byRow;
+    const byAsk = getAsk(left) - getAsk(right);
+    if (byAsk !== 0) return byAsk;
 
     // Below or left of the card the nearer one takes the low slot; above or
     // right of it, the high one.
@@ -229,18 +229,8 @@ export function resolveEdgeAttachments(
     const first = sharing[0];
     const side = first?.side ?? "right";
     const centre = first ? lookup(first.nodeId)?.position : undefined;
-    const ordered = centre
-      ? [...sharing].sort(buildPortOffsetComparator(side, centre))
-      : [...sharing];
-
-    const box = centre ? getCardBounds(centre) : undefined;
     const isLeftOrRight = side === "left" || side === "right";
-    const usableRange = box
-      ? isLeftOrRight
-        ? { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET }
-        : { min: box.minX + PORT_INSET, max: box.maxX - PORT_INSET }
-      : { min: 0, max: 0 };
-
+    const getAlongSideCoordinate = (point: Point): number => (isLeftOrRight ? point.y : point.x);
     /*
      * Each claim asks for the lattice point nearest the MIDPOINT between its two cards.
      *
@@ -251,11 +241,20 @@ export function resolveEdgeAttachments(
      * before 2026-09-05 did, and its reason transfers exactly: two ends asking for the
      * midpoint agree whenever a straight line is possible at all.
      */
-    const getAlongSideCoordinate = (point: Point): number => (isLeftOrRight ? point.y : point.x);
     const midpoint = (claim: Claim): number =>
       centre === undefined || claim.isAimedAtBend
         ? getAlongSideCoordinate(claim.towards)
         : (getAlongSideCoordinate(centre) + getAlongSideCoordinate(claim.towards)) / 2;
+    const ordered = centre
+      ? [...sharing].sort(buildPortOffsetComparator(side, centre, midpoint))
+      : [...sharing];
+
+    const box = centre ? getCardBounds(centre) : undefined;
+    const usableRange = box
+      ? isLeftOrRight
+        ? { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET }
+        : { min: box.minX + PORT_INSET, max: box.maxX - PORT_INSET }
+      : { min: 0, max: 0 };
 
     /*
      * The port each end was CHOSEN to, where the user named one.

@@ -98,3 +98,36 @@ describe("a side that is not pinned", () => {
     expect(getPortsX({ waypoints: bend })).toEqual(getPortsX(undefined));
   });
 });
+
+describe("a side shared by an aimed end and a free end", () => {
+  const buildSharedDesign = (): Design => ({
+    title: "Shared",
+    nodes: [
+      { id: "api", componentId: "app-server", replicas: 1 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
+      { id: "cache", componentId: "sql-store", replicas: 1 },
+    ],
+    edges: [
+      { id: "bent", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+      { id: "free", from: { nodeId: "api" }, to: { nodeId: "cache" }, mode: "sync", fanout: 1 },
+    ],
+    layout: { api: { x: 0, y: 0 }, db: { x: 576, y: -264 }, cache: { x: 100, y: -400 } },
+    routes: {
+      bent: {
+        from: { side: "bottom" },
+        to: { side: "bottom" },
+        waypoints: [
+          { x: 70, y: BEND_DEPTH },
+          { x: DATABASE_CENTRE_X, y: BEND_DEPTH },
+        ],
+      },
+    },
+  });
+
+  it("puts the aimed end at the slot nearest its bend when the free end asks for less", () => {
+    const attachments = buildEdgeAttachments(buildSharedDesign(), REGISTRY);
+
+    expect(attachments.get("bent")?.from.x).toBe(48);
+    expect(attachments.get("free")?.from.x).toBe(24);
+  });
+});
