@@ -21,6 +21,9 @@ const FLOW_DASH_ALPHA = 0.95;
 
 const FLOW_PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
 
+/** Float noise in a stretched period must not add a dash a millionth of a pixel long. */
+const PERIOD_ROUNDING_TOLERANCE_RATIO = 1e-6;
+
 /** Frames the pattern has to survive per second. */
 const FRAMES_PER_SECOND = 60;
 
@@ -93,13 +96,18 @@ export interface DashStyle {
   opacityShare?: number;
   /** Absent means round, which is what a traffic dot is. A boundary wants square ends. */
   cap?: "round" | "butt";
+  /**
+   * The path ends where it starts. The pattern is stretched a little so that a whole number of
+   * periods fits, which leaves no stub at the join.
+   */
+  isClosed?: boolean;
 }
 
 /**
  * Dashes along a path, walked by arc length.
  *
- * Each dash draws as a chord between its endpoints, which is indistinguishable
- * from the path at this dash length.
+ * Each dash follows the path through every vertex between its ends, so it bends round a corner
+ * instead of cutting across it.
  */
 export const strokeFlowDashes = (
   graphics: Graphics,
@@ -125,52 +133,86 @@ export const strokeFlowDashes = (
   const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEndPx ?? 0);
   if (total <= 0) return;
 
-  const pattern = style.pattern ?? FLOW_DASH;
-  const period = pattern.length + pattern.gap;
+  const requested = style.pattern ?? FLOW_DASH;
+  const requestedPeriod = requested.length + requested.gap;
+  const periodCount = Math.max(1, Math.round(total / requestedPeriod));
+  const stretch = style.isClosed ? total / periodCount / requestedPeriod : 1;
+  const pattern = { length: requested.length * stretch, gap: requested.gap * stretch };
+  const period = requestedPeriod * stretch;
 
   // Modulo twice, so a negative offset still lands in [0, period).
   const offset = ((style.dashOffsetPx % period) + period) % period;
 
   Array.from(
-    { length: Math.ceil((total + offset) / period) },
+    { length: Math.ceil((total + offset) / period - PERIOD_ROUNDING_TOLERANCE_RATIO) },
     (_, index) => index * period - offset,
   )
     .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + pattern.length) }))
     .filter((dash) => dash.to > dash.from)
     .forEach((dash) => {
-      const head = getPointAtDistance(points, cumulative, dash.from);
-      const tail = getPointAtDistance(points, cumulative, dash.to);
-      if (!head || !tail) return;
-
-      graphics
-        .moveTo(head.x, head.y)
-        .lineTo(tail.x, tail.y)
-        .stroke({
-          color: style.colour,
-          width: style.widthPx,
-          alpha: style.opacityShare ?? FLOW_DASH_ALPHA,
-          cap: style.cap ?? "round",
-        });
+      strokeDash(graphics, points, cumulative, dash, style);
     });
 };
 
-/** Linear interpolation into the sampled polyline at a given arc length. */
-const getPointAtDistance = (
+/**
+ * One dash, drawn through every vertex of the path between its ends. A chord from end to end
+ * cuts across a bend, which on a rounded corner is most of the dash.
+ *
+ * A scan finds where the dash starts. Most dashes end on the same segment, and the rest scan on
+ * to their end. The vertices between the two ends are the bends.
+ */
+const strokeDash = (
+  graphics: Graphics,
   points: readonly Point[],
   cumulative: readonly number[],
+  dash: { from: number; to: number },
+  style: DashStyle,
+): void => {
+  const startIndex = cumulative.findIndex((length) => length >= dash.from);
+  const head = getPointOnPath(points, cumulative, startIndex, dash.from);
+  if (!head) return;
+
+  const endsOnSameSegment = (cumulative[startIndex] ?? Infinity) >= dash.to;
+  const endIndex = endsOnSameSegment
+    ? startIndex
+    : cumulative.findIndex((length, index) => index >= startIndex && length >= dash.to);
+  const startsOnVertex = cumulative[startIndex] === dash.from;
+  const firstInsideIndex = startsOnVertex ? startIndex + 1 : Math.max(startIndex, 0);
+
+  graphics.moveTo(head.x, head.y);
+  points.slice(firstInsideIndex, endIndex).forEach((point) => {
+    graphics.lineTo(point.x, point.y);
+  });
+
+  const tail = getPointOnPath(points, cumulative, endIndex, dash.to);
+  if (!tail) return;
+
+  graphics.lineTo(tail.x, tail.y).stroke({
+    color: style.colour,
+    width: style.widthPx,
+    alpha: style.opacityShare ?? FLOW_DASH_ALPHA,
+    cap: style.cap ?? "round",
+  });
+};
+
+/** Linear interpolation into the sampled polyline, given the first vertex at or past the distance. */
+const getPointOnPath = (
+  points: readonly Point[],
+  cumulative: readonly number[],
+  index: number,
   distance: number,
 ): Point | undefined => {
-  const index = cumulative.findIndex((length) => length >= distance);
   if (index <= 0) return points[0];
 
   const before = cumulative[index - 1];
   const after = cumulative[index];
   const start = points[index - 1];
   const end = points[index];
-  if (before === undefined || after === undefined || !start || !end) return undefined;
+  if (before === undefined || after === undefined) return undefined;
+  if (!start || !end) return undefined;
 
   const length = after - before;
-  const t = length > 0 ? (distance - before) / length : 0;
+  const fraction = length > 0 ? (distance - before) / length : 0;
 
-  return { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t };
+  return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction };
 };

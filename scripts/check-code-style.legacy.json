@@ -556,9 +556,6 @@
     "src/render/board-view.ts": {
       "renderFrame": 2
     },
-    "src/render/flow-dashes.ts": {
-      "getPointAtDistance": 1
-    },
     "src/render/node-card.ts": {
       "renderUtilisationBar": 1
     },
