@@ -97,4 +97,34 @@ describe("the palette opened from a port, with a search typed", () => {
 
     expect(tap.store?.getState().gesture).toMatchObject({ kind: "placement", component: "cdn" });
   });
+
+  it("lists a product's exact name before a loose letter match on another component", async () => {
+    render(
+      <CanvasProviders scene={clientScene}>
+        <CaptureInteraction />
+        <ComponentPalette onPlace={() => undefined} />
+      </CanvasProviders>,
+    );
+    openPaletteFromTheClientPort();
+
+    await userEvent.type(await screen.findByRole("combobox"), "SQS");
+
+    const [firstRow] = screen.getAllByRole("option");
+    expect(firstRow).toHaveTextContent("Message queue · Amazon SQS");
+    expect(firstRow).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("still lists a part of a product's name below an exact one", async () => {
+    render(
+      <CanvasProviders scene={clientScene}>
+        <CaptureInteraction />
+        <ComponentPalette onPlace={() => undefined} />
+      </CanvasProviders>,
+    );
+    openPaletteFromTheClientPort();
+
+    await userEvent.type(await screen.findByRole("combobox"), "Postgres");
+
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("SQL store · PostgreSQL");
+  });
 });

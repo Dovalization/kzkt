@@ -152,15 +152,32 @@ const matchedProduct = (component: ComponentDefinition, search: string): string 
 const PRODUCT_MATCH_SCORE = 0.5;
 
 /**
- * `cmdk`'s own fuzzy score on the name and the category, and a product only by substring.
- * The default filter reads keywords as a loose subsequence too, and across nineteen lists of
- * products that matched "queue" to the Worker through "BullMQ … Temporal worker … consumer".
+ * Above every loose letter match on a name, and below an exact name. "SQS" is the whole of
+ * "Amazon SQS", and it scored under "SQL store", whose letters it also spells in order.
+ */
+const EXACT_PRODUCT_MATCH_SCORE = 0.95;
+
+const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
+
+/**
+ * `cmdk`'s own fuzzy score on the name and the category, and a product only by substring, or by
+ * a whole word of it. The default filter reads keywords as a loose subsequence too, and across
+ * nineteen lists of products that matched "queue" to the Worker through
+ * "BullMQ … Temporal worker … consumer".
  */
 const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
   const query = search.trim().toLowerCase();
-  const isProductMatch =
-    query !== "" && (keywords ?? []).some((keyword) => keyword.toLowerCase().includes(query));
-  return Math.max(defaultFilter(value, search), isProductMatch ? PRODUCT_MATCH_SCORE : 0);
+  const products = (keywords ?? []).map((keyword) => keyword.toLowerCase());
+  const isExactProductMatch =
+    query !== "" &&
+    products.some((product) => product === query || splitIntoWords(product).includes(query));
+  const isProductMatch = query !== "" && products.some((product) => product.includes(query));
+  const productScore = isExactProductMatch
+    ? EXACT_PRODUCT_MATCH_SCORE
+    : isProductMatch
+      ? PRODUCT_MATCH_SCORE
+      : 0;
+  return Math.max(defaultFilter(value, search), productScore);
 };
 
 /** Registry order within a category, categories in first-seen order. */
