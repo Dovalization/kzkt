@@ -957,6 +957,10 @@ starters and cannot flip an edge on a card nobody touched, because it never look
   other.
 - The dot is a big enough target that I hit the one I am looking at, at the zoom I am
   working at.
+- While I drag an end, one card shows its dots: the card under the pointer, or else the
+  nearest one in reach. It keeps them until the pointer leaves its reach by a margin. Dots
+  on each card in reach do not show where the edge goes, and they compete with the line that
+  does.
 
 **E4. Dropping on empty board asks me what to put there.**
 

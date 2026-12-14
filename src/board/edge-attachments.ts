@@ -410,22 +410,7 @@ export function resolveEdgeAttachments(
 
   const isBent = (edge: Edge): boolean => hasWaypoints(design.routes?.[edge.id]);
 
-  /*
-   * The edges with nowhere else to go, FIRST.
-   *
-   * An edge carrying declared waypoints does not consult the lanes at all — its
-   * shape is already decided, by a layout that reserved it a route. Walking
-   * the document in order let a free edge pick a lane before a chosen one
-   * had claimed it, and the chosen edge then drew straight through, because by
-   * then it was not choosing anything. 288 units of an async edge came out
-   * exactly underneath a sync one that way, on a nine-node board, and the only
-   * thing that gave it away was the dashes reappearing at either end.
-   *
-   * Claiming in constraint order is the standard repair and it costs one
-   * partition: what cannot move is placed first, and what can then routes
-   * around it. The result is a map, so this changes what the edges avoid and
-   * nothing about what is returned.
-   */
+  // Pinned routes first, so free edges route around them (scope-layered-layout.md §10).
   const inClaimOrder = [
     ...design.edges.filter(isBent),
     ...design.edges.filter((edge) => !isBent(edge)),
