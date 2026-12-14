@@ -926,8 +926,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 39 items, 24 have a repair, and the repair of item 12 was
-declined. The other 14 are open. Items 26 and 33 each have a repair for one of their forms.
+signed off before it lands. Of the 40 items, 24 have a repair, and the repair of item 12 was
+declined. The other 15 are open. Items 26 and 33 each have a repair for one of their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1158,6 +1158,27 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
     factor. The p50 falls by 6.7×10⁻⁵ relative at each step of 0.05×. Found on 2026-12-14, with a
     probe by hand. Open.
 
+40. A step of a scaler can lower the p99 of a pool that waits on a full store — §1.7. Take
+    `ingest.write-path`, where the pool of `ingest` waits on `events`, a NoSQL store with one
+    replica. With 8, 9 or 10 replicas, the search holds `ingest` 0.1% below the rate where the
+    queue of `events` fills. `ingest` then serves 12,359 rps at each factor from 2.5× to 6×. Its
+    pool wait is the remainder of item 39, so it increases with the threads. The p99 is 481, 533
+    and 584 ms with 8, 9 and 10 replicas.
+
+    With 11 replicas, the store goes past its rate. Its refused calls return at once (item 26),
+    so the hold falls and `ingest` serves 19,576 rps. The p99 is 473 ms there, and 191 ms with 12
+    replicas, where the pool does not bind. So the Events p99 falls from 584 ms at 3.5× to 191 ms
+    at 4×, while the error rate increases. The two states both fit at 11 replicas, and the search
+    takes the higher rate. `calm` and `storm` agree.
+
+    In `checkout.fan-out` the first state holds `orders` from 6× to 16×. Its scaler adds replicas
+    at almost the same rate, so its p99 increases from 784 ms to 1,766 ms over that range.
+
+    `back-pressure` in §9.2 is the first state, with a pool wait of 47% of the hold. The event
+    simulation gives its p99 within 8%. Nothing measures a pool wait of 81% to 87% of the hold,
+    or the change between the two states. Found on 2026-12-14, in a look at the production site.
+    **Decided on 2026-12-14:** record it, and measure the change with the event simulation. Open.
+
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
     `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
@@ -1169,7 +1190,7 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
     from `pool-on-a-scaler.ts` and `one-edit-sweep.ts` in the same folder. Item 32 comes from
     `shared-store-step.ts`, beside them. Item 33 comes from `retried-pool.ts` in
     `docs/evidence/testbeds/concurrency-ceiling/`. Item 34 comes from the record of Phase 56,
-    under "A derived rate divides by the median".
+    under "A derived rate divides by the median". Items 39 and 40 come from probes by hand.
 
 ---
 
