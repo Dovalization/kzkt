@@ -84,15 +84,24 @@ describe("the Shed reading of a fleet behind its own rate limit", () => {
 
 describe("the caption under the Shed reading", () => {
   it("says that the share the rate limit refused is not counted in it", () => {
+    const limitedDesign: Design = {
+      ...design,
+      nodes: design.nodes.map((node) =>
+        node.id === "backend" ? { ...node, rateLimitRps: 2000 } : node,
+      ),
+    };
     const state = solve(
-      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { design: limitedDesign, workload, registryVersion: "test", trafficFactor: 1 },
       { components },
     ).nodes.backend;
-    if (!state) throw new Error("the design should hold the backend");
+    if (state?.status !== "limited") throw new Error("the backend should be limited");
+    const LimitedPanel = buildPanel(limitedDesign);
 
     render(
-      <CanvasProviders scene={scene}>
-        <Panel />
+      <CanvasProviders
+        scene={{ ...scene, design: { id: "design-id", design: limitedDesign, workload } }}
+      >
+        <LimitedPanel />
       </CanvasProviders>,
     );
 
