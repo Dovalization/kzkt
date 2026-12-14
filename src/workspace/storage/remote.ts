@@ -159,10 +159,10 @@ export const writeOrigin = async (
   origin: Repository,
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
-  await setConfig({ ...at, path: "remote.origin.url", value: toRemoteUrl(origin) });
-  await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
+  await setConfig({ ...repositoryOnDisk, path: "remote.origin.url", value: toRemoteUrl(origin) });
+  await setConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
   await flushWorkspace(workspaceId);
 };
 
@@ -179,11 +179,11 @@ export const readOrigin = async (
   id: RepositoryId,
 ): Promise<Repository | undefined> => {
   const { getConfig } = await import("isomorphic-git");
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const [url, gitProvider] = await Promise.all([
-    getConfig({ ...at, path: "remote.origin.url" }).catch(() => undefined),
-    getConfig({ ...at, path: GIT_PROVIDER_KEY }).catch(() => undefined),
+    getConfig({ ...repositoryOnDisk, path: "remote.origin.url" }).catch(() => undefined),
+    getConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY }).catch(() => undefined),
   ]);
   if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
 

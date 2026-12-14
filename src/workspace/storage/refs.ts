@@ -100,7 +100,7 @@ export const checkoutBranch = async (
   name: string,
 ): Promise<void> => {
   const { branch, checkout } = await loadGit();
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   // Created at the remote's commit and not at HEAD: branching from where you stand and calling it
   // `sale-prep` would give that name to somebody else's work.
@@ -108,10 +108,10 @@ export const checkoutBranch = async (
   if (!held.includes(name)) {
     const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, name);
     if (remoteTrackingOid !== undefined)
-      await branch({ ...at, ref: name, object: remoteTrackingOid, checkout: false });
+      await branch({ ...repositoryOnDisk, ref: name, object: remoteTrackingOid, checkout: false });
   }
 
-  await checkout({ ...at, ref: name, force: true });
+  await checkout({ ...repositoryOnDisk, ref: name, force: true });
   await flushWorkspace(workspaceId);
 };
 
@@ -207,18 +207,19 @@ export const resetToRemoteBranch = async (
   branch: string,
 ): Promise<string | undefined> => {
   const { checkout, resolveRef, writeRef } = await loadGit();
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
-  const theirs = await resolveRef({ ...at, ref: `refs/remotes/origin/${branch}` }).catch(
-    () => undefined,
-  );
+  const theirs = await resolveRef({
+    ...repositoryOnDisk,
+    ref: `refs/remotes/origin/${branch}`,
+  }).catch(() => undefined);
   if (theirs === undefined) return undefined;
 
-  await writeRef({ ...at, ref: `refs/heads/${branch}`, value: theirs, force: true });
+  await writeRef({ ...repositoryOnDisk, ref: `refs/heads/${branch}`, value: theirs, force: true });
   // `force`, because the point is to overwrite the working tree. The caller has
   // kept what is worth keeping: `conflict-resolution.ts` puts a commit only
   // this browser has on a backup branch first.
-  await checkout({ ...at, ref: branch, force: true });
+  await checkout({ ...repositoryOnDisk, ref: branch, force: true });
   await flushWorkspace(workspaceId);
 
   return theirs;
@@ -242,12 +243,15 @@ export const readRemoteReachableOids = async (
   id: RepositoryId,
 ): Promise<Set<string>> => {
   const { listRefs, log } = await loadGit();
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
-  const refs = await listRefs({ ...at, filepath: "refs/remotes/origin" }).catch(() => []);
+  const refs = await listRefs({ ...repositoryOnDisk, filepath: "refs/remotes/origin" }).catch(
+    () => [],
+  );
   const histories = await Promise.all(
     refs.map(
-      async (ref) => await log({ ...at, ref: `refs/remotes/origin/${ref}` }).catch(() => []),
+      async (ref) =>
+        await log({ ...repositoryOnDisk, ref: `refs/remotes/origin/${ref}` }).catch(() => []),
     ),
   );
 
@@ -297,13 +301,15 @@ export const countCommitsBehind = async (
   branch: string,
 ): Promise<number> => {
   const { log } = await loadGit();
-  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, branch);
   if (remoteTrackingOid === undefined) return 0;
 
-  const theirs = await log({ ...at, ref: remoteTrackingOid }).catch(() => []);
-  const mine = new Set((await log({ ...at, ref: branch }).catch(() => [])).map((e) => e.oid));
+  const theirs = await log({ ...repositoryOnDisk, ref: remoteTrackingOid }).catch(() => []);
+  const mine = new Set(
+    (await log({ ...repositoryOnDisk, ref: branch }).catch(() => [])).map((e) => e.oid),
+  );
 
   return theirs.filter((entry) => !mine.has(entry.oid)).length;
 };
