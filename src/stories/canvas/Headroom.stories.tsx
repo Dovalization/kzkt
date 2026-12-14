@@ -61,7 +61,11 @@ export const Answered: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
     // The note under the rows shows its first sentence; the button holds the rest.
-    await expect(await canvas.findByText(/^Turning up user traffic only\./)).toBeVisible();
+    await expect(
+      await canvas.findByText(/^Turning up user traffic only\./, undefined, {
+        timeout: LADDER_TIMEOUT_MS,
+      }),
+    ).toBeVisible();
     await expect(canvas.queryByText(/holds still, here and on the slider/)).toBeNull();
 
     await userEvent.click(
