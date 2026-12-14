@@ -323,11 +323,12 @@ change to the design.
   - `waitsOnCall` is true of a node whose thread pool is full and names the call that its
     threads wait on. `service.blocked-not-busy` and `service.thread-pool-full-near-capacity`
     read it.
-  - `refusedShare` on an edge is the share of its calls that the rate limit of its target
-    refuses. It counts the request classes that the edge carries. It is absent where the
-    target states no limit. `retry.into-rate-limit` reads it. The rule fires where the limit
-    refuses some calls of the edge, so the node can read `limited`, `saturated` or `shedding`.
-    It does not fire on an edge whose request classes the limit does not refuse.
+  - `refusedShare` on an edge is the share of its retried calls that the rate limit of its
+    target refuses. It counts the request classes that the edge carries, each by its retried
+    calls. It is zero where the edge retries nothing, and absent where the target states no
+    limit. `retry.into-rate-limit` reads it. The rule fires where the limit refuses some
+    retried calls of the edge, so the node can read `limited`, `saturated` or `shedding`. It
+    does not fire where the edge retries only request classes that the limit does not refuse.
 - **`NodeState.byRequestClass` has `conformingRps`**, what the stated rate limit let in of each
   request class. It is absent where the node states no limit.
 

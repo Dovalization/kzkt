@@ -158,18 +158,18 @@ drain and the pool wait.
 
 ### Failure and retries
 
-| Term            | Standard term       | Meaning                                                                                 | In code                                                                 | On screen                  | Unit  |
-| --------------- | ------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------- | ----- |
-| error rate      | Same                | The share of the requests that fail                                                     | `errorRate`, `nodeErrorRate`, `inheritedErrorRate`, the key `errorRate` | "errors"                   | share |
-| timeout rate    | Same                | The share of the attempts on an edge that reach their timeout                           | `timeoutRate`                                                           | —                          | share |
-| availability    | Same                | The share of the requests of the system that succeed: 1 less the error rate             | `availability`                                                          | —                          | share |
-| refused share   | —                   | The share of the offered rate that a stated rate limit refuses                          | `getRefusedShare`, `getEdgeRefusedShare`, edge clause `refusedShare`    | "Refused", "refused"       | share |
-| token bucket    | Same                | How the event simulation applies a rate limit, with one second of tokens                | `takeToken`                                                             | —                          | —     |
-| attempts        | max attempts        | The most times that a caller sends one request, the first try included                  | `attempts`, the key `attempts`                                          | "Attempts"                 | count |
-| retry budget    | Same                | The most extra load that retries can add, as a share of the load with no retries        | `retryBudgetShare`, the key `budgetShare`                               | "Retry budget (% of base)" | share |
-| amplification   | retry amplification | The attempted calls on an edge divided by its base calls. 1 is a call tried once        | `amplification`                                                         | "amplification"            | ratio |
-| circuit breaker | Same                | A switch on an edge that stops the calls to a target that fails, for a time             | the key `circuitBreaker`, with `openShare` and `halfOpenProbes`         | —                          | —     |
-| fallback        | Same                | What a caller answers when its call fails: nothing, a stale cache, a default, or a shed | the key `fallback`                                                      | —                          | —     |
+| Term            | Standard term       | Meaning                                                                                                    | In code                                                                 | On screen                  | Unit  |
+| --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------- | ----- |
+| error rate      | Same                | The share of the requests that fail                                                                        | `errorRate`, `nodeErrorRate`, `inheritedErrorRate`, the key `errorRate` | "errors"                   | share |
+| timeout rate    | Same                | The share of the attempts on an edge that reach their timeout                                              | `timeoutRate`                                                           | —                          | share |
+| availability    | Same                | The share of the requests of the system that succeed: 1 less the error rate                                | `availability`                                                          | —                          | share |
+| refused share   | —                   | The share of the offered rate that a stated rate limit refuses. On an edge, the share of its retried calls | `getRefusedShare`, `getEdgeRefusedShare`, edge clause `refusedShare`    | "Refused", "refused"       | share |
+| token bucket    | Same                | How the event simulation applies a rate limit, with one second of tokens                                   | `takeToken`                                                             | —                          | —     |
+| attempts        | max attempts        | The most times that a caller sends one request, the first try included                                     | `attempts`, the key `attempts`                                          | "Attempts"                 | count |
+| retry budget    | Same                | The most extra load that retries can add, as a share of the load with no retries                           | `retryBudgetShare`, the key `budgetShare`                               | "Retry budget (% of base)" | share |
+| amplification   | retry amplification | The attempted calls on an edge divided by its base calls. 1 is a call tried once                           | `amplification`                                                         | "amplification"            | ratio |
+| circuit breaker | Same                | A switch on an edge that stops the calls to a target that fails, for a time                                | the key `circuitBreaker`, with `openShare` and `halfOpenProbes`         | —                          | —     |
+| fallback        | Same                | What a caller answers when its call fails: nothing, a stale cache, a default, or a shed                    | the key `fallback`                                                      | —                          | —     |
 
 ### Data
 

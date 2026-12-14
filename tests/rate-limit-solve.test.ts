@@ -242,6 +242,42 @@ describe("a limit for each request class puts its refusals on the class it limit
   });
 });
 
+describe("a retry on one edge into a limit for each request class", () => {
+  const rules = buildRuleRegistry();
+  const findRetryIntoLimit = (retriedRequestClassId: string) => {
+    const design: Design = {
+      ...chain({ rateLimitRps: { byRequestClass: { checkout: 10 } } }),
+    };
+    const retried: Design = {
+      ...design,
+      edges: design.edges.map((each) =>
+        each.id === "in"
+          ? {
+              ...each,
+              timeoutMs: 3000,
+              retry: { byRequestClass: { [retriedRequestClassId]: { attempts: 3 } } },
+            }
+          : each,
+      ),
+    };
+    const solution = solve(
+      { design: retried, workload: workload(100), registryVersion: "rate-limit" },
+      { components: COMPONENTS },
+    );
+    return collectFindings(rules, buildRuleContext(retried, solution, COMPONENTS, workload(100)))
+      .filter((finding) => finding.ruleId === "retry.into-rate-limit")
+      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+  };
+
+  it("stays quiet where the edge retries only a class that the limit lets through", () => {
+    expect(findRetryIntoLimit("browsing")).toEqual([]);
+  });
+
+  it("names the edge where it retries the class that the limit refuses", () => {
+    expect(findRetryIntoLimit("checkout")).toEqual(["in"]);
+  });
+});
+
 describe("an autoscaled fleet behind a rate limit", () => {
   const solveBehindLimit = (server: Partial<NodeInstance>, rps: number) => {
     const design: Design = {
