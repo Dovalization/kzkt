@@ -1071,6 +1071,9 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 
 - The segment moves along its own axis; the corners either side follow.
 - The rest of the line is unchanged.
+- Where I fixed the side of an end, its port sits at the slot nearest that end's own bend.
+  The line then does not turn back on itself. A slot that I fixed still wins. _(2026-12-14.
+  The port leaned toward the far card before.)_
 - The shape survives everything, and that includes a move of the two cards. When I move one
   card, the bend stays where it is and the line still goes through it. When I move both
   cards together, the bend moves with them. Three actions remove it. I straighten the line
