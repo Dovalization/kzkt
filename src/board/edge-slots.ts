@@ -12,19 +12,6 @@ import {
 import type { Point, Projector } from "@/board/projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 
-/**
- * The ports a card offers, and where they sit.
- *
- * Split from `edge-attachments` on the seam the file-size budget asked for and on
- * its own merits: that module ROUTES — it decides which side each edge takes and
- * finds a lane between them — while this one answers a smaller question that
- * only the affordance needs. What ports would this card have, and where.
- *
- * It reaches back for the machinery rather than reimplementing it, which is the
- * whole point: a previewed port and a real one go through the same `buildOffsetsAlong`
- * and the same `getPointOnSide`, so they cannot land in different places.
- */
-
 const SIDES: EdgeSide[] = ["top", "right", "bottom", "left"];
 
 /**
@@ -64,9 +51,6 @@ const buildSideSpan = (position: Point, side: EdgeSide) => {
  * different places — which is the only thing that makes showing them together
  * worth doing.
  *
- * It takes the far ends rather than a COUNT as of 2026-09-09, because that is what
- * `buildAlignedOffsets` needs: a port is chosen by where the edge is going, so a preview built
- * from a count alone would draw its dots somewhere the drop does not put the line.
  */
 export const buildSidePortPoints = (
   position: Point,
@@ -80,20 +64,6 @@ export const buildSidePortPoints = (
 /**
  * Every port a card offers while an edge is in the air.
  *
- * **A dot per SIDE was the first answer and it under-reported.** A side already carrying
- * two edges was drawn with one dot at its middle, where dropping made three ports and
- * moved all of them: the user was shown a place no port would end up. Counting the side
- * and asking for `n + 1` replaced it, and showed the arrangement the release produced.
- *
- * **Both are gone, because a drop now names a PORT** _(2026-09-09)_. A side has a fixed
- * row of five that hold still, and the release writes down which one the user landed
- * on. So the arrangement a drop produces depends on where it lands, and a preview showing
- * only the ports currently in use offers no way to reach the rest — the user drags an
- * end along the side, finds no dot where they are aiming, and the release writes nothing.
- *
- * It needs neither the design nor where the held line comes from any more, which is the
- * tell that this is the simpler answer: a port is a place on a card, and the card knows
- * where its own places are.
  */
 /**
  * The ports on a card that another edge has already chosen, as `side:slot` keys.
@@ -150,13 +120,6 @@ export const buildCandidatePortPoints = (
     /*
      * EVERY port the side has, not one per edge plus one.
      *
-     * It was the latter — "the ones it already carries, plus the one being offered,
-     * because that is the arrangement the drop produces" — and that stopped being true
-     * when a drop learned to name a port. The arrangement a drop produces now depends on
-     * WHICH port it lands on, so a preview showing only the ports currently in use offers
-     * no way to reach the others: the user drags an end along the side, finds no dot
-     * where they are aiming, and the release writes nothing.
-     *
      * A side offers five and a card four sides, so a card being aimed at draws twenty
      * dots. That is the honest count — every one of them is a place the drop can land and
      * a place the file can name — and only the one card under the pointer draws them.
@@ -173,12 +136,6 @@ export const buildCandidatePortPoints = (
 
 /**
  * Which sides of a node an edge could be dragged FROM, and where each sits.
- *
- * **The affordance has to match the board, and for a while it did not.** Ports
- * were drawn on the left and right only — `portAnchors`, unchanged since before
- * anchors went to four sides — so a card offered two places to start a drag
- * while its existing edges demonstrably left from four. The dots contradicted
- * the lines beside them.
  *
  * **Nothing narrows the list any more, and two things that did are worth knowing
  * went deliberately.** Sides already RECEIVING went with the side-wide direction
@@ -229,12 +186,6 @@ const RELEASE_DISTANCE_PX = REVEAL_DISTANCE_PX * 1.5;
 /**
  * Whether a card is close enough to the pointer to be worth offering.
  *
- * **Every card wearing every port is the state this exists to stop.** During a
- * drag each card shows the ports it has plus the one on offer, which is right
- * for the card being aimed at and noise on the eleven that are not: a board of
- * forty dots says nothing about where the edge is going, and the marks compete
- * with the line that does.
- *
  * The renderer and the hit test both ask, which is the whole point — a card
  * drawn without ports must not quietly keep them as targets.
  */
@@ -257,13 +208,6 @@ export const isWithinRevealDistance = (
 
 /**
  * The one node offering its ports while a line is in the air.
- *
- * **One, and it stays the one.** Each node used to answer `isWithinRevealDistance` for
- * itself, so every node whose reach the pointer was inside offered at once —
- * measured across the corpus starters at up to three nodes and, on
- * `feed.read-path`, a quarter of every position where any node offered at all.
- * A dozen dots of which one can take the drop says nothing about where the edge
- * is going, and the marks compete with the line that does.
  *
  * The second half is that it HOLDS. `holding` is whichever node answered last,
  * and it keeps the ports while the pointer stays inside `RELEASE_DISTANCE_PX` — a
