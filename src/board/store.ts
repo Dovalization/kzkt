@@ -18,12 +18,6 @@ import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * A drag in progress, as a union rather than a bag of nullable fields.
- *
- * `panStart: Point | null` alongside `marqueeFrom: Point | null` admits states
- * that cannot happen — both set at once, one set without the other — and every
- * reader then has to check for them. This shape has exactly the states a
- * pointer can be in — the `move` arm, added in step 3b, needed no changes to
- * the existing ones.
  */
 /**
  * The port a held component was chosen FOR.
@@ -70,20 +64,6 @@ export type Gesture =
    * `nodeIds`, not a single id: grabbing a card already part of a
    * multi-selection moves the whole selection rather than the one under the
    * pointer.
-   *
-   * **Everything here is measured from the GRAB, not from last frame**
-   * _(2026-09-08)_. A per-frame delta snapped each card to its own nearest cell
-   * independently, so two cards at different phases converged — half a card
-   * width at the coarsest step, from a gesture that said "move these together".
-   * `origins` is what makes the selection rigid, and `grabbedPoint` is what the
-   * travel is measured against. `move-landing.ts` has the formula and its price.
-   *
-   * **Nothing is written until it lands** _(2026-09-08)_, which is the rule the
-   * palette's placement and a held edge end already follow. It used to dispatch a
-   * coalesced batch every frame, and a document that already holds the overlap
-   * cannot refuse it: N4 asks the GESTURE, so the board draws the arrangement
-   * the drop would leave and commits it once. A held card outlives its pointer-up
-   * when the landing is refused — see `viewport-controls`.
    */
   | {
       kind: "move";
@@ -122,10 +102,6 @@ export type Gesture =
       fromPortName: string | undefined;
       /**
        * The side the drag started on, which the finished edge fixes.
-       *
-       * Without it the router would choose a side from where the target ended
-       * up — and quietly overrule the one the user actually pulled from, which
-       * is the only part of a drag that is a decision rather than a gesture.
        */
       fromSide: EdgeSide;
       /**
@@ -248,21 +224,10 @@ export type Gesture =
       base: Selection;
     };
 
-/**
- * The move on its own.
- *
- * Named because four handlers take one — the drag, the settle, the ghost and
- * the provisional design — and each was spelling the same `Extract` by hand.
- */
 export type MoveGesture = Extract<Gesture, { kind: "move" }>;
 
 /**
  * What is selected, split by kind rather than a bare id set.
- *
- * The inspector renders different things for a node, an edge and a group, and
- * an id on its own cannot say which — edges are first-class here, so "the
- * selection" has to carry that distinction rather than have every reader
- * re-derive it.
  */
 export interface Selection {
   nodes: ReadonlySet<string>;
@@ -342,11 +307,6 @@ export interface InteractionState {
   /**
    * What the pointer is over. Interaction state on the same reasoning as
    * `trafficFactor` — moving a pointer across a design does not change it.
-   *
-   * This is what lets a node face show state at rest and controls under the
-   * pointer, which is how the replica steppers stopped costing a third of the
-   * face permanently. It is also why picking has to consult it: the plates are
-   * pickable only while they are drawn.
    */
   hovered: Hovered | undefined;
   /**
@@ -390,12 +350,6 @@ export interface InteractionState {
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
-   *
-   * UI state rather than Design data — it decides how the board behaves, not
-   * what a design IS, which is the same carve-out `CLAUDE.md` makes for which
-   * panel is open and which theme is on. Two people editing one design may
-   * choose differently and never fight, because `SNAP_STEPS` is a ladder where
-   * each step divides the next.
    */
   snapStep: SnapStep;
   /**

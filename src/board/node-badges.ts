@@ -9,11 +9,6 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
 /**
  * The marks UNDER a card, and how bad each one is.
  *
- * Separate from `node-figures` along the seam the geometry already uses:
- * `node-geometry` is what is inside the card and `node-frame` is the bands that
- * frame it. Same division here — `node-figures` decides what the card's BODY
- * says, and this decides what the row below it says.
- *
  * Everything here is about severity and grouping, which the body rows know
  * nothing about, and the level vocabulary has one home rather than being a
  * thing the renderer inferred from a label.
@@ -116,12 +111,6 @@ export const buildStatusBadges = (
 
 /**
  * How bad one mark is, named for what the palette says its colour MEANS.
- *
- * The board already encoded this — "Amber, requests are WAITING. Orange, some
- * are being REFUSED. Red, some are being LOST. Slate, nothing is happening here
- * at all." — but only as a colour, resolved in the renderer by sniffing a
- * label. Naming it in the engine is what lets the row group, the pointer target
- * a group, and the renderer stay the only thing that knows a hex value.
  *
  * `down` leads because it is the worst outcome rather than the far end of busy:
  * a node with no replicas serves nothing at all. It keeps its violet for the

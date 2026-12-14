@@ -17,22 +17,11 @@ import type { NodeState } from "kzkt/simulation/output";
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.
  *
- * Separate from `render/node-labels` because this decides what there is to say and that
- * decides how to typeset it. One has no idea `Text` exists; the other has no opinion
- * about archetypes.
- *
  * In `board/` rather than `render/`, for the same reason `node-geometry` is: it imports
  * nothing but `format` and the schema types, so it is pure and testable without a renderer
  * — and `interaction/` needs it to keep `pickAt` agreeing with what is drawn, which it
  * cannot do through `@/render` (Pixi touches `window` at import, and BD001 exists to stop
  * that reaching a server component).
- *
- * It carries the card's COPY — labels, and a line of description per mark. That is the one
- * thing here arguably presentation, and it stays because the alternative is a second table
- * keyed by the same strings, in another layer, that has to agree with this one.
- *
- * Everything here is a pure function of `NodeState` plus the archetype, which is what lets
- * `tests/node-figures.test.ts` cover the selection without a renderer.
  */
 
 /**
@@ -226,18 +215,6 @@ export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) 
 
 /**
  * Which figures a node shows, by what KIND of thing it is.
- *
- * Every archetype used to get the same five, and it showed. Three were meaningless on
- * a client — `client.yaml` says in its own words that it has no capacity ceiling and
- * does not appear in the latency budget as a hop, and the card still printed it a
- * usage figure and a queue depth. Meanwhile the one figure a cache exists for was on no
- * surface at all: a cache was a service with a different name and a different icon.
- *
- * `NodeState` already worked this way before the card did — `skewPenalty` and
- * `evenlyDistributedUtilisation` are present only for sharded stores — so this follows
- * a precedent rather than inventing one, and it is invariant 9's reasoning applied to
- * presentation instead of behaviour.
- *
  * Ordered by what you would act on first, because the card holds five rows and a busy
  * node has more than five things to say. What falls off the end is the least urgent
  * thing that was true, never an arbitrary one.
@@ -333,10 +310,6 @@ export interface CardRow {
 
 /**
  * How many rows a card's body has. Must match `BODY.rows`.
- *
- * Four, because the status row left for the status badge row: `replicas` plus the three
- * figures any archetype has to show. It was five when the status was a row, and the card
- * was 144 to hold it.
  */
 export const ROWS = 4;
 
@@ -409,9 +382,6 @@ const buildReplicasRow = (state: NodeState): CardRow => {
     : { label: "replicas" };
 };
 
-/**
- * What a node's body says, top to bottom, already packed.
- */
 /**
  * What a node's body says, and the ONE place that decides it.
  *
