@@ -366,6 +366,9 @@ broken in a second, accidental way that masked the defect it exists to test.
   rise. Routing, bends and arrowheads take the anchor as a point. The file stores a side and a
   slot, so no file changes.
 
+  Superseded. On 2026-09-07 the crest won, and the top dots were decorative under it. On
+  2026-12-13 the dot won. On 2026-12-14 the dots moved onto the rim.
+
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
 - **Row spacing.** `buildLayeredLayout` already reserves the DRAWN extent rather than the card, so
