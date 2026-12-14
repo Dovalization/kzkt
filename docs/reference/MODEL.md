@@ -496,7 +496,12 @@ the whole of it.
 
 **So the wait steps at capacity, and the step is as large as the one below.** In `feed.read-path`
 at 13.25×, `posts` is held at 99.9% of its rate, with a p99 of 19.4 ms at that point. At 13.5× a
-caller held at the limit of a second store puts `posts` at 100.3%, with a p99 of 120.6 ms there. No event simulation measures how sharp the real step is.
+caller held at the limit of a second store puts `posts` at 100.3%, with a p99 of 120.6 ms there.
+
+The event simulation has no shed threshold (§9.1), so it cannot measure this step. Without a
+shedder, its store moves to a full queue below capacity. Its p99 is 18 ms at 90% of the rate, 19
+to 20 ms at 95%, and 29 to 35 ms at 98%. It is 98 to 106 ms at 99%, and 115 ms at 99.5%. At 100.3%
+it is 118 ms, and the board gives 120.6 ms. Each figure comes from runs of 90 seconds.
 
 It read "anything is being refused" until 2026-09-01, which every component reaches at its own
 `shedAbove` of 0.9 to 0.99 — so the plateau landed on nodes turning away one request in a thousand,
