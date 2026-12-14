@@ -220,6 +220,12 @@ moves, and a design file does not change.
 - **The value source `downstreamServiceTime` of a rule fix is `callerWait`.** A program that reads
   the rule registry finds `trafficFactor` on it. `marginFactor` multiplies the caller wait, and
   not a declared percentile. `resolveFix` takes `solveAtTraffic` as an optional last argument.
+- **A capacity fix on a sharded store adds replicas before it adds shards.** The fixes of
+  `datastore.hot-shard`, `circuit-breaker.would-be-tripping` and `retry.storm` now try replicas
+  alone first. Past one machine for each shard, each new machine adds a share of a copy of the
+  hottest shard. Before, these fixes raised shards with the replicas, or found no fix. A store with
+  four shards and a key skew of 0.5 at 20,000 rps now gets five replicas, not six of each. A fix
+  raises shards only when replicas alone cannot clear the finding, and writes can cause that.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

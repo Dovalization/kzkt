@@ -394,8 +394,8 @@ export const Fix = z.object({
       }),
       /**
        * Inverts `skewPenalty`/`utilisation`'s closed-form capacity formula
-       * for the minimum `replicas` (and `shards`, past the leader
-       * bound) that clears a node-kind rule's own stated boundary. No
+       * for the minimum `replicas` (and `shards`, where replicas
+       * alone cannot) that clears a node-kind rule's own stated boundary. No
        * authored number: the boundary comes from `match` itself, and the
        * offered load comes from the solve already in hand.
        */
@@ -408,7 +408,7 @@ export const Fix = z.object({
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
       /**
        * The one kind that calls `solve()` more than once: bisects
-       * `replicas` (and `shards`, past the leader bound) on an edge's
+       * `replicas` (and `shards`, where replicas alone cannot) on an edge's
        * `to` node until the edge's own `amplification` clears its stated
        * boundary — a genuine fixed-point output with no closed form to
        * invert.

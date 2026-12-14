@@ -51,9 +51,8 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 });
 
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
- *  one today for every Tier 1a/1b rule, two for `datastore.hot-shard`
- *  once the leader bound forces `replicas` and `shards` to move
- *  together. */
+ *  two when replicas alone cannot clear a sharded store and `shards` moves
+ *  too. */
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
 
@@ -72,6 +71,79 @@ const solveDesign = (
     trafficFactor,
   };
   return { input, solution: solve(input, { components: COMPONENTS }) };
+};
+
+/** A store behind a client, at a stated rate and share of writes. */
+const solveStore = (
+  design: Design,
+  rps: number,
+  writeShare: number,
+): { input: SolveInput; solution: SolveResult } => {
+  const input: SolveInput = {
+    design,
+    workload: {
+      rps,
+      requestClasses: [
+        {
+          id: "reads",
+          label: "Reads",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 - writeShare },
+        },
+        {
+          id: "writes",
+          label: "Writes",
+          entryNodeId: "client",
+          kind: "write",
+          traffic: { share: writeShare },
+        },
+      ],
+    },
+    registryVersion: "test",
+    trafficFactor: 1,
+  };
+  return { input, solution: solve(input, { components: COMPONENTS }) };
+};
+
+const hotStore = (keySkew: number): Design => ({
+  title: "Hot key",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "db", componentId: "nosql-store", replicas: 4, params: { keySkew } },
+  ],
+  edges: [edge("client-db", "client", "db")],
+});
+
+/** The commands for the one subject `datastore.hot-shard` fires on, at a stated workload. */
+const resolveHotShard = (
+  design: Design,
+  rps: number,
+  writeShare: number,
+): { commands: readonly Command[]; repairedFindings: Finding[] } => {
+  const rule = ruleFor("datastore.hot-shard");
+  const { input, solution } = solveStore(design, rps, writeShare);
+  const [finding] = evaluateRules(
+    [rule],
+    buildRuleContext(design, solution, COMPONENTS, input.workload),
+  );
+  const [subject] = finding?.subjects ?? [];
+  if (!subject) throw new Error("fixture: expected the hot store to fire");
+
+  const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+  const repaired = solveStore(applyFix(design, commands), rps, writeShare);
+  return {
+    commands,
+    repairedFindings: evaluateRules(
+      [rule],
+      buildRuleContext(
+        repaired.input.design,
+        repaired.solution,
+        COMPONENTS,
+        repaired.input.workload,
+      ),
+    ),
+  };
 };
 
 /** Findings for one rule against one design, at one traffic factor. */
@@ -476,9 +548,9 @@ describe("resolveFix", () => {
      * `replicas / shards` is how many copies each partition has, and a hot
      * partition is readable from every copy of it. Four machines over four
      * partitions is one copy each, so the hot one is confined to a single box
-     * and a second, third and fourth machine do nothing for it. The eighth
-     * machine is the first that gives it a second copy — and from there
-     * capacity scales linearly.
+     * and a second, third and fourth machine do nothing for it. From the fifth
+     * machine on, each one adds a share of a copy, and capacity scales
+     * linearly.
      *
      * SCHEMA says `keySkew` is "the parameter that makes 'just add
      * replicas' visibly fail to fix a hot partition". It is right in the range
@@ -505,20 +577,16 @@ describe("resolveFix", () => {
       ]);
     });
 
-    // Eight is the first that gives the hot partition a second copy.
+    // Eight machines give the hot partition two copies.
     [8, 16].forEach((replicas) => {
       expect(findingsAt(rule, withReplicas(replicas), 8)).toEqual([]);
     });
   });
 
-  it("datastore.hot-shard: raises shards too, past the leader bound", () => {
-    // The default shards (4) caps effectiveRps at ~25263rps no matter
-    // how many replicas it has — trafficFactor 15 offers 30000, past that
-    // ceiling, so replicas alone cannot clear it; shards has to rise
-    // alongside it.
+  it("datastore.hot-shard: adds replicas alone past the shard count, where each adds a share of a copy", () => {
     const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
-      title: "Hot key, leader-bound",
+      title: "Hot key, past the shard count",
       nodes: [
         { id: "client", componentId: "client", replicas: 1 },
         { id: "db", componentId: "nosql-store", replicas: 4, params: { keySkew: 0.3 } },
@@ -533,8 +601,7 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 8 },
-      { op: "setParam", nodeId: "db", key: "shards", value: 8 },
+      { op: "setReplicas", nodeId: "db", replicas: 5 },
     ]);
 
     const repaired = applyFix(
@@ -542,6 +609,34 @@ describe("resolveFix", () => {
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
     expect(findingsAt(rule, repaired, 15)).toEqual([]);
+  });
+
+  it("datastore.hot-shard: does not raise shards where replicas alone clear", () => {
+    // Four shards at keySkew 0.5 cap four machines at 19,200 rps. Raising both
+    // together cannot pass 24,000 rps, and five replicas alone give 24,000.
+    expect(resolveHotShard(hotStore(0.5), 20_000, 0)).toEqual({
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 5 }],
+      repairedFindings: [],
+    });
+  });
+
+  it("datastore.hot-shard: finds a fix past the ceiling of shards and replicas raised together", () => {
+    expect(resolveHotShard(hotStore(0.5), 30_000, 0)).toEqual({
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 7 }],
+      repairedFindings: [],
+    });
+  });
+
+  it("datastore.hot-shard: raises shards too when writes stop replicas alone from clearing", () => {
+    // Every copy of a shard takes each of its writes, so with writes only a
+    // machine added past the shard count adds as much work as capacity.
+    expect(resolveHotShard(hotStore(0.3), 30_000, 1)).toEqual({
+      commands: [
+        { op: "setReplicas", nodeId: "db", replicas: 8 },
+        { op: "setParam", nodeId: "db", key: "shards", value: 8 },
+      ],
+      repairedFindings: [],
+    });
   });
 
   const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
@@ -581,7 +676,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
-  it("circuit-breaker.would-be-tripping: raises shards too, past the leader bound", () => {
+  it("circuit-breaker.would-be-tripping: adds replicas alone past the shard count", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out, sharded downstream",
@@ -605,7 +700,6 @@ describe("resolveFix", () => {
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 5 },
-      { op: "setParam", nodeId: "db", key: "shards", value: 5 },
     ]);
 
     const repaired = applyFix(
@@ -758,29 +852,9 @@ describe("resolveFix", () => {
   });
 
   it("datastore.hot-shard: throws rather than returning a fix that would not clear it", () => {
-    // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shards
-    // can cross (hottestShardShare approaches keySkew, never below it) —
-    // trafficFactor 30 offers well past that ceiling, so no capacity fix
-    // exists at all.
-    const rule = ruleFor("datastore.hot-shard");
-    const design: Design = {
-      title: "Hot key, no fix reachable",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "db", componentId: "nosql-store", replicas: 2, params: { keySkew: 0.8 } },
-      ],
-      edges: [edge("client-db", "client", "db")],
-    };
-    const { input, solution } = solveDesign(design, 30);
-
-    const [finding] = findingsAt(rule, design, 30);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
-      /no capacity fix within reach/,
-    );
+    // Writes only, so replicas alone add as much work as capacity, and keySkew
+    // 0.5 caps shards and replicas raised together at 24,000 rps.
+    expect(() => resolveHotShard(hotStore(0.5), 30_000, 1)).toThrow(/no capacity fix within reach/);
   });
 
   it("throws rather than guessing when a rule declares no fix", () => {
@@ -904,7 +978,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
-  it("retry.storm: raises shards too, past the leader bound", () => {
+  it("retry.storm: adds replicas alone past the shard count", () => {
     const rule = ruleFor("retry.storm");
     const design: Design = {
       title: "Retry storm, sharded downstream",
@@ -928,7 +1002,6 @@ describe("resolveFix", () => {
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 5 },
-      { op: "setParam", nodeId: "db", key: "shards", value: 5 },
     ]);
 
     const repaired = applyFix(
@@ -1033,23 +1106,19 @@ describe("resolveFixForFinding", () => {
   });
 
   it("flattens a subject's own multi-command fix into the same list a batch would produce", () => {
-    // datastore.hot-shard's leader-bound case returns two Commands for
-    // its one subject — this proves resolveFixForFinding's flatMap absorbs
-    // that into a real, applicable batch rather than nesting one Command
-    // inside another.
+    // Where replicas alone cannot clear the store, its one subject resolves to
+    // two Commands — this proves resolveFixForFinding's flatMap absorbs that
+    // into a real, applicable batch rather than nesting one Command inside
+    // another.
     const rule = ruleFor("datastore.hot-shard");
-    const design: Design = {
-      title: "Hot key, leader-bound",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "db", componentId: "nosql-store", replicas: 4, params: { keySkew: 0.3 } },
-      ],
-      edges: [edge("client-db", "client", "db")],
-    };
-    const { input, solution } = solveDesign(design, 15);
+    const design = hotStore(0.3);
+    const { input, solution } = solveStore(design, 30_000, 1);
 
-    const [finding] = findingsAt(rule, design, 15);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [finding] = evaluateRules(
+      [rule],
+      buildRuleContext(design, solution, COMPONENTS, input.workload),
+    );
+    if (!finding) throw new Error("fixture: expected the hot store to fire");
     expect(finding.subjects).toHaveLength(1);
 
     const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
@@ -1063,7 +1132,13 @@ describe("resolveFixForFinding", () => {
     });
 
     const { design: repaired } = applyCommand(design, command);
-    expect(findingsAt(rule, repaired, 15)).toEqual([]);
+    const resolved = solveStore(repaired, 30_000, 1);
+    expect(
+      evaluateRules(
+        [rule],
+        buildRuleContext(repaired, resolved.solution, COMPONENTS, resolved.input.workload),
+      ),
+    ).toEqual([]);
   });
 });
 

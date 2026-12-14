@@ -293,13 +293,15 @@ interface CapacityFix {
 
 /**
  * The smallest capacity that clears, in the shape every capacity-based fix here
- * shares: unbounded if the node is not sharded, `replicas` alone below the
- * leader bound, `replicas = shards = N` jointly past it — raising
- * `shards` moves `hottestShardShare` too, so the two cannot be searched
- * independently. `clearsAt` is the only thing that differs between fixes.
+ * shares: `replicas` alone at the current `shards` first, because each machine
+ * past one for each shard adds a share of a copy of the hottest shard. Only if
+ * that never clears, which a write charge that grows with each copy can cause,
+ * `replicas = shards = N` jointly — raising `shards` moves `hottestShardShare`
+ * too, so the two cannot be searched independently. `clearsAt` is the only
+ * thing that differs between fixes.
  *
  * Without a `shardParamKey` the joint branch has no command to issue, so the
- * honest answer past the leader bound is that no fix is within reach.
+ * honest answer is then that no fix is within reach.
  */
 const findClearingCapacity = (
   rule: Rule,
@@ -314,20 +316,14 @@ const findClearingCapacity = (
       "beyondCapacity",
     );
 
-  if (shards <= 1) {
-    const unbounded = findSmallestClearing(
-      1,
-      (n) => clearsAt(n, shards),
-      CAPACITY_SEARCH_GIVE_UP_AT,
-    );
-    if (unbounded === undefined) throw buildOutOfReachError();
-    return { replicas: unbounded };
-  }
+  const replicasAlone = findSmallestClearing(
+    1,
+    (n) => clearsAt(n, shards),
+    CAPACITY_SEARCH_GIVE_UP_AT,
+  );
+  if (replicasAlone !== undefined) return { replicas: replicasAlone };
 
-  const belowLeaderBound = findSmallestClearing(1, (n) => clearsAt(n, shards), shards);
-  if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
-
-  if (shardParamKey === undefined) throw buildOutOfReachError();
+  if (shards <= 1 || shardParamKey === undefined) throw buildOutOfReachError();
 
   const joint = findSmallestClearing(shards + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
   if (joint === undefined) throw buildOutOfReachError();
@@ -402,7 +398,7 @@ const assertNoStatedRateLimit = (rule: Rule, subjectId: string, node: NodeInstan
 };
 
 /**
- * The minimum `replicas` — and, past the leader bound, `shards` too — that
+ * The minimum `replicas` — and, if replicas alone cannot, `shards` too — that
  * brings a node's `utilisation` under the threshold its rule states.
  *
  * Reading the solved `offeredRps` once is safe because it is
@@ -454,7 +450,7 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
 };
 
 /**
- * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
  * `shards` too — that brings the edge's own `timeoutRate` under the
  * threshold its rule states. Searched rather than inverted: every stage is easy
  * to evaluate forward, hard to invert as one expression, and the composition
@@ -564,7 +560,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
 };
 
 /**
- * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
  * `shards` too — that brings the edge's own `amplification` under the
  * threshold its rule states.
  *
@@ -673,8 +669,8 @@ const getFixedCapacity = (
 
 /**
  * What a fix on a node changes. `replicas` is the only node field any shipped
- * rule names, and a capacity search may raise `shards` with it when the
- * leader bound puts the answer past what replicas alone can reach.
+ * rule names, and a capacity search may raise `shards` with it when replicas
+ * alone cannot reach the answer.
  */
 const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
   const { rule } = context;
@@ -823,8 +819,8 @@ export const resolveFix = (
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
  * Flattened before deduplicating because `resolveFix` returns more than one
- * command for a single subject when the leader bound forces `shards` to
- * move too, and two subjects can resolve to the identical `setReplicas`.
+ * command for a single subject when replicas alone cannot clear it and
+ * `shards` moves too, and two subjects can resolve to the identical `setReplicas`.
  */
 export const resolveFixForFinding = (
   rule: Rule,
