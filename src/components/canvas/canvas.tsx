@@ -48,8 +48,6 @@ interface CanvasProps {
    * puts facts about the thing you are looking at.
    */
   provenance?: ReactNode;
-  /** Threaded to `CanvasProviders` — see `DesignStoreState.readOnly`. */
-  readOnly?: boolean;
 }
 
 /**
@@ -69,9 +67,9 @@ interface InspectorSidebarProps {
   children: ReactNode;
 }
 
-export function Canvas({ account, actions, scene, provenance, readOnly = false }: CanvasProps) {
+export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
   return (
-    <CanvasProviders scene={scene} readOnly={readOnly}>
+    <CanvasProviders scene={scene}>
       {/*
         A column, not the provider's default row: the header spans the page,
         and everything else is the canvas grid under it.
@@ -82,7 +80,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
         viewport would scroll the whole thing.
       */}
       <InspectorSidebar>
-        <CanvasHeader account={account} actions={actions} readOnly={readOnly} />
+        <CanvasHeader account={account} actions={actions} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}

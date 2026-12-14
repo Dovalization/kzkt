@@ -113,23 +113,6 @@ export interface DesignStoreState {
   /** Accumulates across dispatches until the renderer takes it. */
   dirty: DirtySet;
 
-  /** Fixed for the store's lifetime. The gated methods below no-op under it. */
-  readOnly: boolean;
-  /**
-   * Set whenever a gated method refuses, for a React-layer listener to render.
-   * `occurrence` counts refusals rather than flagging one, so the same refusal
-   * twice running is two events a `useEffect` keyed on it fires for; it is not
-   * a position in anything.
-   *
-   * No reason, because there is one: the design is read-only. It carried a
-   * discriminant while a node somebody else was holding was the other answer,
-   * and a discriminant with one value is a check no reader can fail.
-   *
-   * What was attempted is not carried. The store logs it, and the listener
-   * reports the refusal rather than the edit — a user needs to know that
-   * editing is unavailable, not that "scaled to 2" was the thing refused.
-   */
-  rejection: { occurrence: number } | null;
   /**
    * What holds the design while its home changes, such as a rename, or `null`.
    *
@@ -196,8 +179,6 @@ export type DesignStore = StoreApi<DesignStoreState>;
 export interface DesignStoreOptions {
   /** Injected because `HistoryEntry.createdAt` is a clock, and a clock in a test is a flake. */
   now?: () => string;
-  /** Defaults `false` — every caller but a viewer-role design page. */
-  readOnly?: boolean;
   /**
    * Needed only to resolve a param's default, which is what tells a `setParam`
    * carrying that default apart from one carrying a real value. Absent means no
@@ -279,7 +260,6 @@ export function createDesignStore(
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
-  const readOnly = options.readOnly ?? false;
   const { components, seed } = options;
 
   /** The command to log, or `null` for an edit that turns out to change nothing. */
@@ -300,14 +280,6 @@ export function createDesignStore(
   // `zustand/vanilla` rather than `create`, which returns a React hook: a
   // document layer that exports a hook cannot be driven headlessly.
   return createStore<DesignStoreState>()((set, get) => {
-    const nextOccurrence = (state: DesignStoreState): number =>
-      (state.rejection?.occurrence ?? 0) + 1;
-
-    const rejectReadOnly = (attempted: string) => {
-      console.warn(`${attempted}: ignored — this design is read-only`);
-      set((state) => ({ rejection: { occurrence: nextOccurrence(state) } }));
-    };
-
     /**
      * Undo and redo, which are one operation in two directions: take the entry
      * on top of a stack, append its inverse to the log, and move it to the
@@ -319,11 +291,6 @@ export function createDesignStore(
      */
     const reverseTop = (direction: "undo" | "redo") => {
       const state = get();
-      if (state.readOnly) {
-        rejectReadOnly(direction === "undo" ? "undo the last edit" : "redo the last edit");
-        return;
-      }
-
       const isUndo = direction === "undo";
       const taken = isUndo ? state.undoable : state.redoable;
       const target = taken.at(-1);
@@ -395,10 +362,8 @@ export function createDesignStore(
       redoable: [],
       coalesceKey: undefined,
       dirty: buildEmptyDirtySet(),
-      readOnly,
       locks: new Map(),
       selfConnectionId: null,
-      rejection: null,
       hold: null,
 
       takeHold: (holder) => {
@@ -413,10 +378,6 @@ export function createDesignStore(
 
       dispatch: (command, label, options = {}) => {
         const state = get();
-        if (state.readOnly) {
-          rejectReadOnly(label);
-          return;
-        }
 
         // Invariant 3, enforced at the one point every command passes through.
         const logged = commandToLog(command, state.design);
@@ -485,10 +446,6 @@ export function createDesignStore(
       },
 
       setWorkload: (workload) => {
-        if (get().readOnly) {
-          rejectReadOnly("change the traffic model");
-          return;
-        }
         const before = get().workload.requestClasses;
         set({ workload });
 

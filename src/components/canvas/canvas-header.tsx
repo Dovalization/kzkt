@@ -1,10 +1,8 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { Pencil } from "lucide-react";
-import { Eye } from "lucide-react";
 
 import { AppHeader } from "@/components/ui/app-header";
-import { Badge } from "@/components/ui/badge";
 
 import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
@@ -17,15 +15,6 @@ interface CanvasHeaderProps {
   account: ReactNode;
   /** Controls beside the legend, from the page — see `Canvas`. */
   actions?: ReactNode;
-  /**
-   * True when this document cannot be edited from here.
-   *
-   * **No longer about a role.** It meant "the user is a viewer" until Phase
-   * 27 took sharing out; what sets it now is a repository-backed design whose
-   * head could not be resolved, so there is nowhere to put a commit.
-   * `repositories/design/…/page.tsx`.
-   */
-  readOnly: boolean;
 }
 
 /**
@@ -62,7 +51,7 @@ interface CanvasHeaderProps {
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function CanvasHeader({ account, actions, readOnly }: CanvasHeaderProps) {
+export function CanvasHeader({ account, actions }: CanvasHeaderProps) {
   const title = useDocumentTitle();
 
   return (
@@ -70,21 +59,6 @@ export function CanvasHeader({ account, actions, readOnly }: CanvasHeaderProps) 
       account={account}
       actions={
         <>
-          {/* Why you cannot edit this, stated as a fact about the document
-              rather than as a disabled control.
-
-              Filled rather than outlined, because it is not a control: two
-              outlined pills in this row read as two things to press, and this
-              one does nothing. It used to be the other arm of a conditional
-              whose first arm was the Share button — Phase 27 removed that, and
-              the badge stands alone. */}
-          {readOnly && (
-            <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5">
-              <Eye aria-hidden className="size-3.5 text-muted-foreground" />
-              View only
-            </Badge>
-          )}
-
           {actions}
           <LegendPopover />
         </>
@@ -95,7 +69,7 @@ export function CanvasHeader({ account, actions, readOnly }: CanvasHeaderProps) 
         the thing being edited, so the one piece of state a person came here for
         was the one thing the chrome did not say.
       */}
-      {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
+      {title !== "" && <DocumentTitle title={title} />}
     </AppHeader>
   );
 }
@@ -145,13 +119,8 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
  * `pointer-events-none` on the wrapper with `pointer-events-auto` on the
  * control: the band spans the full width to centre in, and without this it
  * would sit over the board and swallow clicks meant for a node.
- *
- * Gated on `readOnly` rather than on ownership. The title lives in the `Design`
- * and travels as a `Command`, so it is the same class of thing as a replica
- * count -- anyone trusted to change what the system IS is trusted to say what
- * it is called.
  */
-function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }) {
+function DocumentTitle({ title }: { title: string }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const openDialog = useCallback(() => {
     setIsDialogOpen(true);
@@ -167,16 +136,6 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
   const centred =
     "pointer-events-none absolute inset-x-0 flex justify-center [&>*]:pointer-events-auto";
   const insetStyle = { paddingInline: inset };
-
-  if (readOnly) {
-    return (
-      <div ref={band} className={centred} style={insetStyle}>
-        <span title={title} className="truncate text-base font-medium text-foreground">
-          {title}
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div ref={band} className={centred} style={insetStyle}>

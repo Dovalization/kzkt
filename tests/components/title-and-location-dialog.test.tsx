@@ -53,7 +53,6 @@ const openDialog = async (
     <DesignLocationProvider accountStore={accountStore}>
       <CanvasProviders
         scene={{ name: "design", design: { id: name, design, workload, repository: home } }}
-        readOnly={false}
       >
         <TitleAndLocationDialog title={name} isOpen onOpenChange={onOpenChange} />
       </CanvasProviders>

@@ -59,9 +59,9 @@ function GestureControls() {
   );
 }
 
-const mount = (keepsNodeIds?: readonly string[], readOnly = false) =>
+const mount = (keepsNodeIds?: readonly string[]) =>
   render(
-    <CanvasProviders scene={buildScene(keepsNodeIds)} readOnly={readOnly}>
+    <CanvasProviders scene={buildScene(keepsNodeIds)}>
       <BottomPanelProvider>
         <GestureControls />
         <PlacementHint />
@@ -110,14 +110,5 @@ describe("the hint on a design that is one card alone", () => {
     mount(["client", "edge"]);
 
     expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("says nothing on a read-only design, which refuses the add", async () => {
-    const user = userEvent.setup();
-    mount(["client"], true);
-
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "hold" }));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

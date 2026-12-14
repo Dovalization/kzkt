@@ -70,7 +70,6 @@ const mountSharedDesign = async (name: string) => {
   render(
     <CanvasProviders
       scene={{ name: "design", design: { id: name, design, workload, repository: home } }}
-      readOnly={false}
     >
       <Probe />
     </CanvasProviders>,

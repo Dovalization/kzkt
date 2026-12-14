@@ -324,10 +324,10 @@ function Seed({
  * sink the harness supplies rather than a flag that says "signed out".
  */
 export const canvasHarness = (
-  options: Seeded & { scene?: CanvasScene; readOnly?: boolean; className?: string } = {},
+  options: Seeded & { scene?: CanvasScene; className?: string } = {},
 ) => {
   const CanvasHarness = (Story: () => ReactNode) => (
-    <CanvasProviders scene={options.scene ?? designScene()} readOnly={options.readOnly ?? false}>
+    <CanvasProviders scene={options.scene ?? designScene()}>
       <Seed
         {...(options.nodeId !== undefined && { nodeId: options.nodeId })}
         {...(options.edgeId !== undefined && { edgeId: options.edgeId })}

@@ -57,7 +57,7 @@ interface RepositoryDesignProps {
 /** What the read produced, or that it has not finished, or that there is none. */
 type Opened =
   | { kind: "reading" }
-  | { kind: "opened"; scene: CanvasScene; provenance: ReactNode; readOnly: boolean }
+  | { kind: "opened"; scene: CanvasScene; provenance: ReactNode }
   | { kind: "missing" }
   | { kind: "unreachable" }
   | { kind: "unreadable"; text: string; reason: string };
@@ -191,10 +191,6 @@ export function RepositoryDesign({
             }}
           />
         ),
-        // A branch the remote has never had cannot be committed against with a
-        // parent, but it can be pushed — so read-only is for a repository that
-        // could not be opened at all, not for a local-only branch.
-        readOnly: false,
       });
     };
 
@@ -266,12 +262,5 @@ export function RepositoryDesign({
     );
   }
 
-  return (
-    <Canvas
-      scene={opened.scene}
-      account={account}
-      provenance={opened.provenance}
-      readOnly={opened.readOnly}
-    />
-  );
+  return <Canvas scene={opened.scene} account={account} provenance={opened.provenance} />;
 }

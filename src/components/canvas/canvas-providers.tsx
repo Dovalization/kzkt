@@ -52,13 +52,11 @@ import type { ReactNode } from "react";
 interface CanvasProvidersProps {
   children: ReactNode;
   scene: CanvasScene;
-  /** Threaded to `DesignProvider` alone — see `DesignStoreState.readOnly`. */
-  readOnly?: boolean;
 }
 
-export function CanvasProviders({ children, scene, readOnly = false }: CanvasProvidersProps) {
+export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
   return (
-    <DesignProvider scene={scene} readOnly={readOnly}>
+    <DesignProvider scene={scene}>
       <InteractionProvider>
         <SolutionProvider>
           <AttemptProvider>

@@ -62,7 +62,7 @@ const inLocalDesign = (
   const scene = toLocalScene(workspaceId, repositoryId);
   const InLocalDesign = (Story: () => ReactNode) => (
     <DesignLocationProvider accountStore={accountStore}>
-      <CanvasProviders scene={scene} readOnly={false}>
+      <CanvasProviders scene={scene}>
         <Story />
       </CanvasProviders>
     </DesignLocationProvider>

@@ -113,8 +113,6 @@ declare global {
 interface DesignProviderProps {
   children: ReactNode;
   scene: CanvasScene;
-  /** Threaded straight to `createDesignStore` — see `DesignStoreState.readOnly`. */
-  readOnly?: boolean;
 }
 
 /**
@@ -161,7 +159,7 @@ const namedBriefly = (labels: readonly string[]): string => {
       ]);
 };
 
-export function DesignProvider({ children, scene, readOnly = false }: DesignProviderProps) {
+export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
@@ -218,7 +216,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // (`saveDesign`), and the column stays authoritative either way.
     const seed = scene.name === "design" ? scene.design.history : undefined;
     return createDesignStore(design, workload, {
-      readOnly,
       components,
       ...(seed === undefined ? {} : { seed: { ...seed, history: seed.entries } }),
     });
@@ -368,7 +365,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * module small enough to live beside the one sink that still uses it.
    */
   useEffect(() => {
-    // A later run with the same `boundHome`, such as one for `readOnly`, is not after a move.
+    // A later run with the same `boundHome` is not after a move.
     const move = { isOpen: boundHome.isAfterMove && seenBoundHome.current !== boundHome };
     seenBoundHome.current = boundHome;
     const finishMove = () => {
@@ -376,14 +373,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       move.isOpen = false;
       store.getState().clearHold();
     };
-
-    // Nothing to flush: `dispatch`/`setWorkload` are no-ops on a read-only
-    // store, so the document never actually changes and this would only
-    // ever call a Server Action that's going to reject it anyway.
-    if (readOnly) {
-      finishMove();
-      return undefined;
-    }
 
     if (home) {
       // `stop` ends the subscription, not the writes already queued, and each of those reports when it settles.
@@ -444,39 +433,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     }
 
     return undefined;
-  }, [store, scene, home, boundHome, readOnly, router]);
-
-  /**
-   * Turns a rejected read-only mutation into visible feedback. The store itself
-   * only ever describes a rejection — it stays driveable with no React and no
-   * toast library mounted at all, which a headless test or a future CLI both
-   * need.
-   *
-   * Only the read-only arm. The other reason a mutation is refused is a node
-   * somebody else is holding, and saying so means naming them — which needs the
-   * room, which is a layer inside this one. `RealtimeProvider` renders that arm.
-   * The guard below keeps the two from ever doubling up: in a read-only design
-   * nothing reaches the lock check, because `dispatch` refuses on `readOnly`
-   * first.
-   *
-   * `store.subscribe` rather than `useDesign`: this effect needs the previous
-   * value to tell a new rejection from the one already handled, and a
-   * selector hook only ever hands a component the current one.
-   */
-  useEffect(() => {
-    if (!readOnly) return undefined;
-
-    return store.subscribe((state, previous) => {
-      const rejection = state.rejection;
-      if (!rejection || rejection.occurrence === previous.rejection?.occurrence) return;
-      // Not which edit: the store logged that, and a user does not need
-      // "scaled to 2" spelled out here — only that editing is unavailable.
-      toast.add({
-        title: "You don't have permission to edit this design",
-        type: "error",
-      });
-    });
-  }, [store, readOnly]);
+  }, [store, scene, home, boundHome, router]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;

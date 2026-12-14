@@ -345,11 +345,9 @@
     "src/design/store.ts": {
       "commandToLog": 1,
       "designAt": 1,
-      "nextOccurrence": 1,
       "nextPosition": 1,
       "now": 1,
       "pendingHistory": 1,
-      "rejectReadOnly": 1,
       "repointedWorkload": 1
     },
     "src/scenario/storage/attempt.ts": {

@@ -73,15 +73,19 @@ const mountInRepository = async () => {
     name: "design" as const,
     design: { id: "local-home", design, workload, repository: home },
   };
-  const page = (readOnly: boolean) => (
-    <CanvasProviders scene={scene} readOnly={readOnly}>
+  const page = (shown: typeof scene) => (
+    <CanvasProviders scene={shown}>
       <Probe />
     </CanvasProviders>
   );
-  const { rerender } = render(page(false));
-  // The same scene with another `readOnly` runs the binding effect again, with no new scene.
-  const runBindingEffect = (readOnly: boolean) => {
-    rerender(page(readOnly));
+  const { rerender } = render(page(scene));
+  // A refresh hands the page a new scene, which seeds the home again and binds it.
+  const bindAgainAt = (designPath: string) => {
+    const refreshed = {
+      ...scene,
+      design: { ...scene.design, repository: { ...home, designPath } },
+    };
+    rerender(page(refreshed));
   };
   await waitFor(() => {
     expect(held.repository?.snapshot.state).toBe("uncommitted");
@@ -105,7 +109,7 @@ const mountInRepository = async () => {
     return { ...from, designPath: path };
   };
 
-  return { store, repository, home, fileAt, scaleTo, storeText, renameTo, runBindingEffect };
+  return { store, repository, home, fileAt, scaleTo, storeText, renameTo, bindAgainAt };
 };
 
 describe("a move of home", () => {
@@ -215,7 +219,7 @@ describe("a move of home", () => {
   });
 
   it("lets the store win at the first bind after a move only, and the disk at a later one", async () => {
-    const { store, repository, fileAt, home, scaleTo, renameTo, runBindingEffect } =
+    const { store, repository, fileAt, home, scaleTo, renameTo, bindAgainAt } =
       await mountInRepository();
     await act(() => repository.moveToStore("rename", renameTo(RENAMED_PATH)));
     scaleTo(2);
@@ -223,11 +227,10 @@ describe("a move of home", () => {
       expect(await fileAt(RENAMED_PATH)).toContain("replicas: 2");
     });
 
-    // Another tab changes the file while this one has no binding.
-    runBindingEffect(true);
+    // Another tab changes the file, and a refresh then binds the renamed path again.
     const changedElsewhere = (await fileAt(RENAMED_PATH))?.replace("replicas: 2", "replicas: 7");
     await writeFile(home.workspaceId, home.repositoryId, RENAMED_PATH, changedElsewhere ?? "");
-    runBindingEffect(false);
+    bindAgainAt(RENAMED_PATH);
 
     await waitFor(() => {
       expect(store.getState().design.nodes[0]?.replicas).toBe(7);

@@ -96,7 +96,7 @@ const mountDesign = async (overrides: Partial<RepositoryHome> = {}) => {
     design: { id: "local-home", design, workload, repository: home },
   };
   render(
-    <CanvasProviders scene={scene} readOnly={false}>
+    <CanvasProviders scene={scene}>
       <Probe />
     </CanvasProviders>,
   );

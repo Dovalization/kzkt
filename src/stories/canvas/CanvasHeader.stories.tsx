@@ -32,7 +32,6 @@ const meta = {
    */
   decorators: [canvasHarness({ scene: scenarioScene() })],
   args: {
-    readOnly: false,
     account: (
       <Button variant="ghost" size="icon-sm" aria-label="Account">
         GD
@@ -53,18 +52,6 @@ export const Default: Story = {};
  * sharing went with Phase 27, and the history slot with Phase 35, since the
  * panel it held read a table that no longer exists. `Default` IS fully dressed.
  */
-
-/**
- * A document that cannot be edited from here — the badge says so, and the title
- * has no pencil.
- *
- * **No longer a viewer's header.** `readOnly` meant "the user holds a viewer
- * role" until Phase 27; what sets it now is a repository-backed design whose
- * head could not be resolved, so there is nowhere to put a commit.
- */
-export const ReadOnly: Story = {
-  args: { readOnly: true },
-};
 
 /**
  * The title and location dialog, which the pencil leads to.

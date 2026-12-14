@@ -46,7 +46,6 @@ const mountDesign = () => {
   return render(
     <CanvasProviders
       scene={{ name: "design", design: { id: "local-home", design, workload, repository: home } }}
-      readOnly={false}
     >
       {null}
     </CanvasProviders>,
