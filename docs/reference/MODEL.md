@@ -1103,6 +1103,18 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
     event simulation. The parallel form depends on the depth of the bucket, and it has no shape
     yet.
 
+39. A pool at a fixed rate lowers its p50 as the traffic increases — §1.7. Take a caller that is
+    held at a rate that does not move. Its pool wait is a remainder: threads ÷ rate, less its own
+    work and the mean wait of its calls. When the traffic increases, the mean wait of its calls
+    increases, and the pool wait decreases by the same time. So the mean hold does not change.
+    §10.3 has the bound on a fixed fleet.
+
+    The p50 adds the pool wait in full, but it adds the wait of the calls at its median. The
+    median increases less than the mean, so the p50 falls. In
+    `tests/fixtures/complex/feed.design.yaml` from 15.65× to 16×, `edge` serves 59,940 rps at each
+    factor. The p50 falls by 6.7×10⁻⁵ relative at each step of 0.05×. Found on 2026-12-14, with a
+    probe by hand. Open.
+
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
     `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
@@ -1563,7 +1575,7 @@ file covers them:
 
 - Item 19 of §8. Where the solve needs one round more, the stop rule ends a slow loop at another
   point. `checkout.fan-out` falls by up to 4.9×10⁻⁵ at five steps of 0.05× from 5.8× to 10.85×.
-- A pool at a fixed rate. In `feed.design.yaml` from 15.65×, the node `edge` serves 59,940 rps
+- Item 39 of §8, a pool at a fixed rate. In `feed.design.yaml` from 15.65×, the node `edge` serves 59,940 rps
   under a ceiling that does not move. Its pool wait is what is left of threads ÷ rate after its
   own work and the mean wait of its calls. The mean wait of its calls increases with the traffic,
   so its pool wait decreases by the same time. The p50 adds the pool wait in full and the wait of
