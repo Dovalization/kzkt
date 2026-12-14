@@ -16,28 +16,12 @@ requirements:
   - Nothing here is read back on the request path — it is written and left
   - Fixing the wait should not double the bill along with the fleet
 
-# A system that exists and is about to stop working, rather than a blank board.
-# The chain to `events` is synchronous, which is the thing to notice: the device
-# waits for the durable write, so the store's latency is the device's latency
-# and the store's ceiling is the fleet's ceiling.
-#
-# The firehose branch is drawn async and the write is not, which is the whole
-# argument in one picture — `EdgeMarkKind` is `"finding" | "async"`, so an async
-# mark is one of only two things the board can say, and here it says the team
-# already knows how to hand work over and did not do it for the write.
-#
 # `ingest` is SIX rather than four, and that is what makes the scenario teach
 # what it claims. At four the app server saturates alongside the store, so
 # taking the durable write off the device's clock leaves the wait roughly where
 # it was and buying machines looks like the better fix — the opposite of the
 # lesson. With headroom in front of it, the store is the constraint, and the
 # repair that costs nothing beats the repair that costs 66% more.
-#
-# There is no device-registry store, and the reason is worth keeping. A lookup
-# on the way in is a READ, but it rides the `events` request class, whose `kind` is
-# write — so `sql-store` applies it to every replica and saturates at 121% on
-# a fleet it has capacity for four times over. The model is right and the node
-# was wrong: on a write request class there is no such thing as a read-only hop.
 starter:
   nodes:
     - id: client
@@ -67,10 +51,6 @@ starter:
       componentId: worker
       replicas: 2
       autoscale: { maxReplicas: 20 }
-    # A second reader, because that is the property a stream has and a queue
-    # does not: nothing is removed on read, so adding this cost the writers
-    # nothing. Measured — every latency figure below is identical with it and
-    # without it, and only the bill moved.
     - id: alerts
       label: Threshold alerts
       componentId: worker
@@ -87,7 +67,6 @@ starter:
       to: { nodeId: ingest }
       mode: sync
       fanout: 1
-    # THE lesson. Synchronous, no timeout, into one instance.
     - id: ingest-events
       from: { nodeId: ingest }
       to: { nodeId: events }
@@ -116,10 +95,6 @@ starter:
       to: { nodeId: alerts }
       mode: async
       fanout: 0.01
-  # See `checkout-fan-out.yaml`: 240 is `FALLBACK_PITCH` and a multiple of the
-  # grid step, so a starter opens already on the lattice it snaps to. Rows at 240
-  # rather than 168 for the reason `feed-read-path.yaml` records: a node draws 199
-  # tall, so the tighter pitch overlapped by 31 before an edge was drawn.
   layout:
     client: { x: -576, y: 0 }
     gateway: { x: -288, y: 0 }
@@ -150,39 +125,11 @@ workload:
       kind: read
       traffic: { share: 0.03 }
 
-# Every figure here is measured against the starter above, and the answer to the
-# brief's own question inverted when the solver stopped assuming one server.
-#
-# **0.5%, and it is the SLO that bites.** The starter sits on the 0.08% floor at
-# 1x and 1.5x, and at 2x — the doubling — it is at 7.07%. The store is at 97% of
-# a ceiling it declares it starts refusing at 90%, so it is turning events away.
-#
-# **140ms, and it is the SLO that does NOT bite, which is the lesson.** The wait
-# at 1x is 83.0ms. At the doubling it is 85.2ms. Two milliseconds, while seven
-# percent of the fleet's events stop arriving. A thirty-six-way store does not
-# warn you by getting slower — it holds flat and then refuses — so a user
-# watching the clock sees nothing and a user watching the ceiling sees it
-# coming. The budget is deliberately loose enough to pass through the failure:
-# an SLO that stays green while the system breaks is doing work.
-#
-# The old figures said the opposite — 116.5ms at 1x, 149.5 at 1.5x, and "the
-# wait gives way first, at 1.5x against the errors' 3x". That climb was the
-# M/M/1 factor charging a 36-way store single-server queueing, and it is gone.
-# scope-queueing-discipline.
-#
-# **2000, against a starter measured at 16.7 cost units, and it is what rules
-# out the answer that looks best.** Three repairs, all solved:
-#
-#   - Take the write off the clock, as the brief's plan proposes. 65.0ms at
-#     every rung, errors on the floor for ever, and not a penny — every SLO
-#     passes. It also drops every event the store refuses and tells the device
-#     they landed, which is `async.silent-loss` on the board from 2x and the
-#     second requirement above in words. The plan is not a repair.
-#   - `events` at x2. 83.1ms and 0.08% through the doubling with the store at
-#     48%, $1920, and the single-instance finding clears. This is the answer.
-#   - `events` at x3. Identical latency, $2170 at 1x — over budget before the
-#     fleet has grown at all. The ceiling on the bill is what makes "enough"
-#     different from "more".
+# **140ms is the SLO that does NOT bite, which is the lesson.** A store of this width does not
+# warn you by getting slower: it holds flat and then refuses, so a user watching the clock sees
+# nothing and a user watching the ceiling sees it coming. The budget is deliberately loose
+# enough to pass through the failure: an SLO that stays green while the system breaks is doing
+# work.
 objectives:
   - metric: latencyP99Ms
     comparison: "<="

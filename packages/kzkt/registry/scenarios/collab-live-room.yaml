@@ -14,17 +14,10 @@ requirements:
     every reader who is currently typing
   - Opening a document should feel like opening a document
 
-# No starter, deliberately — this is the one that builds from nothing, the
-# role `feed.read-path` held until it gained a system of its own. Both branches
-# of `Scenario`'s reachability check stay exercised by the corpus rather than
-# by a fixture, which is the reason Phase 4.5 §3c gave for
-# keeping one, and it is unchanged by which scenario plays the part.
-#
-# It is also the one lesson in the corpus that a starter would give away. What
-# this scenario is about is how you DRAW a held connection: the obvious first
-# guess is a synchronous call, and the obvious first guess is what makes the
-# headline latency stop being a latency. Handing over a board with the edge
-# already async would answer the question before it was asked.
+# This is the one lesson in the corpus that a starter would give away. What this scenario is
+# about is how you DRAW a held connection: the obvious first guess is a synchronous call, and
+# that is what makes the headline latency stop being a latency. Handing over a board with
+# the edge already async would answer the question before it was asked.
 workload:
   rps: 500
   requestClasses:

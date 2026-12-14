@@ -11,10 +11,6 @@ requirements:
   - Keep the read path fast as traffic grows
   - Don't lose more than 1 in 100 requests
 
-# A feed that works today. Every node is on the scroll path — the graph says who
-# you follow, the posts are what they wrote, the profiles are who they are — so
-# there is nothing here to notice except the one thing there is.
-#
 # `keySkew: 0.85` is the brief's "same handful of hot posts", stated as the
 # number the solver reads. It costs nothing until the store is full, which is
 # what makes it the right shape for the easy scenario: the design is fine, and
@@ -39,13 +35,6 @@ starter:
       componentId: load-balancer
       replicas: 2
       autoscale: { maxReplicas: 12 }
-    # Eight, and the number is the scenario rather than a detail of it. At four
-    # the app server is 12,000 rps against a store that cannot fall below
-    # 12,000 — so IT gives way first and the hot partition never gets to be the
-    # problem this scenario is named after. The old capacity formula hid that
-    # by reporting the store at half its strength (2026-08-31,
-    # scope-sharding); with the store reported honestly, the
-    # front end has to be big enough for the store to be the story.
     - id: feed
       label: Feed API
       componentId: app-server
@@ -66,9 +55,6 @@ starter:
       componentId: sql-store
       replicas: 3
   edges:
-    # Reads go through the edge cache; writes do not. A CDN absorbs what it can
-    # serve again, and a post being written has never been served — routed
-    # through it, `cache.on-write-path` would say so, and it would be right.
     - id: client-cdn
       from: { nodeId: client }
       to: { nodeId: cdn }
@@ -110,11 +96,6 @@ starter:
       mode: sync
       fanout: 1
       carries: [read]
-  # See `checkout-fan-out.yaml`: 240 is `FALLBACK_PITCH` and every value is a
-  # multiple of the 24-unit grid step. Rows at 240 rather than 168: a node draws
-  # 199 units tall once its name and marks are counted, so the tighter pitch had
-  # the rows overlapping before an edge was drawn — measured at −31 in
-  # `testbeds/node-stability.ts`. 240 leaves 41.
   layout:
     client: { x: -576, y: 0 }
     cdn: { x: -288, y: -264 }
@@ -124,11 +105,6 @@ starter:
     posts: { x: 288, y: 0 }
     authors: { x: 288, y: 264 }
 
-# 4,000 rather than 2,000, for the same reason `feed` is eight rather than four:
-# at the old figure the hot partition tops out at 84% across the whole slider,
-# so the design never reaches the state the brief describes. This is the rate at
-# which it holds to 4x and gives way at 8x — the shape it always had, now
-# produced by the design rather than by an under-reported store.
 workload:
   rps: 4000
   requestClasses:

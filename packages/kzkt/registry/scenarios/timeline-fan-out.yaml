@@ -28,13 +28,6 @@ requirements:
 # that is fine for a full octave after it stopped being one. The one thing on
 # screen that disagrees is the node itself, which is why this scenario is `hard`
 # rather than `medium`: the exercise is noticing.
-#
-# The fan-out is DECLARED rather than drawn, which is the opposite of
-# `checkout.fan-out`'s decision and right for a different reason. There, three
-# branches out of one node were the thing to see. Here the amplification is
-# 150 timelines per post down ONE edge, and drawing 150 of anything is not a
-# board — so the number lives on the edge and its consequence is drawn as the
-# consumer group that cannot swallow it.
 starter:
   nodes:
     - id: client
@@ -43,7 +36,7 @@ starter:
       replicas: 1
     # Eight, so the API tier is the SECOND thing to give way rather than the
     # first. On this registry `app-server` is weaker per replica than
-    # four of six stores, so an under-provisioned tier here would saturate ahead
+    # four of seven stores, so an under-provisioned tier here would saturate ahead
     # of the fan-out group and hide the entire lesson behind a red node on the
     # read path.
     - id: api
@@ -94,11 +87,7 @@ starter:
       mode: sync
       fanout: 1
       carries: [post]
-    # The whole architecture, on one edge. `fanout: 150` is the median follower
-    # count this system is written for, and `async` is what makes the post fast:
-    # the writer is told the post landed as soon as the store has it, and the
-    # 150 timeline writes happen behind them. Nothing on the caller's path waits
-    # for this, which is why nothing on the caller's path reports it failing.
+    # `fanout: 150` is the median follower count this system is written for.
     - id: api-fanout
       label: fan out to followers
       from: { nodeId: api }
@@ -146,21 +135,6 @@ workload:
       kind: write
       traffic: { share: 0.01 }
 
-# Measured against the starter above, 2026-09-03. It rests at 109.0ms and 0.06%
-# with every node green and no rule firing.
-#
-#   1.5x   109ms  0.06%   delivery 75%          both objectives met
-#   1.9x   109ms  0.06%   delivery 95%          both objectives met
-#   2x     109ms  0.06%   delivery SATURATED    both objectives met
-#   2.5x   111ms  0.06%   delivery 125%         both objectives met
-#   2.75x  117ms  0.06%   delivery 138%         both objectives met
-#   3x     280ms  5.06%   api saturated too     both objectives FAILED
-#
-# The band from 2x to 2.75x is the scenario. The delivery fleet is over its
-# ceiling and shedding, the p99 has moved by eight milliseconds, the error rate
-# has not moved at all, and both objectives report met. What actually fails at
-# 3x is the API tier, which is a different problem arriving later — a user who
-# only ever looks at the header will diagnose that one and never see this one.
 objectives:
   - metric: latencyP99Ms
     comparison: "<="

@@ -864,7 +864,8 @@ path. A tie flags each edge with the worst wait, so the path can branch.
 Not part of the design (invariant 4). Request classes are either a `share` of the traffic factor or
 an absolute `rps` the factor never scales — turning up user traffic does not speed up a nightly
 batch. A request class's `kind` says whether it writes; absent means read, which is what keeps every
-workload authored before the field identical. `payloadBytes` is declared, formatted, and read
+workload authored before the field identical. A request class of kind `write` charges a write at
+every store that it reaches, so there is no read-only hop on a write class. `payloadBytes` is declared, formatted, and read
 by nothing in the solver, because no component states a bandwidth for it to drive. A rule reads
 only the request classes with a declared rate above zero. The solver reads all of them, because a
 zero rate charges nothing. The default workload has one request class, not a split into reads and

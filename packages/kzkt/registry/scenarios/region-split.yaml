@@ -13,27 +13,11 @@ requirements:
   - The system keeps working as traffic rises
   - Whatever fixes it does not double the bill
 
-# The first scenario in the corpus that uses GROUPS, and the first whose starter
-# declares `Edge.networkMs`. Both were schema features nothing in the content
-# exercised — Phase 6 authored groups and Phase 46 priced the hop, and a user
-# could use this product for a year without meeting either.
-#
-# It is also the first starter that does NOT meet its objectives at rest, which
-# is a deliberate departure and needs its reason written down. The convention
-# came from `ingest`'s first draft, which failed its own p99 at 1x while its
-# brief said it had held for a year — "authored either way", as
-# Phase 4.5 puts it. The objection is to a starter contradicting
-# its own fiction, not to one that starts broken: here the brief says the p99
-# has been over since March, so being over at rest IS the premise. Turning the
-# slider up is the second half of the exercise rather than the whole of it.
-#
-# WHAT THE HOP COSTS, which is what this scenario was designed around. It costs
-# twice. `networkMs` is a constant on the latency: it shifts the whole curve up
-# by 70ms, so at rest the TAX is the problem, and that means a budget the tax
-# alone breaks. It also holds a thread of the Orders API for those 70ms on
-# every call, and a full thread pool limits what a node serves. Measured both
-# ways: with the hop the API's thread pool fills at 3x, and with it priced at zero the
-# design holds to 4x. The slider is where the second cost shows.
+# This starter does NOT meet its objectives at rest, which is a deliberate departure
+# and needs its reason written down. The objection is to a starter contradicting its own
+# fiction, not to one that starts broken: here the brief says the p99 has been over since
+# March, so being over at rest IS the premise. Turning the slider up is the second half
+# of the exercise rather than the whole of it.
 starter:
   nodes:
     # In the primary group on purpose, and it is the one modelling choice here
@@ -51,9 +35,6 @@ starter:
       label: Edge gateway
       componentId: api-gateway
       replicas: 4
-    # Twelve, which is the "two rounds of extra servers" the brief mentions. It
-    # is 17% busy at rest and still over budget, because the thing it is waiting
-    # for is not capacity.
     - id: api
       label: Orders API
       componentId: app-server
@@ -84,10 +65,6 @@ starter:
       mode: sync
       fanout: 1
       carries: [read]
-    # The whole scenario. 70ms is a round trip between two regions on the same
-    # continent, and it is spent INSIDE any timeout on this edge rather than
-    # added to it — which is why there is no timeout here yet, and why adding a
-    # tight one is a repair that makes things worse rather than better.
     - id: api-ledger
       label: every read and every write
       from: { nodeId: api }
@@ -95,9 +72,6 @@ starter:
       mode: sync
       fanout: 1
       networkMs: 70
-  # Two regions, drawn as the distance between them. The gap from the primary
-  # panel to the legacy one is the 70ms, and it is the only thing on the board
-  # that says so until somebody selects the edge.
   layout:
     client: { x: -864, y: 0 }
     gateway: { x: -576, y: 0 }
@@ -128,31 +102,6 @@ workload:
       kind: write
       traffic: { share: 0.05 }
 
-# Measured against the starter above, 2026-12-07.
-#
-#   1x     153ms  0.09%   over budget, everything green
-#   2x     153ms  0.09%   the same, because a hop is a constant
-#   3x     499ms  1.54%   api `queueing`: every thread holds a 70ms round trip
-#   4x     499ms  26.2%   api `queueing`, and now the errors go too
-#   6x     499ms  50.8%   api saturated
-#
-# The p99 does not move for two rungs. What the slider adds is the second
-# finding: the API tier runs out of threads long before it runs out of
-# throughput, since every worker is holding a 70ms round trip open.
-#
-# THE REPAIRS, MEASURED AT REST, and the pair that fails is the point:
-#
-#   move the data back           153 -> 83ms   meets it, same bill
-#   stop waiting (async)         153 -> 69ms   meets it, same bill
-#   serve reads from the cache   153 -> 153ms  no change — writes still cross
-#   twice the API tier           153 -> 153ms  no change, and 44% more bill
-#
-# Both reflexes fail at rest. Buying machines does nothing for the p99 because
-# the servers are waiting rather than working, and moving the reads local does
-# nothing because `system.p99` is a maximum over request classes and the writes still
-# make the trip. What works is not paying for the crossing on the caller's
-# clock. Each of the four holds to 4x, the two that fail included: each takes
-# work off the API's threads, and that is the second finding, not the first.
 objectives:
   - metric: latencyP99Ms
     comparison: "<="

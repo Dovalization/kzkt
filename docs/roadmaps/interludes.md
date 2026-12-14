@@ -1138,3 +1138,8 @@ package, **23** `kzkt check`. Seven phases run parallel to the spine — the Git
 three small demolitions, provenance, node threads and patch-out.
 
 One finding is a live defect rather than a plan change, recorded in `ROADMAP.md` under "Not scheduled".
+
+## A region split at rest
+
+On `region.split` at rest, moving the reads local or doubling the API leaves the p99 at 153 ms,
+because the writes still cross the hop.
