@@ -8,38 +8,11 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
 /**
  * A layered left-to-right placement for a design that arrived without one.
  *
- * **Why the importers need this at all.** `layout` is a sidecar (invariant 5),
- * so a design with none is valid and simulable — and `board/layout.ts` covers
- * the gap with `getFallbackPosition`, which puts every node in one row at
- * `index × 240`. That function calls itself "a safety net rather than a layout
- * engine", acceptable "for a case that should stay rare, and visible enough to
- * notice if it stops being rare."
- *
- * It stopped being rare. Both importers emit no `layout`, so every imported
- * design was a single row — twelve services strung across 3000 world units,
- * which cannot be framed above the `shape` tier and reads as a list rather than
- * a system. The safety net stays exactly as it is; what changes is that an
- * importer no longer relies on it.
- *
  * ── The four phases, and why properness is one of them ──────────────
  *
  * **Depth from the sources.** A node's column is the longest path to it from a
  * node nothing calls, which is what makes a request flow left to right and puts
  * the datastores at the right-hand edge where a user expects them.
- *
- * **Properness.** An edge spanning more than one column is subdivided by BENDS,
- * one per column it crosses. A bend is an item in that column like any node: it
- * takes part in the ordering, and it takes a slot in the separation recurrence.
- * That is what reserves an edge a way THROUGH a column rather than leaving it to
- * find one afterwards, and it is Sugiyama's precondition rather than a
- * refinement of it. Without it a long edge between two nodes on the same row is
- * a straight line through whatever sits between them, and no router can help:
- * both stubs are horizontal, so the only free coordinate is where the middle segment
- * sits, and no value of it lifts the horizontal legs off that row.
- *
- * **Ordering.** Barycentre sweeps, over items rather than nodes — which is the
- * other half of what bends buy, since a long edge now has a position in every
- * column it crosses and can be ordered against the nodes there.
  *
  * **Coordinates.** Column from the depth; row from a separation recurrence over
  * each item's DRAWN extent. There is deliberately no row-spacing constant: the
@@ -69,10 +42,6 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
 
 /**
  * The air a layout leaves between what two nodes DRAW, and between two columns.
- *
- * Exported because `grow-node` places a card one of these away from another and used to
- * restate them, which is how the two came to disagree by 55 units while a docstring
- * claimed they were the same. One source, so a change here moves the click too.
  */
 export const ROW_GAP = 24;
 export const COLUMN_GAP = 96;
@@ -80,9 +49,6 @@ export const COLUMN_GAP = 96;
 /**
  * A node's drawn extent, which is not its card: a name sits above it and a row of status
  * marks below, and a layout that reserved only the card would overlap both.
- *
- * `getExtentSize` rather than a second sum of the same parts — this file spelled it out
- * again, which is how `getLandingSpot` came to disagree with it about the same number.
  */
 const nodeSize = getExtentSize;
 
@@ -287,14 +253,6 @@ const placeItems = (
     new Map(),
   );
 
-  /*
-   * Adjacency over items, not nodes.
-   *
-   * A proper edge joins its two endpoints; a subdivided one joins each
-   * consecutive pair of its chain. Reading it this way is the other half of what
-   * bends buy — a long edge now has a position in every column it crosses, so it
-   * can be ordered against what is there instead of jumping over it.
-   */
   const before = new Map<string, Item[]>();
   const after = new Map<string, Item[]>();
   const link = (left: Item, right: Item) => {

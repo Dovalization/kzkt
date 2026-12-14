@@ -25,33 +25,10 @@ type ComponentMap = ReadonlyMap<string, ComponentDefinition>;
  *
  * The aiming is what this removes, and it was a job with no judgement in it: a
  * node hung off this one belongs beside it at the pitch everything else uses.
- *
- * ── Where this came from ─────────────────────────────────────
- *
- * draw.io's `HoverIcons` puts four triangles outside a hovered shape that do
- * exactly this. They were built here as a fifth mark on the card and then folded
- * into the port dots instead, which is strictly better: the dot was already the
- * place you start a connection, so "click it instead of dragging it" adds a
- * gesture rather than a thing to look at. Their arrows also drag, to aim at an
- * existing node — which is what the dot's drag already was.
- *
- * What is NOT borrowed is what the new node is. draw.io clones the source
- * shape's style, which works when a shape is a rectangle and not when it is a
- * typed component: an App Server whose click mints another App Server is rarely
- * what anybody meant. So the click settles everything except the component, and
- * the palette answers that — ranked by the same port's `accepts` a drag uses.
  */
 
 /**
  * How far a grown node sits from the one it came from.
- *
- * **The gaps `buildLayeredLayout` arranges with, and now actually read from it.** The claim was
- * always that a board built entirely of clicks is already in the shape an arrange would
- * produce rather than one it would immediately move — and it was true across and false
- * down, because this restated the numbers rather than reading them: a CARD plus a gap
- * where the layout reserves what a node DRAWS plus the same gap. The two disagreed by the
- * name above a card and the marks below it, so a grown node overlapped its neighbour's
- * click region by 31 units while the docstring said otherwise.
  *
  * **Rounded UP to the snap step**, because nothing on this path snaps. A drop carries the
  * pointer's own position, which is already on the grid; this one is computed, and
@@ -173,14 +150,6 @@ export const getLandingSpot = (
   /*
    * The SAME rule the palette drop is judged by (49.6), rather than a second
    * opinion about what "occupied" means.
-   *
-   * It used to test card against card here. `findCrowdings` tests the DRAWN extent
-   * and a margin, which is stricter — at the pitch this gesture uses, one card's
-   * marks already sat on the card below. Two tests for one question is how they
-   * drift, and this one had already drifted from the layout's: 48.3 measured
-   * card against extent as identical at pitch 199 and dropped the change, which
-   * was true of the pitch and not of the rule.
-   *
    * A grown card has no origin, so the rule judges it absolutely — nothing to
    * grandfather, because it has never occupied anything.
    */

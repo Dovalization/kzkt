@@ -9,18 +9,6 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
 
 /**
  * Moving a set of nodes into a shape somebody meant.
- *
- * **Every one of these returns positions, never a command.** The caller turns
- * them into a `batch` of `move`s, which is what makes an arrange undoable, part
- * of the diff and part of the document's history — invariant 8, and the reason
- * none of this reaches for the store.
- *
- * Alignment reads the RESOLVED positions rather than `design.layout`, so it
- * works on a node that has never been placed — which is a board concept, and
- * the reason none of this is in the package. `buildLayeredLayout` moved out of it
- * for the same reason and a stronger one: a position is a fact about a BOARD,
- * sized from what a card draws, and the package had to be handed those numbers
- * to do anything with them.
  */
 
 /** Which edge of the selection to line up on, or which centreline. */
@@ -84,11 +72,6 @@ export function alignNodes(
 
 /**
  * Equal GAPS between neighbours, not equal centres.
- *
- * Equal centres is the easier one and is wrong the moment two cards differ in
- * size — it leaves a wide node crowding its neighbour while the spacing reads as
- * even. Every card is 192×120 today, so the two agree; this is written for the
- * day they do not, which is cheaper now than as a correction later.
  */
 export function distributeNodes(
   positions: ReadonlyMap<string, Point>,
@@ -136,14 +119,6 @@ export function distributeNodes(
  * Edges to nodes OUTSIDE the selection are dropped rather than honoured. They
  * would put every selected node at the same depth as its outside caller, which
  * collapses the very structure the arrange is meant to reveal.
- *
- * **The translation is snapped once, as a delta.** The layout is on the ladder
- * at the step it was given, and a delta on the ladder keeps every node there —
- * so `planMoves` finds nothing further to snap, and the routes, shifted by the
- * same delta, describe exactly the cards that land. Snapping each node instead
- * is what used to happen downstream, and two rows a pitch apart rounded onto
- * different lines whenever their phase differed. The cluster's centre therefore
- * comes back to within half a step of where it was, not to the unit.
  */
 export interface FlowArrangement {
   moved: Map<string, Point>;

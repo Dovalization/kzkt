@@ -8,13 +8,6 @@ import type { Design, Group, NodeInstance } from "kzkt/design/design";
 /**
  * A position for every node, because `design.layout` is sparse and drawing is
  * not.
- *
- * Sparseness is right for storage — a design with no layout at all is still a
- * valid, simulable design, which is the property that lets a second renderer
- * keep its own hints. It is wrong for a renderer, which needs a total function
- * or it silently drops nodes. Both the renderer and hit-testing go through
- * here, so they cannot disagree about where something is; a picker and a
- * painter with different fallbacks is a bug you chase with a mouse.
  */
 
 const FALLBACK_PITCH = 240;
@@ -36,12 +29,6 @@ export interface PlacedNode {
 
 /**
  * Every node, placed — the form to reach for when walking the design.
- *
- * `resolvePositions` below answers the other question, "where is THIS id", and
- * its `Map.get` returns `Point | undefined` because that is what maps do. Three
- * callers were iterating `design.nodes` and then looking each one up, so each
- * carried a guard against an absence this function's own construction rules
- * out. Pairing them up front deletes the lookup and the guard together.
  */
 export function buildPlacedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNode[] {
   const getLayer = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
@@ -54,12 +41,6 @@ export function buildPlacedNodes(design: Pick<Design, "nodes" | "layout">): Plac
       }))
       /*
        * Back to front, and the ONE place that order is decided.
-       *
-       * Both the painter and the picker walk this list — `buildRenderableNodes` maps it
-       * straight through, and `pickAt` reduces over it taking the last on a tie — so
-       * "which of these two stacked nodes is in front" has a single answer rather
-       * than two implementations that have to be kept in step by comment.
-       *
        * Stable, which is load-bearing: nodes sharing a layer keep document order,
        * so `layer: 0` everywhere means exactly what the board did before layers
        * existed.
@@ -84,14 +65,6 @@ export function resolvePositions(design: Design): Map<string, Point> {
  * guess about content nobody has seen yet. A board authored in the app never
  * needs this: it grows a node at a time under a camera the user put where they
  * wanted it, and refitting on every insertion would take that away.
- *
- * **`getExtentBounds`, because what gets clipped is what is drawn.** A private
- * `labelledBounds` stood here and had the label on the wrong side: world y grows
- * upward and the name sits at `maxY`, so subtracting from `minY` reserved room
- * under the card, where the badges are, and none above, where the label it was
- * named for actually is. It also used `LABEL_HEIGHT` where the label STACK is
- * that plus its gap. Nothing tested it and it fed the one camera the user
- * never chose.
  */
 export function getDesignExtentBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
   const [first, ...rest] = buildPlacedNodes(design);
@@ -126,11 +99,6 @@ export const getBoundsUnion = (bounds: readonly WorldRect[]): WorldRect | null =
 
 /**
  * Two grid cells of breathing room around a group's contents.
- *
- * It used to be the literal `48`, "kept in step by eye rather than a shared
- * import" because `board/` cannot import from `render/`, where the grid lived.
- * The grid lives in `board/grid.ts` now and `render/` reads it from there —
- * that was always the allowed direction.
  *
  * **A multiple of the step rather than the step itself**, which the first pass
  * got wrong by making it exactly `GRID_STEP`. That held only while the grid was
@@ -190,11 +158,6 @@ export function getGroupBounds(
  * One grid cell around a multi-selection. Half of `GROUP_PADDING` on purpose: a
  * group is a thing in the document with room of its own, and a selection is a
  * bracket drawn round what you happen to be holding.
- *
- * The literal `24` it used to be described itself as "half a grid cell" and was
- * only that by coincidence. Both paddings are stated in cells now, so the
- * relationship survives a change to the grid instead of being re-derived by
- * whoever notices.
  */
 const SELECTION_BOUNDS_PADDING = GRID_STEP;
 
@@ -238,11 +201,6 @@ export function getSelectionBounds(
  * group — the same reasoning `getGroupBounds` recurses for, and the same cycle
  * guard for the same reason: `setGroup` validates a named `parentId` exists,
  * never that `childIds` is acyclic.
- *
- * What dragging a group's own region moves: `viewport-controls` resolves this
- * once at the start of the gesture and feeds it straight into the same
- * multi-node `move` gesture a marquee selection already drives, so a group
- * needs no dragging logic of its own.
  */
 export function collectGroupMemberNodeIds(
   design: Pick<Design, "nodes" | "groups">,

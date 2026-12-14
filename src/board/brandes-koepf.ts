@@ -8,11 +8,6 @@
  * chains become BLOCKS, then compact the blocks — every member of a block gets
  * one coordinate, so the edges inside it are drawn straight.
  *
- * That is what a long edge needs. `auto-layout.ts` subdivides an edge spanning
- * several layers into bends, one per layer; a run of bends is a chain, so it
- * becomes one block and the edge comes out straight instead of stepping once
- * per layer.
- *
  * ## The two flaws it shipped with
  *
  * Brandes, Walter and Zink, _Erratum_ (arXiv 2008.01252, 2020), both in
@@ -29,16 +24,6 @@
  * accumulated along critical paths in the DAG of classes. The fix is a second
  * pass over the classes in layer order, which their Lemma 1 shows is enough:
  * classes stack diagonally, so accumulating in this order needs no recursion.
- *
- * ## What is deliberately not here
- *
- * **Rüegg et al.'s inner shift** (GD 2015), which offsets a node within its
- * block so an edge between two differently-sized nodes with CHOSEN ports is
- * still straight. This board has no chosen ports at layout time: an anchor is
- * chosen by `resolveEdgeAttachments` from where the other node ended up, so there
- * is no offset to know here and nothing to correct for. Their other extension —
- * separation from each item's own extent rather than one global delta — is not
- * optional and is the `separation` argument below.
  */
 
 /** The input, entirely in keys: the caller owns what an item actually is. */
