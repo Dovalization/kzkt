@@ -7,17 +7,10 @@ import type { ReactNode } from "react";
 /**
  * The bar across the top of the app, wherever you are.
  *
- * **It was the canvas's own and is now everyone's.** The board had a header
- * naming the product and the document; every page outside it had none, and put
- * the account menu at the BOTTOM instead — so moving between a list and a
- * design changed where you were, who you were and how to get home, all at once.
- * What varies between contexts is the middle and the controls, which is what
- * the two slots are for.
- *
  * **In `ui/` and taking `account` as a node rather than importing it.**
  * `AccountPanel` is a Server Component that reads the session; a shared shell
  * that imported it would make every caller's rendering depend on a feature it
- * has no other business with. `Workspace` already threaded it this way.
+ * has no other business with.
  */
 
 interface AppHeaderProps {

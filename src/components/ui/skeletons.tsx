@@ -14,12 +14,6 @@ import { cn } from "@/shared/utils/cn";
  * it changes here. That is a real maintenance cost and the reason each one
  * names its target in prose.
  *
- * **These exist because Phase 39.5 moved the reading into the browser.** The
- * design page used to server-render a finished board, so there was nothing to
- * fill; it assembles the scene after mount now, and a spinner in the middle of
- * an empty page is the cheap answer to that rather than the right one. A shape
- * that matches what lands stops the page from jumping when it does.
- *
  * **Each mirrors the real thing's layout, and that is the whole requirement.**
  * A skeleton whose rows are a different height from the rows it stands in for
  * is worse than no skeleton — it promises one thing and delivers another half a
@@ -313,16 +307,6 @@ export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
   );
 }
 
-/**
- * The connections this account holds.
- *
- * **The row count is known before the wait**, which is unusual here and worth
- * using: the session carries the connection summaries, and what the page is
- * waiting for is only each one's CAPABILITY — one `listRepositories` per
- * readable connection, priced that way at scoping in Phase 30. So
- * this stands in for exactly as many rows as will land, rather than guessing a
- * plausible number and resizing when the answer arrives.
- */
 export function ConnectionListSkeleton({ connections }: ConnectionListSkeletonProps) {
   return (
     <ul

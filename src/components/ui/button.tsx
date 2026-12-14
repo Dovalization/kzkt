@@ -18,36 +18,14 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         /*
-         * `aria-pressed` beside `aria-expanded`, and for the same reason: both
-         * are states a BUTTON is in, so the button owns how they look rather
-         * than each caller inventing it. A ghost toggle whose only "on" signal
-         * is the colour of the glyph inside it is a state somebody has to be
-         * told about.
-         *
          * Tailwind's built-in `aria-*` variants match on the VALUE — this is
          * `[aria-pressed="true"]`, not the attribute being present — so an
          * unpressed button rendering `aria-pressed="false"` is untouched. The
          * `data-*` variants are the ones that do not work that way; see the
          * note in `command.tsx`.
-         *
-         * The other variants can have it the day something presses them.
          */
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground dark:hover:bg-muted/50",
-        /*
-         * The tint is 10%, and the `dark:` overrides that used to raise it are
-         * gone. `globals.css` defines `dark` as `&`, so every `dark:` utility
-         * here applied unconditionally and simply won — the effective
-         * background was 20%, which put `--destructive` on its own tint at
-         * 4.32:1, under the 4.5 floor. The contrast pass of 2026-08-17 raised
-         * the text tiers and the status ramp and never measured this one,
-         * because a button whose background is derived from its own foreground
-         * is not a pair anybody thinks to check.
-         *
-         * The ring keeps the strength the `dark:` variant gave it, written
-         * once rather than as a base value plus an override that always beats
-         * it — a focus ring is not text and was never the problem.
-         */
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
@@ -81,14 +59,9 @@ interface ButtonProps extends ButtonPrimitive.Props, VariantProps<typeof buttonV
 }
 
 /**
- * `isPending`/`pendingLabel` are `DestructiveDialog`'s own two props, so an
- * action reads the same whether it is confirmed in a dialog or fired from a
- * button.
- *
  * Both faces stay in the DOM, stacked in one grid cell, so the box is always
- * the wider of them and a label swap mid-flight cannot resize the button — a
- * dialog footer used to shift under the pointer as "Save" became "Saving…".
- * The hidden face is `aria-hidden` as well as `invisible`. A browser drops a
+ * the wider of them and a label swap mid-flight cannot resize the button. The
+ * hidden face is `aria-hidden` as well as `invisible`. A browser drops a
  * `visibility: hidden` subtree from the accessible name on its own, but saying
  * so explicitly is what stops the name being read as "SaveSaving…" anywhere the
  * classes are not applied — which is every jsdom test in `tests/components`.

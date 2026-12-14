@@ -4,24 +4,6 @@ import { cn } from "@/shared/utils/cn";
 
 import type { ReactNode } from "react";
 
-/**
- * One thing in a list, wherever the list is.
- *
- * **Three lists showed the same kind of thing three ways.** A design in a
- * repository was an icon over a title over a mono path, with dividers. A
- * repository on a host was one baseline-aligned line with no icon. A repository
- * in the workspace had no dividers at all, a bigger mono name, and its designs
- * wrapped underneath as bare links. Same idea — a named thing you open, with
- * some state beside it — rendered by three sets of decisions.
- *
- * **Slots rather than a template**, which is the part that matters. A repository
- * row has nothing true to put on a second line, and a shape that demanded one
- * would have invented filler. What is shared is where things SIT: the icon at
- * the left, the title first, state beside it, the branch or count to the right,
- * a control after that. A row that skips a slot still lines up with one that
- * fills it.
- */
-
 interface ListProps {
   children: ReactNode;
 }

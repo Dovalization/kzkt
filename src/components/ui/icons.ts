@@ -69,40 +69,10 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   plug: Plug,
 };
 
-/**
- * Where a number came from, as a mark small enough to sit beside a field label.
- *
- * The pair has to read as a pair, because the distinction is the whole of
- * `ROADMAP.md`'s sizing claim: on registry defaults the tool reasons, and on
- * measured figures it sizes. A ruler is an observation and a sigma is a
- * calculation, which is exactly what the schema's own comment says separates
- * them — `derived` is the tool having back-computed a number from something
- * observed, and "calling that `measured` would be a lie."
- *
- * Both survive `size-3.5`, which is the constraint that ruled out the closer
- * fits. Neither collides with an archetype mark above: a provenance icon that
- * looked like a component would read as a second node on the field.
- */
 export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
   measured: Ruler,
   derived: Sigma,
   assumed: CircleDashed,
 };
 
-/**
- * The mark for a registry figure that rests on somebody's judgement.
- *
- * One icon rather than one per tier, because the user's question is whether
- * to trust the number and `rule-of-thumb` and `estimate` answer it the same
- * way; which of the two it is belongs in the tooltip. `benchmarked` and
- * `vendor-claim` get no mark at all, so the mark carries information instead of
- * decorating every field — see `confidence-mark.tsx` for why absence is the
- * safe reading here and not merely the quiet one.
- *
- * Waves for the mathematician's `≈`, which is what the figure is. It is the
- * nearest glyph lucide has: there is no tilde, `CircleDashed` reads as
- * "loading", and a `Pencil` reads as "editable" on a field that is. It does not
- * collide with an archetype mark or with either provenance mark, and it
- * survives `size-3.5`, which is the constraint that decided the other two.
- */
 export const SOFT_FIGURE_ICON: LucideIcon = Waves;

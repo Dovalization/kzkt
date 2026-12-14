@@ -173,28 +173,6 @@ interface DestructiveDialogProps {
   onConfirm: () => void;
 }
 
-/**
- * A confirmation for something that cannot be undone.
- *
- * The delete this was built for removed a design and its whole history on one
- * click of a `ghost` button, with nothing between the pointer and the row.
- *
- * The shape is GitHub's repository delete, with its two steps collapsed into
- * one: the subject, the warning and the consequences sit above the field
- * rather than behind an "I have read this" gate. Two steps make the reading
- * auditable, which matters when support has to ask whether somebody saw the
- * warning; nothing here is recoverable by an administrator, so the second
- * click would buy a claim nobody needs and one more thing to click through.
- *
- * `confirmPhrase` is the stronger form and is deliberately not the default. A
- * confirm button under the pointer is one more click in the same place, which
- * is no defence when the failure mode is acting without reading — but demanding
- * it everywhere trains people to type past it, which is the same failure with
- * more steps. Requiring it is a judgement about what is recoverable.
- *
- * Matching is exact: not trimmed, not case-folded. "Almost typed it" is not
- * evidence that anybody read the row.
- */
 function DestructiveDialog({
   trigger,
   title,

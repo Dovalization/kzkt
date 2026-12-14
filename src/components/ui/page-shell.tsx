@@ -11,35 +11,12 @@ import type { ReactNode } from "react";
  * **Two page types, and telling them apart is the decision here.** The landing
  * page is `max-w-4xl` because it carries a wordmark, a pair of stats and a
  * three-column card grid that has nowhere to go at a narrower measure. Every
- * OTHER page outside the canvas is a title over a list — repositories, hosts,
- * designs, connections, scenarios — and those want a reading measure, not a
- * dashboard.
- *
- * They had drifted into a mixture: `/designs` was `max-w-4xl` with `gap-8` and a
- * `text-2xl` title, and every page it links to was `max-w-2xl` with `gap-6` and
- * `text-xl`, so following a link narrowed the container by a third and shrank
- * the heading.
+ * OTHER page outside the canvas is a title over a list, and those want a
+ * reading measure, not a dashboard.
  *
  * The measure and the gutters are Tailwind's `container`, redefined once in
  * `globals.css` — see the note there for why its stepped default is wrong for a
  * page like this.
- *
- * **A component rather than a documented convention**, because a convention is
- * a thing six files re-follow and this is a thing they cannot get wrong.
- *
- * **And a component rather than a `layout.tsx`, which is where this belongs and
- * cannot go.** Next's route groups are the idiomatic way to share a layout with
- * some routes and not others, and they would fit four of these six pages. They
- * do not fit the other two: `designs/[...address]` serves a host, a repository
- * AND the canvas from one file, so a layout there would put this header on the
- * board. Telling them apart means re-parsing the address the page already
- * parses, and the canvas header additionally reads a store from a provider that
- * wraps only the canvas.
- *
- * One mechanism for six pages beats a layout for four and this for two. Splitting
- * the canvas onto its own prefix so layouts could own the chrome was asked and
- * declined on 2026-08-28 — Phase 38 has the measurement, what the
- * split would NOT have bought, and what would reopen it.
  */
 
 interface PageShellProps {
@@ -124,18 +101,6 @@ interface PageSectionProps {
   children: ReactNode;
 }
 
-/**
- * A second thing on a page that already has one.
- *
- * **No rule of its own, because its list already draws one.** A section used to
- * carry `border-t`, and a `List` is bounded top and bottom — so a list at the
- * end of one section sat 24px above the next section's rule, and two lines that
- * close a gap read as a double divider. Measured on `/designs`: one at y=339
- * closing Recent, another at y=363 opening the host below it.
- *
- * What separates sections is the heading and the space above it. What bounds a
- * list is the list.
- */
 export function PageSection({ title, href, actions, children }: PageSectionProps) {
   return (
     <section className="flex flex-col gap-2 pt-2">

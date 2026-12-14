@@ -991,6 +991,8 @@ Use toasts for transient events: save success, copy success, and background acti
 
 Do not use toasts for blocking form validation, page load failures, or workflow errors that need to stay visible.
 
+The toast is the Base UI Toast primitive, not a separate package. Every other file in `src/components/ui/` builds on `@base-ui/react`, and that library has its own toast queue, so a package would add a dependency for something already in use.
+
 ### Use Inline Feedback For Contextual Failures
 
 Use inline alerts or errors for blocking and contextual failures: failed generation, failed submit, invalid state, missing setup, or unavailable data.

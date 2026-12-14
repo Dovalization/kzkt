@@ -375,7 +375,7 @@ recovering means EDITING `design` to `designs` rather than deleting from the end
 paper over it — at the cost of a route that exists to preserve a property the change just broke.
 
 So the trade is a documented, user-facing property against an internal inefficiency in stateless
-chrome. `components/ui/page-shell.tsx` holds the shape instead, and says why it is not a layout.
+chrome. `components/ui/page-shell.tsx` holds the shape instead. It is a component and not a layout for the reason in "The question" above. The canvas header also reads a store from a provider that wraps only the canvas.
 
 **What would reopen this.** Any of:
 

@@ -386,6 +386,18 @@ The rule applies to each value with an internal format, not only to commit messa
 
 The same rule covers an address and a list. An owner and a repository are two fields, not one `owner/repo` box. A list of names is one entry for each name, not a box of names with commas between them: `owners-field.tsx` takes one owner at a time, and shows each one as its own item. The product owner restated the rule on 2026-12-12.
 
+### Marks that say where a figure came from
+
+A provenance mark sits beside a figure's label. A ruler means measured. A sigma means derived. A dashed circle means assumed. A ruler is an observation and a sigma is a calculation, so the pair must read as a pair. Each mark must stay clear at `size-3.5`, and none may look like an archetype mark. A mark that looked like a component would read as a second node on the field.
+
+One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
+
+### A destructive action has one step
+
+A dialog for an action that cannot be undone has one step. The subject, the warning and the consequences sit above the field. A second step would make the reading auditable, but nothing here is recoverable by an administrator, so the step would buy nothing.
+
+The dialog asks for a typed phrase only when nothing can recover the work. A confirm button under the pointer does not stop a person who acts without reading. A phrase on every action teaches people to type past it. The match is exact. It is not trimmed and it is not case-folded, because "almost typed it" is no evidence that the person read the row.
+
 ---
 
 ## 3. Colour and type

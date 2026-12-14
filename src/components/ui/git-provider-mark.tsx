@@ -5,28 +5,9 @@ import type { ComponentProps } from "react";
 /**
  * A Git provider's own mark, as a path this repository owns.
  *
- * **One module, after two.** A second set of the same logos lived beside this
- * one on a different grid, with no fallback — each file's comment
- * explained why it owned paths and neither mentioned the other, so a GitHub
- * mark could be either of two drawings depending on which import a caller
- * reached for. This is the one that survives, because the fallback is the half
- * that matters: a provider with no artwork must still render.
- *
- * **Why these are hand-held rather than installed.** `lucide-react` carried
- * brand icons until v1 and dropped them; the packs that still have them ship
- * three thousand glyphs for the two used here, which is a dependency taken on
- * for two paths. `render/type-icons.ts` already owns lucide paths for the
- * canvas, so owning a path is a shape this codebase has.
- *
- * **The cost, stated rather than discovered.** A mark is a per-provider ASSET,
- * and `git-provider/` is a port designed to take adapters — a self-hosted Gitea
- * or Forgejo has no entry here and must not be blocked on artwork. Hence the
- * fallback: an unknown provider gets `ExternalLink`, which says "this opens
- * somewhere else" without claiming to know whose logo to draw.
- *
- * **And they can go stale.** These are the marks as of 2026-08; GitLab
- * refreshed its tanuki in 2025, and a provider that redraws its logo makes this
- * file wrong in a way nothing can detect. That is the trade accepted above.
+ * These are the marks as of 2026-08; GitLab refreshed its tanuki in 2025, and
+ * a provider that redraws its logo makes this file wrong in a way nothing can
+ * detect.
  *
  * Trademarks belong to their owners. They are used here only to link to the
  * service they name, which is the use every provider's brand guidelines permit.

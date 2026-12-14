@@ -13,25 +13,10 @@ import { cn } from "@/shared/utils/cn";
 import type { ReactNode } from "react";
 
 /**
- * Base UI's own Toast primitive rather than a third-party toast package —
- * every other `ui/` file already builds on `@base-ui/react` (`popover.tsx`,
- * `select.tsx`, …), and it ships its own toast queue, so a separate package
- * would add a dependency for something already in the box.
- *
  * `toast` is Base UI's own "global manager" pattern: created once here and
  * handed to `<Toaster/>`'s `Provider`, it's importable from anywhere —
  * `design-provider.tsx`'s store subscription calls `toast.add(...)` with no
  * hook and no component of its own.
- *
- * Colours, icon system and content structure are ported from shadcn's own
- * `bases/base/ui/toast.tsx` registry source (fetched directly — the docs
- * page doesn't render the full component). The transform/stacking math is
- * NOT: that version anchors a bottom-right pile with a peek-behind effect
- * and per-edge swipe-exit transforms, all of it oriented around toasts
- * entering from below. This app centers a toast over the canvas and wants
- * it fading in from above instead, so the motion is simpler and
- * purpose-built rather than shadcn's multi-toast stacking arithmetic
- * adapted to point the other way.
  */
 export const toast = ToastPrimitive.createToastManager();
 
@@ -46,26 +31,11 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
-      // Centered on the viewport. This used to be offset left by the
-      // inspector's width, from when the inspector took a grid column and the
-      // canvas really was narrower than the window; the panel overlays the
-      // board now, so there is nothing left to centre against but the screen.
-      //
-      // **Below the chrome, not on top of it.** `top-4` put a toast over the
-      // app header — the design's name on the canvas, the page title on
-      // `/designs` — so the one thing on screen that says WHERE you are was
-      // what the message covered. `z-60` guarantees it wins that overlap, which
-      // makes the position the only thing that can prevent it. The canvas is
-      // the tallest chrome: a 40px header over a 42px traffic bar, so this
-      // clears both and lands on the board, which is the surface an overlay
-      // should cover.
-      //
       // `z-60` rather than the `z-50` everything else in `ui/` uses, because a
       // toast has to clear an open dialog's backdrop. Matching `z-50` is not
       // enough: `Dialog` portals to the end of `<body>` and this viewport is
       // mounted in the root layout, so at an equal z-index the backdrop is
-      // simply later in the DOM and paints over the toast. A confirmation that
-      // a dialog's own action succeeded cannot be the thing the dialog dims.
+      // simply later in the DOM and paints over the toast.
       className={cn(
         "pointer-events-none fixed top-24 left-1/2 z-60 w-full max-w-lg -translate-x-1/2 outline-hidden",
         className,
@@ -76,19 +46,14 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
 }
 
 /**
- * A pile, not a list. Base UI's own recipe, mirrored down instead of up: the
- * docs anchor a bottom-right stack, so their peek is `-20%` and ours is
- * positive — these sit at the top of the screen and the ones behind show
- * below the front one.
+ * Base UI's own recipe, mirrored down instead of up: the docs anchor a
+ * bottom-right stack, so their peek is `-20%` and ours is positive — these sit
+ * at the top of the screen and the ones behind show below the front one.
  *
  * `absolute` at a shared origin is what makes them overlap at all; a flex
- * column with a gap lays them out in a row of separate cards, which is what
- * this was. `left-0 right-0 mx-auto` centres a `w-fit` card without spending
- * the transform on `translateX`, since the transform is carrying the stack.
- *
- * `--toast-index` is 0 for the frontmost, so the arithmetic reads directly:
- * each one behind sits a little lower, a little smaller, and above nothing —
- * `z-index` counts down so the front card wins.
+ * column with a gap lays them out in a row of separate cards. `left-0 right-0
+ * mx-auto` centres a `w-fit` card without spending the transform on
+ * `translateX`, since the transform is carrying the stack.
  */
 function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
   return (
