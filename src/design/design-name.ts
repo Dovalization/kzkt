@@ -1,8 +1,4 @@
-/**
- * The name a new design gets: an adjective that says how a thing looks or feels, and a thing in a
- * house. Never how it behaves or what mood it is in, because the name is the title over a board
- * that reports whether a system holds (Phase 70).
- */
+/** The name a new design gets: an adjective that says how a thing looks or feels, and a thing in a house. */
 
 const ADJECTIVES = [
   "airy",

@@ -28,15 +28,7 @@ import type { Command, HistoryEntry, LabelledCommand } from "kzkt/design/history
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 
-/**
- * The shape a persisted log answered with, kept as a type after the log went.
- *
- * Declared here rather than imported because the module that produced it was
- * `server-only`; Phase 35 deleted that module along with `design_history`, and
- * `markPersisted` is now what a store does with rows nothing sends it. Kept
- * because the store's own replay convention is written against it — see
- * `designAt` below.
- */
+/** The shape a persisted log answered with. Only tests call `markPersisted`. */
 export type PersistedRow = Pick<PersistedCommand, "logPosition" | "createdAt">;
 
 export interface PersistedCommand {
@@ -71,11 +63,6 @@ export interface DispatchOptions {
    * not do is claim a slot in an affordance built for edits to the SYSTEM.
    */
   skipUndo?: boolean;
-  /**
-   * The request classes before and after this edit, for a change of the class set. Undo puts the
-   * classes back beside the edges' re-key, so the two are one step (ADR-050). The workload stays
-   * out of the design and its log: only the undo step carries it.
-   */
   requestClasses?: RequestClassStep;
 }
 
@@ -128,11 +115,6 @@ export interface DesignStoreState {
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
-  /**
-   * Also dispatches one undoable batch when the classes change: each new class takes the first
-   * old class's settings on every edge, and each removed class leaves every edge (A70). Undo takes
-   * the classes back with the edges (ADR-050). The rate and the mix of the classes are not undone.
-   */
   setWorkload: (workload: WorkloadInput) => void;
   /**
    * Record what a save assigned. Monotonic. Takes the rows rather than a tip
@@ -152,17 +134,6 @@ export interface DesignStoreState {
    * recovery it replaces, only harder to notice.
    */
   rebase: (design: Design, workload: WorkloadInput, seed?: DesignSeed) => RebaseOutcome;
-  /**
-   * The same adoption again, replaying edits the CALLER derived rather than the
-   * ones this session is holding.
-   *
-   * **Which is what stops a conflict's third answer depending on the tab.**
-   * `rebase` replays `pendingHistory`, a reload empties it, and arriving at a
-   * conflict almost always means a reload — so replaying nothing onto theirs is
-   * take-theirs under another name. `toChangeset` derives the edits from a
-   * merge base instead, and a base comes out of the repository rather than out
-   * of memory. Phase 39
-   */
   replay: (
     design: Design,
     workload: WorkloadInput,
@@ -205,19 +176,6 @@ export interface DesignSeed {
   history: HistoryEntry[];
 }
 
-/**
- * The design as it stood after the entry at `logPosition`.
- *
- * `snapshot` holds the design AFTER its own entry's command, so replay starts at
- * the snapshot and applies everything strictly after it. **The persisted log
- * used the opposite convention**, and reading either the wrong way put every
- * replayed design one command behind. That log was `design_history` and went
- * with Phase 35; the warning stays because the convention here is the one a
- * future reader has to get right, and it is the unusual one.
- *
- * `basePosition` is the floor — anything earlier is outside the window this
- * store holds and comes back as `base` rather than as a wrong answer.
- */
 export const designAt = (
   state: Pick<DesignStoreState, "base" | "history" | "basePosition">,
   logPosition: number,
@@ -344,8 +302,6 @@ export function createDesignStore(
         history: [...state.history, appended],
         undoable: isUndo ? remaining : grown,
         redoable: isUndo ? grown : remaining,
-        // A gesture cannot fold across an undo — the entry it would fold into
-        // is no longer the last thing that happened.
         coalesceKey: undefined,
         dirty: mergeDirty(state.dirty, result.dirty),
       });

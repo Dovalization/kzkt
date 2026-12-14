@@ -96,32 +96,6 @@ export const removeCancelledEntries = (entries: readonly HistoryEntry[]): Histor
     [],
   );
 
-/**
- * The patch that adopts a newer server document WITHOUT throwing this client's
- * unsaved work away.
- *
- * `reseededPatch` is the destructive answer to the same question, and it was
- * the only one for as long as a stale save was recovered by reloading: the
- * newer document arrives, everything provisional goes, and whatever was made
- * since the last successful save is gone. The caller said so out loud —
- * "unsaved edits here are gone" — which is an odd thing for a document editor
- * to have to admit.
- *
- * A command is a value (invariant 8), so the non-destructive answer is to
- * REPLAY: seed to the server's document, then apply each unsaved command on
- * top, in the order it was made. What survives keeps its meaning — "set
- * replicas to six" means the same on a document somebody else has also
- * edited — and what cannot be replayed is REPORTED rather than swallowed,
- * because a command that vanishes quietly is the same failure in a politer
- * form.
- *
- * A dropped command does not stop the ones behind it. They are independent
- * edits that happen to share a queue, and refusing the rest because one
- * referred to a node somebody deleted would throw away work for no reason.
- *
- * Not a merge, and still not a CRDT. Two people editing the same node resolve
- * by whose write lands second, which is what the locks are for.
- */
 export const rebasedPatch = (
   state: DesignStoreState,
   design: Design,
@@ -130,19 +104,9 @@ export const rebasedPatch = (
 ): RebaseOutcome => replayedPatch(state, design, workload, pendingHistory(state), seed);
 
 /**
- * The same replay, over edits the caller supplies instead of the ones this
- * session happens to be holding.
- *
- * **Which is what stops the third answer depending on the tab.** `rebasedPatch`
- * replays `pendingHistory`, and a reload empties it — so after one, replaying
- * onto theirs is take-theirs wearing a different label. A changeset derived
- * from a merge base comes out of the repository rather than out of memory, and
- * survives the reload by not being remembered. Phase 39
- *
- * Still entries rather than bare commands, and still clockless: `createdAt` is
- * the dispatching client's, so stamping one here would need a clock in the one
- * module whose whole claim is that it has none. The store, which is injected a
- * `now`, is what turns a changeset into entries.
+ * The same replay, over edits the caller supplies instead of the ones this session happens to be
+ * holding. Still entries rather than bare commands, and still clockless: `createdAt` is the clock of the
+ * dispatching client, so only the store, which is injected a `now`, stamps one.
  */
 export const replayedPatch = (
   state: DesignStoreState,
@@ -171,9 +135,6 @@ export const replayedPatch = (
     (current, entry) => {
       try {
         const applied = applyCommand(current.design, entry.command);
-        // Numbered from the tip the server actually has, not from the position
-        // this entry used to hold — that number was provisional and is now
-        // somebody else's.
         const logPosition = seededThrough + current.replayed.length + 1;
 
         return {

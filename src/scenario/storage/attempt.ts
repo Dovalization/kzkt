@@ -8,18 +8,6 @@ import { toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-/**
- * Where somebody left a scenario, kept across a reload and nowhere else.
- *
- * **An attempt is scratch state, and this storage is what says so.** It has no
- * commits, no branches, no remote, and no place in the workspace list. Phase 35
- *
- * **Every attempt is in the store this browser shares** (ADR-047), for a visitor
- * and for an account. Before ADR-047 an account kept its attempts in a store of
- * its own. The first time an account opens a scenario, its old attempt is copied
- * to the shared store, and the old copy stays where it was.
- */
-
 /** A design and the traffic it was being run under, as an attempt holds them. */
 export interface Attempt {
   design: Design;
@@ -29,7 +17,6 @@ export interface Attempt {
 /** The attempts of everybody who uses this browser. */
 const SHARED_ATTEMPTS = "kzkt-shared-attempts";
 
-/** Where an account kept its attempts before ADR-047. */
 const toAccountAttempts = (accountId: string): string => `kzkt-attempts-${accountId}`;
 
 /**
@@ -112,12 +99,10 @@ const isPresent = (fs: FS["promises"], path: string): Promise<boolean> =>
   );
 
 /**
- * Copy the attempt an account kept before ADR-047 to the shared store, once per scenario.
- *
- * The copy never writes over an attempt the shared store already has, and the old copy stays. A
- * mark in the account's own store says that the copy happened, so an attempt that somebody clears
- * later does not come back. An account with no old store gets no new one: `new FS` makes the
- * database it names.
+ * The copy never writes over an attempt the shared store already has, and the old copy stays. A mark
+ * in the account's own store says that the copy happened, so an attempt that somebody clears later
+ * does not come back. An account with no old store gets no new one: `new FS` makes the database it
+ * names.
  */
 export const ensureAccountAttemptCopied = async (
   accountId: string,

@@ -4,44 +4,15 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
- * Answers already computed, kept so reading a design's history does not
- * re-derive a past it has already derived.
+ * Answers already computed, kept so reading a design's history does not re-derive a past it has
+ * already derived.
  *
- * Sound only because `solve()` is pure — same input, same output, no clock, no
- * ambient state. That is invariant 1 spending itself on something: a cache in
- * front of an impure solver is a bug generator.
+ * Sound only because `solve()` is pure — same input, same output, no clock, no ambient state. A cache
+ * in front of an impure solver is a bug generator.
  *
- * **Beside `solver/` rather than inside it, deliberately.** The solver is pure
- * and cacheless; caching is a decision about a session, it holds state, and
- * putting it behind the same door as `solve()` would make purity a thing you
- * have to check rather than a thing the boundary gives you.
- *
- * ── What it does and does not buy ────────────────────────────
- *
- * Measured before it was written, because `solveKey` had been waiting for a
- * consumer since Phase 2 and "the timeline will need a cache" is the kind of
- * claim that builds the wrong thing. Measured again on 2026-09-03, because the
- * timeline it was written for was deleted at Phase 38.5 and the paragraph here
- * still described it. scope-solve-cache has the tables.
- *
- * The consumer is `commit-log.tsx`, and selecting a commit solves TWO designs:
- * that commit and its parent. So the sequence it exists for — reading down a
- * log — is one hit and one miss per click at ANY capacity, one included,
- * because a commit's parent is the next commit's own design. That 49% is
- * structural rather than stored.
- *
- * What the capacity buys is going back UP a log, and returning to a commit
- * already seen: 26% at a single entry against 75% unbounded over a walk down
- * and back. It stops separating from unbounded below about 32 commits — and a
- * cache lives only while the History tab is the mounted one, since the panel
- * renders the active tab alone.
- *
- * It does NOT buy the traffic slider. `trafficFactor` is part of the key — it
- * has to be, or the cache returns yesterday's answer at twice the load — so
- * every step of a drag is a new key and a guaranteed miss. The half that was
- * never priced is that those misses are RETAINED and evict what was worth
- * keeping: after a drag with a commit expanded, a walk down the log performs as
- * though the capacity were two.
+ * **Beside `solver/` rather than inside it, deliberately.** The solver is pure and cacheless; caching
+ * is a decision about a session, it holds state, and putting it behind the same door as `solve()`
+ * would make purity a thing you have to check rather than a thing the boundary gives you.
  */
 
 /**
