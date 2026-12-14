@@ -404,7 +404,7 @@ getNodeLatencyMs(serviceMs, stretchFactor, drainMs, isFull, poolWait);
 
 Each caller knows which latency it wants, so it calls that function by its name. A boolean that is data, as `isMeasured` is on a record, or that a function only passes on, is not a flag.
 
-Enforcement: CS019, in each file. The 26 functions that broke the rule on the day that it landed are on its legacy list.
+Enforcement: CS019, in each file. The 26 functions that broke the rule on the day that it landed were put on its legacy list.
 
 ### Name Complex Conditions
 
@@ -416,7 +416,7 @@ const isMistyped = typed !== "" && !isArmed;
 
 Avoid placing multi-clause conditions directly in JSX.
 
-PR004 checks each JSX expression, `if`, `while` and ternary in each file, at three terms or more. A ternary inside a `return` counts too, because its condition is not the returned value. A returned boolean stays out, because the name of its function names the condition. The 69 conditions that broke the rule on the day that it widened are on its legacy list.
+PR004 checks each JSX expression, `if`, `while` and ternary in each file, at three terms or more. A ternary inside a `return` counts too, because its condition is not the returned value. A returned boolean stays out, because the name of its function names the condition. The 69 conditions that broke the rule on the day that it widened were put on its legacy list.
 
 ## TypeScript
 
@@ -795,7 +795,7 @@ aria-label={triggerName}
 
 `cn(…)` in `className` is the exception, because the class list is the value. Destructure the keys that you need, and do not pass the container on.
 
-Enforcement: PR006 finds a call, or an awaited call, in a JSX prop. The 70 props that broke the rule on the day that it landed are on its legacy list.
+Enforcement: PR006 finds a call, or an awaited call, in a JSX prop. The 70 props that broke the rule on the day that it landed were put on its legacy list.
 
 ### Extract Complex List Items
 
