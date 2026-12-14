@@ -43,10 +43,6 @@ export const addEdge = (design: Design, command: CommandWithOp<"addEdge">): Comm
   };
 };
 
-/**
- * Deleting an edge deletes its route with it, and the inverse puts both back. A route
- * left behind names an edge the design does not have. F1 in the Phase 52 record.
- */
 export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">): CommandResult => {
   const edge = requireEdge(design, "removeEdge", command.edgeId);
   const route = design.routes?.[command.edgeId];
@@ -186,22 +182,6 @@ export const unsetEdgeRoute = (
   };
 };
 
-/**
- * Swap an edge's ends — its own inverse.
- *
- * SEMANTIC, unlike a route: the flow genuinely goes the other way afterwards,
- * so this dirties everything downstream of both ends and a diff reports it.
- *
- * The port keys are dropped rather than swapped. They named a port chosen for
- * the old direction, both are optional, and a reversed edge naming a port that
- * does not exist that way round is a rule's business — invariant 7 says
- * questionable topologies get a finding, not a refusal.
- *
- * The route's ends swap with the edge's, because each names a place on the
- * card at that end and the cards have traded places. Left alone, a side chosen
- * for the source applied to the target and the line left it pointing away. The
- * bends reverse so they are still walked in path order. ADR-039
- */
 export const reverseEdge = (
   design: Design,
   command: CommandWithOp<"reverseEdge">,

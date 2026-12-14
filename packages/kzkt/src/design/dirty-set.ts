@@ -1,10 +1,5 @@
 import type { Design, Edge } from "./design";
 
-/**
- * Which objects the renderer has to repaint — a lower bound on what changed,
- * never an exact account. Where a command's blast radius is arguable this errs
- * wide, for the reason Phase 15 gives.
- */
 export interface DirtySet {
   nodes: Set<string>;
   edges: Set<string>;

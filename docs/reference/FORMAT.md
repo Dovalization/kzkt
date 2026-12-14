@@ -677,8 +677,9 @@ what nobody changed. A formatter SHOULD remove it, and `kzkt fmt` does.
 `side` is one of `top`, `right`, `bottom`, `left`.
 
 **`slot` names WHICH port on that side**, as a non-negative integer, counted in reading
-order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. It is
-OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
+order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. Reading order
+keeps the projection of the board out of the file, and the board converts the count in one place. It
+is OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
 
 **A `slot` says that the user chose the port.** A writer MUST NOT emit a `slot` for a port
 that the generator chose. `{ side }` alone means that the board chose. An editor MAY choose

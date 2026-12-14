@@ -6,31 +6,6 @@ import type { DesignDiff } from "./diff";
 import type { LabelledCommand } from "./history";
 
 /**
- * What one side DID, as commands — a diff read as edits rather than as a
- * difference.
- *
- * **Only possible because a merge base exists.** `diffDesigns` compares two
- * documents and cannot say who moved; with a common ancestor there are two
- * diffs, `base → mine` and `base → theirs`, and each of those is a changeset
- * somebody made. Phase 39 was scoped when the working copy's history was
- * snapshots and a push minted new shas, so the two lines shared no commit by
- * construction and this module could not exist. Phase 39.5 made the working
- * copy a clone. Phase 39
- *
- * **Commands rather than a document splice** (invariant 8): the result goes
- * through `applyCommand`, so the integrity rules run, a merge is undoable, and
- * it reaches the timeline as edits rather than as an arrival.
- *
- * The diff says WHICH elements moved and the documents say what they became —
- * `nodesAdded` carries ids, so the node itself is read out of `afterDesign`.
- *
- * Nothing here is a text merge. A design file is `toCanonicalDesignForm` rendered
- * by a writer and has no reader who could resolve a conflict marker; markers
- * would also stop it parsing, so the file would cease to be a design in order
- * to describe a disagreement about itself.
- */
-
-/**
  * What to call a node, on the side it exists.
  *
  * **Supplied rather than derived, because the good answer needs the registry.**
@@ -323,19 +298,6 @@ const reachesRemoved = (
   return hasEdgeReaching || hasGroupReaching;
 };
 
-/**
- * Whether the two sides provably touched different things.
- *
- * **A computation, which is the whole point.** Phase 39 rejected ranking the
- * answers by which edits LOOK independent — "both touched the cache, they
- * touched opposite ends" — because a claim derived from a resemblance is not
- * defensible on a decision that can lose work. With a base, "different
- * elements" is a set intersection over ids, and the claim crosses the line the
- * phase drew. Phase 39
- *
- * Conservative in the direction that costs nothing: it answers `false` whenever
- * it is not sure, and every `false` means the tool says nothing at all.
- */
 export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {
   const mineDiff = diffDesigns(base, mine);
   const theirsDiff = diffDesigns(base, theirs);
