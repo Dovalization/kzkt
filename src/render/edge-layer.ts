@@ -28,22 +28,10 @@ import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Edges, their flow and their arrowheads.
- *
- * Separate from `graph-layer` along the seam that was already there: nodes are
- * quads traced on the ground plane and edges are curves bowed off it, and the
- * two share no drawing primitive — `traceRect` belongs to one and the quadratic
- * sampling to the other.
  */
 
 /**
  * The width an edge is drawn at, from the rate it carries.
- *
- * **The first continuous quantity this channel has held**, and the argument is
- * that it was the wrong tenant before. Width used to be three steps — base,
- * critical path, selected — a boolean and a UI state in the only geometric
- * channel an edge has. Meanwhile the most basic fact about a flow, and the one
- * every other diagram encodes first, had no channel at all: how much goes down
- * here was a number on hover.
  *
  * **Why width can hold a rate when speed could not.** `flow-dashes.ts` records
  * why the dash-speed encoding died: "speed can only ever carry a bounded
@@ -95,21 +83,6 @@ const getWidth = (state: EdgeState | undefined): number => {
  *
  * Selection wins — knowing what you are about to edit beats knowing what runs
  * through it, the same reasoning `renderNodes` uses for its outline.
- *
- * Below that it is one neutral colour, and both things it USED to carry were
- * taken away on evidence. It rode `amplification` toward red, which made health
- * the fourth channel on an edge saying health — the stroke's hue, the stroke's
- * opacity, the dash colour and the finding disc, all one subject. Health lives
- * on the FLOW now, which is the honest home: amplification is a fact about the
- * requests, not about the wire.
- *
- * Then it briefly carried the traffic's KIND, blue for reads and violet for
- * writes, and that lasted about an hour. `carries` is sparse and absent means
- * ALL, so a mixed edge is the DEFAULT — on any design nobody annotated, every
- * edge is mixed and the hue is a constant either way. It read as informative
- * only on `feed.read-path`, which annotates five of seven edges and is the
- * least representative design in the corpus. Kind stays in the panel, where
- * `carries` is stated in words.
  */
 const getColour = (isSelected: boolean, state: EdgeState | undefined): number => {
   if (isSelected) return PALETTE.nodeSelected;
@@ -128,12 +101,6 @@ const getColour = (isSelected: boolean, state: EdgeState | undefined): number =>
 
 /**
  * How solid the edge's own line is.
- *
- * A solved edge dims so the flow reads ON it rather than fighting it. This used
- * to ride the amplification ramp — quiet when ordinary, full strength when
- * everything was being sent twice — which was the right instinct while hue
- * carried health. Hue carries KIND now, so opacity riding a health ramp would
- * be the one channel left saying something the colour beside it does not.
  */
 const getAlpha = (state: EdgeState | undefined): number => {
   // Under a carrying edge's own line, so a dead branch recedes behind the live
@@ -176,11 +143,6 @@ export const getTrackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
 /**
  * A track's colour, and healthy is NOT one.
  *
- * Green said "this is fine" on every edge of every working board, which is the
- * same failure the status badges avoid by drawing nothing at all when nothing
- * is wrong: a mark on everything marks nothing. Worse, it spent the one channel
- * that should mean "look here" on the case that never needs looking at.
- *
  * A healthy flow is near-white — `--canvas-flow` — so the board's rule is one
  * line: **warm means something is wrong, and nothing else does.** Any amber or
  * red anywhere is worth walking toward, and a working board carries none.
@@ -201,11 +163,6 @@ interface DrawnTrack {
  *
  * Selection collapses to one, because picking an edge out of a graph matters
  * more than reading its traffic while you are already looking at its panel.
- *
- * `INTERLEAVED_PHASE` is gone with this. It existed to stop two same-speed
- * trains overlapping on ONE curve; separated in space, they no longer need
- * separating in time — and they could not be told apart by phase anyway now
- * that colour means health rather than segment.
  */
 const buildDrawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
   if (isSelected) return [{ colour: PALETTE.nodeSelected }];
@@ -213,20 +170,6 @@ const buildDrawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): Dr
 
   /*
    * ONE track per edge, coloured by its worst kind.
-   *
-   * There used to be one per traffic kind, riding parallel: reads on the line
-   * and writes offset beside it, with their own weave and their own speed so
-   * the two trains never settled into a striped ribbon. That machinery existed
-   * because two edges between one pair were INDISTINGUISHABLE — true while
-   * every edge was a bow between the same two points, and false since anchors
-   * went to four sides.
-   *
-   * It cost more than it said. The offset gave the write track nowhere to end,
-   * so only the read track ever reached the arrowhead; tapering it back to the
-   * centre put a CURVE into an orthogonal edge, which is the one thing
-   * orthogonal exists to remove. An edge that carries both and wants to say so
-   * is two edges now, which Phase 45 measured as costing the
-   * solver nothing at all.
    *
    * Worst-kind colouring keeps the one property the split had that mattered: a
    * cache edge whose writes are timing out while its reads sail through still
@@ -278,9 +221,6 @@ const CORNER_SAMPLES = 5;
  * itself, which is what makes the curve touch both legs tangentially. The radius
  * is clamped to half of the shorter leg, so a short stub gets a tighter corner
  * rather than an arc that overshoots into the next one.
- *
- * A bow arrives here as 25 near-collinear samples where every corner is
- * effectively straight, so it comes back out as the curve it always was.
  */
 const getRoundedPath = (points: readonly Point[], radius: number): Point[] => {
   if (points.length < 3 || radius <= 0) return [...points];
@@ -363,11 +303,6 @@ const renderSegmentHandles = (
 
         /*
          * A bar ACROSS the segment, which is the axis a drag moves it along.
-         *
-         * A disc was the first shape and said nothing: every handle looked the
-         * same, and none of them showed that a horizontal segment only moves up and
-         * down. The bar is the constraint drawn — it lies across the line, so
-         * the way it points is the way it goes.
          */
         graphics
           .roundRect(
@@ -393,20 +328,6 @@ const renderSegmentHandles = (
  * until the user picks that end up. They behave differently under a move and are
  * otherwise drawn identically, which is P3 of `UI.md` §7: nothing invisible decides
  * behaviour.
- *
- * **Keyed on the slot, not the side.** It marked a held SIDE until 2026-09-10, and after
- * ADR-037 every end held one, so the mark marked everything. A fixed port is rare — one end in
- * seven on the hand-built board — which is what makes a mark for it worth looking for.
- *
- * **Borrowed from draw.io, which draws the same distinction on the same
- * gesture** — their floating end is a circle and their fixed end a cross, both
- * shown while an edge is selected. What is not borrowed is the colour: they use
- * blue against green, and here the port's colour already says IN against OUT,
- * so a recoloured end would collide with the thing beneath it.
- *
- * **On selection only**, which E13 now states. The board-wide version was built and
- * removed while every end was "fixed": one mark per end competed with the crest and the
- * badges for a card's edge. It may be worth trying again now that the mark is rare.
  */
 const renderEndHandles = (
   graphics: Graphics,
@@ -431,13 +352,6 @@ const renderEndHandles = (
       /*
        * SHAPE, not fill.
        *
-       * Fill was tried and is not enough: `--canvas-edge-chosen` resolves to the
-       * same cyan as the handle's own stroke, so a filled handle is a uniform
-       * disc sitting on a cyan line, and it was missed by somebody looking for
-       * it. That is the second time a mark for this failed the same way — the
-       * bar is legible to a user who is LOOKING, and quiet is bought by the
-       * mark being rare rather than by it being faint.
-       *
        * Square against round is the widest contrast the edge vocabulary has
        * left. A disc is a port and an edge badge; a bar across the line is a
        * bend handle and means the opposite of held. It also borrows from the
@@ -455,14 +369,6 @@ const renderEndHandles = (
   });
 };
 
-/**
- * Edges as curves, bowed toward the viewer.
- *
- * A straight line between two nodes on a pitched plane reads as a line *on*
- * the plane, which is right — but two edges between the same pair then sit on
- * top of each other. The bow is what separates them, and it also gives the
- * arrowhead somewhere unambiguous to point.
- */
 export const renderEdges = (
   graphics: Graphics,
   projector: Projector,
@@ -522,11 +428,6 @@ export const renderEdges = (
     if (!attachment) return;
 
     const [start, end] = [attachment.from, attachment.to];
-    // The apex stands in for "the middle of this edge" wherever a single point
-    // is needed — the width, the track offsets — and it is on the path for both
-    // styles, which the bow's control point never was. The ATTACHMENT goes with
-    // it: without one this walks the default right-to-left shape, which put
-    // `checkout.fan-out`'s `orders-ledger` marks 143 world units off their line.
     const apexPoint = getEdgeApexPoint(start, end, attachment);
 
     const screenPath = getRoundedPath(
@@ -544,11 +445,6 @@ export const renderEdges = (
     /*
      * A HALO for the critical path, for selection, and for the edge a selected or
      * hovered card waits on, which takes the selection colour.
-     *
-     * Both used to be widths, which is what evicted the rate from that channel.
-     * A halo is the right shape for a boolean: it is either there or it is not,
-     * it scales with whatever width the rate chose, and it cannot be confused
-     * with the line's own thickness because it sits outside it.
      */
     const isHighlighted = isSelected || waitedOnEdgeIds.has(edge.id);
     if (isHighlighted || criticalEdges.has(edge.id)) {
@@ -567,20 +463,6 @@ export const renderEdges = (
      * on top of it — a carrying edge rendered as dashes alone would flicker in
      * and out of existence as the gaps passed under it, and an edge is a fact
      * about the design whether or not anything is flowing down it.
-     *
-     * Async used to draw this line broken, and that encoding is gone because it
-     * was measured and did not work. The flow train is 1.35× the width, twice
-     * the opacity and moving, so it OCCLUDED the line across half its length;
-     * in the gaps that were left, the async pattern was 67% ink, so what a
-     * user had to spot was a dim 7px gap appearing intermittently between
-     * bright moving dashes — with the two periods, 21 and 23, beating against
-     * each other so the coincidences drifted rather than holding still. (Those
-     * figures are against the flow weave as it stood then; it is denser now,
-     * which would only have buried the line further.)
-     *
-     * The damning part was the direction of the failure: async was legible on a
-     * DEAD edge, where no flow train covers it, and invisible on a live one.
-     * `mode` is a boolean, and it is now a disc — see `edgeBadges`.
      */
     strokePath(graphics, screenPath);
     graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
@@ -608,13 +490,6 @@ export const renderEdges = (
         alpha: isIdle(state) ? IDLE_ALPHA : 0.85,
       });
 
-    // The traffic, coloured by what kind of traffic it is — which is a fact
-    // about the FLOW, not about the pipe. The line underneath keeps hue for
-    // amplification and selection, so nothing has to share a channel: a pipe is
-    // neither a read nor a write, and what moves through it is one or both.
-    // One rate for every edge, so this says only that traffic is moving. How
-    // MUCH was here and left — `FLOW_SPEED_PX_PER_S` records the measurement that took it
-    // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
       buildDrawnTracks(isSelected, getFlowTracks(state, writeRequestClassIds)).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
@@ -642,19 +517,10 @@ export const renderEdges = (
     /*
      * The arrowhead sits ON the anchor, which is the card's own edge.
      *
-     * It was briefly inset by a port radius, to clear a disc drawn at that
-     * point — and then the disc went, because an arrow and a dot at one end
-     * drew a circle with spikes. The inset outlived the thing it was clearing
-     * and read as an arrow floating short of the card it points at.
-     *
      * **Drawn AFTER the flow**, which is the third thing to go wrong at this one
      * spot: with the arrow before the dashes, the traffic painted straight over
      * it and the line showed through the head. Two marks at one point, and
      * whichever is drawn second wins — the arrow is the one that has to.
-     *
-     * The original bug is still worth knowing: this used to be drawn with the
-     * port disc STILL present, and `nodes` is added to the world after `edges`,
-     * so the arrow was underneath it on every edge on the board.
      */
     const approach = screenPath[screenPath.length - 2] ?? startScreen;
 
@@ -783,22 +649,6 @@ const EDGE_BADGE_ALPHA = 0.95;
 /**
  * The disc that says a rule fired on this edge.
  *
- * ── Why a disc and not the sentence ──────────────────────────
- *
- * The title was drawn on the board first, as a chip at this same point, and it
- * was measured out rather than argued out: "Waiting indefinitely on something
- * saturated" lays out at about 185 world units, and the gap between the two
- * nodes it was drawn between is 188. The chip was as wide as the edge it
- * labelled, so both cards overlapped it and the sentence was legible only in
- * its middle third. Wrapping it bounds the width and does not fix the shape of
- * the problem: a paragraph is not a thing a board can carry at every edge a
- * rule fires on, and a tool whose posture is that advisory must not nag has no
- * business printing one per edge.
- *
- * So the disc says THAT, the colour says how bad, and the hover says which. That
- * is the same division the status badge row under a card already uses, which
- * means it is one thing to learn rather than two.
- *
  * ── Why it sits last ────────────────────────────────────────
  *
  * One `Graphics`, so order is call order, and the mark has to cover the dash
@@ -823,12 +673,6 @@ export const renderEdgeBadge = (
 
 /**
  * Half-angle between the shaft and each barb. `π / 6` is 30°.
- *
- * It was `π / 2.5` — 72°, a 144° chevron so flat it reads as a wing rather than
- * as a direction. That went unnoticed for as long as it did because the head was
- * drawn AT the port anchor, under the port disc, on every edge on the board;
- * nobody had seen one. Insetting it made the shape visible and the shape was
- * wrong.
  */
 const ARROWHEAD_SPREAD_RADIANS = Math.PI / 6;
 

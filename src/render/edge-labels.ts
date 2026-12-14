@@ -32,22 +32,6 @@ import type { Container } from "pixi.js";
 /**
  * What an edge was told about itself, drawn beside it: its name, and what
  * crossing it costs.
- *
- * **Both are authored rather than derived**, which is what earns them a place
- * the edge chip could not. Phase 44 built that chip — a pill
- * naming `fanout`, `retry` and a missing timeout — and dropped it on four
- * counts, the sharpest being that 25 of the corpus's 29 `fanout` declarations
- * are `1`: a mark that says nothing on 86% of edges. The rule it leaves behind
- * is that **anything worth seeing on an edge already raises a rule**.
- *
- * These two are the exception that proves it, and they pass the same test twice.
- * `fetch line items` is not a verdict and no rule will ever say it. Neither is
- * `+70ms`: a cross-region hop is a legitimate design rather than a defect, so
- * nothing should fire on the number itself — what fires is a timeout that
- * cannot fit inside it, which is a different claim and belongs to a rule.
- *
- * And both appear only where somebody typed one, which is the density control a
- * derived annotation cannot have. The chip drew on every edge because it could.
  */
 export interface EdgeAnnotationView {
   /**

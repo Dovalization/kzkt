@@ -6,10 +6,6 @@ import type { Graphics } from "pixi.js";
  *
  * Separate from `graph-layer`: everything here is screen-space geometry with no
  * idea what a node or a registry is. It takes three points and a dash offset, and draws.
- *
- * Screen space is the load-bearing part. Dashing in world space would be wrong
- * under the pitched camera — a world-length dash shrinks with depth, so a
- * single edge would appear to change its flow rate along its own length.
  */
 
 /**
@@ -18,14 +14,6 @@ import type { Graphics } from "pixi.js";
  * Exported because the legend draws the real numbers rather than an impression
  * of them — these are screen-space units, so a swatch renders them 1:1 and is
  * exactly what the board draws.
- *
- * **Dots, not dashes.** There used to be two weaves riding one edge — long
- * dashes for reads, close ticks for writes — and they differed in DENSITY
- * because that is what separates two patterns at a glance. With one track there
- * is nothing to separate from, and the 65%-ink dash it inherited read as a
- * near-continuous stream: on a thick edge it was almost a solid line, which says
- * "a pipe" where the point is to say "things moving through a pipe". Sparse dots
- * carry the motion and leave the line underneath visible.
  */
 export const FLOW_DASH = { length: 3, gap: 9 };
 
@@ -54,11 +42,6 @@ const SAFE_PERIOD_FRACTION = 0.4;
  * minimum across the tracks is what makes the write weave safe rather than
  * merely tempting: bound on the read track alone and the dots would run visibly
  * BACKWARDS beside forward-running dashes.
- *
- * No playback multiplier to divide by any more: the Speed slider was removed,
- * and its factor went with it rather than staying as a divisor nothing can
- * exercise. That headroom is why the flow ran at 85 px/s instead of the 116 the
- * clamp below asks for.
  */
 const TIGHTEST_TRACK = FLOW_PERIOD;
 
@@ -108,12 +91,6 @@ export interface DashStyle {
 
 /**
  * Dashes along a path, walked by arc length.
- *
- * **Takes the polyline rather than deriving one.** It used to be handed the
- * quadratic's three control points and sample them here, with a private copy of
- * `quadraticAt` to do it — a second derivation of a curve `edge-geometry`
- * already owned, and one that could only ever draw a bow. `buildEdgePath` produces
- * the shape now, so a dash track follows whatever the edge actually is.
  *
  * Each dash draws as a chord between its endpoints, which is indistinguishable
  * from the path at this dash length.
