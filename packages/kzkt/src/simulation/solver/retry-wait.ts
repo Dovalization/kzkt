@@ -14,66 +14,6 @@ interface Moments {
 }
 
 /**
- * What a retried call costs its caller, as a quantile of the TOTAL wait.
- *
- * **The thing `getEdgeWaitMs` could not say, and said so.** Its docstring read:
- * _"still first-order, and still not a p99: the p99 of a retried call is a
- * convolution of quantiles, and this has one quantile and no distribution."_
- * The second half expired when the walk gained a fitted log-normal — every
- * target has a distribution now — so the convolution is answerable.
- *
- * The old expression was `E[attempts] × the track's own quantile`, which is a
- * mean multiplied by a quantile. Two errors ride on that, and they pull in
- * OPPOSITE directions, which is why it could not simply be scaled:
- *
- * - **Sum of quantiles beats quantile of sum.** Three attempts will not all
- *   have their bad day at once, so multiplying a p99 by three overstates.
- * - **The mean attempt count is not the tail attempt count.** At the p99 you
- *   are in the unlucky case that used every attempt, not the average one, so
- *   multiplying by `E[N]` understates.
- *
- * Which wins depends on the design. With no timeout the durations are wide and
- * the first dominates: measured against simulation, a three-attempt edge at a
- * 90% failure rate reported its p99 **39% high**. With a tight timeout the
- * durations collapse onto the timeout itself, the first error vanishes, and the
- * second dominates: the same edge at a 20 ms timeout reported **22% low**.
- *
- * ── The estimator ───────────────────────────────────────────
- *
- * Keep `N` discrete and smooth the sum. For each attempt count `k`, the total
- * is a sum of `k` truncated draws, which moment-matches well to a log-normal —
- * that much is Fenton–Wilkinson, and it is what the naive version got right.
- * Then MIX over `k` with the attempt-count probabilities rather than collapsing
- * them to a mean, and invert the mixture for the quantile.
- *
- * Both halves are load-bearing. Moment-matching the whole thing in one go —
- * one log-normal for the lot — was tried against the simulation and is WORSE
- * than the expression it replaces wherever a timeout binds (+28% against −22%),
- * because a heavily-truncated total is spiky, clustering near `T`, `2T`, `3T`,
- * and a single log-normal smooths those into a fat tail it does not have.
- *
- * That is the documented failure mode of the method rather than a surprise:
- * moment-matching a sum of log-normals to one log-normal is Fenton–Wilkinson,
- * which the literature reports as accurate in the upper tail but breaking down
- * at large component σ and blind to multimodality. Applying it WITHIN each
- * fixed-`k` sum, which is what this does, is the endorsed use.
- * scope-literature-assessment §1.
- *
- * Measured over eighteen (pair, timeout, failure rate, budget, track) cases,
- * mean absolute error against simulation: **8.0% → 2.0%**, worst case 39% → 6%.
- *
- * ── What it does not model ──────────────────────────────────
- *
- * Attempts are iid, which is what the expression it replaces already assumed —
- * a failed attempt and a successful one are drawn from the same distribution.
- * In practice a timing-out attempt takes exactly the timeout while a successful
- * one takes less, so the two are correlated with the outcome. Naming it rather
- * than fixing it: correcting that needs the failure to be decomposed into
- * timeout and downstream-error halves, and `getEdgeErrorRate` combines them
- * before this ever sees them.
- */
-
-/**
  * The first two moments of one attempt: the wire, plus a draw truncated at
  * whatever the timeout leaves after it.
  *
@@ -164,19 +104,6 @@ const getPopulationAttemptLaw = (
   return counts;
 };
 
-/**
- * The attempt-count law across both populations a retry budget creates.
- *
- * A budget does not shorten every request's retries — it stops retrying once
- * the ratio is spent, so some requests follow the whole policy and the rest
- * get one attempt (`getRetriedShare`). Those are two different laws over
- * attempt counts, and averaging their MEANS was the approximation this
- * replaces: a mixture is not its own average, and a quantile of a mixture is
- * nowhere near a quantile scaled by one.
- *
- * `permitted === 1` reproduces the single-population law term for term, which
- * is what keeps every edge with no budget identical.
- */
 const getAttemptLaw = (call: {
   errorRate: number;
   attempts: number;
@@ -194,11 +121,6 @@ const getAttemptLaw = (call: {
   );
 };
 
-/**
- * One component of the mixture: a log-normal fitted to a stated mean and
- * variance, weighted by how likely its attempt count is. A spread of zero is a
- * point mass at `mean` — a step in the CDF, and no density for a slope to read.
- */
 interface FittedComponent {
   probability: number;
   pointMass: number | undefined;
@@ -222,7 +144,6 @@ interface MixtureValue {
   density: number;
 }
 
-/** The mixture's CDF and density at one wait, each component's from the same `z`. */
 const getMixtureAt = (wait: number, components: readonly FittedComponent[]): MixtureValue => {
   const logWait = log(wait);
 
@@ -248,23 +169,6 @@ const getMixtureAt = (wait: number, components: readonly FittedComponent[]): Mix
 const NEWTON_MAX_ITERATIONS = 40;
 
 /**
- * Where the search starts: the heaviest component's own quantile, which is
- * one `normalQuantile` and lands inside a real lobe of the mixture.
- *
- * From the bracket's midpoint, half of Newton's iterations were the safeguard
- * walking in — the midpoint sits two to six times above the answer, where the
- * density is tiny and every step lands outside the bracket. From here the
- * search is in its quadratic regime at once: two iterations where there were
- * eight on the retried bench, and five where there were nine in a storm.
- *
- * The heaviest component rather than a log-normal moment-matched to the whole
- * mixture, though that one is a shade faster when the mixture is unimodal. A
- * retry mixture is bimodal at moderate failure rates, and a single log-normal
- * fitted to the lot lands in the valley between the lobes — the same failure
- * this file recorded when it tried one as the ESTIMATE — so in a storm it
- * takes seven iterations, half of them bisections, where this takes five.
- * scope-solver-performance has all six variants measured.
- *
  * A point mass is its own quantile; a mass at zero has no start to offer and
  * the midpoint is used. Whatever comes back is clamped into the bracket by the
  * caller, so a seed can only ever shorten the search, never leave it.
@@ -286,27 +190,8 @@ interface Search {
 }
 
 /**
- * The level's wait: safeguarded Newton on the mixture CDF, inside a bracket
- * that never widens.
- *
- * A Newton step is taken wherever it lands inside the bracket and at least
- * halves the previous step; otherwise the bracket is bisected. So the search
- * cannot do worse than bisection, and on the smooth stretches it converges
- * quadratically — eight iterations where twenty halvings were needed, at the
- * same tolerance, landing within 5 × 10⁻⁶% of where thirty-two landed.
- *
- * Two readings are conventions rather than details. `F ≥ q` is the high side,
- * exactly as the bisection read it: on a staircase — every component a point
- * mass — the residual is zero across a whole tread and the density is zero
- * everywhere, so only the bracket can find the tread's left edge,
- * `inf{x : F(x) ≥ q}`, which is the quantile of a mixture with atoms. A zero
- * residual is therefore not an answer, and a search the bisection resolved
- * returns the bracket's low end. And Newton's own stop is taken only on a
- * Newton step: wherever any component is continuous the CDF is strictly
- * increasing, so a converged step is the unique root.
- *
- * Deterministic: fixed bracket, a start that is a function of the mixture and
- * the level (`getSeedWaitMs`), and the same inputs walk the same path (invariant 1).
+ * Newton's own stop is taken only on a Newton step: wherever any component is
+ * continuous the CDF is strictly increasing, so a converged step is the unique root.
  */
 const solveLevel = (
   components: readonly FittedComponent[],
@@ -366,28 +251,12 @@ const BISECTION_STEPS = 20;
 
 export type QuantileFunction = (quantile: number) => number;
 
-/**
- * The total wait across every attempt this policy makes, as a function of the
- * level asked for.
- *
- * Fitted once and read at every track: the moments, the attempt law and the
- * mixture depend on the edge and its target, not on the quantile, and the walk
- * reads both tracks of every child. Only the bracket and the search depend on
- * the level, so only they are inside the function returned.
- *
- * Searched rather than solved, because a mixture of log-normals has no
- * inverse in closed form — `solveLevel` is the search.
- */
 export const fitRetriedWait = (call: {
   target: { p50Ms: number; p99Ms: number };
   networkMs: number;
   timeoutMs: number | undefined;
   errorRate: number;
   attempts: number;
-  /**
-   * The share of requests a budget lets follow the whole policy —
-   * `getRetriedShare`. `1` is no budget, and reproduces the old law exactly.
-   */
   permitted: number;
   /** `fallback: "fail"`: the doomed final attempt fails fast instead of waiting. */
   hasShedFallback: boolean;
@@ -402,9 +271,6 @@ export const fitRetriedWait = (call: {
     permitted: call.permitted,
     hasShedFallback: call.hasShedFallback,
   });
-  // Indexed BY count now, so slot 0 is a call that paid nothing — a fitted
-  // pair of zeroes is the point mass `fittedBelow` already returns for a
-  // spread of zero, so the sum below needs no arm for it.
   const components = probabilities.map((probability, count) =>
     fitComponent(probability, count * mean, count * variance),
   );
@@ -443,17 +309,5 @@ export const fitRetriedWait = (call: {
   };
 };
 
-/**
- * Whether there is a distribution to build at all.
- *
- * Both arms are exact rather than cheap: one attempt IS the target's own
- * truncated quantile, and a failure rate of zero means the second attempt never
- * happens, so the total is the first one. `getEdgeWaitMs` returns that directly,
- * which is what keeps every design without a live retry bit-identical.
- *
- * Both tracks qualify. The p50 is not spared because it is "only the median" —
- * measured against simulation it was the worse of the two on several cases,
- * off by 15% where the p99 was off by 6%.
- */
 export const isRetried = (attempts: number, errorRate: number): boolean =>
   Math.floor(attempts) > 1 && clampRate(errorRate) > 0;

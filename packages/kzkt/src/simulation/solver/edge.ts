@@ -17,15 +17,6 @@ import type { EdgeState } from "kzkt/simulation/output";
 
 export const isAwaited = (edge: Edge): boolean => edge.mode === "sync" || edge.awaited === true;
 
-/**
- * Independent ways of failing, combined.
- *
- * `1 − Π(1 − r)`: the chance that at least one of them happens. Independence is
- * the simplification — in practice a node that is shedding is usually also slow,
- * so its error rate and its timeout rate are correlated and this slightly
- * overstates the total. Named here rather than hidden, and the direction is the
- * safe one for a tool meant to find problems.
- */
 export const combineErrorRates = (...rates: number[]): number =>
   1 - rates.reduce((surviving, rate) => surviving * (1 - clampRate(rate)), 1);
 
