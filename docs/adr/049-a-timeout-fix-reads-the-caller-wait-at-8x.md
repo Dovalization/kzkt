@@ -41,8 +41,9 @@ too.
 
 The two rules solve the design at 8× traffic. They set `timeoutMs` to four times the p99 wait of
 the caller on the edge. In the rule files, the value source is `callerWait`. Its fields are
-`trafficFactor: 8`, `percentile: p99` and `marginFactor: 4`. An unawaited async edge has no caller wait. Its timeout is four times the p99 latency of the
-target at 8× traffic, plus the network time of the edge. The fix preview resolves the fix on a worker, and the dialog shows "Working out the fix…" until
+`trafficFactor: 8`, `percentile: p99` and `marginFactor: 4`. An unawaited async edge has no caller wait. Its timeout is four times the sum of the p99
+latency of the target at 8× traffic and the network time of the edge. The caller wait on a
+synchronous edge also holds the network time, so the two cases agree. The fix preview resolves the fix on a worker, and the dialog shows "Working out the fix…" until
 the answer arrives. The product owner chose this on 2026-12-13.
 
 ## Consequences
