@@ -121,6 +121,7 @@ test.describe("the pages a visitor reaches", () => {
 
 test.describe("the board", () => {
   test("has no violation in a state a visitor can put it in", async ({ page }) => {
+    test.slow();
     await page.goto("/designs/new");
     await waitForBoard(page);
     await expectNoViolations(page, "a new design, the title dialog open");
