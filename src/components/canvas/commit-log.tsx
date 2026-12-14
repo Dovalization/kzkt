@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { diffDesigns } from "kzkt/design/diff";
-import { fromDesignDocument } from "kzkt/design/format/document";
-import { parseDesignText, tryParseDesignText } from "kzkt/design/format/text";
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -14,11 +14,10 @@ import { readRemoteReachableOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./describe-changes";
+import { type DesignFile, parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
 import { components, registryVersion } from "./registry";
 import { useSolveInput } from "./solution-provider";
-
-import type { Design } from "kzkt/design/design";
 
 /**
  * What this design's repository holds, and what each commit did to the numbers.
@@ -51,11 +50,10 @@ import type { Design } from "kzkt/design/design";
  *
  * **Solved as well as diffed.** A commit that says "scaled to 6" has already
  * told you what changed; what a user wants next is what it DID, and this is
- * the one surface that can answer both. Solved under TODAY's workload rather
- * than the one in force at the time — the workload is not part of the design
- * (invariant 4) and no commit carries one, so the honest claim is attributable
- * rather than faithful — the claim the edit strip used to make too, before
- * Phase 38.5 removed it.
+ * the one surface that can answer both. Each side is solved under the workload
+ * its own file holds, so an old commit reads the request classes it was written
+ * for; a file with no workload is solved under today's. The traffic slider is
+ * today's.
  */
 
 /**
@@ -67,8 +65,10 @@ import type { Design } from "kzkt/design/design";
  * sat on "Reading it…" for ever. And a commit this version cannot parse is a
  * different fact from one that holds nothing.
  */
+type CommittedDesign = NonNullable<DesignFile>;
+
 type Reading =
-  | { kind: "read"; design: Design; before: Design | undefined }
+  | { kind: "read"; after: CommittedDesign; before: CommittedDesign | undefined }
   /** This design is not in that commit — it was added later, or removed. */
   | { kind: "absent" }
   /** It is there and this version cannot read it. */
@@ -205,8 +205,11 @@ export function CommitLog() {
           ? { kind: "unreadable", reason: parsed.reason }
           : {
               kind: "read",
-              design: fromDesignDocument(parsed.document),
-              before: toDesign(parentText),
+              after: {
+                design: fromDesignDocument(parsed.document),
+                workload: toWorkload(parsed.document),
+              },
+              before: parseDesignFile(parentText),
             },
       );
     });
@@ -227,15 +230,15 @@ export function CommitLog() {
     // Spread rather than assigned, because `exactOptionalPropertyTypes` makes an
     // explicit `undefined` different from an absent key — and absent is what
     // restores `solve`'s own default of 1.
-    const at = (design: Design) =>
+    const at = ({ design, workload: committedWorkload }: CommittedDesign) =>
       cache.solve({
         design,
-        workload,
+        workload: committedWorkload ?? workload,
         registryVersion,
         ...(trafficFactor === undefined ? {} : { trafficFactor }),
       }).system;
 
-    return { after: at(reading.design), before: reading.before && at(reading.before) };
+    return { after: at(reading.after), before: reading.before && at(reading.before) };
   }, [reading, workload, trafficFactor, cache]);
 
   if (!repository) return null;
@@ -302,19 +305,6 @@ export function CommitLog() {
   );
 }
 
-/** The file a commit holds, as a design — or nothing when it cannot be read. */
-const toDesign = (text: string | undefined): Design | undefined => {
-  if (text === undefined) return undefined;
-  try {
-    return fromDesignDocument(parseDesignText(text).document);
-  } catch {
-    // A commit this version cannot parse is not a commit to draw conclusions
-    // from. The row still lists — what happened is true whether or not we can
-    // read what it produced.
-    return undefined;
-  }
-};
-
 /**
  * What one commit changed, and what that did.
  *
@@ -347,9 +337,9 @@ function CommitReading({ reading, solved }: CommitReadingProps) {
 
   const changes = reading.before
     ? describeChanges(
-        diffDesigns(reading.before, reading.design),
-        reading.before,
-        reading.design,
+        diffDesigns(reading.before.design, reading.after.design),
+        reading.before.design,
+        reading.after.design,
         components,
       )
     : [];

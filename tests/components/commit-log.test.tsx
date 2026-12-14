@@ -2,8 +2,12 @@ import "fake-indexeddb/auto";
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
+
+import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const WORKSPACE_ID = "commit-log-unreadable";
 const REPOSITORY_ID = "local-home";
@@ -17,10 +21,13 @@ vi.mock("@/components/canvas/design-provider", () => ({
 }));
 
 vi.mock("@/components/canvas/solution-provider", () => ({
-  useSolveInput: () => ({ workload: buildDefaultWorkload(""), trafficFactor: 1 }),
+  useSolveInput: () => ({ workload: buildDefaultWorkload("client"), trafficFactor: 1 }),
 }));
 
 import { CommitLog } from "@/components/canvas/commit-log";
+import { buildDesignFile } from "@/components/canvas/design-file";
+import { components, registryVersion } from "@/components/canvas/registry";
+import { formatLatency } from "@/shared/lib/format";
 import { commit } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
@@ -41,5 +48,53 @@ describe("a commit whose design file does not parse", () => {
         /This version cannot read the file that commit holds: .*from before kzkt\/design@1/,
       ),
     ).toBeVisible();
+  });
+});
+
+describe("a commit solved for its figures", () => {
+  const design: Design = {
+    title: "Reads",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1, params: {} },
+      { id: "api", componentId: "app-server", replicas: 2, params: {} },
+    ],
+    edges: [
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+        carries: ["read"],
+      },
+    ],
+  };
+  const committedWorkload: WorkloadInput = {
+    rps: 2000,
+    requestClasses: [{ id: "read", label: "Reads", entryNodeId: "client", traffic: { share: 1 } }],
+  };
+  const formatP99 = (workload: WorkloadInput): string =>
+    formatLatency(solve({ design, workload, registryVersion }, { components }).system.p99);
+
+  it("uses the workload in that commit's file, not today's", async () => {
+    const committedP99 = formatP99(committedWorkload);
+    expect(committedP99).not.toBe(formatP99(buildDefaultWorkload("client")));
+
+    await initRepository(WORKSPACE_ID, REPOSITORY_ID);
+    await writeFile(
+      WORKSPACE_ID,
+      REPOSITORY_ID,
+      DESIGN_PATH,
+      buildDesignFile(design, committedWorkload),
+    );
+    await commit(WORKSPACE_ID, REPOSITORY_ID, "Add reads", {
+      name: "Ada",
+      email: "ada@example.com",
+    });
+
+    render(<CommitLog />);
+    await userEvent.click(await screen.findByRole("button", { name: /Add reads/ }));
+
+    expect(await screen.findByText(committedP99)).toBeVisible();
   });
 });
