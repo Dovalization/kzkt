@@ -2,7 +2,7 @@
 
 KZKT is a board where you assemble a system from typed blocks (app servers, caches, databases, queues, third-party APIs), connect them, and then run it. Turn the traffic up and you watch what saturates, what queues and what cascades.
 
-This article asks it a plain question: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
+For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 
 Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is not a deploy. It is a support ticket, and the provider asks for that ticket weeks in advance.
 
