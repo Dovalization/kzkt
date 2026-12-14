@@ -61,6 +61,8 @@ Refactor first. If a name, a type, or an extracted function can carry it, that i
 
 Do not restate the next line. Do not describe what a function does when its name and signature already say it.
 
+When you touch a file, delete a comment that has low value. Do not make it shorter: a shorter comment that restates the code still restates it. Keep a comment only for a hidden constraint, an invariant that the code cannot show, or the workaround for a defect. A stale decision in a comment is usually a deletion, because its record already holds it.
+
 **Decisions belong in the docs, not beside the code.** Why an alternative was rejected, what a phase changed, what went wrong last time — those go to `docs/adr/`, `docs/roadmaps/`, or `docs/evidence/`.
 
 A decision written in two places drifts, and the copy next to the code is the one that rots, because the docs get revisited when the decision is revisited and the comment does not. Audited 2026-08-14 across `src/design/`, every stale comment found was of exactly this kind: `Edge.fallback` documented as read by nothing while the solver read it in three places; `Provenance` documented as unimplemented while both importers wrote it; four comments citing a content hash deleted by the invariant one of them cited as its authority. Each was long, well argued, and false — which is worse than absent, because length reads as authority.
@@ -73,6 +75,8 @@ Each layer is a thing that the next reader unwraps before they see what happens.
 - **A function that only wraps a lookup.** Export the map and index it: `TEXT_TONE[tone]`, not `getToneClass(tone)`. CS020 finds a function whose whole body indexes an upper-case map with its one parameter.
 - **Library machinery where a plain object works.** `cva` is for a variant component with a base class, defaults and more than one axis, as in `ui/button.tsx` and `ui/badge.tsx`. A map from one key to one class is a `Record<Tone, string>`, as `TEXT_TONE` in `src/shared/lib/colours.ts` is. The record is also stricter: a missing key does not compile.
 - **A primitive that stands in for a different thing.** A button that looks like a badge is a `Button` with the classes of a chip, not `Badge render={<button>}`. The component says what the thing is, and the classes say how it looks.
+
+A name is earned by work (`cn()`, `await`, a comparison) or by a second reader. A literal that one place uses earns none, and a bare index into a map can stay inline.
 
 ## Naming
 
@@ -171,6 +175,8 @@ logPosition;
 ```
 
 `sequenceNumber` is longer than `seq` and says no more, so length is not the test. When two fields share a name and mean different things, each gets its own name. The history's position became `logPosition`, and the counter that tells one refusal from the next became `occurrence`.
+
+Name the value that a function returns, not what its caller does with it. Before you write a new phrase, read the names around it and use their pattern. `fix.ts` has `getPredicateThreshold` and `getDrainPlateauMs`. So the threshold that clears a rule is `getClearingThreshold`, not `getBoundaryToStayUnder`. When a rename leaves two words for one concept in a file, keep one of them.
 
 ### Where a preposition goes
 
@@ -1014,6 +1020,10 @@ Publishing...
 ```
 
 Avoid generic `Loading...` when the action is known.
+
+### Give Each Part Of A Value Its Own Field
+
+`docs/reference/UI.md` §2 holds this rule: a user never types a separator that a format needs. Keep the parts apart in the code too. A function returns `{ subject, body }`, and one function joins them where a string is needed.
 
 ## Next.js App Router
 
