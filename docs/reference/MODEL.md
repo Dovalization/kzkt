@@ -844,7 +844,8 @@ same total (ADR-050). So the case comes from a file that was edited or merged by
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. `queueing`
 fires only when the thread pool is full (§1.5), so each status that it names is a limit. The
-**critical path** follows `setsCallerWait.p99` from each workload source. It starts at each workload
+**critical path** follows `setsCallerWait.p99` from each workload source. It reads the p99 track
+only, because the headline is a p99. A p50 path can be a different chain of calls. It starts at each workload
 source, because every node flags its slowest call, and all the flags together make a forest, not a
 path. A tie flags each edge with the worst wait, so the path can branch.
 
