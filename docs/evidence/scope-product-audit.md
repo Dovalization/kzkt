@@ -47,6 +47,9 @@ decisions. "Decisions from the review" holds them, and step 8 starts from them.
 On 2026-12-06, the browser check of Phase 57.5 gave one more observation, A87. It came after the
 triage, so it has no candidate phase. "Observations after the audit" holds it.
 
+On 2026-12-13, the items that later commits repaired got a line that says which commit did it. The
+items are A18, A28, A32, A36, A41, A70, A71, A74, A76 and A77.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 private, made on 2026-09-11, and this note calls it the audit repository. The filler design opens on the board
@@ -788,8 +791,8 @@ found four observations:
   the same figure off the card for this reason. The inspector also offers "Autoscales with load"
   on a client.
 - Repaired, added 2026-12-13: after `675b6efd`, a client card shows no replica stepper, and a press
-  on its row does not step it. After `f49ebcea`, the inspector of a client shows Sends, P99, Errors
-  and In flight, and no backlog or capacity rows. After `d6f3896f`, it shows no autoscale checkbox.
+  on its row does not step it. After `419d3dc4`, the inspector of a client shows Sends, P99, Errors
+  and In flight, and no backlog or capacity rows. After `4b2918c6`, it shows no autoscale checkbox.
 
 **A19. `network.cross-zone-sync-call` still fires after the user prices the hop.**
 
@@ -1171,6 +1174,12 @@ again in the same step.
   of the posts, which are 2% of the traffic. The timeline reads have a p99 of 57.1 ms, and nothing
   on the board says so. No surface shows a p50 for the design or for a request type. An edge
   shows the p50 and the p99 that its caller waits, which is the workaround.
+- Repaired, added 2026-12-13: after `be47a813`, the header gives the p50 and the p99 of the
+  slowest request type, and names it when the workload has more than one. After `9b2b70ac`, the
+  bar stays on one row as it narrows. At 1,352 px and below it drops the words "Slowest" and the
+  name of the type. At 1,129 px and below it drops "of the … answered". The tooltip of the
+  readings still names the type. It also says that the p99 counts only the answered requests.
+  Still open: the header does not show the pair of the other types. The traffic panel does.
 
 **A29. The derivation names a request type by its identifier.**
 
@@ -1202,6 +1211,10 @@ again in the same step.
 - Saw: the inspector of Posts opens at the same scroll, so its name, its fleet and its readings
   are above the view. During the build, the audit typed a name into a field that was not on
   screen, and the name went nowhere.
+- Repaired, added 2026-12-13: after `9427330f`, a new selection opens the inspector at its top.
+  After `a5e8223f`, placing a card puts the focus in its name field, so a name goes to the field
+  that the user sees. After `242db28e`, a fade at the foot of the inspector shows that more lies
+  below.
 
 **A33. Caveats refer to figures "below" them, and the inspector shows none below them.**
 
@@ -1240,6 +1253,9 @@ again in the same step.
 - Reproduction: size option R. The cache goes from 3 to 32 replicas, and the store from 6 to 14.
 - Saw: 37 clicks on "+". The inspector has no replica field, and the card has no field to type
   into.
+- Repaired, added 2026-12-13: after `9427330f`, "Replicas" is a number field with the mark of its
+  source. After `e70bcb61`, a number field puts the stored figure back on blur, trims a paste, and
+  steps along the grid of its step. After `675b6efd`, a client card has no replica stepper.
 
 **A37. The app has no copy of a design, and no comparison of two options.**
 
@@ -1301,6 +1317,10 @@ again in the same step.
   So no surface shows a product name. No note names SQS.
 - The palette also keeps its last search when it opens again. So the user must select the old
   text before each new search.
+- Repaired, added 2026-12-13: after `59c5000b`, the palette matches the products that each
+  component lists. After `edaab5c5`, the port of a client suggests the CDN. After `fce2f8a9`, a
+  search lists the best match first, so Return takes it. A search for "CDN" from a client no
+  longer puts the load balancer first.
 
 **A42. A timeout on a request type that never reaches an edge silences `retry.without-timeout`.**
 
@@ -2137,7 +2157,10 @@ for the first type only.**
   showed 10,000 rps where it expected approximately 40,000, and it typed the fan-out again.
 - Repaired, added 2026-12-13: after `e9f4d8f9`, a new request type takes a share of 1/(n+1) and
   copies the edge values of the first type. The split of reads and writes lost the edge values in
-  the same way, and `7d330689` fixed that path.
+  the same way, and `7d330689` fixed that path. After `2054deb3`, the traffic panel says that the
+  slider and the request types are one control, and that a new type starts as Read. After
+  `d23154e2`, a change of request types is one undo step, with the edges that it re-keyed. An undo
+  no longer leaves edges that name types the workload has lost.
 
 **A71. With one request type, no edge can send reads and writes to different nodes, and the
 control for it appears only with a second type.**
@@ -2155,7 +2178,9 @@ control for it appears only with a second type.**
   something else first.
 - Repaired, added 2026-12-13: Phase 59 closed A71 with no change. After `ab360fee`, each edge of a
   workload with one request type shows Reads and Writes under "Carries". The first box that the
-  user clears splits the type into reads and writes.
+  user clears splits the type into reads and writes. After `ec30b76c`, an edge shows the per-type
+  fields only for the types that can reach it. After `6effd982`, a new edge says that it carries
+  every type, where the other edges of its source carry fewer.
 
 **A72. A fan-out cannot say that its calls are independent, so one failed call fails the whole
 request.**
@@ -2197,6 +2222,8 @@ inspector.**
   `overflow: hidden`, which still lets the browser scroll it, and the closed inspector sits past
   its right edge (`globals.css`, `ui/sidebar.tsx`). The audit found no call that scrolls it.
 - Why it matters: the persona lost the toolbar and the inspector in the middle of a task.
+- Repaired, added 2026-12-13: after `02149d75`, the frame of the board cannot scroll, so the
+  toolbar and the inspector stay in view.
 
 **A75. "Lay the design out by flow" can do nothing, and then says nothing.**
 
@@ -2238,7 +2265,8 @@ inspector.**
   placement near the right edge lands under the pointer, and the placed card then opens it. After
   `61b196a1`, a selection that the inspector covers moves the board to the left, until the
   selection is clear of the inspector. After `3354fc14` and `b3227c5f`, a toast with Undo shows
-  when an edge stops a request type and when the user applies a fix.
+  when an edge stops a request type and when the user applies a fix. After `dd3eb0d3`, the pan
+  clear of the inspector needs no sidebar around the board.
 
 **A78. The ticks of the traffic slider have no labels, and a row of the list does not move the
 slider.**

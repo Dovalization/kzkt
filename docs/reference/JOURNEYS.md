@@ -785,45 +785,45 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 
 ### The decision maker (§3)
 
-| Story | Result  | Observations                   | Candidate phase                                           |
-| ----- | ------- | ------------------------------ | --------------------------------------------------------- |
-| D1.1  | partial | A44, A80                       | 59 landed, the fresh pass decides                         |
-| D1.2  | holds   | A30, A32                       | 59 landed                                                 |
-| D1.3  | holds   | A41                            | 59, landed                                                |
-| D1.4  | holds   | A13, A31, A69, A71             | 54 landed, 56 step 5 landed, 59 landed                    |
-| D1.5  | partial | A9, A21, A33                   | 56, 59 landed                                             |
-| D1.6  | holds   | A1                             | 56 step 4 landed, 66 landed                               |
-| D2.1  | holds   | A23, A71                       | 54 landed, 59 landed                                      |
-| D2.2  | holds   | A23, A29, A70, A71             | 54 landed, 59 landed                                      |
-| D2.3  | holds   | A25                            | 54, landed                                                |
-| D2.4  | partial | —                              | known limit                                               |
-| D2.5  | fails   | —                              | known limit                                               |
-| D3.1  | holds   | A26, A73, A78                  | 54 landed, 59 landed                                      |
-| D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54 landed, 56 steps 2 and 3 landed, 56 second pass, later |
-| D3.3  | holds   | A17, A28, A40                  | 54, landed                                                |
-| D3.4  | holds   | A29                            | 59 landed                                                 |
-| D3.5  | partial | A1, A2, A15, A36               | 56 steps 2 and 4 landed, 59 landed, later                 |
-| D3.6  | fails   | A45                            | 58                                                        |
-| D3.7  | partial | A11, A19                       | 54 landed, not scheduled                                  |
-| D4.1  | partial | A37                            | 58                                                        |
-| D4.2  | partial | A37                            | 58                                                        |
-| D4.3  | fails   | A37                            | 58                                                        |
-| D4.4  | partial | —                              | 58                                                        |
-| D4.5  | fails   | A27                            | 58                                                        |
-| D4.6  | partial | A10, A20, A43                  | 54 landed, 56, 60                                         |
-| D4.7  | fails   | A49                            | parked until 58                                           |
-| D5.1  | partial | A4, A10, A11, A34, A42         | 54 landed, 56 step 3 landed, 56 second pass               |
-| D5.2  | holds   | —                              | —                                                         |
-| D5.3  | fails   | A46                            | 58                                                        |
-| D5.4  | partial | A13, A42                       | 54 landed, 56 step 5 landed, not scheduled                |
-| D6.1  | fails   | A47                            | 58                                                        |
-| D6.2  | partial | A48                            | 58                                                        |
-| D6.3  | partial | A47                            | 58                                                        |
-| D7.1  | holds   | —                              | 70, 72 landed                                             |
-| D7.2  | holds   | —                              | 70, 72 landed                                             |
-| D7.3  | holds   | —                              | 71, 72 landed                                             |
-| D7.4  | holds   | —                              | 71, 72 landed                                             |
-| D7.5  | holds   | —                              | 72 landed                                                 |
+| Story | Result  | Observations                      | Candidate phase                                           |
+| ----- | ------- | --------------------------------- | --------------------------------------------------------- |
+| D1.1  | partial | A18, A44, A76, A80                | 59 landed, the fresh pass decides                         |
+| D1.2  | holds   | A30, A32                          | 59 landed                                                 |
+| D1.3  | holds   | A41                               | 59, landed                                                |
+| D1.4  | holds   | A13, A31, A69, A71, A74, A75, A77 | 54 landed, 56 step 5 landed, 59 landed                    |
+| D1.5  | partial | A9, A21, A33                      | 56, 59 landed                                             |
+| D1.6  | holds   | A1                                | 56 step 4 landed, 66 landed                               |
+| D2.1  | holds   | A23, A71                          | 54 landed, 59 landed                                      |
+| D2.2  | holds   | A23, A29, A70, A71                | 54 landed, 59 landed                                      |
+| D2.3  | holds   | A25                               | 54, landed                                                |
+| D2.4  | partial | —                                 | known limit                                               |
+| D2.5  | fails   | —                                 | known limit                                               |
+| D3.1  | holds   | A26, A73, A78                     | 54 landed, 59 landed                                      |
+| D3.2  | partial | A3, A5, A8, A12, A40, A72, A79    | 54 landed, 56 steps 2 and 3 landed, 56 second pass, later |
+| D3.3  | holds   | A17, A28, A40                     | 54, landed                                                |
+| D3.4  | holds   | A29                               | 59 landed                                                 |
+| D3.5  | partial | A1, A2, A15, A36                  | 56 steps 2 and 4 landed, 59 landed, later                 |
+| D3.6  | fails   | A45                               | 58                                                        |
+| D3.7  | partial | A11, A19                          | 54 landed, not scheduled                                  |
+| D4.1  | partial | A37                               | 58                                                        |
+| D4.2  | partial | A37                               | 58                                                        |
+| D4.3  | fails   | A37                               | 58                                                        |
+| D4.4  | partial | —                                 | 58                                                        |
+| D4.5  | fails   | A27                               | 58                                                        |
+| D4.6  | partial | A10, A20, A43                     | 54 landed, 56, 60                                         |
+| D4.7  | fails   | A49                               | parked until 58                                           |
+| D5.1  | partial | A4, A10, A11, A34, A42            | 54 landed, 56 step 3 landed, 56 second pass               |
+| D5.2  | holds   | —                                 | —                                                         |
+| D5.3  | fails   | A46                               | 58                                                        |
+| D5.4  | partial | A13, A42                          | 54 landed, 56 step 5 landed, not scheduled                |
+| D6.1  | fails   | A47                               | 58                                                        |
+| D6.2  | partial | A48                               | 58                                                        |
+| D6.3  | partial | A47                               | 58                                                        |
+| D7.1  | holds   | —                                 | 70, 72 landed                                             |
+| D7.2  | holds   | —                                 | 70, 72 landed                                             |
+| D7.3  | holds   | —                                 | 71, 72 landed                                             |
+| D7.4  | holds   | —                                 | 71, 72 landed                                             |
+| D7.5  | holds   | —                                 | 72 landed                                                 |
 
 ### The operator (§4)
 
