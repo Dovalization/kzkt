@@ -1,14 +1,10 @@
-import {
-  isK8sWorkload,
-  parseManifests,
-  readManifests,
-} from "kzkt/design/kubernetes-import/manifest";
+import { isK8sWorkload, readManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
 /**
  * Manifest reading, Phase 8 step 0. A manifest set is untrusted, user-supplied
  * text arriving at runtime with no build-time gate ahead of it — the property
- * under test throughout is that `parseManifests` never throws and always
+ * under test throughout is that `readManifests` never throws and always
  * returns whatever it could recognize, rather than failing the whole upload
  * over one bad or irrelevant document.
  */
@@ -95,23 +91,23 @@ data:
   new-checkout: "true"
 `;
 
-describe("parseManifests", () => {
+describe("the resources readManifests reads", () => {
   it("parses a single Deployment", () => {
-    const resources = parseManifests(DEPLOYMENT);
+    const resources = readManifests(DEPLOYMENT).resources;
 
     expect(resources).toHaveLength(1);
     expect(resources[0]).toMatchObject({ kind: "Deployment", metadata: { name: "checkout-api" } });
   });
 
   it("parses a StatefulSet, a Service and an Ingress", () => {
-    expect(parseManifests(STATEFUL_SET)[0]).toMatchObject({ kind: "StatefulSet" });
-    expect(parseManifests(SERVICE)[0]).toMatchObject({ kind: "Service" });
-    expect(parseManifests(INGRESS)[0]).toMatchObject({ kind: "Ingress" });
+    expect(readManifests(STATEFUL_SET).resources[0]).toMatchObject({ kind: "StatefulSet" });
+    expect(readManifests(SERVICE).resources[0]).toMatchObject({ kind: "Service" });
+    expect(readManifests(INGRESS).resources[0]).toMatchObject({ kind: "Ingress" });
   });
 
   it("reads every `---`-separated document in one text", () => {
     const bundle = [DEPLOYMENT, SERVICE, STATEFUL_SET].join("\n---\n");
-    const resources = parseManifests(bundle);
+    const resources = readManifests(bundle).resources;
 
     expect(resources.map((resource) => resource.kind)).toEqual([
       "Deployment",
@@ -126,21 +122,21 @@ describe("parseManifests", () => {
     // and that happens a step later, once there is a component table.
     const bundle = [CONFIG_MAP, DEPLOYMENT].join("\n---\n");
 
-    expect(parseManifests(bundle)).toHaveLength(1);
+    expect(readManifests(bundle).resources).toHaveLength(1);
   });
 
   it("skips a malformed document but keeps reading the ones around it", () => {
     const malformed = "kind: [this is not valid YAML {{";
     const bundle = [DEPLOYMENT, malformed, SERVICE].join("\n---\n");
 
-    const resources = parseManifests(bundle);
+    const resources = readManifests(bundle).resources;
     expect(resources.map((resource) => resource.kind)).toEqual(["Deployment", "Service"]);
   });
 
   it("skips an empty document between separators", () => {
     const bundle = `${DEPLOYMENT}\n---\n\n---\n${SERVICE}`;
 
-    expect(parseManifests(bundle).map((resource) => resource.kind)).toEqual([
+    expect(readManifests(bundle).resources.map((resource) => resource.kind)).toEqual([
       "Deployment",
       "Service",
     ]);
@@ -154,13 +150,13 @@ describe("parseManifests", () => {
       "spec:\n  replicas: 3\n  strategy:\n    type: RollingUpdate",
     );
 
-    expect(parseManifests(withExtraFields)).toHaveLength(1);
+    expect(readManifests(withExtraFields).resources).toHaveLength(1);
   });
 
   it("never throws, even on text that is not YAML at all", () => {
-    expect(() => parseManifests("not yaml at all: {{{")).not.toThrow();
-    expect(() => parseManifests("")).not.toThrow();
-    expect(parseManifests("")).toEqual([]);
+    expect(() => readManifests("not yaml at all: {{{").resources).not.toThrow();
+    expect(() => readManifests("").resources).not.toThrow();
+    expect(readManifests("").resources).toEqual([]);
   });
 
   it("reads Kubernetes' own replica default as absent, not as 1", () => {
@@ -168,7 +164,7 @@ describe("parseManifests", () => {
     // only what the manifest actually says.
     const noReplicas = DEPLOYMENT.replace("  replicas: 3\n", "");
 
-    const [deployment] = parseManifests(noReplicas);
+    const [deployment] = readManifests(noReplicas).resources;
     expect(
       deployment && isK8sWorkload(deployment) ? deployment.spec.replicas : undefined,
     ).toBeUndefined();
@@ -177,8 +173,8 @@ describe("parseManifests", () => {
 
 describe("isK8sWorkload", () => {
   it("is true for a Deployment and a StatefulSet", () => {
-    const [deployment] = parseManifests(DEPLOYMENT);
-    const [statefulSet] = parseManifests(STATEFUL_SET);
+    const [deployment] = readManifests(DEPLOYMENT).resources;
+    const [statefulSet] = readManifests(STATEFUL_SET).resources;
     if (!deployment || !statefulSet) throw new Error("expected both fixtures to parse");
 
     expect(isK8sWorkload(deployment)).toBe(true);
@@ -186,8 +182,8 @@ describe("isK8sWorkload", () => {
   });
 
   it("is false for a Service and an Ingress", () => {
-    const [service] = parseManifests(SERVICE);
-    const [ingress] = parseManifests(INGRESS);
+    const [service] = readManifests(SERVICE).resources;
+    const [ingress] = readManifests(INGRESS).resources;
     if (!service || !ingress) throw new Error("expected both fixtures to parse");
 
     expect(isK8sWorkload(service)).toBe(false);
@@ -199,12 +195,6 @@ describe("readManifests", () => {
   const CONFIG_MAP = "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\ndata:\n  key: value\n";
   const DAEMON_SET =
     "kind: DaemonSet\nmetadata:\n  name: otel-collector\nspec:\n  template:\n    spec:\n      containers: []\n";
-
-  it("gives the resources that parseManifests gives", () => {
-    const text = [DEPLOYMENT, CONFIG_MAP].join("\n---\n");
-
-    expect(readManifests(text).resources).toEqual(parseManifests(text));
-  });
 
   it("names each object of a kind that the import does not read (A51)", () => {
     const { unread } = readManifests([DEPLOYMENT, CONFIG_MAP, DAEMON_SET].join("\n---\n"));

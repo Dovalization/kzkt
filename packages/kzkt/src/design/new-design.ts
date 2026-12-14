@@ -1,6 +1,4 @@
 import { SCENARIO_ENTRY_NODE_ID } from "kzkt/scenario/scenario";
-import { buildDefaultWorkload, type WorkloadInput } from "kzkt/simulation/workload";
-import { z } from "zod";
 
 import type { Design } from "./design";
 import type { Scenario } from "kzkt/scenario/scenario";
@@ -63,37 +61,3 @@ export function buildStarterDesign(scenario: Scenario): Design {
     ...(starter?.routes ? { routes: starter.routes } : {}),
   };
 }
-
-export const NewDesign = z.object({
-  title: z.string().trim().min(1).max(120),
-  // No `.finite()`: Zod 4's `z.number()` already rejects NaN and Infinity, so
-  // it would be a constraint that never fires. The ceiling is not doing that
-  // job either -- it is there for the large FINITE number a bare `z.number()`
-  // happily takes, which is the one a fat finger actually produces.
-  rps: z.number().min(1).max(10_000_000),
-});
-export type NewDesign = z.infer<typeof NewDesign>;
-
-export interface DesignAndWorkload {
-  design: Design;
-  workload: WorkloadInput;
-}
-
-/**
- * The document AND the workload a new design starts as.
- *
- * Both, because a design stored with a null workload is not a complete row: the
- * canvas would synthesise the same one on open, and only one of those two is
- * something another client can read back.
- */
-export const buildNewDesignFrom = (
-  request: NewDesign,
-  idFactory: () => string,
-): DesignAndWorkload => {
-  const design = buildSeedDesign(idFactory, request.title.trim());
-
-  return {
-    design,
-    workload: { ...buildDefaultWorkload(design.nodes[0]?.id ?? ""), rps: request.rps },
-  };
-};

@@ -119,10 +119,6 @@ export type K8sIngressResource = z.infer<typeof K8sIngress>;
 export const isK8sWorkload = (resource: K8sResource): resource is K8sWorkloadResource =>
   resource.kind === "Deployment" || resource.kind === "StatefulSet";
 
-/** Every recognized resource in a manifest set, in document order. Never throws. */
-export const parseManifests = (yamlText: string): K8sResource[] =>
-  readManifests(yamlText).resources;
-
 /** An object of Kubernetes that the import did not read into a resource. */
 export interface UnreadObject {
   kind: string;
@@ -145,7 +141,8 @@ export interface ManifestReading {
 }
 
 /**
- * `parseManifests`, and each object that it left out.
+ * Every recognized resource in a manifest set, in document order, and each
+ * object that it left out. Never throws.
  */
 export const readManifests = (yamlText: string): ManifestReading => {
   const objects = parseAllDocuments(yamlText).flatMap((document): unknown[] => {

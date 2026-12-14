@@ -1,5 +1,5 @@
 import { findWorkloadComponent } from "kzkt/design/kubernetes-import/component-mapping";
-import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
+import { isK8sWorkload, readManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
 import type { K8sWorkloadResource } from "kzkt/design/kubernetes-import/manifest";
@@ -14,7 +14,7 @@ const workload = (
   kind: "Deployment" | "StatefulSet",
   image: string | undefined,
 ): K8sWorkloadResource => {
-  const [resource] = parseManifests(`
+  const [resource] = readManifests(`
 kind: ${kind}
 metadata:
   name: subject
@@ -25,7 +25,7 @@ spec:
       containers:
         - name: subject
           ${image ? `image: ${image}` : ""}
-`);
+`).resources;
 
   if (!resource || !isK8sWorkload(resource)) {
     throw new Error("expected the fixture to parse as a workload");

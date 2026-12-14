@@ -1,10 +1,10 @@
 import { inferEdges } from "kzkt/design/kubernetes-import/edges";
-import { parseManifests } from "kzkt/design/kubernetes-import/manifest";
+import { readManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
 /**
  * Edge inference, Phase 8 step 2. Every fixture is a full manifest bundle
- * parsed through `parseManifests`, not a hand-built `K8sResource` — the
+ * parsed through `readManifests`, not a hand-built `K8sResource` — the
  * property under test is what a real upload produces, not the shape of an
  * intermediate type.
  */
@@ -57,7 +57,9 @@ spec:
 
 describe("inferEdges", () => {
   it("connects a caller to the workload behind the Service it names in an env var", () => {
-    const resources = parseManifests([CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"));
+    const resources = readManifests(
+      [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"),
+    ).resources;
     const edges = inferEdges(resources);
 
     expect(edges).toHaveLength(1);
@@ -68,13 +70,13 @@ describe("inferEdges", () => {
   it("names no edge when the referenced Service matches no workload in this set", () => {
     // orders-db's own StatefulSet was left out of the upload — the Service
     // and the reference both exist, but there is nothing here to connect to.
-    const resources = parseManifests([CHECKOUT_API, ORDERS_DB_SERVICE].join("\n---\n"));
+    const resources = readManifests([CHECKOUT_API, ORDERS_DB_SERVICE].join("\n---\n")).resources;
 
     expect(inferEdges(resources)).toEqual([]);
   });
 
   it("names no edge when nothing references the Service at all", () => {
-    const resources = parseManifests([ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"));
+    const resources = readManifests([ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n")).resources;
 
     expect(inferEdges(resources)).toEqual([]);
   });
@@ -84,7 +86,9 @@ describe("inferEdges", () => {
       "value: orders-db",
       "value: postgres://orders-db:5432/orders",
     );
-    const resources = parseManifests([withUrl, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"));
+    const resources = readManifests(
+      [withUrl, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"),
+    ).resources;
 
     expect(inferEdges(resources)).toHaveLength(1);
   });
@@ -94,9 +98,9 @@ describe("inferEdges", () => {
       "env:\n            - name: ORDERS_DB_HOST\n              value: orders-db",
       "env:\n            - name: ORDERS_DB_HOST\n              value: orders-db\n            - name: ORDERS_DB_URL\n              value: postgres://orders-db:5432",
     );
-    const resources = parseManifests(
+    const resources = readManifests(
       [withDuplicateRefs, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"),
-    );
+    ).resources;
 
     expect(inferEdges(resources)).toHaveLength(1);
   });
@@ -106,16 +110,16 @@ describe("inferEdges", () => {
       "containers:\n        - name: orders-db\n          image: postgres:16",
       "containers:\n        - name: orders-db\n          image: postgres:16\n          env:\n            - name: SELF\n              value: orders-db",
     );
-    const resources = parseManifests([selfReferencing, ORDERS_DB_SERVICE].join("\n---\n"));
+    const resources = readManifests([selfReferencing, ORDERS_DB_SERVICE].join("\n---\n")).resources;
 
     expect(inferEdges(resources)).toEqual([]);
   });
 
   it("draws one edge per workload a Service's selector matches, when it matches more than one", () => {
     const secondBackend = ORDERS_DB.replace("name: orders-db", "name: orders-db-replica-tracker");
-    const resources = parseManifests(
+    const resources = readManifests(
       [CHECKOUT_API, ORDERS_DB, secondBackend, ORDERS_DB_SERVICE].join("\n---\n"),
-    );
+    ).resources;
 
     const edges = inferEdges(resources);
     expect(edges.map((edge) => edge.to.metadata.name).sort()).toEqual([
@@ -126,7 +130,7 @@ describe("inferEdges", () => {
 
   /** A caller with one env value, and a Service named `ad` in front of a workload. */
   const resourcesNaming = (value: string) =>
-    parseManifests(
+    readManifests(
       [
         CHECKOUT_API.replace("value: orders-db", `value: ${JSON.stringify(value)}`),
         ORDERS_DB.replace("name: orders-db", "name: ad").replaceAll("app: orders-db", "app: ad"),
@@ -135,7 +139,7 @@ describe("inferEdges", () => {
           "app: ad",
         ),
       ].join("\n---\n"),
-    );
+    ).resources;
 
   it.each([
     ["a bare name", "ad"],
