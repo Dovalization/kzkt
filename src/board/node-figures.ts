@@ -1,3 +1,5 @@
+import { getRefusedShare } from "kzkt/simulation/refused-share";
+
 import {
   ERROR_FLOOR,
   formatCount,
@@ -5,7 +7,6 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
-  getRefusedShare,
   isFailing,
 } from "@/shared/lib/format";
 

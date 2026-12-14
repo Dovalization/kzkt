@@ -318,9 +318,14 @@ change to the design.
 
 ### The rule language
 
-- **One new node clause, `waitsOnCall`.** It is true of a node whose thread pool is full and
-  names the call that its threads wait on. `service.blocked-not-busy` and
-  `service.thread-pool-full-near-capacity` read it.
+- **Two new node clauses.**
+  - `waitsOnCall` is true of a node whose thread pool is full and names the call that its
+    threads wait on. `service.blocked-not-busy` and `service.thread-pool-full-near-capacity`
+    read it.
+  - `refusedShare` is the share of the offered rate that the stated rate limit of a node
+    refuses. It is absent for a node that states no limit. `retry.into-rate-limit` reads it, so
+    the rule also fires where the node behind the limit is full and reads `saturated` or
+    `shedding`.
 
 ### The solve
 

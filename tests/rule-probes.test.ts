@@ -482,6 +482,44 @@ describe("probe R: each rule fires where it should, and stays silent in its near
   });
 });
 
+describe("retry.into-rate-limit behind a fleet that is also full", () => {
+  /*
+   * The backend admits 5,000 a second and serves 3,000, so it reads `saturated`, which outranks
+   * `limited`. Its limit still refuses, so a retry into it still spends the limit.
+   */
+  const fullBehindItsLimit = (edgePatch: Partial<Edge>): Harness => ({
+    design: design(
+      [
+        node("client", "client"),
+        node("app", "app-server", 8),
+        node("backend", "app-server", 1, { rateLimitRps: 5000 }),
+      ],
+      [edge("client", "app"), edge("app", "backend", { timeoutMs: 3000, ...edgePatch })],
+    ),
+    workload: reads(8000),
+  });
+
+  it("fires on the retried edge", () => {
+    const retried = fullBehindItsLimit({ retry: { attempts: 2 } });
+    const solution = solve(
+      {
+        design: retried.design,
+        workload: retried.workload,
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      { components: COMPONENTS },
+    );
+    expect(solution.nodes.backend?.status).toBe("saturated");
+
+    expect(firedRuleIds(retried)).toContain("retry.into-rate-limit");
+  });
+
+  it("stays silent with no retry", () => {
+    expect(firedRuleIds(fullBehindItsLimit({}))).not.toContain("retry.into-rate-limit");
+  });
+});
+
 describe("probe G: where a developer expects a warning", () => {
   it("A12: a queue that nothing consumes", () => {
     const queueWithNoConsumer: Harness = {

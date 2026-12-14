@@ -29,7 +29,7 @@ match:
       amplification: { gt: 1 }
       to:
         node:
-          status: limited
+          refusedShare: { gt: 0 }
 
 supersededBy:
   - solve.did-not-converge

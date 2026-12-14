@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { CATEGORY_LABELS } from "kzkt/registry/component";
+import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
@@ -17,7 +18,6 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
-  getRefusedShare,
   getShedShare,
 } from "@/shared/lib/format";
 

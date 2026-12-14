@@ -1,3 +1,4 @@
+import { getRefusedShare } from "../refused-share";
 import { getRequestClassValue } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
 
@@ -193,6 +194,9 @@ export const matchesNode = (
     isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
+    isClauseMet(where.refusedShare, (want) =>
+      matchesPredicate(state?.rateLimit === undefined ? undefined : getRefusedShare(state), want),
+    ) &&
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
     isClauseMet(
       where.inGroup,

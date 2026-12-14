@@ -84,6 +84,14 @@ export const NodePredicate = z.object({
      * that turned it down is judged on the number the solver actually used.
      */
     hitRate: NumericPredicate.optional(),
+    /**
+     * The share of what the node was offered that its stated rate limit refused. Absent unless
+     * the node states a limit, so a rule naming it skips every other node.
+     *
+     * A number rather than the status `limited`, because a fleet that is also full behind its
+     * limit reads `saturated` or `shedding`, which outrank `limited`, and its limit still refuses.
+     */
+    refusedShare: NumericPredicate.optional(),
 
     /** Matches if the node belongs to a group carrying this tag. */
     inGroup: z.object({ tag: z.string() }).optional(),
