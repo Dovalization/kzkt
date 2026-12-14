@@ -76,6 +76,10 @@ old edge was. A panel that never takes the space cannot leave a hole in it.
 shrinks with the findings, and the traffic slider moves the findings. The board refits only
 when the user opens, closes or collapses the panel, or picks another tab. A refit under a drag zooms the board while the hand is on it.
 
+**The inspector scrolls, and a fade shows when more lies below.** The inspector hides its
+scrollbar. A fade of 24 px in the panel's own colour covers the foot of its scroll region. The
+fade clears over the last 24 px of scrolling. A browser without scroll timelines shows no fade.
+
 ### The node face — direction, decided 2026-09-03
 
 Ten layouts were drawn on the board's own ground at true proportion, every one showing the

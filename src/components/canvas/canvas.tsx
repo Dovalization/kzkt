@@ -114,7 +114,7 @@ function InspectorScroll() {
   );
 
   return (
-    <SidebarContent key={subjectKey} className="min-h-0 overflow-y-auto">
+    <SidebarContent key={subjectKey} className="inspector-scroll min-h-0 overflow-y-auto">
       <Inspector />
     </SidebarContent>
   );

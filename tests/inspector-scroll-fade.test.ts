@@ -1,0 +1,58 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const readSource = (relativePath: string): string =>
+  readFileSync(path.join(import.meta.dirname, "..", relativePath), "utf8");
+
+const globalsCss = readSource("src/app/globals.css");
+const canvasSource = readSource("src/components/canvas/canvas.tsx");
+const sidebarSource = readSource("src/components/ui/sidebar.tsx");
+
+const FADE_SELECTOR = ".inspector-scroll::after";
+
+const readRule = (selector: string): string => {
+  const start = globalsCss.indexOf(`${selector} {`);
+  expect(start, `${selector} is not declared in globals.css`).toBeGreaterThan(-1);
+  return globalsCss.slice(start, globalsCss.indexOf("}", start));
+};
+
+describe("the fade at the foot of the inspector's scroll region", () => {
+  it("is put on the inspector's scroll region and on nothing else", () => {
+    expect(canvasSource).toMatch(/<SidebarContent[^>]*className="inspector-scroll /);
+    expect(canvasSource.match(/inspector-scroll/g)).toHaveLength(1);
+  });
+
+  it("is declared only where scroll timelines exist, so that nothing else changes without them", () => {
+    const supportsBlock = globalsCss.slice(
+      globalsCss.indexOf("@supports (animation-timeline: scroll())"),
+    );
+
+    expect(supportsBlock.startsWith("@supports (animation-timeline: scroll())")).toBe(true);
+    expect(supportsBlock.indexOf(FADE_SELECTOR)).toBeGreaterThan(-1);
+    expect(supportsBlock.indexOf(FADE_SELECTOR)).toBeLessThan(supportsBlock.indexOf("@keyframes"));
+  });
+
+  it("is painted in the panel's own colour, the token that the sidebar's inner card paints", () => {
+    expect(readRule(FADE_SELECTOR)).toContain("var(--sidebar))");
+    expect(sidebarSource).toContain('data-slot="sidebar-inner"');
+    expect(sidebarSource).toMatch(/data-slot="sidebar-inner"\s+className="[^"]*\bbg-sidebar\b/);
+  });
+
+  it("is 24 pixels tall, takes no room, lets clicks through and starts clear", () => {
+    const rule = readRule(FADE_SELECTOR);
+
+    expect(rule).toContain("height: 24px");
+    expect(rule).toContain("margin-top: -24px");
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("position: sticky");
+    expect(rule).toContain("opacity: 0");
+  });
+
+  it("fades out over the last 24 pixels of scrolling", () => {
+    const rule = readRule(FADE_SELECTOR);
+
+    expect(rule).toContain("animation-timeline: scroll(nearest block)");
+    expect(rule).toContain("animation-range: calc(100% - 24px) 100%");
+  });
+});
