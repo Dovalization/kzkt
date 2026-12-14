@@ -239,10 +239,10 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * `skew penalty` leads when it is there at all, ahead of `utilisation`.
    *
    * Because the two say opposite things about what to do. Low usage invites you to add
-   * replicas; a hot partition is precisely the failure adding replicas cannot fix, and
-   * the store's own `caveats` summary says so — "Does NOT get faster by adding replicas
-   * when one partition is hot". Putting the invitation above the contradiction would
-   * have the card recommend the wrong fix first.
+   * replicas; a hot partition is the failure adding replicas does not fix until there are
+   * more replicas than partitions, and the store's own `caveats` say so — "Does NOT gain
+   * capacity for a hot shard until there are more replicas than shards". Putting the
+   * invitation above the contradiction would have the card recommend the wrong fix first.
    *
    * Usually absent, since an even key gives `skewPenalty` of 1 and `×1.0` is not a
    * finding — so a store normally leads with `utilisation` anyway, and this ordering only
