@@ -194,18 +194,6 @@ export const getSegmentHandles = (
    * board says nothing, and the only available reading is that the feature is
    * broken. One handle on the longest segment is honest — it is the segment with the
    * most room, even when that is not much — and it is never no answer.
-   *
-   * Every segment that has room, uncapped.
-   *
-   * A cap was here and it was the wrong answer to the right complaint: a dozen
-   * marks on one line reads as a control panel. Hiding them behind a
-   * line-editing mode was the second wrong answer — see UI §6, which
-   * has why it came out. The clearance filter is what is left, and it is enough:
-   * it drops the segments with no room to draw on, so the count tracks the space
-   * there is rather than a budget.
-   *
-   * A cap also had a cost worth stating: on a route with more segments than the
-   * budget, some segments simply could not be moved, and nothing said so.
    */
   const roomy = segments.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE_PX);
   if (roomy.length > 0) return roomy.map(({ handle }) => handle);

@@ -23,11 +23,6 @@ import type { EdgeState } from "kzkt/simulation/output";
  *
  * Findings first because a rule that fired outranks a property of the design,
  * and slot 0 is the one that never moves.
- *
- * There is no `write` here on purpose. A "carries writes" disc was designed and
- * dropped in favour of giving write traffic its own dash track, which says the
- * same thing by showing the writes MOVING — and can then colour that track by
- * how the writes themselves are faring, which no point mark can do.
  */
 export type EdgeBadgeKind = "finding" | "async" | "awaited";
 
@@ -79,16 +74,6 @@ export const getFlowKinds = (
  * segment it carries — so a cache edge whose writes are timing out while its
  * reads sail through reports a single blended number and cannot say which
  * half is which.
- *
- * `timeoutRate` is attempt-weighted within the kind, the same weighting the
- * headline uses across all of them. `amplification` is the ratio the segment
- * breakdown already carries; no solver change was needed for it.
- *
- * `attemptedRps` is the same story: `getFlowTracks` already sums it per kind to
- * test `amplification`'s denominator, and it used to end there — computed and
- * discarded, the way `callerWaitMs` was before `setsCallerWait`. Kept instead,
- * for the hover panel that names each track's own rate rather than the edge's
- * blended one.
  */
 export interface FlowTrack {
   kind: "read" | "write";
@@ -192,23 +177,6 @@ export const buildEdgeBadgeKinds = (edge: Edge, hasFinding: boolean): EdgeBadgeK
  * Here rather than in `render/` for the reason the marks above are: every one
  * of these is a fact about the design, and the renderer's job is to place text
  * it is handed rather than to decide what text there is.
- *
- * **Both are authored rather than derived**, which is what earns them a place
- * the edge chip could not. Phase 44 built that chip — a pill
- * naming `fanout`, `retry` and a missing timeout — and dropped it on four
- * counts, the sharpest being that 25 of the corpus's 29 `fanout` declarations
- * are `1`: a mark that says nothing on 86% of edges. The rule it leaves behind
- * is that **anything worth seeing on an edge already raises a rule**.
- *
- * These two are the exception that proves it, and they pass the same test
- * twice. `fetch line items` is not a verdict and no rule will ever say it.
- * Neither is `+70ms`: a cross-region hop is a legitimate design rather than a
- * defect, so nothing should fire on the number itself — what fires is a timeout
- * that cannot fit inside it, which is a different claim and belongs to
- * `network.timeout-inside-the-round-trip`.
- *
- * And both appear only where somebody typed one, which is the density control a
- * derived annotation cannot have. The chip drew on every edge because it could.
  */
 export interface EdgeAnnotation {
   /** Stable across renders, so a pooled `Text` follows its own annotation. */

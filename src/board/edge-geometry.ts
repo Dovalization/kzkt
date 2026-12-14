@@ -21,23 +21,6 @@ export interface EdgeEndNode {
   component: ComponentDefinition | undefined;
 }
 
-/**
- * ~~Which shape an edge is drawn as~~ — orthogonal, and the switch is gone.
- *
- * `EDGE_STYLE` sat here as `"bezier" | "orthogonal"` while the question was
- * open, its own docstring promising that "if orthogonal wins it becomes the only
- * style and this goes". It won at Phase 45 and outlived the question by a phase.
- * A field nobody can change is state that misleads — the pitched camera's
- * precedent for deleting rather than fixing — and `edgeControlPoint`, the bow
- * it bent, went with it.
- *
- * **The old anchoring path went too.** `edgeAnchorPoint` and `edgeAnchors` put
- * every `in` on a card's left edge and every `out` on its right;
- * `resolveEdgeAttachments` has chosen sides from where the other node sits since
- * Phase 45, so both were dead in `src` and reachable only from a test — which
- * was therefore fixing a shape the board does not draw. Phase 45
- */
-
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */
 export const ORTHOGONAL_STUB = 24;
 
@@ -50,24 +33,14 @@ export const getPlainStub = (side: EdgeSide): number =>
 
 /**
  * Every edge as a polyline, whichever shape it is drawn in.
- *
- * **One representation, four readers.** The stroke, the flow dashes, the apex
- * and the hit test all used to derive the curve separately — `flow-dashes.ts`
- * carried its own private copy of `quadraticAt` — and a polyline is what three
- * of the four were already reducing it to. It is also the shape a ROUTE has, so
- * waypoints later insert points here rather than needing a fifth derivation.
- *
  * The sides decide the elbow: two stubs on one axis meet in a Z, two on different
  * axes meet at one corner. `resolveEdgeAttachments` chooses the sides and the turns
  * between them; this only walks what it is handed.
  */
 export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
-  // Absent sides is the pre-anchor shape: out of the right, in through the left.
   const from = sides?.fromSide ?? "right";
   const to = sides?.toSide ?? "left";
 
-  // The standoff is per END, because a fan of edges on one side nests rather
-  // than stacking every turn on one line — see `EdgeSides.fromStub`.
   const leaving = buildOffsetPoint(start, from, sides?.fromStub ?? getPlainStub(from));
   const arriving = buildOffsetPoint(end, to, sides?.toStub ?? getPlainStub(to));
 
@@ -85,7 +58,6 @@ export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Poin
   return dedupe([start, leaving, ...bends, arriving, end]);
 };
 
-/** Which way a side points out of its card. */
 const OUTWARD: Record<EdgeSide, Point> = {
   top: { x: 0, y: 1 },
   bottom: { x: 0, y: -1 },
@@ -100,16 +72,6 @@ export const buildOffsetPoint = (from: Point, side: EdgeSide, distance: number):
 
 export const isTopOrBottom = (side: EdgeSide): boolean => side === "top" || side === "bottom";
 
-/**
- * The turns between two stubs, given the axis each one is travelling on.
- *
- * Three cases, and they are the whole of orthogonal routing without obstacles.
- * Two stubs on the SAME axis meet at a midpoint on that axis — a Z. Two on
- * DIFFERENT axes need exactly one corner, and which corner is decided by which
- * stub owns which coordinate. Anything else is the obstacle problem, which this
- * does not try to solve: Phase 45 keeps lane assignment and
- * card avoidance as later steps with their own triggers.
- */
 export const buildPathBetween = (
   from: Point,
   fromSide: EdgeSide,
@@ -123,18 +85,11 @@ export const buildPathBetween = (
     return buildZigZagPoints(from, to, isOnVerticalAxis, at);
   }
 
-  // The vertical stub keeps its x and the horizontal one keeps its y, so the
-  // single corner is the point where those two lines meet.
   return isTopOrBottom(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
 };
 
 /**
  * Where a same-axis Z can put its middle segment, nearest the midpoint first.
- *
- * The midpoint is the shape everyone expects, so it is tried first and wins
- * whenever it is clear. The rest fan outward in both directions, and the last
- * few sit BEYOND the two stubs — a detour rather than a Z, which is the only
- * thing left when the whole span between them is occupied.
  */
 export const buildBendCandidates = (from: number, to: number): number[] => {
   const middle = (from + to) / 2;
@@ -151,7 +106,6 @@ export const buildBendCandidates = (from: number, to: number): number[] => {
   ];
 };
 
-/** The two turns of a Z, given which coordinate its middle segment sits on. */
 export const buildZigZagPoints = (
   from: Point,
   to: Point,
@@ -179,7 +133,6 @@ const dedupe = (points: readonly Point[]): Point[] =>
     return !previous || Math.hypot(point.x - previous.x, point.y - previous.y) > 0.01;
   });
 
-/** Cumulative arc length at each vertex, so a fraction can be resolved to a point. */
 const buildArcLengths = (path: readonly Point[]): number[] =>
   path.reduce<number[]>((lengths, point, index) => {
     const previous = path[index - 1];
@@ -190,11 +143,6 @@ const buildArcLengths = (path: readonly Point[]): number[] =>
 
 /**
  * A point a given fraction along a path, by ARC LENGTH rather than by vertex.
- *
- * By length because an orthogonal path's segments differ wildly — a stub is 24
- * units and the segment across can be 400 — so the halfway vertex is nowhere near
- * the halfway point, and the badges would bunch at whichever corner happened to
- * be in the middle of the list.
  */
 export const getPointAlongPath = (path: readonly Point[], fraction: number): Point => {
   const lengths = buildArcLengths(path);
@@ -215,7 +163,6 @@ export const getPointAlongPath = (path: readonly Point[], fraction: number): Poi
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 };
 
-/** The unit direction of the segment a fraction along the path sits on. */
 export const getTangentAlong = (path: readonly Point[], fraction: number): Point => {
   const at = getPointAlongPath(path, fraction);
   const ahead = getPointAlongPath(path, Math.min(1, fraction + 0.01));
@@ -230,20 +177,10 @@ export const getTangentAlong = (path: readonly Point[], fraction: number): Point
 /**
  * The middle of the drawn line — where a badge ON an edge belongs.
  *
- * **Arc length, not the halfway vertex.** An elbow's segments differ by an order
- * of magnitude — a stub is 24 units and the segment across can be 400 — so the
- * middle VERTEX is nowhere near the middle of the line, and a row of badges
- * anchored there would bunch at whichever corner happened to be in the middle
- * of the list.
- *
  * **The SIDES are half of what decides the shape**, so a caller holding them has
  * to pass them. Without them this walks the pre-anchor path — out of the right,
  * in through the left — which put `checkout.fan-out`'s `orders-ledger` badges 143
  * world units off their own line, further than a card is tall.
- *
- * A bow was the other case until Phase 45, and its apex was PARAMETRIC rather
- * than arc-length — `quadraticAt` at t = 0.5, which differs by five to eleven
- * world units on an asymmetric span. Both arms went with `EDGE_STYLE`.
  */
 export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point => {
   const path = buildEdgePath(start, end, sides);
@@ -284,10 +221,6 @@ const BADGE_GAP = 3;
 /**
  * Length of the arrowhead's barbs, in world units. Here rather than in the renderer because the
  * badge row has to stay clear of it.
- *
- * Was 9, chosen when the head was drawn under the port disc and so never seen
- * at any zoom. Against a 192-unit card it read as a tick rather than as an
- * arrow the moment it became visible.
  */
 export const ARROWHEAD_SIZE = 15;
 
@@ -306,11 +239,6 @@ export const ARROWHEAD_SIZE = 15;
  * badge appends rather than shuffling. Centring would have moved the finding disc
  * sideways the moment an edge became async, and a badge that shifts when a
  * neighbour appears is a badge you cannot point at.
- *
- * Along the CHORD direction, which is the curve's own tangent at the apex — that
- * is a property of a quadratic whose control point sits above the chord midpoint,
- * so the row lies on the line rather than drifting off a steep edge the way a
- * horizontal row would.
  */
 export const getEdgeBadgeCentre = (
   start: Point,
@@ -321,8 +249,6 @@ export const getEdgeBadgeCentre = (
   const apex = getEdgeApexPoint(start, end, sides);
   // Along the PATH's own direction where the row starts, not along the chord —
   // an orthogonal edge turns, and a row laid out on the chord would walk off it.
-  // For a bow the two agree: a quadratic's tangent at its apex is parallel to
-  // the chord, which is why the row looked right before there was a path at all.
   const path = buildEdgePath(start, end, sides);
   const along = getTangentAlong(path, getApexFraction(path, sides));
   const distance = -index * (EDGE_BADGE_RADIUS * 2 + BADGE_GAP);
@@ -332,11 +258,6 @@ export const getEdgeBadgeCentre = (
 
 /**
  * Which side of the apex a panel about this edge should open on.
- *
- * Across the chord, away from the bow: the two nodes an edge connects sit at
- * its ENDS, so the axis ALONG the chord is exactly where the cards are. A fixed
- * `side="top"` was fine while the panel was two rows and buried a whole card
- * once it grew to seven.
  */
 export const getEdgePanelSide = (
   start: Point,
@@ -397,7 +318,6 @@ export function getDistanceToEdge(
   }, Number.POSITIVE_INFINITY);
 }
 
-/** Perpendicular distance to a segment, clamped to its ends. */
 const getDistanceToSegment = (from: Point, to: Point, point: Point): number => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -414,18 +334,6 @@ const getDistanceToSegment = (from: Point, to: Point, point: Point): number => {
 
 /**
  * Which way a path is travelling where it passes a point, as two sides.
- *
- * **For a node dropped ON an edge.** The user put it on the wire, so the wire
- * should go on flowing the way it already was: a line running downward through
- * the drop point should arrive at the new card's TOP and leave from its BOTTOM.
- * Without this the router re-picks both sides from where the neighbours now
- * sit, and a node spliced into a vertical segment comes out entered from the left
- * and left from the right — correct by its own lights and nothing like the
- * gesture that asked for it.
- *
- * The nearest segment decides, measured to the segment rather than to its ends,
- * so a drop anywhere along a long segment gives that segment's direction rather than
- * whichever corner happened to be closer.
  *
  * World +y is UP, which is why travelling with a negative `dy` enters the top.
  */
