@@ -51,7 +51,7 @@ installation, so the flow ends by sending them to add it.
 and be marked as a template. It is the first artefact KZKT publishes that is not code, and its
 contents are a product surface — what a person's first repository looks like.
 
-The template repository belongs to a personal account, not an organisation, decided on 2026-08-25. The `kzkt` handle is taken. Moving later costs one line and a transfer.
+The template repository belongs to a personal account, not an organisation, decided on 2026-08-25. The `kzkt` handle is taken. Moving later costs one line and a transfer while the repository is private and unreferenced, and more once it is public.
 
 ### 2. The commit cadence is 30 seconds — SUPERSEDED by Phase 32 (2026-08-21)
 

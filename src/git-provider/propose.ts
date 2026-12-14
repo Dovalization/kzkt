@@ -4,7 +4,8 @@ import type { Repository } from "@/workspace/repository";
 
 /**
  * Which branch is being proposed into which. Two names, and deliberately not a
- * title or a body — see below.
+ * title or a body: the provider prefills both from the commits, and a title of
+ * ours overrode that. Phase 40 records it.
  */
 export interface ProposedChange {
   baseBranch: string;
