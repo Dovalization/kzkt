@@ -15,25 +15,6 @@ import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-chang
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
-/**
- * The designs opened last, wherever they live.
- *
- * **Designs rather than the repositories holding them**, which was the first
- * shape and answered the wrong question. This exists to get somebody back to
- * what they were working ON; a repository is where a design happens to be kept.
- * Listing repositories also made this a reordering of the list below it, which
- * is a duplicate rather than a shortcut — and now the two sections show
- * different KINDS of thing, so neither repeats the other.
- *
- * **The order comes from `localStorage` and the design from the workspace.** A
- * design named in the history whose repository has left this browser simply
- * does not render — no stale row, and nothing to prune beyond what
- * `removeRecentDesigns` already does.
- *
- * Renders nothing until something has been opened. A heading over an empty rule
- * is a promise the page has not kept yet.
- */
-
 interface RecentDesignsProps {
   /** Every store whose opens are listed, newest first across all of them. */
   stores: LocalStore[];

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { sceneHref } from "@/app/scenes";
 import { SHARED_STORE } from "@/workspace/local-store";
 
-/** For the account whose login is `public`, whose own store has no address. ADR-047 */
 export function NoAddressNotice() {
   const sharedHref = sceneHref.localStore(SHARED_STORE.addressSegment);
 

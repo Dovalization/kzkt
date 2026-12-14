@@ -21,33 +21,12 @@ import type { CanvasScene } from "@/app/scenes";
 import type { Repository } from "@/workspace/repository";
 import type { ReactNode } from "react";
 
-/**
- * A design in a repository, on the canvas, read from the clone.
- *
- * **The server used to build this scene and no longer can.** Through Phase 39
- * the page read the design file through the provider's REST API, parsed it
- * server-side, and handed the board a finished scene — which was the only way
- * to have any content at all, because the browser could not reach a repository.
- * It can now, so there are two places a design's bytes could come from, and two
- * is the sync-bug factory the whole git-native arc exists to avoid. The clone
- * is the one that can be committed to, so the clone is the one that draws.
- *
- * **The cost, named, because `local-design.tsx` names the same one.** A moment
- * of nothing before the board appears, and no title in the tab until it does.
- * It is paid on a COLD open — a direct link to a design in a repository this
- * browser has never seen — and browsing the repository first pays it there
- * instead, which is the common path. Phase 39.5 has the
- * measurement that made that trade: 853 ms and 36 KB for a clone, against two
- * provider round trips per design on every open, forever.
- */
-
 interface RepositoryDesignProps {
   workspaceId: string;
   repositoryId: string;
   origin: Repository;
   /** The design's path in the repository, with its extension. */
   designPath: string;
-  /** What a design is called — its path without the extension. §3 */
   design: string;
   defaultBranch: string;
   author: { name: string; email: string };
@@ -81,13 +60,6 @@ export function RepositoryDesign({
   useEffect(() => {
     const mounted = { isCurrent: true };
 
-    /*
-     * **Omitting the query IS the default branch** — that is the rule, and it
-     * is why the default arrives as a prop rather than being assumed to be
-     * `main`. Consulting a remembered branch here would break it: the same URL
-     * would open different designs for two people. The memory lives one step
-     * earlier, on the LINKS into a design. Phase 38
-     */
     const branch = wanted ?? defaultBranch;
 
     const open = async (): Promise<void> => {

@@ -49,14 +49,6 @@ import type { ReactNode } from "react";
 
 interface NewDesignProps {
   store: LocalStore;
-  /**
-   * Who the first commit says wrote it.
-   *
-   * The same value a remote-backed design carries, and for the same reason:
-   * Phase 29 settled that a commit says the USER wrote it, and a local commit
-   * has no token to act under — so the identity travels as a value read from
-   * the session on the server.
-   */
   author: { name: string; email: string };
   /** Injected in tests and stories. `usePersistentStorage` has the reasoning. */
   storage?: Pick<StorageManager, "persist" | "persisted">;

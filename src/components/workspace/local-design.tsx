@@ -25,28 +25,12 @@ import type { ReactNode } from "react";
 /**
  * A design that lives in this browser and nowhere else, on the canvas.
  *
- * **The first canvas in this app with no server render**, and that is the
- * point rather than a limitation: the design is a file in IndexedDB, so no
- * Server Component can produce it and the scene has to be assembled after
- * mount. Phase 35 — designs leave the table — makes this the only kind there is,
- * so building it here for one case is the cheap version of building it there
- * for all of them. `ROADMAP.md`
- *
- * The cost, named: a moment of nothing before the board appears.
- *
- * **A remote-backed design pays it too now, and that sentence used to say the
- * opposite** — "its page had the bytes before it rendered." It did, over the
- * provider's REST API, and Phase 39.5 removed that read rather than keeping it
- * as a head start: the bytes it produced were already discarded whenever they
- * disagreed with the working copy, because a page render that overwrote the
- * tree destroyed uncommitted work once and reported "Pushed" over it. A design
- * with two sources is the sync problem the git-native arc exists to remove.
- * `repository-design.tsx` is the same shape as this file for the same reason.
+ * There is no server render: the design is a file in IndexedDB, so the scene is
+ * assembled after mount.
  */
 
 interface LocalDesignProps {
   workspaceId: string;
-  /** The design's identity — its path without the extension. §3 It is unique in a store. */
   design: string;
   author: { name: string; email: string };
   /** `AccountPanel`, server-rendered and handed through — see `Canvas`. */
@@ -86,15 +70,6 @@ export function LocalDesign({
     const designPath = toDesignPath(design);
 
     /*
-     * The address, and nothing else.
-     *
-     * **Omitting the query IS `main`** — that is the rule, and consulting a
-     * remembered branch here would break it: the same URL would open different
-     * designs for two people, and one of them would be told it was the default.
-     * The memory is real and lives one step earlier, in the LINKS into a
-     * design — `DesignLink` in `workspace-list.tsx` — where it changes where
-     * you are sent rather than what an address means.
-     *
      * `main` is safe as the fallback here in a way it would not be for a
      * remote-backed design: `initRepository` starts every local repository on
      * it, so there is always one. `ensureOnBranch` refuses a branch that does
@@ -121,8 +96,6 @@ export function LocalDesign({
       );
       if (!mounted.isCurrent) return;
 
-      // A read that threw is a repository this browser cannot read, which is
-      // not a bad address, and used to look like one (A84).
       if (arrival instanceof Error) {
         setOpened({ kind: "failed", reason: arrival.message });
         return;
@@ -163,9 +136,6 @@ export function LocalDesign({
       const text = await readFile(workspaceId, repositoryId, designPath);
       if (!mounted.isCurrent) return;
 
-      // Absent answers as `undefined` rather than a throw since Phase 37, so
-      // the two ways there is nothing to draw are one branch again — the
-      // catch below still covers a file that will not parse.
       if (text === undefined) {
         setOpened({ kind: "missing" });
         return;

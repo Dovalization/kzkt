@@ -18,17 +18,12 @@ import { auth } from "@/shared/infra/auth";
  * **A browser cannot reach the wire protocol.** GitHub and GitLab both serve
  * `info/refs` with no `access-control-*` headers of any kind, measured on
  * public repositories so it is not an authentication artefact
- * (ADR-030). A same-origin proxy is the only route, and this app
- * already has a server in the path of every repository-backed design read.
+ * (`docs/evidence/real-git.md`). A same-origin proxy is the only route.
  *
  * **It speaks Basic, not Bearer.** The same token GitHub accepts as
  * `Authorization: Bearer` on the REST API answers `401 invalid credentials`
- * here; git wants `x-access-token:<token>` over Basic. That one line is most of
- * what a reader needs and is in no documentation either provider publishes.
- *
- * The guards are in `git-provider/git-proxy.ts` where they can be tested, and
- * `tests/git-proxy.test.ts` is longer than they are. A route that forwards a
- * credential to a host named in its own URL earns that.
+ * here; git wants `x-access-token:<token>` over Basic. Neither provider
+ * documents that.
  */
 
 const Params = z.object({ path: z.array(z.string().min(1)).min(3) });

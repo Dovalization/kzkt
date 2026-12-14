@@ -28,13 +28,6 @@ interface LocalDesignPageProps {
   params: Promise<z.input<typeof Params>>;
 }
 
-/**
- * A design in this browser, by its name in one of the two stores. ADR-047
- *
- * **The server knows nothing about it, and cannot.** The design is a file in this browser's
- * IndexedDB, so all this page contributes is which store the address names and who you are — the
- * author local commits are written as. Everything else arrives after mount.
- */
 export default async function LocalDesignPage({ params }: LocalDesignPageProps) {
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();

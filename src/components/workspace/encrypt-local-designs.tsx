@@ -17,14 +17,6 @@ import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed"
 
 import type { LocalStore } from "@/workspace/local-store";
 
-/**
- * The one-time encryption of an account's local designs kept before ADR-047, which starts only
- * after the user downloads a backup. A store with nothing to encrypt is sealed with no question.
- *
- * It also says when the server's key has changed since a store was sealed. The designs of that
- * store cannot be read, and the notice offers to remove them.
- */
-
 type Step =
   | { kind: "reading" }
   | { kind: "done" }

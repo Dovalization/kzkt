@@ -10,10 +10,6 @@ import { parseStoreSegment, SHARED_STORE, toAccountStore } from "@/workspace/loc
 import type { LocalStore } from "@/workspace/local-store";
 import type { CommitAuthor } from "@/workspace/storage/history";
 
-/**
- * Who reads a page that makes or lists designs, and where their new designs go: the shared store
- * for a visitor, and "My local designs" for an account. ADR-047
- */
 export interface SessionStore {
   kind: "visitor" | "account";
   store: LocalStore;
@@ -50,13 +46,6 @@ export interface StoreRoute {
   author: CommitAuthor;
 }
 
-/**
- * The store that `/designs/local/<store>` names, for the session that reads it.
- *
- * The shared store needs no session. An account's store opens only for that account: another
- * login is a 404, never a 403. A session from before ADR-047 has no login and signs in again. An
- * address from before ADR-047 named a repository, and goes to the same name in the account's store.
- */
 export const requireStoreRoute = async (
   segment: string,
   designName?: string,

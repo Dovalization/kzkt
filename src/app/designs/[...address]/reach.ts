@@ -24,10 +24,8 @@ export interface Reached {
  * `notFound` is what the rest of this codebase does for anything owned by
  * somebody else.
  *
- * It also removes a `?? "HEAD"` fallback that could not work: `git/trees`
- * accepts a ref, but `git/ref/heads/HEAD` is a 404 because there is no branch
- * called HEAD. The fallback would have produced a read-only canvas with no
- * stated reason.
+ * The default branch comes from that list because `git/ref/heads/HEAD` is a
+ * 404: there is no branch called HEAD.
  *
  * Answers with a reason when the answer is worth showing rather than 404ing:
  * the credential is expired or revoked, or the Git provider refused or did not

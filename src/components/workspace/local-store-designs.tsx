@@ -10,14 +10,6 @@ import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-chang
 
 import type { LocalStore } from "@/workspace/local-store";
 
-/**
- * The designs in one home in this browser, each at its own name. ADR-047
- *
- * **A client component, and it has to be.** The answer is in IndexedDB, so no
- * server render can produce it: the list arrives after mount, the same shape
- * `workspace-list.tsx` has.
- */
-
 /** What the read produced, or that it has not finished. */
 type Listing = { kind: "reading" } | { kind: "read"; designs: ListedDesign[] } | { kind: "failed" };
 

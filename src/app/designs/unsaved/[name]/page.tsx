@@ -12,7 +12,6 @@ interface UnsavedDesignPageProps {
   params: Promise<{ name: string }>;
 }
 
-/** A visitor's design was in the tab until ADR-047. Its name now opens in the shared store. */
 export default async function UnsavedDesignPage({ params }: UnsavedDesignPageProps) {
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();

@@ -44,17 +44,8 @@ export async function signOutOfAccount(): Promise<void> {
 }
 
 /**
- * Remove a provider connection, or say why it will not.
- *
- * **The refusal is here for the message and in `applyConnectionUpdate` for the
- * rule.** This one produces a sentence a person can act on; that one is what
- * makes it true, because a client is not a trust boundary and hiding a button
- * would leave the update reachable regardless.
- *
- * It reads the refusal off the session's redacted summary rather than the
- * credential set, which is the whole reason the summary carries `source`:
- * deciding this needs to know how a connection came to exist and nothing about
- * the token behind it.
+ * Remove a provider connection, or say why it will not. The message is here and
+ * the rule is in `applyConnectionUpdate`.
  *
  * **No `revalidatePath`, and its absence is deliberate.** It was here and it did
  * not work: `unstable_update` writes a new session cookie onto this response,

@@ -13,14 +13,6 @@ import type { ReactNode } from "react";
 const description =
   "Assemble a system from typed blocks, then run traffic through it and watch what saturates.";
 
-/**
- * Where the preview's absolute URLs are built from.
- *
- * Unset is local development, which is the only place the host is knowable
- * without being told. scope-discover has why this matters at
- * all: a link is how a stranger arrives, and the preview is what decides
- * whether they follow it.
- */
 const origin = env.AUTH_URL ?? "http://localhost:3000";
 
 /**

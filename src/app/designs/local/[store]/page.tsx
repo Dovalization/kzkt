@@ -23,12 +23,6 @@ interface LocalStorePageProps {
   params: Promise<z.input<typeof Params>>;
 }
 
-/**
- * The designs in one home in this browser. ADR-047
- *
- * **The server knows nothing about them, and cannot.** They are in this browser's IndexedDB, so
- * the server says only which store the address names, and the list arrives after mount.
- */
 export default async function LocalStorePage({ params }: LocalStorePageProps) {
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();

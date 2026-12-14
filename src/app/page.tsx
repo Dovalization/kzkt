@@ -27,11 +27,6 @@ interface StartCardProps {
   icon: typeof Target;
 }
 
-/**
- * The way in. New design, Scenarios and Import are for everyone (ADR-046). Designs is for
- * everyone too: an account's goes to every place it keeps designs, and a visitor's to the one
- * store a visitor opens.
- */
 export default async function MenuPage() {
   const scenarios = [...buildScenarioRegistry().values()];
   const starters = scenarios.map(({ id, title }) => ({ id, title }));

@@ -18,27 +18,6 @@ import type { Repository as GitProviderRepository } from "@/git-provider/reposit
 import type { Repository } from "@/workspace/repository";
 import type { PullResult } from "@/workspace/storage/workspace";
 
-/**
- * The designs in a repository, listed out of a clone.
- *
- * **Browsing clones, which was decided before it was built and measured before
- * it was decided.** A clone of the reference repository is 853 ms and 36 KB at
- * depth 1 and 750 ms and 64 KB in full — the shallow one SLOWER, because at this
- * size round trips dominate bytes. So the full history comes down, and the
- * question of what to do when somebody needs a commit the shallow clone cut off
- * never arises. Phase 39.5
- *
- * **What it costs is somebody who bounces off three repositories without
- * opening anything**: three clones, about 108 KB, and two and a half seconds of
- * work nobody used. Accepted, because browsing then opening is the common path
- * and cloning here makes the open cost zero requests instead of two.
- *
- * The alternative rejected outright was listing from a cache when one exists and
- * from the provider otherwise. It is the fastest and it makes the answer depend
- * on whether you happened to open a design earlier, which is the
- * state-dependent behaviour this codebase keeps deleting.
- */
-
 interface RepositoryDesignsProps {
   workspaceId: string;
   repositoryId: string;

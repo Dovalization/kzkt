@@ -69,19 +69,6 @@ interface SourceConfig {
   nothingRead: string;
 }
 
-/**
- * The imported design, laid out.
- *
- * The importers used to do this and no longer can. A position is a fact about a
- * BOARD — how big a card is, what its name and its status marks add to it — and
- * `buildLayeredLayout` reads that geometry directly rather than being handed numbers
- * the package would have to restate. This is the only place an import is ever
- * opened, so it is the place that knows.
- *
- * Without it every imported design falls to `board/layout.ts`'s one-row safety
- * net, which calls itself "a safety net rather than a layout engine" and is
- * unreadable past about six services.
- */
 const laidOut = (result: ImportResult): ImportResult => {
   const { layout, routes } = buildLayeredLayout(result.design);
   return {
@@ -217,10 +204,6 @@ interface ImportFormProps {
   home: ImportHome;
 }
 
-/**
- * Where a confirmed import goes, with who its first commit says wrote it (see `NewDesign`): the
- * shared store for a visitor, or the account's own (ADR-047).
- */
 export interface ImportHome {
   store: LocalStore;
   author: { name: string; email: string };
@@ -245,13 +228,10 @@ export function ImportForm({ home }: ImportFormProps) {
    *
    * Keyed rather than bare, because `Save and open` acts on `preview.design`:
    * a result that outlived its input would save a design the box no longer
-   * shows. Comparing at render also means nothing has to CLEAR this — an edit
-   * stops it matching, which is the same fact and needs no effect.
+   * shows.
    *
    * A `null` result is a read that happened and found nothing, which is a
-   * different state from not having read yet: the first is worth saying out
-   * loud, the second is somebody still pasting. `failure` is why, when the
-   * source can say: a design file that does not parse names what is wrong.
+   * different state from not having read yet.
    */
   const [read, setRead] = useState<{
     text: string;
@@ -271,11 +251,6 @@ export function ImportForm({ home }: ImportFormProps) {
   /**
    * Read the input as it settles, and show a preview only once it parses into
    * something.
-   *
-   * There was a `Preview` button here. It made the user ask for a thing the
-   * form could simply do — nobody pastes a trace export and then wants to NOT
-   * see what is in it — and it put the only feedback about whether the input
-   * was any good behind a click.
    *
    * **A read that finds nothing says so, and only once the input has settled.**
    * The debounce is what makes that safe: an error on every keystroke while

@@ -7,16 +7,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * The scenes, and where each one lives.
  *
- * A scene is a screen you are on. There are three now — Phase 9
- * removed `"draft"` along with the local-only canvas it named, since every
- * document lives in Postgres and there is no signed-out mode. The App Router
- * is the manager that switches between the ones that remain — this module is
- * what it switches *between*: the names, the payload each carries, and the
- * one table of routes they answer to.
- *
- * `Scene` used to be the name of the document the user draws. That is a
- * `Design` now, for the reason this file exists: a scene is where you are, not
- * what you made. SCHEMA records the swap.
+ * A scene is a screen you are on.
  */
 
 /**
@@ -38,30 +29,13 @@ interface OpenDesignDocument {
   design: Design;
   workload?: WorkloadInput | undefined;
   /**
-   * A window of the design's persisted history, and the design it starts from
-   * (Phase 16). Absent for a design nobody has edited since the
-   * log existed — there is nothing to seed, and the store starts its own.
-   *
+   * A window of the design's persisted history, and the design it starts from.
    * A window rather than the whole log because the store copies `history` on
-   * every dispatch; the panel pages the rest from the server.
+   * every dispatch.
    */
   history?: DesignHistorySeed | undefined;
 }
 
-/**
- * A design's repository home, as much of it as the client needs.
- *
- * **The remote is optional, and absent is a real state.** `git init` with no
- * remote is a repository with zero destinations, which `ROADMAP.md` records as
- * the case that makes a first run good and Phase 32 settled as a
- * repository rather than an absence. Every local operation — writing a file,
- * committing, branching, bundling — takes a repository id and never asks
- * whether it has one. Only push does, which is exactly what that decision
- * predicted. Phase 33
- *
- * It mirrors `Repository.remote?` one context over, deliberately: the same
- * shape means the same thing on both sides of the boundary.
- */
 export interface RepositoryHome {
   /**
    * The directory this design's working copy lives in.
@@ -79,15 +53,6 @@ export interface RepositoryHome {
    */
   workspaceId: string;
   designPath: string;
-  /**
-   * Who local commits are authored as.
-   *
-   * Phase 29 settled that a commit says the USER wrote it rather than a bot,
-   * which is Phase 16's authored history translated rather than dropped. The
-   * push carries the token's identity on its own; a LOCAL commit has no token
-   * to act under, so the identity travels as a value — read from the session on
-   * the server, the way `AccountPanel` already hands the menu plain strings.
-   */
   author: { name: string; email: string };
   /** Where it pushes, when it has somewhere. */
   remote?: RemoteHome | undefined;
@@ -153,14 +118,6 @@ export interface DesignHistorySeed {
   entries: HistoryEntry[];
 }
 
-/**
- * A scenario arrives as an id rather than the document, because the registry is
- * bundled into the client too (invariant 12) — the provider looks it up rather
- * than having it serialised across the server boundary on every navigation.
- *
- * `attempt` says who opens it. Every attempt is in the store this browser shares (ADR-047), and an
- * account's attempt from before then is copied there the first time (`scenario/storage/attempt.ts`).
- */
 export type AttemptHome = { kind: "account"; accountId: string } | { kind: "visitor" };
 
 export type Scene =
@@ -197,14 +154,6 @@ export const sceneHref = {
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   connections: () => "/connections",
-  /**
-   * Everything a design can be reached through sits under one prefix.
-   *
-   * `/designs` is what this browser holds and `/designs/repositories` is what a
-   * provider has — one prefix, still two pages. Phase 30 declined
-   * merging the LISTS because a merged one needs an index cache and the
-   * webhooks to invalidate it, and Phase 38 did not revisit that.
-   */
   designs: () => "/designs",
   designImport: () => "/designs/import",
   /** Makes a design, blank or from a starter, and replaces itself with the design's address. */
@@ -212,18 +161,9 @@ export const sceneHref = {
     starterId === undefined
       ? "/designs/new"
       : `/designs/new?starter=${encodeURIComponent(starterId)}`,
-  /**
-   * Repositories on one server.
-   *
-   * **What makes every prefix of a design's URL a page.** Drop the design and
-   * you have the repository; drop the project path and you have this; drop the
-   * host and you have what this browser holds. A truncated URL walks up rather
-   * than 404ing, which is the property that decided against a `repositories/`
-   * segment sitting in the middle of all of them. Phase 38
-   */
   host: (host: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "host", host }))}`,
-  /** The designs in one home in this browser: `public` for the shared one, or an account's login. ADR-047 */
+  /** The designs in one home in this browser: `public` for the shared one, or an account's login. */
   localStore: (addressSegment: string) => `/designs/local/${encode(addressSegment)}`,
   /**
    * A design in this browser, by its name. The store is ONE segment, so nothing is ambiguous about
@@ -233,21 +173,6 @@ export const sceneHref = {
     `/designs/local/${encode(addressSegment)}/${encode(name)}`,
   repository: (host: string, projectPath: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "repository", host, projectPath }))}`,
-  /**
-   * A design in somebody's repository, at the repository's own address.
-   *
-   * **The separator is a framework constraint before it is a convention.** Next
-   * requires a catch-all to be a route's last segment, and a project path nests
-   * on GitLab while a design name nests anywhere — so two variable-length paths
-   * cannot both be route segments. Phase 30 recorded this as the
-   * reason the design travelled as a query; Phase 38 keeps the constraint and
-   * changes the answer, borrowing the `/-/` GitLab puts at exactly this
-   * boundary.
-   *
-   * What travels is the design's NAME rather than its file path — the path
-   * without the `*.design.yaml` extension, which FORMAT §3 makes its
-   * identity anyway.
-   */
   repositoryDesign: (host: string, projectPath: string, name: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "design", host, projectPath, designName: name }))}`,
   connect: (gitProvider: string, host?: string) =>

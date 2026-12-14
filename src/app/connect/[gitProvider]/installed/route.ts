@@ -13,19 +13,8 @@ import type { NextRequest } from "next/server";
 /**
  * Where a GitHub App installation lands — the App's Setup URL.
  *
- * **Nothing in the query string is believed.** GitHub sends `installation_id`
- * and `setup_action` here, and acting on them would be acting on values a
- * browser can type: a forged `setup_action=install` would mark a connection
- * usable when it can read nothing, and the user meets that later as a
- * repository list that is empty for no stated reason.
- *
- * So this route ignores its own query entirely and asks the API what is true.
- * The same call answers the repository list, so the derivation costs nothing
- * the next page was not already spending.
- *
- * Idempotent on purpose: somebody who bookmarks this, or who lands here after
- * revoking rather than granting, gets the capability that matches reality —
- * including back down to `identity`.
+ * Nothing in the query string is believed: this route ignores it and asks the
+ * API what is true.
  */
 export async function GET(
   request: NextRequest,
@@ -61,8 +50,5 @@ export async function GET(
   // disconnectable.
   await unstable_update({ connect: { ...connection, capability } });
 
-  // The host that was just installed on, rather than a cross-host list: the
-  // repositories the user picked on GitHub's consent screen are the ones this
-  // page is about, and since Phase 38 there is a page that is exactly them.
   return NextResponse.redirect(new URL(sceneHref.host(connection.host), request.nextUrl.origin));
 }

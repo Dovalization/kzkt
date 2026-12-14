@@ -25,35 +25,11 @@ import { publishTo } from "@/workspace/storage/workspace";
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { ReactElement } from "react";
 
-/**
- * Giving a design that lives here somewhere to go.
- *
- * **Publishing is a push, and this is where that claim is paid.** There is no
- * upload path of its own: the repository gets an origin, and then it is pushed.
- * A local design with eleven commits arrives as eleven commits, at the same
- * eleven shas it has here.
- *
- * **The places offered are the ones the installation already grants.** A GitHub
- * App is installed on repositories the user chose, with `contents: write`, on a
- * consent screen that said so — so there is no second permission step, and no
- * repository is created here. Phase 29 settled that KZKT never
- * creates one: it costs `administration: write`, which reads as "can create and
- * delete your repositories" on the prompt an App was chosen to avoid.
- */
-
 interface PublishDialogProps {
   workspaceId: string;
   repositoryId: string;
   /** The design's identity, so the new route can open the same one. */
   design: string;
-  /**
-   * The control that opens it, when a caller has one that says it better.
-   *
-   * The status bar states `No remote` and publishing is what answers it, so the
-   * mark and the fix are one item there rather than a fact beside a button
-   * repeating it. Defaults to a labelled button for every other caller.
-   * Phase 38.5
-   */
   trigger?: ReactElement;
 }
 
@@ -169,14 +145,6 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
     return <p className="py-6 text-sm leading-relaxed text-destructive">{targets.reason}</p>;
   }
 
-  /*
-   * A refused credential is NOT an ungranted installation, and saying so is the
-   * whole reason the answer has three arms. Telling somebody to choose
-   * repositories while the connection itself is rejected sends them to fix
-   * something that was never wrong — the conflation Phase 32
-   * records being removed from `listRepositories`, and that this surface
-   * reintroduced until it was used.
-   */
   if (targets.listing.kind === "unauthorized") {
     return (
       <div className="flex flex-col items-start gap-3 py-6">

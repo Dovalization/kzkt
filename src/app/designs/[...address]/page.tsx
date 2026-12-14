@@ -38,30 +38,6 @@ import type { Metadata } from "next";
  * /designs/github.com/acme/designs                                 a repository
  * /designs/github.com/acme/designs/-/systems/checkout                  a design
  * ```
- *
- * **One route because every prefix of a design's URL is a page.** Dropping the
- * design gives the repository, dropping the project path gives the host, and
- * dropping the host gives what this browser holds. A `repositories/` segment
- * sat in the middle of that chain until Phase 38 and broke it —
- * `/designs/repositories/github.com` was not a page and never could be.
- *
- * **The separator is a framework constraint before it is a convention.** Next
- * requires a catch-all to be a route's last segment, so a URL cannot hold two
- * variable-length paths, and a project path nests on GitLab while a design name
- * nests anywhere. Phase 30 recorded that as the reason the design
- * travelled as `?design=`; this keeps the constraint and answers it with
- * GitLab's own `/-/`, which marks the same boundary for the same reason.
- * Splitting it is `parseDesignAddress`, which has the tests.
- *
- * **The provider is absent from the path** because the host implies it —
- * `github/github.com` was one fact written as two segments. What the address
- * reads as now is the repository's own URL minus the scheme, which
- * `buildRepositoryUrl` already computes.
- *
- * `local` and `import` are the only reserved words this creates, and Next
- * resolves a static segment ahead of a catch-all, so both win on their own. A
- * Git server literally named `local` would be unreachable; a hostname with a
- * dot in it — which every real one has — cannot collide.
  */
 const Params = z.object({ address: z.array(z.string().min(1)).min(1) });
 

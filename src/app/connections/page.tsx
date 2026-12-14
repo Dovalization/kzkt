@@ -180,9 +180,6 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
  * Only for connections there is a port for — a GitLab connection keeps what it
  * was given, because nothing here can check it and overwriting a true value
  * with a guess is worse than leaving it.
- *
- * One extra request per readable connection, on a page nobody loads in a loop.
- * Phase 30 priced it that way at scoping.
  */
 async function derivedCapabilities(summaries: PublicConnection[]): Promise<PublicConnection[]> {
   const connections = await readCurrentConnections();

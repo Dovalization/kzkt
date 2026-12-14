@@ -22,10 +22,6 @@ interface NewDesignPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/**
- * Public. The session says where the design is kept: the account's own store, or the shared store
- * for a visitor (ADR-047).
- */
 export default async function NewDesignPage({ searchParams }: NewDesignPageProps) {
   const parsed = SearchParams.safeParse(await searchParams);
   if (!parsed.success) notFound();

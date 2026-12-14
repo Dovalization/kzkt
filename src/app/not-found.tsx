@@ -13,16 +13,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * The page a `notFound()` reaches, which until now was Next's default.
- *
- * Worth writing because of what it was standing in for. A design opened from
- * the Recent list against an expired credential rendered a bare
- * "404 | This page could not be found" — while `/connections`, at the same
- * moment, said exactly what was wrong and offered the button that fixed it.
- * That specific case is handled where it happens now
- * (`components/git-provider/unreachable.tsx`), and this is what is left: the
- * genuine 404, which should still look like this application rather than like
- * a framework's fallback.
+ * The page a `notFound()` reaches.
  *
  * **It does not guess why.** A 404 here is deliberately indistinguishable
  * between "no such thing" and "not yours" — `CLAUDE.md` requires that, since a

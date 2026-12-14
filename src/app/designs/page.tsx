@@ -27,20 +27,7 @@ export const metadata: Metadata = {
 /**
  * Every way to a design, at the root of the address chain.
  *
- * Two halves, and they answer different questions: what this browser is
- * holding, and which servers you can reach. Phase 30 declined
- * merging the two LISTS — a merged one needs an index cache and the webhooks to
- * invalidate it — and Phase 38 did not revisit that. What it did was put them
- * on one page under one prefix, which is not the same thing.
- *
- * **The hosts cost no network.** Connections come off the JWT, so this page
- * names the servers without asking any of them anything; `/designs/<host>` is
- * where exactly one gets asked. The page this replaced listed repositories
- * across every connection at once, which meant a fan-out of provider calls
- * before anything rendered.
- *
- * The local half is client-side entirely: a workspace is repositories in
- * IndexedDB, so the only thing the server contributes to it is who you are.
+ * Connections come off the JWT.
  */
 export default async function DesignsPage() {
   const { store, author } = await requireAccountStore();
@@ -57,12 +44,6 @@ export default async function DesignsPage() {
       <PageHeading
         title="Designs"
         lede="A design lives in a git repository — one in this browser, one on a host you have connected, or the same one in both places."
-        /*
-          On the page rather than on a section, because it is no longer about
-          one: the dialog asks WHERE, so it belongs to the page that lists every
-          where. It also outlives its old section, which does not exist until
-          this browser holds a design of its own.
-        */
         actions={newDesign}
       />
 
@@ -105,20 +86,6 @@ export default async function DesignsPage() {
           </p>
         </PageSection>
       ) : (
-        /*
-          **A section per connection, each asking its own provider.** This page
-          named the servers and made you pick one before it would show a
-          repository — which is a whole page for a single list, and with one
-          connection it is a page with nothing else on it at all.
-
-          The heading is the link, so the host's own page is still one click
-          away for a server with more repositories than belong here.
-
-          Each is its own boundary, which is the whole reason this is allowed to
-          exist: Phase 38 deleted a cross-host browser because it
-          fanned out a call per connection BEFORE ANYTHING RENDERED, and that
-          page had no boundaries. These render at once and fill in separately.
-        */
         connections.map((connection) => (
           <PageSection
             key={`${connection.gitProvider}:${connection.host}`}

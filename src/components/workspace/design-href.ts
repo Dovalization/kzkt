@@ -11,22 +11,6 @@ import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
- * Where a design opens, including the branch it was last open on.
- *
- * **Extracted because two lists send you to the same place.** A design link in
- * a repository row and a design row under Recent have to land identically —
- * anything else and the same design has two addresses depending on which list
- * you clicked.
- *
- * The remembered branch rides on the LINK, not on what a bare URL means.
- * Omitting `?branch=` is the default branch, always and for everyone —
- * otherwise the same address opens two different designs for two people and
- * tells both it is the default. So the memory changes where this SENDS you
- * rather than how the destination reads its own address, and the URL you arrive
- * at says out loud which branch you got. Phase 38
- */
-
-/**
  * A subscription to nothing.
  *
  * The remembered branch is written by another PAGE — the canvas — so it cannot

@@ -12,17 +12,6 @@ export const metadata: Metadata = {
   title: "Import",
 };
 
-/**
- * A design from something real, instead of a blank canvas — Kubernetes
- * manifests (declared config) or an OpenTelemetry trace export (observed
- * behavior), picked inside `ImportForm` itself rather than by a route each
- * (Phase 10, Phase 10 step 4). The two answer different
- * questions and this page doesn't pick a favorite: Kubernetes says what's
- * deployed, a trace says what's actually calling what right now.
- *
- * Open with no account. The session decides only where the import goes: the account's own store,
- * or the shared store for a visitor (ADR-047).
- */
 export default async function ImportPage() {
   const sessionStore = await requireSessionStore();
   const home: ImportHome = { store: sessionStore.store, author: sessionStore.author };
@@ -31,18 +20,6 @@ export default async function ImportPage() {
       ? { href: sceneHref.designs(), label: "All designs" }
       : { href: sceneHref.menu(), label: "Home" };
 
-  /*
-   * `PageShell` like every other route, which it was not until 2026-09-04.
-   * This page hand-rolled its own `<main>`, its own `<h1>` and an account panel
-   * fixed to the bottom under a rule — so the one screen reachable from the
-   * home page's third card had no header, no way back, and its account control
-   * somewhere no other page puts it. Nothing recorded that as a choice; it is
-   * a page that was written beside the shell rather than in it.
-   *
-   * The narrow measure IS a choice and survives: a form reads badly at the
-   * container's full width, so it keeps `max-w-2xl` inside the shell rather
-   * than instead of it.
-   */
   return (
     <PageShell account={<AccountPanel />}>
       <PageHeading

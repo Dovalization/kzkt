@@ -27,26 +27,6 @@ import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-chang
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
-/**
- * What this browser is holding, and how much of it is only here.
- *
- * **The one surface that answers a question nothing else can.** A design's own
- * status bar says where THAT design stands; this says it for every repository
- * at once, including the ones nobody has open — which is the case the risk
- * actually lives in. A browser can clear its storage, and work that is only
- * here goes with it. Phase 33
- *
- * **A client component, and it has to be.** The answer is in IndexedDB, so no
- * server render can produce it: the list arrives after mount. That is the shape
- * Phase 35 makes ordinary when designs leave Postgres — this is the first place
- * it is true.
- *
- * It reads no provider API at all, which is what makes it a different thing
- * from `/repositories`. That one asks GitHub what exists; this one asks the
- * disk. Phase 30 declined merging them, and the reason stands:
- * a merged list needs an index cache and the webhooks to invalidate it.
- */
-
 /** What the read produced, or that it has not finished. */
 type Listing =
   { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepository[] } | { kind: "failed" };
@@ -136,9 +116,6 @@ export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
   const forget = (id: string) => {
     void removeRepository(workspaceId, id)
       .then((isGone) => {
-        // A removal that did nothing used to look exactly like one that
-        // worked — the list filtered optimistically and a reload put the row
-        // back. `removeRepository` answers now, so this can tell them apart.
         if (!isGone) {
           toast.add({ title: "That could not be removed", type: "error" });
           return;
@@ -312,16 +289,8 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
 /**
  * A design, linked back to the canvas it opens on.
  *
- * **Two routes, because a repository with no remote cannot use the other one.**
- * `repositoryDesign` is keyed by provider, host and project path, and a scratch
- * repository has none of them, so it is addressed by its workspace id instead.
- *
- * This rendered a scratch design as plain TEXT until 2026-08-26, with a comment
- * saying it had nowhere to point "until step 3 gives it a route of its own".
- * Step 3 shipped the route and the three creation flows have pushed to it ever
- * since — so the only way to a local design was to make one, and navigating away
- * lost it for good. A dead end no test could see, because the component was
- * doing exactly what it said.
+ * **Two routes.** A repository with a remote opens through `repositoryDesign`,
+ * and one with none opens through `localDesign`.
  */
 export function DesignLink({ repository, design, store }: DesignLinkProps) {
   const href = useDesignHref(repository, design, store);
@@ -360,21 +329,6 @@ function DesignExport({ repository, design, store }: DesignLinkProps) {
   return <ExportDesignDialog fileName={fileName} readText={readText} trigger={trigger} />;
 }
 
-/**
- * Take a repository out of this browser.
- *
- * **The only way anything leaves**, and a workspace without one accumulates
- * whatever is ever put in it — which is how a directory named after an absent
- * value ended up in one with nothing that could remove it.
- *
- * **The warning is about what has no other copy**, not about the act. A
- * repository with a remote and nothing outstanding is a clone of something that
- * still exists, and removing it costs a re-read; one with unpushed commits or
- * no remote at all is the only copy there is. The dialog says which, and asks
- * for the name typed out only in the case that cannot be undone — which is what
- * `confirmPhrase` is for: "requiring it is a judgement about what is
- * recoverable."
- */
 export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
   const { changedFileCount, commitsAhead, designs, origin } = repository;
   const { id, name } = repository.repository;

@@ -19,7 +19,6 @@ import type { CommitAuthor } from "@/workspace/storage/history";
 interface StartDesignProps {
   /** Checked against the registry by the page. */
   starterId: string | undefined;
-  /** The shared store for a visitor, or the account's own. ADR-047 */
   store: LocalStore;
   author: CommitAuthor;
 }
