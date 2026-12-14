@@ -37,7 +37,7 @@ const CORNER_SEGMENT_COUNT = 6;
 /** The solid outline's 0.7, a step up. The same hue, so that no new colour means anything. */
 const BOUNDARY_ALPHA = 1;
 
-/** Between the two lines of a doubled outline, in screen pixels. */
+/** Clear space between the edges of the two lines of a doubled outline, in screen pixels. */
 const DOUBLE_OUTLINE_GAP_PX = 3.5;
 
 /** A glyph's diameter against the name's type size, and the gap after it, in type sizes. */
@@ -143,6 +143,7 @@ export const renderGroups = (
           pattern: BOUNDARY_DASH,
           opacityShare: selected ? stroke.alpha : BOUNDARY_ALPHA,
           cap: "butt",
+          isClosed: true,
         },
       );
       return;
@@ -151,7 +152,7 @@ export const renderGroups = (
     graphics.roundRect(topLeft.x, topLeft.y, width, height, cornerRadius).stroke(stroke);
 
     if (outline === "double") {
-      const inset = Math.min(DOUBLE_OUTLINE_GAP_PX, width / 4, height / 4);
+      const inset = Math.min(DOUBLE_OUTLINE_GAP_PX + stroke.width, width / 4, height / 4);
       graphics
         .roundRect(
           topLeft.x + inset,
