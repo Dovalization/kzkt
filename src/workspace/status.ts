@@ -5,13 +5,6 @@
  * than beside the disk: comparing two sets of blob oids is a reading, not an
  * operation on a filesystem. `storage/working-tree.ts` gathers the two sides;
  * this decides what the difference means.
- *
- * **This spoke `isomorphic-git`'s `StatusRow` tuple until 2026-08-25**, restated
- * locally so the fence would allow it. That was a library shape in the domain
- * layer, and it stopped being even that when `readChanges` had to stop calling
- * `statusMatrix` — the tuples were being constructed here to feed a reader
- * imitating a call nobody made any more. A blob oid on each side says the same
- * thing in this context's own words.
  */
 
 /**

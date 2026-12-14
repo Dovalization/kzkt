@@ -1,46 +1,15 @@
 /**
  * Where a design's local repository stands: what is committed, and what has
  * travelled.
- *
- * **This was `SyncState` in `git-provider/` until 2026-08-25, and "sync" is the
- * word this architecture is defined against.** ADR-028 rejects the
- * mirroring design as "the sync-bug factory the substrate avoids", and invariant
- * 12's amendment says it outright: reconciling a working copy with its remote
- * "is not a sync process somebody has to write, it is what git is". A type named
- * for two stores being reconciled describes the thing that was NOT built.
- *
- * **One state changed meaning rather than the list merely growing.** Phase 31
- * had no disk: the only way to make work durable was to commit it, so `dirty`
- * meant "this exists in one tab and nowhere else" — a warning, on a
- * thirty-second timer. With a working tree the same situation is work written to
- * a real repository on a real filesystem, which is safe, ordinary, and what
- * every editor calls unsaved-but-written. Keeping the word would have meant one
- * label covering both a hazard and a normal condition, so the axis split in two:
- * whether the working tree matches the last commit, and whether that commit has
- * reached the remote, are separate questions with separate remedies.
- * Phase 32
  */
 
 /**
  * What a push answered, in this context's own words.
  *
- * **Three values where the remote reports many, and the collapsing is the
- * point.** An error, a quota and a dropped connection are different facts about
- * a REMOTE and identical facts about a working copy: the work is here and did
- * not get there. `unreachable` is all of them, because there is one remedy.
- * The port carried a four-value `CommitResult` when a push was a REST write, and
- * mirroring it here would have been duplication with a rename — `pushBranch`
- * throws now, and this is where a thrown thing becomes something to render.
- *
- * `rejected` rather than `stale` for the same reason: `stale` describes the
- * parent sha the remote refused, which is the remote's account of it. Git's own
- * word for this from the pushing side is rejected — "updates were rejected
- * because the remote contains work that you do not have locally" — and being
- * behind is exactly what that means here.
- *
- * The payloads are not lost, only sent where they are read: the sha becomes
- * `basedOn` and the reason becomes `failure`, both in `repository-binding.ts`,
- * one line from this translation.
+ * An error, a quota and a dropped connection are different facts about a REMOTE and identical facts
+ * about a working copy: the work is here and did not get there. `unreachable` is all of them, because
+ * there is one remedy. `rejected` and not `stale`: `stale` is the remote's account of the parent sha
+ * it refused, and git's own word from the pushing side is rejected.
  */
 export type PushStatus =
   /** The remote has this work. */
@@ -116,25 +85,11 @@ export interface LocalRepositoryInputs {
 }
 
 /**
- * One state, by precedence, and the order is the whole design.
- *
- * Read top to bottom as "what does this person most need to know":
- *
- * 0. **`absent`** — the design is not on this branch, which beats everything
- *    including lost work: every other state is a claim about a document that is
- *    not there, and reading "uncommitted" while the file is missing sends
- *    somebody to commit something that does not exist.
- * 2. **`unreachable`** — the last push could not be made. It beats the two
- *    ordinary states because the reason the work has not travelled is the
- *    failure, and showing "uncommitted" would suggest committing is enough.
- * 3. **`pushing`** — in flight. Beats the rest for the ordinary reason a
- *    spinner beats a warning: something is being done about it.
- * 4. **`behind`** — the branch moved. Worth naming because it is the moment
- *    somebody else's commit arrives.
- * 5. **`uncommitted`** — before `ahead`, because it is the NEARER action. If
- *    both are true, committing is the next thing to do and pushing follows it.
- * 6. **`ahead`** — committed here and nowhere else.
- * 7. **`saved`** — everything is everywhere.
+ * One state, by precedence: what does this person most need to know. `absent` beats everything,
+ * including lost work, because every other state is a claim about a document that is not there.
+ * `unreachable` beats the ordinary states, because the failure is the reason the work has not
+ * travelled. `pushing` beats the rest, because something is being done about it. `uncommitted` comes
+ * before `ahead`, because committing is the nearer action.
  */
 export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
   if (inputs.isDesignAbsent) return "absent";

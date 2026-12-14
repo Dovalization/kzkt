@@ -1,16 +1,6 @@
 import { type LocalRepository, type Repository, type RepositoryId } from "@/workspace/repository";
 
-/**
- * The set of repositories somebody is working across.
- *
- * **A Map from the first commit, while there is one repository**, for the same
- * reason load propagates as a vector from the first commit: a workspace holding
- * SEVERAL repositories is the decision (Phase 32), and one-to-many
- * is the retrofit that touches every caller. A workspace is what VS Code means
- * by the word — a set of folders, each usually its own repository — because a
- * single `kzkt-designs` repository would put every design where nobody's pull requests
- * go through, which is the opposite of designs living next to their code.
- */
+/** The set of repositories somebody is working across. */
 export interface Workspace {
   repositories: ReadonlyMap<RepositoryId, LocalRepository>;
 }
@@ -67,15 +57,10 @@ export interface WorkspaceRepository {
   changedFileCount: number;
   /** Commits the remote has not seen. */
   commitsAhead: number;
-  /**
-   * False when this browser cannot read the repository: its files are sealed with another key. Its
-   * design names are still known, because ADR-047 leaves names and sizes unencrypted. Every other
-   * field is then empty.
-   */
+  /** False when its files are sealed with another key. Every other field is then empty. */
   isReadable: boolean;
 }
 
-/** The workspace of "Shared in this browser", which anybody with this browser profile opens. ADR-047 */
 export const SHARED_WORKSPACE_ID = "~shared";
 
 /**

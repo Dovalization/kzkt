@@ -1,6 +1,5 @@
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
-/** One of the two homes in this browser: the workspace it is kept in, and the segment that addresses it. ADR-047 */
 export interface LocalStore {
   workspaceId: string;
   /** The `<store>` of `/designs/local/<store>/<design>`. */
@@ -31,15 +30,10 @@ export const toAccountStore = ({
   addressSegment: login,
 });
 
-/**
- * Whether a store's address opens that store. The login `public` is also the shared store's
- * address, and the shared store wins, so that account's own store has no address. ADR-047
- */
 export const hasOwnAddress = (store: LocalStore): boolean =>
   store.workspaceId === SHARED_STORE.workspaceId ||
   store.addressSegment !== SHARED_STORE.addressSegment;
 
-/** The repository id a local design had before ADR-047, which was its address then. */
 const LEGACY_REPOSITORY_ID = /^local-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type StoreAddress =
