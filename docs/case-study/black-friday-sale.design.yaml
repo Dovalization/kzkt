@@ -57,7 +57,7 @@ nodes:
         source: measured
   9fd97932-643e-44bf-bd29-29cc5c8a9ae2:
     componentId: cache
-    label: Catalog cache
+    label: Catalogue cache
     replicas: 4
     autoscale:
       maxReplicas: 16

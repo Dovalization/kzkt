@@ -16,6 +16,8 @@ Shoppers reach a CDN. What the CDN cannot answer goes through a load balancer to
 
 There are two kinds of traffic. Browsing is a read and nearly all of it. Checkout is a write, and it is rare: on Shopify's busiest minute of Black Friday 2024, about one edge request in 6,700 became an order. That comes from Shopify's published peak, $4.6 million of sales a minute, divided by its average cart of $108.56, against its peak of 284 million edge requests a minute ([sources](#sources)). That ratio decides the whole story, as we will see.
 
+The board also flags two standing warnings, and neither changes what follows. Three components that hold state run a single replica: the orders database, the cart store and the order queue. And the checkout writes enter through the CDN, which cannot answer a write, so each one passes through to the storefront.
+
 **What 1× means here.** 1× is the shop's average minute of the year, not its normal busy hour. Black Friday's peak minute is about 8.3 times that average. Shopify's $4.6 million peak minute sits against an average 2024 minute of about $556,000 (its $292 billion of 2024 sales spread over the year). That is a whole platform, so one shop's own spike is probably sharper. Treat 8.3× as a floor.
 
 **The shop's size is the one figure no public source can give.** We'll use 100,000 edge requests a second on an average minute. The finding below is better read as a threshold than as a claim about this one shop: it tells you the size at which it applies to yours.
