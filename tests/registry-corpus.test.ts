@@ -454,6 +454,12 @@ describe("a malformed scenario", () => {
     );
   });
 
+  it("names the entry node a scenario with no starter has to use", () => {
+    expect(() => parseBrokenScenario("scenario-no-starter-unreachable-source.yaml")).toThrow(
+      /workload\.requestClasses\.0\.entryNodeId[\s\S]*`entryNodeId` has to be `client` — `api` enters nowhere/,
+    );
+  });
+
   it("rejects an SLO metric outside the five the solver actually reports", () => {
     // "latency" is the word a contributor reaches for; `p95`/`p99` name which
     // percentile, and the solver has no field called just that.

@@ -1,0 +1,25 @@
+schema: kzkt/scenario@1
+id: broken.no-starter-unreachable-source
+title: Traffic that enters nowhere, with no starter
+difficulty: easy
+
+brief: >-
+  No starter, so the design opens on the entry node alone, and a workload that
+  names a node it does not have.
+
+requirements:
+  - Notice at load, not at a confident zero
+
+workload:
+  rps: 1000
+  requestClasses:
+    - id: reads
+      label: Reads
+      entryNodeId: api
+      traffic: { share: 1 }
+
+objectives:
+  - metric: latencyP99Ms
+    comparison: "<="
+    threshold: 100
+    unit: ms
