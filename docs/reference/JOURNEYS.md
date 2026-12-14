@@ -344,13 +344,14 @@ I am the decision maker, before my first sign-in.
 
 - An edit is still there after a reload, when the bar says that the edit is in the working tree.
 - Another tab of this browser opens the design.
-- The list of "Shared in this browser" shows the design.
+- I reach "Shared in this browser" from the menu, and its list shows the design. Home returns me
+  to the menu.
 - I rename the design, and its address follows. The board refuses a name that another design here has.
 - An address from before ADR-047 goes to the shared store.
 - Tests: the same spec, "keeps an edit across a reload once the bar says it is in the working
-  tree", "opens the design in another tab of this browser", "sees the design in the list of the
-  shared store", "renames a design, and its address follows with no reload", "is refused a name
-  that another design here has" and "follows an address from before ADR-047 to the shared store".
+  tree", "opens the design in another tab of this browser", "reaches the shared store from the
+  menu, sees the design there, and Home goes back", "renames a design, and its address follows with
+  no reload", "is refused a name that another design here has" and "follows an address from before ADR-047 to the shared store".
 
 **D7.3. I open a scenario with no account, and this browser keeps my attempt.**
 
