@@ -8,7 +8,7 @@ import {
   getCapacityAt,
   getConformingRates,
   getEntryRates,
-  type KeyedEdgeField,
+  type KeyedField,
   toRequestClassIds,
   type UnknownRequestClassValue,
 } from "./design-index";
@@ -581,15 +581,15 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     message: ({ unknownRequestClassValues }) =>
       unknownRequestClassValues.map(describeUnknownRequestClassValue).join(" "),
     explain: [
-      "A value on an edge can name a request class: the classes that the edge carries, or a fan-out, share, timeout or retry for one class. A name that the workload does not declare matches no traffic, so the solve does not read that value.",
+      "A value on a node or an edge can name a request class: the rate limit of a node for one class, the classes that an edge carries, or a fan-out, share, timeout or retry for one class. A name that the workload does not declare matches no traffic, so the solve does not read that value.",
       "A change of the request classes in the traffic panel also changes the edges. A file that someone edited or merged can still name an old class. Change the name to a class that the workload declares, or remove the value.",
     ].join("\n"),
     when: ({ unknownRequestClassValues }) => unknownRequestClassValues.length > 0,
-    subjects: ({ unknownRequestClassValues }) =>
-      [...new Set(unknownRequestClassValues.map((each) => each.edgeId))].map((id) => ({
-        kind: "edge",
-        id,
-      })),
+    subjects: ({ unknownRequestClassValues }) => [
+      ...new Map(
+        unknownRequestClassValues.map(({ subject }) => [`${subject.kind}:${subject.id}`, subject]),
+      ).values(),
+    ],
   },
   {
     ruleId: "solve.oscillates",
@@ -657,11 +657,12 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
 ];
 
-const describeFallingValue: Record<KeyedEdgeField, (value: number) => string> = {
+const describeFallingValue: Record<KeyedField, (value: number) => string> = {
   fanout: (value) => `its fan-out of ${String(value)}`,
   trafficShare: (value) => `its share of ${String(value)}`,
   timeoutMs: (value) => `its timeout of ${String(value)}ms`,
   retry: (value) => `its retry of ${String(value)} attempts`,
+  rateLimitRps: (value) => `its rate limit of ${String(value)} rps`,
 };
 
 const formatRequestClassList = (requestClassIds: readonly string[]): string => {
@@ -671,15 +672,17 @@ const formatRequestClassList = (requestClassIds: readonly string[]): string => {
 };
 
 const describeUnknownRequestClassValue = (unknown: UnknownRequestClassValue): string => {
+  const kind = unknown.subject.kind;
+  const owner = kind === "node" ? "Node" : "Edge";
   if (unknown.field !== "carries") {
-    return `Edge ${unknown.edgeName} names request class “${unknown.requestClassId}”, which no longer exists, so ${describeFallingValue[unknown.field](unknown.value)} falls back to the edge's default.`;
+    return `${owner} ${unknown.name} names request class “${unknown.requestClassId}”, which no longer exists, so ${describeFallingValue[unknown.field](unknown.value)} falls back to the ${kind}'s default.`;
   }
 
   const named =
     unknown.requestClassIds.length === 1
       ? `request class ${formatRequestClassList(unknown.requestClassIds)}, which no longer exists`
       : `request classes ${formatRequestClassList(unknown.requestClassIds)}, which no longer exist`;
-  return `Edge ${unknown.edgeName} names ${named}${unknown.isCarryingNothing ? ", so it carries no traffic" : ""}.`;
+  return `${owner} ${unknown.name} names ${named}${unknown.isCarryingNothing ? ", so it carries no traffic" : ""}.`;
 };
 
 const describeBoundedValue = ({ subject, field, given, used }: BoundedValue): string =>

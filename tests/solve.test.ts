@@ -2812,6 +2812,23 @@ describe("traffic the design cannot carry", () => {
     );
   });
 
+  it("names a node rate limit keyed to a request class the workload does not declare", () => {
+    const base = chain();
+    const finding = findUnknownClassFinding({
+      ...base,
+      nodes: base.nodes.map((each) =>
+        each.id === "api"
+          ? { ...each, label: "Checkout API", rateLimitRps: { byRequestClass: { batch: 50 } } }
+          : each,
+      ),
+    });
+
+    expect(finding?.subjects).toEqual([{ kind: "node", id: "api" }]);
+    expect(finding?.message).toBe(
+      "Node Checkout API names request class “batch”, which no longer exists, so its rate limit of 50 rps falls back to the node's default.",
+    );
+  });
+
   it("names an edge by its own label when it has one", () => {
     const finding = findUnknownClassFinding(
       withEdgeValues({

@@ -26,7 +26,7 @@ import {
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { SolveInput } from "kzkt/simulation/output";
+import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
 
 /**
  * The design, resolved once — and where load enters it.
@@ -501,23 +501,23 @@ export const findUnreachedRequestClassIds = (
 export const toRequestClassIds = (input: SolveInput): readonly string[] =>
   input.workload.requestClasses.map((each) => each.id);
 
-/** A per request class field of an edge whose value a message can quote. */
-export type KeyedEdgeField = "fanout" | "trafficShare" | "timeoutMs" | "retry";
+/** A per request class field whose value a message can quote. */
+export type KeyedField = "fanout" | "trafficShare" | "timeoutMs" | "retry" | "rateLimitRps";
 
-/** An edge value that names a request class the workload does not declare. */
+/** A node or edge value that names a request class the workload does not declare. */
 export type UnknownRequestClassValue =
   | {
-      edgeId: string;
-      edgeName: string;
+      subject: FindingSubject;
+      name: string;
       field: "carries";
       requestClassIds: readonly string[];
       /** Every entry of the list is undeclared, so the edge carries nothing. */
       isCarryingNothing: boolean;
     }
   | {
-      edgeId: string;
-      edgeName: string;
-      field: KeyedEdgeField;
+      subject: FindingSubject;
+      name: string;
+      field: KeyedField;
       requestClassId: string;
       /** The value stated for that class. For `retry`, its attempts. */
       value: number;
@@ -544,7 +544,7 @@ const toEdgeName = (
   `${toNodeName(edge.from.nodeId, design, components)} → ${toNodeName(edge.to.nodeId, design, components)}`;
 
 /**
- * Edge values keyed to a request class that no longer exists.
+ * Node and edge values keyed to a request class that no longer exists.
  *
  * Silent otherwise: a key the solve never asks for is read by nothing, and a
  * `carries` list that names only such classes makes the edge carry no traffic.
@@ -556,11 +556,24 @@ export const findUnknownRequestClassValues = (
   const declaredIds = new Set(toRequestClassIds(input));
   const isUnknown = (requestClassId: string): boolean => !declaredIds.has(requestClassId);
 
-  return input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
-    const edgeName = toEdgeName(edge, input.design, components);
+  const nodeValues = input.design.nodes.flatMap((node): UnknownRequestClassValue[] =>
+    listKeyedValues(node.rateLimitRps)
+      .filter(([requestClassId]) => isUnknown(requestClassId))
+      .map(([requestClassId, value]) => ({
+        subject: { kind: "node", id: node.id },
+        name: toNodeName(node.id, input.design, components),
+        field: "rateLimitRps",
+        requestClassId,
+        value,
+      })),
+  );
+
+  const edgeValues = input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
+    const subject: FindingSubject = { kind: "edge", id: edge.id };
+    const name = toEdgeName(edge, input.design, components);
     const carried = edge.carries ?? [];
     const unknownCarried = carried.filter(isUnknown);
-    const keyedValues: (readonly [KeyedEdgeField, string, number])[] = [
+    const keyedValues: (readonly [KeyedField, string, number])[] = [
       ...listKeyedValues(edge.fanout).map(([id, value]) => ["fanout", id, value] as const),
       ...listKeyedValues(edge.trafficShare).map(
         ([id, value]) => ["trafficShare", id, value] as const,
@@ -574,8 +587,8 @@ export const findUnknownRequestClassValues = (
         ? []
         : [
             {
-              edgeId: edge.id,
-              edgeName,
+              subject,
+              name,
               field: "carries" as const,
               requestClassIds: unknownCarried,
               isCarryingNothing: unknownCarried.length === carried.length,
@@ -584,14 +597,16 @@ export const findUnknownRequestClassValues = (
       ...keyedValues
         .filter(([, requestClassId]) => isUnknown(requestClassId))
         .map(([field, requestClassId, value]) => ({
-          edgeId: edge.id,
-          edgeName,
+          subject,
+          name,
           field,
           requestClassId,
           value,
         })),
     ];
   });
+
+  return [...nodeValues, ...edgeValues];
 };
 
 /**
