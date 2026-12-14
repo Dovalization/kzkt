@@ -18,6 +18,7 @@ import {
   FlagTriangleRight,
   Funnel,
   Gauge,
+  Globe,
   Hourglass,
   Layers,
   MessageSquareText,
@@ -473,6 +474,7 @@ export const buildAwaitedIcon = (): ResolvedIcon =>
 
 const GROUP_GLYPH_GEOMETRY: Record<GroupGlyph, IconNode> = {
   shield: Shield as IconNode,
+  globe: Globe as IconNode,
   server: Server as IconNode,
 };
 

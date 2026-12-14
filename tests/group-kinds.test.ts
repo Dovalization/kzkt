@@ -31,6 +31,20 @@ describe("getGroupKindsById", () => {
     expect(kinds.get("fleet")).toEqual(["deployment"]);
   });
 
+  it("gives an external group the external kind", () => {
+    const kinds = getGroupKindsById({ groups: [group("payments", ["external"])] });
+
+    expect(kinds.get("payments")).toEqual(["external"]);
+  });
+
+  it("lists every kind in precedence order, whatever order the tags are in", () => {
+    const kinds = getGroupKindsById({
+      groups: [group("all", ["logical", "deployment", "external", "trust-zone"])],
+    });
+
+    expect(kinds.get("all")).toEqual(["trust-zone", "external", "deployment", "logical"]);
+  });
+
   it("lists both kinds strongest first, whatever order the tags are in", () => {
     const kinds = getGroupKindsById({
       groups: [
@@ -116,12 +130,14 @@ describe("the boundaries and the outline", () => {
 
   it("draws a network boundary as dashed and a failure domain as doubled", () => {
     expect(getGroupOutline(["trust-zone"])).toBe("dashed");
+    expect(getGroupOutline(["external"])).toBe("dashed");
     expect(getGroupOutline(["deployment"])).toBe("double");
   });
 
   it("takes the outline of the strongest boundary when a group has several", () => {
     expect(getGroupOutline(["trust-zone", "deployment"])).toBe("dashed");
     expect(getGroupOutline(["deployment", "trust-zone"])).toBe("dashed");
+    expect(getGroupOutline(["deployment", "external"])).toBe("dashed");
     expect(getGroupOutline(["logical", "deployment"])).toBe("double");
   });
 });
