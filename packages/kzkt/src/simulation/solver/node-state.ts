@@ -131,6 +131,8 @@ export interface LastIterationNode {
   offeredRps: number;
   /** What the node let in past its rate limit. `offeredRps` where the node states no limit. */
   conformingRps: number;
+  /** `conformingRps` for each request class. */
+  conformingByRequestClass: RequestClassRates;
   /**
    * The write share of what the node let in. Carried rather than recomputed
    * because `utilisation` is charged with it and the derivation has to show
@@ -338,6 +340,9 @@ const buildRequestClassStates = (
         offeredRps,
         throughputRps: settled.servedByRequestClass.get(requestClassId) ?? 0,
         errorRate: errorRateByRequestClass.get(requestClassId) ?? 0,
+        ...(settled.node.rateLimitRps === undefined
+          ? {}
+          : { conformingRps: settled.conformingByRequestClass.get(requestClassId) ?? 0 }),
       },
     ]),
   );

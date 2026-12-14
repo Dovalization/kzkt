@@ -20,16 +20,14 @@ explain: >-
 
 # Amplification above 1 is retry traffic that the solve found, rather than a
 # policy that the document declares: an edge that states `attempts: 1`, or whose
-# calls never fail, sends nothing twice. Into a node at its stated limit, every
-# retry is a request against that limit.
+# calls never fail, sends nothing twice. Where the limit of the target refuses
+# some of the calls on this edge, every retry is a request against that limit.
 match:
   kind: edge
   where:
     edge:
       amplification: { gt: 1 }
-      to:
-        node:
-          refusedShare: { gt: 0 }
+      refusedShare: { gt: 0 }
 
 supersededBy:
   - solve.did-not-converge

@@ -84,14 +84,6 @@ export const NodePredicate = z.object({
      * that turned it down is judged on the number the solver actually used.
      */
     hitRate: NumericPredicate.optional(),
-    /**
-     * The share of what the node was offered that its stated rate limit refused. Absent unless
-     * the node states a limit, so a rule naming it skips every other node.
-     *
-     * A number rather than the status `limited`, because a fleet that is also full behind its
-     * limit reads `saturated` or `shedding`, which outrank `limited`, and its limit still refuses.
-     */
-    refusedShare: NumericPredicate.optional(),
 
     /** Matches if the node belongs to a group carrying this tag. */
     inGroup: z.object({ tag: z.string() }).optional(),
@@ -255,6 +247,17 @@ export const EdgePredicate = z.object({
      * per request class figures for anything that needs to tell them apart.
      */
     timeoutRate: NumericPredicate.optional(),
+
+    /**
+     * The share of the calls on this edge that the stated rate limit of its target refuses, over
+     * the request classes that the edge carries. Absent unless the target states a limit.
+     *
+     * On the edge rather than on the target, because a limit for each request class refuses
+     * some classes and not others, and an edge that carries only the others is not refused.
+     * A number rather than the status `limited`, because a fleet that is also full behind its
+     * limit reads `saturated` or `shedding`, which outrank `limited`, and its limit still refuses.
+     */
+    refusedShare: NumericPredicate.optional(),
 
     /**
      * What the declared timeout leaves the far end after the wire is paid:

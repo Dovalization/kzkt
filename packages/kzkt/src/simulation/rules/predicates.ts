@@ -1,4 +1,4 @@
-import { getRefusedShare } from "../refused-share";
+import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
 
@@ -194,9 +194,6 @@ export const matchesNode = (
     isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
-    isClauseMet(where.refusedShare, (want) =>
-      matchesPredicate(state?.rateLimit === undefined ? undefined : getRefusedShare(state), want),
-    ) &&
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
     isClauseMet(
       where.inGroup,
@@ -316,6 +313,13 @@ export const matchesEdge = (
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.refusedShare, (want) => {
+      const target = context.solution.nodes[edge.to.nodeId];
+      return matchesPredicate(
+        state && target ? getEdgeRefusedShare(state, target) : undefined,
+        want,
+      );
+    }) &&
     isClauseMet(where.crossesGroup, (tag) => {
       const hasTag = (group: Group): boolean => group.tags.includes(tag);
       return (

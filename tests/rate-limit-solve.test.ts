@@ -52,10 +52,23 @@ describe("a node that states a rate limit", () => {
   it("changes nothing below its limit but the limit it reports", () => {
     const { gateway, ...rest } = solveNodes(chain({ rateLimitRps: 100 }), 80);
     const { gateway: unlimited, ...unlimitedRest } = solveNodes(chain(), 80);
-    const { rateLimit, ...gatewayFigures } = gateway ?? unlimited ?? ({} as NodeState);
+    const { rateLimit, byRequestClass, ...gatewayFigures } =
+      gateway ?? unlimited ?? ({} as NodeState);
+    const conformingByRequestClass = Object.fromEntries(
+      Object.entries(byRequestClass ?? {}).map(([requestClassId, figures]) => [
+        requestClassId,
+        figures.conformingRps,
+      ]),
+    );
+    const figuresByRequestClass = Object.fromEntries(
+      Object.entries(byRequestClass ?? {}).map(
+        ([requestClassId, { conformingRps: _, ...figures }]) => [requestClassId, figures],
+      ),
+    );
 
     expect(rateLimit).toEqual({ limitRps: 100, conformingRps: 80 });
-    expect(gatewayFigures).toEqual(unlimited);
+    expect(conformingByRequestClass).toEqual({ browsing: 64, checkout: 16 });
+    expect({ ...gatewayFigures, byRequestClass: figuresByRequestClass }).toEqual(unlimited);
     expect(rest).toEqual(unlimitedRest);
   });
 
@@ -218,6 +231,14 @@ describe("a limit for each request class puts its refusals on the class it limit
 
     expect(browseAmplification(limitedCheckout)).toBe(browseAmplification({}));
     expect(retryFindingSubjects).toEqual(["buy"]);
+
+    const bothRetried = split(limitedCheckout, retried, retried);
+    const bothRetriedSubjects = bothRetried.findings
+      .filter((finding) => finding.ruleId === "retry.into-rate-limit")
+      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+
+    expect(bothRetried.solution.edges["browse"]?.amplification).toBeGreaterThan(1);
+    expect(bothRetriedSubjects).toEqual(["buy"]);
   });
 });
 

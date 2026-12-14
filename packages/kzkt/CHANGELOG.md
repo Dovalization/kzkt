@@ -318,14 +318,17 @@ change to the design.
 
 ### The rule language
 
-- **Two new node clauses.**
+- **A new node clause and a new edge clause.**
   - `waitsOnCall` is true of a node whose thread pool is full and names the call that its
     threads wait on. `service.blocked-not-busy` and `service.thread-pool-full-near-capacity`
     read it.
-  - `refusedShare` is the share of the offered rate that the stated rate limit of a node
-    refuses. It is absent for a node that states no limit. `retry.into-rate-limit` reads it, so
-    the rule also fires where the node behind the limit is full and reads `saturated` or
-    `shedding`.
+  - `refusedShare` on an edge is the share of its calls that the rate limit of its target
+    refuses. It counts the request classes that the edge carries. It is absent where the
+    target states no limit. `retry.into-rate-limit` reads it. The rule fires where the node
+    behind the limit is full and reads `saturated` or `shedding`. It does not fire on an edge
+    whose request classes the limit does not refuse.
+- **`NodeState.byRequestClass` has `conformingRps`**, what the stated rate limit let in of each
+  request class. It is absent where the node states no limit.
 
 ### The solve
 

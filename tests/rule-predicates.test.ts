@@ -276,10 +276,6 @@ describe("matchesNode", () => {
     ).toBe(false);
   });
 
-  it("never matches refusedShare on a node that states no rate limit", () => {
-    expect(match("api", { node: { refusedShare: { gte: 0 } } })).toBe(false);
-  });
-
   it("never matches skewPenalty on an unsharded component", () => {
     // Absent rather than zero, and `matchesPredicate` refuses `undefined` — so a
     // rule about shard skew stays silent on things that have no shards.
@@ -393,6 +389,10 @@ describe("matchesEdge", () => {
   const context = contextFor(CHAIN);
   const match = (id: string, where: EdgePredicate) =>
     matchesEdge(edgeIn(CHAIN, id), where, context);
+
+  it("never matches refusedShare on an edge whose target states no rate limit", () => {
+    expect(match("api-db", { edge: { refusedShare: { gte: 0 } } })).toBe(false);
+  });
 
   it("matches on the edge's own fields", () => {
     expect(match("api-db", { edge: { mode: "sync" } })).toBe(true);

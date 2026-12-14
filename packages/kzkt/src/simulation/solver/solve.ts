@@ -115,6 +115,7 @@ export function solve(
           servedByRequestClass,
           offeredRps,
           conformingRps,
+          conformingByRequestClass,
           writeRps,
           throughputRps: sumRps(servedByRequestClass),
           utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,

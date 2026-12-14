@@ -180,7 +180,16 @@ export interface NodeState {
    * "at 320%, of which 78% is analytics reads" is a finding that points at a
    * fix. A scalar can never produce it.
    */
-  byRequestClass?: Record<string, { offeredRps: number; throughputRps: number; errorRate: number }>;
+  byRequestClass?: Record<
+    string,
+    {
+      offeredRps: number;
+      throughputRps: number;
+      errorRate: number;
+      /** What the stated rate limit let in of this request class. Absent where the node states none. */
+      conformingRps?: number;
+    }
+  >;
   utilisation: number; // >1 means saturated
   backlog: number;
   /**
