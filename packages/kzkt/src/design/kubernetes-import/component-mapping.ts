@@ -3,23 +3,11 @@ import type { K8sWorkloadResource } from "./manifest";
 /**
  * Which registry component a workload becomes, matched against a container's
  * own image name — a short lookup table, never a vendor catalog.
- *
- * Several components are deliberately unreachable from here.
- * `client` is always the synthesised entry point; `load-balancer`
- * would come from an `Ingress`, which names no image. `worker`,
- * `cdn` and `api-gateway` are hand-placement only, because nothing
- * about an image or a resource kind distinguishes a worker from any other
- * Deployment (Phase 11, which also has why `cockroach` sits
- * under `nosql-store`).
  */
 
 export interface WorkloadComponent {
   componentId: string;
-  /**
-   * What the edges of the workload are. A store answers a call. A broker holds a
-   * message, so each edge at a broker is asynchronous. A service is the default
-   * of a Deployment, and the default is a guess. ADR-040
-   */
+  /** What the edges of the workload are (ADR-040). */
   role: "service" | "store" | "broker";
 }
 

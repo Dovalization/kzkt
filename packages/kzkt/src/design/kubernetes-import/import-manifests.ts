@@ -27,8 +27,6 @@ const ASSUMED = { source: "assumed" } as const;
 const NOT_PLACED = {
   unreadKind:
     "The import reads a Deployment, a StatefulSet, a Service and an Ingress. It does not read these.",
-  // Each service names its collector, so a collector node gets a synchronous
-  // edge from each service to its telemetry. Phase 57, decision 14.
   daemonSet: "A DaemonSet runs on each node of the cluster. The import does not place it.",
   absentFields: "These do not have the fields that the import reads.",
   unknownImage: "No component matches the image. Add these by hand.",
@@ -115,13 +113,6 @@ interface FrontDoor {
 
 /**
  * Where the client enters, and whether that is a guess.
- *
- * The client had an edge to each workload that nothing calls. A consumer and a
- * store with no caller then took the rate of the client, and the board read
- * errors for a system that runs (A50). The manifests name the front door or
- * the import chooses one: the workload with no caller that reaches the most
- * workloads, and the first of those in the order of the manifests.
- * Phase 57, decision 10.
  */
 const findFrontDoor = (
   resources: readonly K8sResource[],
@@ -148,15 +139,6 @@ const findFrontDoor = (
 
 /**
  * The direction and the mode of each reference.
- *
- * A manifest gives a workload the address of a broker, and not the direction of
- * the messages. A workload that something calls does work on request, so it
- * publishes. A workload that nothing calls has no other source of work, so it
- * consumes. Both ends get a mark, because the user can know better.
- *
- * A call between two services is synchronous as a guess: a manifest states no
- * mode. A call to a store is synchronous with no mark, because a store answers.
- * Phase 57, decisions 12 and 13.
  */
 const buildDirectedEdges = (
   references: readonly InferredWorkloadEdge[],

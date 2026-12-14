@@ -61,11 +61,6 @@ export const findWorkloadsFor = (
 
 /**
  * Whether a value holds this Service name in the position of a host.
- *
- * A plain substring test made the Service `ad` a dependency of each workload
- * whose env held those two letters (A52). The name must start the value or
- * follow `//`, `@`, `=` or a separator, and the value must end there or go on
- * with a port, a dot, a path or a separator. Phase 57, decision 11.
  */
 const buildHostPattern = (serviceName: string): RegExp => {
   const literal = serviceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -80,9 +75,6 @@ const getEnvValues = (workload: K8sWorkloadResource): string[] =>
 /**
  * Every workload-to-workload edge this manifest set states, deduplicated by
  * pair of workloads: naming the same Service in three env vars is one edge.
- *
- * A Service matching no workload contributes none, and one matching several
- * contributes an edge to each — Phase 8 has why.
  */
 export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadEdge[] => {
   const workloads = resources.filter(isK8sWorkload);

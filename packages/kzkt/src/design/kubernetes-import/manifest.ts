@@ -119,30 +119,7 @@ export type K8sIngressResource = z.infer<typeof K8sIngress>;
 export const isK8sWorkload = (resource: K8sResource): resource is K8sWorkloadResource =>
   resource.kind === "Deployment" || resource.kind === "StatefulSet";
 
-/**
- * Every recognized resource in a manifest set, in document order.
- *
- * `---`-separated documents are the normal shape of a real manifest bundle —
- * one file concatenating a `Deployment`, its `Service`, and whatever else a
- * team keeps beside them. `parseAllDocuments` gives each its own error rather
- * than failing the whole text on one bad chunk, which is what makes the skip
- * below a per-document decision rather than an all-or-nothing one.
- *
- * A document that parses as YAML but isn't one of the four kinds above —
- * `ConfigMap`, `Secret`, `Namespace`, RBAC, a CRD — is silently absent from
- * the result. That is not a skip in the sense the rest of this pipeline
- * reports: nothing here ever claimed to place a `ConfigMap` on the board, the
- * same way a blank line between two YAML documents isn't a dropped resource
- * either. A `Deployment` or `StatefulSet` this pipeline recognizes but cannot
- * map onto a registry component is a different, reportable case — that
- * happens one step later, once there is a component table to fail against.
- *
- * Never throws. A manifest set is untrusted, user-supplied input arriving at
- * runtime with no build-time gate ahead of it, so the failure mode is "parse
- * what can be read," not "reject the whole upload over one malformed
- * document" — the opposite posture from `registry/yaml.ts`'s `RegistryError`,
- * which is right for authored content this project ships itself.
- */
+/** Every recognized resource in a manifest set, in document order. Never throws. */
 export const parseManifests = (yamlText: string): K8sResource[] =>
   readManifests(yamlText).resources;
 
@@ -169,11 +146,6 @@ export interface ManifestReading {
 
 /**
  * `parseManifests`, and each object that it left out.
- *
- * The parse dropped an object of a different kind before any list could name
- * it, so the preview showed nine nodes for eleven objects and said nothing
- * (A51). Only an object with a `kind` is named. A document that is not valid
- * YAML, or not an object of Kubernetes, stays absent, for the reason above.
  */
 export const readManifests = (yamlText: string): ManifestReading => {
   const objects = parseAllDocuments(yamlText).flatMap((document): unknown[] => {
