@@ -1268,6 +1268,28 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
     requestClasses: readWriteRequestClassesFrom("client", writeShare),
   });
 
+  it("divides a node's rate limit in the same undo step, and undo puts the old keys back", () => {
+    const start = chain();
+    const design = store({
+      ...start,
+      nodes: start.nodes.map((node) =>
+        node.id === "api" ? { ...node, rateLimitRps: { byRequestClass: { default: 100 } } } : node,
+      ),
+    });
+    const apiLimit = () =>
+      design.getState().design.nodes.find((node) => node.id === "api")?.rateLimitRps;
+
+    design.getState().setWorkload(splitAt(0.35));
+    expect(apiLimit()).toEqual({ byRequestClass: { read: 65, write: 35 } });
+
+    design.getState().undo();
+    expect(apiLimit()).toEqual({ byRequestClass: { default: 100 } });
+    expect(design.getState().workload.requestClasses.map((each) => each.id)).toEqual(["default"]);
+
+    design.getState().redo();
+    expect(apiLimit()).toEqual({ byRequestClass: { read: 65, write: 35 } });
+  });
+
   it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {
     const design = store({
       ...chain(),

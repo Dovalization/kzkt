@@ -2,15 +2,15 @@ import { applyCommands } from "kzkt/design/commands";
 import { planRequestClassChange, toRequestClassChange } from "kzkt/design/request-class-commands";
 import { describe, expect, it } from "vitest";
 
-import type { Design, Edge } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 
 /** A new request class starts on the paths of the first, and a removed one leaves each edge (A70). */
 
 const copy = (start: Design, from: string, to: string) =>
-  planRequestClassChange(start, { copiedFrom: from, added: [to], removed: [] });
+  planRequestClassChange(start, { copiedFrom: from, added: [to], removed: [], weights: {} });
 
 const remove = (start: Design, id: string) =>
-  planRequestClassChange(start, { copiedFrom: undefined, added: [], removed: [id] });
+  planRequestClassChange(start, { copiedFrom: undefined, added: [], removed: [id], weights: {} });
 
 const edge = (id: string, extra: Partial<Edge> = {}): Edge => ({
   id,
@@ -101,7 +101,7 @@ describe("a removed class leaves each edge", () => {
 });
 
 describe("the read/write split keeps what the one class had (A70)", () => {
-  const split = toRequestClassChange(["default"], ["read", "write"]);
+  const split = toRequestClassChange(["default"], ["read", "write"], {});
 
   it("gives reads and writes the values of the class they replace, and drops it", () => {
     const start = design(
@@ -125,7 +125,68 @@ describe("the read/write split keeps what the one class had (A70)", () => {
     const start = design(edge("e", { fanout: { byRequestClass: { read: 3, write: 1 } } }));
 
     expect(
-      planRequestClassChange(start, toRequestClassChange(["read", "write"], ["read", "write"])),
+      planRequestClassChange(start, toRequestClassChange(["read", "write"], ["read", "write"], {})),
+    ).toEqual([]);
+  });
+});
+
+describe("a node's rate limit for each class keeps its total when the classes change", () => {
+  const withApiLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): Design => {
+    const start = design(edge("e"));
+    return {
+      ...start,
+      nodes: start.nodes.map((node) =>
+        node.id === "api" && rateLimitRps !== undefined ? { ...node, rateLimitRps } : node,
+      ),
+    };
+  };
+  const apiLimitAfter = (start: Design, change: Parameters<typeof planRequestClassChange>[1]) =>
+    applyCommands(start, planRequestClassChange(start, change)).design.nodes.find(
+      (node) => node.id === "api",
+    )?.rateLimitRps;
+
+  it("divides the limit of a split class by the traffic shares of the new classes", () => {
+    const start = withApiLimit({ byRequestClass: { default: 100, batch: 20 } });
+    const split = toRequestClassChange(["default", "batch"], ["read", "write", "batch"], {
+      read: 1300,
+      write: 700,
+      batch: 50,
+    });
+
+    expect(apiLimitAfter(start, split)).toEqual({
+      byRequestClass: { batch: 20, read: 65, write: 35 },
+    });
+  });
+
+  it("divides the limit between the class and a new one when the class stays", () => {
+    const start = withApiLimit({ byRequestClass: { default: 90 } });
+    const added = toRequestClassChange(["default"], ["default", "batch"], {
+      default: 2000,
+      batch: 1000,
+    });
+
+    expect(apiLimitAfter(start, added)).toEqual({ byRequestClass: { default: 60, batch: 30 } });
+  });
+
+  it("drops a removed class, and the limit goes when no class is left in it", () => {
+    const start = withApiLimit({ byRequestClass: { read: 65, batch: 20 } });
+
+    expect(apiLimitAfter(start, toRequestClassChange(["read", "batch"], ["read"], {}))).toEqual({
+      byRequestClass: { read: 65 },
+    });
+    expect(
+      apiLimitAfter(
+        withApiLimit({ byRequestClass: { batch: 20 } }),
+        toRequestClassChange(["read", "batch"], ["read"], {}),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("leaves a limit for all traffic as it is", () => {
+    const start = withApiLimit(100);
+
+    expect(
+      planRequestClassChange(start, toRequestClassChange(["default"], ["read", "write"], {})),
     ).toEqual([]);
   });
 });

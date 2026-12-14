@@ -814,9 +814,9 @@ A node or edge value keyed to a request class that the workload does not declare
 `rateLimitRps`, a `carries` entry, or a `byRequestClass` key on `fanout`, `trafficShare`,
 `timeoutMs` or `retry` — is **not read, and raises `solve.unknown-request-class`**. The solve uses
 the mapping's `default` or the field's absent value instead, and a `carries` list that names only
-such classes carries nothing. A change of the request classes on the board re-keys the edges
-(ADR-050), but not a node's rate limit. Otherwise the case comes from a file that was edited or
-merged by hand.
+such classes carries nothing. A change of the request classes on the board re-keys the edges, and
+it divides a node's rate limit among the new classes by their entry rates, so the node admits the
+same total (ADR-050). So the case comes from a file that was edited or merged by hand.
 
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. `queueing`

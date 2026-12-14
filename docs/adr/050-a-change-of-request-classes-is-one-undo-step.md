@@ -48,6 +48,13 @@ the classes or the traffic factor. A change with no edge to re-key gets an empty
 can still take the class back. The workload stays out of the design and out of its log, and only the
 undo step holds the classes. The product owner chose this on 2026-12-13.
 
+The re-key also changes the rate limit that a node states for each class (Phase 66). The limit of
+the first old class goes to the classes that share it: each new class, and the old class when it
+stays. Each class gets a part of the limit in proportion to its entry rate, so the node admits the
+same total. For example, a limit of 100 that is split into reads at 65% and writes at 35% becomes
+65 and 35. A removed class leaves the limit, and the limits of the other classes stay as they are.
+The same undo step holds this change. The product owner chose this on 2026-12-13, after Phase 66.
+
 ## Consequences
 
 - **Cmd-Z can go back across a class change, and the store keeps no key for an absent class.**

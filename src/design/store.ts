@@ -12,6 +12,7 @@ import {
   type RequestClassChange,
   toRequestClassChange,
 } from "kzkt/design/request-class-commands";
+import { toRequestClassEntryRates } from "kzkt/simulation/workload";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
@@ -449,9 +450,13 @@ export function createDesignStore(
         const before = get().workload.requestClasses;
         set({ workload });
 
+        const weights = Object.fromEntries(
+          toRequestClassEntryRates(workload).map((entry) => [entry.requestClassId, entry.rps]),
+        );
         const change = toRequestClassChange(
           before.map((requestClass) => requestClass.id),
           workload.requestClasses.map((requestClass) => requestClass.id),
+          weights,
         );
         const isClassSetChanged = change.added.length > 0 || change.removed.length > 0;
         if (!isClassSetChanged) return;

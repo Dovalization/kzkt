@@ -1,4 +1,4 @@
-import type { Design, Edge, EdgePatch } from "./design";
+import type { Design, Edge, EdgePatch, NodeInstance } from "./design";
 import type { Command } from "./history";
 
 /**
@@ -29,6 +29,8 @@ export interface RequestClassChange {
   copiedFrom: string | undefined;
   added: readonly string[];
   removed: readonly string[];
+  /** The entry rate of each class after the change, which divides a node's rate limit. */
+  weights: Readonly<Record<string, number>>;
 }
 
 const withClassesChanged = <Value>(
@@ -90,15 +92,78 @@ const buildCarriesPatch = (edge: Edge, change: RequestClassChange): EdgePatch =>
 export const toRequestClassChange = (
   beforeIds: readonly string[],
   afterIds: readonly string[],
+  weights: Readonly<Record<string, number>>,
 ): RequestClassChange => ({
   copiedFrom: beforeIds[0],
   added: afterIds.filter((id) => !beforeIds.includes(id)),
   removed: beforeIds.filter((id) => !afterIds.includes(id)),
+  weights,
 });
 
-/** Gives each added class the settings of `copiedFrom` on each edge, and takes each removed one out. */
-export const planRequestClassChange = (design: Design, change: RequestClassChange): Command[] =>
-  design.edges.flatMap((edge) => {
+/**
+ * The classes that share the rate limit of `copiedFrom`: each added class, and `copiedFrom`
+ * itself when it stays.
+ */
+const listSharerIds = (change: RequestClassChange, sourceId: string): string[] =>
+  change.added.length === 0
+    ? []
+    : [...(change.removed.includes(sourceId) ? [] : [sourceId]), ...change.added];
+
+const buildWeightedShares = (
+  limit: number,
+  sharerIds: readonly string[],
+  weights: Readonly<Record<string, number>>,
+): (readonly [string, number])[] => {
+  const totalWeight = sharerIds.reduce((total, id) => total + (weights[id] ?? 0), 0);
+  return sharerIds.map((id) => [
+    id,
+    totalWeight > 0 ? (limit * (weights[id] ?? 0)) / totalWeight : limit / sharerIds.length,
+  ]);
+};
+
+/**
+ * Divides the rate limit of `copiedFrom` among the classes that share it, by their entry rates,
+ * so the node admits the same total. A removed class leaves the limit.
+ */
+const buildRateLimitCommands = (node: NodeInstance, change: RequestClassChange): Command[] => {
+  const limit = node.rateLimitRps;
+  if (limit === undefined || !isRequestClassMap(limit)) return [];
+
+  const sourceId = change.copiedFrom;
+  const sourceLimit = sourceId === undefined ? undefined : limit.byRequestClass[sourceId];
+  const sharerIds =
+    sourceId === undefined || sourceLimit === undefined ? [] : listSharerIds(change, sourceId);
+  const divided =
+    sourceLimit === undefined ? [] : buildWeightedShares(sourceLimit, sharerIds, change.weights);
+  const kept = Object.entries(limit.byRequestClass).filter(
+    ([id]) => !change.removed.includes(id) && !sharerIds.includes(id),
+  );
+  const entries = [...kept, ...divided];
+  const isUnchanged =
+    entries.length === Object.keys(limit.byRequestClass).length &&
+    entries.every(([id, value]) => limit.byRequestClass[id] === value);
+  if (isUnchanged) return [];
+
+  if (entries.length === 0 && limit.default === undefined) {
+    return [{ op: "unsetRateLimit", nodeId: node.id }];
+  }
+  return [
+    {
+      op: "setRateLimit",
+      nodeId: node.id,
+      rateLimitRps: { ...limit, byRequestClass: Object.fromEntries(entries) },
+    },
+  ];
+};
+
+/**
+ * Gives each added class the settings of `copiedFrom` on each edge, divides its rate limit on
+ * each node, and takes each removed class out.
+ */
+export const planRequestClassChange = (design: Design, change: RequestClassChange): Command[] => [
+  ...design.nodes.flatMap((node) => buildRateLimitCommands(node, change)),
+  ...design.edges.flatMap((edge) => {
     const fields = buildEachFieldPatch(edge, (value) => withClassesChanged(value, change));
     return buildPatchCommands(edge, { ...fields, ...buildCarriesPatch(edge, change) });
-  });
+  }),
+];
