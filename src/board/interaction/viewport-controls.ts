@@ -89,8 +89,8 @@ export interface ViewportControlsOptions {
    * Called when an edge is let go over empty board, and wants a target. `at` is the snapped
    * point it was let go at, where the answer lands when there is room (ADR-044).
    */
-  onEdgeReleased: (at: Point | undefined) => void;
-  onBareBoardDoubleClicked: (at: Point) => void;
+  onEdgeReleased: (worldPoint: Point | undefined) => void;
+  onBareBoardDoubleClicked: (worldPoint: Point) => void;
   /**
    * Called when a held component is put down, with the world point it landed
    * on. The document write is a `Command` and lives with the design store, so
@@ -104,7 +104,7 @@ export interface ViewportControlsOptions {
    */
   onPlaced: (
     componentId: string,
-    at: Point,
+    worldPoint: Point,
     from: PlacementSource | undefined,
     onto: string | undefined,
   ) => void;
@@ -290,7 +290,7 @@ export function attachViewportControls({
     if (gesture.kind === "placement") {
       event.preventDefault();
 
-      const at = getWorldPointUnder(event) ?? gesture.at;
+      const worldPoint = getWorldPointUnder(event) ?? gesture.at;
       const landed = pickAt(
         design.getState().design,
         components,
@@ -320,7 +320,7 @@ export function attachViewportControls({
        * click can put it somewhere with room.
        */
       const isClear =
-        onto !== undefined || isClearSpot(resolvePositions(design.getState().design), at);
+        onto !== undefined || isClearSpot(resolvePositions(design.getState().design), worldPoint);
 
       if (!isClear) {
         onRefused(
@@ -330,7 +330,7 @@ export function attachViewportControls({
       }
 
       interaction.getState().setGesture({ kind: "idle" });
-      onPlaced(gesture.component, at, gesture.from, onto);
+      onPlaced(gesture.component, worldPoint, gesture.from, onto);
       return;
     }
 
@@ -563,9 +563,10 @@ export function attachViewportControls({
     if (gesture.kind === "placement") {
       if (!onBoardSurface(event)) return;
 
-      const at = getWorldPointUnder(event);
-      if (!at) return;
-      if (at.x !== gesture.at.x || at.y !== gesture.at.y) setGesture({ ...gesture, at });
+      const worldPoint = getWorldPointUnder(event);
+      if (!worldPoint) return;
+      if (worldPoint.x !== gesture.at.x || worldPoint.y !== gesture.at.y)
+        setGesture({ ...gesture, at: worldPoint });
       return;
     }
 
@@ -783,8 +784,8 @@ export function attachViewportControls({
     )
       return;
 
-    const at = getSnappedWorldPoint(point);
-    if (at) onBareBoardDoubleClicked(at);
+    const worldPoint = getSnappedWorldPoint(point);
+    if (worldPoint) onBareBoardDoubleClicked(worldPoint);
   };
 
   host.addEventListener("pointerdown", onPointerDown);

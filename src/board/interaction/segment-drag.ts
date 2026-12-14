@@ -49,10 +49,10 @@ export const createSegmentDragging = ({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeSegment" }>,
     point: Point,
   ) => {
-    const at = getSnappedWorldPoint(point);
-    if (!at) return;
+    const worldPoint = getSnappedWorldPoint(point);
+    if (!worldPoint) return;
 
-    const across = gesture.isHorizontal ? at.y : at.x;
+    const across = gesture.isHorizontal ? worldPoint.y : worldPoint.x;
     const route = design.getState().design.routes?.[gesture.edgeId];
     const declared = route?.waypoints ?? [];
     const draggedWaypointIndices = gesture.waypointIndices;
