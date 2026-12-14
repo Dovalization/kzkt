@@ -15,8 +15,8 @@ explain: >-
   saturates early, and its utilisation looks better than what its callers get.
 
   Change the key. More shards do not help, because a hot key stays on one
-  shard. More replicas help only until the hot shard's leader has a machine to
-  itself.
+  shard. More replicas help the hot shard only past one machine for each shard,
+  where each new machine adds a share of a copy of it.
 
 # 1.5 is a judgement: skew costing a third of the reachable capacity is worth
 # a finding; less is tuning. It lives here rather than in the solver because

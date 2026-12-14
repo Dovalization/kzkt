@@ -17,7 +17,7 @@ products:
   - Cosmos DB
 
 caveats:
-  - Does NOT get faster by adding replicas when one shard is hot
+  - Does NOT gain capacity for a hot shard until there are more replicas than shards
   - Does NOT give you cross-shard transactions
   - Does NOT absorb read load the way a cache does; every read costs capacity
   - Does NOT model the sharding strategy yet; that setting changes no figure
@@ -57,8 +57,8 @@ params:
     help: >-
       Fraction of traffic landing on the hottest shard beyond an even split.
       Turn this up and watch adding replicas stop helping — until the fleet
-      passes the shard count, where each shard gets a second copy and they
-      start counting again.
+      passes the shard count, where each new machine adds a share of a copy
+      and replicas start counting again.
 
   - key: strategy
     label: Sharding strategy
