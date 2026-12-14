@@ -23,7 +23,7 @@ export interface ForbiddenSynonym {
 
 const headingWordCap = 10;
 const recordFolders = ["docs/adr/", "docs/roadmaps/", "docs/evidence/"];
-export const plainEnglishFiles = ["docs/case-study.md", "docs/how-it-was-built.md"];
+export const plainEnglishFiles = ["docs/case-study/black-friday.md", "docs/how-it-was-built.md"];
 const latinAbbreviations = /\b(e\.g\.|i\.e\.|etc\.|cf\.|viz\.|et al\.)/giu;
 
 function tableCells(row: string): string[] {

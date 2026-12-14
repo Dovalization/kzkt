@@ -191,12 +191,17 @@ describe("the default scope", () => {
   });
 
   it("leaves out the case study and the article on how it was built, by name", () => {
-    expect(plainEnglishFiles).toEqual(["docs/case-study.md", "docs/how-it-was-built.md"]);
+    expect(plainEnglishFiles).toEqual([
+      "docs/case-study/black-friday.md",
+      "docs/how-it-was-built.md",
+    ]);
     expect(plainEnglishFiles.filter(isInDefaultScope)).toEqual([]);
   });
 
   it("leaves out no other markdown file, so a neighbour of the two is still checked", () => {
     const neighbours = [
+      "docs/case-study.md",
+      "docs/case-study/notes.md",
       "docs/case-study-notes.md",
       "docs/how-it-was-built-2.md",
       "docs/reference/case-study.md",

@@ -105,6 +105,8 @@ it, pnpm writes its own lines to standard output before the result.
   table of its errors (§9).
 - [`docs/reference/FORMAT.md`](./docs/reference/FORMAT.md): the design file format, normatively.
 - [`docs/adr/`](./docs/adr/): each decision, with the options that lost and why.
+- [`docs/case-study/black-friday.md`](./docs/case-study/black-friday.md): a shop sized for its Black Friday
+  peak, with the figures sourced, and what gives way first.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): how to install, test and propose a change.
 
 ## Licence

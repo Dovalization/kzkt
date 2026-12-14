@@ -10,13 +10,14 @@ an old file. An old file follows it when an edit touches the part it governs.
 
 The first lines under the title say what the file is. Use the form for its kind.
 
-| Kind         | Folder            | Header                                                                                                   |
-| ------------ | ----------------- | -------------------------------------------------------------------------------------------------------- |
-| Reference    | `docs/reference/` | `**Canonical for <subject>.**`, and what it defers to. No date: a reference is true now, or it is wrong. |
-| Decision     | `docs/adr/`       | The front matter of today: `status`, `date`, `supersedes`, `superseded_by`.                              |
-| Phase record | `docs/roadmaps/`  | `**Built <date>. Closed <date>.**` A record is true on its dates.                                        |
-| Evidence     | `docs/evidence/`  | `**Date:** <date>. **Status:** <a scope, a measurement, or decided in ADR-NNN>.`                         |
-| Changelog    | `packages/kzkt/`  | One section for each version, with its date.                                                             |
+| Kind         | Folder             | Header                                                                                                   |
+| ------------ | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| Reference    | `docs/reference/`  | `**Canonical for <subject>.**`, and what it defers to. No date: a reference is true now, or it is wrong. |
+| Decision     | `docs/adr/`        | The front matter of today: `status`, `date`, `supersedes`, `superseded_by`.                              |
+| Phase record | `docs/roadmaps/`   | `**Built <date>. Closed <date>.**` A record is true on its dates.                                        |
+| Evidence     | `docs/evidence/`   | `**Date:** <date>. **Status:** <a scope, a measurement, or decided in ADR-NNN>.`                         |
+| Changelog    | `packages/kzkt/`   | One section for each version, with its date.                                                             |
+| Case study   | `docs/case-study/` | One article, and the design file it uses beside it. Plain English (§7).                                  |
 
 A reference file names what is canonical for its subject. It does not name what is canonical for
 another subject.
@@ -73,7 +74,7 @@ New text is in Simplified Technical English (ASD-STE100), with the project terms
 en-GB spelling. `pnpm check:ste` reports 0.
 
 **Two files are the exception: the case study, and the article on how the project was built.**
-Neither file exists yet. The value of each is the argument, and STE removes the clauses that carry an
+The case study is `docs/case-study/black-friday.md`. The article is `docs/how-it-was-built.md`. The value of each is the argument, and STE removes the clauses that carry an
 argument. Each keeps en-GB spelling, the names of the glossary and the accuracy rule: each figure comes
 from `MODEL.md` or a test. The STE check excludes the two files by name, and no other file. A test in
 `scripts/check-ste-terms.test.ts` holds the list.

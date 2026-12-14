@@ -38,9 +38,14 @@ The measurements, and the ones that changed a plan. A note here is not a decisio
 [`evidence/testbeds/`](evidence/testbeds/) holds the scripts and the designs that made the
 measurements, so that each one can run again.
 
+## `case-study/`
+
+One worked example: a shop sized for its Black Friday peak. [`case-study/black-friday.md`](case-study/black-friday.md)
+is the article, and the design file that it uses is beside it.
+
 ## `media/`
 
-The pictures that the README shows.
+The pictures that the README and the case study show.
 
 ## Outside `docs/`
 
