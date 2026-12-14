@@ -106,6 +106,7 @@ interface Claim {
   nodeId: string;
   side: EdgeSide;
   towards: Point;
+  isAimedAtBend: boolean;
 }
 
 /**
@@ -125,16 +126,21 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
     const position = here.position;
     const towards = other.position;
 
-    const chosenSide = design.routes?.[edge.id]?.[end]?.side;
+    const route = design.routes?.[edge.id];
+    const chosenSide = route?.[end]?.side;
+    const nearestBend = end === "from" ? route?.waypoints?.at(0) : route?.waypoints?.at(-1);
+    const aimedBend = chosenSide ? nearestBend : undefined;
 
-    // `towards` is the far node, bend or no bend: which face an edge leaves by is a
-    // fact about the two cards, and where along that face is ordered by the same.
+    // `towards` is the far node, and which face an edge leaves by is a fact about the two
+    // cards. Where along a face it sits follows the end's own bend instead, once the
+    // face is pinned and the edge has a bend.
     return {
       edgeId: edge.id,
       end,
       nodeId,
       side: chosenSide ?? getFacingSide(position, towards),
-      towards,
+      towards: aimedBend ?? towards,
+      isAimedAtBend: aimedBend !== undefined,
     };
   };
 
@@ -247,7 +253,7 @@ export function resolveEdgeAttachments(
      */
     const getAlongSideCoordinate = (point: Point): number => (isLeftOrRight ? point.y : point.x);
     const midpoint = (claim: Claim): number =>
-      centre === undefined
+      centre === undefined || claim.isAimedAtBend
         ? getAlongSideCoordinate(claim.towards)
         : (getAlongSideCoordinate(centre) + getAlongSideCoordinate(claim.towards)) / 2;
 
