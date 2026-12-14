@@ -2,8 +2,19 @@ import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEdgeAttachments } from "@/board/edge-attachments";
-import { findBendingWaypoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
-import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import {
+  END_HANDLE_HIT_RADIUS_PX,
+  findBendingWaypoints,
+  getSegmentHandles,
+  withMovedSegment,
+} from "@/board/edge-bends";
+import {
+  buildEdgePath,
+  EDGE_BADGE_RADIUS,
+  getEdgeApexPoint,
+  getEdgeBadgeCentre,
+  ORTHOGONAL_STUB,
+} from "@/board/edge-geometry";
 import { getBoardCursorName } from "@/board/interaction/hover-target";
 import { CARD_SIZE } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
@@ -173,6 +184,100 @@ describe("the segments an edge offers", () => {
       if (!from || !to) throw new Error("a handle sat on no segment");
 
       expect(isHorizontal).toBe(Math.abs(to.x - from.x) >= Math.abs(to.y - from.y));
+    });
+  });
+});
+
+describe("a handle and the badge row that starts at the apex", () => {
+  const wide: Design = {
+    ...design(),
+    layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + 600, y: 0 } },
+  };
+  const apexOf = (document: Design) => {
+    const attachment = attachmentIn(document);
+    return getEdgeApexPoint(attachment.from, attachment.to, attachment);
+  };
+  const handlesAt = (zoom: number) => {
+    const zoomed = buildProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+    const attachment = attachmentIn(wide);
+    return {
+      zoomed,
+      handles: getSegmentHandles(attachment, [], zoomed),
+    };
+  };
+
+  it("sits past the apex, toward the target, where no badge of the row can be", () => {
+    const apex = apexOf(wide);
+    const [handle] = handlesIn(wide);
+
+    expect(handle?.at.y).toBe(apex.y);
+    expect(handle?.at.x).toBeGreaterThan(apex.x + EDGE_BADGE_RADIUS);
+  });
+
+  it("keeps the two hit areas apart at every zoom", () => {
+    const apex = apexOf(wide);
+
+    [0.5, 1, 2].forEach((zoom) => {
+      const { zoomed, handles } = handlesAt(zoom);
+      const handle = handles[0];
+      if (!handle) throw new Error(`no handle at zoom ${zoom}`);
+      const hitRadius = END_HANDLE_HIT_RADIUS_PX / zoomed.getScaleAt(handle.at);
+
+      expect(handle.at.x - apex.x, `zoom ${zoom}`).toBeGreaterThanOrEqual(
+        EDGE_BADGE_RADIUS + hitRadius,
+      );
+    });
+  });
+
+  it("is still on the line it moves", () => {
+    const [handle] = handlesIn(wide);
+
+    expect(isOnPath(handle?.at ?? { x: NaN, y: NaN }, pathOf(wide))).toBe(true);
+  });
+
+  it("leaves the middle alone on a segment that does not hold the apex", () => {
+    const document = design();
+    const apex = apexOf(document);
+    const path = pathOf(document);
+
+    handlesIn(document).forEach(({ at }) => {
+      const holdsApex = path.slice(1).some((to, index) => {
+        const from = path[index];
+        return from ? isOnPath(apex, [from, to]) && isOnPath(at, [from, to]) : false;
+      });
+      if (holdsApex) return;
+
+      const segment = path.slice(1).findIndex((to, index) => {
+        const from = path[index];
+        return from ? isOnPath(at, [from, to]) : false;
+      });
+      const [from, to] = [path[segment], path[segment + 1]];
+      expect(at).toEqual({
+        x: ((from?.x ?? 0) + (to?.x ?? 0)) / 2,
+        y: ((from?.y ?? 0) + (to?.y ?? 0)) / 2,
+      });
+    });
+  });
+
+  it("lets the pointer take either: the disc on the apex and the handle beside it", () => {
+    const [handle] = handlesIn(wide);
+    const attachment = attachmentIn(wide);
+    const showing = {
+      edgeIdsWithHandles: new Set(["api-db"]),
+      edgeBadges: new Map([["api-db", ["finding" as const]]]),
+    };
+    const discPixel = projector.project(
+      getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment),
+    );
+    const handlePixel = projector.project(handle?.at ?? { x: 0, y: 0 });
+
+    expect(pickAt(wide, REGISTRY, projector, discPixel, showing)).toMatchObject({
+      kind: "edgeBadge",
+      edgeId: "api-db",
+    });
+    expect(pickAt(wide, REGISTRY, projector, handlePixel, showing)).toMatchObject({
+      kind: "edgeSegment",
+      edgeId: "api-db",
     });
   });
 });

@@ -2,7 +2,7 @@ import { type DetailTier, showsFigures } from "./detail-tier";
 import { buildSolvedReplicaCounts, toDrawnAttachments } from "./drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-attachments";
 import { type EdgeBadgeKind } from "./edge-badges";
-import { getSegmentHandles } from "./edge-bends";
+import { END_HANDLE_HIT_RADIUS_PX, getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { type EdgeLabelIconSpot, findEdgeLabelIconAt } from "./edge-label-placement";
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
@@ -680,19 +680,6 @@ const buildCandidateBounds = (point: Point, hitRadius: number): WorldRect => ({
  * phase does not resolve (Phase 6); pick-priority among nested
  * groups is part of that, not decided here either.
  */
-/**
- * How far from an end handle the pointer may be and still take it, in SCREEN
- * pixels.
- *
- * Screen rather than world, because the handle is drawn at a fixed screen size:
- * a world tolerance shrinks with the zoom while the disc does not, so at half
- * scale the drawn mark is bigger than the thing you can hit — the pointer
- * disagreeing with the eye, which is what `BoardShowing` exists to prevent.
- * A little larger than the drawn radius, which is the usual courtesy for a
- * small round target.
- */
-const END_HANDLE_HIT_RADIUS_PX = 10;
-
 /**
  * One end of an edge in placement, if the pointer is on it.
  *

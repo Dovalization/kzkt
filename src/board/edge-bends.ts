@@ -1,5 +1,10 @@
 import { findKeptWaypoints } from "@/board/edge-attachments";
-import { buildOffsetPoint, getPlainStub } from "@/board/edge-geometry";
+import {
+  buildOffsetPoint,
+  EDGE_BADGE_RADIUS,
+  getEdgeApexPoint,
+  getPlainStub,
+} from "@/board/edge-geometry";
 
 import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Point, Projector } from "@/board/projection";
@@ -25,6 +30,19 @@ import type { Point, Projector } from "@/board/projection";
 export const SEGMENT_HANDLE_RADIUS_PX = 4.5;
 
 /**
+ * How far from an end handle the pointer may be and still take it, in SCREEN
+ * pixels.
+ *
+ * Screen rather than world, because the handle is drawn at a fixed screen size:
+ * a world tolerance shrinks with the zoom while the disc does not, so at half
+ * scale the drawn mark is bigger than the thing you can hit — the pointer
+ * disagreeing with the eye, which is what `BoardShowing` exists to prevent.
+ * A little larger than the drawn radius, which is the usual courtesy for a
+ * small round target.
+ */
+export const END_HANDLE_HIT_RADIUS_PX = 10;
+
+/**
  * How much room a segment needs before it offers a handle, in screen pixels.
  *
  * Screen rather than world, because the handles are drawn at a fixed screen
@@ -33,6 +51,39 @@ export const SEGMENT_HANDLE_RADIUS_PX = 4.5;
  * Eight radii is enough that two adjacent handles never touch.
  */
 const HANDLE_CLEARANCE_PX = SEGMENT_HANDLE_RADIUS_PX * 8;
+
+/**
+ * Where a segment's handle sits: the middle of the segment, except where that is the apex.
+ *
+ * The apex belongs to the edge's first badge and its label, so on the segment that holds it the
+ * handle sits one clearance beyond it, toward the target. The badge row runs the other way, so
+ * the handle is clear of every badge however many there are. The clearance is a badge's
+ * half-width plus the handle's hit radius, so the two hit areas do not touch at any zoom.
+ *
+ * A segment too short to hold both keeps the handle in the middle.
+ */
+const getHandleAt = (start: Point, end: Point, apex: Point, onScreen: number): Point => {
+  const length = Math.hypot(end.x - start.x, end.y - start.y);
+  const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  if (length === 0 || onScreen === 0) return middle;
+
+  const along = { x: (end.x - start.x) / length, y: (end.y - start.y) / length };
+  const apexAt = (apex.x - start.x) * along.x + (apex.y - start.y) * along.y;
+  const apexOff = Math.abs((apex.x - start.x) * along.y - (apex.y - start.y) * along.x);
+  const isApexOnSegment = apexOff <= APEX_ON_SEGMENT_TOLERANCE && apexAt >= 0 && apexAt <= length;
+  if (!isApexOnSegment) return middle;
+
+  const worldPerPixel = length / onScreen;
+  const clearance = EDGE_BADGE_RADIUS + END_HANDLE_HIT_RADIUS_PX * worldPerPixel;
+  const room = length - END_HANDLE_HIT_RADIUS_PX * worldPerPixel;
+  const handleAt = Math.max(length / 2, apexAt + clearance);
+  if (handleAt > room) return middle;
+
+  return { x: start.x + along.x * handleAt, y: start.y + along.y * handleAt };
+};
+
+/** How far the apex may sit off a segment's line and still be on it, in world units. */
+const APEX_ON_SEGMENT_TOLERANCE = 0.01;
 
 /** What one corner of a slid segment becomes, in the edge's declared `waypoints`. */
 export interface BendEnd {
@@ -44,7 +95,7 @@ export interface BendEnd {
 }
 
 export interface SegmentHandle {
-  /** Where the handle is drawn: the middle of the segment. */
+  /** Where the handle is drawn: the middle of the segment, or clear of the apex if that is the apex. */
   at: Point;
   /** Whether the segment is horizontal, and so which coordinate a drag changes. */
   isHorizontal: boolean;
@@ -164,6 +215,7 @@ export const getSegmentHandles = (
     return isEnd || declaredAt.has(index) || !isStraightThrough(index) ? [{ index, point }] : [];
   });
 
+  const apex = getEdgeApexPoint(attachment.from, attachment.to, attachment);
   const segments = cutPoints
     .slice(1)
     .flatMap((end, order): { onScreen: number; handle: SegmentHandle }[] => {
@@ -171,12 +223,13 @@ export const getSegmentHandles = (
       if (!start || (start.point.x === end.point.x && start.point.y === end.point.y)) return [];
 
       const [here, there] = [projector.project(start.point), projector.project(end.point)];
+      const onScreen = Math.hypot(there.x - here.x, there.y - here.y);
 
       return [
         {
-          onScreen: Math.hypot(there.x - here.x, there.y - here.y),
+          onScreen,
           handle: {
-            at: { x: (start.point.x + end.point.x) / 2, y: (start.point.y + end.point.y) / 2 },
+            at: getHandleAt(start.point, end.point, apex, onScreen),
             isHorizontal:
               Math.abs(end.point.x - start.point.x) >= Math.abs(end.point.y - start.point.y),
             ends: [buildBendEndAt(start.index, start.point), buildBendEndAt(end.index, end.point)],

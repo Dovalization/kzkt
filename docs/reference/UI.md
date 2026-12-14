@@ -299,6 +299,8 @@ An edge has a row of badges too. The first badge sits at the apex of the edge. E
 sits one pitch further back toward the source, so no badge covers the arrowhead
 (`getEdgeBadgeCentre`).
 
+The apex belongs to the first badge and the label. On a selected edge, the handle that slides the segment holding the apex sits one clearance past it, toward the target. The badge row runs the other way, so the handle never covers a badge. The clearance is half a badge plus the handle's hit radius, so the two hit areas do not touch at any zoom (`getSegmentHandles`). A segment too short for both keeps its handle in the middle.
+
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
 already does, so an unsharded store shows two figures rather than a dash. The card shows the
 count of replicas, then the first three figures of its kind that resolve
