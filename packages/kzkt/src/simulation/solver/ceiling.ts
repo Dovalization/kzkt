@@ -601,10 +601,14 @@ function solveCeilings(
         (!isNearSwitch(open.switches) &&
           (!hasTightCallee || (excess >= 0 && calleesKeepUpAbove())));
       if (isOpenTrialEnough) {
-        open.pending.forEach((callee) => {
-          const calleeSearch = getSearch(callee.nodeId);
-          calleeSearch.clearTo = Math.max(calleeSearch.clearTo, callee.ask);
-        });
+        // A callee that keeps up only on a replica it just added keeps up at no lower rate, so
+        // its own search runs.
+        open.pending
+          .filter((callee) => !callee.isJustScaledUp)
+          .forEach((callee) => {
+            const calleeSearch = getSearch(callee.nodeId);
+            calleeSearch.clearTo = Math.max(calleeSearch.clearTo, callee.ask);
+          });
       }
       if (isOpenTrialEnough || excess < 0)
         return { trialRps: throughputRps, excess, switches: open.switches };
@@ -870,6 +874,11 @@ interface OpenCallee {
   nodeId: string;
   ask: number;
   threads: number;
+  /**
+   * The callee's scaler added a replica within `STEP_MARGIN` below its load. A trial that asks
+   * `STEP_MARGIN` above a rate then gives the callee threads that it does not have at that rate.
+   */
+  isJustScaledUp: boolean;
 }
 
 interface TrialRequest {
@@ -920,12 +929,14 @@ const buildTrialState = (
     const entry = designIndex.nodes.get(calleeId);
     const conformingTotal = sumRps(getConformingRates(entry, offeredHere));
     if (answer === UNKNOWN && entry) {
+      const replicas = getScaledReplicas(entry.node, entry.resolved, conformingTotal);
       pending.push({
         nodeId: calleeId,
         ask: capacityOnlyServedTotal,
-        threads:
-          entry.resolved.concurrency *
-          getScaledReplicas(entry.node, entry.resolved, conformingTotal),
+        threads: entry.resolved.concurrency * replicas,
+        isJustScaledUp:
+          replicas !==
+          getScaledReplicas(entry.node, entry.resolved, conformingTotal * (1 - STEP_MARGIN)),
       });
     }
     const rate = entry ? getCapacityAt(entry, conformingTotal).effectiveRps : 0;

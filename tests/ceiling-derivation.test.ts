@@ -79,3 +79,25 @@ describe("the derivation of a pool ceiling", () => {
       });
   });
 });
+
+describe("a pool just below a step of its scaler", () => {
+  // Ingest adds its 12th replica at 3.85×. Below that its pool holds it, and a caller's trial
+  // that asks a rate a little higher must not lend it the replica it does not have yet.
+  const ingestStarter = scenarioDesigns.find(({ name }) => name === "ingest.write-path");
+  if (!ingestStarter) throw new Error("no ingest.write-path starter");
+  const ingestAt = (trafficFactor: number) => {
+    const result = solveAt(ingestStarter.design, ingestStarter.workload, trafficFactor);
+    const ingest = result.nodes["ingest"];
+    if (!ingest) throw new Error("no ingest node");
+    return { result, ingest };
+  };
+
+  it("is held at its pool ceiling up to the step", () => {
+    const below = ingestAt(3.846);
+    const inMargin = ingestAt(3.849);
+
+    expect(inMargin.ingest.replicas).toBe(below.ingest.replicas);
+    expect(inMargin.ingest.ceilingDerivation?.result).toBeCloseTo(inMargin.ingest.throughputRps, 6);
+    expect(inMargin.result.system.p50).toBeCloseTo(below.result.system.p50, 6);
+  });
+});

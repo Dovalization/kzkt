@@ -670,6 +670,26 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * 0.0005, and that of `write` from 0.9974 to 0.9981. Its error rate over all
  * classes did not move. The product owner signed off on moves to designs with a
  * limit for each class, or with a limit and an autoscaler, on 2026-12-13.
+ *
+ * ── A pool search is not skipped across a scaler step (signed off 2026-12-13) ──
+ *
+ * A trial of the ceiling search asks a callee for a rate `STEP_MARGIN` above
+ * the rate that it tests. Where a scaler step of the callee is in that margin,
+ * the trial gives the callee a replica that it does not have at the lower
+ * rate. The callee then looked clear, and its own pool search did not run.
+ * Now a callee that its scaler grew inside the margin keeps its own search.
+ * MODEL.md §10.3.
+ *
+ * What moved: `ingest.write-path` from 3.847× to 3.850×, a band 0.1% wide
+ * below the scaler step of `ingest`. The p50 there went from 298.6 ms to
+ * 411.3 ms, the value just below the band. In the band, `ingest` served all
+ * of its offered rate and also read `queueing` with a backlog. Now its pool
+ * holds it at 19,576 rps.
+ *
+ * Nothing else moved: `signoff.ts`, the same-figures snapshot,
+ * `one-edit-sweep.ts` (23,520 solves), `one-edit-fleets.ts`, the eight board
+ * testbeds, and nine offsets around each scaler step of the starters and the
+ * complex fixtures. The product owner signed this off on 2026-12-13.
  */
 
 const REGISTRY = buildComponentRegistry();
