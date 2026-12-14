@@ -3,23 +3,12 @@ import { ZOOM_RANGE } from "./camera";
 /**
  * How much the board says, as a function of how close you are.
  *
- * The board drew one amount of detail at every zoom until this existed, which
- * made both ends wrong at once: a nine-node design framed to fit rendered five
- * numbers per card at four pixels of type, and a card filling half the viewport
- * rendered exactly the same five. Neither is a rendering bug — they are the
- * same correct answer to a question that changes with distance.
- *
  * **Zoom governs density; a click governs depth.** They are deliberately two
  * axes rather than one. Tying the edge face to a zoom threshold would open N
  * faces at once the moment you crossed it, which is the HTML-overlay failure
  * `CLAUDE.md` records — anchored to world positions, re-rendered on every camera
  * change — arriving by a different road. Zoom decides how much every mark says;
  * pointing at one decides whether that one says everything.
- *
- * In `board/` rather than `render/` because it is arithmetic on the camera with
- * no Pixi in it, and because three consumers need the same answer — the cards,
- * the edge annotations, and the hit test that must not offer a target for
- * something currently undrawn.
  */
 export type DetailTier = "shape" | "reading" | "detail";
 

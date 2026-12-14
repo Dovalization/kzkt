@@ -2,19 +2,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * What a port is on the board: how big its dot is, and what it is called.
- *
- * **It used to place them, and it placed them wrongly.** `portAnchors` put every
- * `in` on a card's left edge and every `out` on its right, spread along it — and
- * kept saying so in its own docstring for a whole phase after `resolveEdgeAttachments`
- * started choosing sides from where the other node sits. Nothing drew through it
- * by the end: it survived as a NAME lookup wearing a geometry function's shape,
- * which is how a stale claim goes unnoticed. `edgeAnchorPoint` and `edgeAnchors`,
- * the two callers that did want points from it, were dead in `src` and went with
- * it at Phase 45.
- *
- * What is left is the two things about a port that are still true. Where one
- * SITS is `buildCandidatePorts`' answer now, in `edge-attachments`, alongside every
- * other question about which side an edge meets a card on.
  */
 
 /**

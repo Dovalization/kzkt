@@ -9,70 +9,9 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * chase with a mouse and never reproduce in a test — so neither owns the answer,
  * and both ask here.
  *
- * ── The card ─────────────────────────────────────────────────
- *
- * ```
- *  +89      ⬢  App Server                          identity, ABOVE
- *  +72      ┌──────────────────────────────────┐┐┐  maxY, ×N deep
- *  +55      │ ⧉ replicas         − +   (×6)     │││  the one editable row
- *  +39      │ ─────────────────────────────────│││  and the rule that says so
- *  +24      │ ⚠ saturated                      │││  status, when worth saying
- *   +4      │ ◠ usage                  143% │││  ↑ five rows, packed
- *  -16      │ ⏱ p99                     343ms  │││
- *  -36      │ ↳ waiting                 127ms  │││
- *  -62      │▓▓▓▓▓░░░  27k / 18k rps  ░░┊░░░░░░│││  the meter, at the FOOT
- *  -72      └──────────────────────────────────┘┘┘  minY
- *  -88      ⚠ ▤                                    consequences, BELOW
- * ```
- *
- * Identity above, mechanism inside, consequences below — which is what settled
- * where the warning goes after two wrong answers.
- *
- * ── There is no closed state ─────────────────────────────────
- *
- * The card was a 72-unit strip that grew to hold this body when you pressed a
- * chevron. Moving the count and its stepper into the margin emptied the row the
- * chevron sat in, and a card whose lower third exists to hold one glyph is a card
- * asking what the glyph is for.
- *
- * The answer was nothing: the body is six figures on a face that has room for them.
- * Hiding it bought back 48 units of board and charged a click per node for the
- * numbers you opened the tool to read. So the full card is the only card, and what
- * went with the toggle is worth listing because it is most of a subsystem — an
- * eased `openness` per node, a wall-clock tween that re-armed the render loop, an
- * `expanded` set in the interaction store, a `toggle` hit kind, a chevron glyph
- * pool, an alpha ramp so the body did not show outside a card still growing, and a
- * deliberate painter/picker disagreement during the ~200ms of a growth.
- *
- * Every geometry function here took a `scale` for that animation. None do now.
- *
  * PORTS are not here. They live in `port-geometry`, because a port is part of the
  * graph rather than part of how a card presents itself: edges terminate on them
  * and `edge-geometry` reads them. Nothing in this file needs to know they exist.
- *
- * ── Why the label is outside ─────────────────────────────────
- *
- * Because it was eating the row. The name held 93 of 192 units, which is why the
- * stepper could not be permanent — `[−] ×6 [+]` needs 82 and there were 40 going.
- * So scaling a service meant opening a card first, and this file had already
- * argued why that is wrong: replicas are "the one thing you reach for repeatedly
- * while reading a graph". That reversal was noted rather than justified.
- *
- * Moving the label out settled both, and the stepper went with it — the whole
- * control cluster is in the margin now, so scaling is one click and no part of the
- * card is spent on it. A name has no width budget at all any more either: it can
- * overrun the card and nothing breaks, which DELETED the measure-and-ellipsise
- * machinery rather than tuning it.
- *
- * ── Replicas say themselves twice ────────────────────────────
- *
- * A pill in the left margin, and the stack of edges behind the card. The number is
- * exact; the stack is what you read across a whole board without focusing on any
- * one node. The plates that change it sit directly under the pill, so the reading
- * and its controls are one column.
- *
- * A third reading was tried and removed: the meter divided into one cell per
- * replica. It worked and cost too much — see `METER` for what it broke.
  */
 
 /**
@@ -84,42 +23,12 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 export const LABEL_HEIGHT = 18;
 
-/**
- * Eight minor grid cells wide, seven tall.
- *
- * **168 as of 2026-09-08**, from 144, and the 24 it adds is the NAME's — which moved
- * inside the card when the crest took the band above it. UI §2.
- *
- * The half is what has to land on a grid line, because a card is centred on its
- * coordinate — and this is where 168 costs something. 84 is divided by the finest rung
- * of the ladder and by nothing above it, where 72 was divided by two of them, which is
- * the whole argument that took the card off 120 in the first place. The next height
- * that clears two rungs is 192, and it buys 24 units no archetype has a figure for:
- * `buildBodyRows` packs three, and `FIGURES` declares three for every archetype. So the
- * alignment is spent rather than the space, deliberately and on the record.
- */
 export const CARD_SIZE = { width: 192, height: 192 };
 
 /**
  * The kind mark, cresting the card's top edge — the one thing on a node drawn
  * partly outside its own card.
  *
- * A filled disc in the component's category hue with the type glyph knocked out of it,
- * and the card's outline BROKEN where the disc crosses it, so the disc reads as being in
- * front of the card rather than stuck to it _(decided 2026-09-08)_.
- *
- * It is the node's whole identity mark: the type icon that used to sit on the label line
- * above the card is gone, because two type marks on one node is the restatement the
- * errors row was deleted for.
- *
- * **58 across, astride the top edge**, so 42 of it dips into the card — which is what
- * `BODY.crestClearance` reserves — and 16 rises above. The 16 is what `node-frame`
- * adds to the drawn extent, replacing the label stack it displaced.
- *
- * It covers the top port anchor, which sits at the middle of the same edge, and that was
- * accepted rather than worked around _(2026-09-07)_: the top side is a worse place to aim
- * than the other three, and the honest cost is the one `CLAUDE.md`'s arrowhead entry
- * names — a target the eye cannot find is a target that does not exist.
  */
 export const CREST = {
   diameter: 58,
@@ -128,11 +37,6 @@ export const CREST = {
   },
   /**
    * How much of the disc the glyph takes.
-   *
-   * Half rather than the badge row's 0.55, because a badge is 22 units across and this is
-   * 58: the same ratio on a disc nearly three times the size reads as a glyph in a tight
-   * collar rather than a mark on a field. The disc is carrying a category HUE as well as a
-   * shape, and the hue needs area to be a hue.
    */
   glyphRatio: 0.5,
 };
@@ -154,13 +58,6 @@ export const getRectCentre = (rect: WorldRect): Point => ({
 
 /**
  * The meter across the FOOT: how much capacity is in use, out of how much there is.
- *
- * It was across the TOP, and the note here argued for it — name, then load, then the
- * figures behind the load, a summary above the detail. Reversed deliberately rather
- * than drifted: the card now has a column of figures that reads as a list, and a
- * full-bleed bar at its head split the name from that list instead of introducing it.
- * At the foot it closes the card, and it sits directly above the status badge row, so
- * "how loaded" and "what went wrong" are adjacent rather than at opposite ends.
  *
  * Chunky enough to carry its own reading, which is the point of the height. A
  * percentage alone never said what it was a percentage OF; `2.0k / 18k rps` does,
@@ -390,20 +287,10 @@ const BODY = {
   rows: 4,
   /**
    * Held at the top of the body for the icon that crests the card's edge.
-   *
-   * The card went from 120 to 144 so its half-dimensions land on the grid, and this is
-   * where the 24 units went. It reads as a top margin until the crest is drawn into it,
-   * which is the one thing on the card that needs room OUTSIDE the rows — every figure
-   * the registry declares already fits in four. UI §2.
    */
   crestClearance: 42,
   /**
    * The name, which is INSIDE the card as of 2026-09-08.
-   *
-   * It sat on a label line above the card, and the crest took that band: a 58-unit disc
-   * cresting the top edge rises 16 above it, where the name band was 8 to 26. Moving the
-   * name below the crest's dip is what resolves that, and the card grew by exactly this
-   * line plus its gap to hold it.
    *
    * **A name has a width budget again**, which is what the move outside the card bought
    * and this gives back: the body is 168 units wide inside its insets, and a name longer
@@ -429,10 +316,6 @@ const BODY = {
   gap: 2,
   /**
    * Above and below the rule under row zero.
-   *
-   * It was `gap / 2`, which put the rule 1.5 units off the row above it — technically a
-   * separator and visually a hairline stuck to the count. Six each side is four times that
-   * and is what makes it read as two groups rather than four rows with a line through them.
    *
    * Paid for out of the padding and the row gaps rather than by growing the card: the body
    * budget is fixed at `CARD_SIZE.height − METER.height`, and the throw below enforces
@@ -488,12 +371,6 @@ export const BODY_INSET = BODY.inset;
 /**
  * The name: CENTRED on the card, under the crest's dip.
  *
- * Centred rather than left-anchored, which is what it was outside the card and what the
- * first pass inside it kept. Under the crest the two are one identity block — a mark and
- * the name of the thing it marks — and a centred disc over a left-aligned name reads as
- * two things that failed to line up. The rows below stay left-aligned, which is what
- * keeps identity and mechanism looking like different kinds of statement.
- *
  * Below the dip by construction: the crest occupies `crestClearance` measured down from
  * the top edge, and this band starts where that one ends.
  */
@@ -513,10 +390,6 @@ export const getLabelPoint = (position: Point): Point => {
  * bottom of the name. It is what stops the crest reading as a badge laid on a flat face:
  * a disc cresting the BADGE_ROW is one shape leaving another, where a disc on plain fill is two
  * shapes that happen to touch.
- *
- * `--canvas-node-header` is its fill, and the token predates it — the face carried a
- * header row before the meter took that band, and this is the same idea returned to the
- * same place.
  */
 export const getCardHeaderBounds = (position: Point): WorldRect => {
   const card = getCardBounds(position);
