@@ -28,7 +28,13 @@ import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { runWithUndoToast } from "./undo-toast";
+import {
+  type HigherLoadCheck,
+  type LoadCheckRequest,
+  useHigherLoadCheck,
+} from "./use-higher-load-check";
 
+import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -94,6 +100,8 @@ interface Preview {
    */
   currentSystem: SolveResult["system"];
   resultingSystem: SolveResult["system"];
+  /** The design now and the design the fix makes, to solve again above the slider. */
+  loadCheck: LoadCheckRequest;
 }
 
 interface Headline {
@@ -311,6 +319,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const currentFindings = useFindings();
   const designStore = useDesignStore();
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
+  const loadCheckRequest = outcome?.kind === "preview" ? outcome.preview.loadCheck : undefined;
+  const loadCheck = useHigherLoadCheck(loadCheckRequest);
 
   const run = () => {
     try {
@@ -337,6 +347,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
           findings: compareFindings(currentFindings, candidateFindings),
           currentSystem: solution.system,
           resultingSystem: after.system,
+          loadCheck: { current: input, candidate: { ...input, design: candidate } },
         },
       });
     } catch (error) {
@@ -410,10 +421,11 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
             )}
 
             <RegressionNote preview={outcome.preview} />
+            <HigherLoadNote check={loadCheck} />
 
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-              <ApplyButton preview={outcome.preview} onApply={apply} />
+              <ApplyButton preview={outcome.preview} loadCheck={loadCheck} onApply={apply} />
             </DialogFooter>
           </DialogContent>
         )}
@@ -473,10 +485,20 @@ function PreviewReadings({ preview }: { preview: Preview }) {
 /**
  * Applying is never refused — the fix is still the rule's honest answer, and a
  * gate here would be a gate on editing. What changes is that a regression stops
- * being offered in the same words as an improvement.
+ * being offered in the same words as an improvement, at this traffic or above it.
  */
-function ApplyButton({ preview, onApply }: { preview: Preview; onApply: () => void }) {
-  const regresses = servesLess(preview.currentSystem, preview.resultingSystem);
+function ApplyButton({
+  preview,
+  loadCheck,
+  onApply,
+}: {
+  preview: Preview;
+  loadCheck: HigherLoadCheck;
+  onApply: () => void;
+}) {
+  const isLossAtHigherLoad = loadCheck.kind === "checked" && loadCheck.loss !== undefined;
+  const regresses =
+    servesLess(preview.currentSystem, preview.resultingSystem) || isLossAtHigherLoad;
 
   return (
     <Button onClick={onApply} variant={regresses ? "destructive" : "default"}>
@@ -502,4 +524,47 @@ function RegressionNote({ preview }: { preview: Preview }) {
       improving the system.
     </p>
   );
+}
+
+const formatTrafficFactor = (trafficFactor: number): string => `${trafficFactor.toString()}×`;
+
+const formatCheckedRange = (trafficFactors: readonly number[]): string => {
+  const lowest = trafficFactors.at(0);
+  const highest = trafficFactors.at(-1);
+  if (lowest === undefined || highest === undefined) return "";
+  return lowest === highest
+    ? formatTrafficFactor(lowest)
+    : `${formatTrafficFactor(lowest)} to ${formatTrafficFactor(highest)}`;
+};
+
+/** The loss above the slider, as the dialog says it: where it starts, and how bad it gets. */
+export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
+  const percentAtFrom = Math.round(loss.lossShareAtFrom * 100);
+  const worstPercent = Math.round(loss.worstLossShare * 100);
+  const amount =
+    worstPercent > percentAtFrom
+      ? `up to ${worstPercent.toString()}%`
+      : `${worstPercent.toString()}%`;
+  return `From ${formatTrafficFactor(loss.fromTrafficFactor)} this serves ${amount} less.`;
+};
+
+/**
+ * What the fix does at higher traffic than the slider shows. The readings above are for one
+ * multiple, and a timeout that holds there can turn slow calls into failures at a busier one.
+ */
+function HigherLoadNote({ check }: { check: HigherLoadCheck }) {
+  if (check.kind === "none") return null;
+
+  const range = formatCheckedRange(check.trafficFactors);
+  if (check.kind === "checking") {
+    return <p className="text-sm text-muted-foreground">Checking {range}…</p>;
+  }
+  if (!check.loss) {
+    return (
+      <p className="text-sm text-muted-foreground">Checked {range}: serves as much as before.</p>
+    );
+  }
+
+  const sentence = describeHigherLoadLoss(check.loss);
+  return <p className="text-sm text-destructive">{sentence}</p>;
 }

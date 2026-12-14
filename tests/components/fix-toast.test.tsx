@@ -142,7 +142,8 @@ describe("applying a fix", () => {
     const timeoutsBefore = screen.getByLabelText("timeouts").textContent;
 
     await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Apply fix" }));
+    // "Apply anyway": these timeouts serve less from 4×, which the dialog also checks.
+    await userEvent.click(screen.getByRole("button", { name: "Apply anyway" }));
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { describeHigherLoadLoss } from "@/components/canvas/fix-preview";
+import { findHigherLoadLoss, listCheckTrafficFactors } from "@/simulation/higher-load-check";
+
+import type { CheckedRung } from "@/simulation/higher-load-check";
+import type { SolveResult } from "kzkt/simulation/output";
+
+const settled = (servedRps: number, status: SolveResult["status"] = "converged") => ({
+  system: { totalRps: servedRps, errorRate: 0 } as SolveResult["system"],
+  status,
+});
+
+const rung = (trafficFactor: number, currentRps: number, candidateRps: number): CheckedRung => ({
+  trafficFactor,
+  current: settled(currentRps),
+  candidate: settled(candidateRps),
+});
+
+describe("the traffic multiples a fix preview also checks", () => {
+  it("are 2×, 4×, 6× and 8×, above the slider only", () => {
+    expect(listCheckTrafficFactors(1)).toEqual([2, 4, 6, 8]);
+    expect(listCheckTrafficFactors(4)).toEqual([6, 8]);
+    expect(listCheckTrafficFactors(8)).toEqual([]);
+  });
+});
+
+describe("where a fix starts to serve less at higher traffic", () => {
+  it("is the first multiple that loses 1% or more, with the worst loss from there up", () => {
+    const loss = findHigherLoadLoss([
+      rung(2, 1000, 1000),
+      rung(4, 1000, 590),
+      rung(6, 1000, 980),
+      rung(8, 1000, 280),
+    ]);
+
+    expect(loss).toEqual({ fromTrafficFactor: 4, lossShareAtFrom: 0.41, worstLossShare: 0.72 });
+    expect(loss && describeHigherLoadLoss(loss)).toBe("From 4× this serves up to 72% less.");
+  });
+
+  it("says one figure where the loss is worst at the multiple it starts", () => {
+    const loss = findHigherLoadLoss([rung(6, 1000, 700), rung(8, 1000, 800)]);
+
+    expect(loss && describeHigherLoadLoss(loss)).toBe("From 6× this serves 30% less.");
+  });
+
+  it("is nothing where no multiple loses 1%", () => {
+    expect(findHigherLoadLoss([rung(2, 1000, 995), rung(4, 1000, 1010)])).toBeUndefined();
+  });
+
+  it("ignores a multiple where either solve did not settle", () => {
+    const unsettled: CheckedRung = {
+      trafficFactor: 4,
+      current: settled(1000),
+      candidate: settled(100, "oscillating"),
+    };
+
+    expect(findHigherLoadLoss([rung(2, 1000, 1000), unsettled])).toBeUndefined();
+  });
+});
