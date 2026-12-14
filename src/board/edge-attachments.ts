@@ -662,8 +662,12 @@ const getClearBends = (
     : [];
 
   const routes = [
-    ...candidates.map((at) => buildZigZagPoints(leaving, arriving, isOnVerticalAxis, at)),
-    ...crossing.map((at) => buildZigZagPoints(leaving, arriving, !isOnVerticalAxis, at)),
+    ...candidates.map((middleCoordinate) =>
+      buildZigZagPoints(leaving, arriving, isOnVerticalAxis, middleCoordinate),
+    ),
+    ...crossing.map((middleCoordinate) =>
+      buildZigZagPoints(leaving, arriving, !isOnVerticalAxis, middleCoordinate),
+    ),
   ];
 
   /*
