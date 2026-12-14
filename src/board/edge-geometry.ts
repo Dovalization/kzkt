@@ -80,9 +80,9 @@ export const buildPathBetween = (
 ): Point[] => {
   if (isTopOrBottom(fromSide) === isTopOrBottom(toSide)) {
     const isOnVerticalAxis = isTopOrBottom(fromSide);
-    const at = isOnVerticalAxis ? (from.y + to.y) / 2 : (from.x + to.x) / 2;
+    const middleCoordinate = isOnVerticalAxis ? (from.y + to.y) / 2 : (from.x + to.x) / 2;
 
-    return buildZigZagPoints(from, to, isOnVerticalAxis, at);
+    return buildZigZagPoints(from, to, isOnVerticalAxis, middleCoordinate);
   }
 
   return isTopOrBottom(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
@@ -110,16 +110,16 @@ export const buildZigZagPoints = (
   from: Point,
   to: Point,
   vertical: boolean,
-  at: number,
+  middleCoordinate: number,
 ): Point[] =>
   vertical
     ? [
-        { x: from.x, y: at },
-        { x: to.x, y: at },
+        { x: from.x, y: middleCoordinate },
+        { x: to.x, y: middleCoordinate },
       ]
     : [
-        { x: at, y: from.y },
-        { x: at, y: to.y },
+        { x: middleCoordinate, y: from.y },
+        { x: middleCoordinate, y: to.y },
       ];
 
 /**
