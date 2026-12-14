@@ -690,6 +690,29 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * `one-edit-sweep.ts` (23,520 solves), `one-edit-fleets.ts`, the eight board
  * testbeds, and nine offsets around each scaler step of the starters and the
  * complex fixtures. The product owner signed this off on 2026-12-13.
+ *
+ * ── Phase 66: a refused request fills no queue that callers wait in (signed off 2026-12-14) ──
+ *
+ * The search for a pool ceiling and the shared wait charge a limited node for
+ * the conforming rate, as the walk does. Before, they charged the refused
+ * requests too. So a store that admits less than its capacity looked full, and
+ * its pooled callers waited in a queue that did not exist. MODEL.md §1.8.
+ *
+ * Nothing in this file moved. The rows `rate-limit` and `rate-limit-retried` of
+ * MODEL.md §9 did not move. The output of `one-edit-sweep.ts` and
+ * `one-edit-fleets.mts` was the same byte for byte. The bench trees, the corpus
+ * starters, the golden `maximal.design.yaml` and three Black Friday designs did
+ * not move at eight traffic factors.
+ *
+ * Designs with pooled callers in front of a limited node moved, where the node
+ * had more offered load than capacity. Three grids of such designs hold 2,685
+ * solves. Of these, 864 moved, and no status changed.
+ *
+ * Against the event simulation, the p50 of a caller went from +847% to −6%, and
+ * from +923% to −7%. One figure got worse: the answered rate of a caller went
+ * from +6.8% to −15.6%. The board reads the two calls of the other caller as
+ * parallel calls. The event simulation makes them in sequence, so it calls the
+ * node less. The product owner signed off on 2026-12-14.
  */
 
 const REGISTRY = buildComponentRegistry();

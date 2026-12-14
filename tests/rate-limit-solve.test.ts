@@ -419,4 +419,33 @@ describe("a limited, autoscaled node solves as a fixed fleet of the size its sca
       "db",
     );
   });
+
+  it("fills no queue with the requests its limit refuses", () => {
+    const shares: [Edge["trafficShare"], Edge["trafficShare"]] = [
+      { byRequestClass: { default: 0.6 } },
+      { byRequestClass: { default: 0.4 } },
+    ];
+    const callersOf = (replicaCapacityRps: number) => {
+      const store = {
+        componentId: "app-server",
+        rateLimitRps: 1000,
+        params: { replicaCapacityRps },
+      };
+      const { nodes } = solveDesign(sharedStore(store, [256, 32], shares), {
+        ...buildDefaultWorkload("client"),
+        rps: 8000,
+      });
+      return { a: nodes["a"], b: nodes["b"] };
+    };
+    const filled = callersOf(3000);
+    const tooLargeToFill = callersOf(1_000_000);
+
+    (["a", "b"] as const).forEach((caller) => {
+      expect(filled[caller]?.throughputRps).toBeCloseTo(
+        tooLargeToFill[caller]?.throughputRps ?? 0,
+        -1,
+      );
+      expect(filled[caller]?.errorRate).toBeCloseTo(tooLargeToFill[caller]?.errorRate ?? 0, 2);
+    });
+  });
 });

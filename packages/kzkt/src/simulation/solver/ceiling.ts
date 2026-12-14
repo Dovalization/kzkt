@@ -244,12 +244,12 @@ const isEveryNodeClearOfSteps = (
   capacityOnlyState: CapacityOnlyState,
 ): boolean =>
   [...designIndex.nodes].every(([nodeId, entry]) => {
-    const offeredHere = getRatesAt(nodeId, capacityOnlyState.offered);
-    const conformingTotal = sumConformingRpsAt(entry, nodeId, capacityOnlyState.offered);
+    const conformingHere = getConformingRates(entry, getRatesAt(nodeId, capacityOnlyState.offered));
+    const conformingTotal = sumRps(conformingHere);
     const rate = getCapacityAt(entry, conformingTotal).effectiveRps;
     const load = getChargedRpsAt(
       entry,
-      offeredHere,
+      conformingHere,
       designIndex.writeRequestClassIds,
       conformingTotal,
     );
@@ -927,7 +927,8 @@ const buildTrialState = (
     const answer = ceilingBelow(capacityOnlyServedTotal, calleeId);
     const ceiling = answer === UNKNOWN ? undefined : answer;
     const entry = designIndex.nodes.get(calleeId);
-    const conformingTotal = sumRps(getConformingRates(entry, offeredHere));
+    const conformingHere = getConformingRates(entry, offeredHere);
+    const conformingTotal = sumRps(conformingHere);
     if (answer === UNKNOWN && entry) {
       const replicas = getScaledReplicas(entry.node, entry.resolved, conformingTotal);
       pending.push({
@@ -944,7 +945,7 @@ const buildTrialState = (
       switches.push({
         load: getChargedRpsAt(
           entry,
-          offeredHere,
+          conformingHere,
           designIndex.writeRequestClassIds,
           conformingTotal,
         ),

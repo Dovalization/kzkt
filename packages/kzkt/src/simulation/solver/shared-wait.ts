@@ -155,22 +155,22 @@ export interface CeilingPass {
 const buildStateBelowStep = (pass: CeilingPass, nodeId: string): IterationState => {
   const { designIndex, walked } = pass;
   const entry = designIndex.nodes.get(nodeId);
-  const offeredHere = getRatesAt(nodeId, walked.offered);
-  const offeredTotal = sumRps(offeredHere);
-  if (!entry || offeredTotal <= 0) return walked;
-  const conformingTotal = sumRps(getConformingRates(entry, offeredHere));
+  const conformingHere = getConformingRates(entry, getRatesAt(nodeId, walked.offered));
+  const conformingTotal = sumRps(conformingHere);
+  if (!entry || conformingTotal <= 0) return walked;
   const load = getChargedRpsAt(
     entry,
-    offeredHere,
+    conformingHere,
     designIndex.writeRequestClassIds,
     conformingTotal,
   );
   const stepLoad = getCapacityAt(entry, conformingTotal).effectiveRps * (1 - STEP_MARGIN);
   if (load <= stepLoad) return walked;
 
+  // At its step the node refuses nothing: the load that fills its queue is below its limit.
   return {
     ...walked,
-    offered: new Map([...walked.offered, [nodeId, scaleRates(offeredHere, stepLoad / load)]]),
+    offered: new Map([...walked.offered, [nodeId, scaleRates(conformingHere, stepLoad / load)]]),
   };
 };
 
@@ -224,15 +224,20 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const offered = offeredUnderCallers.get(sharedId);
     if (!entry || !offered) return rates;
     const offeredTotal = sumRps(offered);
-    const conformingTotal = sumRps(getConformingRates(entry, offered));
+    const conforming = getConformingRates(entry, offered);
+    const conformingTotal = sumRps(conforming);
     const charged = getChargedRpsAt(
       entry,
-      offered,
+      conforming,
       designIndex.writeRequestClassIds,
       conformingTotal,
     );
     const rate = getCapacityAt(entry, conformingTotal).effectiveRps;
     if (charged <= 0) return rates;
+    // The limit holds what the node lets in below the load that fills its queue.
+    const isHeldBelowStepByLimit =
+      conformingTotal < offeredTotal && charged < rate * (1 - STEP_MARGIN);
+    if (isHeldBelowStepByLimit) return rates;
 
     const belowStep = buildStateBelowStep(pass, sharedId);
     const holds = listEffectiveHoldingTimeMeanMs(designIndex, belowStep, callerIds);
@@ -266,7 +271,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       0,
     );
     const stepLoad =
-      (rate * (1 - STEP_MARGIN) * offeredTotal) / charged - (offeredTotal - callersLoad);
+      (rate * (1 - STEP_MARGIN) * conformingTotal) / charged - (offeredTotal - callersLoad);
     // The load from outside the callers fills the node by itself.
     if (stepLoad <= 0) return rates;
     // Each call the callers hold waits in the node's queue, so the wait cannot
