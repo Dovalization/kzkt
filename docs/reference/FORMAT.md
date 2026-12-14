@@ -553,7 +553,10 @@ Keyed by group id. Each value:
 | `owners`   | array of strings           |     | @1    |
 
 `tags` and `childIds` keep their authored order (§4.3). `tags` is an open set. The suggested
-values are `deployment`, `trust-zone`, `external` and `logical`, and a reader MUST accept any string. The tag `external` marks a service that the design calls and does not run.
+values are `deployment`, `trust-zone`, `external` and `logical`, and a reader MUST accept any string.
+The tag `deployment` marks nodes that are deployed, and fail, as one unit. The tag `trust-zone` marks
+nodes that share a trust and network boundary. The tag `external` marks a service that the design
+calls and does not run. The tag `logical` marks a grouping with no boundary.
 
 **`owners` names the teams that own the group**, as it does on a node (§5.3). A node that has
 no `owners` of its own takes the `owners` of the NEAREST enclosing group that names some. No
