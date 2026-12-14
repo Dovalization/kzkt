@@ -621,6 +621,11 @@ found four observations:
   the board states the size of a box.
 - Why it matters: on measured figures, every ceiling still rests on the registry. The derivation
   says so (U2 holds), so the board does not overclaim. The operator cannot make it size.
+- Repaired in part, added 2026-12-13: Phase 66. An API gateway, a load balancer, a sidecar and a
+  third-party API state a rate limit, for all traffic or for each request class. The node refuses
+  the requests above it at once and adds no wait. The component Third-party API has fixed
+  replicas and no ceiling, so no replica raises its limit, and its latency and error rate are
+  params. The size of an instance stays out of the board.
 
 **A2. A stated service time does not move the throughput ceiling.**
 

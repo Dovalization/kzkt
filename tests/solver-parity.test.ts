@@ -636,6 +636,20 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * For the six scenario workloads at five traffic factors, 30 solves, a fan-out
  * of 2.5 in the old form solves as a fan-out of 1. The product owner signed
  * this off on 2026-12-11, item 84.
+ *
+ * ── Phase 66: a node at its stated rate limit refuses the rest (signed off 2026-12-13) ──
+ *
+ * A node can state `rateLimitRps`. It lets in the requests up to the limit and
+ * refuses the others at once, with no wait. MODEL.md §1.8. Nothing in this file
+ * moved: a design that states no limit goes through the same arithmetic, and the
+ * output of `one-edit-sweep.ts` at the solver commit was the same byte for byte.
+ *
+ * Two rows are new in the error table of MODEL.md §9, and the product owner
+ * signed them off on 2026-12-13. `rate-limit` is 0% answered, +0.13 points of
+ * errors, −7% on the p50 and +30% on the p99. With no limit the same design is
+ * −7% and +32%, so the limit adds no error of its own. `rate-limit-retried` is
+ * 0%, +0.06, +15% and +54%. The board charges each refused attempt at the wait
+ * of the target, MODEL.md §8 item 26.
  */
 
 const REGISTRY = buildComponentRegistry();

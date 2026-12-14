@@ -178,11 +178,13 @@ more than it can see a hot partition.
 | `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
 | `saturated` | ρ ≥ 1                                              | Saturated          |
 | `shedding`  | ρ > `shedAbove`                                    | Shedding           |
+| `limited`   | its stated rate limit refuses load (§1.8)          | Rate limited       |
 | `queueing`  | the thread pool is at its limit (§1.7)             | Pool exhausted     |
 
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
-refused.
+refused. A rate limit refuses the requests above it, so `limited` paints orange too, and its badge
+shows the share refused.
 
 **Strictly above, because `getThroughputShare` is.** The served rate is capped at `effectiveRps ×
 shedAbove`, so a node sitting exactly on its threshold serves everything it was offered. Read
@@ -298,6 +300,36 @@ The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of 
 jump in its hold. The precision of the search then decided its step. It closed on the history
 cache, which was 3.7% full, or on the full ledger. The shared wait of §4 ran only with the
 ledger, so it went on and off between rounds, and a storm start took 39 rounds. It takes 16.
+
+### 1.8 A stated rate limit
+
+**A node can state a rate limit. It lets in the requests up to the limit, and it refuses the
+others at once** _(Phase 66, 2026-12-13)_. A third-party API documents its limit, for example 100
+requests each second, and the team cannot add replicas to it. So the board reads the limit as a
+hard limit, and not as a queue. `rateLimitRps` holds the limit, for all traffic or for each
+request class (FORMAT §5.3). An API gateway, a load balancer, a sidecar and a third-party API can
+state one.
+
+| Choice                                                                                                                             | Reason                                                                                 | Where                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A limit for all traffic lets in `min(offered, limit)`, the conforming rate, and shares it across the request classes in proportion | a provider counts each request against one limit                                       | `design-index.ts` `getConformingRates`                    |
+| A limit for each request class lets in `min(offered, classLimit)` for that class. A class with no limit gets in whole              | a gateway can limit one route and not the others                                       | `design-index.ts` `getConformingRates`                    |
+| The limit comes before the rate of the node. The node serves its share of what it lets in                                          | a refused request does no work, so it uses no capacity and makes no queue              | `design-index.ts` `getThroughputAt`, `iteration-terms.ts` |
+| A refused request fails at once, with no wait. It counts as shed and in the errors of the node                                     | a provider returns a 429 in one round trip                                             | `solve.ts`                                                |
+| Utilisation is the conforming rate over the capacity. The derivation shows the offered rate too                                    | the meter shows how full the fleet is, and the row "Limit" on the card shows the limit | `node-state.ts` `deriveUtilisation`                       |
+| `limited` where the node lets in less than it is offered, and its fleet does not saturate or shed                                  | where both apply, the fleet is the first cause                                         | `node-state.ts` `toStatus`                                |
+| With no limit, the same rates go through the same arithmetic                                                                       | a design with no limit solves bit for bit as before                                    | `design-index.ts` `getConformingRates`                    |
+| A retry into the limit is one more request against it. `retry.into-rate-limit` names it                                            | the provider counts each attempt                                                       | the walk, as for each retry                               |
+
+**The board has no burst.** It reads a limit as a flow, and refuses each request above the rate.
+A token bucket also admits a burst up to its depth. The event simulation puts a bucket in front of
+the service, with a depth of one second of the rate. The rows `rate-limit` and
+`rate-limit-retried` give the error (§9.2).
+A retried caller reads slow, and §8 item 26 gives the cause.
+
+**A third-party API is somebody else's fleet.** The component `external-api` has no ceiling, no
+queue and no replicas that the team can add. So it reads `healthy` or `limited`, and never
+`saturated`. The board offers no replica stepper for it, and the inspector no autoscaling.
 
 ---
 
@@ -812,7 +844,7 @@ and kind of each request class. So a rename or a new colour of a request class i
 | Shedding is proportional across request classes; no priority                              |                      | `design-index.ts`                                            | Nothing. The event simulation has one request class                                                                                                                         |
 | Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                  | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                                                                                                    |
 | Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                              | Nothing isolates it. Few attempts time out in `stall-with-budget`                                                                                                           |
-| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                                | Nothing                                                                                                                                                                     |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                                | §9, `rate-limit-retried`. The p50 is 15% high and the p99 54% high                                                                                                          |
 | The headline p99 is a maximum over request classes                                        |                      | `CLAUDE.md`, `solve.ts`                                      | Nothing. The event simulation has one request class                                                                                                                         |
 | A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                    | Nothing. The cache of the event simulation also absorbs reads only                                                                                                          |
 | Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                              | Nothing. The event simulation has no unawaited call                                                                                                                         |
@@ -820,6 +852,7 @@ and kind of each request class. So a rename or a new colour of a request class i
 | Writes do not slow each other: no lock, past the charge of a write to each copy           |                      | the Phase 56 record, decided 2026-12-07                      | Nothing. The event simulation has no lock                                                                                                                                   |
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                              | Nothing                                                                                                                                                                     |
 | `queueDepth` is read as two different queues                                              |                      | this document                                                | §9, `over-rate`. The p50 is 14% low                                                                                                                                         |
+| A rate limit has no burst: the board refuses each request above the rate                  |                      | this document (§1.8)                                         | §9, `rate-limit`. The board admits within 0.1%                                                                                                                              |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                   | §9, `chain`, `chain-correlated`                                                                                                                                             |
 | Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                       | §9, `parallel-3`, `held-slots-parallel`                                                                                                                                     |
 | A fleet is N independent queues, never a pooled one                                       |                      | this document                                                | Nothing. The event simulation pools a fleet, and no design loads one                                                                                                        |
@@ -915,6 +948,12 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
       45,600 rps. The `edge` behind it is healthy and serves each of its 12,511 rps.
     - **A retried call.** The repair reads only a call with one attempt. A retried call counts each
       refusal at the wait of the target, as before.
+    - **A retried call into a rate limit.** A 429 returns in one network round trip. The board
+      charges each refused attempt at the wait of the requests that the limit admits. So the hold
+      and the latency of the caller read high. On the Black Friday design at 8.25×, checkout reads
+      a p50 of 619 ms against 435 ms at 1×. With one attempt it reads 432 ms, at the same 18.7%
+      of errors. The row `rate-limit-retried` gives the error against the event simulation. The
+      direction is safe. Phase 68 repairs it with the rest of item 26.
     - **The fixed point.** Of the 23,520 solves of `one-edit-sweep.ts`, 75 do not settle after the
       repair, and 49 did not before. 41 stay unsettled, 34 stop settling and 8 start to settle. Of
       the 34, 30 are the chain of three nodes. The other 4 are one node at a knee, and their cause
@@ -1056,6 +1095,8 @@ three checks of the event simulation itself.
   simulation takes its capacity figures from `resolveCapacity`, so the two answers start from the
   same inputs.
 - Requests arrive as a Poisson process, from clients that do not wait for an answer.
+- A service with a rate limit has a token bucket in front of it. The bucket fills at the rate and
+  holds one second of it. A request that finds no token fails at once, with no service.
 
 The event simulation has five assumptions:
 
@@ -1118,6 +1159,8 @@ a fan-out below 1, and one writes it as a share (T1).
 | `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |    0% |   +1% |
 | `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |  −21% |  −17% |
 | `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |   −2% |   +8% |
+| `rate-limit`                   | A caller of a service with a limit of 100/s, at 123% of it (§1.8)          |       0% |  +0.13 |   −7% |  +30% |
+| `rate-limit-retried`           | The same, and the caller tries each call twice (§8 item 26)                |       0% |  +0.06 |  +15% |  +54% |
 | `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |   −1% |   −1% |
 | `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |      −1% |   0.00 |  +11% |  +10% |
 | `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −1% |   0.00 |  +27% |  −11% |

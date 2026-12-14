@@ -303,14 +303,17 @@ No other rule fires on more in 0.3.0.
 
 ### New rules, reported and not blocking in 0.3.0
 
-This rule reports its findings in 0.3.0 and does not fail `kzkt check`. From 0.4.0, it counts
-under `failOn`. It is a warning, so a build with `failOn: warn` can go red from 0.4.0 with no
+These rules report their findings in 0.3.0 and do not fail `kzkt check`. From 0.4.0, they count
+under `failOn`. Each is a warning, so a build with `failOn: warn` can go red from 0.4.0 with no
 change to the design.
 
 - `service.thread-pool-full-near-capacity`: the thread pool of a node is full at a utilisation
   of 70% or more, and each of its threads waits on a call. `service.blocked-not-busy` stops at
   70%, so the two rules never name one node. Before, no rule named this node. Add replicas
   first, because a replica adds threads and capacity. A timeout does not help.
+- `retry.into-rate-limit`: an edge retries into a node that refuses above its stated rate limit.
+  Each refused call that the edge retries is one more request against the same limit. Retry a
+  429 with backoff and a retry budget, or ask the provider for a higher limit.
 
 ### The rule language
 
@@ -379,8 +382,31 @@ moves. A test now works the equation of each derivation out from its own terms.
   node, the request classes that can reach it. It reads the topology and `carries`, and it does
   not call the solver.
 
+### A stated rate limit
+
+No figure moves in a design that states no rate limit.
+
+- **`rateLimitRps` is a new key of a node.** It holds the most requests each second that the node
+  lets in, for all traffic or for each request class. It takes a `provenance` entry.
+  FORMAT §5.3 has the detail.
+- **A node refuses the requests above its limit at once.** A refused request adds no wait and
+  uses no capacity. It counts as shed, and in the errors of the node.
+- **A new status, `limited`.** The node lets in less than it is offered, and its fleet does not
+  saturate or shed. `kzkt solve` prints it in orange, as it prints `shedding`.
+- **`NodeState.rateLimit` is new.** It holds `limitRps`, which is absent for a limit for each
+  request class, and `conformingRps`, the rate that the limit lets in.
+- **Two new commands, `setRateLimit` and `unsetRateLimit`.** A design diff gives
+  `rateLimitChanged`.
+
 ### The components
 
+- **A new component, `external-api`, "Third-party API".** A payment provider or an email API:
+  a service that the team does not run. It has no ceiling and no queue, and it can state a rate
+  limit.
+- **`canStateRateLimit` and `fixedReplicas` are new keys of a component.** The first says that a
+  node of the component takes a rate limit: an API gateway, a load balancer, a sidecar and a
+  third-party API. The second says that the team cannot change its replicas: a client and a
+  third-party API.
 - **The port of a `client` accepts a `cache`.** The insertion menu ranks a CDN among the
   suggestions after a client. `accepts` ranks and never forbids, so no design and no rule changes.
 

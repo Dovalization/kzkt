@@ -109,6 +109,7 @@ export const toNode = (service: ServiceSpec): NodeInstance => ({
   replicas: service.replicas,
   label: service.id,
   ...(service.params === undefined ? {} : { params: service.params }),
+  ...(service.rateLimitRps === undefined ? {} : { rateLimitRps: service.rateLimitRps }),
 });
 
 /** Each entry of a regime, and the share of its traffic that arrives there. */
@@ -350,6 +351,18 @@ export const REGIMES: readonly Regime[] = [
     seconds: 90,
     warmUpSeconds: 30,
   },
+  ...[1, 2].map((attempts) => ({
+    name: attempts === 1 ? "rate-limit" : "rate-limit-retried",
+    subject: "limits" as const,
+    about:
+      attempts === 1
+        ? "a calls b, and b states a rate limit of 100/s. a offers 123% of it."
+        : "The same, and a tries each call twice.",
+    services: [service("a", [call("b", { attempts })]), service("b", [], { rateLimitRps: 100 })],
+    rps: 123,
+    seconds: 330,
+    warmUpSeconds: 30,
+  })),
   {
     name: "over-rate",
     subject: "limits",

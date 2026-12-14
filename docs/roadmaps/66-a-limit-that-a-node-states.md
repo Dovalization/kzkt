@@ -94,3 +94,45 @@ package is not on npm. `FORMAT.md` §5.3 states it beside the row.
   the starters prove it.
 - The two rows of `MODEL.md` §9.2 have the sign-off of the product owner.
 - `MODEL.md` §8 item 26 states the error that stays.
+
+## What the build found
+
+**Two more decisions, on 2026-12-13.** The product owner took both.
+
+- **The meter stays the gauge of the capacity.** It shows how full the fleet is, and the card
+  gets two rows for the limit: "Limit" and "Refused". A third-party API has no capacity, so its
+  meter stays empty.
+- **The team cannot change the replicas of some components.** `fixedReplicas` on a component removes the replica
+  stepper on the card and the autoscaling in the inspector. A client and a third-party API set
+  it. It extends the schema of a component in place, with no version step.
+
+**The message of the new rule has no figures.** The approved message quoted the attempts and
+the share refused. A rule message is a fixed text, and the rule language has no figures in it.
+The product owner chose the fixed text, and the figures stay on the edge and on the card.
+
+**The inspector counted each refusal two times.** Its row "Shed" read 43% on the provider
+beside "43% refused". The row now shows only what the fleet dropped of what it let in.
+
+**The event simulation gave the board no limit.** `toNode` did not copy `rateLimitRps` to the
+design that the board solves, so the first measure of a row compared a limit with no limit. The
+fix lands with the rows.
+
+**The two rows, signed off on 2026-12-13.** Each figure is the board less the event
+simulation, at the entry, and five seeds agree within the tolerance of the table.
+
+| Row                  | Answered | Errors |  p50 |  p99 |
+| -------------------- | -------: | -----: | ---: | ---: |
+| `rate-limit`         |       0% |  +0.13 |  −7% | +30% |
+| `rate-limit-retried` |       0% |  +0.06 | +15% | +54% |
+
+The limit adds no error of its own. With no limit, the same design gives −7% and +32%. That is
+the error of a chain that adds its quantiles.
+
+The retried row adds 22 points to the p50. The board charges each refused attempt at the wait of
+the target. On the Black Friday design at 8.25×, the p50 of checkout is 619 ms with the retry. It
+is 432 ms with one attempt, and the errors are 18.7% in both cases.
+
+**One name had two values.** `admittedRps` was the rate that a node takes in, its capacity times
+its shed threshold. The solver step gave the same name to the rate that a rate limit lets in. The
+product owner chose the standard term of a token bucket for the second value: the conforming
+rate, `conformingRps`. The admitted rate keeps its name and its meaning.

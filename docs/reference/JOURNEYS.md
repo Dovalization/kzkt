@@ -792,7 +792,7 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | D1.3  | holds   | A41                            | 59, landed                                                |
 | D1.4  | holds   | A13, A31, A69, A71             | 54 landed, 56 step 5 landed, 59 landed                    |
 | D1.5  | partial | A9, A21, A33                   | 56, 59 landed                                             |
-| D1.6  | partial | A1                             | 56 step 4 landed, 66                                      |
+| D1.6  | holds   | A1                             | 56 step 4 landed, 66 landed                               |
 | D2.1  | holds   | A23, A71                       | 54 landed, 59 landed                                      |
 | D2.2  | holds   | A23, A29, A70, A71             | 54 landed, 59 landed                                      |
 | D2.3  | holds   | A25                            | 54, landed                                                |
