@@ -64,7 +64,7 @@ How many orders, exactly? Checkout sends 122.9 orders a second against a limit o
 
 ## The shop's retry makes it worse
 
-![The Issues panel at 8.25×, with the finding on the payment edge open: retries into a rate limit. Retries on this edge go to a node that refuses above its rate limit, so each refused call that is retried spends the same limit again.](../media/black-friday/s05-retry-into-rate-limit.jpg)
+![Close-up of the Issues panel at 8.25×, with the finding on the Checkout → Payment provider edge open: retries into a rate limit. Retries on this edge go to a node that refuses above its rate limit, so each refused call that is retried spends the same limit again.](../media/black-friday/s05-retry-into-rate-limit.jpg)
 
 The provider card says it is offered 176 requests a second, not 123. The difference is the shop's own retry. We give the payment call two attempts, and the board flags it: each refused call that is retried spends the same limit again.
 
