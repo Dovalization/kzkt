@@ -293,12 +293,12 @@ const placeItems = (
       const barycentre = (item: Item): number => {
         const neighbours = (towards === "before" ? before : after).get(buildKey(item)) ?? [];
         const seen = neighbours.flatMap((other) => {
-          const at = place.get(buildKey(other));
-          return at === undefined ? [] : [at];
+          const neighbourRow = place.get(buildKey(other));
+          return neighbourRow === undefined ? [] : [neighbourRow];
         });
         return seen.length === 0
           ? (place.get(buildKey(item)) ?? 0)
-          : seen.reduce((total, at) => total + at, 0) / seen.length;
+          : seen.reduce((total, neighbourRow) => total + neighbourRow, 0) / seen.length;
       };
 
       const ordered = [...column].sort(
