@@ -14,10 +14,8 @@ const EPSILON = 1e-9;
  * Focal length in pixels — the camera's field of view, and the one thing zoom
  * does not touch.
  *
- * Zooming moves the camera along the view axis (a dolly) instead of widening
- * the lens. That keeps the vanishing line at a fixed screen height, so the
- * board does not appear to fold as you zoom. It also means `distance` is
- * derived from zoom rather than being an independent camera field.
+ * Zooming moves the camera along the view axis rather than widening the lens, so
+ * `distance` comes from zoom and is not a camera field of its own.
  */
 const FOCAL_LENGTH = 1400;
 
@@ -59,9 +57,7 @@ export interface Projector {
   getScaleAt: (world: Point, height?: number) => number;
   /**
    * Null only when the plane is behind the camera, which needs a `height` past
-   * the camera's own distance. Under the pitched camera this was also null for
-   * anything above the vanishing line; square-on there is no vanishing line, so
-   * every screen point maps to a world point and the whole plane is reachable.
+   * the camera's own distance.
    */
   unprojectAt: (screen: Point, height: number) => Point | null;
   unproject: (screen: Point) => Point | null;
