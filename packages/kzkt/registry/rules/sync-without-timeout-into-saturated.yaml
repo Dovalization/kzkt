@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: sync.without-timeout-into-saturated
 severity: error
-title: Waiting forever on a saturated node
+title: Waiting with no timeout on a saturated node
 
 message: >-
   This synchronous call has no timeout, and its target is past capacity. The

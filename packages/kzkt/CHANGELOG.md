@@ -180,6 +180,9 @@ moves, and a design file does not change.
   shows the new id, and so does `kzkt explain`.
 - **The rule `sync.no-timeout-into-saturated` is now `sync.without-timeout-into-saturated`.** Every
   report shows the new id, and so does `kzkt explain`.
+- **The title of `sync.without-timeout-into-saturated` is "Waiting with no timeout on a saturated
+  node".** It was "Waiting forever on a saturated node". The board gives the caller a wait with a
+  limit, so "forever" said more than the figures do. The id and the text do not change.
 - **The rule `fanout.into-loaded-dependency` is now `fan-out.into-loaded-dependency`.** Every
   report shows the new id, and so does `kzkt explain`.
 - **The rule `scale.autoscaler-at-ceiling` is now `scale.autoscaler-at-max-replicas`.** Every

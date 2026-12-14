@@ -61,7 +61,7 @@ const errorFinding: Finding = {
   ruleId: "sync.without-timeout-into-saturated",
   severity: "error",
   subjects: [{ kind: "node", id: "api" }],
-  title: "Waiting forever on a saturated node",
+  title: "Waiting with no timeout on a saturated node",
   message: "A call with no timeout waits on a node past its capacity.",
   explain: "Every thread that waits is a thread that cannot serve.",
 };
