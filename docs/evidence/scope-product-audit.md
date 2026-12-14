@@ -1177,8 +1177,8 @@ again in the same step.
 - Repaired in part, added 2026-12-13: after `be47a813`, the header gives the p99 of the slowest
   request type, and the p50 as well while no errors show. It names the type when the workload has
   more than one. After `9b2b70ac`, the
-  bar stays on one row as it narrows. At 1,352 px and below it drops the words "Slowest" and the
-  name of the type. At 1,129 px and below it drops "of the … answered". The tooltip of the
+  bar stays on one row as it narrows. Below 1,352 px it drops the words "Slowest" and the
+  name of the type. Below 1,129 px it drops "of the … answered". The tooltip of the
   readings still names the type. It also says that the p99 counts only the answered requests.
   Still open: the header does not show the pair of the other types. The traffic panel does.
 
