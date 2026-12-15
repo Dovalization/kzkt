@@ -859,26 +859,26 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 
 ### The reviewer (§5)
 
-| Story | Result  | Observations | Candidate phase         |
-| ----- | ------- | ------------ | ----------------------- |
-| R1.1  | partial | A64          | declined                |
-| R1.2  | partial | —            | not scheduled           |
-| R1.3  | partial | A48          | 58                      |
-| R2.1  | partial | A45          | 58                      |
-| R2.2  | fails   | —            | 58                      |
-| R2.3  | fails   | —            | 58                      |
-| R2.4  | fails   | A47, A48     | 58                      |
-| R3.1  | holds   | —            | —                       |
-| R3.2  | partial | A68          | 58                      |
-| R4.1  | partial | —            | 58                      |
-| R4.2  | holds   | A65          | 53, landed              |
-| R4.3  | holds   | —            | 53, landed              |
-| R5.1  | fails   | A45          | 58                      |
-| R5.2  | partial | A63          | parked with open source |
-| R5.3  | partial | —            | 58                      |
-| R5.4  | partial | A46          | 58                      |
-| R6.1  | fails   | —            | not scheduled           |
-| R6.2  | partial | A48          | 58                      |
+| Story | Result  | Observations | Candidate phase                                                                  |
+| ----- | ------- | ------------ | -------------------------------------------------------------------------------- |
+| R1.1  | partial | A64          | declined                                                                         |
+| R1.2  | partial | —            | not scheduled                                                                    |
+| R1.3  | partial | A48          | 58                                                                               |
+| R2.1  | partial | A45          | 58                                                                               |
+| R2.2  | fails   | —            | 58                                                                               |
+| R2.3  | fails   | —            | 58                                                                               |
+| R2.4  | fails   | A47, A48     | 58                                                                               |
+| R3.1  | holds   | —            | —                                                                                |
+| R3.2  | partial | A68          | 58                                                                               |
+| R4.1  | partial | —            | 58                                                                               |
+| R4.2  | holds   | A65          | 53, landed                                                                       |
+| R4.3  | holds   | —            | 53, landed                                                                       |
+| R5.1  | fails   | A45          | 58                                                                               |
+| R5.2  | partial | A45, A63     | 58. For A63, `designs-template/` holds the gate, and it needs the v0.3.0 release |
+| R5.3  | partial | —            | 58                                                                               |
+| R5.4  | partial | A46          | 58                                                                               |
+| R6.1  | fails   | —            | not scheduled                                                                    |
+| R6.2  | partial | A48          | 58                                                                               |
 
 ## 7. What these stories do not say
 
