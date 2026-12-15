@@ -2,8 +2,6 @@
 
 **Canonical for what a user must be able to do.** It defers to `GLOSSARY.md` for the name of each domain term.
 
-_Written 2026-09-11, before the product audit in `docs/evidence/scope-product-audit.md`. §6 was filled on 2026-09-14 and changed again until 2026-12-08. The visitor journey D7 came on 2026-12-11, and changed for ADR-047 on 2026-12-12._
-
 **Scope: what a user must be able to do, from the user's side.** A story here says what a user
 needs. It does not describe today's app, and it does not say how the UI does it. §6 says where
 today's app differs, and the audit fills it in.
