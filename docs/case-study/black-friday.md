@@ -70,7 +70,7 @@ The provider card says it is offered 176 requests a second, not 123. The differe
 
 That retry is the shop's choice, because Stripe's Node library does not retry a rate-limit refusal, and Stripe advises an exponential backoff. We model a shop that wraps the call in a retry of its own, which is common.
 
-The retry does not save a single order. With it or without it, 18.8% of checkouts fail at 8.25×, because the provider answers 100 a second either way. Instead it makes the failures slower, taking the median checkout from 447 ms without it to 634 ms with it, and the 99th percentile from 1.3 s to 1.8 s. Take the size of that cost loosely, since for a retried call into a rate limit the board's median reads about 15% high and its 99th percentile about 54% high against the simulation ([error table, `rate-limit-retried`](../reference/MODEL.md#92-the-error-table)). The direction holds, as a retry that comes back at once into a full limit only adds wait.
+The retry does not save a single order. With it or without it, 18.8% of checkouts fail at 8.25×, because the provider answers 100 a second either way. It makes the failures slower, taking the median checkout from 447 ms without it to 634 ms with it, and the 99th percentile from 1.3 s to 1.8 s. Take the size of that cost loosely, since for a retried call into a rate limit the board's median reads about 15% high and its 99th percentile about 54% high against the simulation ([error table, `rate-limit-retried`](../reference/MODEL.md#92-the-error-table)). The direction holds, as a retry that comes back at once into a full limit only adds wait.
 
 ## The fix is a support ticket
 
