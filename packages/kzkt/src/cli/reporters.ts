@@ -185,7 +185,7 @@ export const formatSarifReport = (report: Report): string => {
           driver: {
             name: "kzkt",
             version: report.versions.engine,
-            informationUri: "https://github.com/kzkt/kzkt",
+            informationUri: "https://github.com/Dovalization/kzkt",
             rules: ruleIds.map((id) => ({
               id,
               shortDescription: { text: titleById.get(id) ?? id },

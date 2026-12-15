@@ -263,6 +263,9 @@ moves, and a design file does not change.
   command with its default. A step of a pipeline that gives a flag to a command that does not
   read it now stops. `check` reads `--format` and `--fail-on`, `diff` reads `--format`, `fmt`
   reads `--check`, and `solve`, `explain` and `version` read no flag.
+- **The SARIF output names this repository.** `--format sarif` gives
+  `https://github.com/Dovalization/kzkt` as the `informationUri` of the tool. Before, it gave an
+  address of another account.
 
 ### `kzkt solve`
 
