@@ -1,0 +1,3 @@
+# What the gate fails on: error, warn or never. A rule id under `ignore` is still
+# reported, and it does not fail the gate.
+failOn: error

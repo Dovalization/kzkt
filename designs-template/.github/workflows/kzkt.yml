@@ -1,0 +1,44 @@
+# Checks each design in this repository on each push to main and each pull request.
+# A pull request that makes a design worse fails here, and each finding is an
+# annotation on the changed file.
+#
+# The CLI is one file from a GitHub Release of KZKT, and it needs Node and nothing
+# else: no package registry, no account and no network after the download.
+name: kzkt
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # A pinned release, so that a new rule cannot fail a pull request that changed
+      # nothing. Change it in its own pull request, and read the changelog first.
+      KZKT_VERSION: v0.3.0
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Download kzkt
+        run: >-
+          curl --fail --silent --show-error --location
+          --output "$RUNNER_TEMP/kzkt.mjs"
+          "https://github.com/Dovalization/kzkt/releases/download/$KZKT_VERSION/kzkt.mjs"
+
+      # The verdict. It reads kzkt.config.yaml, and its output is annotations on
+      # the diff when it runs under GitHub Actions.
+      - name: kzkt check
+        run: node "$RUNNER_TEMP/kzkt.mjs" check
+
+      - name: kzkt fmt --check
+        run: node "$RUNNER_TEMP/kzkt.mjs" fmt --check

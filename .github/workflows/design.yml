@@ -9,7 +9,9 @@
 # Scoped to `kzkt/` rather than the repository root on purpose. Discovery is
 # content-based (FORMAT §2), so a bare run also finds the golden
 # fixtures under `tests/format/golden/` — which are corpus, not architecture,
-# and some of them are deliberately broken.
+# and some of them are deliberately broken. `designs-template/` is the folder a
+# team copies into a new designs repository, so its example design is checked here
+# too: a template whose first run fails is worse than none.
 name: design
 
 on:
@@ -62,12 +64,12 @@ jobs:
       # Annotations on the diff. `--format` defaults to `github` under
       # GITHUB_ACTIONS, so the flag here is documentation rather than need.
       - name: kzkt check
-        run: pnpm kzkt check kzkt --format github
+        run: pnpm kzkt check kzkt designs-template --format github
 
       # Design files drift into hand-formatted variants that diff noisily
       # forever unless something says so. `terraform fmt -check`'s job.
       - name: kzkt fmt --check
-        run: pnpm kzkt fmt --check kzkt
+        run: pnpm kzkt fmt --check kzkt designs-template
 
       # What the change DID, which is the one thing on a pull request that needs
       # a solver to produce. A separate step from `check` on purpose: that one
@@ -117,7 +119,7 @@ jobs:
       # reads, which is the failure this repository exists to demonstrate against.
       - name: kzkt check --format sarif
         if: always()
-        run: pnpm --silent kzkt check kzkt --format sarif --fail-on never > kzkt.sarif
+        run: pnpm --silent kzkt check kzkt designs-template --format sarif --fail-on never > kzkt.sarif
 
       # **Allowed to fail, because it reports rather than gates.** Code scanning
       # is not enabled here and cannot be: on a PRIVATE repository it needs
