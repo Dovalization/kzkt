@@ -86,7 +86,7 @@ With the raised limit, checkout is back to its 1× latency at the peak.
 
 The payment provider now holds past 16×, and what goes next is the cart store at 8.5×, just above the peak, which rests on a rule-of-thumb rate. The board cannot tell you whether your cart store holds. It can tell you that it is the next thing to measure, and that the margin is thin.
 
-![Failed checkouts and failed requests from 1× to 10×. On the default limit, checkout failures rise from 6.75× and reach 19% at the 8.3× peak. With the limit raised they stay near zero until 8.5×. Failed requests overall stay near zero until 8.5× in both.](../media/black-friday/checkout-failures-by-traffic.svg)
+![Failed checkouts and failed requests from 5× to 10×. On the default limit, checkout failures rise from 6.75× and reach 19% at the 8.3× peak. With the limit raised they stay near zero until 8.5×. Failed requests overall stay near zero until 8.5× in both.](../media/black-friday/checkout-failures-by-traffic.svg)
 
 | Traffic | Checkouts failing, default limit | Checkouts failing, limit raised | All requests failing |
 | ------: | -------------------------------: | ------------------------------: | -------------------: |
