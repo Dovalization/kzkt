@@ -100,6 +100,7 @@ const readCheckoutFailingShare = (result: SolveResult, shoppersId: string): numb
 };
 
 const formatPercent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+const formatApproximatePercent = (share: number): string => `≈${Math.round(share * 100)}%`;
 
 const readDesign = (): { design: Design; workload: WorkloadInput } => {
   const parsed = parseDesignText(readFileSync(designPath, "utf8"));
@@ -181,9 +182,9 @@ const peakLabel = formatTraffic(Number(PEAK_TRAFFIC_FACTOR.toFixed(1)));
 const title = `Share of checkouts that fail, ${FIRST_TRAFFIC_FACTOR}× to ${LAST_TRAFFIC_FACTOR}× traffic`;
 const description = [
   `On the payment provider's default limit, checkout failures stay near zero until ${formatTraffic(paymentLimitRise.trafficFactor - TRAFFIC_STEP)} traffic,`,
-  `then reach ${formatPercent(peakCheckoutShare)} at the ${peakLabel} Black Friday peak and ${formatPercent(lastShare(SERIES.checkoutDefaultLimit))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
+  `then reach ${formatApproximatePercent(peakCheckoutShare)} at the ${peakLabel} Black Friday peak and ${formatPercent(lastShare(SERIES.checkoutDefaultLimit))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
   `With the limit raised to ${RAISED_RATE_LIMIT_RPS} a second they stay near zero until the cart store gives way at ${formatTraffic(cartStoreRise.trafficFactor)}, and reach ${formatPercent(lastShare(SERIES.checkoutLimitRaised))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
-  `The share of all requests that fail is ${formatPercent(peakAllRequestsShare)} at the peak and ${formatPercent(lastShare(SERIES.allRequests))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
+  `The share of all requests that fail is ${formatApproximatePercent(peakAllRequestsShare)} at the peak and ${formatPercent(lastShare(SERIES.allRequests))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
   `Above ${formatTraffic(RULE_OF_THUMB_FROM_TRAFFIC_FACTOR)} the figures rest on rule-of-thumb rates.`,
 ].join(" ");
 
@@ -319,8 +320,8 @@ const spec: TopLevelSpec = {
         type: "text",
         text: [
           `Black Friday peak, ${peakLabel}`,
-          `${formatPercent(peakCheckoutShare)} of checkouts fail`,
-          `${formatPercent(peakAllRequestsShare)} of all requests fail`,
+          `${formatApproximatePercent(peakCheckoutShare)} of checkouts fail`,
+          `${formatApproximatePercent(peakAllRequestsShare)} of all requests fail`,
         ],
         align: "right",
         baseline: "top",
