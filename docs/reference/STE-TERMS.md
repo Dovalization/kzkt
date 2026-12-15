@@ -84,7 +84,7 @@ Terms specific to this project. Each has one meaning.
 | prefix                | The first part of an object key in an object store. S3 sets its request limit for each prefix.                                                                                                      |
 | probe                 | A script that solves one design with one change and prints what changed. It asserts nothing.                                                                                                        |
 | product owner         | The person who decides what the product does. Not "the user".                                                                                                                                       |
-| provenance            | The record that says what a figure rests on: a default, an estimate, a vendor claim, or a measurement. See the [glossary row](GLOSSARY.md#the-document).                                            |
+| provenance            | The record that says what a figure rests on: measured, derived or assumed. See the [glossary row](GLOSSARY.md#the-document).                                                                        |
 | pull request          | A proposed change to a branch, for review. GitLab calls it a merge request.                                                                                                                         |
 | quota                 | A limit that a provider sets on an account. More replicas do not raise it.                                                                                                                          |
 | re-point              | The gesture that drops the held end of an existing edge in a new place. Noun and verb.                                                                                                              |
@@ -102,10 +102,10 @@ Terms specific to this project. Each has one meaning.
 | subscriber            | A service that gets each message that a pub/sub topic publishes.                                                                                                                                    |
 | thread pool           | The fixed number of threads that a server uses to run requests at the same time.                                                                                                                    |
 | traffic factor        | The number that scales every request class that has a share. At 3×, those request classes send three times the requests. See the [glossary row](GLOSSARY.md#traffic-and-load).                      |
-| trust zone            | A group with the `trust_zone` tag. It marks a network boundary or a security boundary. See the [glossary row](GLOSSARY.md#rules-and-scenarios).                                                     |
+| trust zone            | A group with the `trust-zone` tag. It marks a network boundary or a security boundary. See the [glossary row](GLOSSARY.md#rules-and-scenarios).                                                     |
 | undo                  | The command that reverts the last edit. Noun only.                                                                                                                                                  |
 | user                  | A person who uses the board. Not a program, and not one named person.                                                                                                                               |
-| waypoint              | One point in `via`. The drawn edge goes through it. See the [glossary row](GLOSSARY.md#the-path-of-an-edge).                                                                                        |
+| waypoint              | One point in `waypoints`. The drawn edge goes through it. See the [glossary row](GLOSSARY.md#the-path-of-an-edge).                                                                                  |
 | yours                 | An end whose port the user chose. The board does not choose it again.                                                                                                                               |
 
 **How to add a row.** Give the term, then one sentence that says what it means. If you
