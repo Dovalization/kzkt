@@ -23,7 +23,7 @@ their home did.
 
 | Context          | Home                           | Responsibility                                                                                                                                          |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings                                                             |
+| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, load for each request class, derivations, rules and findings                                                  |
 | **Design**       | `packages/kzkt/src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity, the format                                                                 |
 | **Scenario**     | `packages/kzkt/src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                                                                                |
 | **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                                                                                   |
@@ -85,7 +85,7 @@ keeping the generic parts thin is the point of naming them.
 
 **Core — the competitive reason this exists:**
 
-- **The solver.** Closed-form propagation plus a fixed point, load as a per-segment vector, a
+- **The solver.** Closed-form propagation plus a fixed point, load as a vector for each request class, a
   `Derivation` per node. Invariant 1 (purity) is what makes run history, design diff and the
   solve cache possible. _"Watch it saturate"_ is the product.
 - **The rule engine.** What turns numbers into claims — the matcher, the corpus, the
