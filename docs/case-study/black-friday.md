@@ -4,7 +4,7 @@ KZKT is a board where you assemble a system from typed blocks (app servers, cach
 
 For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 
-Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is not a deploy. It is a support ticket, and the provider asks for that ticket weeks in advance.
+Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is a support ticket to the provider, filed weeks in advance.
 
 The design is beside this article as [`black-friday-sale.design.yaml`](black-friday-sale.design.yaml). Import it (Import, then Design file) and every figure below is one drag of the traffic slider away.
 
@@ -14,7 +14,7 @@ The design is beside this article as [`black-friday-sale.design.yaml`](black-fri
 
 Shoppers reach a CDN. What the CDN cannot answer goes through a load balancer to the storefront API. The storefront reads the catalogue through a cache in front of a product database, keeps carts in a key-value store, and hands each order to a checkout service. Checkout reserves stock in an inventory table, charges the card at a payment provider, and puts the order on a queue for the fulfilment workers.
 
-There are two kinds of traffic. Browsing is a read and nearly all of it. Checkout is a write, and it is rare: on Shopify's busiest minute of Black Friday 2024, about one edge request in 6,700 became an order. That comes from Shopify's published peak, $4.6 million of sales a minute, divided by its average cart of $108.56, against its peak of 284 million edge requests a minute ([sources](#sources)). That ratio decides the whole story, as we will see.
+There are two kinds of traffic. Browsing is a read and nearly all of it. Checkout is a write, and it is rare: on Shopify's busiest minute of Black Friday 2024, about one edge request in 6,700 became an order. That comes from Shopify's published peak, $4.6 million of sales a minute, divided by its average cart of $108.56, against its peak of 284 million edge requests a minute ([sources](#sources)).
 
 The board also flags two standing warnings, and neither changes what follows. Three components that hold state run a single replica: the orders database, the cart store and the order queue. And the checkout writes enter through the CDN, which cannot answer a write, so each one passes through to the storefront.
 
@@ -32,7 +32,7 @@ At 1× the board says what you would hope: checkout takes about 450 ms at the me
 
 ## On defaults, it does not hold an ordinary day
 
-A first version keeps every service at the registry's default of one replica. At 1× the product database runs at 130% of its capacity. A default describes a component, not your fleet, and a shop of this size runs more than one of everything.
+A first version keeps every service at the registry's default of one replica. At 1× the product database runs at 130% of its capacity. A default describes one component, and a shop of this size runs more than one of everything.
 
 So we do what a shop does before Black Friday. Everything it runs can now grow with load: the CDN, the load balancer, the storefront, the catalogue cache, and the product database's read replicas, up to the 15 that an Aurora cluster allows. After that the shop holds its average minute with nothing above 60%.
 
@@ -58,9 +58,9 @@ The next three to give way are the shop's own: the cart store at 8.5×, the load
 
 At 8.25× the header reports 0.0% errors. 8.25× is the slider's nearest step to the 8.3× peak. On the board, checkout reads "Failing" and the payment provider reads "Rate limited".
 
-Both are right. The header counts every request, and orders are 0.015% of requests, so a fifth of them failing rounds to nothing ([the headline](../reference/MODEL.md#5-the-headline)). The latency-by-class rows in the traffic panel and the cards themselves are where an order's fate shows. Read them, not the header.
+The header counts every request, and orders are 0.015% of requests, so a fifth of them failing rounds to nothing ([the headline](../reference/MODEL.md#5-the-headline)). The latency-by-class rows in the traffic panel and the cards themselves are where an order's fate shows.
 
-How many orders, exactly? Checkout sends 122.9 orders a second against a limit of 100, so at least 18.6% cannot be served. The board says 18.8%: the same arithmetic, plus the small error rate that checkout has at any traffic. Say "nearly a fifth of orders" and you are on safe ground.
+Checkout sends 122.9 orders a second against a limit of 100, so at least 18.6% cannot be served. The board says 18.8%: the same arithmetic, plus the small error rate that checkout has at any traffic.
 
 ## The shop's retry makes it worse
 
@@ -74,7 +74,7 @@ The retry does not save a single order. With it or without it, 18.8% of checkout
 
 ## The fix is a support ticket
 
-Stripe raises the limit on request, and asks for at least six weeks' notice for a large increase. So the question for the board is not "what do we deploy?" but "what do we ask for?"
+Stripe raises the limit on request, and asks for at least six weeks' notice for a large increase. So the board's job here is to size that request.
 
 At 16×, a generous margin over the 8.3× peak, the shop sends 238 orders a second. So we set the limit to 250 a second and ask the board again. Stripe also limits requests in flight, to 50 by default. The board does not model that limit, so check it by hand: at the provider's 380 ms, 250 orders a second keeps about 95 in flight on average, so ask for more than that too.
 
@@ -100,7 +100,7 @@ The payment provider now holds past 16×. What goes next is the cart store at 8.
 |      9× |                            29.2% |                            6.1% |                 0.7% |
 |     10× |                            36.3% |                           15.5% |                 3.4% |
 
-Above 8.5× both checkout lines climb because the shop's own cart store and storefront give way, on rule-of-thumb figures. That part of the chart is reasoning, not sizing.
+Above 8.5× both checkout lines climb because the shop's own cart store and storefront give way. That part of the chart shows the order things fail in. Its figures rest on rule-of-thumb rates.
 
 ## What did not break: the door-buster rows
 
@@ -108,13 +108,13 @@ A sale concentrates orders on a few items, and inventory rows for those items ar
 
 ## How the board gets its numbers
 
-The board does not simulate the shop. It computes every figure in closed form, node by node.
+The board computes every figure in closed form, node by node, with no simulation.
 
 Each component is a set of parallel servers. A replica works on as many requests at once as its rate times its mean service time. How long a request waits depends on how busy those servers are, and the board takes the wait from the standard result for several servers in parallel (Erlang-C), scaled for how variable the arrivals and the work are (Kingman's approximation) ([congestion](../reference/MODEL.md#21-the-formula)). The payment provider needs none of that. A stated rate limit is not a queue: the provider answers up to 100 a second and refuses the rest at once, so its refusals are a subtraction ([§1.8](../reference/MODEL.md#18-a-stated-rate-limit)). Latencies then add along a request's path, which is where the chain error above comes from.
 
 Retries need one more step. A retry adds load, more load raises the share refused, and more refusals mean more retries. The board does not guess where that ends. It solves the design, feeds the new load back in, and solves again until the load it assumed and the load it computed agree ([the fixed point](../reference/MODEL.md#4-propagation-and-the-fixed-point)). At the peak, 123 orders a second meet a limit of 100. Offered L requests, the provider refuses 1 − 100/L of them, and each refused first attempt comes back once. The one L that fits is 176, with 43% refused. That is the 176 on the card.
 
-The board does not grade itself. An event simulation sends requests one at a time through small designs, on a clock, and measures how far the board's answer lands from it ([§9](../reference/MODEL.md#9-what-the-event-simulation-measures)). It is a test instrument: it measures the board's error and never stands in for the board. The rows this article cites, `chain`, `rate-limit` and `rate-limit-retried`, are its measurements ([§9.2](../reference/MODEL.md#92-the-error-table)). The simulation is a model too, so it is checked in turn, against the exact results for parallel servers ([§9.5](../reference/MODEL.md#95-the-congestion-formula-against-exact-mmc)).
+A separate event simulation checks the board: it sends requests one at a time through small designs, on a clock, and measures how far the board's answer lands from it ([§9](../reference/MODEL.md#9-what-the-event-simulation-measures)). It only measures the board's error. The board never uses its answers. The rows this article cites, `chain`, `rate-limit` and `rate-limit-retried`, are its measurements ([§9.2](../reference/MODEL.md#92-the-error-table)). The simulation is a model too, so it is checked in turn, against the exact results for parallel servers ([§9.5](../reference/MODEL.md#95-the-congestion-formula-against-exact-mmc)).
 
 ## What the board does not model
 
