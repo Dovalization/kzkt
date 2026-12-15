@@ -111,6 +111,9 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
       <h3 id={headingId} className="text-sm tracking-wide text-muted-foreground uppercase">
         Observed
       </h3>
+      <p className="text-xs text-muted-foreground">
+        Type what this node does in production, from a dashboard, to compare it with the board.
+      </p>
       <table aria-labelledby={headingId} className="w-full border-separate border-spacing-y-1">
         <thead>
           <tr className="text-xs text-muted-foreground-subtle">
