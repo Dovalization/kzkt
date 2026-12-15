@@ -67,9 +67,9 @@ The engine also runs as a command line tool, `kzkt`, with no account, no credent
 | `kzkt version`              | Prints the versions of the engine, the registry and the rules   |
 
 In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check` a path:
-`pnpm kzkt check kzkt` checks the designs in `kzkt/`, as CI does. With no path, it also reads the
-test fixtures and the testbeds, and it reports their findings. With a release file, the command is
-`node kzkt.mjs <command>`.
+`pnpm kzkt check kzkt designs-template` checks the designs in `kzkt/` and `designs-template/`, as
+CI does. With no path, it also reads the test fixtures and the testbeds, and it reports their
+findings. With a release file, the command is `node kzkt.mjs <command>`.
 
 From the first release, each version tag has a GitHub Release with a standalone `kzkt.mjs` and a
 package tarball. Nothing goes to the npm registry. In CI:
@@ -78,6 +78,9 @@ package tarball. Nothing goes to the npm registry. In CI:
 curl -LO https://github.com/<owner>/kzkt/releases/download/v<version>/kzkt.mjs
 node kzkt.mjs check
 ```
+
+For a new designs repository, copy the folder `designs-template/`. It holds a workflow that does
+this, an example design and a `kzkt.config.yaml` file.
 
 The exit code is the result:
 

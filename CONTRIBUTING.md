@@ -64,7 +64,8 @@ order, and it stops at the first step that fails:
 7. `pnpm build`: the registry, Storybook, then `next build`
 
 CI runs `pnpm check` in `.github/workflows/check.yml`, on Node 24, with a limit of 30 minutes.
-`.github/workflows/design.yml` runs `kzkt check` and `kzkt fmt --check` on the designs in `kzkt/`.
+`.github/workflows/design.yml` runs `kzkt check` and `kzkt fmt --check` on the designs in `kzkt/` and
+`designs-template/`.
 
 ### Before a commit
 
