@@ -60,9 +60,11 @@ const NOTHING_MEASURED = "—";
  * that goes is still read aloud: `sr-only` leaves it in the accessibility tree, and `hidden` would take
  * it out. Its slot shrinks with it.
  */
+const DROP_SLOWEST_CLASS_BESIDE_SHARE = "@max-[1466px]:sr-only";
 const DROP_SLOWEST_CLASS = "@max-[1352px]:sr-only";
-const DROP_ANSWERED_WORDS = "@max-[1129px]:sr-only";
-const SHRINK_LATENCY_SLOT = "@max-[1129px]:min-w-[11ch]!";
+const DROP_ANSWERED_WORDS = "@max-[1243px]:sr-only";
+const SHRINK_LATENCY_SLOT = "@max-[1243px]:min-w-[7ch]!";
+const DROP_P50 = "@max-[1129px]:sr-only";
 const DROP_ERRORS_WORD = "@max-[914px]:sr-only";
 const SHRINK_ERRORS_SLOT = "@max-[914px]:min-w-[4ch]!";
 const CLOSE_GAP_COLUMN = "@max-[845px]:gap-x-2";
@@ -90,9 +92,11 @@ export function TrafficBar() {
   const errorsTitle = isMeasurable ? ERRORS_TITLE : NO_TRAFFIC_TITLE;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
+  const slowestClassDrop = hasVisibleErrors ? DROP_SLOWEST_CLASS_BESIDE_SHARE : DROP_SLOWEST_CLASS;
   const slowestTitle = slowestName && `The request class with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
-    hasVisibleErrors && `The p99 is of the ${answeredText} of the requests that are answered.`;
+    hasVisibleErrors &&
+    `The p50 and the p99 are of the ${answeredText} of the requests that are answered.`;
   const readingsTitle = [slowestTitle, answeredTitle].filter(Boolean).join(" ") || undefined;
 
   const { setAnimating: setAnimating } = interaction.getState();
@@ -167,33 +171,32 @@ export function TrafficBar() {
             <Timer aria-hidden className="size-3.5" />
             {slowestName && (
               <span
-                className={cn("text-muted-foreground", DROP_SLOWEST_CLASS)}
+                className={cn("text-muted-foreground", slowestClassDrop)}
                 title="The request class with the slowest p99"
               >
                 Slowest: <span className="text-foreground">{slowestName}</span>
               </span>
             )}
-            {hasVisibleErrors ? (
-              // One sentence in one slot of 33 characters: "p99 " 4, the latency 7, " of the " 8, the share 5 and " answered" 9.
-              <LiveFigure width={33} className={SHRINK_LATENCY_SLOT}>
-                p99 {p99Text}{" "}
-                <span
-                  className={DROP_ANSWERED_WORDS}
-                  title="The share of requests that are answered at this traffic"
-                >
-                  of the {answeredText} answered
-                </span>
-              </LiveFigure>
-            ) : (
-              <>
-                <span title={noTrafficTitle}>
-                  p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
-                </span>
-                <span title={noTrafficTitle}>
-                  p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
-                </span>
-              </>
-            )}
+            <span title={noTrafficTitle} className={DROP_P50}>
+              p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+            </span>
+            <span title={noTrafficTitle}>
+              p99{" "}
+              {hasVisibleErrors ? (
+                // One phrase in one slot of 29 characters: the latency 7, " of the " 8, the share 5 and " answered" 9.
+                <LiveFigure width={29} className={SHRINK_LATENCY_SLOT}>
+                  {p99Text}{" "}
+                  <span
+                    className={DROP_ANSWERED_WORDS}
+                    title="The share of requests that are answered at this traffic"
+                  >
+                    of the {answeredText} answered
+                  </span>
+                </LiveFigure>
+              ) : (
+                <LiveFigure width={7}>{p99Text}</LiveFigure>
+              )}
+            </span>
           </span>
           {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the

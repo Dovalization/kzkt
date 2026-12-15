@@ -1181,6 +1181,10 @@ again in the same step.
   name of the type. Below 1,129 px it drops "of the … answered". The tooltip of the
   readings still names the type. It also says that the p99 counts only the answered requests.
   Still open: the header does not show the pair of the other types. The traffic panel does.
+- Changed 2026-12-15: the header gives the p50 while errors show too, so a calm row and an
+  overloaded row have one shape. While errors show, the bar drops "Slowest" and the name of the
+  type below 1,466 px, and "of the … answered" below 1,243 px. Below 1,129 px it drops the p50, on
+  both rows. The tooltip says that the p50 and the p99 count only the answered requests.
 
 **A29. The derivation names a request type by its identifier.**
 

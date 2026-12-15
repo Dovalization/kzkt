@@ -130,15 +130,15 @@ describe("the share answered, beside the latency", () => {
     expect(screen.getByText(/errors$/)).toBeTruthy();
   });
 
-  it("gives only the p99, the figure the share qualifies, while some requests are refused", () => {
+  it("gives the p50 and the p99 in the same shape as below the floor, with the share after the p99", () => {
     render(
       <CanvasProviders scene={buildOverloadedScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    expect(screen.getByText(/^p99 \S+ ?$/)).toBeTruthy();
-    expect(screen.queryByText(/^p50/)).toBeNull();
+    expect(screen.getByText(/^p50/)).toBeTruthy();
+    expect(screen.getByText(/^p99/).textContent).toMatch(/^p99 \S+ of the 28% answered$/);
   });
 
   it("gives the p50 and the p99 both while the errors are below the floor", () => {
@@ -175,6 +175,7 @@ describe("the share answered, beside the latency", () => {
 });
 
 interface DropWidths {
+  p50: number;
   slowestClass: number;
   answeredWords: number;
   errorsWord: number;
@@ -189,6 +190,7 @@ const readDropWidths = (container: HTMLElement): DropWidths => {
   };
 
   return {
+    p50: readWidth(screen.getByText(/^p50/)),
     slowestClass: readWidth(screen.getByTitle("The request class with the slowest p99")),
     answeredWords: readWidth(screen.getByTitle(ANSWERED_TITLE)),
     errorsWord: readWidth(screen.getByText(/errors$/)),
@@ -197,17 +199,18 @@ const readDropWidths = (container: HTMLElement): DropWidths => {
 };
 
 describe("what the bar gives up as it narrows", () => {
-  it("gives up the slowest class, then the words of the share, then the word errors, then the gap", () => {
+  it("gives up the slowest class, then the words of the share, then the p50, then the word errors, then the gap", () => {
     const { container } = render(
       <CanvasProviders scene={buildOverloadedScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    const { slowestClass, answeredWords, errorsWord, gap } = readDropWidths(container);
+    const { p50, slowestClass, answeredWords, errorsWord, gap } = readDropWidths(container);
 
     expect(slowestClass).toBeGreaterThan(answeredWords);
-    expect(answeredWords).toBeGreaterThan(errorsWord);
+    expect(answeredWords).toBeGreaterThan(p50);
+    expect(p50).toBeGreaterThan(errorsWord);
     expect(errorsWord).toBeGreaterThan(gap);
   });
 
@@ -232,7 +235,7 @@ describe("what the bar gives up as it narrows", () => {
 
     expect(
       screen.getByTitle(
-        /^The request class with the slowest p99 is \S.* The p99 is of the 28% of the requests that are answered\.$/,
+        /^The request class with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that are answered\.$/,
       ),
     ).toBeTruthy();
   });
