@@ -1,15 +1,13 @@
 # KZKT roadmap
 
+**Canonical for the order of the phases and the status of each.** It defers to the ADRs in
+`docs/adr/` for each decision and its reasons, and to `CLAUDE.md` for the open questions.
+
 Assemble a system from typed blocks, connect them, and run traffic through it to
 find structural failures. A tool for real systems, not interview prep — and it
 sizes to the accuracy of the numbers it is given: reasoning on registry
 defaults, sizing on measured ones. _(Reversed from "not a sizing tool" on
 2026-08-31 — see ADR-006.)_
-
-This file owns **sequencing and status**. `docs/evidence/design-doc.md` owns the reasoning
-behind the order; where the two touch, the rationale lives there and the state
-lives here. Open questions are tracked in `CLAUDE.md` under "Open, deliberately"
-and expanded in `docs/evidence/design-doc.md` §9 — not duplicated here.
 
 Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
