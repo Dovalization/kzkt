@@ -4,7 +4,7 @@ KZKT is a board where you assemble a system from typed blocks (app servers, cach
 
 For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 
-Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is a support ticket to the provider, filed weeks in advance.
+Here is where we'll end up. Every service the shop runs can grow with load, so what gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is a support ticket to the provider, filed weeks in advance.
 
 The design is beside this article as [`black-friday-sale.design.yaml`](black-friday-sale.design.yaml). Import it (Import, then Design file) and every figure below is one drag of the traffic slider away.
 
@@ -12,27 +12,27 @@ The design is beside this article as [`black-friday-sale.design.yaml`](black-fri
 
 ![The shop at its average minute: shoppers, a CDN, a load balancer, the storefront with its catalogue cache, product database and cart store, then checkout, inventory, the payment provider and an order queue that feeds fulfilment.](../media/black-friday/s01-baseline-1x.jpg)
 
-Shoppers reach a CDN. What the CDN cannot answer goes through a load balancer to the storefront API. The storefront reads the catalogue through a cache in front of a product database, keeps carts in a key-value store, and hands each order to a checkout service. Checkout reserves stock in an inventory table, charges the card at a payment provider, and puts the order on a queue for the fulfilment workers.
+Shoppers reach a CDN, and what it cannot answer goes through a load balancer to the storefront API. The storefront reads the catalogue through a cache in front of a product database, keeps carts in a key-value store, and hands each order to a checkout service. Checkout reserves stock in an inventory table, charges the card at a payment provider, and puts the order on a queue for the fulfilment workers.
 
-There are two kinds of traffic. Browsing is a read and nearly all of it. Checkout is a write, and it is rare. On Shopify's busiest minute of Black Friday 2024, about one edge request in 6,700 became an order. That comes from Shopify's published peak, $4.6 million of sales a minute, divided by its average cart of $108.56, against its peak of 284 million edge requests a minute ([sources](#sources)).
+There are two kinds of traffic. Browsing is a read and nearly all of it, while checkout is a write and so rare that on Shopify's busiest minute of Black Friday 2024 about one edge request in 6,700 became an order. That comes from Shopify's published peak, $4.6 million of sales a minute, divided by its average cart of $108.56, against its peak of 284 million edge requests a minute ([sources](#sources)).
 
-The board also flags two standing warnings, and neither changes what follows. Three components that hold state run a single replica: the orders database, the cart store and the order queue. And the checkout writes enter through the CDN, which cannot answer a write, so each one passes through to the storefront.
+The board also flags two standing warnings, neither of which changes what follows. Three components that hold state run a single replica: the orders database, the cart store and the order queue. And the checkout writes enter through the CDN, which cannot answer a write, so each one passes through to the storefront.
 
-**What 1× means here.** 1× is the shop's average minute of the year, not its normal busy hour. Black Friday's peak minute is about 8.3 times that average. Shopify's $4.6 million peak minute sits against an average 2024 minute of about $556,000 (its $292 billion of 2024 sales spread over the year). That is a whole platform, so one shop's own spike is probably sharper. Treat 8.3× as a floor.
+**What 1× means here.** 1× is the shop's average minute of the year, not its normal busy hour. Black Friday's peak minute is about 8.3 times that average, which is how Shopify's $4.6 million peak minute compares with its average 2024 minute of about $556,000 (its $292 billion of 2024 sales spread over the year). That is a whole platform, so one shop's own spike is probably sharper. Treat 8.3× as a floor.
 
-**The shop's size is the one figure no public source can give.** We'll use 100,000 edge requests a second on an average minute. The finding below is better read as a threshold than as a claim about this one shop. It tells you the size at which it applies to yours.
+**The shop's size is the one figure no public source can give.** We'll use 100,000 edge requests a second on an average minute. The finding below is better read as a threshold than as a claim about this one shop, since it tells you the size at which it applies to yours.
 
 Every figure on the board says where it came from. A figure we take from a source reads "measured", with the source in the node's notes. A figure we choose reads "stated". A figure we leave alone reads "default".
 
 ![The payment provider's settings: a third-party API with one fixed replica and a rate limit of 100 requests a second, which reads "measured".](../media/black-friday/s02-payment-provider-rate-limit.jpg)
 
-The payment provider is a third-party API on the board. It has no replicas to add and no autoscaling, because you cannot scale someone else's service. What you can say about it is its rate limit. It answers up to the limit and refuses the rest at once, with no queue.
+On the board the payment provider is a third-party API, with no replicas to add and no autoscaling, because you cannot scale someone else's service. What you can say about it is its rate limit, which means it answers up to the limit and refuses the rest at once, with no queue.
 
-At 1× the board says what you would hope: checkout takes about 450 ms at the median and 1.3 s at the 99th percentile, browsing about a millisecond. Read those two latencies as orders of magnitude. The board adds latencies along a path, and on a chain of three services its p99 runs up to 51% above a request-by-request simulation ([error table, `chain`](../reference/MODEL.md#92-the-error-table); [where the single-digit claim does not hold](../reference/MODEL.md#104-what-the-claim-of-a-single-digit-error-rests-on)). The p99 also rests on a payment-provider tail we have to choose, because no provider publishes one.
+At 1× the board says what you would hope: checkout takes about 450 ms at the median and 1.3 s at the 99th percentile, browsing about a millisecond. Read those two latencies as orders of magnitude, as the board adds latencies along a path, and on a chain of three services its p99 runs up to 51% above a request-by-request simulation ([error table, `chain`](../reference/MODEL.md#92-the-error-table); [where the single-digit claim does not hold](../reference/MODEL.md#104-what-the-claim-of-a-single-digit-error-rests-on)). The p99 also rests on a payment-provider tail we have to choose, because no provider publishes one.
 
 ## On defaults, it does not hold an ordinary day
 
-A first version keeps every service at the registry's default of one replica. At 1× the product database runs at 130% of its capacity. A default describes one component, and a shop of this size runs more than one of everything.
+A first version, which keeps every service at the registry's default of one replica, runs the product database at 130% of its capacity at 1×. A default describes one component, and a shop of this size runs more than one of everything.
 
 So we do what a shop does before Black Friday. Everything it runs can now grow with load: the CDN, the load balancer, the storefront, the catalogue cache, and the product database's read replicas, up to the 15 that an Aurora cluster allows. After that the shop holds its average minute with nothing above 60%.
 
@@ -40,43 +40,43 @@ So we do what a shop does before Black Friday. Everything it runs can now grow w
 
 ![The headroom panel: holds to 6.5×, gives way at 6.75×. The payment provider refuses above its rate limit of 100 a second. Then the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Everything else holds past 16×.](../media/black-friday/s03-what-breaks-first-payment-6.75x.jpg)
 
-"What breaks first?" names the payment provider, well short of the 8.3× peak. Stripe documents its live-mode default as 100 requests a second for each account. The shop sends 14.9 orders a second on an average minute, so it reaches 100 at 6.7× (100 ÷ 14.9). The panel steps in quarters, so it reads "holds to 6.5×, gives way at 6.75×".
+"What breaks first?" names the payment provider, well short of the 8.3× peak. Stripe documents its live-mode default as 100 requests a second for each account, and since the shop sends 14.9 orders a second on an average minute, it reaches 100 at 6.7× (100 ÷ 14.9). The panel steps in quarters, so it reads "holds to 6.5×, gives way at 6.75×".
 
 How far to trust 6.7×: about as far as the inputs. What crosses the line is plain arithmetic on stated rates: orders per request, times traffic, against a published limit ([a stated rate limit](../reference/MODEL.md#18-a-stated-rate-limit)). The board's error table runs this exact case, a service with a limit of 100 a second offered 123, against a request-by-request simulation. The share of requests the board says fail agrees with it to within 0.13 of a percentage point ([error table, `rate-limit`](../reference/MODEL.md#92-the-error-table)). The real uncertainty is in the order ratio and the Black Friday multiple, and both come from one platform's figures.
 
-There is one more reason to read 6.7× as late rather than early. Stripe counts requests per second, and 8.3× is the average of a peak minute. Some seconds inside that minute are busier than the average, so the real shop meets the limit before the minute's average does.
+There is one more reason to read 6.7× as late rather than early. Stripe counts requests per second, while 8.3× averages a peak minute whose busiest seconds run above that average, so the real shop meets the limit before the minute's average does.
 
 That turns the shop's size into a threshold. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second (100 ÷ (0.000149 × 8.27)). Below that, the default limit holds through the peak.
 
-We assume one call to the provider per order. An integration that creates a payment and then confirms it in a second call spends two of the 100. It gives way at about 3.4×, before the sale even peaks.
+We assume one call to the provider per order. An integration that creates a payment and then confirms it in a second call spends two of the 100, so it gives way at about 3.4×, before the sale even peaks.
 
-The next three to give way are the shop's own: the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Do not read those as "these hold to 8.5×". They rest on the registry's rule-of-thumb rates per replica, and no public source can tell you what one of your replicas serves. They are the three figures to measure next.
+The next three to give way are the shop's own: the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Do not read those as "these hold to 8.5×", since they rest on the registry's rule-of-thumb rates per replica, and no public source can tell you what one of your replicas serves. They are the three figures to measure next.
 
 ## At the peak, the headline says nothing is wrong
 
 ![At 8.25× the header reads 0.0% errors. On the board, checkout reads "Failing" and the payment provider reads "Rate limited": limit 100, 43% refused with a 429, 176 requests a second offered.](../media/black-friday/s04-black-friday-8.25x-headline-0-errors.jpg)
 
-At 8.25× the header reports 0.0% errors. 8.25× is the slider's nearest step to the 8.3× peak. On the board, checkout reads "Failing" and the payment provider reads "Rate limited".
+At 8.25×, the slider's nearest step to the 8.3× peak, the header reports 0.0% errors, while on the board checkout reads "Failing" and the payment provider reads "Rate limited".
 
 The header counts every request, and orders are 0.015% of requests, so a fifth of them failing rounds to nothing ([the headline](../reference/MODEL.md#5-the-headline)). The latency-by-class rows in the traffic panel and the cards themselves are where an order's fate shows.
 
-Checkout sends 122.9 orders a second against a limit of 100, so at least 18.6% cannot be served. The board says 18.8%: the same arithmetic, plus the small error rate that checkout has at any traffic.
+Checkout sends 122.9 orders a second against a limit of 100, so at least 18.6% cannot be served. The board says 18.8%, which is the same arithmetic plus the small error rate that checkout has at any traffic.
 
 ## The shop's retry makes it worse
 
 ![Close-up of the Issues panel at 8.25×, with the finding on the Checkout → Payment provider edge open: retries into a rate limit. Retries on this edge go to a node that refuses above its rate limit, so each refused call that is retried spends the same limit again.](../media/black-friday/s05-retry-into-rate-limit.jpg)
 
-The provider card says it is offered 176 requests a second, not 123. The difference is the shop's own retry. We give the payment call two attempts, and the board flags it. Each refused call that is retried spends the same limit again.
+The provider card says it is offered 176 requests a second, not 123. The difference is the shop's own retry. We give the payment call two attempts, and the board flags it, because each refused call that is retried spends the same limit again.
 
-That retry is the shop's choice: Stripe's Node library does not retry a rate-limit refusal, and Stripe advises an exponential backoff. We model a shop that wraps the call in a retry of its own, which is common.
+That retry is the shop's choice, because Stripe's Node library does not retry a rate-limit refusal, and Stripe advises an exponential backoff. We model a shop that wraps the call in a retry of its own, which is common.
 
-The retry does not save a single order. With it or without it, 18.8% of checkouts fail at 8.25×, because the provider answers 100 a second either way. What the retry does is make the failures slower: the median checkout goes from 447 ms without it to 634 ms with it, and the 99th percentile from 1.3 s to 1.8 s. Take the size of that cost loosely. For a retried call into a rate limit, the board's median reads about 15% high and its 99th percentile about 54% high against the simulation ([error table, `rate-limit-retried`](../reference/MODEL.md#92-the-error-table)). The direction holds: a retry that comes back at once into a full limit only adds wait.
+The retry does not save a single order. With it or without it, 18.8% of checkouts fail at 8.25×, because the provider answers 100 a second either way. Instead it makes the failures slower, taking the median checkout from 447 ms without it to 634 ms with it, and the 99th percentile from 1.3 s to 1.8 s. Take the size of that cost loosely, since for a retried call into a rate limit the board's median reads about 15% high and its 99th percentile about 54% high against the simulation ([error table, `rate-limit-retried`](../reference/MODEL.md#92-the-error-table)). The direction holds, as a retry that comes back at once into a full limit only adds wait.
 
 ## The fix is a support ticket
 
-Stripe raises the limit on request, and asks for at least six weeks' notice for a large increase. So the board's job here is to size that request.
+Stripe raises the limit on request and asks for at least six weeks' notice for a large increase, so the board's job here is to size that request.
 
-At 16×, a generous margin over the 8.3× peak, the shop sends 238 orders a second. So we set the limit to 250 a second and ask the board again. Stripe also limits requests in flight, to 50 by default. The board does not model that limit, so check it by hand: at the provider's 380 ms, 250 orders a second keeps about 95 in flight on average, so ask for more than that too.
+At 16×, a generous margin over the 8.3× peak, the shop sends 238 orders a second, so we set the limit to 250 a second and ask the board again. Stripe also limits requests in flight, to 50 by default. The board does not model that limit, so check it by hand: at the provider's 380 ms, 250 orders a second keeps about 95 in flight on average, so ask for more than that too.
 
 ![After the limit is raised, at 8.25×: checkout back to about 450 ms at the median, no errors.](../media/black-friday/s06-limit-raised-8.25x.jpg)
 
@@ -84,7 +84,7 @@ With the raised limit, checkout is back to its 1× latency at the peak.
 
 ![The headroom panel after the raise: the payment provider and checkout hold past 16×. The cart store now goes first, at 8.5×.](../media/black-friday/s07-after-raise-what-breaks-first.jpg)
 
-The payment provider now holds past 16×. What goes next is the cart store at 8.5×, just above the peak, and that rests on a rule-of-thumb rate. The board cannot tell you whether your cart store holds. It can tell you that it is the next thing to measure, and that the margin is thin.
+The payment provider now holds past 16×, and what goes next is the cart store at 8.5×, just above the peak, which rests on a rule-of-thumb rate. The board cannot tell you whether your cart store holds. It can tell you that it is the next thing to measure, and that the margin is thin.
 
 ![Failed checkouts and failed requests from 1× to 10×. On the default limit, checkout failures rise from 6.75× and reach 19% at the 8.3× peak. With the limit raised they stay near zero until 8.5×. Failed requests overall stay near zero until 8.5× in both.](../media/black-friday/checkout-failures-by-traffic.svg)
 
@@ -100,27 +100,27 @@ The payment provider now holds past 16×. What goes next is the cart store at 8.
 |      9× |                            29.2% |                            6.1% |                 0.7% |
 |     10× |                            36.3% |                           15.5% |                 3.4% |
 
-Above 8.5× both checkout lines climb because the shop's own cart store and storefront give way. That part of the chart shows the order things fail in. Its figures rest on rule-of-thumb rates.
+Above 8.5× both checkout lines climb because the shop's own cart store and storefront give way. That part of the chart shows the order things fail in, but its figures rest on rule-of-thumb rates.
 
 ## What did not break: the door-buster rows
 
-A sale concentrates orders on a few items, and inventory rows for those items are the classic hot key. We put inventory on DynamoDB, which documents "3,000 read units per second and 1,000 write units per second" for each partition (AWS developer guide). A reservation is a write. We give the table four partitions and a key skew of 0.8. That sends 85% of reservations to the hottest partition, and at the peak it runs at 21%: 246 reservations a second, two items an order. A single door-buster item on its own key would need more than 500 orders a second to reach the per-key ceiling. That is a real risk for a bigger sale, but not for this one.
+A sale concentrates orders on a few items, and inventory rows for those items are the classic hot key. We put inventory on DynamoDB, which documents "3,000 read units per second and 1,000 write units per second" for each partition (AWS developer guide). A reservation is a write. We give the table four partitions and a key skew of 0.8, which sends 85% of reservations to the hottest partition. At the peak that partition runs at 21%: 246 reservations a second, two items an order. A single door-buster item on its own key would need more than 500 orders a second to reach the per-key ceiling. That is a real risk for a bigger sale, but not for this one.
 
 ## How the board gets its numbers
 
 The board computes every figure in closed form, node by node, with no simulation.
 
-Each component is a set of parallel servers. A replica works on as many requests at once as its rate times its mean service time. How long a request waits depends on how busy those servers are, and the board takes the wait from the standard result for several servers in parallel (Erlang-C), scaled for how variable the arrivals and the work are (Kingman's approximation) ([congestion](../reference/MODEL.md#21-the-formula)). The payment provider needs none of that. A stated rate limit is not a queue: the provider answers up to 100 a second and refuses the rest at once, so its refusals are a subtraction ([§1.8](../reference/MODEL.md#18-a-stated-rate-limit)). Latencies then add along a request's path, which is where the chain error above comes from.
+Each component is a set of parallel servers. A replica works on as many requests at once as its rate times its mean service time. How long a request waits depends on how busy those servers are, and the board takes the wait from the standard result for several servers in parallel (Erlang-C), scaled for how variable the arrivals and the work are (Kingman's approximation) ([congestion](../reference/MODEL.md#21-the-formula)). The payment provider needs none of that, because a stated rate limit has no queue. The provider answers up to 100 a second and refuses the rest at once, so its refusals are a subtraction ([§1.8](../reference/MODEL.md#18-a-stated-rate-limit)). Latencies then add along a request's path, which is where the chain error above comes from.
 
-Retries need one more step. A retry adds load, more load raises the share refused, and more refusals mean more retries. To find where that ends, the board solves the design, feeds the new load back in, and solves again until the load it assumed and the load it computed agree ([the fixed point](../reference/MODEL.md#4-propagation-and-the-fixed-point)). At the peak, 123 orders a second meet a limit of 100. Offered L requests, the provider refuses 1 − 100/L of them, and each refused first attempt comes back once. The one L that fits is 176, with 43% refused. That is the 176 on the card.
+Retries need one more step, because a retry adds load, more load raises the share refused, and more refusals mean more retries. To find where that ends, the board solves the design, feeds the new load back in, and solves again until the load it assumed and the load it computed agree ([the fixed point](../reference/MODEL.md#4-propagation-and-the-fixed-point)). At the peak, 123 orders a second meet a limit of 100. Offered L requests, the provider refuses 1 − 100/L of them, and each refused first attempt comes back once. The one L that fits is 176, with 43% refused. That is the 176 on the card.
 
-A separate event simulation checks the board: it sends requests one at a time through small designs, on a clock, and measures how far the board's answer lands from it ([§9](../reference/MODEL.md#9-what-the-event-simulation-measures)). It only measures the board's error. The board never uses its answers. The rows this article cites, `chain`, `rate-limit` and `rate-limit-retried`, are its measurements ([§9.2](../reference/MODEL.md#92-the-error-table)). The simulation is a model too, so it is checked in turn, against the exact results for parallel servers ([§9.5](../reference/MODEL.md#95-the-congestion-formula-against-exact-mmc)).
+A separate event simulation checks the board: it sends requests one at a time through small designs, on a clock, and measures how far the board's answer lands from it ([§9](../reference/MODEL.md#9-what-the-event-simulation-measures)). It only measures the board's error, and the board never uses its answers. The rows this article cites, `chain`, `rate-limit` and `rate-limit-retried`, are its measurements ([§9.2](../reference/MODEL.md#92-the-error-table)). The simulation is a model too, so it is checked in turn, against the exact results for parallel servers ([§9.5](../reference/MODEL.md#95-the-congestion-formula-against-exact-mmc)).
 
 ## What the board does not model
 
 The refusal count rests on arithmetic, and the board checks it against a simulation. Three things sit outside it:
 
-- **Bursts.** A real rate limiter usually lets a short burst through above its rate. The board's limit has no burst, so over a few seconds a real provider may answer a little more than the board shows. Over a minute at the peak, it cannot answer more than its rate.
+- **Bursts.** Because a real rate limiter usually lets a short burst through above its rate and the board's limit has none, over a few seconds a real provider may answer a little more than the board shows. Over a minute at the peak, it cannot answer more than its rate.
 - **The limit on requests in flight.** Stripe has one, the board does not, and the arithmetic above stands in for it.
 - **Backoff.** The board's retry comes back at once. A retry on a backoff schedule spreads the second attempts out, but while the limit stays full, it still spends the same limit.
 
