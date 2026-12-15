@@ -844,7 +844,7 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
         className="font-mono"
         min={0}
         step={1}
-        placeholder="same rack"
+        placeholder="none (same rack)"
         value={text}
         onChange={(event) => {
           commit(event.target.value);
