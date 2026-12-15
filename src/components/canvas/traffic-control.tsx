@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
@@ -135,7 +134,7 @@ export function TrafficControl() {
             {/* Positioned, so the headroom marks can sit in the track's own
                 coordinates rather than reimplementing the range input to draw
                 inside it. */}
-            <span className={cn("relative block", hasHeadroomMarks && "mb-4")}>
+            <span className="relative mb-4 block">
               <input
                 type="range"
                 min={TRAFFIC.min}
@@ -157,14 +156,6 @@ export function TrafficControl() {
               )}
             </span>
           </label>
-
-          <HeadroomPanel
-            headroom={headroom}
-            sliderStep={TRAFFIC.step}
-            onPlay={() => {
-              setIsOpen(false);
-            }}
-          />
 
           <RequestClassLatencies />
 
@@ -206,6 +197,16 @@ export function TrafficControl() {
 
         <div className="border-t border-border p-4">
           <WorkloadPanel />
+        </div>
+
+        <div className="border-t border-border p-4">
+          <HeadroomPanel
+            headroom={headroom}
+            sliderStep={TRAFFIC.step}
+            onPlay={() => {
+              setIsOpen(false);
+            }}
+          />
         </div>
       </PopoverContent>
     </Popover>
