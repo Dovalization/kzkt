@@ -73,6 +73,10 @@ export function TrafficControl() {
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
     : "";
   const isRateAssumed = workload.provenance?.rps?.source === "assumed";
+  const baseRateText =
+    typeof workload.rps === "number" && workload.rps > 0
+      ? `1× = ${formatRps(workload.rps)} rps`
+      : undefined;
   const triggerName = [
     `Traffic, ${formatFactor(trafficFactor)}`,
     ...(simple ? [split] : []),
@@ -128,7 +132,17 @@ export function TrafficControl() {
         <div className="flex flex-col gap-4 p-4">
           <label className="flex flex-col gap-1.5">
             <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-              Traffic
+              <span>
+                Traffic
+                {baseRateText && (
+                  <span
+                    className="ml-2 font-mono text-xs"
+                    title="The headline rps. The slider and the multiples below multiply it."
+                  >
+                    {baseRateText}
+                  </span>
+                )}
+              </span>
               <span className="font-mono text-foreground">{formatFactor(trafficFactor)}</span>
             </span>
             {/* Positioned, so the headroom marks can sit in the track's own
