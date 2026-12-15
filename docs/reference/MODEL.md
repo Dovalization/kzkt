@@ -1,20 +1,21 @@
 # The simulation model
 
-**Canonical for what the solver models, and why.** `docs/reference/SCHEMA.md` is what a design can
-say; this is what `solve()` does with it. Every choice below names its reason and where the
-evidence lives, so that a number on the board can be traced to a decision rather than to a
-line that happened to compile. Where a choice is known to be wrong, it says so and points at
+**Canonical for what the solver models, and why.** It defers to `docs/reference/SCHEMA.md` for what a
+design can say, and to `docs/reference/GLOSSARY.md` for the name of each domain term.
+
+Every choice below names its reason and where the evidence lives, so that a number on the board can
+be traced to a decision rather than to a line that happened to compile. Where a choice is known to be wrong, it says so and points at
 `docs/evidence/scope-simulation-audit.md`, which is the record of the audit that found it.
 
-**`docs/reference/GLOSSARY.md` defines the terms of this document.** Where the code and the
-glossary use different names, the glossary gives the step of Phase 61 that changes the code.
+Where the code and the glossary use different names, the glossary gives the step of Phase 61 that
+changes the code.
 
 The rule this document serves is the one in `CLAUDE.md`: **do not let the UI imply more than
 the model says.** A reader who cannot find a number's derivation here should treat the number
 as unexplained, and that is a defect in this file rather than in the reader.
 
-Written 2026-09-01, after the queueing model stopped assuming one server. Update it when a
-choice changes, in the same commit; a model document that lags the solver is worse than none.
+Change this document in the commit that changes a choice. A model document that is late is worse
+than no document.
 
 ---
 
@@ -245,7 +246,7 @@ component's own shed threshold is what settled it:
 **The band width is the parallelism, inverted.** A 200-way CDN goes from not queueing to shedding in
 nine tenths of a percentage point; Redis, one thread behind a network round trip, has twelve points
 of room. So the reason 0.7 felt wrong was not that the number sat in the wrong place — it is that
-for nine of thirteen components there is no gradual-degradation regime to name at all. The status
+for nine of the thirteen components of 2026-09-01 there is no gradual-degradation regime to name at all. The status
 ramp wants a "getting worse" step and the model says, correctly, that a wide queue does not have
 one. On the traffic ladder a one-point band almost never contains a rung.
 
@@ -709,56 +710,56 @@ edge also charges the whole session to the caller.
 
 ## 4. Propagation and the fixed point
 
-| Choice                                                                                                                  | Reason                                                                                                                                                                                                                            | Where                                     |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| The iterated state is offered load alone; everything else is derived per round                                          | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                        | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                    | `graph.ts`                                |
-| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                    | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                           | `design-index.ts` `getThroughputShare`    |
-| `queueCapacity` is absent from loss                                                                                     | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                           | `design-index.ts`                         |
-| Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125 | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Convergence: relative ε = 1e-4 per node per request class, floor 0.001 rps, on the undamped residual                    | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                            | `graph.ts` `hasConverged`                 |
-| `MAX_ITERATIONS = 64`                                                                                                   | depth plus a geometric tail                                                                                                                                                                                                       | `graph.ts`                                |
-| A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                          | `walk.ts` `CycleSeed`                     |
-| Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                  | `graph.ts` `hasLatencyConverged`          |
-| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                          | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                         | `graph.ts`                                |
+| Choice                                                                                                                  | Reason                                                                                                                                                                                                                                   | Where                                     |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                                          | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                               | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                           | `graph.ts`                                |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                    | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                                  | `design-index.ts` `getThroughputShare`    |
+| `queueCapacity` is absent from loss                                                                                     | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                                  | `design-index.ts`                         |
+| Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125 | the map is not monotone (the text below this table), so a request class can flip between rounds; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Convergence: relative ε = 1e-4 per node per request class, floor 0.001 rps, on the undamped residual                    | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                                   | `graph.ts` `hasConverged`                 |
+| `MAX_ITERATIONS = 64`                                                                                                   | depth plus a geometric tail                                                                                                                                                                                                              | `graph.ts`                                |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                                 | `walk.ts` `CycleSeed`                     |
+| Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                         | `graph.ts` `hasLatencyConverged`          |
+| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                                 | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
 
 At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction for the
 served rate. It is in the unsafe direction for a caller whose pool waits on the node. The refused
 share makes the hold of that caller short, so its latency is low (§8 item 40).
 
-**"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
-`effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
-hundred solves across two adversarial shapes all settled within eleven iterations, and the two
-places that say "the one" now say so.
+**The fixed point today.** The solve iterates a map from the least state (`graph.ts`). Four facts
+about that map decide what the iteration finds.
 
-**The gap is narrower than this said, and it is uniqueness rather than existence**
-_(2026-09-02)_. The sentence here read "negative feedback with a discontinuity does not
-guarantee a fixed point exists", which overstates it: `ceil` of a monotone function is still
-monotone, and Tarski's theorem gives a monotone map on a complete lattice a **least** fixed
-point with no continuity required. So existence IS guaranteed. Kleene iteration from the minimum
-state, as in `graph.ts`, reaches the least fixed point only if the map is Scott-continuous, which
-nothing proves _(corrected 2026-12-10)_.
-What is open is whether it is the ONLY one: nothing rules out a second fixed point, or an
-oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mitigation rather
-than a proof; they are now evidence about the narrower claim.
-`docs/evidence/scope-literature-assessment.md` §2a.
+- **The map is not monotone.** Autoscaling (Phase 46) makes `effectiveRps` a `ceil` step function
+  of offered load. More capacity gives fewer timeouts and fewer retries, so the load that the next
+  round offers can fall where the load passes a step. A full thread pool also makes the map
+  decrease: where a pool is full, more load downstream gives less served upstream.
+- **A fixed point does not always exist.** Tarski's theorem gives a least fixed point only to a map
+  that does not decrease, so it does not apply here. Item 30 of §8 is a design where the map jumps
+  across the diagonal at a step, so no load is a fixed point. Item 32 is a second case: two
+  readings of one hold differ across a step.
+- **A fixed point is not always the only one.** An App Server calls an SQL Store with 3 attempts
+  and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
+  call uses its 3 attempts. The solve starts at the least state and reports only the first. A
+  simulation with a clock goes to the second state after a stall of 2 s, and it stays there
+  (`docs/evidence/scope-model-trust.md` T7). The recovery figure below reports it.
+- **Nothing proves that the iteration converges.** Kleene iteration from the least state reaches
+  the least fixed point only if the map is Scott-continuous. Fifteen hundred solves across two
+  adversarial shapes all settled within eleven iterations. They are a mitigation, not a proof.
 
-**A fixed point does not always exist** _(2026-12-08)_. The paragraph above uses Tarski's theorem,
-which needs a map that does not decrease. Autoscaling breaks that condition. The capacity of a
-node rises with its load, but more capacity gives fewer timeouts and fewer retries. So the load
-that the next round offers can fall where the load passes a step. Item 30 of §8 is a design where
-the map jumps across the diagonal at a step, so no load is a fixed point. The solve then keeps the larger fleet, as a scaler with a lower threshold to scale in does, and solves once more (`settleInPasses` in `graph.ts`). It tries first the floors of the fleets that no other floored fleet sends load to. A fleet below such a fleet rises and falls with it. Item 32 is a second case. Two readings of one hold differ across a step there, and the solve takes a last pass. A band of rates that narrow can fall between two steps of 0.02.
+**What the solve does at a step.** Where the map jumps across the diagonal, the solve keeps the
+larger fleet and solves once more (`settleInPasses` in `graph.ts`). A scaler with a lower
+threshold to scale in does the same. The solve tries first the floors of the fleets that no other
+floored fleet sends load to. A fleet below such a fleet rises and falls with it.
 
-A thread-pool ceiling also makes the map decrease. Where a pool is full, more load downstream
-gives less served upstream. So the first rounds can flip while the ceilings appear, and the
-damping eases again after one calm round (`CALM_ROUNDS_TO_EASE` in `graph.ts`).
+Where two readings of one hold differ across a step, the solve takes a last pass. A band of rates
+that narrow can fall between two steps of 0.02. While the ceilings of the pools appear, the first
+rounds can flip. The damping eases again after one calm round (`CALM_ROUNDS_TO_EASE` in
+`graph.ts`).
 
-**A second fixed point exists** _(2026-12-06)_. An App Server calls an SQL Store with 3 attempts
-and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
-call uses its 3 attempts. The solve starts at the least state and reports only the first. A
-simulation with a clock goes to the second state after a stall of 2 s, and it stays there.
-`docs/evidence/scope-model-trust.md` T7. The recovery figure below reports it.
+`docs/evidence/scope-literature-assessment.md` §2a records how this position came to be, and the
+claims that it replaced.
 
 **Callers that share a store wait in one queue** _(Phase 56, step 2)_. The round finds the
 ceilings of the callers one at a time. So the first caller of a store took its step, and the next
