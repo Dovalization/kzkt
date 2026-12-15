@@ -87,7 +87,7 @@ export function TrafficControl() {
       <PopoverTrigger
         render={
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="shrink-0 gap-3 font-normal text-muted-foreground"
             aria-label={triggerName}
