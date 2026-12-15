@@ -44,6 +44,11 @@ const TRAFFIC_STEP = 0.25;
 const PEAK_TRAFFIC_FACTOR = 8.27;
 const RULE_OF_THUMB_FROM_TRAFFIC_FACTOR = 8.5;
 const FAILING_SHARE_CAP = 0.4;
+/** Where the cart store's label starts, as a share on the y-axis: above the orange line and below the blue one. */
+const CART_STORE_LABEL_SHARE = 0.18;
+
+const PLOT_WIDTH = 281;
+const PLOT_HEIGHT = 181;
 /** A series has left its baseline once it is this far above its figure at the first step. */
 const RISE_ABOVE_BASELINE = 0.002;
 
@@ -219,18 +224,18 @@ const endRows = Object.values(SERIES).map((series) => ({
 
 const spec: TopLevelSpec = {
   $schema: "https://vega.github.io/schema/vega-lite/v6.json",
-  width: 268,
-  height: 200,
+  width: PLOT_WIDTH,
+  height: PLOT_HEIGHT,
   autosize: { type: "none" },
-  padding: { left: 40, top: 52, right: 92, bottom: 48 },
+  padding: { left: 40, top: 71, right: 79, bottom: 48 },
   background: "var(--surface)",
   title: {
     text: title,
     subtitle: `1× = the shop's average minute. Payment default: 100 requests/s.`,
-    anchor: "start",
+    anchor: "middle",
     frame: "bounds",
-    offset: 14,
-    dx: 2,
+    offset: 23,
+    dx: -24,
     fontSize: 13,
     fontWeight: 600,
     color: "var(--ink)",
@@ -293,7 +298,14 @@ const spec: TopLevelSpec = {
           .filter(Number.isInteger)
           .map((trafficFactor) => ({ trafficFactor, label: formatTraffic(trafficFactor) })),
       },
-      mark: { type: "text", baseline: "top", dy: 8, y: 200, fontSize: 10, color: "var(--ink-2)" },
+      mark: {
+        type: "text",
+        baseline: "top",
+        dy: 8,
+        y: PLOT_HEIGHT,
+        fontSize: 10,
+        color: "var(--ink-2)",
+      },
       encoding: { x: xAxisTraffic, text: { field: "label" } },
     },
     {
@@ -303,7 +315,7 @@ const spec: TopLevelSpec = {
         text: "traffic multiple",
         baseline: "top",
         dy: 26,
-        y: 200,
+        y: PLOT_HEIGHT,
         fontSize: 10,
         color: "var(--ink-2)",
       },
@@ -375,20 +387,40 @@ const spec: TopLevelSpec = {
     {
       data: {
         values: [
-          { ...cartStoreRise, lines: ["cart store,", formatTraffic(cartStoreRise.trafficFactor)] },
+          {
+            trafficFactor: cartStoreRise.trafficFactor,
+            failingShare: CART_STORE_LABEL_SHARE,
+            lines: ["cart store,", formatTraffic(cartStoreRise.trafficFactor)],
+          },
         ],
       },
       mark: {
         type: "text",
         align: "left",
-        baseline: "bottom",
+        baseline: "top",
         dx: 4,
-        dy: -38,
         fontSize: 10,
         lineHeight: 12,
         color: "var(--ink)",
       },
       encoding: { x: xAxisTraffic, y: yAxisShare, text: { field: "lines" } },
+    },
+    {
+      data: {
+        values: [
+          {
+            trafficFactor: cartStoreRise.trafficFactor,
+            from: cartStoreRise.failingShare,
+            to: CART_STORE_LABEL_SHARE,
+          },
+        ],
+      },
+      mark: { type: "rule", color: "var(--ink-2)", strokeWidth: 1 },
+      encoding: {
+        x: xAxisTraffic,
+        y: { field: "from", type: "quantitative", scale: yScale, axis: null },
+        y2: { field: "to" },
+      },
     },
     {
       data: { values: endRows },
