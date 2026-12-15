@@ -1,8 +1,7 @@
 # Phase 59 — the first hour
 
-**Status:** started 2026-12-07. Steps 0 to 7 were built on 2026-12-08, and step 8 has its
-automated half. The fresh pass waits, so the phase is not closed. It runs beside Phase 56.5, and
-Phase 62 waits for it.
+**Status:** closed 2026-12-15. It started on 2026-12-07. Steps 0 to 7 were built on 2026-12-08,
+with the automated half of step 8. The final fresh pass ran on 2026-12-15 and met its target.
 
 **Goal:** a first user finds the palette, the zoom and the request classes with no help. The
 journeys D1.3 and D2.2 stop being `test.fail`. At the end, the fresh pass of the product audit
@@ -125,6 +124,53 @@ The look at each step:
 - Step 7: each tick shows its multiplier under the track, and a click on the first row sets the
   traffic to 2.5×.
 
+## The final fresh pass
+
+On 2026-12-15 one agent with a browser built a design on the deployed board. It had no repository
+and no documents, and it stayed signed out as a visitor. Its task was a home feed with fan-out on
+write, and then the traffic level where that feed breaks. It timed each step and named each place
+where it got stuck.
+
+The target was a design in under 10 minutes. The agent reached the break point in 5 minutes 0
+seconds. The first pass of 2026-12-10 did not finish. It placed four cards and made no edge.
+
+| Point                           | First pass, 2026-12-10     | Final pass, 2026-12-15        |
+| ------------------------------- | -------------------------- | ----------------------------- |
+| The first edge                  | None, after about 12 tries | 1 min 7 s, on the first drag  |
+| All edges drawn                 | Never                      | 1 min 56 s                    |
+| A design with writes that runs  | Never                      | 3 min 59 s                    |
+| The first break, at 1 replica   | Never                      | 4 min 1 s, at about 3.0k rps  |
+| The break with six app replicas | Never                      | 4 min 29 s, at about 4.5k rps |
+| Total                           | 4.5 min, not finished      | 5 min 0 s                     |
+
+The agent gave nine new findings and seven findings that match known observations. The seven
+include A71 and A79, and findings that the earlier passes made. The pass also gave one candidate
+that the agent could not verify. The product owner decided each finding on 2026-12-15.
+
+Six findings are repaired before the opening:
+
+- The traffic reading in the header looked like text. It is now an outlined button, like the
+  controls beside it.
+- The results of "What breaks first?" pushed the rate field out of view. They now open below the
+  fields, and the rate field stays where it is.
+- The empty Network field read "same rack", which looks like a value. It now reads "none (same
+  rack)".
+- The multiples of "What breaks first?" lost their base when the headline rate changed. The
+  heading of the slider now says what 1× is, for example "1× = 1.2k rps".
+- The latency row in the header had two shapes. With errors it gave the p99 and the share
+  answered, and without errors it gave the p50 and the p99. It now has one shape, and a narrow
+  window gives up words in a set order.
+- The options for an observed figure, Production, Board and Diff, did not say what to do with
+  them. One line under them now says what a production figure is and what typing one does.
+
+Four items are reproduced first, because the agent's report alone does not show a defect:
+
+- A click on a short edge selects the card under it.
+- The hint for shards does not say where to set them.
+- Two toolbar icons have no label, and the agent did not try a hover.
+- The board shows two nodes in red during an update, while the panel says one of them holds. This
+  is the candidate.
+
 ## Each observation
 
 | Observation | Result                                                                      | Commit     |
@@ -153,8 +199,7 @@ The table under "What the code has today" is the code at `f732b311`, and it stay
 
 ## What is left
 
-The fresh pass is the last item of "Done when". It needs a person who did not build this phase,
-and it measures the time to option W. JOURNEYS D1.1 waits for it.
+Nothing in "Done when" is open. The final fresh pass is the last of its items, and it ran on
+2026-12-15. JOURNEYS D1.1 waited for this pass.
 
-From 2026-12-09 it is step 13 of Phase 63, on the route of Phase 62. Its first version is an agent
-with one task and no knowledge of the code.
+Three findings and one candidate of that pass wait for a reproduction. See "The final fresh pass".
