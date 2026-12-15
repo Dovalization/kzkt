@@ -75,7 +75,7 @@ From the first release, each version tag has a GitHub Release with a standalone 
 package tarball. Nothing goes to the npm registry. In CI:
 
 ```sh
-curl -LO https://github.com/<owner>/kzkt/releases/download/v<version>/kzkt.mjs
+curl -LO https://github.com/Dovalization/kzkt/releases/download/v<version>/kzkt.mjs
 node kzkt.mjs check
 ```
 

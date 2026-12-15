@@ -13,7 +13,7 @@ A release has two files:
 - `kzkt-<version>.tgz`, the package, for a program that imports `kzkt`.
 
 ```sh
-curl -LO https://github.com/<owner>/kzkt/releases/download/v<version>/kzkt.mjs
+curl -LO https://github.com/Dovalization/kzkt/releases/download/v<version>/kzkt.mjs
 node kzkt.mjs check
 ```
 
