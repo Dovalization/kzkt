@@ -1,41 +1,57 @@
 import { buttonVariants } from "@/components/ui/button";
-import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { buildNewRepositoryUrl } from "@/git-provider/template";
+import {
+  buildNewRepositoryUrl,
+  TEMPLATE_FOLDER_URL,
+  TEMPLATE_WORKFLOW_URL,
+} from "@/git-provider/template";
 import { cn } from "@/shared/utils/cn";
-
-/**
- * Offered for the hosted service only. A self-hosted Enterprise Server
- * cannot see a template that lives on github.com, so the link would open a form
- * that silently drops the template and hands back an empty repository — worse
- * than no link, because it looks like it worked. Nothing renders for any other
- * host, which is why the condition lives here rather than at each call site.
- */
 
 interface TemplateOfferProps {
   gitProvider: string;
   host: string;
 }
 
-export function TemplateOffer({ gitProvider, host }: TemplateOfferProps) {
-  const starter =
-    gitProvider === "github" && host === DEFAULT_GIT_PROVIDER_HOST.github
-      ? buildNewRepositoryUrl(host)
-      : undefined;
+const inlineLinkClassName = "text-foreground underline underline-offset-4";
 
-  if (!starter) return null;
+export function TemplateOffer({ gitProvider, host }: TemplateOfferProps) {
+  if (gitProvider !== "github") return null;
+
+  const newRepositoryUrl = buildNewRepositoryUrl(host);
 
   return (
     <div className="flex flex-col gap-2">
       <h2 className="text-base">No designs repository yet?</h2>
       <p className="text-sm leading-snug text-muted-foreground">
-        Create one from the KZKT template — it arrives with a <code>kzkt check</code> workflow
-        already wired, so the first pull request against it is gated. Then install KZKT on it to
-        open it here.
+        Create one on GitHub, then install KZKT on it to open it here.
+      </p>
+      <p className="text-sm leading-snug text-muted-foreground">
+        To check each pull request, copy{" "}
+        <a
+          href={TEMPLATE_WORKFLOW_URL}
+          target="_blank"
+          rel="noreferrer"
+          className={inlineLinkClassName}
+        >
+          the <code>kzkt check</code> workflow
+        </a>{" "}
+        into <code>.github/workflows/</code>. It needs a design to check, and{" "}
+        <a
+          href={TEMPLATE_FOLDER_URL}
+          target="_blank"
+          rel="noreferrer"
+          className={inlineLinkClassName}
+        >
+          the KZKT template
+        </a>{" "}
+        has an example.
       </p>
       <div>
         {/* A plain anchor: this leaves the app, and prefetching somebody's
             provider is not a thing to do quietly. */}
-        <a href={starter} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+        <a
+          href={newRepositoryUrl}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
           Create a designs repository
         </a>
       </div>
