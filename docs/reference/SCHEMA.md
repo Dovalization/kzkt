@@ -1,8 +1,10 @@
 # Schema
 
-**Canonical for how the schema works and why.** Read it before you change the types. The context
-folders hold the types. `FORMAT.md` is canonical for the file on disk, `MODEL.md` for the arithmetic
-of the solver, and `GLOSSARY.md` for the names.
+**Canonical for how the schema works and why.** It defers to `FORMAT.md` for the file on disk and
+to `MODEL.md` for the arithmetic of the solver. It defers to `GLOSSARY.md` for the name of each
+domain term.
+
+Read it before you change the types. The context folders hold the types.
 
 ## Four kinds of file
 
