@@ -461,7 +461,7 @@ and painting it warm would be the UI making a claim the solver never made.
 Motion is the compensation for the flat camera, and it is spent on flow rather than on
 decoration:
 
-- **Dash trains along edges**, travelling source → target. Speed is constant; it carried the
+- **Flow dashes along edges**, travelling source → target. Speed is constant; it carried the
   rate once and could not — past a fraction of a period per frame the pattern aliases
   backwards.
 - **Edge width is the rate**, on a log ramp. Width has no aliasing cliff, which is why the
@@ -582,7 +582,7 @@ nothing when there is nothing wrong.
 
 **Take:** throughput legible from the drawing itself. Belts show their contents and their
 backpressure, so a bottleneck is visible before any number is read — the same instinct as
-the dash trains and width-by-rate here. The alt-mode overlay, which stamps every machine
+the flow dashes and width-by-rate here. The alt-mode overlay, which stamps every machine
 with what it makes, is the "show me the numbers" toggle done well. Blueprints are the
 reusable sub-design, which is what groups could grow into.
 
@@ -842,7 +842,7 @@ where I dropped it.**
   the vertical gap, so a node grown by pulling from a TOP or BOTTOM port would leave by
   another side on 80% of the places a hand could drop it. That is not "usually". A left or
   right pull loses 17%, all of it directly above or below the source. The CLICK path needs no
-  exception: `landingSpot` places on the side clicked and `facing` reads all four back
+  exception: `getLandingSpot` places on the side clicked and `facing` reads all four back
   unchanged. `scope-board-ux.md` §4, `testbeds/pull-versus-facing.ts`.
 - The exception is narrow, and it was already written that way. The pull is an instruction
   only while the drop AGREES with it: pull right, drop left, and the drop wins — which is
@@ -1186,7 +1186,7 @@ where the row says `node`; the section is in brackets.
 | N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                                                | ~   |
 | E1, E3, E7, E8, E14, N8             |                                                                                                                                                                                    | ✓   |
 
-The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
+The two ✓ marks of the first week of September 2026 were wrong. E1 was broken for seven commits (`9ddad1d`). E7's
 drop-on-a-dot fixed nothing on 104 of 109 dots (`a40720d`).
 
 ### Placement §10. What these stories deliberately do not say
@@ -1221,7 +1221,7 @@ hide one.
    there.
 
    **Built 2026-09-08, and the mechanism was not the one named above.**
-   `designWithPendingEnd` carries an edge set and routes, never positions, so it could not
+   `withPendingEnd` carries an edge set and routes, never positions, so it could not
    carry a carried card's provisional change — which IS a position. What the carry pushes is
    a whole provisional `Design`, and every reader that takes positions from one follows it
    without being told a gesture is running: the edges on the carried card, the group panels,
