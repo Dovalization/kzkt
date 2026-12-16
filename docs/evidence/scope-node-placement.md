@@ -89,7 +89,7 @@ the routes are `via` waypoints, which a subsequent node move discards anyway. Ne
 changes the shape of the defect: the layout is asked for an answer and then the answer is
 altered before it is applied.
 
-**Fixed at `96babb9`.** The layout takes the snap step and lands on it — separations
+**Fixed at `a88f44d`.** The layout takes the snap step and lands on it — separations
 rounded up, Brandes–Köpf's half-steps rounded onto it, the arrange's translation snapped
 once as a delta. Re-run: 0 of N cards off the ladder, worst shift 0, card cut 0 → 0, at 24
 and 96 on every starter.
@@ -212,7 +212,7 @@ for other positions, it is that the positions themselves stop being the ones the
 guaranteed. **The repair is the same one — snap inside the layout, before it commits to a
 pitch — and the margin is what turns it from a tidy-up into a prerequisite.**
 
-**Built, `96babb9`.** The laid clearance is 41 at steps 24 and 48 and 89 at 96 rather than
+**Built, `a88f44d`.** The laid clearance is 41 at steps 24 and 48 and 89 at 96 rather than
 the 24 in the table — the pitch rounds UP to the step, so `223` becomes 240 or 288 — and it
 survives the snap, which is now the identity. The table's `laid` column reads 41 today.
 
@@ -240,7 +240,7 @@ retroactive — those designs have to open and draw exactly as they are, which i
 1. **A selection changes shape when it moves** (§2). Recommendation: snap the delta once
    per gesture rather than each destination. Small, local, no decision needed.
 2. ~~**Arrange snaps after routing, and after choosing a pitch**~~ (§3, §7). Done at
-   `96babb9`, as recommended: the snap is inside the layout, before it computes corridors, so
+   `a88f44d`, as recommended: the snap is inside the layout, before it computes corridors, so
    the answer it returns is the answer that gets applied and the clearance survives.
 3. **The shared click band** (§4). Recommendation: prefer the nearer CENTRE over draw order
    when two hit regions both contain the pointer, or shrink the band to the face plus the

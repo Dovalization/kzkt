@@ -51,7 +51,7 @@ is still evidence and should say so plainly rather than read as a plan.
 | `scope-vocabulary.md`            | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                         | Phase 61, agreed 2026-12-07                                                                    |
 | `scope-model-trust.md`           | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls      | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06                                  |
 | `scope-product-audit.md`         | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7       | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/`                         |
-| `scope-arrange-overlap.md`       | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                              | The shift built the same day, `d5c4b7b`. `testbeds/arrange-overlap.ts`                         |
+| `scope-arrange-overlap.md`       | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                              | The shift built the same day, `bf7ca2f`. `testbeds/arrange-overlap.ts`                         |
 | `scope-edge-model.md`            | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                              | Phase 52 built it the same day, ADR-039. Nine more found, all fixed                            |
 | `scope-node-placement.md`        | 2026-09-07 | Three couplings in how a card is placed and picked                                                | Nothing built. Reproduced by `testbeds/node-stability.ts`                                      |
 | `scope-edge-placement.md`        | 2026-09-07 | The five decisions that place an edge, and what each costs                                        | Nothing built. Reproduced by `testbeds/route-stability.ts`                                     |
@@ -69,7 +69,7 @@ is still evidence and should say so plainly rather than read as a plan.
 | `scope-sharding.md`              | 2026-08-31 | Why `cache.on-write-path` overclaimed, followed to `toCapacity`                                   | Nothing built                                                                                  |
 | `scope-discover.md`              | 2026-08-31 | Whether the picture the strategy rests on is reachable                                            | Nothing built. Names an `openGraph` gap earlier in the funnel                                  |
 | `scope-solver-opportunities.md`  | 2026-08-30 | An audit's ten conclusions read back against the code                                             | Reordered twice. Found `RetryPolicy.budget` read by nothing                                    |
-| `scope-format-versions.md`       | 2026-08-30 | Whether the registry migration item names the right file                                          | `CliConfig` became a `z.strictObject` in `d2267dc`                                             |
+| `scope-format-versions.md`       | 2026-08-30 | Whether the registry migration item names the right file                                          | `CliConfig` became a `z.strictObject` in `11ec338`                                             |
 | `scope-browser-storage.md`       | 2026-08-26 | Seven claims about code that now exists                                                           | Four were wrong; the file records why                                                          |
 | `scope-deploy.md`                | 2026-08-19 | Arc slice 10 — the deploy junction                                                                | Nothing. Still under "Not scheduled" in `ROADMAP.md`                                           |
 | `scope-gitlab.md`                | 2026-08-19 | Arc slice 9 — the GitLab adapter                                                                  | Phase 43, sized L and built as S                                                               |
@@ -198,7 +198,7 @@ for the part of its service time that queues. The repair is not a global constan
 the file's most useful sentence.
 
 **`scope-simulation-audit.md` — the whole simulator read against its own
-reasoning, once, after its largest change.** Dated 2026-09-01, the day `2e9c5fb` stopped
+reasoning, once, after its largest change.** Dated 2026-09-01, the day `ab132ce` stopped
 congestion assuming one server. Four passes over four slices — the queueing closed form and the
 drain it composes with, the node, the edge, and propagation — each asking whether every choice
 is stated, whether the stated reason is sound, whether every limitation is on the record, and
@@ -322,7 +322,7 @@ the alphabetical order of two UUIDs. **A defect found on the way, measured rathe
 release resolves the dropped side against the four side midpoints while the dots it drops
 onto are the per-slot ones, so on the sides that already carry an edge a drop exactly on a
 drawn dot pins that side at 5 of 109 dots, and whether it pins at all depends on the zoom.
-`bfdf1d1` fixed the same thing for the line and renamed the call in the release without
+`00c6a67` fixed the same thing for the line and renamed the call in the release without
 moving it. And **the merge rule** — pinned indices honoured and clamped, free edges filling
 the rest in far-end order, byte-identical to today with no pins — plus the smaller repair that
 should land regardless of the slot: the crossing at the fan, two far ends on one row

@@ -240,7 +240,7 @@ already says the numbers are not an answer.
 
 ### Then the mixture was fitted once, and the bisection became Newton
 
-Two more on the same branch, the same day. **Fitting the mixture once for both tracks** (`434effc`)
+Two more on the same branch, the same day. **Fitting the mixture once for both tracks** (`166e1ce`)
 was byte-identical and worth 6%, under the 10% estimated: the walk reads every child at the p50 and
 the p99, and `edgeWaitMs` rebuilt the moments, the attempt law and the fitted components on each
 call when only the bracket and the search depend on the level. `fitRetriedWait` fits once and
@@ -324,7 +324,7 @@ from different sides — and no pin changed.
 `walkNode` derived its node-local half — capacity at this load, the charged load, utilisation, the
 Erlang-B recursion, drain time, whether the queue is full, the node's own failure rate — once per
 SEGMENT, and none of it depends on the segment. `nodeRoundTerms` derives them once per node per
-round (`23ec1c1`):
+round (`26d057d`):
 
 | size      | before  | after   |
 | --------- | ------- | ------- |
@@ -336,10 +336,10 @@ round (`23ec1c1`):
 sharing them is the next step of the same change, an estimated 10%, unmeasured.
 
 Three smaller ones landed beside it, each byte-identical. `contributorsTo` read every edge for
-every node, the same O(V × E) the critical path had (`2ef4ba0`). `hasMeasuredServiceTime` scanned
-the component's params on every walk and now resolves once on the design index entry (`b7f9fb0`).
+every node, the same O(V × E) the critical path had (`0e15bbb`). `hasMeasuredServiceTime` scanned
+the component's params on every walk and now resolves once on the design index entry (`ec9aa9f`).
 And `hasConverged` rebuilt the residual over a fresh set union per node when `toUndampedDelta` had
-just computed it (`a0fcfce` — measured within noise, landed because the function now reads the
+just computed it (`c8dffe7` — measured within noise, landed because the function now reads the
 residual its own docstring says it tests).
 
 **How "byte-identical" was established**, since the parity suite pins one corpus. Thirty-nine solves

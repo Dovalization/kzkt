@@ -1,6 +1,6 @@
 # Demolition I — scoping notes
 
-Investigation dated 2026-08-19, against `main` at `7bae1ca`. Read-only; nothing in the
+Investigation dated 2026-08-19, against `main` at `54710af`. Read-only; nothing in the
 repo was touched. Authority for the arc is `docs/evidence/git-native.md`; house style taken from
 `docs/roadmaps/19-the-file-format.md` / `-20.md` / `-21.md`.
 

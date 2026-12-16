@@ -81,7 +81,7 @@ stub, the drawing hides that waypoint, and the document keeps it.
   the SHOULD in `FORMAT.md` §6.1. draw.io diagrams show the price. A line can go through a point in
   empty space that meant something last week. The user straightens it. The board does not.
 - **The end-handle mark becomes rare and useful.** It marks a pin, not a fixed side. On the
-  hand-built board, one end in seven has a pin. `848a749` measured that number.
+  hand-built board, one end in seven has a pin. `102969c` measured that number.
 - **The Automatic / Manual routing preference goes.** It existed because the model could not
   say what a move does to a route. The model now says it. "Yours stay, the board's follow the
   card" is the one mode.

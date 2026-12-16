@@ -1,6 +1,6 @@
 # Git in the browser, re-examined
 
-A re-examination record, 2026-08-26, against `main` at `ab6b52d`.
+A re-examination record, 2026-08-26, against `main` at `e9df9fb`.
 
 **This relitigates a settled decision, and says so deliberately.** `docs/evidence/git-native.md` chose
 `isomorphic-git` over LightningFS at Phase 32 and argued the case; `CLAUDE.md`'s stack section

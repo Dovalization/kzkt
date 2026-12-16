@@ -223,7 +223,7 @@ decomposition of phases 19 to 43.
        each one. The pass also repairs items 24 to 28 of `MODEL.md` §8. The depth of a queue and
        the cost of a write become settings.
      - **Cut on 2026-12-09.** The repair of the hold and the wait for a thread landed on that
-       day, in `3644eda6`, for items 24, 25 and 28. The phase closes when item 26 is repaired
+       day, in `41a9fc58`, for items 24, 25 and 28. The phase closes when item 26 is repaired
        and signed off. Item 26 landed on 2026-12-09 for a call with one attempt, with the
        sign-off of the product owner. The phase closed on that day. Each other row of the second
        pass moved to Phase 68, with the time of a solve and the two settings.
@@ -280,7 +280,7 @@ decomposition of phases 19 to 43.
   read-only Sonnet agents, all seven at once. The checks of step 3 can start now. Phase 56 closed
   on 2026-12-09, so the solver, the solve output and the node card can take their new names.
 
-  **Deployed on 2026-12-12**, at `f0918779`: the format line `kzkt/design@1`, the rule ids with
+  **Deployed on 2026-12-12**, at `0bee3915`: the format line `kzkt/design@1`, the rule ids with
   the notice for an old id, the names of the solve output and the words on the screen. Still to
   come, inside the package: segment becomes request class, and failure becomes error rate where
   the value is a rate.
@@ -375,8 +375,8 @@ decomposition of phases 19 to 43.
   choice. The browser check and the work after it found nine defects. All nine are fixed.
 
 - ~~**What is left of the Phase 52 browser check.**~~ _(Queued 2026-09-10. **Closed the same
-  day**: the rest of F1 in `ee650bf`, F5 in `d5c4b7b`, the rest of F8 in `c3d55fd`.)_ A file can still hold the route of an
-  edge deleted before `d586ea2` (the rest of F1). Arrange can put a card on a card outside the
+  day**: the rest of F1 in `56107ff`, F5 in `bf7ca2f`, the rest of F8 in `835aae9`.)_ A file can still hold the route of an
+  edge deleted before `2d755ad` (the rest of F1). Arrange can put a card on a card outside the
   selection (F5). A starter or an older file can have edges with no route entry, and they float
   (the rest of F8).
 

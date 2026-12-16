@@ -3,14 +3,14 @@
 **Status:** closed 2026-12-09. It started on 2026-12-06, and the product owner took decisions 1
 to 3 below on the same day. The first pass closed on 2026-12-07.
 
-The candidate of the second pass landed on 2026-12-09, in `3644eda6`. On the same day the product
+The candidate of the second pass landed on 2026-12-09, in `41a9fc58`. On the same day the product
 owner cut the phase to two things. They are the repair of item 26 of `MODEL.md` §8 and the help
 of three settings. Each other row of the second pass moved to Phase 68. "The phase is cut before
 the repository opens" has the decisions.
 
-Each line of "Done when, for the second pass" held on 2026-12-09. `e70a2660` repairs item 26 for
+Each line of "Done when, for the second pass" held on 2026-12-09. `8da50e6f` repairs item 26 for
 a call with one attempt, with the sign-off of the product owner. The help of the three
-settings changed in `c199bc03` and `6eec91dc`. The rest of item 26 is Phase 68. It is a chain of
+settings changed in `0a87a49b` and `37d576b9`. The rest of item 26 is Phase 68. It is a chain of
 three nodes, a retried call, and 34 solves of the one-edit sweep that stopped settling.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
@@ -411,7 +411,7 @@ a node with a stated throughput does not stand for a limit.
    signed off each number that moved. "What step 2 found" has the detail.
 3. ~~**The card and the rule.**~~ Done on 2026-12-07. The words of decision 3. The card of a node
    with a full thread pool names the node that it waits on. `service.blocked-not-busy` is read
-   against the new numbers. Its wrong sentence (A4) left the rule in `d6e443f4`. "What step 3
+   against the new numbers. Its wrong sentence (A4) left the rule in `fc22e8c1`. "What step 3
    found" has the detail.
 4. ~~**The settings.**~~ Done on 2026-12-06. Throughput and error rate on each component, and a
    service time on each store (A1). The service-time field accepts the range of the solver (A62).
@@ -1137,7 +1137,7 @@ a call, it still refuses with 16 threads.
 ### The third prototype
 
 The third prototype is `docs/evidence/testbeds/concurrency-ceiling/closed-network-prototype.patch`.
-It applies to `main` at `74c753ee`, and nothing in it is on `main`. It has four parts:
+It applies to `main` at `7514df3f`, and nothing in it is on `main`. It has four parts:
 
 1. **The limit of a pool is a closed network.** A replica has `threads` requests, `servers` for
    their own work, and a delay for their calls. The ceiling search reads `threads ÷` the limit of
@@ -2676,7 +2676,7 @@ visitor. The second pass had no list that says when it closes, so the phase coul
 product owner cut it with one test: does a visitor see the defect on a shipped starter?
 
 A scan answered for the figures. It solved each of the six starters, as shipped, at each of the
-64 positions of the traffic slider, on `3644eda6`. Each solve settles, each node is healthy at
+64 positions of the traffic slider, on `41a9fc58`. Each solve settles, each node is healthy at
 1×, and no figure is absurd. The served rate of the ledger of `checkout.fan-out` falls by 1% at
 five positions.
 

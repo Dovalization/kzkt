@@ -1,6 +1,6 @@
 # Phase 70 — a design starts with no account
 
-**Status:** done. The deploy of 2026-12-10 at `c327d750` holds it. ADR-046 holds the decision, and it
+**Status:** done. The deploy of 2026-12-10 at `ff3a6aa9` holds it. ADR-046 holds the decision, and it
 supersedes ADR-042. This phase replaces the board of Phase 62.
 
 **Goal:** a visitor opens `/designs/new` and gets a named design, empty or from an example. The
@@ -90,7 +90,7 @@ line in the air in a field of its own. A change of mode, or a palette that close
 the line and left that field set. The next placement from the palette then drew the ports of
 that node. The board refused a click on the edge that left it, with "No room there", where the
 same click splices the card in. The node is now part of the line's gesture, so it ends with the line
-(`a780d46e`).
+(`fbc2ffc6`).
 
 ## Done when
 

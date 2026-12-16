@@ -34,7 +34,7 @@ to port — but it is worth saying plainly rather than discovering at the gate.
 
 ## What is actually there
 
-Measured 2026-08-26 against `main` at `7b06840`.
+Measured 2026-08-26 against `main` at `0879d2f`.
 
 | File                                     | Lines | Fate                                          |
 | ---------------------------------------- | ----: | --------------------------------------------- |

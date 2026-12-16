@@ -308,7 +308,7 @@ These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hi
 
 ### What the glossary found
 
-- **`strategic-ddd.md` says to avoid `WorkloadInput`, and the code uses it.** Commit `c46b0c5d`
+- **`strategic-ddd.md` says to avoid `WorkloadInput`, and the code uses it.** Commit `a698eae2`
   chose `WorkloadInput` on 2026-08-25. A text replacement in the same commit also changed the
   row of the words to avoid. Step 6 corrects the row.
 - **The workload dialog has the accessible name "WorkloadInput".** The same replacement changed
@@ -812,7 +812,7 @@ the point that a hover panel opens at, because Base UI uses that word.
 - **`depthAt` returned a constant.** The camera looks square-on, so each point on the board has
   the same depth. Commit `e6cfcdb3` deletes it.
 - **A field name was on the screen.** The text of the status "shedding" said "shedAbove".
-- **A Render commit chose "name" for the text of a node.** Commit `87b657a6` renamed
+- **A Render commit chose "name" for the text of a node.** Commit `608c1840` renamed
   `RenderableNode.label` to `name`. Item 87 decided that the text of a node is its label, never
   its name, so item 87 reverses that rename. The Render section has the row that reverses it.
 
@@ -919,7 +919,7 @@ The Board renames reach `src/render` where it imports from `src/board`: `getName
 
 ### What the glossary found
 
-- **A Render commit chose "name" for the text of a node.** Commit `87b657a6` renamed
+- **A Render commit chose "name" for the text of a node.** Commit `608c1840` renamed
   `RenderableNode.label` to `name`. Item 87 decided that the text of a node is its label, so
   the first two "name" rows above reverse it.
 - **The icons are found by the words on the face.** `FIGURE_ICON` and `FIGURE_ICON_SCALE` use

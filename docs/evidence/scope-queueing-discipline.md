@@ -10,7 +10,7 @@ This is that, and it is smaller than a downloaded benchmark: **a controlled test
 setup where ρ is KNOWN rather than proxied**, which is precisely what sank both production
 attempts. CPU utilisation was not ρ. An instance's busiest minute was not its capacity.
 
-~~**Nothing here is built.**~~ **Built, in five commits ending `2e9c5fb` (2026-09-01) — §15.** The
+~~**Nothing here is built.**~~ **Built, in five commits ending `ab132ce` (2026-09-01) — §15.** The
 finding was larger than either of those, and the reason to be careful about it was that both of
 those shrank on inspection. This one grew twice (§10, §11) and then landed.
 
@@ -161,7 +161,7 @@ thirteen: `c ≤ concurrency` everywhere, with the tightest margin on `compute.a
 
 The direction is the meaningful part. `c > concurrency` would say a component saturates at a rate
 it cannot admit enough requests to reach, which is incoherent in the same way §3 of the Little's
-Law check was — and the check shipped in `af0eb1c` tests the other inequality, so this one was
+Law check was — and the check shipped in `218ede0` tests the other inequality, so this one was
 genuinely unguarded. It passes on all thirteen, so there is nothing to fix and no reason to add a
 second check for a thing the numbers already do.
 
@@ -448,7 +448,7 @@ the thread and 490ms elsewhere.
 Five commits, in the order the sections above earned them: the closed form for a queue with more
 than one server (§10); Kingman, so one formula covers all three service regimes (§11); the gate
 that keeps a guessed tail from buying headroom (§13); `parallelServers`, and the Redis carve-out
-it makes expressible (§14); and the wiring, `2e9c5fb`, which replaced `queueingFactor` with
+it makes expressible (§14); and the wiring, `ab132ce`, which replaced `queueingFactor` with
 `nodeCongestion` in the walk and in `design/fix.ts`'s replay. Every offered, served and
 utilisation figure in the parity corpus is identical to the last digit; every loaded latency
 moved, and the header of `tests/solver-parity.test.ts` records the move.

@@ -1,6 +1,6 @@
 # Scoping — browser-storage hazards in the workspace
 
-Audit dated 2026-08-26, against `main` at `63e26c4`. Read-only; nothing was changed while
+Audit dated 2026-08-26, against `main` at `e833922`. Read-only; nothing was changed while
 it ran. Seven claims came from an external research pass over **excerpts** of
 `src/workspace/storage/`, not the full source — four of them turned out to be wrong or
 already handled, which is the reason this file exists rather than the reason it does not.
@@ -67,7 +67,7 @@ shipped. **This is a defect against invariant 12**, which licenses browser durab
 that precise mechanism — "returns a refusal rather than swallowing it, and the UI has to say
 so rather than let somebody discover it."
 
-Fixed in `29f0542`: called where a local design is made, renamed to
+Fixed in `faea390`: called where a local design is made, renamed to
 `PersistentStorage = "granted" | "denied" | "unavailable"` after what the Storage Standard
 says it is — `persist()` "requests permission to use the `persistent-storage` powerful
 feature" — and the eviction comment now says which half a grant covers.

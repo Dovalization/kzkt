@@ -433,7 +433,7 @@ describe("a caller in front of a full target, with one attempt (item 26 of MODEL
   );
 });
 
-/** The headline of each starter at 1×, captured on `14f8e2ba`. No node refuses at that level. */
+/** The headline of each starter at 1×, captured on `776d95da`. No node refuses at that level. */
 const STARTER_HEADLINES_AT_1X: Readonly<Record<string, number[]>> = {
   "checkout.fan-out": [
     1200, 0.000674654182670098, 26.0009353120065, 75.31029801018833, 117.00758459628109,

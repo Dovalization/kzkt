@@ -17,15 +17,15 @@ guessed.
 
 | Commit    | Subject                                                                        |
 | --------- | ------------------------------------------------------------------------------ |
-| `be7ad3d` | an edge somebody bent keeps the plain stub, so a neighbour cannot eat the bend |
-| `185066c` | a bend aimed off a top or bottom port is drawn, not trimmed                    |
-| `4a0ce04` | a starter can carry routes, and the checkout starter aims one                  |
-| `aad36a6` | a stub is never a handle, and a straight run is one segment                    |
-| `34f84ae` | an aimed edge is an occupant, so a grown card cannot land on it                |
-| `58b4112` | an edge is born fixed, and a selected edge says which ends are                 |
-| `96ac8f0` | the edge panel says who shaped the line                                        |
-| `429e334` | the release decides the pin, and only for the end it lands on                  |
-| `809c2d4` | one word for it, and the docs catch up with the inverted default               |
+| `2e4199c` | an edge somebody bent keeps the plain stub, so a neighbour cannot eat the bend |
+| `e5f4908` | a bend aimed off a top or bottom port is drawn, not trimmed                    |
+| `ae01892` | a starter can carry routes, and the checkout starter aims one                  |
+| `0ac6a90` | a stub is never a handle, and a straight run is one segment                    |
+| `047d63d` | an aimed edge is an occupant, so a grown card cannot land on it                |
+| `137ea90` | an edge is born fixed, and a selected edge says which ends are                 |
+| `bc9a755` | the edge panel says who shaped the line                                        |
+| `5ea7d47` | the release decides the pin, and only for the end it lands on                  |
+| `f423a45` | one word for it, and the docs catch up with the inverted default               |
 
 ## 2. The inversion: the edge default is FIXED
 
@@ -50,8 +50,8 @@ one recorded reversal.
 **A 2px tick in the card's own outline colour was drawn, read as absent, and written up as
 "the board is bare, the mark is empty."** That conclusion reached two canonical documents
 before a human said "I don't see much difference, what changed?" Re-run with a 14px magenta
-probe, the answer inverted: 1 edge in 7 on a hand-drawn board is aimed. `848a749` reverses
-`ecaacb3`, and both are left on the record.
+probe, the answer inverted: 1 edge in 7 on a hand-drawn board is aimed. `102969c` reverses
+`5ed7000`, and both are left on the record.
 
 The lesson generalises and this project has now paid for it twice: **a mark quiet enough to
 pass E13's own "quiet" is also quiet enough to be misread as absent.** It is the same shape
@@ -89,13 +89,13 @@ keep entering from the side they used at the old position — the "stale sides" 
 The repair was found by elimination and measured. Provenance (tracking which sides a human
 touched) is floating by another name. Releasing reversed sides recovers 78% of the length for
 75% of the flips. **Releasing the moved card's own ends** matches or beats floating with zero
-flips on untouched cards, and is what shipped (`5f2f196`).
+flips on untouched cards, and is what shipped (`f0f9c66`).
 
 ## What this phase found
 
 **The routing preference's copy had gone false in both halves.** "Automatic re-routes
 everything… Manual leaves any edge you have touched alone" — the inversion killed both
-claims, and the control went on describing behaviour it no longer had until `a06833e`.
+claims, and the control went on describing behaviour it no longer had until `945ab25`.
 
 **A vocabulary sweep by regex misses camelCase.** `pinnedRuns` survived the rename to
 fixed/floating because the pattern wanted a word boundary and a camelCase compound has none.

@@ -4,7 +4,7 @@ _Investigated 2026-09-05. Evidence, not a decision._
 
 Three defects were found by building a design by hand and looking at it, and each was
 repaired with a patch: **lane assignment** so two edges stop sharing a corridor
-(`b355d49`), **graded obstacle costs** so a route prefers a card's empty margin to its
+(`92601dd`), **graded obstacle costs** so a route prefers a card's empty margin to its
 face, and **a wider `ROW_SPACING`** so there is somewhere to route at all.
 
 **All three are approximations to one constraint that is stated nowhere and, as written,
@@ -219,8 +219,8 @@ weighted sum that shipped with lane assignment has a latent bug, since at a quar
 300 units along another edge scores worse than 60 units through a card, so the router would
 cut a card to keep its line to itself.
 
-The three patches described in the opening shipped as `b355d49` (lane assignment) and
-`e894066` (lexicographic scoring, with the band tier).
+The three patches described in the opening shipped as `92601dd` (lane assignment) and
+`47116c8` (lexicographic scoring, with the band tier).
 
 **Built 2026-09-05, same day.** §8's layout half is done and §8's routing half is not.
 `layeredLayout` subdivides every edge spanning more than one column, orders the bends

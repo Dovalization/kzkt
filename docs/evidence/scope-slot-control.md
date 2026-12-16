@@ -27,7 +27,7 @@ dots it draws.** `finishEdgeEnd` resolves the dropped side against the four side
 (`candidateSlots`) a grid step apart. Across the corpus, on the 49 sides already carrying an
 edge, a re-pointed end let go exactly on a drawn dot pins that side at 5 of 109 dots. The
 other 104 write nothing or leave the side to the router, after a preview drew the line
-arriving there. `bfdf1d1` fixed exactly this for the line (`anchorUnder` calls `pickAt` now)
+arriving there. `00c6a67` fixed exactly this for the line (`anchorUnder` calls `pickAt` now)
 and renamed the call in the release without moving it. A slot pin cannot be built on that
 seam until the release reads the hit it already holds — which is a smaller change than the
 slot itself, and the right first commit.
@@ -210,12 +210,12 @@ What that means on a board. Pick up an end from a side with one other edge on it
 down on the other dot: nothing is written, and the two edges stay in the order the router
 chose. Drop a re-pointed end on a dot of a card's side that already has an edge: the line
 was drawn arriving there, the side is not pinned, and the router chooses the facing side —
-which is usually the same side, so it is survivable in the way `bfdf1d1` said its own defect
+which is usually the same side, so it is survivable in the way `00c6a67` said its own defect
 was: _"never on WHICH card."_ It is also zoom-dependent, because the reach is 11 SCREEN pixels
 in world units: at scale 0.92 the ±12 dots start to pin and at 0.46 the ±24 ones do, so
 whether a drop on a drawn dot writes a side depends on how far out the board is zoomed.
 
-`bfdf1d1`'s diff shows how it survived: the commit replaced `candidateSideAt` with
+`00c6a67`'s diff shows how it survived: the commit replaced `candidateSideAt` with
 `nearestCandidate` in `finishEdgeEnd` and left `candidateAnchors` as its argument, while
 moving `anchorUnder` — the preview — onto `pickAt`. The test it added pins the line and the
 NODE; the side the release writes is asserted nowhere. `finishNewEdge` is unaffected only because it never
@@ -227,7 +227,7 @@ release holds `target`, which is the `port` hit `pickAt` produced with `anchorSi
 is the first commit of this work whether or not a slot ever lands, and it is where a
 `slot` field on the hit would go.
 
-**Landed the same day, `857eea6`.** The release reads the hit; the test pins that the hit on
+**Landed the same day, `041979e`.** The release reads the hit; the test pins that the hit on
 every drawn dot is that dot, side and all, and keeps the anchors-only walk as the witness
 that it missed both dots beside an occupied side's midpoint.
 
@@ -328,7 +328,7 @@ first — removes both arbitrary cases in §2 for one comparator, and does it fo
 rather than only the ones somebody pins by hand. Which of the two belongs OUTER is a routing
 question about the nested stubs, not a slot question, and this note does not settle it.
 
-**Landed the same day, after `857eea6`.** `slotOrder` in `edge-anchors.ts`: the line to the
+**Landed the same day, after `041979e`.** `slotOrder` in `edge-anchors.ts`: the line to the
 nearer far end turns first, so it takes the slot on the side it is heading for — low when
 the row is below or left of the card, high when above or right. Measured with a crossing
 count over every starter's drawn paths: the auto-laid `ledger:left` pair had drawn the
@@ -413,7 +413,7 @@ fix and all of them worth knowing before the first one is reported as new.
   is made by putting something somewhere, because clearing is an absence and everything
   else is a place. A slot is a place.
 - **Fewer dots** — one per side while an edge is in the air, so the affordance promises
-  only what the release delivers. Reverses `295ba0f` and `8d4cd12`, which put the dots there
+  only what the release delivers. Reverses `4b39163` and `407adeb`, which put the dots there
   so the reader can see where a side is GOING, and it is the same trade as §6's second
   option.
 - **The fan crossing and nothing else.** Removes both arbitrary cases in the corpus and

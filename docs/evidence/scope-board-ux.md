@@ -101,18 +101,18 @@ the margin at 12 _(2026-09-07)_ an arranged board already satisfies the rule, so
 being a prerequisite for Phase 49 and goes back to what the node audit found it to be: the
 corridors were computed for positions the snap then moved. Snap the layout's OUTPUT and they
 describe where the cards land — no upward quantisation, no dependence on the snap step, and
-no import moves. `arrangeCommands` has a test as of `56aa7b4`, none of it about positions; and half the pitch comes from
+no import moves. `arrangeCommands` has a test as of `6d1de2f`, none of it about positions; and half the pitch comes from
 Brandes–Köpf's four-pass average (`brandes-koepf.ts:330`), so the output is what must be
 snapped rather than the separations.
 
-**And promoted back by the card _(2026-09-07, after `7850b6b`)_.** The 199 pitch above was
+**And promoted back by the card _(2026-09-07, after `c7ecc1a`)_.** The 199 pitch above was
 for a 120-tall card. At 144 the drawn extent is 199 and the layout's row pitch 223, and
 `moveTo` snaps each node on its own — so at step 48 or 96, two arranged rows whose phase
 rounds them inward land 192 apart, a clearance of −7 between drawn extents. That fails the
 12-unit margin, so item 5 is among 49's prerequisites again: the arrange has to produce a
 pitch the snap does not move, or the rule refuses a board the arrange button just made.
 
-**Landed as `96babb9`.** `layeredLayout` takes the step: each separation is `snapUp` to it,
+**Landed as `a88f44d`.** `layeredLayout` takes the step: each separation is `snapUp` to it,
 Brandes–Köpf's half-step averages are rounded onto it — which cannot violate a step-multiple
 separation, since a whole and a half are never exactly one apart — and `arrangeByFlow` snaps
 its translation once as a delta. Re-measured on the five starters: 0 of N off the ladder, 0
@@ -189,7 +189,7 @@ hatch that silently stopped working would leave a card stuck to the cursor.
 
 What is left of 4 is the board-card path, which has no carry to refuse yet — item 1.
 
-**Item 1 is in three parts and one of them landed** _(2026-09-08, `01e3047`)_. The LANDING is
+**Item 1 is in three parts and one of them landed** _(2026-09-08, `98ed8b3`)_. The LANDING is
 built: a carry measures its travel from the grab, so where a selection would go is a pure
 function of where the pointer is now, which is what the ghost, the clearance test and the
 refusal all have to ask before anything is dispatched. What is not built is the provisional
@@ -321,7 +321,7 @@ growing standoff. The module already partitions on that predicate — `isFixed` 
 share a stub distance and their approaches could cross, which is what the nesting exists to
 prevent. That is a decision, so it sits beside the other two rather than being smuggled in.
 
-**Decided by measurement, 2026-09-07, and landed as `be7ad3d`.** `testbeds/bend-survival.ts` draws
+**Decided by measurement, 2026-09-07, and landed as `2e4199c`.** `testbeds/bend-survival.ts` draws
 the audit's case — a bend 36 units out, then one and two neighbours joining the side — and every
 starter, under each candidate. Trimming from the anchor keeps the bend and doubles back 24 per
 neighbour, 60 for two. Clamping moves the bend, which is E10 failed a different way, and still
@@ -330,7 +330,7 @@ cost it was named for did not materialise, because a bent edge is placed first a
 route around it — and leaves a 12-unit jog per neighbour that all three share: the slot moves the
 port and the corner stays where it was written. That residual is E10's remaining gap and is
 recorded in `PLACEMENT.md` §9 rather than argued away. The same testbed found the checkout route
-crossing the read's drop into the cache, so it runs under the cache row now (`8f17371`), and that
+crossing the read's drop into the cache, so it runs under the cache row now (`f7f5c8e`), and that
 the layout's own corridors on `checkout.fan-out` double back 24 and cross twice regardless of
 candidate — a layout matter, not a trim one, and open.
 
@@ -342,7 +342,7 @@ drop is on a line rather than a dot. Also: `connect` is an inline closure and
 `viewport-controls.ts` has no test file, so the most-cited defect in the whole audit sits on
 the one write site nothing can regress-test. Budget the pure-function extraction.
 
-**Item 4 landed first, and found item 5** _(2026-09-07, `4a0ce04` and `185066c`)_. The
+**Item 4 landed first, and found item 5** _(2026-09-07, `ae01892` and `e5f4908`)_. The
 starter schema had no `routes` — the same gap `groups` was — so it gained one, the seed carries
 it, and `checkout.fan-out` aims its one column-crossing edge the way a hand draws it. Drawing
 that route exposed `keptWaypoints` with its two vertical comparisons inverted: a bend off a top
@@ -374,7 +374,7 @@ arranging an arranged board moves nothing. What did not, in order of surprise:
   arranging put the re-laid row over the Client and the SQL Store. N4's known gap, already in
   `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
 
-**Item 2 landed 2026-09-08 (`429e334`), and its three unnamed consequences came out two to
+**Item 2 landed 2026-09-08 (`5ea7d47`), and its three unnamed consequences came out two to
 one.** `connect` no longer fixes the side it was pulled from; a release on a dot fixes that end
 and a release on a face fixes neither, which is E2 and E3 said in one rule. The extraction was
 the real cost and it earned its budget: `connectCommands` is a pure function in
@@ -414,7 +414,7 @@ put both edges leaving the Client on its RIGHT, in two slots, with the context m
 no fixed side row — which is E2 drawn rather than asserted. The dot half would not drive through a
 synthetic drag and is unchanged code; it is covered in `tests/connect-edge.test.ts`.
 
-**Item 6 landed 2026-09-08 (`aad36a6`), and it was two changes rather than one.** A stub is
+**Item 6 landed 2026-09-08 (`0ac6a90`), and it was two changes rather than one.** A stub is
 never a candidate — not a heuristic but a fact about what `via` can say, since a stub's near
 corner IS the anchor and there is no waypoint that moves an anchor. And a straight run
 between the two stub ends is ONE segment however many turns lie along it: `clearTurns`
@@ -494,7 +494,7 @@ all. The number to re-check is not this one; it is whether the rate climbs once 
 aiming edges deliberately on real boards.
 
 **Every testbed that builds a starter `Design` was dropping `starter.routes`** — five of
-them, found while pricing this. `4a0ce04` let a starter carry routes and `checkout.fan-out`
+them, found while pricing this. `ae01892` let a starter carry routes and `checkout.fan-out`
 aims an edge, so from that commit until 2026-09-08 every board those testbeds measured had
 no fixed edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
 "not one shipped starter declares a `routes` entry, so every test and screenshot in the

@@ -1,6 +1,6 @@
 # Scoping — slice 7, "Repo-backed editing"
 
-Dated 2026-08-19. Read-only investigation against the tree at `main` (`7bae1ca`). Nothing in
+Dated 2026-08-19. Read-only investigation against the tree at `main` (`54710af`). Nothing in
 the repo was changed. Every claim below cites a file and, where it matters, a line.
 
 Source of authority for the direction: `docs/evidence/git-native.md`. This document does not

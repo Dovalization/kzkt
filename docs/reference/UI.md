@@ -1046,27 +1046,27 @@ where the row says `node`; the section is in brackets.
 | N4, N9                              | fixed 2026-09-10. Arrange moves the laid-out block to the nearest clear place, or refuses and says why (F5)                                                                        | ✓   |
 | N8                                  | fixed 2026-09-10. Align, distribute and the room a splice makes move cards through the move rule (F9)                                                                              | ✓   |
 | E5                                  | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4                                             | ✓   |
-| E10                                 | the bend survives now (`be7ad3d`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                                                         | ~   |
-| E9                                  | fixed 2026-09-07 (`185066c`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                                                     | ✓   |
-| E9, E11                             | fixed 2026-09-08 (`aad36a6`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                                                           | ✓   |
+| E10                                 | the bend survives now (`2e4199c`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                                                         | ~   |
+| E9                                  | fixed 2026-09-07 (`e5f4908`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                                                     | ✓   |
+| E9, E11                             | fixed 2026-09-08 (`0ac6a90`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                                                           | ✓   |
 | E11                                 | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                                                                | ~   |
 | E10, N2                             | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                                                               | ~   |
 | N6                                  | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                                                                     | ~   |
-| E13                                 | fixed 2026-09-08 (`58b4112`) — a selected edge's fixed ends are drawn differently from its floating ones                                                                           | ✓   |
+| E13                                 | fixed 2026-09-08 (`137ea90`) — a selected edge's fixed ends are drawn differently from its floating ones                                                                           | ✓   |
 | E2                                  | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                                                          | ✓   |
-| N9                                  | fixed 2026-09-07 (`56aa7b4`) — the inside end gives up its fixed side, the outside keeps it                                                                                        | ✓   |
+| N9                                  | fixed 2026-09-07 (`6d1de2f`) — the inside end gives up its fixed side, the outside keeps it                                                                                        | ✓   |
 | E15                                 | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]                                                | ~   |
 | N4                                  | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3]                                        | ✓   |
-| N2                                  | fixed 2026-09-07 (`96babb9`) — the reach and the layout's pitch are one `snapUp`                                                                                                   | ✓   |
-| N4                                  | fixed 2026-09-07 (`27f6705`) — grown extents clear each other                                                                                                                      | ✓   |
-| N9                                  | fixed 2026-09-07 (`7850b6b`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                                                            | ✓   |
+| N2                                  | fixed 2026-09-07 (`a88f44d`) — the reach and the layout's pitch are one `snapUp`                                                                                                   | ✓   |
+| N4                                  | fixed 2026-09-07 (`bcb9c19`) — grown extents clear each other                                                                                                                      | ✓   |
+| N9                                  | fixed 2026-09-07 (`c7ecc1a`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                                                            | ✓   |
 | E13                                 | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]                                            | ✓   |
 | N4a                                 | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                                                                 | ✓   |
 | N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                                                | ~   |
 | E1, E3, E7, E8, E14, N8             |                                                                                                                                                                                    | ✓   |
 
-The two ✓ marks of the first week of September 2026 were wrong. E1 was broken for seven commits (`3009428`). E7's
-drop-on-a-dot fixed nothing on 104 of 109 dots (`857eea6`).
+The two ✓ marks of the first week of September 2026 were wrong. E1 was broken for seven commits (`2ebea47`). E7's
+drop-on-a-dot fixed nothing on 104 of 109 dots (`041979e`).
 
 ### Placement §10. What these stories deliberately do not say
 

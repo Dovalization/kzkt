@@ -1,6 +1,6 @@
 # The simulator audited, module by module — 2026-09-01
 
-The queueing model stopped assuming one server in `2e9c5fb`, the largest move the solver has
+The queueing model stopped assuming one server in `ab132ce`, the largest move the solver has
 taken. Before building on it, every load-bearing module of the simulation was read against its
 own reasoning: is each choice stated, is the stated reason sound, is each limitation on the
 record, and does the code do what its comment says. `docs/reference/MODEL.md` is the durable result — the
@@ -63,7 +63,7 @@ there, and the p99 is 22% high. At ρ ≥ 0.9 and 15 to 200 servers, the p50 is 
 
 ## 2. The drain branch fires at the shed threshold, and every scenario steps there
 
-`2e9c5fb` replaced `min(service × congestion, service + drain)` with an explicit full-queue
+`ab132ce` replaced `min(service × congestion, service + drain)` with an explicit full-queue
 branch, because under a 36-server congestion of 1.12 the `min` reported a node at 323% offered
 as 20ms. The branch reads `served < offered`. Every shipped component declares `shedAbove` in
 [0.9, 0.99], so that condition is true from the first refused request, and the schema defines
@@ -168,7 +168,7 @@ gap IS the skew penalty" holds on reads only. Follows from N1.
 **N3 — `writeCostMultiplier`'s docstring contradicted its code (doc, fixed here).** It said
 "UNSHARDED datastores only … returns 1 for every sharded store"; the code charges
 `copiesPerShard` and measures 1.5 at six replicas over four shards and 2 at eight, with the
-solved utilisation 0.208 against an uncharged 0.104. Commit `538c79d` changed `toCapacity` and
+solved utilisation 0.208 against an uncharged 0.104. Commit `94a830e` changed `toCapacity` and
 its docstring and left this one.
 
 **N4 — The card's queue is not the queue the latency carries (medium).** App server × 1 at ρ
@@ -282,7 +282,7 @@ decisions; entry-weighted error rate; `trafficFactor` on shares only.
 
 ## 4. What has landed
 
-**`5f97d8e` — documentation only, no number moved.** The stale mechanism in `walk.ts` (§1); the
+**`db61c55` — documentation only, no number moved.** The stale mechanism in `walk.ts` (§1); the
 `writeCostMultiplier` docstring, which said sharded stores return 1 while the code charges
 `copiesPerShard` (N3); "the one non-monotonicity" in `graph.ts` and `solve.ts`, which autoscaling
 had made a second one (P3); the `queueDepth` citation note, which dated the plateau's takeover to

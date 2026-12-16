@@ -82,13 +82,13 @@ only the first 10 to 25 pairs of each large commit. Eight commits hold most of t
 | `d31a3f38` | 2026-08-06 | rename traffic class to traffic segment everywhere               |
 | `91b5ba6d` | 2026-08-06 | fallback attenuation, and a naming/placement audit               |
 | `4ce04618` | 2026-08-14 | retire "own", and name the ref lookup it hid                     |
-| `698d19c9` | 2026-08-25 | a preposition leads — 40 conversions, and the field rule settled |
-| `000998e0` | 2026-08-25 | Outcome splits into Status and Result, and 24 more names finish  |
-| `c46b0c5d` | 2026-08-25 | the type vocabulary, decided rather than inherited               |
-| `bf46968b` | 2026-08-25 | the naming sweep closes at zero                                  |
+| `24e5a944` | 2026-08-25 | a preposition leads — 40 conversions, and the field rule settled |
+| `cda20899` | 2026-08-25 | Outcome splits into Status and Result, and 24 more names finish  |
+| `a698eae2` | 2026-08-25 | the type vocabulary, decided rather than inherited               |
+| `0eeb2a2f` | 2026-08-25 | the naming sweep closes at zero                                  |
 
 **V2. One convention changed twice in 19 days.** A helper that converts a value was `xOf`.
-`91b5ba6d` made it `xFrom`, and `698d19c9` made it `toX`. One helper had four names in 24
+`91b5ba6d` made it `xFrom`, and `24e5a944` made it `toX`. One helper had four names in 24
 days: `rawDeltaOf`, `undampedDeltaOf`, `undampedDeltaFrom` and `toUndampedDelta`. The rule is
 in `code-style.md` now, in "A preposition may lead, never trail".
 
@@ -97,8 +97,8 @@ in `code-style.md` now, in "A preposition may lead, never trail".
 - `91b5ba6d` changed `totalOffered` to `totalFromfered`. The name stayed for 25 days.
   `docs/roadmaps/interludes.md` records it.
 - `4ce04618` changed the word "own" in comments. Scout 5 counted approximately 20 sentences.
-  `e968b027` repaired them, and `totalFromfered`, on 2026-08-31.
-- `c46b0c5d` put `WorkloadInput` in the code. It also changed one row of
+  `c3e017fb` repaired them, and `totalFromfered`, on 2026-08-31.
+- `a698eae2` put `WorkloadInput` in the code. It also changed one row of
   `docs/reference/strategic-ddd.md`. Before that commit, the row said to avoid `WorkloadSpec`.
   The row now says to avoid `WorkloadInput`, which is the name that the code has on 59 lines.
   Nothing repaired the row.
@@ -106,7 +106,7 @@ in `code-style.md` now, in "A preposition may lead, never trail".
 **After 2026-09-03, the renames almost stop.**
 
 - From 2026-09-04 to 2026-12-06, 19 commits changed `packages/kzkt/src/simulation`. The
-  subjects of two of them state a rename: `8c5b5202` and `11405965`, on 2026-12-06. They change
+  subjects of two of them state a rename: `296992ae` and `cd66156c`, on 2026-12-06. They change
   four names, in `rules/predicates.ts` and in `observed.ts`.
 - Scout 5 found no rename in the solver folder or in `output.ts` in that time. No second
   check confirmed that part.
@@ -131,7 +131,7 @@ A check in the code confirmed each row. The last column says where a name leaves
 | V8  | The number that scales the traffic          | `trafficFactor` in the code. "traffic factor" in `MODEL.md` and `strategic-ddd.md`. "traffic multiplier" in `STE-TERMS.md`, `JOURNEYS.md` and `FORMAT.md`                                              | `trafficFactor` is in the input of a solve             |
 | V9  | A p99                                       | `latencyMs` beside `latencyP50Ms`. `downstreamMs` beside `downstreamP50Ms`. The same value is `downstreamP99Ms` in `CycleSeed`                                                                         | `latencyMs` and `downstreamMs` are in the output       |
 | V10 | The share of the requests that fail         | `failureBySegment`, `nodeFailureRate` and `inheritedFailureRate` in the solver. `errorRate`, `nodeRate` and `inheritedRate` in the output                                                              | The output                                             |
-| V11 | How a solve ended                           | The type is `SolveStatus`, and the field is `outcome`. `strategic-ddd.md` says `Status`, and it says to avoid `Outcome`. `000998e0` changed the type and not the field                                 | `outcome` is in the output                             |
+| V11 | How a solve ended                           | The type is `SolveStatus`, and the field is `outcome`. `strategic-ddd.md` says `Status`, and it says to avoid `Outcome`. `cda20899` changed the type and not the field                                 | `outcome` is in the output                             |
 | V12 | The record of how the solver got a number   | The type is `Derivation`, and the field is `trace`                                                                                                                                                     | The output                                             |
 | V13 | One part of the data of a store             | `shardCount` and `hottestShardShare` in the code. The rule is `datastore.hot-partition`. `MODEL.md` has "shard" on 10 lines and "partition" on 5. `STE-TERMS.md` keeps "partition" for an event stream | The rule id                                            |
 | V14 | The rate that a ceiling search tries        | `rps`, `servedRps`, `tryRps`, `nextRps` and `askRps`, in `ceiling.ts`. The function that tests the rate is `excess` in one place and `at` in a second                                                  | Nowhere                                                |
@@ -230,7 +230,7 @@ user outside this repository today. This table gives the lines that use each nam
   `RELATIVE_CONVERGENCE_EPSILON` in `graph.ts`, which is 0.0001, and the constant is 0.001.
 - A scout gave three comment blocks in `node.ts` as a sign of a rename. Each sits above a
   second comment block, and thus it describes no declaration. The blocks are the same at
-  commit `f9bace39`, so they do not come from the work on the ceiling.
+  commit `aca0655b`, so they do not come from the work on the ceiling.
 - Scout 5 found no rename after 2026-09-03. Its paths were the solver folder and `output.ts`.
   V3 gives the two commits of 2026-12-06 that rename outside those paths.
 
@@ -246,7 +246,7 @@ Each line was read in the code. None is a defect on this evidence.
 - `callersFirst` follows each edge into a node. `calleesFirst` follows only the edges that a
   caller waits on. The two names read as one order and its reverse, and the two orders are not
   that.
-- A comment in `solve.ts` says "the walk was truncated". `49c9e55d` changed that word to
+- A comment in `solve.ts` says "the walk was truncated". `9539da49` changed that word to
   "unsettled" in the code on 2026-08-30.
 
 ## The scope of Phase 61, in six steps

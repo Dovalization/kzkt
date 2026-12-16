@@ -1,6 +1,6 @@
 # Scoping — "Repo connect + drafts" (slice 6 of the git-native arc)
 
-Dated 2026-08-19. Read-only investigation against the tree at `7bae1ca`. This is a
+Dated 2026-08-19. Read-only investigation against the tree at `54710af`. This is a
 **scoping note, not a milestone**: it proposes a decomposition, states dependencies with
 their direction, and reports what the code says that `docs/evidence/git-native.md` does not.
 

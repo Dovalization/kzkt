@@ -144,14 +144,14 @@ inside the stub draws a reversal. What is wrong is that the input to the trim mo
 reason that has nothing to do with the edge that owns the waypoint.
 
 **A second trim defect, found authoring the corpus's first route _(2026-09-07, fixed at
-`185066c`)_.** The predicate had the two vertical sides backwards — world +y is up, so a
+`e5f4908`)_.** The predicate had the two vertical sides backwards — world +y is up, so a
 `bottom` stub ends at a smaller y than its card — and kept the waypoint inside the stub while
 dropping every one ahead of it. Any edge aimed off a top or bottom port lost its whole bend
 and drew as though nobody had bent it. Invisible here for the same reason as everything else
 in this section: every route the layout writes runs between a left side and a right one, and
 so did every fixture. `tests/edge-waypoints.test.ts` pins all four sides at both ends.
 
-**The growing stub is fixed too _(2026-09-07, `be7ad3d`)_, and the numbers are in
+**The growing stub is fixed too _(2026-09-07, `2e4199c`)_, and the numbers are in
 `testbeds/bend-survival.ts`.** A bent edge keeps the plain stub whatever its slot. On the case
 above: 2 of 2 waypoints walked with one and with two neighbours, where it was 0 of 2, and no
 crossing added. What remains is a 12-unit jog per neighbour — the slot moves the port and the
@@ -197,7 +197,7 @@ it with one rule (ADR-039). Kept as the record of what was true on 2026-09-07._
 | `dropEdgeWaypoints`             | `via` only                                                                                                      | a node moves (as of 2026-09-06)              |
 
 The arrange asymmetry this paragraph used to name — an edge leaving the selection kept a
-pin chosen for a layout that no longer existed — closed at `56aa7b4`. The end inside the
+pin chosen for a layout that no longer existed — closed at `6d1de2f`. The end inside the
 selection is released, pin and bend; the end outside keeps its pin, because that card did
 not move and the pin is a decision about it.
 
@@ -276,9 +276,9 @@ shipped starters after `layeredLayout`.
 4. **Side capacity is undeclared** (§2.3). Recommendation: say what a full side is —
    four on a vertical side — and decide what a fifth edge does. Today it compresses until
    the dots overlap and the affordance stops being pointable, with nothing said.
-5. ~~**Arrange leaves boundary pins**~~ (§2.6). Done at `56aa7b4`, as recommended: the end
+5. ~~**Arrange leaves boundary pins**~~ (§2.6). Done at `6d1de2f`, as recommended: the end
    inside the selection loses its pin and the bend, and the end outside keeps its pin.
-6. ~~**The corpus has no routes at all**~~ (§3). Done at `4a0ce04`: `checkout.fan-out` aims
+6. ~~**The corpus has no routes at all**~~ (§3). Done at `ae01892`: `checkout.fan-out` aims
    `orders-ledger` out of a bottom port, along the channel between its rows, into a top port —
    both ends pinned and a bend. It earned its keep before it landed: authoring it is what found
    the vertical trim above.

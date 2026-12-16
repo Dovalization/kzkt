@@ -52,7 +52,7 @@ push, branch and revert, and never see any of it.
 
 ## What is actually there, surface by surface
 
-Read against the tree at `3aaf394`. Every claim cites a file.
+Read against the tree at `5f35e11`. Every claim cites a file.
 
 ### The bottom panel has no git in it
 

@@ -18,13 +18,13 @@ refused.
 
 | Commit    | Subject                                                                       |
 | --------- | ----------------------------------------------------------------------------- |
-| `fb8def0` | the clearance rule N4 refuses a landing with                                  |
-| `01e3047` | a carry measures its travel from the grab                                     |
-| `01befd0` | the palette drop and the grow click obey N4                                   |
-| `de67570` | the ghost reads red where the card cannot go                                  |
-| `e450218` | a splice makes room, which is P1's only exception                             |
-| `749e42d` | Escape ends a carry and writes nothing                                        |
-| `366699f` | a carried card writes nothing until it lands, and a refused one stays in hand |
+| `bcee98e` | the clearance rule N4 refuses a landing with                                  |
+| `98ed8b3` | a carry measures its travel from the grab                                     |
+| `55039a2` | the palette drop and the grow click obey N4                                   |
+| `2976f70` | the ghost reads red where the card cannot go                                  |
+| `61aa185` | a splice makes room, which is P1's only exception                             |
+| `ac6991f` | Escape ends a carry and writes nothing                                        |
+| `e5768d7` | a carried card writes nothing until it lands, and a refused one stays in hand |
 
 ## 2. The rule is a pure predicate, and it judges the DRAG
 

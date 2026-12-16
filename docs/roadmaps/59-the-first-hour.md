@@ -15,7 +15,7 @@ no help but the board itself. Phase 63 waits for both.
 
 ## What the code has today
 
-An investigation on 2026-12-07 read each observation against the code at `ec7e334b`.
+An investigation on 2026-12-07 read each observation against the code at `65929387`.
 
 | Observation | Today                                                                                                | Size |
 | ----------- | ---------------------------------------------------------------------------------------------------- | ---- |
@@ -34,7 +34,7 @@ An investigation on 2026-12-07 read each observation against the code at `ec7e33
 | A78         | The ticks of the headroom panel have labels only in a tooltip, and its rows do nothing               | M    |
 | A80         | The storage warning is red, and it has no next step                                                  | S    |
 
-A69 was in the range of the heading and not in the scope. Phase 54 fixed it in `cbe18cab`.
+A69 was in the range of the heading and not in the scope. Phase 54 fixed it in `1519f422`.
 
 ## Decisions
 
@@ -102,7 +102,7 @@ A71 closes with no change.
 
 ## The check
 
-On 2026-12-08, at `1603e9d2`:
+On 2026-12-08, at `dc5e1356`:
 
 | Check               | Result                                                    |
 | ------------------- | --------------------------------------------------------- |
@@ -185,27 +185,27 @@ _Updated 2026-12-15: the reproduction ran, and the product owner decided each it
 
 | Observation | Result                                                                      | Commit     |
 | ----------- | --------------------------------------------------------------------------- | ---------- |
-| A29         | Fixed. The derivation names the request class, or "All traffic"             | `2fcfa11e` |
-| A30         | Fixed. The last line says that the file holds the layout and the workload   | `2fcfa11e` |
-| A33         | Fixed. No caveat says "below"                                               | `2fcfa11e` |
-| A80         | Fixed. The warning is amber, and it gives a next step                       | `2fcfa11e` |
-| A32         | Fixed. A new selection opens the inspector at its top                       | `59b4b96a` |
-| A77         | Fixed. A carried card does not open the inspector                           | `59b4b96a` |
-| A36         | Fixed. Replicas is a number field, with the mark of its source              | `59b4b96a` |
-| A41         | Fixed. Each component lists its products, and the palette matches them      | `36dbc829` |
-| A44         | Fixed. A toolbar button and a double-click open the palette                 | `15b28352` |
-| A76         | Fixed. Ctrl or Cmd with plus and minus, and two buttons, zoom the board     | `15b28352` |
-| A31         | Fixed. A card lands where the user points, when there is room (ADR-044)     | `be157549` |
-| A70         | Fixed. A new class takes 1/(n+1), and copies the edge settings of the first | `6e8db9f3` |
-| A78         | Fixed. Each tick shows its multiplier, and a row moves the slider           | `1603e9d2` |
+| A29         | Fixed. The derivation names the request class, or "All traffic"             | `39dd7251` |
+| A30         | Fixed. The last line says that the file holds the layout and the workload   | `39dd7251` |
+| A33         | Fixed. No caveat says "below"                                               | `39dd7251` |
+| A80         | Fixed. The warning is amber, and it gives a next step                       | `39dd7251` |
+| A32         | Fixed. A new selection opens the inspector at its top                       | `aca5574d` |
+| A77         | Fixed. A carried card does not open the inspector                           | `aca5574d` |
+| A36         | Fixed. Replicas is a number field, with the mark of its source              | `aca5574d` |
+| A41         | Fixed. Each component lists its products, and the palette matches them      | `ec067304` |
+| A44         | Fixed. A toolbar button and a double-click open the palette                 | `8fed72a6` |
+| A76         | Fixed. Ctrl or Cmd with plus and minus, and two buttons, zoom the board     | `8fed72a6` |
+| A31         | Fixed. A card lands where the user points, when there is room (ADR-044)     | `7bb84019` |
+| A70         | Fixed. A new class takes 1/(n+1), and copies the edge settings of the first | `235324bc` |
+| A78         | Fixed. Each tick shows its multiplier, and a row moves the slider           | `dc5e1356` |
 | A71         | Closed with no change, as the decisions say                                 | —          |
 
 **Added 2026-12-13.** Two rows above did not stay true after the phase. A70 had a second path: the
-split of reads and writes lost the edge values in the same way, and `0c893952` fixed it. A71 did
-not stay closed. After `3a5cb166`, each edge of a workload with one request class shows Reads and
+split of reads and writes lost the edge values in the same way, and `f3989b9e` fixed it. A71 did
+not stay closed. After `2f756960`, each edge of a workload with one request class shows Reads and
 Writes under "Carries". The first box that the user clears splits the class.
 
-The table under "What the code has today" is the code at `ec7e334b`, and it stays as it was.
+The table under "What the code has today" is the code at `65929387`, and it stays as it was.
 
 ## What is left
 
