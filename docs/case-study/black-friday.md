@@ -1,6 +1,6 @@
 # Black Friday breaks the one thing you don't run
 
-KZKT is a board where you assemble a system from typed blocks (app servers, caches, databases, queues, third-party APIs), connect them, and then run it. Turn the traffic up and you watch what saturates, what queues and what cascades.
+KZKT is a board where you assemble a system from ready-made components (app servers, caches, databases, queues, third-party APIs), connect them, and then run it. Turn the traffic up and you watch what saturates, what queues and what cascades.
 
 For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 

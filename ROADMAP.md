@@ -3,7 +3,7 @@
 **Canonical for the order of the phases and the status of each.** It defers to the ADRs in
 `docs/adr/` for each decision and its reasons, and to `CLAUDE.md` for the open questions.
 
-Assemble a system from typed blocks, connect them, and run traffic through it to
+Assemble a system from ready-made components, connect them, and run traffic through it to
 find structural failures. A tool for real systems, not interview prep — and it
 sizes to the accuracy of the numbers it is given: reasoning on registry
 defaults, sizing on measured ones. _(Reversed from "not a sizing tool" on

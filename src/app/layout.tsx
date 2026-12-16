@@ -12,7 +12,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 const description =
-  "Assemble a system from typed blocks, then run traffic through it and watch what saturates.";
+  "Assemble a system from ready-made components, then run traffic through it and watch what saturates.";
 
 const origin = env.AUTH_URL ?? "http://localhost:3000";
 
