@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/kzkt-wordmark-on-dark.png">
-    <img src="docs/media/readme/kzkt-wordmark-on-light.png" width="151" alt="KZKT">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/kzkt-wordmark-on-dark.svg">
+    <img src="docs/media/readme/kzkt-wordmark-on-light.svg" width="151" alt="KZKT">
   </picture>
 </h1>
 
