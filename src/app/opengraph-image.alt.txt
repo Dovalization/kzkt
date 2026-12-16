@@ -1,1 +1,1 @@
-The KZKT canvas mid-run: an eight-node ingest pipeline at 32k rps, its synchronous write path outlined red at 255% usage while the async telemetry branch stays healthy.
+The KZKT canvas mid-run: a seven-node ingest pipeline at 32k rps. Its synchronous write path is outlined red, and the event store is saturated at 255%. The async telemetry branch stays healthy.
