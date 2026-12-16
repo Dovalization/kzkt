@@ -3,9 +3,15 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
-## 0.3.0 (YYYY-MM-DD)
+## 0.3.0 (2026-12-16)
 
 The first public release. These are the changes since 0.2.0.
+
+The package has one entry point, `kzkt`. It exports `solve`, the rule pipeline, the design format,
+the registry, and the versions of the registry and the rules. The modules of the engine are not
+part of the package, so a program outside this repository cannot import a path such as
+`kzkt/simulation/solver`. The sections below name the module of each change, and a program reads
+only the names that `kzkt` exports.
 
 ### The format restarts at `kzkt/design@1`
 
@@ -48,8 +54,8 @@ The first public release. These are the changes since 0.2.0.
 
 ### Renamed in the solve output
 
-A program that imports `kzkt/simulation/*` reads these names. The values are the same, and no
-figure moves.
+A program reads these names in the result of `solve`. The values are the same, and no figure
+moves.
 
 - **How a solve ended is `status`, not `outcome`.** Its values `settled` and `growing` are now
   `converged` and `diverging`. `oscillating` and `unfinished` keep their names. `isSettled` is
@@ -77,8 +83,9 @@ figure moves.
 
 ### Renamed in the registry and the solver modules
 
-A program that imports `kzkt/registry/*` or `kzkt/simulation/*` reads these names. No figure moves,
-and no rule fires on more or on less.
+These names are in the registry and solver modules. `kzkt` exports the rules as `RULES` and the
+type `Rule`, so a program reads the rule names below. No figure moves, and no rule fires on more
+or on less.
 
 - **The function that combines error rates is `combineErrorRates`.** It was `combineFailures`.
 - **The registry is built, not loaded.** `loadComponentRegistry`, `loadRuleRegistry` and
@@ -115,19 +122,18 @@ and no rule fires on more or on less.
   `writeRequestClassIds`.
 - **Two modules name request classes in their file name.** The solver module `by-segment` is
   `by-request-class`, and the design module `segment-commands` is `request-class-commands`.
-  A program imports them as `kzkt/simulation/solver/by-request-class` and
-  `kzkt/design/request-class-commands`.
 
 ### Renamed in the scenario modules
 
-A program that imports `kzkt/scenario/*` reads these names. No grade changes.
+These names are in the scenario modules. A program reads the objectives of each scenario in
+`SCENARIOS`. No grade changes.
 
-- **An SLO is an objective.** The module `slo` is `kzkt/scenario/objective`. `Slo`, `SloReading`,
+- **An SLO is an objective.** The module `slo` is `scenario/objective`. `Slo`, `SloReading`,
   `gradeSlo` and `gradeSlos` are `Objective`, `ObjectiveReading`, `gradeObjective` and
   `gradeObjectives`. The graded figure of a reading is `value`, not `actual`.
   The key `slo` of a reading is `objective`. `slo` and `slos`, the parameters of the grade
   functions, are `objective` and `objectives`.
-- **What the user submits is a submission.** The module `attempt` is `kzkt/scenario/submission`,
+- **What the user submits is a submission.** The module `attempt` is `scenario/submission`,
   and its type `Attempt` is `Submission`. Its time is `submittedAtMs`,
   not `submittedAt`, so data with the old key does not parse.
 - **A verdict counts.** `toVerdict` is `buildVerdict`, and `AttemptVerdict` is `SubmissionVerdict`.
@@ -139,8 +145,8 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
 
 ### Renamed in the design modules
 
-A program that imports `kzkt/design/*` or `kzkt/simulation/observed` reads these names. No figure
-moves, and a design file does not change.
+These names are in the design modules and the module `simulation/observed`. No figure moves, and a
+design file does not change.
 
 - **A new request class is named `request-class-N`.** The board named it `segment-N`. A design
   that holds `segment-N` ids keeps them, and the next new id is one past the highest of both.
@@ -414,7 +420,7 @@ moves. A test now works the equation of each derivation out from its own terms.
   On `checkout.fan-out` at 7.5× to 8.5× and at 16×, the derivation gave 4,614 and 5,658 rps. The
   ceilings were 4,867 and 6,255. It now gives the own work, the call wait and the pool wait that
   the shared pass used.
-- **`buildRequestClassReach` is new**, in `kzkt/simulation/request-class-reach`. It gives, for each
+- **`buildRequestClassReach` is new**, in the solver module `request-class-reach`. It gives, for each
   node, the request classes that can reach it. It reads the topology and `carries`, and it does
   not call the solver.
 
