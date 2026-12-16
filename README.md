@@ -69,9 +69,9 @@ The engine also runs as a command line tool, `kzkt`, with no account, no credent
 | `kzkt version`              | Prints the versions of the engine, the registry and the rules   |
 
 In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check` a path:
-`pnpm kzkt check kzkt designs-template` checks the designs in `kzkt/` and `designs-template/`, as
-CI does. With no path, it also reads the test fixtures and the testbeds, and it reports their
-findings. With a release file, the command is `node kzkt.mjs <command>`.
+`pnpm kzkt check designs-template` checks the example design in `designs-template/`, and CI also
+checks the one in `kzkt/`. With no path, it also reads the test fixtures and the testbeds, and it
+reports their findings. With a release file, the command is `node kzkt.mjs <command>`.
 
 Each version tag has a GitHub Release with a standalone `kzkt.mjs` and a package tarball. Nothing
 goes to the npm registry. In CI:
@@ -102,8 +102,9 @@ A `kzkt.config.yaml` file at the root of the repository sets what fails a build:
 The output of `kzkt solve` is for people, and its layout can change. A program reads
 `kzkt check --format sarif`.
 
-In a clone, give pnpm `--silent`, as in `pnpm --silent kzkt check --format sarif kzkt`. Without
-it, pnpm writes its own lines to standard output before the result.
+In a clone, give pnpm `--silent`, as in
+`pnpm --silent kzkt check --format sarif designs-template`. Without it, pnpm writes its own lines
+to standard output before the result.
 
 ## Documentation
 

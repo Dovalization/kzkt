@@ -21,7 +21,8 @@ That gets the latest release. To keep one version, put `download/v<version>` in 
 `latest/download`.
 
 In a clone of the KZKT repository, the command is `pnpm kzkt <command>`, and it needs no build.
-Give `check` a path there: `pnpm kzkt check kzkt` checks the designs in `kzkt/`. With no path, it
+Give `check` a path there: `pnpm kzkt check designs-template` checks the example design in
+`designs-template/`, and CI also checks the one in `kzkt/`. With no path, it
 also reads the test fixtures and the testbeds, and it reports their findings.
 
 The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in its place.
@@ -51,8 +52,9 @@ kzkt diff /tmp/base kzkt
 `kzkt solve` prints text for people, and its layout can change between versions. A program reads
 `kzkt check --format sarif`.
 
-In a clone, give pnpm `--silent`, as in `pnpm --silent kzkt check --format sarif kzkt`. Without
-it, pnpm writes its own lines to standard output before the result.
+In a clone, give pnpm `--silent`, as in
+`pnpm --silent kzkt check --format sarif designs-template`. Without it, pnpm writes its own lines
+to standard output before the result.
 
 ## In CI
 
