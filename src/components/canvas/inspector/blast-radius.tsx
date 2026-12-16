@@ -49,10 +49,19 @@ interface ImpactRowProps {
  * everything offered to it. A client is unaffected, correctly: it declares no
  * `replicaCapacityRps`, so `hasCapacity` is already false and this component
  * returns before ever calling it — see the guard below.
+ *
+ * The scaler stops with the node. `getScaledReplicas` sizes an autoscaled
+ * fleet from its load, up to `maxReplicas`, so with the policy kept a stopped
+ * fleet grows back and the answer is that nothing breaks. The policy is the
+ * only thing in the solver that gives a node with no replicas its capacity.
  */
 const withNodeDown = (design: Design, nodeId: string): Design => ({
   ...design,
-  nodes: design.nodes.map((node) => (node.id === nodeId ? { ...node, replicas: 0 } : node)),
+  nodes: design.nodes.map((node) => {
+    if (node.id !== nodeId) return node;
+    const { autoscale: _scaler, ...fixedFleet } = node;
+    return { ...fixedFleet, replicas: 0 };
+  }),
 });
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
