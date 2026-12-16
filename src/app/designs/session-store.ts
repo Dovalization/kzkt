@@ -30,7 +30,7 @@ export const requireSessionStore = async (): Promise<SessionStore> => {
   return {
     kind: "account",
     store: toAccountStore({ accountId: session.user.id, login: session.login }),
-    author: toCommitAuthor(session.user),
+    author: toCommitAuthor({ ...session.user, gitHubLogin: session.gitHubLogin }),
   };
 };
 

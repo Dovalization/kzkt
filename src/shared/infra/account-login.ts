@@ -25,8 +25,13 @@ export const toLoginSegment = (text: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const readSaidLogin = ({ authProviderId, profile, email }: SignIn): string | undefined => {
-  if (authProviderId === "github") return GitHubProfile.safeParse(profile).data?.login;
+/** The login of a GitHub sign-in, in GitHub's own case. Absent for any other sign-in. */
+export const toGitHubLogin = ({ authProviderId, profile }: SignIn): string | undefined =>
+  authProviderId === "github" ? GitHubProfile.safeParse(profile).data?.login : undefined;
+
+const readSaidLogin = (signIn: SignIn): string | undefined => {
+  const { authProviderId, profile, email } = signIn;
+  if (authProviderId === "github") return toGitHubLogin(signIn);
   if (authProviderId === "sso") {
     const ssoProfile = SsoProfile.safeParse(profile).data;
     const ssoEmail = ssoProfile?.email;

@@ -10,7 +10,7 @@ import {
   withConnection,
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/credential-exchange";
-import { toAccountLogin } from "@/shared/infra/account-login";
+import { toAccountLogin, toGitHubLogin } from "@/shared/infra/account-login";
 import authConfig from "@/shared/infra/auth.config";
 import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
@@ -49,6 +49,8 @@ declare module "next-auth" {
      * which signs in again to get one.
      */
     login?: string;
+    /** The GitHub login in GitHub's own case, for a GitHub sign-in only. */
+    gitHubLogin?: string;
   }
 }
 
@@ -129,12 +131,14 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       }
 
       if (account) {
-        token["login"] = toAccountLogin({
+        const accountSignIn = {
           authProviderId: account.provider,
           profile,
           email: user?.email,
           accountId: token.sub ?? "",
-        });
+        };
+        token["login"] = toAccountLogin(accountSignIn);
+        token["gitHubLogin"] = toGitHubLogin(accountSignIn);
         const parsed = SignedInAccount.safeParse(account);
         const connection = parsed.success
           ? buildSignInConnection(account.provider, parsed.data)
@@ -173,6 +177,8 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       if (token.sub) session.user.id = token.sub;
       const login = token["login"];
       if (typeof login === "string") session.login = login;
+      const gitHubLogin = token["gitHubLogin"];
+      if (typeof gitHubLogin === "string") session.gitHubLogin = gitHubLogin;
 
       session.connections = buildPublicConnections(parseConnections(token["connections"]));
       return session;

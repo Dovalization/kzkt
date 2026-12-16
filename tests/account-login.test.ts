@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toAccountLogin } from "@/shared/infra/account-login";
+import { toAccountLogin, toGitHubLogin } from "@/shared/infra/account-login";
 
 /**
  * The login that names an account's "My local designs" in its address (ADR-047). Its own module,
@@ -40,5 +40,20 @@ describe("the login of an account", () => {
     expect(toAccountLogin({ ...signIn, authProviderId: "sso", profile: {}, accountId: "~~" })).toBe(
       "account",
     );
+  });
+});
+
+describe("the GitHub login of a sign-in", () => {
+  it("is the login in GitHub's own case, for a GitHub sign-in", () => {
+    expect(
+      toGitHubLogin({ ...signIn, authProviderId: "github", profile: { login: "Ada-Lovelace" } }),
+    ).toBe("Ada-Lovelace");
+  });
+
+  it("is absent for any other sign-in, and for a profile with no login", () => {
+    expect(
+      toGitHubLogin({ ...signIn, authProviderId: "sso", profile: { login: "Ada-Lovelace" } }),
+    ).toBeUndefined();
+    expect(toGitHubLogin({ ...signIn, authProviderId: "github", profile: {} })).toBeUndefined();
   });
 });
