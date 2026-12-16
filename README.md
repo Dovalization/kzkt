@@ -5,7 +5,7 @@
 Assemble a system from ready-made components, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
-![The scenario "Every event, written twice", swept from its own traffic to sixteen times it: the event store gives way first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
+![Animation of the board running the scenario "Every event, written twice" as the traffic rises to sixteen times its own: the event store gives way first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
 
 ## Try it
 
