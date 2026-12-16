@@ -1,5 +1,7 @@
 # KZKT
 
+[![check](https://github.com/Dovalization/kzkt/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Dovalization/kzkt/actions/workflows/check.yml?query=branch%3Amain)
+
 Assemble a system from typed blocks, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
