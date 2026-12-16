@@ -19,9 +19,15 @@ the traffic up. You do not need an account.
 - **Turn traffic up and watch it give way.** Each card shows its load against its capacity, its
   status in words, and the figures behind them, as the load changes. A caller shows what it waits
   on, and a failure moves up the call path.
+
+  <img src="docs/media/readme/what-breaks-first.jpg" width="384" alt="The &quot;What breaks first?&quot; panel for the Black Friday case study: the payment provider gives way first, at 6.75 times the traffic, then the cart store, the load balancer and the storefront API.">
+
 - **Read the findings, and apply a fix.** A rule names a problem in the design, for example a retry
   with no timeout. Where the rule can prove a fix, you see the figures before and after, and one
   click applies it.
+
+  <img src="docs/media/readme/fix-preview.jpg" width="1100" alt="The fix preview for &quot;One replica holding state&quot;: a second event store replica takes the errors from 7.1% to 0.1%, and the served rate from 11k to 12k requests a second.">
+
 - **Solve a scenario.** A scenario is a design with a problem and objectives. Submit an attempt, and
   the board grades it against the objectives.
 - **Import what you run.** Start from a set of Kubernetes manifests, or from an OpenTelemetry trace
@@ -67,6 +73,8 @@ The engine also runs as a command line tool, `kzkt`, with no account, no credent
 | `kzkt explain [id]`         | Says what a finding means. With no id, it lists them            |
 | `kzkt fmt [paths…]`         | Writes each design in canonical form                            |
 | `kzkt version`              | Prints the versions of the engine, the registry and the rules   |
+
+<img src="docs/media/readme/check-finding.png" width="832" alt="A terminal where kzkt check finds a retry with no timeout in shop.design.yaml, reports one error and exits with code 1.">
 
 In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check` a path:
 `pnpm kzkt check designs-template` checks the example design in `designs-template/`, and CI also
