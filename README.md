@@ -5,7 +5,7 @@
 Assemble a system from ready-made components, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
-![The scenario "Every event, written twice", swept from its own traffic to sixteen times it. At its own traffic, each card is healthy, p99 is 83 ms, 0.1% of requests fail, and both objectives pass. At twice the load, the event store sheds requests first, and a tick on the slider marks that point. The three nodes in front of it fail and show badges in their footers, 7.1% of requests fail, and one objective of two passes. At 8.75 times, the event store saturates at 424%, the p99 of the answered requests is 186 ms, and 76% of requests fail. At sixteen times, the telemetry firehose also saturates with a backlog of 2.0 million, 86% of requests fail, and no objective passes.](./docs/media/traffic-sweep.gif)
+![The scenario "Every event, written twice", swept from its own traffic to sixteen times it: the event store gives way first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
 
 ## Try it
 
