@@ -20,7 +20,7 @@ the traffic up. You do not need an account.
   status in words, and the figures behind them, as the load changes. A caller shows what it waits
   on, and a failure moves up the call path.
 
-  <img src="docs/media/readme/what-breaks-first.jpg" width="384" alt="The &quot;What breaks first?&quot; panel for the Black Friday case study: the payment provider gives way first, at 6.75 times the traffic, then the cart store, the load balancer and the storefront API.">
+  <img src="docs/media/readme/what-breaks-first.jpg" width="664" alt="The &quot;What breaks first?&quot; panel for the Black Friday case study, beside the board where checkout calls the payment provider: the payment provider gives way first, at 6.75 times the traffic, then the cart store, the load balancer and the storefront API.">
 
 - **Read the findings, and apply a fix.** A rule names a problem in the design, for example a retry
   with no timeout. Where the rule can prove a fix, you see the figures before and after, and one
