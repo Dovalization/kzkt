@@ -86,11 +86,18 @@ baseline:
   confidence:
     replicaCapacityRps:
       tier: vendor-claim
+      url: https://docs.aws.amazon.com/general/latest/gr/sns.html
+      readOn: "2026-12-16"
       note: >-
-        SNS documents 30,000 publishes per second for a standard topic in its
-        largest regions, and less elsewhere. Generic across providers on purpose;
-        the interesting number in a pub/sub design is almost never the topic's
-        limit, it is what the fan-out did to every subscriber.
+        SNS documents 30,000 messages per second for standard topics in US East
+        (N. Virginia), 9,000 in US West (Oregon) and Europe (Ireland), and 1,500
+        or 300 in the other regions. The default takes the largest region's
+        figure. That is a soft quota per account in a region, "combining Publish
+        and PublishBatch API requests" across every topic, not a limit on one
+        topic, so a single topic reaches it only when nothing else in the
+        account publishes. Generic across providers on purpose; the interesting
+        number in a pub/sub design is almost never the topic's limit, it is what
+        the fan-out did to every subscriber.
     serviceTimeMs:
       tier: estimate
       note: >-

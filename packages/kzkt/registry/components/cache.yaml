@@ -132,10 +132,13 @@ baseline:
         what is being rented, and it is not cheap.
     parallelServers:
       tier: vendor-claim
+      url: https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/
+      readOn: "2026-12-16"
       note: >-
-        Redis executes commands on a single thread — the engine's defining
-        property rather than a deployment choice, and I/O threading in 6.0
-        parallelised reading the socket, never the command. At the declared
-        50,000 rps a command takes 20us, so 20us of the 1ms median queues
-        behind that one thread and the rest is a network round trip that
-        queues behind nothing.
+        Redis executes commands on a single thread — in its own words "mostly, a
+        single-threaded server" for command execution — which is the engine's
+        defining property rather than a deployment choice. Modern versions use
+        threads for other work, and not to run commands. At the declared 50,000
+        rps a command takes 20us, so 20us of the 1ms median queues behind that
+        one thread and the rest is a network round trip that queues behind
+        nothing.

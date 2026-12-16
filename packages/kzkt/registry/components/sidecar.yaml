@@ -119,11 +119,17 @@ baseline:
         should be able to say so and watch the chain grow.
     queueCapacity:
       tier: vendor-claim
+      url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto
+      readOn: "2026-12-16"
       note: >-
-        The socket accept queue, the same 511 the kernel grants nginx and Envoy
-        alike, rounded to the model's grid. A sidecar queues connections, never
-        requests — the request it is proxying is waiting on the service behind
-        it, and that queue belongs to the service.
+        The socket accept queue. nginx asks the kernel for 511 in the `backlog`
+        of its `listen` directive, but Envoy's `tcp_backlog_size` defaults to
+        `net.core.somaxconn` on Linux — 4096 since kernel 5.4, 128 before it — so
+        the two do not ask for the same number. 512 is nginx's figure rounded to
+        the model's grid, and it sits below Envoy's default on a current kernel.
+        A sidecar queues connections, never requests — the request it is
+        proxying is waiting on the service behind it, and that queue belongs to
+        the service.
     concurrency:
       tier: rule-of-thumb
       note: >-
