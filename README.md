@@ -1,6 +1,13 @@
-# KZKT
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/kzkt-wordmark-on-dark.png">
+    <img src="docs/media/readme/kzkt-wordmark-on-light.png" width="151" alt="KZKT">
+  </picture>
+</h1>
 
-[![check](https://github.com/Dovalization/kzkt/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Dovalization/kzkt/actions/workflows/check.yml?query=branch%3Amain)
+<p align="center">
+  <a href="https://github.com/Dovalization/kzkt/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Dovalization/kzkt/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
+</p>
 
 Assemble a system from ready-made components, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
