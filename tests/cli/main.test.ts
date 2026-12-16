@@ -388,7 +388,7 @@ describe("kzkt fmt", () => {
   });
 
   it("removes a route that names no edge, which only the formatter does", () => {
-    // F1 in the Phase 52 record: an edge deleted before `0de5afe` left its route behind.
+    // F1 in the Phase 52 record: an edge deleted before `d586ea2` left its route behind.
     plant("checkout.fan-out", "infra/checkout/kzkt");
     const design = planted("checkout.fan-out", "infra/checkout/kzkt");
     const text = readFileSync(design, "utf8");

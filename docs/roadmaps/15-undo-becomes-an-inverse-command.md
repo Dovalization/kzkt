@@ -536,7 +536,7 @@ The round-trip suite also grew a coverage gate: a `Record<Command["op"], true>` 
 refuses to build without a key per arm, plus a runtime check that each named op was actually
 exercised. Verified by adding a fourteenth command and watching TypeScript reject the file.
 
-1031 tests, up from 985 at the phase's start — measured by checking out `f85fa0c` and running
+1031 tests, up from 985 at the phase's start — measured by checking out `87d2a7f` and running
 them, rather than by remembering. Phase 15 is closed.
 
 ## From the roadmap

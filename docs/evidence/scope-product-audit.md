@@ -790,9 +790,9 @@ found four observations:
   the filler it reads 22,757: the in-flight count of the whole design. `node-figures.ts` took
   the same figure off the card for this reason. The inspector also offers "Autoscales with load"
   on a client.
-- Repaired, added 2026-12-13: after `675b6efd`, a client card shows no replica stepper, and a press
-  on its row does not step it. After `419d3dc4`, the inspector of a client shows Sends, P99, Errors
-  and In flight, and no backlog or capacity rows. After `4b2918c6`, it shows no autoscale checkbox.
+- Repaired, added 2026-12-13: after `94523cbe`, a client card shows no replica stepper, and a press
+  on its row does not step it. After `453b0041`, the inspector of a client shows Sends, P99, Errors
+  and In flight, and no backlog or capacity rows. After `05eda0f8`, it shows no autoscale checkbox.
 
 **A19. `network.cross-zone-sync-call` still fires after the user prices the hop.**
 
@@ -1174,9 +1174,9 @@ again in the same step.
   of the posts, which are 2% of the traffic. The timeline reads have a p99 of 57.1 ms, and nothing
   on the board says so. No surface shows a p50 for the design or for a request type. An edge
   shows the p50 and the p99 that its caller waits, which is the workaround.
-- Repaired in part, added 2026-12-13: after `be47a813`, the header gives the p99 of the slowest
+- Repaired in part, added 2026-12-13: after `2a77581c`, the header gives the p99 of the slowest
   request type, and the p50 as well while no errors show. It names the type when the workload has
-  more than one. After `9b2b70ac`, the
+  more than one. After `c6bd6098`, the
   bar stays on one row as it narrows. Below 1,352 px it drops the words "Slowest" and the
   name of the type. Below 1,129 px it drops "of the … answered". The tooltip of the
   readings still names the type. It also says that the p99 counts only the answered requests.
@@ -1216,9 +1216,9 @@ again in the same step.
 - Saw: the inspector of Posts opens at the same scroll, so its name, its fleet and its readings
   are above the view. During the build, the audit typed a name into a field that was not on
   screen, and the name went nowhere.
-- Repaired, added 2026-12-13: after `9427330f`, a new selection opens the inspector at its top.
-  After `a5e8223f`, placing a card puts the focus in its name field, so a name goes to the field
-  that the user sees. After `242db28e`, a fade at the foot of the inspector shows that more lies
+- Repaired, added 2026-12-13: after `59b4b96a`, a new selection opens the inspector at its top.
+  After `f3b54e85`, placing a card puts the focus in its name field, so a name goes to the field
+  that the user sees. After `2066ac93`, a fade at the foot of the inspector shows that more lies
   below.
 
 **A33. Caveats refer to figures "below" them, and the inspector shows none below them.**
@@ -1258,8 +1258,8 @@ again in the same step.
 - Reproduction: size option R. The cache goes from 3 to 32 replicas, and the store from 6 to 14.
 - Saw: 37 clicks on "+". The inspector has no replica field, and the card has no field to type
   into.
-- Repaired, added 2026-12-13: after `9427330f`, "Replicas" is a number field. After `e70bcb61`, a number field puts the stored figure back on blur, trims a paste, and
-  steps along the grid of its step. After `675b6efd`, a client card has no replica stepper.
+- Repaired, added 2026-12-13: after `59b4b96a`, "Replicas" is a number field. After `7fba8667`, a number field puts the stored figure back on blur, trims a paste, and
+  steps along the grid of its step. After `94523cbe`, a client card has no replica stepper.
 
 **A37. The app has no copy of a design, and no comparison of two options.**
 
@@ -1321,8 +1321,8 @@ again in the same step.
   So no surface shows a product name. No note names SQS.
 - The palette also keeps its last search when it opens again. So the user must select the old
   text before each new search.
-- Repaired, added 2026-12-13: after `59c5000b`, the palette matches the products that each
-  component lists. After `edaab5c5`, the port of a client suggests the CDN and the cache. After `fce2f8a9`, a
+- Repaired, added 2026-12-13: after `36dbc829`, the palette matches the products that each
+  component lists. After `dd78fe50`, the port of a client suggests the CDN and the cache. After `f8bbd078`, a
   search lists the best match first, so Return takes it. A search for "CDN" from a client no
   longer puts the load balancer first.
 
@@ -2159,11 +2159,11 @@ for the first type only.**
   and a share of 100% (`by-segment.ts`, `walk.ts`). Nothing said so.
 - Why it matters: the answer changed with no notice. The pass saw it only because the timelines
   showed 10,000 rps where it expected approximately 40,000, and it typed the fan-out again.
-- Repaired, added 2026-12-13: after `e9f4d8f9`, a new request type takes a share of 1/(n+1) and
+- Repaired, added 2026-12-13: after `6e8db9f3`, a new request type takes a share of 1/(n+1) and
   copies the edge values of the first type. The split of reads and writes lost the edge values in
-  the same way, and `7d330689` fixed that path. After `2054deb3`, the traffic panel says that the
+  the same way, and `0c893952` fixed that path. After `c5ade83f`, the traffic panel says that the
   slider and the request types are one control, and that a new type starts as Read. After
-  `d23154e2`, a change of request types is one undo step, with the edges that it re-keyed. An undo
+  `60459a30`, a change of request types is one undo step, with the edges that it re-keyed. An undo
   no longer leaves edges that name types the workload has lost.
 
 **A71. With one request type, no edge can send reads and writes to different nodes, and the
@@ -2180,10 +2180,10 @@ control for it appears only with a second type.**
   `screens/fresh-second-request-type.jpg` shows the boxes.
 - Why it matters: the control that the persona needs stays hidden until the persona does
   something else first.
-- Repaired, added 2026-12-13: Phase 59 closed A71 with no change. After `ab360fee`, each edge of a
+- Repaired, added 2026-12-13: Phase 59 closed A71 with no change. After `3a5cb166`, each edge of a
   workload with one request type shows Reads and Writes under "Carries". The first box that the
-  user clears splits the type into reads and writes. After `ec30b76c`, an edge shows the per-type
-  fields only for the types that can reach it. After `6effd982`, a new edge says that it carries
+  user clears splits the type into reads and writes. After `181980cc`, an edge shows the per-type
+  fields only for the types that can reach it. After `1fbcbdfe`, a new edge says that it carries
   every type, where the other edges of its source carry fewer.
 
 **A72. A fan-out cannot say that its calls are independent, so one failed call fails the whole
@@ -2226,7 +2226,7 @@ inspector.**
   `overflow: hidden`, which still lets the browser scroll it, and the closed inspector sits past
   its right edge (`globals.css`, `ui/sidebar.tsx`). The audit found no call that scrolls it.
 - Why it matters: the persona lost the toolbar and the inspector in the middle of a task.
-- Repaired, added 2026-12-13: after `02149d75`, the frame of the board cannot scroll, so the
+- Repaired, added 2026-12-13: after `05f7508a`, the frame of the board cannot scroll, so the
   toolbar and the inspector stay in view.
 
 **A75. "Lay the design out by flow" can do nothing, and then says nothing.**
@@ -2249,9 +2249,9 @@ inspector.**
   whole design ⇧1". The pass could not zoom out, and placed cards in a crowded view. The pass
   saved no screenshot of it.
 - Why it matters: a first-time user with a mouse does not find the zoom.
-- Repaired, added 2026-12-13: `2cfc1407` (Phase 59 step 4, 2026-12-08) added Ctrl or Cmd with
+- Repaired, added 2026-12-13: `15b28352` (Phase 59 step 4, 2026-12-08) added Ctrl or Cmd with
   plus or minus, which zoom about the middle of the board, and the toolbar buttons Zoom in and
-  Zoom out. After `4096ef5c`, the legend names the wheel pan, the Ctrl wheel zoom at the pointer,
+  Zoom out. After `8e4e3d39`, the legend names the wheel pan, the Ctrl wheel zoom at the pointer,
   the pinch zoom and the keys.
 
 **A77. A placement opens the inspector, and the inspector covers the right fifth of the board.**
@@ -2265,11 +2265,11 @@ inspector.**
   on the inspector. The pass saved no screenshot of it.
 - Why it matters: the persona closed the inspector to get room, and the placement opened it again
   under the pointer.
-- Repaired, added 2026-12-13: after `9427330f`, a card in hand does not open the inspector. A
+- Repaired, added 2026-12-13: after `59b4b96a`, a card in hand does not open the inspector. A
   placement near the right edge lands under the pointer, and the placed card then opens it. After
-  `61b196a1`, a selection that the inspector covers moves the board to the left, until the
-  selection is clear of the inspector. After `3354fc14` and `b3227c5f`, a toast with Undo shows
-  when an edge stops a request type and when the user applies a fix. After `dd3eb0d3`, the pan
+  `241b3c6a`, a selection that the inspector covers moves the board to the left, until the
+  selection is clear of the inspector. After `f8544639` and `5c1d03bf`, a toast with Undo shows
+  when an edge stops a request type and when the user applies a fix. After `7a1846f7`, the pan
   clear of the inspector needs no sidebar around the board.
 
 **A78. The ticks of the traffic slider have no labels, and a row of the list does not move the
@@ -2624,16 +2624,16 @@ of the board beside it shows a point.**
 - Why it matters: two separators in one row make two equal figures look different. The kind is not
   `misleads`, because no number is wrong. A user also cannot read "0.125" as a thousands figure.
   The Board column gives three significant digits, so it gives three decimals only after a leading 0.
-- Repaired, added 2026-12-13: after `43c31f52`, a number field of the inspector is a text field
+- Repaired, added 2026-12-13: after `0952f937`, a number field of the inspector is a text field
   that shows a point in every browser locale. A typed comma becomes a point. A typed letter is
   refused, and ArrowUp and ArrowDown step by the step of the field.
 
 **A88. A solve that throws takes the whole page down, and the board does not come back until a
 reload.**
 
-- Reproduction: on `/try/checkout.fan-out` before `6a653d68`, select the edge from Checkout API to
+- Reproduction: on `/try/checkout.fan-out` before `79c1506e`, select the edge from Checkout API to
   Order records, and type `1e18` into Attempts. The solve throws `RangeError: Invalid array length`.
-  After `6a653d68` the field holds the value to 50, but a design file with `attempts: 1e18` still
+  After `79c1506e` the field holds the value to 50, but a design file with `attempts: 1e18` still
   gives the throw on import.
 - Expected: the board keeps its last answer, and says that the solve failed on this design.
 - Saw: Next's page "This page couldn't load". The path is in two steps. The worker throws, and
@@ -2642,7 +2642,7 @@ reload.**
   `SolutionProvider`, during the render, and nothing catches it.
 - Why it matters: any throw in the solver ends the visit, on a route that a visitor with no account
   can open. The full repair sends a failed answer through the protocol of the worker, and holds the
-  last answer. The test with out-of-range values removes the throws that are known. Since `4fd9875e`,
+  last answer. The test with out-of-range values removes the throws that are known. Since `d7b1c1b7`,
   `src/app/error.tsx` shows the error and offers Try again, Reload, Go back and Home, in place of
   the page of Next.
 

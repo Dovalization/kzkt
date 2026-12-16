@@ -1,6 +1,6 @@
 # Phase 71 — scenarios, starters and import with no account
 
-**Status:** built on 2026-12-10, and deployed on the night of 2026-12-10 at `9acfe99f`, with the
+**Status:** built on 2026-12-10, and deployed on the night of 2026-12-10 at `e306c19c`, with the
 product owner's yes. ADR-046 holds the decision.
 
 **Goal:** a visitor opens a scenario and the tab keeps the attempt. A visitor opens the starter
@@ -73,7 +73,7 @@ repairs for this build, and three choices in them.
 **A dot did not answer a pointer that came from outside its card.** A dot shows on a card that the user
 selects or hovers. Half of each dot is outside the card, so a pointer that came to it from
 outside did not hover the card. A press there started a marquee. The target was 11 px, the
-cursor did not change, and the legend did not name the drag. Five changes (`13af38dd`):
+cursor did not change, and the legend did not name the drag. Five changes (`f9c5569c`):
 
 | Change                                                                                                                                                                       | Story it follows                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -89,7 +89,7 @@ dot. No rule that Phase 49 or Phase 52 decided changed.
 **A refused drop did not say that the card was still in hand.** After a refused drop, the card
 stays in hand until a click or Esc (Phase 49). The message said what was in the way and did not
 say how to put the card down. Its new last sentences, from N4b, are "The card is still in your hand. Click a clear spot, or
-press Esc." (`76a56378`)
+press Esc." (`5c5397cf`)
 
 ## Done when
 

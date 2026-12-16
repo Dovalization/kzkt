@@ -351,7 +351,7 @@ of the document; a row here is one change — a command, not a state. It is `Des
 reads read better for it: `listHistory`, `historyWindow`, `appendHistory`. The migration was
 regenerated rather than followed by a rename, since it had only ever run on two local databases.
 
-1040 tests and 68 database tests, up from 1031 and 41 — measured by checking out `b0204f2` and
+1040 tests and 68 database tests, up from 1031 and 41 — measured by checking out `f192ba8` and
 running both, not remembered. Almost all of the growth is in `tests/db/`, which is where a
 phase about persistence and authorization ought to put it, and which `pnpm check` does not run.
 Phase 16 is closed.

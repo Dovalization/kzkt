@@ -112,7 +112,7 @@ matters.
 
 The arc says the reconnect-replay machinery survives, and locates it in Phase 17. It is not
 there. `src/design/reconcile.ts`'s `rebasedPatch` was introduced by
-`fc459ea feat(design): a refused save replays unsaved work instead of discarding it` for the
+`cbf6ae9 feat(design): a refused save replays unsaved work instead of discarding it` for the
 **autosave 409** path, imports nothing from `@/realtime`, and lives in the `design` context.
 Phase 17 added a second _trigger_, not the mechanism.
 

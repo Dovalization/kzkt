@@ -242,7 +242,7 @@ writes 108 solves to a file, and the file is the same before and after each rena
 
 ## What went to production
 
-- **2026-12-12, at `28023ee2`.** The public names are deployed. They are the format line
+- **2026-12-12, at `f0918779`.** The public names are deployed. They are the format line
   `kzkt/design@1`, the rule ids with the notice for an old id, the names of the solve output and
   the words on the screen.
 - **Still to come.** Inside the package, the word segment becomes request class. The word failure

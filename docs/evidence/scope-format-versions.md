@@ -1,7 +1,7 @@
 # Registry migration, investigated — the open item names the wrong file
 
 > **Acted on, 2026-09-06.** Its central finding — that `CliConfig` strips unknown keys
-> silently — was fixed in `c520cec`: the schema is a `z.strictObject`, an unknown key refuses
+> silently — was fixed in `d2267dc`: the schema is a `z.strictObject`, an unknown key refuses
 > and names the keys this build reads, and `tests/cli/main.test.ts` pins it. What survives is
 > the trigger rather than the task; `CLAUDE.md`'s open item carries it. The rest of the note is
 > the evidence, unchanged.

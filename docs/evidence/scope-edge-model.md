@@ -1,6 +1,6 @@
 # The edge model, audited: what it says, what it does, and the model in one sentence
 
-_2026-09-10. This note came after the Phase 51 follow-ups (`ec59a6e` to `9fd3559`). Two picker
+_2026-09-10. This note came after the Phase 51 follow-ups (`f03bfa3` to `2650057`). Two picker
 repairs were then in the working tree and not committed. `testbeds/edge-model-probes.ts`
 reproduces each defect below, so each claim has a measurement behind it._
 
@@ -28,13 +28,13 @@ table are now false.
 
 | Writer                 | Writes                                                                  | Since              |
 | ---------------------- | ----------------------------------------------------------------------- | ------------------ |
-| `connectCommands`      | `from.side` and `to.side` always, and `to.slot` on a dot                | ADR-037, `86fbc96` |
-| `finishEdgeEnd`        | the `{ side, slot }` of the dropped end on a dot, and nothing on a face | `86fbc96`          |
+| `connectCommands`      | `from.side` and `to.side` always, and `to.slot` on a dot                | ADR-037, `6bbcc9d` |
+| `finishEdgeEnd`        | the `{ side, slot }` of the dropped end on a dot, and nothing on a face | `6bbcc9d`          |
 | `placeNodeCommands`    | `from.side`, only when the drop agrees with the pull                    | 51.2               |
 | `spliceNodeCommands`   | `to.side` on the first half, and `from.side` on the second half         | Phase 49           |
 | `segmentDragging`      | `via`                                                                   | Phase 45           |
 | `layeredLayout`        | `via`, for each edge that it divides                                    | Phase 48           |
-| `designWithPendingEnd` | both sides, and the slot on the held end. Preview only.                 | `fba98f4`          |
+| `designWithPendingEnd` | both sides, and the slot on the held end. Preview only.                 | `b0b9a09`          |
 
 | Clearer             | Clears                                                                                   | When                   |
 | ------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
@@ -127,13 +127,13 @@ says "neither `a` nor `b` moves", but the end on `b` moved.
 ### 2.7 A new neighbour on a side moves the corner of an untouched edge (P7) — E5
 
 Add `a → c` to a side that already has `a → b`. The stub of `a → b` grows from 24 to 48, and the
-middle segment of its Z moves 12 units. The port stays in position, because of `ec59a6e`. The
+middle segment of its Z moves 12 units. The port stays in position, because of `f03bfa3`. The
 corner moves.
 
 **Cause.** In `resolveEdgeAnchors`, `standoff` is `ORTHOGONAL_STUB + index × STUB_PITCH`. Here
 `index` is the position of the edge in the sort order of the side, so its value changes with the
 neighbours, by design. `scope-edge-placement.md` §2.4 named this ("the stub is the edge's
-INDEX"). The exception for bent edges at `f4aa8ab` repaired the case where the stub removed a
+INDEX"). The exception for bent edges at `be7ad3d` repaired the case where the stub removed a
 bend. It did not repair the case where the stub moves a corner.
 
 ### 2.8 A new fixed side for an end keeps a bend that now draws a spike (P8) — E9
@@ -175,7 +175,7 @@ the wrong thing. Together, they are the reason why nobody saw the ten defects ab
 - **`claimSides` describes a `towards` that it does not compute.** The comment says that an edge
   with waypoints aims at the first waypoint. The code always returns `other.position`.
 - **`keptWaypoints` is for a case that does not occur alone now.** Its docstring says that the
-  trim is for a stub that grew past a waypoint. `f4aa8ab` gave bent edges the plain stub, so a
+  trim is for a stub that grew past a waypoint. `be7ad3d` gave bent edges the plain stub, so a
   stub does not grow past a waypoint now. The only input that still gets to the trim is an old
   `via`, as in §2.3 and §2.8. `edge-bends.ts` then says that the hidden waypoint "is still an
   instruction, and moving the node it hides behind brings it back". The claim is false, because
@@ -327,7 +327,7 @@ The whole model is in that sentence: two kinds of end, one kind of bend, and one
 
 | Today                                                                                           | Under the sentence                                                                                                                                                                             |
 | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ side }` and `{ side, slot }` are both "fixed"                                                | A `slot` means **yours**, and a `side` alone means **the board's**. The file already says this: since `86fbc96`, a dot always writes a slot, and a face never does. No migration is necessary. |
+| `{ side }` and `{ side, slot }` are both "fixed"                                                | A `slot` means **yours**, and a `side` alone means **the board's**. The file already says this: since `6bbcc9d`, a dot always writes a slot, and a face never does. No migration is necessary. |
 | The handle is square if `side` is set, which is every end                                       | Square if `slot` is set. This answers E13 for the whole board, and the arithmetic makes the square rare.                                                                                       |
 | A move releases the moved end, side and slot                                                    | A move chooses the board's ends on the moved card again. **Yours stay.** This answers the open question of the handoff.                                                                        |
 | A carry of both cards clears everything                                                         | Translate `via` by the delta. Touch nothing more.                                                                                                                                              |
@@ -346,7 +346,7 @@ The sentence does not change `facing`, the lattice of `alignedSlots`, `clearTurn
 the stub nesting or `slotOrder`. The arithmetic stays, and the rules over it become one rule.
 
 **The measured decision that it keeps.** "The board chooses again only when you move that card"
-is the own-ends release of `dd22b25`. That rule beat full floating on five of six boards, and it
+is the own-ends release of `5f2f196`. That rule beat full floating on five of six boards, and it
 flips nothing on a card that nobody touched. The sentence states that mechanism for a user, and
 it is not a patch on the inversion.
 
@@ -369,7 +369,7 @@ decision, so it needs an ADR as well as a commit.
 **What it costs.** The meaning of one field changes, and the schema does not. `slot` now records
 who chose the port, and `FORMAT.md` §6.1 gets one more sentence. The mark on the end handle moves
 from `side` to `slot`, and this makes the mark rare again. On the hand-built board, one end in
-seven has it, which is the number that `f3ccdf7` found.
+seven has it, which is the number that `848a749` found.
 
 §2.7 stays. A corner that moves 12 units when a neighbour joins is the price of the nesting. E5
 must state it, and not hide it.
@@ -424,7 +424,7 @@ They are in the order of their value. Each is independent of the model decision.
   The answer did not change: the face is the larger target, and it means "you choose". The only
   way to know is still to watch a person use the board.
 - **A user can want the far end to change when the near card moves.** The sentence says that it
-  does not change, because of the measurement in `dd22b25`. That measurement is of line length.
+  does not change, because of the measurement in `5f2f196`. That measurement is of line length.
   Nobody measured whether a user prefers a shorter line, or a far end that stays in position.
 - **§2.7 can be the real complaint.** A corner that moves 12 units on an untouched edge is a
   small change. The sentence changes each item in §2 except this one. If users mean this

@@ -20,7 +20,7 @@ went first.
 
 ## What is actually there
 
-Measured 2026-08-26 against `main` at `3b8dd38`, after Phase 27.
+Measured 2026-08-26 against `main` at `338ddfb`, after Phase 27.
 
 | File                                         | Lines | Fate                                       |
 | -------------------------------------------- | ----: | ------------------------------------------ |

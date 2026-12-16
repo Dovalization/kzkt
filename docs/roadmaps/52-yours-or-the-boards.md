@@ -91,52 +91,52 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   not remove `routes[edgeId]`, and the format writes each entry. The testbed holds seven such
   entries.
 
-  Fixed in the commands, `0de5afe`. Undo puts the route back with the edge. A file that
+  Fixed in the commands, `d586ea2`. Undo puts the route back with the edge. A file that
   already holds such an entry keeps it when the app opens and saves the file. Then a save
-  changes nothing that nobody changed. `kzkt fmt` removes it, `f90bf4e`.
+  changes nothing that nobody changed. `kzkt fmt` removes it, `ee650bf`.
 
 - **F2. A move deleted the board's side, so the end floated.** The next move of the other
   card then chose that end again, which E2 rules out. The product owner chose to write the side.
-  Fixed, `c40eff5`.
+  Fixed, `e03b966`.
 
   `stale-sides.ts` measured twelve edits on six boards. A foreign flip is an end that
   changes side when its own card does not move. Today's rule gave 2 to 5 foreign flips on
   each board. A written side gave none, at 7% to 31% more line on five boards.
 
 - **F3. No control reversed an edge.** Step 2 fixed `reverseEdge`, but nothing in the app
-  dispatched it. The menu of a selected edge offers Reverse direction. Fixed, `12911f1`.
+  dispatched it. The menu of a selected edge offers Reverse direction. Fixed, `740018b`.
 - **F4. The lists of bend clearers left out the splice.** N3 says that a splice drops the
   bend. E9 and ADR-039 name the splice now. Fixed in this record.
 - **F5. Arrange put a card on a card outside the selection.** `arrangeByFlow` moved the
   result to the old centre of the selection. Nothing checked the other cards against N4.
 
-  Fixed, `5870959`. The arrange moves the laid-out block to the nearest clear place, and moves
+  Fixed, `d5c4b7b`. The arrange moves the laid-out block to the nearest clear place, and moves
   no card outside the selection. If no place within thirty grid steps is clear, it refuses and
   says why. `scope-arrange-overlap.md` priced the three repairs.
 
 - **F6. The preview treated the face of a card as open board.** It drew the line to the
   pointer, and the release attached the end at the port that the board chose. The line
-  jumped on release. `landingUnder` returns the card for a face now. Fixed, `0cf5d19`.
+  jumped on release. `landingUnder` returns the card for a face now. Fixed, `c170f88`.
 - **F7. A held `to` end drew from the wrong end.** `aimingState` used the `to` point for
-  each held end. For a held `to` end, that point is the loose end. Fixed, `403171d`. The
-  defect came from `df3471b`, before this phase.
+  each held end. For a held `to` end, that point is the loose end. Fixed, `275223c`. The
+  defect came from `bfe9436`, before this phase.
 - **F8. An edge with no route entry floated.** Arrange and Reset route removed the entry, and a
   starter has none. Such an edge followed the moves of the other card until a drop wrote an
   end. E12 says that a reset edge behaves like an untouched one, but the board writes the sides
   of an untouched edge.
 
-  Fixed for Reset route and arrange, `2c1b2af`, and for a move, `ff96e3c`. A move writes the
+  Fixed for Reset route and arrange, `7ee500a`, and for a move, `c3d55fd`. A move writes the
   board's side for an end with no entry. Opening a design writes nothing, so the edges of a starter settle when the user moves their cards.
 
 - **F9. Align, distribute and the room a splice makes skipped the move rule.** They moved
   cards with `movesTo` and `moveTo`, so a card kept the sides that the board chose for its old
   position. The line then went the long way round.
 
-  Fixed, `6de7ddc`. All three call `nodeDragCommands` now. When two cards move by different
+  Fixed, `565d882`. All three call `nodeDragCommands` now. When two cards move by different
   amounts, the board chooses its ends on both cards again, and the bend stays where it is.
 
 The grid step moved to a Board settings popover in the top bar, at the request of the product owner
-(`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
+(`0a74ace`). The popover that step 5 removed came back with one setting. That setting is
 not about routes.
 
 ## The second browser check
@@ -162,32 +162,32 @@ The check found no new defect. The arrange put Card B against the Cache card, wh
 
 | Commit    | Subject                                                             |
 | --------- | ------------------------------------------------------------------- |
-| `6d7a246` | Step 0: the picker is told which card offers its ports              |
-| `5914313` | Step 0: the audit, with ten probes                                  |
-| `ba83bde` | Step 1: ADR-039                                                     |
-| `e6f00e8` | Step 2: reversing an edge swaps the ends of its route               |
-| `d5938df` | Step 1: the record and the stories in Simplified Technical English  |
-| `0348658` | Step 3: a pin is a fixed point                                      |
-| `4493580` | Step 4: one function decides what a release writes                  |
-| `b1474ba` | Step 5: a move chooses the board's ends again on the moved card     |
-| `f94d0b1` | Step 5: the walk back onto a stub closes on the other axis          |
-| `3c0780f` | Step 6: the square handle marks a chosen port                       |
-| `3fa7a06` | Step 7: one bend predicate, and the leftovers go                    |
-| `1f4eb54` | The grid step moves to Board settings                               |
-| `403171d` | F7: a held `to` end draws from the end that stayed put              |
-| `0cf5d19` | F6: a line over the face of a card previews what the release writes |
-| `12911f1` | F3: an edge reverses from its menu                                  |
-| `55cd92a` | F2: `stale-sides.ts` measures a written side                        |
-| `c40eff5` | F2: a move writes the new side of the board                         |
-| `57461e3` | The close-out: the browser check, and F1 to F8                      |
-| `5d103cf` | One comparison says whether two routes say the same thing           |
-| `2c1b2af` | F8: reset and arrange write the board's sides                       |
-| `8100acd` | F8: the docs                                                        |
-| `0de5afe` | F1: deleting an edge deletes its route                              |
-| `6de7ddc` | F9: align, distribute and a splice move cards the way a drag does   |
-| `c4f48b5` | F1 and F9: the docs                                                 |
-| `03188a9` | The second browser check                                            |
-| `adfa848` | F5: `arrange-overlap.ts` prices three repairs                       |
-| `ff96e3c` | F8: a move writes the side for an end with no entry                 |
-| `5870959` | F5: an arrange moves the block to the nearest clear place           |
-| `f90bf4e` | F1: `kzkt fmt` removes a route that names no edge                   |
+| `41a947a` | Step 0: the picker is told which card offers its ports              |
+| `631e53a` | Step 0: the audit, with ten probes                                  |
+| `35b1d7b` | Step 1: ADR-039                                                     |
+| `6f8225c` | Step 2: reversing an edge swaps the ends of its route               |
+| `f116252` | Step 1: the record and the stories in Simplified Technical English  |
+| `c8cd38f` | Step 3: a pin is a fixed point                                      |
+| `a64f9a9` | Step 4: one function decides what a release writes                  |
+| `7e59db1` | Step 5: a move chooses the board's ends again on the moved card     |
+| `e1dc28b` | Step 5: the walk back onto a stub closes on the other axis          |
+| `eae05af` | Step 6: the square handle marks a chosen port                       |
+| `d4fbe34` | Step 7: one bend predicate, and the leftovers go                    |
+| `0a74ace` | The grid step moves to Board settings                               |
+| `275223c` | F7: a held `to` end draws from the end that stayed put              |
+| `c170f88` | F6: a line over the face of a card previews what the release writes |
+| `740018b` | F3: an edge reverses from its menu                                  |
+| `eaaac8a` | F2: `stale-sides.ts` measures a written side                        |
+| `e03b966` | F2: a move writes the new side of the board                         |
+| `d78ff94` | The close-out: the browser check, and F1 to F8                      |
+| `781de45` | One comparison says whether two routes say the same thing           |
+| `7ee500a` | F8: reset and arrange write the board's sides                       |
+| `cbf92b8` | F8: the docs                                                        |
+| `d586ea2` | F1: deleting an edge deletes its route                              |
+| `565d882` | F9: align, distribute and a splice move cards the way a drag does   |
+| `2ad21af` | F1 and F9: the docs                                                 |
+| `7a6b70b` | The second browser check                                            |
+| `d9110ca` | F5: `arrange-overlap.ts` prices three repairs                       |
+| `c3d55fd` | F8: a move writes the side for an end with no entry                 |
+| `d5c4b7b` | F5: an arrange moves the block to the nearest clear place           |
+| `ee650bf` | F1: `kzkt fmt` removes a route that names no edge                   |

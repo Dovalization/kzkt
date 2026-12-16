@@ -17,11 +17,11 @@ neither of them slash.
 
 | Commit    | Subject                                                     |
 | --------- | ----------------------------------------------------------- |
-| `7d24f08` | the command primitives, vendored and adapted in four places |
-| `dccf88e` | a ghost button shows its pressed state                      |
-| `e82d276` | place a component from a palette                            |
-| `15e7287` | rank the insertion menu by what you have used               |
-| `8461bbe` | a component's own words, at the foot of the palette         |
+| `b64664d` | the command primitives, vendored and adapted in four places |
+| `de0948f` | a ghost button shows its pressed state                      |
+| `b4f5ec5` | place a component from a palette                            |
+| `c375de7` | rank the insertion menu by what you have used               |
+| `c16d65a` | a component's own words, at the foot of the palette         |
 
 ⌘⇧P opens it, or **Add node** in the board's context menu. `⏎` places at the camera focus
 and dismisses. `⇧⏎` stars the row under the pointer. `⌥S` shows only the starred.

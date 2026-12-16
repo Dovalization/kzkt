@@ -410,7 +410,7 @@ thread pool, no queue limit and no shed (§2.4).
 The measurement covers the 15 server counts of the registry, with three seeds at each point. The
 servers come from the mean service time (§1.1). `docs/evidence/testbeds/erlang-c/old-and-new-factor.ts`
 prints the table and the ranges in about 35 s, and writes no file. The ranges of 2026-09-01 were
-+96% to +1,920% and −2% to +40%, and the message of commit `bee2fab` is their one record.
++96% to +1,920% and −2% to +40%, and the message of commit `2e9c5fb` is their one record.
 
 **A shallow buffer is an M/M/c/K queue** _(2026-12-09)_. A replica has a shallow buffer where its
 threads and its queue leave 64 places or fewer above its servers. There, `waitRatio` is the mean
@@ -1716,7 +1716,7 @@ file covers them:
   so its pool wait decreases by the same time. The p50 adds the pool wait in full and the wait of
   the calls at its median. So the p50 falls by 6.7×10⁻⁵ at each step of 0.05×.
 
-Item 24 of §8 broke both relations of traffic until `da49b116` repaired it on 2026-12-09. One
+Item 24 of §8 broke both relations of traffic until `3644eda6` repaired it on 2026-12-09. One
 App Server with 4 threads refused 24.7% of its requests at 0.9 of its rate, and 5.1% at its rate.
 The two tests of item 24 were expected failures until the repair. They pass now.
 

@@ -17,7 +17,7 @@ document had scoped four paragraphs in.
 
 `strokeFlowDashes` places each dash at `index * period - phase`, so a rising phase walks
 every dash toward distance zero — the START of the path. **The traffic animation had been
-running target → source on every edge on the board since `f22b073`, 2026-07-31**, the commit
+running target → source on every edge on the board since `a0f6c09`, 2026-07-31**, the commit
 that introduced flowing edges at all. 698 commits. Every phase from 1 to 44.
 
 **It survived because it was structurally unfalsifiable.** The only thing on the board that
@@ -380,7 +380,7 @@ anchors, a `routes` sidecar, orthogonal wiring, waypoints. Most of what it actua
 #### The flow had been running backwards for 698 commits
 
 `strokeFlowDashes` walks each dash toward distance zero, so the traffic animation had been
-running target → source on every edge on the board since `f22b073` on 2026-07-31 — the
+running target → source on every edge on the board since `a0f6c09` on 2026-07-31 — the
 commit that introduced flowing edges at all. Every phase from 1 to 44.
 
 It survived because the only mark that states an edge's direction independently is the
@@ -507,7 +507,7 @@ holds, so deleting it leaves every edge drawing. `setEdgeRoute` / `unsetEdgeRout
 sidecar it needs" item `docs/evidence/design-doc.md` and `CLAUDE.md` both carried open.
 
 **The flow had been running backwards for 698 commits** — target → source on every edge since
-`f22b073`, 2026-07-31, the commit that introduced flowing edges. It survived because the one
+`a0f6c09`, 2026-07-31, the commit that introduced flowing edges. It survived because the one
 mark that could contradict it, the arrowhead, was drawn under the port disc on every edge.
 No test could have caught it: the geometry is correct and nothing is wrong except which way
 time runs. **A visual channel that nothing else can contradict will stay wrong indefinitely**,

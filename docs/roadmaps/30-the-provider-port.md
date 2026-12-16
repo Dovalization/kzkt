@@ -18,7 +18,7 @@ code matches GitHub, so it was not written. First contact with a real installati
 response shapes get confirmed.
 
 Re-scoped rather than scoped: `docs/evidence/scope-repo-connect.md` is the investigator note
-behind it, written 2026-08-19 against the tree at `e9f3d4e`. **Four of its eight recorded
+behind it, written 2026-08-19 against the tree at `7bae1ca`. **Four of its eight recorded
 contradictions are dead**, killed by phases that landed after it was written, and the section
 below says which and why — because a note that is half-true is worse than one that is old, and
 somebody will read it.

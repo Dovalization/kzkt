@@ -593,13 +593,13 @@ the findings were mostly about prose — which turned out to be where the damage
 
 #### Twenty sentences, and the commit that broke them said it had not
 
-`1c23c92` — "retire `own`, and name the ref lookup it hid" — renamed the walk's local `own` to
+`4ce0461` — "retire `own`, and name the ref lookup it hid" — renamed the walk's local `own` to
 `nodeP99`, correctly, and closed with _"Prose is untouched. 627 uses of 'own' as ordinary English
 are doing real work."_ It was not. The replacement ran across comments too, so the solver's
 densest documentation read "furthest past its nodeP99 ceiling", "a shedding node's nodeP99 failure
 rate", "All `settle` can answer on its nodeP99".
 
-`e3a8713`, another naming audit, left `totalOffered` spelled `totalFromfered` — an `Of`→`From`
+`91b5ba6`, another naming audit, left `totalOffered` spelled `totalFromfered` — an `Of`→`From`
 sweep that caught the middle of a word. Both survived because nothing reads a comment or a
 local's spelling, which is the gap a readability pass exists for and the reason it cannot be a
 lint rule.

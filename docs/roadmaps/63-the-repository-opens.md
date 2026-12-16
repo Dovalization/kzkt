@@ -41,15 +41,15 @@ most.
 
 | Work                                                                   | Where               |
 | ---------------------------------------------------------------------- | ------------------- |
-| One licence, Apache-2.0                                                | `d6a6e3a5`, ADR-041 |
-| A clone runs with `AUTH_SECRET` and `DEV_SIGN_IN=1`, and no GitHub App | `195637ff`          |
-| The unbuilt share-link schema is deleted                               | `1abdd7ae`          |
+| One licence, Apache-2.0                                                | `5e9de9b0`, ADR-041 |
+| A clone runs with `AUTH_SECRET` and `DEV_SIGN_IN=1`, and no GitHub App | `b3163877`          |
+| The unbuilt share-link schema is deleted                               | `29df9c0a`          |
 | This repository commits with the noreply address                       | local git config    |
 | No workflow uses `pull_request_target`                                 | checked 2026-12-07  |
 
 ## Steps
 
-0. **The history.** The files have no name of another project since `3d8ba6f1`. The history
+0. **The history.** The files have no name of another project since `b249d9a4`. The history
    still has such names. From 2026-09-02, 25 commits hold one in a file, and 4 hold one in the
    message. Some documents of that time are not in the files now. `git filter-repo` removes
    those documents and replaces each name, in each file and in each message. Three commits changed

@@ -20,9 +20,9 @@ for it; this is what building it found.
 
 | Commit    | Subject                                                               |
 | --------- | --------------------------------------------------------------------- |
-| `bcd4beb` | the crest, the title strip, and a card that grew to hold its own name |
-| `ab8549e` | sink the crest into the card, which is what makes 192 affordable      |
-| `de64c05` | the status shares the row of the figure that IS it                    |
+| `12a635b` | the crest, the title strip, and a card that grew to hold its own name |
+| `49a1830` | sink the crest into the card, which is what makes 192 affordable      |
+| `63a36aa` | the status shares the row of the figure that IS it                    |
 
 ## 2. The card is 192 square, and it took three tries to get there
 

@@ -1,6 +1,6 @@
 # Demolition I — scoping notes
 
-Investigation dated 2026-08-19, against `main` at `e9f3d4e`. Read-only; nothing in the
+Investigation dated 2026-08-19, against `main` at `7bae1ca`. Read-only; nothing in the
 repo was touched. Authority for the arc is `docs/evidence/git-native.md`; house style taken from
 `docs/roadmaps/19-the-file-format.md` / `-20.md` / `-21.md`.
 
@@ -175,7 +175,7 @@ src/design/reconcile.ts
 
 **It imports nothing from `@/realtime`, nothing from `render/`, nothing from `board/`, and
 nothing impure.** Git history confirms provenance: `git log -S rebasedPatch` returns one
-commit, `fc459ea feat(design): a refused save replays unsaved work instead of discarding
+commit, `cbf6ae9 feat(design): a refused save replays unsaved work instead of discarding
 it` — it was built for the **autosave 409 stale-save** path, not for the socket.
 
 Its wiring:
@@ -349,7 +349,7 @@ under an open session." And `:18`: "Phase 17's reconnect replay is a rebase with
 detection."
 
 Both sentences locate the machinery in Phase 17. It is not there. `rebasedPatch` is
-`src/design/reconcile.ts:144`, introduced by `fc459ea feat(design): a refused save replays
+`src/design/reconcile.ts:144`, introduced by `cbf6ae9 feat(design): a refused save replays
 unsaved work instead of discarding it` — the **autosave 409 stale-save** path, in the
 `design` context, importing nothing from `@/realtime`. Phase 17 added a second _trigger_
 (`onMustReload` → `router.refresh()`), not the mechanism.

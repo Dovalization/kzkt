@@ -1052,7 +1052,7 @@ function fileLineBudgetFindings(file: SourceFile): Finding[] {
  * Still reported, because length IS evidence — a 400-line function is usually
  * doing several things, and the list is a good place to start looking. It is
  * just not evidence enough to block a commit on. The file budget stays an error:
- * `b76e831` already raised it from 500 to 1000 for exactly this reason, and at
+ * `02d83ec` already raised it from 500 to 1000 for exactly this reason, and at
  * that ceiling it catches genuine dumping grounds rather than long-but-coherent
  * files.
  */

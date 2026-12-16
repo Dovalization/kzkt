@@ -26,11 +26,11 @@ and grow gesture violate is a rule that refuses the product's own output.
 
 | Commit    | Subject                                                                |
 | --------- | ---------------------------------------------------------------------- |
-| `37fc4e9` | one name for what a node occupies, and a frame that reserves it        |
-| `ead0177` | a card whose half lands on the grid, and room held for the crest       |
-| `27767c3` | a grown node lands where an arrange would have put it                  |
-| `109a389` | the layout lands on the ladder, so an arrange applies what it computed |
-| `b607b49` | the inside end gives up its fixed side, the outside keeps it           |
+| `4a4eeb9` | one name for what a node occupies, and a frame that reserves it        |
+| `7850b6b` | a card whose half lands on the grid, and room held for the crest       |
+| `27f6705` | a grown node lands where an arrange would have put it                  |
+| `96babb9` | the layout lands on the ladder, so an arrange applies what it computed |
+| `56aa7b4` | the inside end gives up its fixed side, the outside keeps it           |
 
 `drawnNodeBounds(position)` and `drawnNodeExtent()` are the two names, both in
 `node-frame.ts`, and `nodeBounds` stays in `node-geometry.ts` as "the face". The naming

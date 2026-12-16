@@ -54,7 +54,7 @@ Shift. Search the grid offsets in order of distance, and take the first offset a
 arranged card crowds a card outside the selection. The search found a spot within 16 steps on
 each board, so a limit of 30 steps is safe. If the limit gives no spot, refuse and say why.
 
-Built the same day, `5870959`. The product owner chose the shift.
+Built the same day, `d5c4b7b`. The product owner chose the shift.
 
 ## What would make this wrong
 

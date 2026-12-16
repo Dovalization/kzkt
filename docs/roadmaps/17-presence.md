@@ -1379,7 +1379,7 @@ locks and redaction are one shared `openSession`, because a local server with it
 permissions would let you test a model nobody deploys. It has no watch mode, which cost real time
 twice: a stale server is indistinguishable from a fix that does not work.
 
-1419 tests and 99 database tests, up from 1040 and 68 — measured by checking out `efdffb1` and
+1419 tests and 99 database tests, up from 1040 and 68 — measured by checking out `db8215b` and
 running both, not remembered. Every new test was checked by reintroducing the bug it guards, one
 at a time; two of them were vacuous and only the mutation revealed it. Phase 17 is closed.
 

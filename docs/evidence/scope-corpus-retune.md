@@ -4,7 +4,7 @@
 been retuned twice for the same reason.** This note holds what the NEXT model change would have
 cost, so the tuning happens once against a settled model rather than after each step.
 
-The mechanism for a slower write is built and landed (`724dc9a`). What is deferred is **declaring a
+The mechanism for a slower write is built and landed (`88eb604`). What is deferred is **declaring a
 number on any component** — the field is additive, so with nothing declaring it the corpus is
 exactly what it was.
 
@@ -99,7 +99,7 @@ reads). With no write time declared the ratio is 1 at any replica count, so noth
 
 Reading the second reader of the drain found it had drifted twice. `design/fix.ts` replayed
 `queueDepth × replicas ÷ effectiveRps` — the fleet-sized queue over the reachable rate that the
-walk gave up in `0090bc6` — and charged a candidate with `writeCostMultiplier` alone, so a fix
+walk gave up in `7800b02` — and charged a candidate with `writeCostMultiplier` alone, so a fix
 on a store with a declared write time would have searched for a replica count the board
 disagreed with. Both read the walk's functions now.
 

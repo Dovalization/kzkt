@@ -58,7 +58,7 @@ Phase 68, and `MODEL.md` §8 states the error.
 ## What an older build does with the field
 
 The field is in place, so a build from before this phase reads a file that holds it. A scope measured
-this on 2026-12-13, with `main` at `9540a9d9`:
+this on 2026-12-13, with `main` at `fc4dca63`:
 
 | The file holds                      | The parse                        | A save by that build | `kzkt check`                                             |
 | ----------------------------------- | -------------------------------- | -------------------- | -------------------------------------------------------- |
