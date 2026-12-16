@@ -759,10 +759,12 @@ are not mistaken for oversights.
 
   **The CLI without npm.** npm and `npx` cannot install a package from a subfolder, and
   `packages/kzkt/dist/` is not in git. So a release workflow builds the package on a version tag
-  and attaches the `npm pack` output to a GitHub Release. The starter's gate installs from that
+  and attaches the ~~`npm pack`~~ output to a GitHub Release. The starter's gate installs from that
   file (A63). ~~The template `Dovalization/kzkt-designs-starter` must exist too.~~ _Replaced
   2026-12-15: the template is the folder `designs-template/` of this repository, and a team copies
-  it into a new designs repository. No template repository exists._
+  it into a new designs repository. No template repository exists._ _Corrected 2026-12-16: the
+  workflow runs `pnpm pack`, not `npm pack`. Only pnpm applies `publishConfig`, so the tarball of
+  `npm pack` fails `import "kzkt"` (`.github/workflows/release.yml`)._
 
   **The licence review.** ADR-016 gives Apache-2.0 to `packages/kzkt/` and AGPL-3.0 to the app,
   and the product owner asked about MIT. The question that decides it: must the licence stop a

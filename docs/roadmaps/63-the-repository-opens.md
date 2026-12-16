@@ -1,7 +1,10 @@
 # Phase 63 — the repository opens
 
-**Status:** scoped 2026-12-07, and rescoped 2026-12-09. Not started. A step that reads no solver
-figure can start now. The switch waits for Phases 56 and 62.
+**Status:** scoped 2026-12-07, and rescoped 2026-12-09. ~~Not started. A step that reads no solver
+figure can start now. The switch waits for Phases 56 and 62.~~ _Updated 2026-12-16: the switch
+started. Steps 3 to 7 and 10 to 13 are done, and step 0 had a rehearsal. The switch does step 0,
+then steps 1, 8, 9 and 14. Phase 56 closed on 2026-12-09, and Phase 62 was superseded on
+2026-12-10._
 
 **Goal:** the repository is public on GitHub, and a stranger who opens it can understand it,
 run it and use the board.
@@ -82,11 +85,15 @@ most.
    `research-round-2-citation-verification.md` into `docs/evidence/`. Rename the root package
    from `kzkt` to `kzkt-web`, because the engine package has the same name.
 8. **The CLI release.** npm cannot install a package from a subfolder. A workflow builds the package
-   on a version tag and attaches the output of `pnpm pack` to a GitHub Release. The template
+   on a version tag and attaches the output of `pnpm pack` to a GitHub Release. ~~The template
    `Dovalization/kzkt-designs-starter` must exist, and the gate of the starter installs from that file
-   (A63). _(Workflow built 2026-12-09: `.github/workflows/release.yml`. The release holds two files,
-   and nothing goes to the npm registry. `kzkt.mjs` is the CLI with its dependencies inside, for a
-   user with Node and nothing else. The tarball is the package, for `import "kzkt"`. The workflow
+   (A63).~~
+   _Replaced 2026-12-15. The template is the folder `designs-template/` of this repository. A team
+   copies it into a new designs repository, and its gate downloads `kzkt.mjs` from the release
+   (A63). No template repository exists._ _(Workflow built 2026-12-09:
+   `.github/workflows/release.yml`. The release holds two files, and nothing goes to the npm
+   registry. `kzkt.mjs` is the CLI with its dependencies inside, for a user with Node and nothing
+   else. The tarball is the package, for `import "kzkt"`. The workflow
    runs both outside the checkout before it makes the release. The dry run found that `npm pack`
    keeps the `exports` that name the TypeScript source. Only pnpm applies `publishConfig`, so the
    tarball of `npm pack` runs the CLI and fails `import "kzkt"`. The tag and the release wait for
@@ -145,7 +152,9 @@ switch.
   first. `src/app/error.tsx` shows the error and four ways out. The full repair through the worker
   is still open.
 - **Where the case study lives.** In the repository, in `docs/`, in a file called case-study.md that is not written yet. A copy on a site can come later (decided 2026-12-10).
+  _Updated 2026-12-16: it is `docs/case-study/black-friday.md`, and the README links to it._
 - **What points at the new repository.** The Vercel project, the remote of each clone, and the
-  template `Dovalization/kzkt-designs-starter`.
+  template `Dovalization/kzkt-designs-starter`. _Updated 2026-12-15: no template repository exists.
+  The folder `designs-template/` and its links name this repository._
 - **The task of the agent in the fresh pass.** The product audit gave its agent option W of the
   feed.

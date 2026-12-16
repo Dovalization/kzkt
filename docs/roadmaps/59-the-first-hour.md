@@ -171,6 +171,16 @@ Four items are reproduced first, because the agent's report alone does not show 
 - The board shows two nodes in red during an update, while the panel says one of them holds. This
   is the candidate.
 
+_Updated 2026-12-15: the reproduction ran, and the product owner decided each item._
+
+- The short edge is partly a defect. Only the middle of a short edge selects it, and a click near
+  an end selects nothing or the card. Its repair comes after the opening.
+- The shards are set in the inspector of the store, in an editable field below the Observed block.
+  The item is closed.
+- Both toolbar icons have an accessible name and a tooltip. The item is closed.
+- No card showed a red that was not its state before or after the edit. A red that an edit cures
+  stays for 0.3 to 0.55 s in a dev build. The candidate is closed.
+
 ## Each observation
 
 | Observation | Result                                                                      | Commit     |
@@ -203,3 +213,5 @@ Nothing in "Done when" is open. The final fresh pass is the last of its items, a
 2026-12-15. JOURNEYS D1.1 waited for this pass.
 
 Three findings and one candidate of that pass wait for a reproduction. See "The final fresh pass".
+_Updated 2026-12-15: the reproduction closed two findings and the candidate. The repair of the
+short edge comes after the opening._
