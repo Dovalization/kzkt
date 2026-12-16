@@ -4,18 +4,28 @@ import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
 
-const REPLICAS_SPREAD_READS =
-  "Replicas spread its reads, not its writes: every replica applies every write.";
+/** One answer to "what moves this break?": the lever, then what it does. */
+export interface WriteLimitLine {
+  lever: string;
+  effect: string;
+}
+
+const MORE_REPLICAS: WriteLimitLine = {
+  lever: "More replicas",
+  effect: "spread its reads, not its writes: every replica applies every write.",
+};
+
+const MORE_SHARDS: WriteLimitLine = { lever: "More shards", effect: "spread its writes." };
 
 export interface WriteLimitNote {
-  note: string;
-  /** The component's own help for its shards, which says what moves a write break. */
-  shardsHelp?: { label: string; help: string } | undefined;
+  replicas: WriteLimitLine;
+  /** For a store with shards to set, with the component's own help for them. */
+  shards?: (WriteLimitLine & { help: { label: string; help: string } }) | undefined;
 }
 
 /**
- * Why another replica does not move a datastore's break, for a store that takes writes and has a
- * replica for each shard or more, and the shards help to show beside it as a line of its own.
+ * What more replicas and more shards each do to a datastore's break, for a store that takes writes
+ * and has a replica for each shard or more.
  */
 export const findWriteLimitNote = (
   nodeId: string,
@@ -39,10 +49,10 @@ export const findWriteLimitNote = (
 
   const shardsParam = component.params.find((param) => param.key === "shards");
   return {
-    note: REPLICAS_SPREAD_READS,
-    shardsHelp:
+    replicas: MORE_REPLICAS,
+    shards:
       shardsParam?.help === undefined
         ? undefined
-        : { label: shardsParam.label, help: shardsParam.help },
+        : { ...MORE_SHARDS, help: { label: shardsParam.label, help: shardsParam.help } },
   };
 };

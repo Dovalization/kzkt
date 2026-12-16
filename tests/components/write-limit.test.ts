@@ -50,17 +50,20 @@ const shardsHelpOf = (componentId: string): string | undefined =>
   REGISTRY.get(componentId)?.params.find((param) => param.key === "shards")?.help;
 
 describe("findWriteLimitNote", () => {
-  it("gives the reason and the store's own help for its shards as two items, when writes reach a replicated store", () => {
+  it("says what more replicas and more shards each do, with the store's own help for its shards, when writes reach a replicated store", () => {
     const note = noteFor(
       { id: "kv", componentId: "keyvalue-store", replicas: 2 },
       READS_AND_WRITES,
     );
 
-    expect(note?.note).toMatch(/^Replicas spread its reads, not its writes/);
-    expect(note?.note).not.toContain("Shards");
-    expect(note?.shardsHelp).toEqual({
-      label: "Shards",
-      help: shardsHelpOf("keyvalue-store") ?? "no help",
+    expect(note?.replicas).toEqual({
+      lever: "More replicas",
+      effect: "spread its reads, not its writes: every replica applies every write.",
+    });
+    expect(note?.shards).toEqual({
+      lever: "More shards",
+      effect: "spread its writes.",
+      help: { label: "Shards", help: shardsHelpOf("keyvalue-store") ?? "no help" },
     });
   });
 
@@ -82,10 +85,13 @@ describe("findWriteLimitNote", () => {
     ).toBeUndefined();
   });
 
-  it("gives the reason alone for a store with no shards to set", () => {
+  it("says what more replicas do, and nothing of shards, for a store with no shards to set", () => {
     expect(noteFor({ id: "db", componentId: "sql-store", replicas: 2 }, READS_AND_WRITES)).toEqual({
-      note: "Replicas spread its reads, not its writes: every replica applies every write.",
-      shardsHelp: undefined,
+      replicas: {
+        lever: "More replicas",
+        effect: "spread its reads, not its writes: every replica applies every write.",
+      },
+      shards: undefined,
     });
   });
 

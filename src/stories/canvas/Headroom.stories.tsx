@@ -263,16 +263,17 @@ export const AWriteBoundStore: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
-    await expect(
-      await canvas.findByText(/^Replicas spread its reads, not its writes/, undefined, {
-        timeout: LADDER_TIMEOUT_MS,
-      }),
-    ).not.toHaveTextContent(/Shards/);
+    const replicasLine = await canvas.findByText(/^spread its reads, not its writes/, undefined, {
+      timeout: LADDER_TIMEOUT_MS,
+    });
+    await expect(replicasLine.closest("li")).toHaveTextContent(
+      /^More replicas spread its reads, not its writes: every replica applies every write\.$/,
+    );
 
-    // The shards help is a line of its own: its first sentence, and a button for the rest.
-    await expect(
-      canvas.getByText(/^Shards: How many shards the keyspace is split across\./),
-    ).toBeVisible();
+    // Each lever is an item of its own, and the shards item has a button for the store's help.
+    const shardsLine = canvas.getByText(/^spread its writes\./);
+    await expect(shardsLine.closest("li")).toHaveTextContent(/^More shards spread its writes\./);
+    await expect(shardsLine.closest("li")).not.toBe(replicasLine.closest("li"));
     await userEvent.click(canvas.getByRole("button", { name: "More about Shards" }));
     await expect(await screen.findByText(/asserts a single writer/)).toBeVisible();
   },

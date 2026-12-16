@@ -16,7 +16,6 @@ import { HelpText, InfoHint } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
-import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
 
 import { formatBusy, STATUS_VERB } from "./inspector/status";
@@ -27,7 +26,7 @@ import { useSolution, useSolveInput } from "./solution-provider";
 import { useLadderPool } from "./use-ladder-pool";
 import { findWriteLimitNote } from "./write-limit";
 
-import type { WriteLimitNote } from "./write-limit";
+import type { WriteLimitLine, WriteLimitNote } from "./write-limit";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -478,9 +477,6 @@ function HeadroomBar({
     </>
   );
 
-  const shardsHelpFirstSentence =
-    note?.shardsHelp === undefined ? "" : splitFirstSentence(note.shardsHelp.help).first;
-
   const row =
     onSelect === undefined ? (
       <div className="flex flex-col gap-1">{content}</div>
@@ -499,17 +495,27 @@ function HeadroomBar({
     <div className="flex flex-col gap-1">
       {row}
       {note !== undefined && (
-        <>
-          <p className="text-xs text-muted-foreground-subtle">{note.note}</p>
-          {note.shardsHelp !== undefined && (
-            <p className="text-xs text-muted-foreground-subtle">
-              {note.shardsHelp.label}: {shardsHelpFirstSentence}{" "}
-              <InfoHint subject={note.shardsHelp.label} text={note.shardsHelp.help} />
-            </p>
+        <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground-subtle">
+          <li>
+            <WriteLimitLever line={note.replicas} />
+          </li>
+          {note.shards !== undefined && (
+            <li>
+              <WriteLimitLever line={note.shards} />{" "}
+              <InfoHint subject={note.shards.help.label} text={note.shards.help.help} />
+            </li>
           )}
-        </>
+        </ul>
       )}
     </div>
+  );
+}
+
+function WriteLimitLever({ line }: { line: WriteLimitLine }) {
+  return (
+    <>
+      <span className="font-medium text-muted-foreground">{line.lever}</span> {line.effect}
+    </>
   );
 }
 
