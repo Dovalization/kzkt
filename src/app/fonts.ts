@@ -4,8 +4,8 @@ import localFont from "next/font/local";
  * The two families, declared once.
  *
  * Schibsted Grotesk carries the words a person wrote; Martian Mono carries
- * everything the system produced -- every figure, the wordmark, and the whole
- * canvas. Two families, which is the cap.
+ * everything the system produced -- every figure and the whole canvas. Two
+ * families, which is the cap.
  *
  * Split out of `layout.tsx` because Storybook needs the same two and never
  * renders a layout. Both `next/font` calls mint a HASHED family name at build

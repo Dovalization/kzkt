@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
@@ -29,17 +30,12 @@ export function AppHeader({ account, children, actions }: AppHeaderProps) {
   return (
     <header className="relative flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
       {/*
-        Tracked TIGHTER than its natural advance, not wider. Martian Mono sets
-        at 0.7em where a typical mono is 0.6, so KZKT is already a wide word --
-        letterspacing on top would spread four consonants into four separate
-        marks. Pulled in, they read as one.
+        The file is exempt from the sign-in gate by its exact path, in
+        `proxy-exemptions.ts`: gated, a visitor gets a broken image. The thin
+        joins vanish below 16px tall, so the mark is never drawn smaller.
       */}
-      <Link
-        href={sceneHref.menu()}
-        className="shrink-0 font-mono text-2xl font-bold tracking-[-0.1em] text-foreground"
-        aria-label="Home"
-      >
-        KZKT
+      <Link href={sceneHref.menu()} className="shrink-0" aria-label="Home">
+        <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="KZKT" width={103} height={24} />
       </Link>
 
       {children}

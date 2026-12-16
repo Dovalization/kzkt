@@ -17,7 +17,7 @@
  * The link preview's picture is here by that same rule rather than as an
  * exception to it: the image describes the product, and a crawler has no
  * session to describe it to. The tab icon and the home-screen icon are here for
- * the same reason, and `/favicon.ico` never reaches the gate at all. It is worth a line because the failure is silent
+ * the same reason, and so is the wordmark every header draws. `/favicon.ico` never reaches the gate at all. It is worth a line because the failure is silent
  * — gated, `/opengraph-image.jpg` answers a crawler with a 307 to `/sign-in`
  * while every tag pointing at it stays perfectly well-formed, so the metadata
  * looks right in the HTML, in review and in every test, and the card renders
@@ -33,6 +33,7 @@ const PUBLIC_PATHS = new Set([
   "/opengraph-image.jpg",
   "/icon.svg",
   "/apple-icon.png",
+  "/brand/kzkt-wordmark-on-dark.svg",
   "/designs/new",
   "/designs/import",
   "/designs/unsaved",
@@ -63,7 +64,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.
  *
- * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
+ * The menu at `/`, the picture a link preview shows, the header's wordmark, `/sign-in` so the gate's own
  * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/import`), the
  * shared store in this browser (`/designs/local/public` and one name below it, ADR-047), the old
  * `/designs/unsaved` addresses that redirect to it, and the scenarios, `/scenarios` and one id

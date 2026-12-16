@@ -53,6 +53,8 @@ const config: StorybookConfig = {
     name: "@storybook/nextjs-vite",
     options: {},
   },
+  // The header draws the wordmark from `public/brand/`, at the path the app serves it on.
+  staticDirs: [{ from: "../public/brand", to: "/brand" }],
   managerHead: (head) => `${basePath}${head}`,
   previewHead: (head) => `${basePath}${head}`,
   /**

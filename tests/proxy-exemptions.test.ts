@@ -35,6 +35,15 @@ describe("isExemptRoute", () => {
     },
   );
 
+  it("exempts the wordmark the header draws, which a visitor sees before signing in", () => {
+    expect(isExemptRoute("/brand/kzkt-wordmark-on-dark.svg")).toBe(true);
+  });
+
+  it("does not exempt the rest of public/brand/", () => {
+    expect(isExemptRoute("/brand/kzkt-wordmark-on-light.svg")).toBe(false);
+    expect(isExemptRoute("/brand/")).toBe(false);
+  });
+
   it.each([
     "/designs/new",
     "/designs/import",

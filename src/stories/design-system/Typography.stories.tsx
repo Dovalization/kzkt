@@ -101,7 +101,7 @@ export const Scale: Story = {
 
       <Section
         title="Weight"
-        hint="Two for the sans — 400 and 500 — because that is what the app asks for. 600 was declared and then requested by nothing once the four canvas tooltip titles joined the frame at font-medium, and a face nobody renders is a download nobody needed. Mono adds 700 for the wordmark and the whole board."
+        hint="Two for the sans — 400 and 500 — because that is what the app asks for. 600 was declared and then requested by nothing once the four canvas tooltip titles joined the frame at font-medium, and a face nobody renders is a download nobody needed. Mono adds 700 for the board."
         stacked
       >
         <Row className="text-sm font-normal text-foreground" note="the default, ×1 explicit">
@@ -115,7 +115,7 @@ export const Scale: Story = {
         </Row>
         <Row
           className="font-mono text-sm font-bold text-foreground"
-          note="mono only — wordmark and node names, ×2"
+          note="mono only — node names on the board"
         >
           {SPECIMEN}
         </Row>
@@ -134,15 +134,9 @@ export const Scale: Story = {
 
       <Section
         title="Tracking"
-        hint="Left alone everywhere except two: the eyebrow opens up, and the wordmark closes until the glyphs touch. Martian Mono is wide by default, which is what makes the negative value legible rather than cramped."
+        hint="Left alone everywhere except the eyebrow, which opens up. The wordmark is a drawing in public/brand/, not set type, so it has no tracking here."
         stacked
       >
-        <Row
-          className="font-mono text-2xl font-bold tracking-[-0.1em] text-foreground"
-          note="the wordmark, and only it"
-        >
-          KZKT
-        </Row>
         <Row
           className="text-sm tracking-wide text-muted-foreground uppercase"
           note="every eyebrow, ×20"
