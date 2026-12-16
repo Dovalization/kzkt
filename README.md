@@ -9,7 +9,7 @@ saturates, what queues and what cascades.
 
 ## Try it
 
-Open [kzkt.vercel.app](https://kzkt.vercel.app/), start from a blank design or a starter, and turn
+Open [kzkt.doval.dev](https://kzkt.doval.dev/), start from a blank design or a starter, and turn
 the traffic up. You do not need an account.
 
 ## Features
