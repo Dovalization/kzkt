@@ -18,8 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      # To create the release and upload its asset, and nothing more.
+      # To create the release and upload its assets.
       contents: write
+      # To sign the build provenance with a token from GitHub's OIDC issuer, and
+      # store the attestation.
+      id-token: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@v5
@@ -73,11 +77,35 @@ jobs:
           node kzkt.mjs version
           node kzkt.mjs check checkout.design.yaml --format human
 
+      # Signs which workflow run built each file, so a user can check a download
+      # with `gh attestation verify`. With no predicate input, actions/attest
+      # writes SLSA build provenance.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/kzkt-*.tgz
+            packages/kzkt/standalone/kzkt.mjs
+
+      # The notes are .github/release-notes.md with the version filled in. A
+      # placeholder left over fails the release rather than publishing "{{".
+      - name: Release notes
+        run: |
+          version_line="$(node packages/kzkt/standalone/kzkt.mjs version | paste -sd ' ' -)"
+          sed -e "s|{{TAG}}|${GITHUB_REF_NAME}|g" \
+            -e "s|{{VERSION}}|${GITHUB_REF_NAME#v}|g" \
+            -e "s|{{REPOSITORY}}|${GITHUB_REPOSITORY}|g" \
+            -e "s|{{VERSION_LINE}}|${version_line}|g" \
+            .github/release-notes.md > "$RUNNER_TEMP/release-notes.md"
+          if grep -n '{{' "$RUNNER_TEMP/release-notes.md"; then
+            echo "a placeholder is not filled in"
+            exit 1
+          fi
+
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          download="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/kzkt-*.tgz packages/kzkt/standalone/kzkt.mjs \
             --title "kzkt ${GITHUB_REF_NAME#v}" \
-            --notes "Run it with Node and nothing else: \`curl -LO ${download}/kzkt.mjs\`, then \`node kzkt.mjs check\`. As a package, for \`import \"kzkt\"\`: \`npm install ${download}/kzkt-${GITHUB_REF_NAME#v}.tgz\`. What changed is in packages/kzkt/CHANGELOG.md."
+            --notes-file "$RUNNER_TEMP/release-notes.md"
