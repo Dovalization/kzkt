@@ -7,6 +7,7 @@
  */
 
 const pendingWrites = { count: 0 };
+const waitingForLanding: Array<() => void> = [];
 
 const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
   event.preventDefault();
@@ -22,7 +23,16 @@ export const markWritePending = (): (() => void) => {
     if (landed.isDone) return;
     landed.isDone = true;
     pendingWrites.count -= 1;
-    if (pendingWrites.count === 0)
-      globalThis.removeEventListener?.("beforeunload", handleBeforeUnload);
+    if (pendingWrites.count > 0) return;
+    globalThis.removeEventListener?.("beforeunload", handleBeforeUnload);
+    for (const resolve of waitingForLanding.splice(0)) resolve();
   };
 };
+
+/** Resolves when no write is pending, at once if none is. */
+export const waitForPendingWrites = (): Promise<void> =>
+  pendingWrites.count === 0
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+        waitingForLanding.push(resolve);
+      });

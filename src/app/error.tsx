@@ -2,10 +2,11 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError, usePathname, useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { requestReloadForUpdate } from "@/shared/infra/app-update";
 import { cn } from "@/shared/utils/cn";
 
 import type { ErrorInfo } from "next/error";
@@ -23,10 +24,14 @@ const whatAReloadDoes = (pathname: string): string => {
 export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
   const pathname = usePathname();
   const router = useRouter();
+  const isAppUpdated: boolean = unstable_isUnrecognizedActionError(error);
 
   useEffect(() => {
     console.error(error);
-  }, [error]);
+    if (isAppUpdated) void requestReloadForUpdate();
+  }, [error, isAppUpdated]);
+
+  if (isAppUpdated) return <AppUpdatedPage />;
 
   const detail = error.message === "" ? error.name : `${error.name}: ${error.message}`;
   const reloadNote = whatAReloadDoes(pathname);
@@ -74,6 +79,36 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
           Go back
         </Button>
         <Link href={sceneHref.menu()} className={cn(buttonVariants({ variant: "ghost" }))}>
+          Home
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+/** The page was open across a deploy. Nothing the user did caused it, and a reload fixes it. */
+function AppUpdatedPage() {
+  const homeHref = sceneHref.menu();
+
+  return (
+    <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
+      <div className="flex max-w-2xl flex-col gap-3">
+        <h1 className="text-2xl font-medium">KZKT was updated</h1>
+        <p className="leading-relaxed text-muted-foreground">
+          KZKT was updated while this page was open. Reload to continue. Your edits are saved as you
+          make them.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          Reload the page
+        </Button>
+        <Link href={homeHref} className={cn(buttonVariants({ variant: "ghost" }))}>
           Home
         </Link>
       </div>

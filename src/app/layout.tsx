@@ -1,5 +1,6 @@
 import "./globals.css";
 
+import { AppUpdateListener } from "@/components/app-update-listener";
 import { SignOutListener } from "@/components/auth/sign-out-listener";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <Toaster />
         <SignOutListener />
+        <AppUpdateListener />
       </body>
     </html>
   );
