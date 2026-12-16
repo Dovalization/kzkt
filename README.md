@@ -26,7 +26,7 @@ the traffic up. You do not need an account.
   with no timeout. Where the rule can prove a fix, you see the figures before and after, and one
   click applies it.
 
-  <img src="docs/media/readme/fix-preview.jpg" width="1100" alt="The fix preview for &quot;One replica holding state&quot;: a second event store replica takes the errors from 7.1% to 0.1%, and the served rate from 11k to 12k requests a second.">
+  <img src="docs/media/readme/fix-preview.jpg" width="624" alt="The fix preview for &quot;One replica holding state&quot;: a second event store replica takes the errors from 7.1% to 0.1%, and the served rate from 11k to 12k requests a second.">
 
 - **Solve a scenario.** A scenario is a design with a problem and objectives. Submit an attempt, and
   the board grades it against the objectives.
