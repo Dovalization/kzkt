@@ -729,6 +729,29 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * Publish API lost the ceiling that its search found. The p50 went from
  * 706.0 ms to 796.8 ms at 15.7× and from 705.5 ms to 796.6 ms at 15.85×, the
  * level of the factors on each side. Both still settle.
+ *
+ * ── The object store reads 11,000 requests a second per prefix (signed off 2026-12-16) ──
+ *
+ * The read rate of `object-store` went from 5,500 to 11,000 requests a second
+ * for each replica, in its default and in its baseline. A replica of this
+ * component is one prefix. The S3 user guide, read on 2026-12-16, gives at
+ * least 11,000 GET/HEAD requests a second for each partitioned prefix. 5,500
+ * was its earlier figure. The component states one rate, so the write figure
+ * of 3,500 is not in the model.
+ *
+ * Nothing in this file moved, because no case here uses `object-store`. No
+ * scenario starter, golden, bench tree or test fixture uses it. Thus the
+ * same-figures snapshot and the one-edit sweep did not move. A before and
+ * after solve took 42 designs at 12 traffic factors, from 0.25× to 24×. They
+ * are the starters, the bench trees and each design file in the repository.
+ *
+ * One design moved: `docs/evidence/testbeds/product-audit/filler.design.yaml`,
+ * which is a record. Its `media` node has two prefixes. Its utilisation is half
+ * of what it was: 13.7% to 6.8% at 1×, and 26.4% to 13.2% from 2×. From
+ * 10×, 230 to 265 figures on other nodes move by 0.0057% at most. The solve
+ * settles in 5 rounds where it took 8. No status changed.
+ *
+ * The product owner signed off on 2026-12-16.
  */
 
 const REGISTRY = buildComponentRegistry();

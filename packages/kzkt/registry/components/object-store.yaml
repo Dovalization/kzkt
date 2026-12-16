@@ -44,7 +44,7 @@ params:
     min: 1
     max: 10000000
     step: 1
-    default: 5500
+    default: 11000
     affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
@@ -99,7 +99,7 @@ params:
     placeholder: Provider, storage class, prefix layout, lifecycle rules...
 
 baseline:
-  replicaCapacityRps: 5500
+  replicaCapacityRps: 11000
   serviceTimeMs:
     p50: 90
     p99: 350
@@ -112,10 +112,13 @@ baseline:
   confidence:
     replicaCapacityRps:
       tier: vendor-claim
+      url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html
+      readOn: "2026-12-16"
       note: >-
-        S3 documents 5,500 GET/HEAD per second per partitioned prefix, and 3,500
-        for writes. The read figure is taken because the archetype models one
-        rate and reads dominate every design that reaches for this.
+        The S3 user guide gives "at least 3,500 PUT/COPY/POST/DELETE or 11,000
+        GET/HEAD requests per second per partitioned prefix". The read figure is
+        taken because the archetype models one rate and reads dominate every
+        design that reaches for this.
 
         **A "replica" here is a PREFIX, not a machine** — the same move
         `cdn` makes with a point of presence, and for a better reason: the
