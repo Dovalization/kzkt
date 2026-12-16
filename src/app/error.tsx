@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { unstable_isUnrecognizedActionError, usePathname, useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { requestReloadForUpdate } from "@/shared/infra/app-update";
+import { claimReloadInThisPage, requestReloadForUpdate } from "@/shared/infra/app-update";
 import { cn } from "@/shared/utils/cn";
 
 import type { ErrorInfo } from "next/error";
@@ -25,13 +25,15 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
   const pathname = usePathname();
   const router = useRouter();
   const isAppUpdated: boolean = unstable_isUnrecognizedActionError(error);
+  // The claim holds for the whole page load, so a second render gets the same answer.
+  const [isReloadClaimed] = useState(() => isAppUpdated && claimReloadInThisPage());
 
   useEffect(() => {
     console.error(error);
-    if (isAppUpdated) void requestReloadForUpdate();
-  }, [error, isAppUpdated]);
+    if (isReloadClaimed) void requestReloadForUpdate();
+  }, [error, isReloadClaimed]);
 
-  if (isAppUpdated) return <AppUpdatedPage />;
+  if (isAppUpdated) return isReloadClaimed ? <ReloadingPage /> : <AppUpdatedPage />;
 
   const detail = error.message === "" ? error.name : `${error.name}: ${error.message}`;
   const reloadNote = whatAReloadDoes(pathname);
@@ -86,7 +88,18 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
   );
 }
 
-/** The page was open across a deploy. Nothing the user did caused it, and a reload fixes it. */
+/** The reload for an update is on its way, and the page after it says why. */
+function ReloadingPage() {
+  return (
+    <main className="container flex min-h-dvh items-center justify-center">
+      <p role="status" className="text-sm text-muted-foreground">
+        Reloading…
+      </p>
+    </main>
+  );
+}
+
+/** The page reloaded for an update a moment ago and failed again, or it cannot reload by itself. */
 function AppUpdatedPage() {
   const homeHref = sceneHref.menu();
 
