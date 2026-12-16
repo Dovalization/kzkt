@@ -43,6 +43,11 @@ measurements, so that each one can run again.
 One worked example: a shop sized for its Black Friday peak. [`case-study/black-friday.md`](case-study/black-friday.md)
 is the article, and the design file that it uses is beside it.
 
+## `how-it-was-built.md`
+
+How KZKT was built with AI coding sessions. It says how the project organised the work, what
+stopped a bad change, and what the project had to learn.
+
 ## `media/`
 
 The pictures that the README and the case study show.

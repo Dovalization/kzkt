@@ -13,9 +13,12 @@ A release has two files:
 - `kzkt-<version>.tgz`, the package, for a program that imports `kzkt`.
 
 ```sh
-curl -LO https://github.com/Dovalization/kzkt/releases/download/v<version>/kzkt.mjs
+curl -LO https://github.com/Dovalization/kzkt/releases/latest/download/kzkt.mjs
 node kzkt.mjs check
 ```
+
+That gets the latest release. To keep one version, put `download/v<version>` in place of
+`latest/download`.
 
 In a clone of the KZKT repository, the command is `pnpm kzkt <command>`, and it needs no build.
 Give `check` a path there: `pnpm kzkt check kzkt` checks the designs in `kzkt/`. With no path, it

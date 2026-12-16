@@ -73,13 +73,16 @@ In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check
 CI does. With no path, it also reads the test fixtures and the testbeds, and it reports their
 findings. With a release file, the command is `node kzkt.mjs <command>`.
 
-From the first release, each version tag has a GitHub Release with a standalone `kzkt.mjs` and a
-package tarball. Nothing goes to the npm registry. In CI:
+Each version tag has a GitHub Release with a standalone `kzkt.mjs` and a package tarball. Nothing
+goes to the npm registry. In CI:
 
 ```sh
-curl -LO https://github.com/Dovalization/kzkt/releases/download/v<version>/kzkt.mjs
+curl -LO https://github.com/Dovalization/kzkt/releases/latest/download/kzkt.mjs
 node kzkt.mjs check
 ```
+
+That gets the latest release. To keep one version, put `download/v<version>` in place of
+`latest/download`.
 
 For a new designs repository, copy the folder `designs-template/`. It holds a workflow that does
 this, an example design and a `kzkt.config.yaml` file.
@@ -112,6 +115,8 @@ it, pnpm writes its own lines to standard output before the result.
 - [`docs/adr/`](./docs/adr/): each decision, with the options that lost and why.
 - [`docs/case-study/black-friday.md`](./docs/case-study/black-friday.md): a shop sized for its Black Friday
   peak, with the figures sourced, and what gives way first.
+- [`docs/how-it-was-built.md`](./docs/how-it-was-built.md): how the project was built with AI coding
+  sessions: the workflow, the gates and what they caught.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): how to install, test and propose a change.
 
 ## Licence
