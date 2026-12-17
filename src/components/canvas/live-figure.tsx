@@ -31,7 +31,7 @@ interface LiveFigureProps {
  * Every figure in the traffic bar changes LENGTH as it goes (`5.0k` to `11k`), and laid out to their
  * content, each one shoves its neighbours sideways on every frame.
  *
- * **Monospace is not enough on its own.** The bar is already `font-mono`, so the digits are equal width
+ * **Monospace is not enough on its own.** The figure is `font-mono`, so the digits are equal width
  * and the strings are not. A slot plus `tabular-nums` is what holds the row still.
  *
  * **Left-aligned, and the unit goes INSIDE the slot**, so the slack is at the end of the reading, where a
@@ -43,7 +43,7 @@ export function LiveFigure({ width, align = "left", className, children }: LiveF
   return (
     <span
       className={cn(
-        "inline-block tabular-nums",
+        "inline-block font-mono tabular-nums",
         align === "right" ? "text-right" : "text-left",
         className,
       )}

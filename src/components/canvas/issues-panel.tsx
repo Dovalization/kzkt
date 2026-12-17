@@ -222,7 +222,7 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
         says how much is filed here.
       */}
       <div className="flex items-center gap-2 px-3 py-1.5">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-foreground">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground">
           {group.paths.map((path, pathIndex) => (
             <span key={pathIndex} className="flex items-center gap-1.5">
               {path.map((endpoint, index) => (
@@ -343,7 +343,7 @@ function RuleReference({ finding }: { finding: Finding }) {
           <button
             type="button"
             aria-label={`Why ${finding.title.toLowerCase()}`}
-            className="focus-ring shrink-0 rounded-sm font-mono text-xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
+            className="focus-ring shrink-0 rounded-sm text-xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
           />
         }
       >

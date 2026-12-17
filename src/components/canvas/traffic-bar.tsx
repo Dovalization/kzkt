@@ -162,7 +162,7 @@ export function TrafficBar() {
       */}
         <div
           className={cn(
-            "ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground",
+            "ml-auto flex items-center gap-4 text-sm text-muted-foreground",
             CLOSE_GAP_READINGS,
           )}
         >
@@ -192,7 +192,8 @@ export function TrafficBar() {
                     className={DROP_ANSWERED_WORDS}
                     title="The share of requests that are answered at this traffic"
                   >
-                    of the {answeredText} answered
+                    <span className="font-sans">of the</span> {answeredText}{" "}
+                    <span className="font-sans">answered</span>
                   </span>
                 </LiveFigure>
               ) : (
@@ -213,7 +214,7 @@ export function TrafficBar() {
             <X aria-hidden className="size-3.5" />
             <LiveFigure width={11} className={SHRINK_ERRORS_SLOT}>
               {isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED}
-              <span className={DROP_ERRORS_WORD}> errors</span>
+              <span className={cn("font-sans", DROP_ERRORS_WORD)}> errors</span>
             </LiveFigure>
           </span>
         </div>
