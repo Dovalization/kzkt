@@ -86,8 +86,9 @@ export const Param = z.discriminatedUnion("kind", [
      * "Partitions" is worse than no suffix, so a unit that would render
      * nothing should not be declarable. It stays in the shared `Unit` enum
      * because `Derivation.terms` uses it, where a bare number does want naming.
+     * A `share` is stored from 0 to 1 and the inspector shows it as a percent.
      */
-    unit: Unit.exclude(["count", "share"]).optional(),
+    unit: Unit.exclude(["count"]).optional(),
     min: z.number(),
     max: z.number(),
     step: z.number().optional(),

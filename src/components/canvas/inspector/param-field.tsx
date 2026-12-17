@@ -45,7 +45,8 @@ interface FieldProps<Spec extends Param> {
 }
 
 const defaultText = (spec: Exclude<Param, { kind: "text" }>): string => {
-  if (spec.kind === "number") return String(spec.default);
+  if (spec.kind === "number")
+    return `${String(toShown(spec, spec.default))}${spec.unit === "share" ? "%" : ""}`;
   if (spec.kind === "boolean") return spec.default ? "on" : "off";
   return spec.options.find((option) => option.value === spec.default)?.label ?? spec.default;
 };
@@ -118,8 +119,18 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
   ms: "ms",
   bytes: "B",
   percent: "%",
+  share: "%",
   "usd-per-month": "$/mo",
 };
+
+/** A share is stored from 0 to 1 and typed as a percent. 12 digits drop the float noise of ×100 and ÷100. */
+const PERCENT_PER_SHARE = 100;
+
+const toShown = (spec: NumberParam, stored: number): number =>
+  spec.unit === "share" ? Number((stored * PERCENT_PER_SHARE).toPrecision(12)) : stored;
+
+const toStored = (spec: NumberParam, shown: number): number =>
+  spec.unit === "share" ? Number((shown / PERCENT_PER_SHARE).toPrecision(12)) : shown;
 
 /**
  * One parameter, rendered by its `kind`.
@@ -166,7 +177,7 @@ const FIELDS: {
 };
 
 function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberParam>) {
-  const resolved = typeof value === "number" ? value : spec.default;
+  const resolved = toShown(spec, typeof value === "number" ? value : spec.default);
   // An emptied field returns the figure to its default at once. The buffer
   // must not show that default while the user still types, or the next digit
   // lands after it.
@@ -200,7 +211,7 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
 
-    onChange(Math.min(Math.max(parsed, spec.min), spec.max));
+    onChange(Math.min(Math.max(toStored(spec, parsed), spec.min), spec.max));
   };
 
   const handleBlur = (): void => {
@@ -208,14 +219,18 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
     setText(String(resolved));
   };
 
+  const shownMin = toShown(spec, spec.min);
+  const shownMax = toShown(spec, spec.max);
+  const shownStep = toShown(spec, spec.step ?? 1);
+
   return (
     <Input
       id={id}
       type="number"
       className="font-mono"
-      min={spec.min}
-      max={spec.max}
-      step={spec.step ?? 1}
+      min={shownMin}
+      max={shownMax}
+      step={shownStep}
       value={text}
       onChange={(event) => {
         handleChange(event.target.value);

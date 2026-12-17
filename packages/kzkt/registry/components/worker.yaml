@@ -94,14 +94,15 @@ params:
   - key: errorRate
     label: Own error rate
     kind: number
+    unit: share
     min: 0
     max: 1
     step: 0.0001
     default: 0.0005
     affects: [errorRate]
     help: >-
-      Share of requests this component fails by itself, as a fraction:
-      0.001 is 0.1%. Failures of what it calls come on top.
+      Share of requests this component fails by itself. Failures of what
+      it calls come on top.
 
   - key: notes
     label: Implementation notes
