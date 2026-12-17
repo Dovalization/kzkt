@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 
-import { FolderOpen, LogOut, Plug, Target } from "lucide-react";
+import { ChevronDown, FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
@@ -58,12 +58,20 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label={`Account: ${displayName}`} />}
+        render={
+          <Button
+            variant="ghost"
+            size="lg"
+            className="gap-1 px-1"
+            aria-label={`Account: ${displayName}`}
+          />
+        }
       >
-        <Avatar size="sm">
+        <Avatar>
           {image && <AvatarImage src={image} alt="" />}
-          <AvatarFallback>{initials}</AvatarFallback>
+          <AvatarFallback className="text-foreground">{initials}</AvatarFallback>
         </Avatar>
+        <ChevronDown aria-hidden data-icon="inline-end" className="text-muted-foreground" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" sideOffset={8} className="w-56">
