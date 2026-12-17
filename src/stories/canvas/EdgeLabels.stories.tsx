@@ -42,8 +42,11 @@ const withEdge = (edgeId: string, change: Partial<Edge>) =>
     edges: seededDesign().edges.map((edge) => (edge.id === edgeId ? { ...edge, ...change } : edge)),
   });
 
+/** Pixi starts cold in the first story of a file, which takes past one second on a busy machine. */
 const waitForBoard = async (canvasElement: HTMLElement) => {
-  await waitFor(() => expect(canvasElement.querySelector("canvas")).not.toBeNull());
+  await waitFor(() => expect(canvasElement.querySelector("canvas")).not.toBeNull(), {
+    timeout: 10_000,
+  });
 };
 
 /**

@@ -42,9 +42,13 @@ const GROUPS = [
 
 export const AllKinds: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() => {
-      expect(canvasElement.querySelector("canvas")).not.toBeNull();
-    });
+    // Pixi starts cold in the first story of a file, which takes past one second on a busy machine.
+    await waitFor(
+      () => {
+        expect(canvasElement.querySelector("canvas")).not.toBeNull();
+      },
+      { timeout: 10_000 },
+    );
   },
   decorators: [canvasHarness({ scene: designScene({ groups: GROUPS }) })],
   render: () => (
