@@ -1,29 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { describeRateLimit, formatBusy, stateLimits } from "@/components/canvas/inspector/status";
+import {
+  describeRateLimit,
+  formatUtilisationReading,
+  stateLimits,
+} from "@/components/canvas/inspector/status";
 
 /**
  * A79: a state word sat beside a figure of load, and nothing said where each state starts.
  * "Healthy 65%" read as 65% healthy.
  */
-describe("formatBusy", () => {
+describe("formatUtilisationReading", () => {
   it("says what the figure is, so it cannot read as a grade", () => {
-    expect(formatBusy(0.65)).toBe("65% busy");
+    expect(formatUtilisationReading(0.65)).toBe("65% utilisation");
   });
 
   it("keeps the figure on its own side of the component's shed limit", () => {
-    // 94.9% busy on a component that sheds above 95% is not shedding yet.
-    expect(formatBusy(0.949, 0.95)).toBe("94% busy");
+    // 94.9% utilisation on a component that sheds above 95% is not shedding yet.
+    expect(formatUtilisationReading(0.949, 0.95)).toBe("94% utilisation");
   });
 });
 
 describe("stateLimits", () => {
   it("names the component's own shed limit, and saturation", () => {
-    expect(stateLimits(0.95)).toBe("Sheds above 95% busy, and saturates at 100%.");
+    expect(stateLimits(0.95)).toBe("Sheds above 95% utilisation, and saturates at 100%.");
   });
 
   it("names saturation alone where a component sheds nothing before it", () => {
-    expect(stateLimits(1)).toBe("Saturates at 100% busy.");
+    expect(stateLimits(1)).toBe("Saturates at 100% utilisation.");
   });
 });
 

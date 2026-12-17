@@ -77,7 +77,7 @@ describe("the readings of a client, in the inspector", () => {
     CAPACITY_ROWS.forEach((label) => {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     });
-    expect(screen.queryByText(/% busy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% utilisation/)).not.toBeInTheDocument();
     expect(screen.queryByText(/answers a spike by shedding/)).not.toBeInTheDocument();
   });
 

@@ -172,7 +172,7 @@ export const ALongDetailWraps: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
-    const details = await canvas.findAllByText(/ · \d+% busy/, undefined, {
+    const details = await canvas.findAllByText(/ · \d+% utilisation/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
     await expect(details.length).toBeGreaterThan(1);
@@ -183,7 +183,7 @@ export const ALongDetailWraps: Story = {
     });
 
     const longDetail = await canvas.findByText(
-      /starts shedding above \d+% · \d+% busy/,
+      /starts shedding above \d+% · \d+% utilisation/,
       undefined,
       { timeout: LADDER_TIMEOUT_MS },
     );

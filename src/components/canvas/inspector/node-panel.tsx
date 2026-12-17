@@ -33,7 +33,7 @@ import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { Reading } from "./reading";
-import { describeRateLimit, formatBusy, stateLimits, STATUS_LABEL } from "./status";
+import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -88,13 +88,15 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
-  const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
+  const utilisationReading = state ? formatUtilisationReading(state.utilisation, shedAbove) : "";
   // What the fleet dropped of what its limit let in. The limit's refusals are the status reading's.
   const admittedRps = state ? (state.rateLimit?.conformingRps ?? state.offeredRps) : 0;
   const shedByTheFleet =
     state && admittedRps > 0 ? Math.max(0, admittedRps - state.throughputRps) / admittedRps : 0;
   const statusReading =
-    state?.status === "limited" ? `${formatErrorRate(getRefusedShare(state))} refused` : busy;
+    state?.status === "limited"
+      ? `${formatErrorRate(getRefusedShare(state))} refused`
+      : utilisationReading;
   // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
   const hasCeiling =
     component.baseline.replicaCapacityRps !== undefined ||

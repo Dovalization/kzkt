@@ -18,7 +18,7 @@ import { formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
-import { formatBusy, STATUS_VERB } from "./inspector/status";
+import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
@@ -143,10 +143,10 @@ const describeBreakingPoint = (
     const ofTheLimit = formatUtilisation(point.offeredRps / rateLimitRps);
     return `refuses above its rate limit of ${formatRps(rateLimitRps)}/s · ${ofTheLimit} of the limit`;
   }
-  const busy = formatBusy(point.utilisation, shedAbove);
+  const utilisation = formatUtilisationReading(point.utilisation, shedAbove);
   return point.status === "shedding" && shedAbove !== undefined
-    ? `starts shedding above ${formatUtilisation(shedAbove)} · ${busy}`
-    : `${STATUS_VERB[point.status]} · ${busy}`;
+    ? `starts shedding above ${formatUtilisation(shedAbove)} · ${utilisation}`
+    : `${STATUS_VERB[point.status]} · ${utilisation}`;
 };
 
 export function useLadderReading(enabled: boolean): LadderReading | undefined {

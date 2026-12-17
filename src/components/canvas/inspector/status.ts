@@ -33,14 +33,14 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
 };
 
 /**
- * How busy a node is, as a figure that cannot read as a grade.
+ * A node's utilisation, as a figure that cannot read as a grade.
  *
- * "Healthy 65%" read as 65% healthy (A79). "65% busy" says what the number is,
+ * "Healthy 65%" read as 65% healthy (A79). "65% utilisation" says what the number is,
  * beside the word that says what the node is doing. `shedAbove` keeps the figure
  * on its own side of the component's threshold, as `formatUtilisation` does.
  */
-export const formatBusy = (utilisation: number, shedAbove?: number): string =>
-  `${formatUtilisation(utilisation, shedAbove)} busy`;
+export const formatUtilisationReading = (utilisation: number, shedAbove?: number): string =>
+  `${formatUtilisation(utilisation, shedAbove)} utilisation`;
 
 /**
  * Where each state starts for one component: the limits `node-state.ts` reads
@@ -48,8 +48,8 @@ export const formatBusy = (utilisation: number, shedAbove?: number): string =>
  */
 export const stateLimits = (shedAbove: number): string =>
   shedAbove < 1
-    ? `Sheds above ${formatUtilisation(shedAbove)} busy, and saturates at 100%.`
-    : "Saturates at 100% busy.";
+    ? `Sheds above ${formatUtilisation(shedAbove)} utilisation, and saturates at 100%.`
+    : "Saturates at 100% utilisation.";
 
 /** Where a node with a stated rate limit starts to refuse. */
 export const describeRateLimit = (
