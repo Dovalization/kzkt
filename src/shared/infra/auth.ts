@@ -1,3 +1,4 @@
+import { cache } from "react";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
@@ -135,8 +136,11 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth((re
  * it apart from `unauthenticated`. It's gone along with that invariant:
  * `auth.config.ts` throws at import if auth isn't configured, so by the time
  * this function can run, it always is. Two states collapse to one function.
+ *
+ * `cache` makes the components of one render share a single read of the token, and a bad token then
+ * logs one error for a page rather than one for each component that asks.
  */
-export async function currentUser(): Promise<User | null> {
+export const currentUser = cache(async (): Promise<User | null> => {
   const session = await auth();
   return session?.user ?? null;
-}
+});
