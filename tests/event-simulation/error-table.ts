@@ -18,8 +18,12 @@ import type { RegimeSubject } from "./regimes";
 const MODEL_PATH = fileURLToPath(new URL("../../docs/reference/MODEL.md", import.meta.url));
 export const ERROR_TABLE_HEADING = "## 9. What the event simulation measures";
 const NOT_COMPARABLE = "—";
-/** The slowest design takes a few seconds. */
-const DESIGN_TIMEOUT_MS = 30_000;
+/**
+ * The slowest designs take a median of 16 to 21 s on a loaded machine, so the limit is about three
+ * times the median. A new design should run under 30 s. The rest, to 60 s, is headroom for a loaded
+ * machine.
+ */
+const DESIGN_TIMEOUT_MS = 60_000;
 
 /**
  * The largest spread over five seeds, with half a step of the table's
