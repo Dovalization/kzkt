@@ -97,7 +97,7 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
       })
     ) : (
       <LimitInput
-        label="Rate limit (req/s)"
+        label="Rate limit (rps)"
         value={current}
         onCommit={(value) => {
           write(value, `rate-limit:${node.id}`);

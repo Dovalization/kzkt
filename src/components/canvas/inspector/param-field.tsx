@@ -114,7 +114,7 @@ type NumberParam = Extract<Param, { kind: "number" }>;
  * itself, for the reason recorded there.
  */
 const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
-  rps: "req/s",
+  rps: "rps",
   ms: "ms",
   bytes: "B",
   percent: "%",
