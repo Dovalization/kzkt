@@ -40,6 +40,8 @@ export const Default: Story = {
       "aria-selected",
       "true",
     );
-    await expect(canvas.getByRole("tabpanel")).toHaveTextContent("No commits yet.");
+    await expect(canvas.getByRole("tabpanel", { name: "History" })).toHaveTextContent(
+      "No commits yet.",
+    );
   },
 };

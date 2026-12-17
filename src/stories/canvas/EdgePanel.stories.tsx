@@ -118,7 +118,7 @@ export const BreakerAndFallback: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("0.2");
+    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("20");
     await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(
       "Stale cache",
     );
@@ -126,7 +126,7 @@ export const BreakerAndFallback: Story = {
 
     // The breaker's help shows its first sentence, and the button beside the label holds the rest.
     await expect(
-      panel.getByText("Your estimate of how often it is open, as a share."),
+      panel.getByText("Your estimate of how often it is open, as a percent."),
     ).toBeVisible();
     await expect(panel.queryByText(/The model cannot trip or close a breaker/)).toBeNull();
     await expect(
