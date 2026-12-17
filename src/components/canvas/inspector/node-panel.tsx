@@ -115,26 +115,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
       </header>
 
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
-        <NodeNameField node={node} component={component} />
-        <ComponentField node={node} component={component} />
-      </section>
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
-        <FleetField node={node} canScale={component.fixedReplicas !== true} />
-      </section>
-      {component.canStateRateLimit === true && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            <RateLimitField node={node} />
-          </section>
-        </>
-      )}
-      <Separator />
-      <NodeOwnersField node={node} />
-
       {state && isSource && (
         <>
           <Separator />
@@ -205,25 +185,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      {/* A client is where the traffic enters. It has no figure to compare. */}
-      {component.archetype !== "client" && (
-        <>
-          <Separator />
-          <ObservedSection node={node} state={state} />
-        </>
-      )}
-
-      {component.params.length > 0 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            {component.params.map((spec) => (
-              <NodeParamField key={spec.key} node={node} component={component} spec={spec} />
-            ))}
-          </section>
-        </>
-      )}
-
       {state?.derivation && (
         <DerivationPanel
           heading="Why"
@@ -240,6 +201,46 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           component={component}
           statedParams={node.params}
         />
+      )}
+
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <NodeNameField node={node} component={component} />
+        <ComponentField node={node} component={component} />
+      </section>
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <FleetField node={node} canScale={component.fixedReplicas !== true} />
+      </section>
+      {component.canStateRateLimit === true && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3 p-4">
+            <RateLimitField node={node} />
+          </section>
+        </>
+      )}
+
+      {component.params.length > 0 && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3 p-4">
+            {component.params.map((spec) => (
+              <NodeParamField key={spec.key} node={node} component={component} spec={spec} />
+            ))}
+          </section>
+        </>
+      )}
+
+      <Separator />
+      <NodeOwnersField node={node} />
+
+      {/* A client is where the traffic enters. It has no figure to compare. */}
+      {component.archetype !== "client" && (
+        <>
+          <Separator />
+          <ObservedSection node={node} state={state} />
+        </>
       )}
 
       <BlastRadius node={node} hasCapacity={(component.baseline.replicaCapacityRps ?? 0) > 0} />
