@@ -84,6 +84,7 @@ const describeBreaker = (breaker: NonNullable<Edge["circuitBreaker"]>): string =
 export const buildEdgeDeclarationRows = (
   edge: Edge,
   route: EdgeRoute | undefined,
+  requestClassLabels: ReadonlyMap<string, string> = new Map(),
 ): EdgeDeclarationRow[] => {
   const fanout = listDeclaredValues<number>(edge.fanout);
   const share = listDeclaredValues<number>(edge.trafficShare);
@@ -149,7 +150,13 @@ export const buildEdgeDeclarationRows = (
       : [{ label: "fallback", value: edge.fallback, isDeclared: true }]),
     ...(edge.carries === undefined
       ? []
-      : [{ label: "carries", value: edge.carries.join(", "), isDeclared: true }]),
+      : [
+          {
+            label: "carries",
+            value: edge.carries.map((id) => requestClassLabels.get(id) ?? id).join(", "),
+            isDeclared: true,
+          },
+        ]),
     /*
      * Who shaped this line, which is the one thing about an edge the board
      * cannot otherwise be asked.

@@ -11,6 +11,7 @@ import { edgeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign, useSolveInput } from "../solution-provider";
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
+import { toTermTitle, toTitledEquation } from "./term-titles";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -82,7 +83,9 @@ export function DerivationPanel({
       <section className="flex flex-col gap-2 p-4">
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">{heading}</h3>
 
-        <p className="font-mono text-sm leading-relaxed text-foreground">{derivation.equation}</p>
+        <p className="font-mono text-sm leading-relaxed text-foreground">
+          {toTitledEquation(derivation.equation)}
+        </p>
 
         <dl className="flex flex-col gap-1">
           {derivation.terms.map((term) => {
@@ -94,7 +97,7 @@ export function DerivationPanel({
               <div key={term.label} className="flex items-baseline justify-between gap-3">
                 <dt className="flex items-baseline gap-2 text-sm text-muted-foreground">
                   {fromEdge === undefined ? (
-                    term.label
+                    toTermTitle(term.label)
                   ) : (
                     <button
                       type="button"
@@ -103,7 +106,7 @@ export function DerivationPanel({
                       }}
                       className="-mx-1 flex items-baseline gap-1 rounded-sm px-1 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
                     >
-                      {term.label} · {edgeName}
+                      {toTermTitle(term.label)} · {edgeName}
                       <span aria-hidden="true">›</span>
                     </button>
                   )}

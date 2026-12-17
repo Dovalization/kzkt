@@ -92,7 +92,7 @@ describe("the readings of a client, in the inspector", () => {
     open("api");
 
     CAPACITY_ROWS.forEach((label) => {
-      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/answers a spike by shedding/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeInTheDocument();

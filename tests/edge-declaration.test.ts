@@ -97,6 +97,16 @@ describe("buildEdgeDeclarationRows", () => {
     expect(full).toContain("carries");
   });
 
+  it("names each class that an edge carries by its label, and keeps an id with no label", () => {
+    const rows = buildEdgeDeclarationRows(
+      edge({ carries: ["checkout-reads", "unlabelled"] }),
+      undefined,
+      new Map([["checkout-reads", "Checkout reads"]]),
+    );
+
+    expect(rows.find((row) => row.label === "carries")?.value).toBe("Checkout reads, unlabelled");
+  });
+
   it("names the open share of a breaker, which is the one figure the model reads", () => {
     const breakerRow = (circuitBreaker: NonNullable<Edge["circuitBreaker"]>) =>
       buildEdgeDeclarationRows(edge({ circuitBreaker }), undefined).find(

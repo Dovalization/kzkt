@@ -124,7 +124,7 @@ export const ThreadPoolCeiling: Story = {
 
     await expect(canvas.getByText("Why it serves less")).toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: /poolWait · record the sale/ }),
+      canvas.getByRole("button", { name: /Pool wait · record the sale/ }),
     ).toBeInTheDocument();
   },
 };

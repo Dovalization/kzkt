@@ -69,6 +69,9 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // reason `useSolvedDesign` exists rather than reading the live store: a track
   // computed from one and coloured by the other could disagree mid-edit.
   const { workload } = useSolveInput();
+  const requestClassLabels = new Map(
+    workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
+  );
   const findings = useFindings();
 
   /*
@@ -197,7 +200,9 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
       ))}
 
       {isSelected && (
-        <Declaration rows={buildEdgeDeclarationRows(edge, design.routes?.[edge.id])} />
+        <Declaration
+          rows={buildEdgeDeclarationRows(edge, design.routes?.[edge.id], requestClassLabels)}
+        />
       )}
     </MarkTooltip>
   );
