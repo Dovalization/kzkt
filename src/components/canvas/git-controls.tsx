@@ -26,7 +26,6 @@ import { ActionRow } from "@/components/canvas/action-row";
 import { impliedBranch, useBranchAddress } from "@/components/canvas/branch-address";
 import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { BranchList } from "@/components/canvas/branch-list";
-import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
@@ -565,20 +564,6 @@ function GitPanel({
             onSwitch={onSwitch}
             onDelete={onDelete}
           />
-        )}
-
-        {changes.length > 0 && (
-          <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
-            {changes.slice(0, 4).map((change) => (
-              <li key={change.path} className="flex items-center gap-1.5">
-                <span aria-hidden className={CHANGE_TONE[change.kind]}>
-                  {CHANGE_MARK[change.kind]}
-                </span>
-                <span className="truncate">{change.path}</span>
-              </li>
-            ))}
-            {changes.length > 4 && <li>+{changes.length - 4} more</li>}
-          </ul>
         )}
 
         {/* The provider's own words. "Cannot reach the repository" sends people

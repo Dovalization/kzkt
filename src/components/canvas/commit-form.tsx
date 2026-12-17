@@ -69,9 +69,8 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
     );
   }
 
-  // Nothing to say when there is nothing to commit: the summary above already
-  // lists the paths, and an absent list is the answer. A line repeating it was
-  // the prose this panel exists to have removed.
+  // Nothing to say when there is nothing to commit: an absent list is the answer. A line saying
+  // so was the prose this panel exists to have removed.
   if (changes.length === 0) return null;
 
   return (
