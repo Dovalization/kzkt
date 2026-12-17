@@ -236,6 +236,34 @@ test.describe("a visitor", () => {
       .toBe(true);
   });
 
+  test("tells a screen under 1,024 px that KZKT is made for a wider one", async ({ page }) => {
+    const notice = page.getByRole("note").filter({ hasText: /1,024 px wide or more/ });
+    const inspectorButton = page.getByRole("button", { name: "Open the inspector" });
+
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto("/designs/new?starter=checkout.fan-out");
+    await waitForBoard(page);
+    await closeFirstOpenDialog(page);
+    await expect(notice).toBeHidden();
+    await expect(inspectorButton).toBeHidden();
+
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect(notice).toBeVisible();
+    await expect(inspectorButton).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(notice).toBeVisible();
+    await expect(inspectorButton).toBeVisible();
+
+    await inspectorButton.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await notice.getByRole("button", { name: "Dismiss" }).click();
+    await expect(notice).toBeHidden();
+  });
+
   test("renames a design, and its address follows with no reload", async ({ page }) => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(SHARED_ADDRESS);

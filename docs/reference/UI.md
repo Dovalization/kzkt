@@ -73,6 +73,13 @@ title that is too long ends in an ellipsis before the controls. The browser tab 
 text show it in full. `tests/journeys/t1-a-design-with-no-account.spec.ts` checks the header at
 1,024 px.
 
+**Under 1,024 px, a notice says KZKT is made for a wider screen.** It is a thin strip under the
+header. It does not block the board. The visitor can dismiss it, and it returns when the tab
+reloads. Under 768 px the inspector is a sheet. A selection does not open the sheet, so a button on
+the board opens it. Each part is one component that you can remove alone: `NarrowScreenNotice`
+and `InspectorSheetButton`. `tests/journeys/t1-a-design-with-no-account.spec.ts` checks them at
+800 px and 390 px.
+
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
 The bar is a container, and its own width decides. Below 1,352 px it drops "Slowest" and the
 class name. Below 1,129 px it drops "of the N% answered". Below 914 px it drops the word "errors"

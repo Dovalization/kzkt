@@ -10,8 +10,10 @@ import { BottomPanel, BottomPanelProvider, useBottomPanel } from "./bottom-panel
 import { CanvasHeader } from "./canvas-header";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
+import { InspectorSheetButton } from "./inspector-sheet-button";
 import { InspectorToggle } from "./inspector-toggle";
 import { useInteraction } from "./interaction-provider";
+import { NarrowScreenNotice } from "./narrow-screen-notice";
 import { StatusBar } from "./status-bar";
 import { TrafficBar } from "./traffic-bar";
 
@@ -82,6 +84,10 @@ export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
       <InspectorSidebar>
         <CanvasHeader account={account} actions={actions} />
 
+        <div className="lg:hidden">
+          <NarrowScreenNotice />
+        </div>
+
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}
         <BottomPanelProvider>
@@ -90,6 +96,11 @@ export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
             <Board />
 
             <InspectorPanel />
+
+            {/* Below 768 px the inspector is a sheet, and its own toggle is inside it. */}
+            <div className="relative z-10 col-start-1 row-start-2 m-2 self-start justify-self-end md:hidden">
+              <InspectorSheetButton />
+            </div>
 
             <BottomPanel />
             <StatusBar provenance={provenance} />
