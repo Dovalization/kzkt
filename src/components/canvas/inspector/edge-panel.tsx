@@ -52,10 +52,11 @@ interface EdgePanelProps {
  */
 interface RequestClassField {
   label: string;
+  unit?: string;
   min: number;
   max?: number;
   /** Whole numbers everywhere except a field whose own domain is fractional
-   *  — `Share (%)`, kept to two decimal places below. Chrome's native
+   *  — `Share`, kept to two decimal places below. Chrome's native
    *  `<input type="number">` rejects a typed "." outright when `step` is a
    *  whole number, so this is a real input constraint, not a display nicety. */
   step?: number;
@@ -357,7 +358,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
        * Nothing checks that the outbound shares of a node sum to 100%, and nothing should (invariant 6). A
        * branch summing to 140% is a claim worth a RULE, not a field that refuses to take the number.
        */
-      label: "Share (%)",
+      label: "Share",
+      unit: "%",
       min: 0,
       step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
@@ -388,12 +390,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       // the question; the tool teaches it in the finding, and then has to be
       // consistent with itself.
       //
-      // "(% of base)" rather than a bare "(%)", because THAT part genuinely is
+      // "% of base" rather than a bare "%", because THAT part genuinely is
       // ambiguous — requests retried, attempts spent and traffic added are
-      // three different denominators. `Share (%)` above gets away with a bare
+      // three different denominators. `Share` above gets away with a bare
       // percent only because a share of the caller's traffic is the one thing
       // it could mean.
-      label: "Retry budget (% of base)",
+      label: "Retry budget",
+      unit: "% of base",
       min: 0,
       step: 1,
       placeholder: "none",
@@ -407,7 +410,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       },
     },
     {
-      label: "Timeout (ms)",
+      label: "Timeout",
+      unit: "ms",
       min: 0,
       placeholder: "none",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
@@ -649,6 +653,7 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
         min={field.min}
         max={field.max}
         step={field.step ?? 1}
+        unit={field.unit}
         placeholder={field.placeholder ?? ""}
         value={text}
         onChange={(event) => {
@@ -837,7 +842,7 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <FieldHeading label="Network (ms)" inputId={inputId} help={NETWORK_HELP} />
+      <FieldHeading label="Network" inputId={inputId} help={NETWORK_HELP} />
       <Input
         id={inputId}
         type="number"
@@ -845,6 +850,7 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
         min={0}
         step={1}
         placeholder="none (same rack)"
+        unit="ms"
         value={text}
         onChange={(event) => {
           commit(event.target.value);

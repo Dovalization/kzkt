@@ -1,23 +1,63 @@
+"use client";
+
+import { useId } from "react";
+
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
 import { cn } from "@/shared/utils/cn";
 
 import { NumberInput } from "./number-input";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 
-function Input({ className, type, ...props }: ComponentProps<"input">) {
+interface InputProps extends ComponentProps<"input"> {
+  /**
+   * Drawn inside the field at its right edge, and read with the field's name as its description.
+   * Hidden while a placeholder shows, so "none" never reads "none ms".
+   */
+  unit?: string | undefined;
+}
+
+function Input({ className, type, unit, style, ...props }: InputProps) {
+  const unitId = useId();
   const Primitive = type === "number" ? NumberInput : InputPrimitive;
-  return (
+  // The text never runs under the unit. `ch` of the field's own face, plus the unit's gap from the edge.
+  const unitClearance: CSSProperties | undefined =
+    unit === undefined
+      ? style
+      : { ...style, paddingRight: `calc(${String(unit.length)}ch + 1rem)` };
+  const describedBy =
+    unit === undefined
+      ? props["aria-describedby"]
+      : [props["aria-describedby"], unitId].filter(Boolean).join(" ");
+
+  const field = (
     <Primitive
       {...(type === "number" ? {} : { type })}
       data-slot="input"
       className={cn(
         "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        unit !== undefined && "peer",
         className,
       )}
       {...props}
+      style={unitClearance}
+      aria-describedby={describedBy}
     />
+  );
+
+  if (unit === undefined) return field;
+
+  return (
+    <span className="relative flex">
+      {field}
+      <span
+        id={unitId}
+        className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center font-mono text-xs text-muted-foreground peer-placeholder-shown:invisible"
+      >
+        {unit}
+      </span>
+    </span>
   );
 }
 

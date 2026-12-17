@@ -68,11 +68,6 @@ export function ParamField({
   // here rather than repeated as a cast in each arm above.
   const Field = FIELDS[spec.kind] as (props: FieldProps<Param>) => ReactNode;
 
-  // Beside the label rather than inside the field: `type="number"` draws native
-  // spinners at its right edge, and a suffix positioned there collides with
-  // them at a width that differs per browser.
-  const unit = spec.kind === "number" && spec.unit ? UNIT_SUFFIX[spec.unit] : undefined;
-
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
@@ -94,7 +89,6 @@ export function ParamField({
           )}
           {confidence && <ConfidenceMark {...confidence} />}
         </span>
-        {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
       </div>
       <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
       {spec.help && (
@@ -222,6 +216,7 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
   const shownMin = toShown(spec, spec.min);
   const shownMax = toShown(spec, spec.max);
   const shownStep = toShown(spec, spec.step ?? 1);
+  const unit = spec.unit === undefined ? undefined : UNIT_SUFFIX[spec.unit];
 
   return (
     <Input
@@ -231,6 +226,7 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
       min={shownMin}
       max={shownMax}
       step={shownStep}
+      unit={unit}
       value={text}
       onChange={(event) => {
         handleChange(event.target.value);

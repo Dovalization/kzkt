@@ -97,7 +97,7 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
       })
     ) : (
       <LimitInput
-        label="Rate limit (rps)"
+        label="Rate limit"
         value={current}
         onCommit={(value) => {
           write(value, `rate-limit:${node.id}`);
@@ -151,6 +151,7 @@ function LimitInput({ label, value, onCommit, mark }: LimitInputProps) {
         className="font-mono"
         min={0}
         placeholder="none"
+        unit="rps"
         value={text}
         onChange={(event) => {
           handleChange(event.target.value);

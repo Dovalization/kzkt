@@ -1,3 +1,5 @@
+import { expect } from "storybook/test";
+
 import { Input } from "@/components/ui/input";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -43,17 +45,46 @@ export const States: Story = {
   ),
 };
 
-/** A number with a unit beside it, the shape every capacity field in the inspector takes. */
+/**
+ * A number with its unit inside the field, the shape every figure in the inspector takes. The unit is
+ * the field's description for a screen reader, and it hides while a placeholder shows.
+ */
 export const WithAUnit: Story = {
   render: () => (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-3">
       <Input
         aria-label="Service time"
         type="number"
         defaultValue={12}
-        className="w-24 text-right font-mono"
+        unit="ms"
+        className="font-mono"
       />
-      <span className="text-sm text-muted-foreground">ms</span>
+      <Input
+        aria-label="Own error rate"
+        type="number"
+        defaultValue={0.05}
+        unit="%"
+        className="font-mono"
+      />
+      <Input
+        aria-label="Retry budget"
+        type="number"
+        defaultValue={10}
+        unit="% of base"
+        className="font-mono"
+      />
+      <Input
+        aria-label="Timeout"
+        type="number"
+        placeholder="none"
+        unit="ms"
+        className="font-mono"
+      />
     </div>
   ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("spinbutton", { name: "Service time" }),
+    ).toHaveAccessibleDescription("ms");
+  },
 };

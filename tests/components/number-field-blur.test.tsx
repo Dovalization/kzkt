@@ -89,7 +89,7 @@ describe("a number field puts the figure of the design back in the box when a us
       </CanvasProviders>,
     );
 
-    const field = await typeJunkThenLeave("Network (ms)", "e");
+    const field = await typeJunkThenLeave("Network", "e");
 
     expect(field).toHaveValue("5");
   });
