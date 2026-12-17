@@ -47,7 +47,7 @@ const toThreeDigits = (value: number): string => Number(value.toPrecision(3)).to
 const toFactorText = (factor: number): string => `${String(Number(factor.toPrecision(2)))}×`;
 
 const toDifferenceText = (comparison: ObservedComparison | undefined): string => {
-  if (comparison === undefined || comparison.kind === "noRate") return "";
+  if (comparison === undefined || comparison.kind === "noRate") return "—";
   if (comparison.kind === "otherRate") return `at ${toFactorText(comparison.factor)}`;
   if (comparison.kind === "tooFewRequests") return "too few";
   if (comparison.kind === "insideInterval") return "inside";

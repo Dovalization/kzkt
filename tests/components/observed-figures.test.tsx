@@ -141,7 +141,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("gives no latency difference when the node has no observed rate, and says why", () => {
     open(design({ latencyP99Ms: 1000 }));
 
-    expect(cells("p99")[2]).toBe("");
+    expect(cells("p99")[2]).toBe("—");
     expect(screen.getByText("Type the observed rate to compare the latency.")).toBeVisible();
   });
 
@@ -149,7 +149,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     open();
 
     expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("");
-    expect(cells("Rate")).toEqual(["rps", "100", ""]);
+    expect(cells("Rate")).toEqual(["rps", "100", "—"]);
     expect(written().node).not.toHaveProperty("observed");
   });
 
