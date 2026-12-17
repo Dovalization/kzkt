@@ -317,7 +317,7 @@ function SimpleWorkloadFields({
 
       <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
         <ChevronDown aria-hidden data-icon="inline-start" className="-rotate-90" />
-        Customize request classes
+        Customise request classes
       </Button>
     </>
   );

@@ -70,7 +70,7 @@ test("D2.2: one request type takes a path that another does not", async ({ page 
 
 test("D2.2: a new request type takes a share of the same traffic", async ({ page }) => {
   await openTrafficPanel(page);
-  await page.getByRole("button", { name: "Customize request classes" }).click();
+  await page.getByRole("button", { name: "Customise request classes" }).click();
   await page.getByRole("button", { name: "Add a request class" }).click();
 
   await expect.poll(async () => (await workloadShares(page))?.shares.length).toBe(3);
@@ -89,7 +89,7 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
   page,
 }) => {
   await openTrafficPanel(page);
-  await page.getByRole("button", { name: "Customize request classes" }).click();
+  await page.getByRole("button", { name: "Customise request classes" }).click();
   await page.getByRole("button", { name: "Add a request class" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Traffic" });

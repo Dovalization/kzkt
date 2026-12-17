@@ -50,7 +50,7 @@ describe("what the traffic panel says about its two halves", () => {
   it("says, when a class is added, that its kind starts as Read", async () => {
     const user = await openTrafficPanel();
 
-    await user.click(await screen.findByRole("button", { name: "Customize request classes" }));
+    await user.click(await screen.findByRole("button", { name: "Customise request classes" }));
     await user.click(await screen.findByRole("button", { name: "Add a request class" }));
 
     expect(
