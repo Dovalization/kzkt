@@ -16,10 +16,10 @@ products:
   - Azure Service Bus
 
 caveats:
-  - Does NOT make the consumer faster — it changes a rejection into a delay
-  - Does NOT bound that delay; a backlog that never drains is unbounded latency, not resilience
-  - Does NOT help a synchronous caller waiting for the answer — that call still waits
-  - Does NOT lose fewer requests with a deeper queue; the depth sets only the wait of a full queue
+  - Does not make the consumer faster — it changes a rejection into a delay
+  - Does not bound that delay; a backlog that never drains is unbounded latency, not resilience
+  - Does not help a synchronous caller waiting for the answer — that call still waits
+  - Does not lose fewer requests with a deeper queue; the depth sets only the wait of a full queue
 
 icon: queue
 

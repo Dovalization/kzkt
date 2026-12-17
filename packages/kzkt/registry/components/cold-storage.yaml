@@ -16,13 +16,13 @@ products:
   - Google Cloud Archive Storage
 
 caveats:
-  - Does NOT answer in milliseconds, or in seconds — a restore takes
+  - Does not answer in milliseconds, or in seconds — a restore takes
     MINUTES, and the cheaper retrieval tiers take hours
-  - Does NOT belong on a request path a user is waiting on; behind a queue
+  - Does not belong on a request path a user is waiting on; behind a queue
     with a notification at the end is the shape that works
-  - Does NOT cost much to keep, which is the whole trade — it is retrieval that
+  - Does not cost much to keep, which is the whole trade — it is retrieval that
     is priced, and retrieval that is slow
-  - Does NOT serve many restores at once; its limit of 64 restores in flight
+  - Does not serve many restores at once; its limit of 64 restores in flight
     is a quota, not a fleet you can grow
 
 icon: database
@@ -124,7 +124,7 @@ baseline:
         The lowest weight in the corpus, and the only one below `cdn`'s
         0.2. Archive storage is priced roughly an order of magnitude under the
         standard object tier, which is the entire reason to accept everything
-        above. What it does NOT capture is retrieval cost, which is where an
+        above. What it does not capture is retrieval cost, which is where an
         archive actually surprises people — the cost weight is for provisioning,
         and a restore is a per-request charge this model has no field
         for.

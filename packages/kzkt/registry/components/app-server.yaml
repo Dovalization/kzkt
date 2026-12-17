@@ -19,9 +19,9 @@ products:
   - FastAPI
 
 caveats:
-  - Does NOT hold state between requests — scaling out is a replica count, not a migration
-  - Does NOT absorb the latency of its dependencies; it inherits it and queues
-  - Does NOT shed load gracefully without a bounded queue and a shed threshold
+  - Does not hold state between requests — scaling out is a replica count, not a migration
+  - Does not absorb the latency of its dependencies; it inherits it and queues
+  - Does not shed load gracefully without a bounded queue and a shed threshold
 
 icon: server
 

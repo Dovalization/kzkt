@@ -10,9 +10,9 @@ summary: >-
   cannot place the first node.
 
 caveats:
-  - Does NOT have a capacity limit — a client is a source, never a bottleneck
-  - Does NOT retry on its own; retry policy lives on the edge
-  - Does NOT appear in the path latency as a hop
+  - Does not have a capacity limit — a client is a source, never a bottleneck
+  - Does not retry on its own; retry policy lives on the edge
+  - Does not appear in the path latency as a hop
 
 icon: client
 

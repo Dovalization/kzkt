@@ -18,13 +18,13 @@ products:
   - Cloudflare R2
 
 caveats:
-  - Does NOT queue — a request past the limit is refused immediately, so a
+  - Does not queue — a request past the limit is refused immediately, so a
     burst that a database would absorb in a backlog arrives here as errors
-  - Does NOT go faster on one prefix — the limit is per prefix, so spreading
+  - Does not go faster on one prefix — the limit is per prefix, so spreading
     the keyspace is the only way up, however much you are storing
-  - Does NOT answer like a database — first-byte latency is tens to hundreds
+  - Does not answer like a database — first-byte latency is tens to hundreds
     of milliseconds, which is fine behind a queue and wrong on a page load
-  - Does NOT let you query what is inside an object; listing and searching are
+  - Does not let you query what is inside an object; listing and searching are
     a different component's job
 
 icon: database

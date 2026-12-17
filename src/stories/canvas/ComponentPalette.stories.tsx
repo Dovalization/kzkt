@@ -343,8 +343,8 @@ export const PreviewsInTheInspector: Story = {
     );
 
     await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
-    await expect(screen.getByText(/Does NOT make the consumer faster/)).toBeVisible();
-    await expect(screen.getByText(/Does NOT bound that delay/)).toBeVisible();
+    await expect(screen.getByText(/Does not make the consumer faster/)).toBeVisible();
+    await expect(screen.getByText(/Does not bound that delay/)).toBeVisible();
     await expect(screen.getByText("15.0ms")).toBeVisible();
   },
 };
@@ -370,14 +370,14 @@ export const PreviewFollowsTheHighlight: Story = {
 
     await userEvent.hover(screen.getByRole("option", { name: "SQL store" }));
     await expect(
-      await screen.findByText(/Does NOT serve more writes when you add replicas/),
+      await screen.findByText(/Does not serve more writes when you add replicas/),
     ).toBeVisible();
 
     // Closing hands the panel back rather than leaving it describing a
     // component nobody chose.
     await userEvent.keyboard("{Escape}");
     await waitFor(() => {
-      expect(screen.queryByText(/Does NOT serve more writes/)).toBeNull();
+      expect(screen.queryByText(/Does not serve more writes/)).toBeNull();
     });
   },
 };

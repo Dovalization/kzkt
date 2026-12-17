@@ -17,11 +17,11 @@ products:
   - Qdrant
 
 caveats:
-  - Does NOT give exact results — approximate nearest-neighbour search trades
+  - Does not give exact results — approximate nearest-neighbour search trades
     recall for speed by design, not by accident
-  - Does NOT give you relational structure — no joins, no schema beyond a
+  - Does not give you relational structure — no joins, no schema beyond a
     vector and whatever metadata rides alongside it
-  - Does NOT stay cheap as index size or dimensionality grows — holding
+  - Does not stay cheap as index size or dimensionality grows — holding
     recall steady at scale costs replicas or a coarser index, not neither
 
 icon: database

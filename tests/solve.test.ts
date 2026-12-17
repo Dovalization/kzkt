@@ -793,7 +793,7 @@ describe("a cache on the read path", () => {
   });
 
   it("does not absorb a write request class", () => {
-    // `cache.yaml`'s own words: "Does NOT help writes — every write still
+    // `cache.yaml`'s own words: "Does not help writes — every write still
     // reaches the datastore behind it." The model said otherwise for as long
     // as a request class was an opaque id and `hitRate` was one number — a write
     // request class would have been absorbed at the read hit rate, and the rule

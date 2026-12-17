@@ -140,7 +140,7 @@ describe("the figures a card shows", () => {
     const rows = figuresOf(state({ skewPenalty: 3.2 }), "datastore");
 
     // Ahead of `utilisation` specifically, because the two recommend opposite things: low
-    // usage invites more replicas, and the store's own summary says it "does NOT get
+    // usage invites more replicas, and the store's own summary says it "does not get
     // faster by adding replicas when one partition is hot".
     expect(rows.indexOf("skew penalty")).toBe(0);
     expect(rows.indexOf("skew penalty")).toBeLessThan(rows.indexOf("utilisation"));

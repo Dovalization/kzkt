@@ -17,10 +17,10 @@ products:
   - Cosmos DB
 
 caveats:
-  - Does NOT gain capacity for a hot shard until there are more replicas than shards
-  - Does NOT give you cross-shard transactions
-  - Does NOT absorb read load the way a cache does; every read costs capacity
-  - Does NOT model the sharding strategy yet; that setting changes no figure
+  - Does not gain capacity for a hot shard until there are more replicas than shards
+  - Does not give you cross-shard transactions
+  - Does not absorb read load the way a cache does; every read costs capacity
+  - Does not model the sharding strategy yet; that setting changes no figure
 
 icon: database
 

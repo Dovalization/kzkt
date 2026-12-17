@@ -17,11 +17,11 @@ products:
   - EventBridge
 
 caveats:
-  - Does NOT retain — a subscriber added tomorrow gets nothing that was
+  - Does not retain — a subscriber added tomorrow gets nothing that was
     published today, which is the whole difference from event-stream
-  - Does NOT let a slow subscriber slow the others, and does not let it catch
+  - Does not let a slow subscriber slow the others, and does not let it catch
     up either; delivery is at-most-once and now
-  - Does NOT keep your total load where you left it — each subscriber
+  - Does not keep your total load where you left it — each subscriber
     multiplies it, and the count is the thing to watch rather than the rate
 
 icon: stream

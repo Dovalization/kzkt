@@ -16,10 +16,10 @@ products:
   - Azure Event Hubs
 
 caveats:
-  - Does NOT remove on read — a slow consumer builds lag, it does not block the others
-  - Does NOT reorder across partitions; ordering is per key, and only per key
-  - Does NOT replace a queue for work that must be done exactly once by exactly one worker
-  - Does NOT limit consumers to the partition count yet; the partitions only spread skewed keys
+  - Does not remove on read — a slow consumer builds lag, it does not block the others
+  - Does not reorder across partitions; ordering is per key, and only per key
+  - Does not replace a queue for work that must be done exactly once by exactly one worker
+  - Does not limit consumers to the partition count yet; the partitions only spread skewed keys
 
 icon: stream
 

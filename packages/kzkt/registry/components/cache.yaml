@@ -15,10 +15,10 @@ products:
   - Memorystore
 
 caveats:
-  - Does NOT help writes — every write still reaches the datastore behind it
-  - Does NOT guarantee consistency with the datastore; a stale hit is a hit
-  - Does NOT get slower as it fills; eviction keeps memory bounded, not latency
-  - Does NOT model the same engine used for locks, counters or sessions — that is `keyvalue-store`, because nothing sits behind it for a miss to reach
+  - Does not help writes — every write still reaches the datastore behind it
+  - Does not guarantee consistency with the datastore; a stale hit is a hit
+  - Does not get slower as it fills; eviction keeps memory bounded, not latency
+  - Does not model the same engine used for locks, counters or sessions — that is `keyvalue-store`, because nothing sits behind it for a miss to reach
 
 icon: cache
 

@@ -17,11 +17,11 @@ products:
   - Azure Front Door
 
 caveats:
-  - Does NOT help writes or personalised, per-request responses — anything
+  - Does not help writes or personalised, per-request responses — anything
     that varies by caller bypasses the cache and reaches origin every time
-  - Does NOT guarantee freshness — a stale hit is a hit until a TTL or an
+  - Does not guarantee freshness — a stale hit is a hit until a TTL or an
     invalidation catches up with it
-  - Does NOT fix an origin that is already overloaded — it only helps the
+  - Does not fix an origin that is already overloaded — it only helps the
     fraction of traffic that was cacheable in the first place
 
 icon: cache
