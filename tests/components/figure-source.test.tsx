@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -66,7 +66,7 @@ const open = (start: Design) =>
 
 const written = () => screen.getByLabelText("written").textContent;
 const medianField = () => screen.getByRole("spinbutton", { name: "Service time (p50)" });
-const medianSource = () => screen.getByRole("button", { name: /^Source of Service time \(p50\)/ });
+const medianSource = () => screen.getByRole("button", { name: /^About Service time \(p50\)/ });
 
 describe("the source of a figure, in the inspector", () => {
   it.each<[string, Partial<NodeInstance>, string]>([
@@ -81,7 +81,7 @@ describe("the source of a figure, in the inspector", () => {
   ])("names %s", (_what, api, word) => {
     open(design(api));
 
-    expect(medianSource()).toHaveAccessibleName(`Source of Service time (p50): ${word}`);
+    expect(medianSource()).toHaveAccessibleName(`About Service time (p50): ${word}`);
   });
 
   it("becomes stated when a user types over a measured figure (A61)", async () => {
@@ -92,7 +92,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.type(medianField(), "30");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 30 }, provenance: null }));
-    expect(medianSource()).toHaveAccessibleName("Source of Service time (p50): stated");
+    expect(medianSource()).toHaveAccessibleName("About Service time (p50): stated");
   });
 
   it("lets a user mark a stated figure as measured (A14)", async () => {
@@ -100,7 +100,7 @@ describe("the source of a figure, in the inspector", () => {
     open(design({ params: { serviceTimeP50Ms: 20 } }));
 
     await user.click(medianSource());
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Measured/ }));
+    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
 
     expect(written()).toBe(JSON.stringify(MEASURED));
   });
@@ -110,7 +110,7 @@ describe("the source of a figure, in the inspector", () => {
     open(design());
 
     await user.click(medianSource());
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Measured/ }));
+    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
 
     expect(written()).toBe(
       JSON.stringify({ params: null, provenance: { serviceTimeP50Ms: { source: "measured" } } }),
@@ -122,17 +122,17 @@ describe("the source of a figure, in the inspector", () => {
     open(design(MEASURED));
 
     await user.click(medianSource());
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 20 }, provenance: null }));
   });
 
-  it("returns the figure to its default from the menu, and names the default (A60)", async () => {
+  it("returns the figure to its default from the ⓘ, and names the default (A60)", async () => {
     const user = userEvent.setup();
     open(design(MEASURED));
 
     await user.click(medianSource());
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Default · 12/ }));
+    await user.click(await screen.findByRole("radio", { name: /^Default · 12/ }));
 
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));
     expect(medianField()).toHaveValue("12");
@@ -150,7 +150,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.tab();
 
     expect(medianField()).toHaveValue("12");
-    expect(medianSource()).toHaveAccessibleName("Source of Service time (p50): default");
+    expect(medianSource()).toHaveAccessibleName("About Service time (p50): default");
   });
 
   it("keeps an emptied field empty while a user types the next figure", async () => {
@@ -169,14 +169,47 @@ describe("the source of a figure, in the inspector", () => {
     open(design());
 
     await user.click(medianSource());
-    await screen.findByRole("menuitemradio", { name: /^Measured/ });
+    await screen.findByRole("radio", { name: /^Measured/ });
 
-    expect(screen.queryByRole("menuitemradio", { name: /^Stated/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /^Stated/ })).toBeNull();
   });
 
   it("gives free text no source", () => {
     open(design());
 
-    expect(screen.queryByRole("button", { name: /^Source of Implementation notes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^About Implementation notes/ })).toBeNull();
+  });
+
+  it("gives every figure an ⓘ, a figure with no help text too", () => {
+    open(design());
+    const figures = screen.getAllByRole("button", { name: /^About / });
+    const sourceMenus = screen.queryAllByRole("button", { name: /^Source of / });
+
+    expect(figures.length).toBeGreaterThan(3);
+    expect(sourceMenus).toHaveLength(0);
+  });
+
+  it("holds the rest of the help beside the choice of source", async () => {
+    const user = userEvent.setup();
+    open(design());
+
+    await user.click(medianSource());
+    const popup = await screen.findByRole("dialog", { name: "Service time (p50)" });
+
+    expect(popup).toHaveTextContent(/Source/);
+    expect(screen.getByRole("radio", { name: /^Default/ })).toBeChecked();
+  });
+
+  it("lets the keyboard reach the choice", async () => {
+    const user = userEvent.setup();
+    open(design());
+
+    medianSource().focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("radio", { name: /^Measured/ });
+
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute("type", "radio");
+    });
   });
 });
