@@ -97,13 +97,15 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
         <SectionHeading>If this dies</SectionHeading>
 
         <Button variant="outline" size="sm" className="self-start" onClick={run}>
-          {comparison ? "Ask again" : "What breaks?"}
+          What breaks?
         </Button>
 
         {comparison && (
           <div className="flex flex-col gap-1">
+            {/* The p99 is of the requests that are answered, which is not all of them once
+              the node is down. */}
             <Reading
-              label="p99"
+              label="p99 of the answered"
               value={signedFixed(comparison.p99Ms, " ms")}
               isWorse={comparison.p99Ms > 0 && isVisibleChange(comparison.p99Ms)}
             />

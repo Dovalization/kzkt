@@ -75,6 +75,13 @@ describe("what breaks if this dies", () => {
     expect(within(takenWithIt()).getByText("Checkout API")).toBeInTheDocument();
   });
 
+  it("names the p99 as that of the answered requests, and keeps the question as it was", async () => {
+    await askWhatBreaks("orders");
+
+    expect(screen.getByText("p99 of the answered")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What breaks?" })).toBeInTheDocument();
+  });
+
   it("does not change the design it asks about", async () => {
     await askWhatBreaks("orders");
 
