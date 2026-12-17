@@ -349,9 +349,6 @@
       "attemptFilesystem": 1,
       "attemptPath": 1
     },
-    "src/shared/infra/auth.ts": {
-      "currentUser": 1
-    },
     "src/shared/infra/dev-sign-in.ts": {
       "devSignInEnabled": 1
     },
