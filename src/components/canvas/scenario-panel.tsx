@@ -10,7 +10,7 @@ import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatErrorRate, formatLatency } from "@/shared/lib/format";
+import { formatErrorRate, formatFactor, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
@@ -74,6 +74,7 @@ export function ScenarioPanel() {
   const solveInput = useSolveInput();
   const interaction = useInteractionStore();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
+  const trafficFactor = useInteraction((state) => state.trafficFactor);
   const { verdict, isRevealed, submit, hideFindings, resetToStarter } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -113,14 +114,19 @@ export function ScenarioPanel() {
         <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 text-sm leading-snug font-medium">{scenario.title}</span>
         {gradable > 0 && (
-          <span
-            className={cn(
-              "flex shrink-0 items-center gap-1 font-mono text-sm",
-              isEveryObjectiveMet ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
-            )}
-          >
-            {isEveryObjectiveMet && <Check aria-hidden className="size-3.5" />}
-            {met}/{gradable}
+          <span className="flex shrink-0 items-center gap-1 text-sm">
+            <span
+              className={cn(
+                "flex items-center gap-1 font-mono",
+                isEveryObjectiveMet ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
+              )}
+            >
+              {isEveryObjectiveMet && <Check aria-hidden className="size-3.5" />}
+              {met}/{gradable}
+            </span>
+            <span className="text-xs text-muted-foreground-subtle">
+              met at {formatFactor(trafficFactor)}
+            </span>
           </span>
         )}
       </button>

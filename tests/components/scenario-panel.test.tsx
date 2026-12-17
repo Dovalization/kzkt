@@ -42,6 +42,7 @@ describe("the Objectives panel", () => {
     // Both SLOs pass at 1x — the starter is meant to look fine until you turn
     // the traffic up, which is the whole premise of that scenario.
     expect(screen.getByText("2/2")).toBeInTheDocument();
+    expect(screen.getByText("met at 1×")).toBeInTheDocument();
   });
 
   it("grades each objective against what the solver actually reported", () => {
