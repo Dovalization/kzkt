@@ -83,22 +83,20 @@ type DurationUnit = (typeof DURATION_UNITS)[number];
 /**
  * The duration at the precision it is printed in one unit: a tenth below a hundred
  * milliseconds and below ten of any larger unit, whole otherwise. The precision is read
- * from the rounded value, so a value that rounds up to ten prints whole.
+ * from the rounded value, so a value that rounds up to ten prints whole. A tenth of zero
+ * prints no decimal, so 15.0 ms reads as `15ms`.
  */
 const getPrintedDuration = (ms: number, unit: DurationUnit) => {
   const scaled = ms / unit.scale;
   const roundedToTenth = Math.round(scaled * 10) / 10;
   const hasDecimal = Math.abs(roundedToTenth) < (unit === MILLISECONDS ? 100 : 10);
 
-  return {
-    value: hasDecimal ? roundedToTenth : Math.round(scaled),
-    decimals: hasDecimal ? 1 : 0,
-  };
+  return { value: hasDecimal ? roundedToTenth : Math.round(scaled) };
 };
 
 /**
  * The largest unit that the duration reaches once it is rounded in the unit below.
- * 999.6 ms prints as `1.0s`, not as `1000ms`, and 59.7 s prints as `1.0min`.
+ * 999.6 ms prints as `1s`, not as `1000ms`, and 59.7 s prints as `1min`.
  */
 const pickDurationUnit = (ms: number): DurationUnit =>
   [...DURATION_UNITS]
@@ -153,8 +151,8 @@ export const roundedLatencyMs = (ms: number): number => {
  * `rps` is a word and `ms` and `%` are not.
  */
 export const formatLatency = (ms: number): string => {
-  const { unit, value, decimals } = scaledLatency(ms);
-  return `${value.toFixed(decimals)}${unit.suffix}`;
+  const { unit, value } = scaledLatency(ms);
+  return `${String(value)}${unit.suffix}`;
 };
 
 /**
@@ -254,6 +252,8 @@ export const formatUtilisation = (utilisation: number, shedAbove?: number): stri
     (rounded, boundary) => keepOnSide(rounded, exact, boundary),
     Math.round(exact),
   );
+  // A node that carries traffic is not idle, and "0%" says that it is.
+  if (percent === 0 && exact > 0) return "<1%";
 
   return Number.isFinite(percent) && percent <= MAX_QUOTED_PERCENT
     ? `${percent.toString()}%`

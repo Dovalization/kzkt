@@ -34,6 +34,11 @@ describe("formatUtilisation", () => {
     expect(formatUtilisation(3.2)).toBe("320%");
   });
 
+  it("says a load above zero that rounds to nothing is under one percent", () => {
+    expect(formatUtilisation(0.004)).toBe("<1%");
+    expect(formatUtilisation(0.005)).toBe("1%");
+  });
+
   it("rounds an exact half the same way whatever float noise the ratio carries", () => {
     // 34,200 / 24,000. The solver reaches 1.425 at some traffic factors and 1.4249999999999996 at others.
     expect(formatUtilisation(1.4249999999999996)).toBe(formatUtilisation(1.425));
@@ -219,14 +224,21 @@ describe("formatLatency", () => {
     expect(formatLatency(5_400_000)).toBe("1.5h");
   });
 
+  it("drops a tenth of zero, so a whole figure has no decimal", () => {
+    expect(formatLatency(15)).toBe("15ms");
+    expect(formatLatency(64.04)).toBe("64ms");
+    expect(formatLatency(2_000)).toBe("2s");
+    expect(formatLatency(0)).toBe("0ms");
+  });
+
   it("climbs to the next unit when the duration rounds up to it", () => {
     expect(formatLatency(999.4)).toBe("999ms");
-    expect(formatLatency(999.6)).toBe("1.0s");
+    expect(formatLatency(999.6)).toBe("1s");
     expect(formatLatency(9_960)).toBe("10s");
     expect(formatLatency(59_400)).toBe("59s");
-    expect(formatLatency(59_600)).toBe("1.0min");
+    expect(formatLatency(59_600)).toBe("1min");
     expect(formatLatency(3_564_000)).toBe("59min");
-    expect(formatLatency(3_576_000)).toBe("1.0h");
+    expect(formatLatency(3_576_000)).toBe("1h");
     expect(formatLatency(99.96)).toBe("100ms");
     expect(roundedLatencyMs(999.6)).toBe(1_000);
   });

@@ -345,7 +345,7 @@ export const PreviewsInTheInspector: Story = {
     await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
     await expect(screen.getByText(/Does not make the consumer faster/)).toBeVisible();
     await expect(screen.getByText(/Does not bound that delay/)).toBeVisible();
-    await expect(screen.getByText("15.0ms")).toBeVisible();
+    await expect(screen.getByText("15ms")).toBeVisible();
   },
 };
 
