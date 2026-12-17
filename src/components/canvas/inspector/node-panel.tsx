@@ -213,10 +213,15 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <NodeNameField node={node} component={component} />
         <ComponentField node={node} component={component} />
       </section>
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
-        <FleetField node={node} canScale={component.fixedReplicas !== true} />
-      </section>
+      {/* A client is a crowd with no capacity, so its count of replicas moves no figure. */}
+      {!isSource && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3 p-4">
+            <FleetField node={node} canScale={component.fixedReplicas !== true} />
+          </section>
+        </>
+      )}
       {component.canStateRateLimit === true && (
         <>
           <Separator />
@@ -445,6 +450,9 @@ function SourceReadings({ state }: SourceReadingsProps) {
       <Reading label={p99Label} value={p99} />
       <Reading label={errorsLabel} value={errors} />
       <Reading label={inFlightLabel} value={inFlight} />
+      <p className="text-xs text-muted-foreground-subtle">
+        The traffic control in the toolbar sets the rate it sends.
+      </p>
     </PinnedReadings>
   );
 }
