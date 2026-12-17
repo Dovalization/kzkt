@@ -328,7 +328,8 @@ waits that time. `skew` leads when it shows, because adding replicas does not fi
 names the node at the end of the waited-on call, which holds the most threads. The time is in
 the p99 row and in the inspector. A full pool refuses requests while the node it waits on can
 read healthy, so the name tells the user where to look. A name longer than 10 characters is cut
-with an ellipsis: that is what fits beside the label, measured on the board.
+in the middle, as a long node name is: "Order…dger". 10 characters fit beside the label, measured
+on the board, and the hover panel gives the full name.
 
 **Four category hues for five categories, not fifteen and not seven.** Kind colour only works if it is never
 mistaken for health, so the category hues sit at lower chroma than any fault mark and none

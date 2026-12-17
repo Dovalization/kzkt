@@ -292,13 +292,13 @@ describe("what a card says when something is wrong", () => {
       "orders-history-replica",
     );
 
-    expect(rows.find((row) => row.label === "waits on")?.value).toBe("orders-hi…");
+    expect(rows.find((row) => row.label === "waits on")?.value).toBe("order…lica");
   });
 
-  it("drops the space before the ellipsis", () => {
+  it("drops the space beside the ellipsis", () => {
     const rows = buildBodyRows(state({ status: "queueing" }), "service", undefined, "Checkout API");
 
-    expect(rows.find((row) => row.label === "waits on")?.value).toBe("Checkout…");
+    expect(rows.find((row) => row.label === "waits on")?.value).toBe("Check…API");
   });
 
   it("marks a failing node whose status is still healthy", () => {
@@ -624,23 +624,27 @@ describe("the name a waits-on row shows", () => {
     expect(formatWaitedOnLabel("Order book")).toBe("Order book");
   });
 
-  it("cuts a two-word name at the row's budget", () => {
-    expect(formatWaitedOnLabel("Order records")).toBe("Order rec…");
+  it("cuts a long name in the middle, so it keeps its start and its end", () => {
+    expect(formatWaitedOnLabel("Order ledger")).toBe("Order…dger");
+    expect(formatWaitedOnLabel("Authorization")).toBe("Autho…tion");
   });
 
-  it("drops the space a cut leaves before the ellipsis", () => {
-    expect(formatWaitedOnLabel("Customer accounts")).toBe("Customer…");
-  });
-
-  it("cuts one long word at the budget", () => {
-    expect(formatWaitedOnLabel("Authorization")).toBe("Authoriza…");
+  it("drops the space a cut leaves beside the ellipsis", () => {
+    expect(formatWaitedOnLabel("Order records")).toBe("Order…ords");
+    expect(formatWaitedOnLabel("Customer accounts")).toBe("Custo…unts");
   });
 
   it("keeps names that share a first word apart", () => {
     const cut = ["Order records", "Order ledger", "Order database"].map(formatWaitedOnLabel);
 
-    expect(cut).toEqual(["Order rec…", "Order led…", "Order dat…"]);
+    expect(cut).toEqual(["Order…ords", "Order…dger", "Order…base"]);
     expect(new Set(cut).size).toBe(3);
+  });
+
+  it("keeps names that share a last word apart", () => {
+    const cut = ["Orders database", "Users database"].map(formatWaitedOnLabel);
+
+    expect(new Set(cut).size).toBe(2);
   });
 });
 
