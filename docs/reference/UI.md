@@ -321,11 +321,44 @@ read healthy, so the name tells the user where to look. A name longer than 10 ch
 with an ellipsis: that is what fits beside the label, measured on the board.
 
 **Four category hues, not fifteen and not seven.** Kind colour only works if it is never
-mistaken for health, so the category hues sit at lower chroma than any status mark and none
+mistaken for health, so the category hues sit at lower chroma than any fault mark and none
 of them is green, amber, orange or red. Compute, storage, async, traffic-and-edge. Fifteen
 component hues is not a palette; category is what predicts behaviour, which is what a glance
-should answer. `--status-down` is the one to watch, since violet and the storage mauve are
-the closest pair.
+should answer.
+
+**The four hues are palette E** _(decided 2026-12-17)_:
+
+| Category         | Token                       | Value     | OKLCH              |
+| ---------------- | --------------------------- | --------- | ------------------ |
+| Compute          | `--canvas-category-compute` | `#0968a2` | 0.499, 0.121, 244° |
+| Storage          | `--canvas-category-storage` | `#9b91ba` | 0.680, 0.061, 296° |
+| Async            | `--canvas-category-async`   | `#4cbea5` | 0.730, 0.110, 176° |
+| Traffic and edge | `--canvas-category-traffic` | `#747474` | 0.559, 0, no hue   |
+
+Traffic and edge is a grey with no hue. A grey crest is a kind, and it is not an absence. §3
+keeps grey for absence on an edge, and a crest is never absent.
+
+**The margin method.** A pair of colours has a score, which is the smallest of three ratios.
+The first ratio is the OKLab distance ×100 in normal vision, divided by 15. The other two are
+the same distance after a deuteranopia simulation and after a protanopia simulation (Machado
+2009), each divided by 8. A score of 1 or more clears each floor.
+
+The margin of a palette is its smallest score. The pairs are the six pairs of category hues, and each category hue against
+each status mark. The status marks are down, saturated, shedding, warning and the selection
+cyan.
+
+| Palette  | Margin | Weakest pair (normal, deuteranopia, protanopia) |
+| -------- | ------ | ----------------------------------------------- |
+| Before E | 0.26   | storage and traffic: 7.9, 2.1, 3.9              |
+| E        | 0.90   | compute and traffic: 13.5, 13.8, 10.3           |
+
+E does not clear each floor. Two pairs are at 0.90 in normal vision: compute and traffic, and
+storage and traffic, each 13.5 against a floor of 15. The shape on the crest is the same for
+each category, so the hue is the only mark that separates them.
+
+`--status-idle` is the text colour of the frame, and the margin above does not count it. With
+it, E's margin is 0.76: storage and idle are 11.4 apart in normal vision. Each hue is at least
+27 from the node fill in normal vision.
 
 **Four category hues, keyed on `ComponentDefinition.category`** — which tightened from a
 free `z.string()` to an enum on 2026-09-09 and cost no registry edit, because all nineteen

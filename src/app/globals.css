@@ -253,26 +253,17 @@
   /*
    * ── The category hues, on the crest ──────────────────────────
    *
-   * Four, not fifteen and not seven. A component's `category` is what predicts how it
-   * behaves, which is what a glance should answer; fifteen component colours is not a
-   * palette, and the archetype is the wrong key — `cache` is `storage` and
-   * `cdn` is `traffic-edge`, so a hue keyed on archetype gives the CDN the
-   * storage mauve. UI Section 2.
+   * Four, keyed on `category` and not on the archetype: `cache` is `storage` and `cdn`
+   * is `traffic-edge`. None is green, amber, orange or red, and each sits at lower
+   * chroma than a fault mark. Traffic and edge is a grey with no hue.
    *
-   * **None of them is green, amber, orange or red, and all four sit at lower chroma
-   * than any status mark.** Kind colour only works if it is never mistaken for health,
-   * and the status ramp below owns the warm end of the wheel outright. They read as
-   * materials rather than as signals.
-   *
-   * `--status-down` is the pair to watch: it is a violet, and the storage mauve is the
-   * nearest of these to it. The separation is chroma rather than hue — a saturated
-   * violet on a badge against a muted one on a crest — which is why none of these may
-   * be brightened without checking that one.
+   * Change one only with the margin check of UI Section 2 run again: the four are
+   * spaced against each other and against the status marks in each colour vision.
    */
-  --canvas-category-compute: #4d8fd6;
-  --canvas-category-storage: #9a7fc4;
-  --canvas-category-async: #5aa8a0;
-  --canvas-category-traffic: #6f8fb5;
+  --canvas-category-compute: #0968a2;
+  --canvas-category-storage: #9b91ba;
+  --canvas-category-async: #4cbea5;
+  --canvas-category-traffic: #747474;
 
   /*
    * ── The status ramp ──────────────────────────────────────────
