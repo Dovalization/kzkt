@@ -20,7 +20,6 @@ import {
   formatLatency,
   formatRps,
 } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
@@ -33,8 +32,9 @@ import { FigureSourceMenu } from "./figure-source";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
+import { PinnedReadings } from "./pinned-readings";
 import { RateLimitField } from "./rate-limit-field";
-import { PINNED_READINGS, Reading } from "./reading";
+import { Reading } from "./reading";
 import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
 
 import type { ChosenSource } from "./figure-source";
@@ -126,7 +126,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       {state && !isSource && (
         <>
           <Separator />
-          <section className={cn("flex flex-col gap-1 p-4", PINNED_READINGS)}>
+          <PinnedReadings>
             <Reading label={STATUS_LABEL[state.status]} value={statusReading} />
             {limitsCaption && (
               <p className="text-xs text-muted-foreground-subtle">{limitsCaption}</p>
@@ -182,7 +182,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               value={`${formatCostUnits(state.costUnits)} units`}
               mark={costTier && <ConfidenceMark {...costTier} />}
             />
-          </section>
+          </PinnedReadings>
         </>
       )}
 
@@ -436,12 +436,12 @@ function SourceReadings({ state }: SourceReadingsProps) {
   const inFlight = formatCount(state.backlog);
 
   return (
-    <section className={cn("flex flex-col gap-1 p-4", PINNED_READINGS)}>
+    <PinnedReadings>
       <Reading label="Sends" value={sends} />
       <Reading label={p99Label} value={p99} />
       <Reading label={errorsLabel} value={errors} />
       <Reading label={inFlightLabel} value={inFlight} />
-    </section>
+    </PinnedReadings>
   );
 }
 
