@@ -29,9 +29,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Kinds: Story = {
-  // See Reading.stories.tsx — required props must be satisfied even when
-  // `render` ignores them.
-  args: { kind: "read" },
   render: () => (
     <div className="flex flex-col">
       <Section title="At size" hint="34px wide, 3px tall — exactly as the legend draws it." stacked>

@@ -2,31 +2,38 @@
 
 import { type ReactNode, useState } from "react";
 
-import { ChevronDown, CircleHelp, Eye } from "lucide-react";
+import { ChevronDown, CircleHelp, Hourglass, RotateCwFadingClock, X } from "lucide-react";
 
-import { STATUS_MEANING } from "@/board/node-badges";
+import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
+import {
+  BACKGROUND_TONE,
+  MODE_COLOUR,
+  SEVERITY_COLOUR,
+  STATUS_COLOUR,
+  TRACK_COLOUR,
+} from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { STATUS_LABEL } from "./inspector/status";
 import { WeaveSwatch } from "./weave-swatch";
 
+import type { Tone } from "@/shared/lib/colours";
+import type { LucideIcon } from "lucide-react";
+
 /**
  * Everything the board draws that has to be learned rather than read off a label, plus the keyboard
- * shortcuts.
- *
- * Deliberately thin: no per-icon key (`StatusBadgeTooltip`'s own hover already teaches that, with the
- * actual number attached), and no critical-path, finding or async row (`EdgePanel` and
- * `EdgeOverlayPanel` state those in words on contact).
+ * shortcuts. A node's badges have no key here: their own hover teaches them, with the figure.
  */
-interface StatusRowProps {
-  level: keyof typeof STATUS_COLOUR;
+interface ExplainedRowProps {
+  marker: ReactNode;
+  label: string;
+  meaning: string;
 }
 
 export function LegendPopover() {
@@ -38,7 +45,12 @@ export function LegendPopover() {
       >
         <CircleHelp aria-hidden data-icon="inline-start" />
       </PopoverTrigger>
-      <PopoverContent aria-label="Legend" align="end" sideOffset={8} className="w-72">
+      <PopoverContent
+        aria-label="Legend"
+        align="end"
+        sideOffset={8}
+        className="max-h-(--available-height) w-72 overflow-y-auto"
+      >
         {/*
           Each row opens IN PLACE rather than into a second floating panel.
           Hovering a row inside an already-open popover used to put a third
@@ -49,8 +61,18 @@ export function LegendPopover() {
         */}
         <LegendSection title="Status">
           {STATUS_KEY.map((level) => (
-            <StatusRow key={level} level={level} />
+            <ExplainedRow
+              key={level}
+              marker={<StatusDot tone={STATUS_COLOUR[level]} />}
+              label={STATUS_LABEL[level]}
+              meaning={STATUS_MEANING[level]}
+            />
           ))}
+          <ExplainedRow
+            marker={<MarkDisc tone={STATUS_COLOUR.saturated} Icon={X} />}
+            label="Failing"
+            meaning={FAILING_MEANING}
+          />
         </LegendSection>
 
         <Separator />
@@ -62,10 +84,39 @@ export function LegendPopover() {
             kinds an edge carries is stated in words in its panel now.
           */}
           <LegendRow>
-            <Eye aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="text-muted-foreground">Moving</span>
             <WeaveSwatch />
+            <span className="text-muted-foreground">Moving</span>
           </LegendRow>
+          <ExplainedRow
+            marker={<WeaveSwatch tone={TRACK_COLOUR.degraded} />}
+            label="Retrying"
+            meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
+          />
+          <ExplainedRow
+            marker={<WeaveSwatch tone={TRACK_COLOUR.failing} />}
+            label="Losing requests"
+            meaning="Some calls on this edge time out, and those requests get no answer. Its hover panel gives the share."
+          />
+        </LegendSection>
+
+        <Separator />
+
+        <LegendSection title="On an edge">
+          <ExplainedRow
+            marker={<MarkDisc tone={SEVERITY_COLOUR.error} Icon={X} />}
+            label="Finding"
+            meaning="A rule found a problem with this edge. The Issues panel and the edge's hover panel say what to change."
+          />
+          <ExplainedRow
+            marker={<MarkDisc tone={MODE_COLOUR} Icon={RotateCwFadingClock} />}
+            label="Asynchronous"
+            meaning="The caller does not wait for this call."
+          />
+          <ExplainedRow
+            marker={<MarkDisc tone={MODE_COLOUR} Icon={Hourglass} />}
+            label="Awaited"
+            meaning="Asynchronous, and the caller waits for the reply."
+          />
         </LegendSection>
 
         <Separator />
@@ -174,10 +225,30 @@ function LegendRow({ children }: { children: ReactNode }) {
   return <div className="flex cursor-default items-center gap-2 text-sm">{children}</div>;
 }
 
-/** One status, and the sentence behind it — on request, in place. */
-function StatusRow({ level }: StatusRowProps) {
+function StatusDot({ tone }: { tone: Tone }) {
+  return (
+    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", BACKGROUND_TONE[tone])} />
+  );
+}
+
+/** A disc with a glyph knocked out of it, as the board draws a mark. */
+function MarkDisc({ tone, Icon }: { tone: Tone; Icon: LucideIcon }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-3.5 shrink-0 items-center justify-center rounded-full text-background",
+        BACKGROUND_TONE[tone],
+      )}
+    >
+      <Icon className="size-2.5" strokeWidth={3} />
+    </span>
+  );
+}
+
+/** One mark, and the sentence behind it — on request, in place. */
+function ExplainedRow({ marker, label, meaning }: ExplainedRowProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const dot = cn("size-2.5 shrink-0 rounded-full", BACKGROUND_TONE[STATUS_COLOUR[level]]);
 
   return (
     <div className="flex flex-col">
@@ -189,8 +260,8 @@ function StatusRow({ level }: StatusRowProps) {
         }}
         className="-mx-1 flex items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
       >
-        <span aria-hidden className={dot} />
-        <span className="flex-1 text-muted-foreground">{STATUS_LABEL[level]}</span>
+        {marker}
+        <span className="flex-1 text-muted-foreground">{label}</span>
         <ChevronDown
           aria-hidden
           className={cn(
@@ -201,9 +272,7 @@ function StatusRow({ level }: StatusRowProps) {
       </button>
 
       {isOpen && (
-        <p className="pt-1 pb-1.5 pl-4 text-xs leading-snug text-muted-foreground">
-          {STATUS_MEANING[level]}
-        </p>
+        <p className="pt-1 pb-1.5 pl-4 text-xs leading-snug text-muted-foreground">{meaning}</p>
       )}
     </div>
   );
