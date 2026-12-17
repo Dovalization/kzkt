@@ -338,7 +338,7 @@ describe("label capitalisation", () => {
     expect(capitaliseLabel("hit rate")).toBe("Hit rate");
     expect(capitaliseLabel("no traffic")).toBe("No traffic");
     expect(capitaliseLabel("replicas")).toBe("Replicas");
-    expect(capitaliseLabel("p99")).toBe("P99");
+    expect(capitaliseLabel("p99")).toBe("p99");
   });
 
   it("leaves an already-capitalised or empty label alone", () => {

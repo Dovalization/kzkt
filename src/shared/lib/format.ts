@@ -362,10 +362,15 @@ export const formatCount = (count: number): string => formatRps(count);
  *
  * Here rather than in either caller so the card and the tooltip cannot disagree about how a
  * word is written. Only the FIRST letter, so `hit rate` becomes `Hit rate` rather than
- * `Hit Rate` — these are labels in a sentence, not headings.
+ * `Hit Rate` — these are labels in a sentence, not headings. A percentile keeps the glossary's
+ * lower case, `p99`, at the start of a label too.
  */
 export const capitaliseLabel = (label: string): string =>
-  label.charAt(0).toUpperCase() + label.slice(1);
+  /^p\d+\b/.test(label) ? label : label.charAt(0).toUpperCase() + label.slice(1);
+
+/** A multiple of the traffic, at most two decimals: `1×`, `2.5×`, `4.25×`. */
+export const formatFactor = (factor: number): string =>
+  `${factor.toFixed(2).replace(/\.?0+$/, "")}×`;
 
 /**
  * "1 node" / "12 nodes" — the count, and getting it right at one.

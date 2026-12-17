@@ -13,7 +13,7 @@ import { Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatRps } from "@/shared/lib/format";
+import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
@@ -31,8 +31,6 @@ import type { RequestClassEntryRate } from "kzkt/simulation/workload";
  * package's, because a breaking point is searched to it.
  */
 const TRAFFIC = { min: 0, max: 16, step: TRAFFIC_STEP };
-
-const formatFactor = (factor: number) => `${factor.toFixed(2).replace(/\.?0+$/, "")}x`;
 
 interface EntryRatesProps {
   entries: readonly RequestClassEntryRate[];

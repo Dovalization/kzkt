@@ -14,7 +14,7 @@ import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { Button } from "@/components/ui/button";
 import { HelpText, InfoHint } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatRps, formatUtilisation } from "@/shared/lib/format";
+import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
@@ -518,8 +518,6 @@ function WriteLimitLever({ line }: { line: WriteLimitLine }) {
     </>
   );
 }
-
-const formatFactor = (factor: number): string => `${factor.toString()}×`;
 
 const recoverySentence = (recoversUpTo: number): string =>
   recoversUpTo > 0

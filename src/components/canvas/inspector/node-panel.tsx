@@ -158,7 +158,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               label={capitaliseLabel("offered")}
               value={`${formatRps(state.offeredRps)} rps`}
             />
-            <Reading label={capitaliseLabel("p99")} value={formatLatency(state.latencyP99Ms)} />
+            <Reading label="p99" value={formatLatency(state.latencyP99Ms)} />
             {/* The node's OWN queue, in the units the model carries it in.
               `queueingMs` was computed on every solve and displayed on no
               surface at all — the face's `call wait` row is the downstream half

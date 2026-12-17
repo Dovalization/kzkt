@@ -48,7 +48,7 @@ export const Column: Story = {
       <Reading label="Offered" value="3.6k rps" />
       <Reading label="Served" value="2.9k rps" />
       <Reading label="Utilisation" value="320%" isWorse />
-      <Reading label="P99" value="418 ms" isWorse />
+      <Reading label="p99" value="418 ms" isWorse />
       <Reading label="Queue depth" value="512" />
       <Reading label="Cost" value="18 units" />
     </div>

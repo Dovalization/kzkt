@@ -66,7 +66,7 @@ describe("the readings of a client, in the inspector", () => {
 
     expect(screen.getByText("Sends")).toBeInTheDocument();
     expect(screen.getByText("100 rps")).toBeInTheDocument();
-    ["P99", "Errors", "In flight"].forEach((label) => {
+    ["p99", "Errors", "In flight"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
   });

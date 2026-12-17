@@ -640,7 +640,7 @@
       "GroupPanel": 2
     },
     "src/components/canvas/inspector/node-panel.tsx": {
-      "NodePanel": 10
+      "NodePanel": 9
     },
     "src/components/canvas/inspector/param-field.tsx": {
       "ParamField": 2
