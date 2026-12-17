@@ -447,7 +447,7 @@ The same rule covers an address and a list. An owner and a repository are two fi
 
 A provenance mark sits beside a figure's label. A ruler means measured. A sigma means derived. A dashed circle means assumed. A ruler is an observation and a sigma is a calculation, so the pair must read as a pair. Each mark must stay clear at `size-3.5`, and none may look like an archetype mark. A mark that looked like a component would read as a second node on the field.
 
-Each setting of a node that is a figure has one ⋯ beside its label, also when it has no long help text. A press opens it, because it holds a control. It shows the rest of the help text, and under it the source of the figure: measured, stated or the default. The label keeps the provenance mark and loses the source word. The product owner chose this place for the source on 2026-12-17.
+Each setting of a node that is a figure has one ⋯ beside its label, also when it has no long help text. A press opens it, because it holds a control. It shows the rest of the help text, and under it the source of the figure: measured, stated or the default. The label keeps the provenance mark and loses the source word. When their figure has a source, these fields have the same ⋯: component, replicas, rate limit, base rate, and an edge's direction and call. The product owner chose this place for every source on 2026-12-17.
 
 **ⓘ: information only, opens on hover, focus or tap. ⋯: holds a choice, opens on a press.** A field with no source keeps a plain ⓘ.
 

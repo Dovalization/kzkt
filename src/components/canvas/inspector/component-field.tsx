@@ -15,7 +15,7 @@ import {
 
 import { useDesignStore } from "../design-provider";
 import { components } from "../registry";
-import { FigureSourceMenu } from "./figure-source";
+import { FigureInfo } from "./figure-source";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -63,12 +63,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
       <div className="flex items-baseline gap-2 text-sm text-muted-foreground">
         Component
         {source && (
-          <FigureSourceMenu
-            figure="Component"
-            source={source}
-            offered={["stated"]}
-            onChoose={confirm}
-          />
+          <FigureInfo figure="Component" source={source} offered={["stated"]} onChoose={confirm} />
         )}
       </div>
       <Select items={NAME_BY_ID} value={node.componentId} onValueChange={change}>

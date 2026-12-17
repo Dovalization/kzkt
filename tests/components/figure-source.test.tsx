@@ -214,3 +214,40 @@ describe("the source of a figure, in the inspector", () => {
     });
   });
 });
+
+function GatewayPanel() {
+  const node = useDesign((state) => state.design.nodes.find((each) => each.id === "gateway"));
+  const component = components.get("api-gateway");
+  if (!node || !component) throw new Error("the design should hold the gateway");
+
+  const written = JSON.stringify({ provenance: node.provenance ?? null });
+
+  return (
+    <>
+      <output aria-label="written">{written}</output>
+      <NodePanel node={node} component={component} state={undefined} />
+    </>
+  );
+}
+
+describe("the source of a setting that is not a parameter", () => {
+  it("keeps the source of a rate limit in the one ⋯ of the field", async () => {
+    const user = userEvent.setup();
+    const gateway: Design = {
+      title: "Gateway",
+      nodes: [{ id: "gateway", componentId: "api-gateway", replicas: 2, rateLimitRps: 500 }],
+      edges: [],
+    };
+    render(
+      <CanvasProviders scene={scene(gateway)}>
+        <GatewayPanel />
+      </CanvasProviders>,
+    );
+
+    expect(screen.queryByRole("button", { name: "More about Rate limit" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Options for Rate limit: stated" }));
+    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
+
+    expect(written()).toContain('"rateLimitRps":{"source":"measured"}');
+  });
+});

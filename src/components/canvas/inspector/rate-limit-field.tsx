@@ -14,7 +14,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
-import { FigureSourceMenu } from "./figure-source";
+import { FigureInfo } from "./figure-source";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -103,17 +103,17 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
         write(value, `rate-limit:${node.id}`);
       }}
       mark={
-        <>
+        source ? (
+          <FigureInfo
+            figure="Rate limit"
+            help={HELP}
+            source={source}
+            offered={["measured", "stated"]}
+            onChoose={chooseSource}
+          />
+        ) : (
           <InfoHint subject="Rate limit" text={HELP} />
-          {source && (
-            <FigureSourceMenu
-              figure="Rate limit"
-              source={source}
-              offered={["measured", "stated"]}
-              onChoose={chooseSource}
-            />
-          )}
-        </>
+        )
       }
     />
   );

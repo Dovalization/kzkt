@@ -79,20 +79,20 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
   it("marks a mode that the import assumed", () => {
     open("call");
 
-    expect(screen.getByRole("button", { name: "Source of Call: assumed" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Source of Direction/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Options for Call: assumed" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Options for Direction/ })).toBeNull();
   });
 
   it("removes the mark when a user confirms the mode", async () => {
     const user = userEvent.setup();
     open("call");
 
-    await user.click(screen.getByRole("button", { name: "Source of Call: assumed" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+    await user.click(screen.getByRole("button", { name: "Options for Call: assumed" }));
+    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("provenance");
-    expect(screen.queryByRole("button", { name: /^Source of Call/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for Call/ })).toBeNull();
   });
 
   it("removes the mark when a user chooses a mode", async () => {
@@ -111,16 +111,16 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
   it("marks a direction that the import assumed, and names the two ends", () => {
     open("publish");
 
-    expect(screen.getByRole("button", { name: "Source of Direction: assumed" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Source of Call/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Options for Direction: assumed" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Options for Call/ })).toBeNull();
   });
 
   it("removes both marks when a user confirms the direction", async () => {
     const user = userEvent.setup();
     open("publish");
 
-    await user.click(screen.getByRole("button", { name: "Source of Direction: assumed" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+    await user.click(screen.getByRole("button", { name: "Options for Direction: assumed" }));
+    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
     expect(written().from.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
@@ -135,13 +135,13 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     expect(written().from.nodeId).toBe("kafka");
     expect(written().to.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
-    expect(screen.queryByRole("button", { name: /^Source of Direction/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for Direction/ })).toBeNull();
   });
 
   it("shows no mark on an edge that the design states", () => {
     open("entry");
 
-    expect(screen.queryByRole("button", { name: /^Source of/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for (Direction|Call)/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Reverse" })).toBeVisible();
   });
 });
