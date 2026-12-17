@@ -38,7 +38,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="flex items-center gap-1.5 text-base">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold">
           {component.title}
           <InfoHint subject={component.title} text={component.summary} />
         </h2>

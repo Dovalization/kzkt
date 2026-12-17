@@ -17,11 +17,8 @@ import type { ReactNode } from "react";
  * because somebody composed it. Two families is the cap — `layout.tsx` declares
  * both and nothing else.
  *
- * This page exists because the standard was implemented and never written down.
- * The sizes and weights below were read off the app rather than proposed for
- * it: the counts in each hint are the real number of call sites at the time of
- * writing, so a tier nobody uses is visible as one, and so is a tier that has
- * quietly become the default.
+ * The sizes and weights below are the scale of UI.md §8.1, which the product
+ * owner decided on 2026-12-17.
  */
 const meta = {
   title: "Design System/Typography",
@@ -74,28 +71,22 @@ export const Scale: Story = {
 
       <Section
         title="Size"
-        hint="text-sm is the body of this app, not a small variant of it — 143 call sites against 27 for text-base. Reading it as `small` is what produced the 10–13px sprawl that --text-2xs closed."
+        hint="Four steps in the frame, each with a role (UI.md §8.1). Form fields keep 16px on a narrow screen, where a smaller field makes the phone zoom the page; text-2xs is for an avatar's initials only."
         stacked
       >
-        <Row className="text-2xl text-foreground" note="page titles only, ×2">
+        <Row className="text-xl font-semibold text-foreground" note="20px · page titles">
           {SPECIMEN}
         </Row>
-        <Row className="text-xl text-foreground" note="section headings, ×5">
+        <Row
+          className="text-base font-semibold text-foreground"
+          note="16px · section and panel titles"
+        >
           {SPECIMEN}
         </Row>
-        <Row className="text-lg text-foreground" note="rare, ×2">
+        <Row className="text-sm text-foreground" note="14px · body text, labels and readings">
           {SPECIMEN}
         </Row>
-        <Row className="text-base text-foreground" note="prose that is read, ×27">
-          {SPECIMEN}
-        </Row>
-        <Row className="text-sm text-foreground" note="the body of the app, ×143">
-          {SPECIMEN}
-        </Row>
-        <Row className="text-xs text-foreground" note="hints and captions, ×28">
-          {SPECIMEN}
-        </Row>
-        <Row className="text-2xs text-foreground" note="avatar initials in a 24px disc, ×3">
+        <Row className="text-xs text-foreground" note="12px · meta and helper text">
           {SPECIMEN}
         </Row>
       </Section>

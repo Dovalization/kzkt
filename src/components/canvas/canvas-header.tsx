@@ -136,7 +136,7 @@ function DocumentTitle({ title }: { title: string }) {
           type="button"
           title={title}
           onClick={openDialog}
-          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-ring"
+          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold text-foreground transition-colors hover:bg-accent focus-ring"
         >
           <span className="truncate">{title}</span>
           <Pencil

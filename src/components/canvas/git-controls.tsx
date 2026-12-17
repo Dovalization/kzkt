@@ -568,7 +568,7 @@ function GitPanel({
         )}
 
         {changes.length > 0 && (
-          <ul className="flex flex-col gap-0.5 font-mono text-2xs text-muted-foreground">
+          <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
             {changes.slice(0, 4).map((change) => (
               <li key={change.path} className="flex items-center gap-1.5">
                 <span aria-hidden className={CHANGE_TONE[change.kind]}>

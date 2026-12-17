@@ -114,7 +114,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-base leading-none font-medium", className)}
+      className={cn("text-base leading-none font-semibold", className)}
       {...props}
     />
   );
@@ -229,7 +229,7 @@ function DestructiveDialog({
         {subject && (
           <div className="flex flex-col items-center gap-1 border-b border-border pb-4 text-center">
             {subject.icon && <span className="mb-1 text-muted-foreground">{subject.icon}</span>}
-            <span className="text-lg leading-tight font-medium break-all text-foreground">
+            <span className="text-base leading-tight font-semibold break-all text-foreground">
               {subject.name}
             </span>
             {subject.meta && <span className="text-sm text-muted-foreground">{subject.meta}</span>}

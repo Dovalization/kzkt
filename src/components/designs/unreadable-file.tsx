@@ -27,7 +27,7 @@ export function UnreadableFile({ title, reason, fileName, text, children }: Unre
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <h1 className="text-base">{title}</h1>
+      <h1 className="text-base font-semibold">{title}</h1>
       <p className="max-w-prose font-mono text-xs leading-relaxed break-words text-muted-foreground">
         {reason}
       </p>

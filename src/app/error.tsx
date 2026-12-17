@@ -42,7 +42,7 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
   return (
     <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
       <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-medium">Something went wrong</h1>
+        <h1 className="text-xl font-semibold">Something went wrong</h1>
         <p className="leading-relaxed text-muted-foreground">
           The app ran into an error. If you were editing a design, the last value you changed is
           most likely the cause. The details below help if you report the problem.
@@ -106,7 +106,7 @@ function AppUpdatedPage() {
   return (
     <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
       <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-medium">KZKT was updated</h1>
+        <h1 className="text-xl font-semibold">KZKT was updated</h1>
         <p className="leading-relaxed text-muted-foreground">
           KZKT was updated while this page was open. Reload to continue. Your edits are saved as you
           make them.

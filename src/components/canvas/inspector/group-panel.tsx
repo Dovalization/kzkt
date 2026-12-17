@@ -101,7 +101,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
       <header className="flex flex-col gap-1 p-4">
         <Input
           aria-label="Group label"
-          className="text-base"
+          className="text-base font-semibold"
           value={group.label}
           onChange={(event) => {
             commit(

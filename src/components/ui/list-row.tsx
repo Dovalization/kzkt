@@ -97,7 +97,7 @@ export function RowTitle({ isAddress = false, children }: RowTitleProps) {
   return (
     <span
       className={cn(
-        "truncate text-base underline-offset-4 group-hover:underline",
+        "truncate text-sm font-medium underline-offset-4 group-hover:underline",
         isAddress && "font-mono text-sm",
       )}
     >

@@ -187,7 +187,9 @@ export function IssuesPanel() {
         <div className="m-3 flex w-fit max-w-prose items-start gap-3 rounded-sm border border-border/60 px-4 py-3">
           <EyeOff aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col gap-1">
-            <p className="text-base font-medium text-foreground">Issues are hidden in a scenario</p>
+            <p className="text-base font-semibold text-foreground">
+              Issues are hidden in a scenario
+            </p>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Working out what is wrong is the exercise. Submit to reveal them.
             </p>
@@ -235,7 +237,7 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
             </span>
           ))}
         </span>
-        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-2xs text-muted-foreground">
+        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-xs text-muted-foreground">
           {group.findings.length}
         </span>
       </div>
@@ -341,7 +343,7 @@ function RuleReference({ finding }: { finding: Finding }) {
           <button
             type="button"
             aria-label={`Why ${finding.title.toLowerCase()}`}
-            className="focus-ring shrink-0 rounded-sm font-mono text-2xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
+            className="focus-ring shrink-0 rounded-sm font-mono text-xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
           />
         }
       >
@@ -360,7 +362,7 @@ function RuleReference({ finding }: { finding: Finding }) {
         className="w-[min(56ch,90vw)] gap-2"
         aria-label={finding.title}
       >
-        <span className="font-mono text-2xs text-muted-foreground-subtle">{finding.ruleId}</span>
+        <span className="font-mono text-xs text-muted-foreground-subtle">{finding.ruleId}</span>
         <span className="text-sm leading-snug text-foreground">{finding.message}</span>
         {/*
           `tabIndex` because it scrolls: axe's `scrollable-region-focusable`

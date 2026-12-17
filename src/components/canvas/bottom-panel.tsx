@@ -231,7 +231,7 @@ function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
     >
       {tab.label}
       {tab.badge !== undefined && tab.badge > 0 && (
-        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-2xs text-muted-foreground">
+        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-xs text-muted-foreground">
           {tab.badge}
         </span>
       )}

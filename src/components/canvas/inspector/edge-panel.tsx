@@ -420,7 +420,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base">{edge.label ?? "Edge"}</h2>
+        <h2 className="text-base font-semibold">{edge.label ?? "Edge"}</h2>
         {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
         <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, components)}</p>
       </header>

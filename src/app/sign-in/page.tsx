@@ -49,8 +49,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       <AppHeader account={null} />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-xl font-medium">Sign in</h1>
-          <p className="text-base leading-relaxed text-muted-foreground">
+          <h1 className="text-xl font-semibold">Sign in</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Sign in to keep designs that only your account opens. Without an account, a design is
             kept in this browser, and anybody who uses this browser can open it.
           </p>
@@ -85,10 +85,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           local development: two sessions without two GitHub accounts. */}
         {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
 
-        <Link
-          href="/"
-          className="text-base text-muted-foreground underline-offset-4 hover:underline"
-        >
+        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           Back to Home
         </Link>
       </main>

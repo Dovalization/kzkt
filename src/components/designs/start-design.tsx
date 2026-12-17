@@ -67,7 +67,7 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
   const retryHref = sceneHref.newDesign(starterId);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-      <p className="text-base">The design could not be made.</p>
+      <p className="text-base font-semibold">The design could not be made.</p>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{failure}</p>
       <Link href={retryHref} className="text-sm underline underline-offset-4">
         Try again

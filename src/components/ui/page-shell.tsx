@@ -71,13 +71,13 @@ export function PageHeading({ back, title, lede, actions, isAddress = false }: P
           */}
           <h1
             className={cn(
-              "flex min-w-0 items-center gap-2 text-xl font-medium",
+              "flex min-w-0 items-center gap-2 text-xl font-semibold",
               isAddress && "font-mono",
             )}
           >
             {title}
           </h1>
-          {lede && <p className="text-base text-muted-foreground">{lede}</p>}
+          {lede && <p className="text-sm text-muted-foreground">{lede}</p>}
         </div>
 
         {actions}
@@ -105,7 +105,7 @@ export function PageSection({ title, href, actions, children }: PageSectionProps
   return (
     <section className="flex flex-col gap-2 pt-2">
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 className="text-base font-medium">
+        <h2 className="text-base font-semibold">
           {href ? (
             <Link href={href} className="underline-offset-4 hover:underline">
               {title}

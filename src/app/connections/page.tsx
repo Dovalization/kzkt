@@ -111,7 +111,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
 
       {addable.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-base">Add another</h2>
+          <h2 className="text-base font-semibold">Add another</h2>
           <div className="flex flex-wrap gap-2">
             {addable.map((gitProvider) => (
               /*
@@ -136,7 +136,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
 
       {gitProviders.length > 0 && (
         <form method="get" className="flex flex-col gap-2">
-          <h2 className="text-base">A host you run</h2>
+          <h2 className="text-base font-semibold">A host you run</h2>
           <p className="text-sm leading-snug text-muted-foreground">
             GitHub Enterprise Server and self-managed GitLab are the ordinary case, not an edge.
             Give the host — no scheme, no path.

@@ -93,7 +93,7 @@ function Stat({ label, value }: StatProps) {
   return (
     <div className="flex flex-col items-end gap-1">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-lg">{value}</span>
+      <span className="font-mono text-base">{value}</span>
     </div>
   );
 }
@@ -106,7 +106,7 @@ function StartCard({ href, title, blurb, icon: Icon }: StartCardProps) {
     >
       <Icon aria-hidden className="size-10 shrink-0 text-primary" />
       <span className="flex flex-col gap-1.5">
-        <span className="text-lg font-medium">{title}</span>
+        <span className="text-base font-semibold">{title}</span>
         <span className="text-sm leading-snug text-muted-foreground">{blurb}</span>
       </span>
     </Link>
@@ -121,7 +121,7 @@ function NewDesignCard({ starters }: NewDesignCardProps) {
       <Link href={newDesignHref} className="flex items-start gap-4 rounded-md focus-ring">
         <FilePlus aria-hidden className="size-10 shrink-0 text-primary" />
         <span className="flex flex-col gap-1.5">
-          <span className="text-lg font-medium">New design</span>
+          <span className="text-base font-semibold">New design</span>
           <span className="text-sm leading-snug text-muted-foreground">
             Start blank. No account is needed to try it.
           </span>
