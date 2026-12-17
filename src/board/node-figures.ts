@@ -389,18 +389,25 @@ const buildReplicasRow = (state: NodeState): CardRow => {
  * a second opinion about which rows a node has would put a mark beside the wrong word.
  * The text and the badges are two renderings of this list.
  */
+export interface BodyRowOptions {
+  shedAbove?: number | undefined;
+  /** The label of the node a full pool waits on, which takes the `call wait` row. */
+  waitedOnLabel?: string | undefined;
+  /** A component whose replicas nobody sets, such as a client, has no replicas row. */
+  hasFixedReplicas?: boolean | undefined;
+}
+
 export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
-  shedAbove?: number,
-  /** The label of the node a full pool waits on, which takes the `call wait` row. */
-  waitedOnLabel?: string,
+  { shedAbove, waitedOnLabel, hasFixedReplicas = false }: BodyRowOptions = {},
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `buildStepperLayout` is pinned to row
   // zero so the plates can be hit before the solver has said anything.
   const replicas: CardRow = { label: "replicas" };
-  if (!state) return [replicas];
+  const replicaRows = hasFixedReplicas ? [] : [replicas];
+  if (!state) return replicaRows;
 
   const taken = STATUS_ROWS[state.status];
 
@@ -417,18 +424,20 @@ export const buildBodyRows = (
   });
 
   const isStatusWritten = figures.some((row) => row.status !== undefined);
-  return [isStatusWritten ? replicas : buildReplicasRow(state), ...figures].slice(0, ROWS);
+  const lead = isStatusWritten ? replicas : buildReplicasRow(state);
+  const leadRows = lead.label === "replicas" ? replicaRows : [lead];
+  return [...leadRows, ...figures].slice(0, ROWS);
 };
 
 /** Which body row names the node this one waits on, if it has one. */
 export const findWaitsOnRowIndex = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
-  shedAbove?: number,
+  options: Omit<BodyRowOptions, "waitedOnLabel"> = {},
 ): number | undefined => {
   if (state?.waitedOnEdgeId === undefined) return undefined;
 
-  const index = buildBodyRows(state, archetype, shedAbove, "").findIndex(
+  const index = buildBodyRows(state, archetype, { ...options, waitedOnLabel: "" }).findIndex(
     (row) => row.label === "waits on",
   );
   return index < 0 ? undefined : index;

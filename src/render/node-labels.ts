@@ -199,11 +199,9 @@ export const renderLabels = (
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
-    place(
-      labels.replicas,
-      buildStepperLayout(position).count,
-      `×${renderable.replicas.toString()}`,
-    );
+    const replicaCount =
+      renderable.component?.fixedReplicas === true ? "" : `×${renderable.replicas.toString()}`;
+    place(labels.replicas, buildStepperLayout(position).count, replicaCount);
 
     const { state } = renderable;
     const layout = buildCardBodyLayout(position);
@@ -219,12 +217,11 @@ export const renderLabels = (
      * One row per figure, packed from the top — the status when it is worth saying,
      * then whatever this archetype shows, then whatever is wrong.
      */
-    const rows = buildBodyRows(
-      state,
-      renderable.component?.archetype,
-      renderable.component?.baseline.shedAbove,
-      renderable.waitedOn && getNodeLabel(renderable.waitedOn),
-    );
+    const rows = buildBodyRows(state, renderable.component?.archetype, {
+      shedAbove: renderable.component?.baseline.shedAbove,
+      waitedOnLabel: renderable.waitedOn && getNodeLabel(renderable.waitedOn),
+      hasFixedReplicas: renderable.component?.fixedReplicas,
+    });
 
     /*
      * A node nothing reaches shows what a request WOULD cost, dimmed to say so.
@@ -243,9 +240,15 @@ export const renderLabels = (
      */
     const readingAlpha = state && state.offeredRps <= 0 ? IDLE_ALPHA : 1;
 
+    const hasCountRow = renderable.component?.fixedReplicas !== true;
+
     labels.rows.forEach(({ label, value }, index) => {
       const slot = layout.rows[index];
       const row = rows[index];
+      // A card with no count starts its readings in row zero, and they read as readings.
+      const isCountRow = index === 0 && hasCountRow;
+      const fontWeight = isCountRow ? "700" : "400";
+      if (label.style.fontWeight !== fontWeight) label.style.fontWeight = fontWeight;
 
       label.alpha = readingAlpha;
       value.alpha = readingAlpha;
@@ -262,7 +265,7 @@ export const renderLabels = (
       const statusColour = row && getRowStatusColour(row);
       value.style.fill = statusColour ?? PALETTE.label;
       // The label of a taken row is the status word, and it wears the colour with the figure.
-      label.style.fill = statusColour ?? (index === 0 ? PALETTE.label : PALETTE.labelDim);
+      label.style.fill = statusColour ?? (isCountRow ? PALETTE.label : PALETTE.labelDim);
     });
   });
 };

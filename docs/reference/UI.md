@@ -309,7 +309,8 @@ The apex belongs to the first badge and the label. On a selected edge, the handl
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
 already does, so an unsharded store shows two figures rather than a dash. The card shows the
 count of replicas, then the first three figures of its kind that resolve
-(`src/board/node-figures.ts`, `FIGURES`).
+(`src/board/node-figures.ts`, `FIGURES`). A component whose replicas nobody sets, such as a client
+or an external API, has no count. Its figures start in the first row, and the card keeps its size.
 
 | Kind          | Figures, in order                                        |
 | ------------- | -------------------------------------------------------- |
