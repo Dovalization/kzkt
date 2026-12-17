@@ -13,8 +13,8 @@ import type { Edge } from "kzkt/design/design";
  *
  * The interesting fields live here rather than on a node: mode, retries,
  * timeout, fan-out, and which segments the edge carries. So does the honest
- * part — "not modelled" lists what the edge DECLARES that the solver ignores,
- * like a retry's backoff or a circuit breaker's open duration. A panel that
+ * part — a note under a field says what the edge DECLARES there that the solver
+ * ignores, like a retry's backoff or a circuit breaker's open duration. A panel that
  * showed those as inputs would imply they changed the numbers. The open share
  * of a breaker is an input, because it is the one part of a breaker the solver
  * reads.
@@ -108,7 +108,7 @@ const failing = argsFor(EDGE.ordersToRecords, 1);
 
 /**
  * A breaker stated by its open share, and a fallback. The panel offers the share
- * as an input and lists the rest of the breaker under what is not modelled.
+ * as an input, and a note under it says the rest of the breaker is not modelled.
  */
 export const BreakerAndFallback: Story = {
   args: {

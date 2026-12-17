@@ -44,7 +44,7 @@ export const NodeUnderLoad: Story = {
 
 /**
  * The edge that carries the corpus's one finding — three attempts, no timeout.
- * Its "not modelled" section is the honest half: a retry's backoff is declared
+ * The note under Attempts is the honest half: a retry's backoff is declared
  * and the solver ignores it.
  */
 export const EdgeSelected: Story = {
