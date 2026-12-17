@@ -425,91 +425,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, components)}</p>
       </header>
 
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
-        <EdgeNameField edge={edge} />
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-            Direction
-            {directionSource && (
-              <FigureSourceMenu
-                figure="Direction"
-                source={directionSource}
-                offered={["stated"]}
-                onChoose={confirmDirection}
-              />
-            )}
-          </span>
-          <Button variant="outline" size="xs" onClick={reverse}>
-            <ArrowLeftRight />
-            Reverse
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-            Call
-            {modeSource && (
-              <FigureSourceMenu
-                figure="Call"
-                source={modeSource}
-                offered={["stated"]}
-                onChoose={confirmMode}
-              />
-            )}
-          </span>
-          <FieldSelect
-            value={modeValue}
-            options={MODE_OPTIONS}
-            onValueChange={setMode}
-            ariaLabel="Call"
-          />
-        </div>
-
-        <EdgeNetworkField edge={edge} />
-
-        {/*
-          With one class that is not a plain read/write mix, there is no choice
-          to make: "carries: [x] User traffic" can only stop all traffic.
-        */}
-        {carriesOptions.length > 0 && (
-          <fieldset className="flex flex-col gap-1">
-            <SectionHeading as="legend">Carries</SectionHeading>
-            {carriesOptions.map((requestClass) => (
-              <label key={requestClass.id} className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
-                  onCheckedChange={(checked) => {
-                    setCarries(requestClass.id, checked);
-                  }}
-                />
-                <span className="text-foreground">{requestClass.label}</span>
-              </label>
-            ))}
-            {defaultCarriesHint && (
-              <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
-            )}
-            <span className="text-xs text-muted-foreground-subtle">
-              Untick to route a request class around this edge — writes past a cache, say.
-            </span>
-          </fieldset>
-        )}
-
-        {numericFields.map((field) =>
-          arrivingRequestClasses.map((requestClass) => (
-            <RequestClassField
-              key={`${field.label}:${requestClass.id}`}
-              field={field}
-              requestClass={requestClass}
-              isRequestClassNamed={requestClasses.length > 1}
-            />
-          )),
-        )}
-
-        <EdgeBreakerField edge={edge} />
-        <EdgeFallbackField edge={edge} />
-      </section>
-
       {state && (
         <>
           <Separator />
@@ -604,6 +519,91 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           </section>
         </>
       )}
+
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <EdgeNameField edge={edge} />
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+            Direction
+            {directionSource && (
+              <FigureSourceMenu
+                figure="Direction"
+                source={directionSource}
+                offered={["stated"]}
+                onChoose={confirmDirection}
+              />
+            )}
+          </span>
+          <Button variant="outline" size="xs" onClick={reverse}>
+            <ArrowLeftRight />
+            Reverse
+          </Button>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+            Call
+            {modeSource && (
+              <FigureSourceMenu
+                figure="Call"
+                source={modeSource}
+                offered={["stated"]}
+                onChoose={confirmMode}
+              />
+            )}
+          </span>
+          <FieldSelect
+            value={modeValue}
+            options={MODE_OPTIONS}
+            onValueChange={setMode}
+            ariaLabel="Call"
+          />
+        </div>
+
+        <EdgeNetworkField edge={edge} />
+
+        {/*
+          With one class that is not a plain read/write mix, there is no choice
+          to make: "carries: [x] User traffic" can only stop all traffic.
+        */}
+        {carriesOptions.length > 0 && (
+          <fieldset className="flex flex-col gap-1">
+            <SectionHeading as="legend">Carries</SectionHeading>
+            {carriesOptions.map((requestClass) => (
+              <label key={requestClass.id} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
+                  onCheckedChange={(checked) => {
+                    setCarries(requestClass.id, checked);
+                  }}
+                />
+                <span className="text-foreground">{requestClass.label}</span>
+              </label>
+            ))}
+            {defaultCarriesHint && (
+              <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
+            )}
+            <span className="text-xs text-muted-foreground-subtle">
+              Untick to route a request class around this edge — writes past a cache, say.
+            </span>
+          </fieldset>
+        )}
+
+        {numericFields.map((field) =>
+          arrivingRequestClasses.map((requestClass) => (
+            <RequestClassField
+              key={`${field.label}:${requestClass.id}`}
+              field={field}
+              requestClass={requestClass}
+              isRequestClassNamed={requestClasses.length > 1}
+            />
+          )),
+        )}
+
+        <EdgeBreakerField edge={edge} />
+        <EdgeFallbackField edge={edge} />
+      </section>
 
       {/*
         What the model does not cover about THIS edge. Stated where it applies
