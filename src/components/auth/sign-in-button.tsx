@@ -15,7 +15,7 @@ export function SignInButton() {
     <form action={signInHere}>
       <Button type="submit" size="sm" variant="outline">
         <GitProviderMark gitProvider="github" data-icon="inline-start" />
-        Sign in with GitHub
+        Sign in<span className="max-sm:hidden"> with GitHub</span>
       </Button>
     </form>
   );

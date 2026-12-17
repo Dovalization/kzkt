@@ -50,7 +50,7 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const actions = (
     <Link href={starterHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
       <FilePlus aria-hidden data-icon="inline-start" />
-      New design from this starter
+      <span className="max-sm:sr-only">New design from this starter</span>
     </Link>
   );
 

@@ -69,14 +69,24 @@ export function CanvasHeader({ account, actions }: CanvasHeaderProps) {
 /** Never narrower than the wordmark side, and wide enough to clear the controls when they grow. */
 const MINIMUM_INSET_PX = 160;
 const GAP_PX = 16;
+/** Narrower than this, a title shows a few letters and an ellipsis, which names nothing. */
+const MINIMUM_TITLE_PX = 96;
+
+interface TitleBand {
+  inset: number;
+  hasRoom: boolean;
+}
 
 /**
  * The inset that keeps a centred title clear of the header's controls on both sides, so a long
- * title ends in an ellipsis rather than running under them. It changes when the controls or the
- * window change width, never with the camera.
+ * title ends in an ellipsis rather than running under them, and whether that leaves room for a
+ * title at all. It changes when the controls or the window change width, never with the camera.
  */
-const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
-  const [inset, setInset] = useState(MINIMUM_INSET_PX);
+const useClearOfControls = (band: RefObject<HTMLDivElement | null>): TitleBand => {
+  const [titleBand, setTitleBand] = useState<TitleBand>({
+    inset: MINIMUM_INSET_PX,
+    hasRoom: true,
+  });
 
   useEffect(() => {
     const header = band.current?.closest("header");
@@ -84,9 +94,10 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
     if (!header || !controls) return undefined;
 
     const measure = () => {
-      const fromRightEdge =
-        header.getBoundingClientRect().right - controls.getBoundingClientRect().left;
-      setInset(Math.max(MINIMUM_INSET_PX, fromRightEdge + GAP_PX));
+      const headerBox = header.getBoundingClientRect();
+      const fromRightEdge = headerBox.right - controls.getBoundingClientRect().left;
+      const inset = Math.max(MINIMUM_INSET_PX, fromRightEdge + GAP_PX);
+      setTitleBand({ inset, hasRoom: headerBox.width - 2 * inset >= MINIMUM_TITLE_PX });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(controls);
@@ -96,7 +107,7 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
     };
   }, [band]);
 
-  return inset;
+  return titleBand;
 };
 
 /**
@@ -119,7 +130,7 @@ function DocumentTitle({ title }: { title: string }) {
   }, []);
   useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
-  const inset = useClearOfControls(band);
+  const { inset, hasRoom } = useClearOfControls(band);
 
   useEffect(() => {
     document.title = `${title} · KZKT`;
@@ -128,6 +139,19 @@ function DocumentTitle({ title }: { title: string }) {
   const centred =
     "pointer-events-none absolute inset-x-0 flex justify-center [&>*]:pointer-events-auto";
   const insetStyle = { paddingInline: inset };
+
+  if (!hasRoom) {
+    return (
+      <div ref={band} className="sr-only">
+        <h1>{title}</h1>
+        <TitleAndLocationDialog
+          title={title}
+          isOpen={isDialogOpen}
+          onOpenChange={setIsDialogOpen}
+        />
+      </div>
+    );
+  }
 
   return (
     <div ref={band} className={centred} style={insetStyle}>

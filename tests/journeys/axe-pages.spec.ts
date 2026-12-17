@@ -90,6 +90,18 @@ test.describe("the pages a visitor reaches", () => {
     }
   });
 
+  test("fit a phone's width, so that nothing scrolls sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const path of ["/", "/designs/import", "/scenarios", "/scenarios/checkout.fan-out"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+      expect.soft(scrollWidth, path).toBeLessThanOrEqual(390);
+    }
+  });
+
   test("have no violation", async ({ page }) => {
     for (const path of ["/", "/designs/import", "/sign-in", "/scenarios"]) {
       await page.goto(path);
