@@ -446,6 +446,8 @@ The same rule covers an address and a list. An owner and a repository are two fi
 
 A provenance mark sits beside a figure's label. A ruler means measured. A sigma means derived. A dashed circle means assumed. A ruler is an observation and a sigma is a calculation, so the pair must read as a pair. Each mark must stay clear at `size-3.5`, and none may look like an archetype mark. A mark that looked like a component would read as a second node on the field.
 
+Each setting of a node has one ⓘ beside its label, also when it has no long help text. A press opens it, because it holds a control. It shows the rest of the help text, and under it the source of the figure: measured, stated or the default. The label keeps the provenance mark and loses the source word. The product owner chose this place for the source on 2026-12-17.
+
 One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
 
 ### A destructive action has one step

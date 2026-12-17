@@ -11,7 +11,7 @@ import { splitFirstSentence } from "@/shared/lib/sentences";
 import { useTextBuffer } from "../use-text-buffer";
 import { ConfidenceMark } from "./confidence-mark";
 import { FieldSelect } from "./field-select";
-import { FigureSourceMenu, toFigureSource } from "./figure-source";
+import { FigureInfo, toFigureSource } from "./figure-source";
 
 import type { ChosenSource } from "./figure-source";
 import type { ProvenanceSource } from "kzkt/primitives";
@@ -73,11 +73,13 @@ export function ParamField({
       <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
         <span className="flex items-baseline gap-2">
           <label htmlFor={fieldId}>{spec.label}</label>
-          {spec.help && <InfoHint subject={spec.label} text={spec.help} />}
           {/* Free text never reaches the solver, so it is not a figure. */}
-          {spec.kind !== "text" && (
-            <FigureSourceMenu
+          {spec.kind === "text" ? (
+            spec.help && <InfoHint subject={spec.label} text={spec.help} />
+          ) : (
+            <FigureInfo
               figure={spec.label}
+              help={spec.help}
               source={toFigureSource(value, provenance)}
               // `Stated` has no meaning for a figure that the design does not state.
               offered={
