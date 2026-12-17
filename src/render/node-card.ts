@@ -108,7 +108,7 @@ export const renderCard = (
    *
    * Selection counts alongside hover because a touch pointer has no hover at all.
    */
-  if (showsFigures(tier)) {
+  if (showsFigures(tier) && component?.fixedReplicas !== true) {
     const { divider } = buildCardBodyLayout(position);
     const toRule = projector.project({ x: divider.minX, y: divider.y });
     const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
@@ -140,7 +140,10 @@ export const renderCard = (
    * everything, and then the card must not read green.
    */
   const bodyRows = state
-    ? buildBodyRows(state, component?.archetype, component?.baseline.shedAbove)
+    ? buildBodyRows(state, component?.archetype, {
+        shedAbove: component?.baseline.shedAbove,
+        hasFixedReplicas: component?.fixedReplicas,
+      })
     : [];
   const statusColour = getCardStatusColour(bodyRows);
   const edge = {

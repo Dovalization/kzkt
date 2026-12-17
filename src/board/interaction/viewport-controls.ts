@@ -199,11 +199,10 @@ export function attachViewportControls({
     const nodeStates = solution()?.nodes ?? {};
     const rows = design.getState().design.nodes.flatMap((node) => {
       const component = components.get(node.componentId);
-      const index = findWaitsOnRowIndex(
-        nodeStates[node.id],
-        component?.archetype,
-        component?.baseline.shedAbove,
-      );
+      const index = findWaitsOnRowIndex(nodeStates[node.id], component?.archetype, {
+        shedAbove: component?.baseline.shedAbove,
+        hasFixedReplicas: component?.fixedReplicas,
+      });
       return index === undefined ? [] : [[node.id, index] as const];
     });
     return new Map(rows);

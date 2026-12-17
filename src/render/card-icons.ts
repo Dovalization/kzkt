@@ -112,12 +112,11 @@ export const renderCardIcons = (
     const layout = buildCardBodyLayout(renderable.position);
     const radiusPx = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
 
-    return buildBodyRows(
-      renderable.state,
-      renderable.component?.archetype,
-      renderable.component?.baseline.shedAbove,
-      renderable.waitedOn && getNodeLabel(renderable.waitedOn),
-    ).flatMap((row, index) => {
+    return buildBodyRows(renderable.state, renderable.component?.archetype, {
+      shedAbove: renderable.component?.baseline.shedAbove,
+      waitedOnLabel: renderable.waitedOn && getNodeLabel(renderable.waitedOn),
+      hasFixedReplicas: renderable.component?.fixedReplicas,
+    }).flatMap((row, index) => {
       const slot = layout.rows[index];
       const icon = getRowIcon(row);
       if (!slot || !icon) return [];

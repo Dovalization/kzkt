@@ -49,6 +49,24 @@ const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined)
 const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
   labelsOf(node, archetype).slice(1);
 
+describe("a card whose replicas nobody sets", () => {
+  const fixed = { hasFixedReplicas: true };
+
+  it("has no replicas row, so its first figure leads", () => {
+    const labels = buildBodyRows(state(), "client", fixed).map((row) => row.label);
+
+    expect(labels).not.toContain("replicas");
+    expect(labels[0]).toBe("p99");
+    expect(buildBodyRows(undefined, "client", fixed)).toEqual([]);
+  });
+
+  it("still leads with its status when the status is worth saying", () => {
+    const failing = buildBodyRows(state({ errorRate: 0.84 }), "client", fixed);
+
+    expect(failing[0]).toMatchObject({ label: "failing", isFailing: true });
+  });
+});
+
 describe("the figures a card shows", () => {
   it("gives a client that calls nothing a dash for its p99, as the headline does", () => {
     const valueOf = (node: NodeState) =>
@@ -228,7 +246,7 @@ describe("what a card says when something is wrong", () => {
 
   it("writes a full pool as the word alone, on the replicas row, and keeps every figure", () => {
     const full = state({ status: "queueing", inFlight: { count: 16, limit: 16 } });
-    const rows = buildBodyRows(full, "service", undefined, "Ledger");
+    const rows = buildBodyRows(full, "service", { waitedOnLabel: "Ledger" });
 
     expect(rows.map((row) => row.label)).toEqual([
       "pool exhausted",
@@ -277,7 +295,7 @@ describe("what a card says when something is wrong", () => {
 
   it("names the node a full pool waits on, in the waiting row's place", () => {
     const full = state({ status: "queueing", utilisation: 0.64 });
-    const rows = buildBodyRows(full, "service", undefined, "Ledger");
+    const rows = buildBodyRows(full, "service", { waitedOnLabel: "Ledger" });
 
     expect(rows.map((row) => row.label)).toContain("waits on");
     expect(rows.map((row) => row.label)).not.toContain("call wait");
@@ -285,18 +303,17 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("cuts a long waited-on name to the width of the row", () => {
-    const rows = buildBodyRows(
-      state({ status: "queueing" }),
-      "service",
-      undefined,
-      "orders-history-replica",
-    );
+    const rows = buildBodyRows(state({ status: "queueing" }), "service", {
+      waitedOnLabel: "orders-history-replica",
+    });
 
     expect(rows.find((row) => row.label === "waits on")?.value).toBe("order…lica");
   });
 
   it("drops the space beside the ellipsis", () => {
-    const rows = buildBodyRows(state({ status: "queueing" }), "service", undefined, "Checkout API");
+    const rows = buildBodyRows(state({ status: "queueing" }), "service", {
+      waitedOnLabel: "Checkout API",
+    });
 
     expect(rows.find((row) => row.label === "waits on")?.value).toBe("Check…API");
   });
@@ -654,7 +671,7 @@ describe("which row names what a node waits on", () => {
     const index = findWaitsOnRowIndex(waiting, "service");
 
     expect(index).toBeDefined();
-    expect(buildBodyRows(waiting, "service", undefined, "Ledger")[index ?? -1]?.label).toBe(
+    expect(buildBodyRows(waiting, "service", { waitedOnLabel: "Ledger" })[index ?? -1]?.label).toBe(
       "waits on",
     );
   });
