@@ -36,6 +36,7 @@ import { Reading } from "./reading";
 
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
+import type { ModelLimit } from "kzkt/simulation/solver";
 import type { RequestClass } from "kzkt/simulation/workload";
 
 interface EdgePanelProps {
@@ -64,6 +65,7 @@ interface RequestClassField {
   placeholder?: string;
   read: (requestClassId: string) => number | "";
   onValueChange: (requestClassId: string, raw: string) => void;
+  modelLimitIds?: readonly string[];
 }
 
 interface RequestClassFieldProps {
@@ -71,6 +73,13 @@ interface RequestClassFieldProps {
   requestClass: RequestClass;
   /** Names the request class in the label. Pointless, and noisy, with only one. */
   isRequestClassNamed: boolean;
+}
+
+interface RequestClassFieldGroupProps {
+  field: RequestClassField;
+  requestClasses: readonly RequestClass[];
+  isRequestClassNamed: boolean;
+  modelLimits: readonly ModelLimit[];
 }
 
 const MODE_OPTIONS = [
@@ -161,6 +170,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     reachingSource === undefined
       ? requestClasses
       : requestClasses.filter((requestClass) => reachingSource.has(requestClass.id));
+  // The solver gives a class this edge does not carry no traffic here, so its figures do nothing.
+  // They stay in the file, and come back with the class's fields when it is ticked again.
+  const carriedRequestClasses = arrivingRequestClasses.filter(
+    (requestClass) => edge.carries === undefined || edge.carries.includes(requestClass.id),
+  );
   const sourceName = nodeLabel(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,
@@ -375,6 +389,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
+      modelLimitIds: ["retry-backoff"],
       read: (requestClassId) =>
         getRequestClassValueOr<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }).attempts,
       onValueChange: (requestClassId, raw) => {
@@ -564,6 +579,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             onValueChange={setMode}
             ariaLabel="Call"
           />
+          <ModelLimitNotes limits={modelLimits} ids={["async-latency"]} />
         </div>
 
         <EdgeNetworkField edge={edge} />
@@ -595,40 +611,73 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           </fieldset>
         )}
 
-        {numericFields.map((field) =>
-          arrivingRequestClasses.map((requestClass) => (
-            <RequestClassField
-              key={`${field.label}:${requestClass.id}`}
-              field={field}
-              requestClass={requestClass}
-              isRequestClassNamed={requestClasses.length > 1}
-            />
-          )),
-        )}
+        {numericFields.map((field) => (
+          <RequestClassFieldGroup
+            key={field.label}
+            field={field}
+            requestClasses={carriedRequestClasses}
+            isRequestClassNamed={requestClasses.length > 1}
+            modelLimits={modelLimits}
+          />
+        ))}
 
-        <EdgeBreakerField edge={edge} />
-        <EdgeFallbackField edge={edge} />
+        <div className="flex flex-col gap-1">
+          <EdgeBreakerField edge={edge} />
+          <ModelLimitNotes limits={modelLimits} ids={["circuit-breaker"]} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <EdgeFallbackField edge={edge} />
+          <ModelLimitNotes
+            limits={modelLimits}
+            ids={["fallback-stale-cache", "fallback-default-value", "fallback-shed"]}
+          />
+        </div>
       </section>
+    </div>
+  );
+}
 
-      {/*
-        What the model does not cover about THIS edge. Stated where it applies
-        rather than ranked in the findings list, where it would sit forever and
-        count toward a total that is supposed to mean "things wrong with your
-        design".
-      */}
-      {modelLimits.length > 0 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-2 p-4">
-            <SectionHeading>Not modelled</SectionHeading>
-            {modelLimits.map((limit) => (
-              <p key={limit.id} className="text-xs leading-relaxed text-muted-foreground-subtle">
-                {limit.caption}
-              </p>
-            ))}
-          </section>
-        </>
-      )}
+/**
+ * What the model does not cover about this edge, under the field it is about. The findings
+ * list would rank it, and count it in a total that means "things wrong with your design".
+ */
+function ModelLimitNotes({
+  limits,
+  ids,
+}: {
+  limits: readonly ModelLimit[];
+  ids: readonly string[];
+}) {
+  const shown = limits.filter((limit) => ids.includes(limit.id));
+
+  return shown.map((limit) => (
+    <p key={limit.id} className="text-xs leading-relaxed text-muted-foreground-subtle">
+      {limit.caption}
+    </p>
+  ));
+}
+
+/** One field for each class the edge carries, under one helper. */
+function RequestClassFieldGroup({
+  field,
+  requestClasses,
+  isRequestClassNamed,
+  modelLimits,
+}: RequestClassFieldGroupProps) {
+  if (requestClasses.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      {requestClasses.map((requestClass) => (
+        <RequestClassField
+          key={requestClass.id}
+          field={field}
+          requestClass={requestClass}
+          isRequestClassNamed={isRequestClassNamed}
+        />
+      ))}
+      <span className="text-xs text-muted-foreground-subtle">{field.hint}</span>
+      <ModelLimitNotes limits={modelLimits} ids={field.modelLimitIds ?? []} />
     </div>
   );
 }
@@ -661,7 +710,6 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
         }}
         onBlur={resetText}
       />
-      <span className="text-xs text-muted-foreground-subtle">{field.hint}</span>
     </label>
   );
 }

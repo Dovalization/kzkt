@@ -60,6 +60,13 @@ const scene: CanvasScene = {
           mode: "sync",
           fanout: 1,
         },
+        {
+          id: "unwired-cache",
+          from: { nodeId: "unwired" },
+          to: { nodeId: "cache" },
+          mode: "async",
+          fanout: 1,
+        },
       ],
     },
     workload: READS_AND_WRITES,
@@ -88,11 +95,19 @@ describe("the per-class fields of an edge", () => {
     expect(screen.queryByLabelText(/^Fan-out · Writes/)).not.toBeInTheDocument();
   });
 
-  it("offer every class that reaches the source, carried or not", () => {
+  it("offer only the classes the edge carries", () => {
     open("client-cache");
 
     expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Fan-out · Writes/)).not.toBeInTheDocument();
+  });
+
+  it("give each field its helper once, whatever the number of classes", () => {
+    open("unwired-store");
+
+    expect(
+      screen.getAllByText("Downstream calls per inbound request. 1 is pass-through."),
+    ).toHaveLength(1);
   });
 
   it("offer every class where no class reaches the source yet", () => {
@@ -100,5 +115,15 @@ describe("the per-class fields of an edge", () => {
 
     expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
+  });
+});
+
+describe("what the model does not cover about an edge", () => {
+  it("sits under the field it is about", () => {
+    open("unwired-cache");
+
+    const callField = screen.getByRole("combobox", { name: "Call" }).parentElement;
+    expect(callField).toHaveTextContent(/Async, so the caller does not wait on this/);
+    expect(screen.queryByRole("heading", { name: "Not modelled" })).not.toBeInTheDocument();
   });
 });
