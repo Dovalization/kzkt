@@ -20,7 +20,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { formatRps } from "@/shared/lib/format";
+import { formatRps, toPercent, toShare } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -726,20 +726,19 @@ function FieldHelp({ text }: { text: string }) {
  * that a file declares with a timing keeps it when the share is cleared.
  */
 const BREAKER_HELP =
-  "Your estimate of how often it is open, as a share. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+  "Your estimate of how often it is open, as a percent. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
 
 function EdgeBreakerField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const inputId = useId();
   const breaker = edge.circuitBreaker;
-  const { text, setText, resetText } = useTextBuffer(
-    breaker?.openShare === undefined ? "" : String(breaker.openShare),
-  );
+  const shownPercent = breaker?.openShare === undefined ? "" : String(toPercent(breaker.openShare));
+  const { text, setText, resetText } = useTextBuffer(shownPercent);
 
   const commit = (raw: string): void => {
     setText(raw);
 
-    const openShare = raw === "" ? undefined : Number(raw);
+    const openShare = raw === "" ? undefined : toShare(Number(raw));
     if (openShare !== undefined && !(openShare >= 0 && openShare <= 1)) return;
 
     const { openShare: _cleared, ...timing } = breaker ?? {};
@@ -753,7 +752,7 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
         { op: "patchEdge", edgeId: edge.id, patch: { circuitBreaker: next } },
         openShare === undefined
           ? "cleared breaker open share"
-          : `set breaker open share ${openShare}`,
+          : `set breaker open share ${String(toPercent(openShare))}%`,
         { coalesceKey: `breaker:${edge.id}` },
       );
   };
@@ -765,9 +764,10 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
         id={inputId}
         type="number"
         className="font-mono"
+        unit="%"
         min={0}
-        max={1}
-        step={0.01}
+        max={100}
+        step={1}
         placeholder="no breaker"
         value={text}
         onChange={(event) => {

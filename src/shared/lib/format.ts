@@ -269,6 +269,14 @@ export const formatUtilisation = (utilisation: number, shedAbove?: number): stri
 export const sharePercent = (share: number): number => Math.round(share * 1000) / 10;
 
 /**
+ * A stored share as the percent that a user types in a field, and back, with no rounding. 12
+ * significant digits drop the float noise of ×100 and ÷100: 0.07 × 100 is 7.000000000000001.
+ */
+export const toPercent = (share: number): number => Number((share * 100).toPrecision(12));
+
+export const toShare = (percent: number): number => Number((percent / 100).toPrecision(12));
+
+/**
  * A dimensionless cost weight, at the precision it is authored with.
  *
  * Two decimals at most and trailing zeros dropped, because the registry states

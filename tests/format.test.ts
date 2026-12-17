@@ -15,6 +15,8 @@ import {
   roundedErrorPercent,
   roundedLatencyMs,
   sharePercent,
+  toPercent,
+  toShare,
 } from "@/shared/lib/format";
 
 /**
@@ -164,6 +166,15 @@ describe("sharePercent", () => {
 
   it("survives a negative, for the deltas that pass a magnitude through it", () => {
     expect(formatRps(-2000)).toBe("-2.0k");
+  });
+});
+
+describe("toPercent and toShare", () => {
+  it("convert a share and the percent typed for it with no float noise", () => {
+    expect(toPercent(0.07)).toBe(7);
+    expect(toShare(7)).toBe(0.07);
+    expect(toPercent(0.0005)).toBe(0.05);
+    expect(toShare(0.05)).toBe(0.0005);
   });
 });
 

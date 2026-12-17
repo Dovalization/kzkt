@@ -103,7 +103,7 @@ describe("the open share of a circuit breaker (A13)", () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "0.2");
+    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "20");
 
     expect(written().circuitBreaker).toEqual({ openShare: 0.2 });
   });
@@ -126,20 +126,26 @@ describe("the open share of a circuit breaker (A13)", () => {
     expect(written().circuitBreaker).toEqual({ errorRateThreshold: 0.5, openMs: 5000 });
   });
 
-  it("refuses a share above 1", async () => {
+  it("refuses a share above 100%, and keeps the last one that was not", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "2");
+    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "200");
 
-    expect(written()).not.toHaveProperty("circuitBreaker");
+    expect(written().circuitBreaker).toEqual({ openShare: 0.2 });
+  });
+
+  it("shows a stored share as a percent", () => {
+    open({ circuitBreaker: { openShare: 0.07 } });
+
+    expect(screen.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("7");
   });
 
   it("is one undo for the whole typed value", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "0.25");
+    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "25");
     await user.click(screen.getByRole("button", { name: "Undo" }));
 
     expect(written()).not.toHaveProperty("circuitBreaker");
