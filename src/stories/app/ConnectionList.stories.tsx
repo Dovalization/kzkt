@@ -66,8 +66,8 @@ export const Default: Story = { args: { connections: [SIGNED_IN_WITH, SECOND] } 
 /**
  * Nothing connected, which is not a failure state.
  *
- * Zero destinations is first-class: a design is durable in the account until
- * somebody gives it somewhere to go, and the alternative puts an OAuth consent
+ * Zero destinations is first-class: a design is kept in this browser until
+ * somebody pushes it to a repository, and the alternative puts an OAuth consent
  * screen in front of the canvas.
  */
 export const Empty: Story = { args: { connections: [] } };

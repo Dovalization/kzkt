@@ -36,7 +36,8 @@ export function ConnectionList({ connections, installUrls }: ConnectionListProps
   if (connections.length === 0) {
     return (
       <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing connected. Your designs stay in this account until you give one somewhere to go.
+        No Git provider is connected. Your designs are kept in this browser until you push one to a
+        repository.
       </p>
     );
   }
