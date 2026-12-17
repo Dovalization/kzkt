@@ -178,7 +178,7 @@ export function TrafficControl() {
           {simple && (
             <label className="flex flex-col gap-1.5">
               <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-                Read / write
+                Reads / writes
                 <span className="font-mono text-foreground">
                   {100 - writePercent}% · {writePercent}%
                 </span>

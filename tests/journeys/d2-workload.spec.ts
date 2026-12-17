@@ -51,7 +51,7 @@ test("D2.1: the peak rate and the share of writes, and the board follows in the 
   await openTrafficPanel(page);
 
   await page.getByRole("spinbutton", { name: "Headline rps" }).fill("10000");
-  await page.getByRole("slider", { name: /Read \/ write/ }).fill("2");
+  await page.getByRole("slider", { name: /Reads \/ writes/ }).fill("2");
 
   await expect.poll(async () => (await workloadShares(page))?.rps).toBe(10000);
   const { shares = [] } = (await workloadShares(page)) ?? {};

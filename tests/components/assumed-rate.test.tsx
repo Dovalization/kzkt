@@ -118,7 +118,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     open();
 
     await user.click(trigger());
-    const split = await screen.findByRole("slider", { name: /read \/ write/i });
+    const split = await screen.findByRole("slider", { name: /reads \/ writes/i });
     split.focus();
     await user.keyboard("{ArrowRight}");
 
