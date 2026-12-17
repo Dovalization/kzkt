@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -99,6 +99,16 @@ describe("the component of a node, in the inspector (A54)", () => {
     open();
 
     expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("App server");
+  });
+
+  it("gives the component under a node that has a name of its own, and only the category under one that does not", () => {
+    open(design({ label: "valkey-cart" }));
+    expect(screen.getByText("App server · Compute")).toBeInTheDocument();
+    cleanup();
+
+    open(design({ label: undefined }));
+    expect(screen.getByRole("heading", { name: "App server" })).toBeInTheDocument();
+    expect(screen.getByText("Compute")).toBeInTheDocument();
   });
 
   it("lists each component of the registry, by category", async () => {

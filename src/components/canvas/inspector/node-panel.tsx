@@ -108,12 +108,16 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     node.rateLimitRps === undefined ? "" : describeRateLimit(node.rateLimitRps);
   const limitsCaption = `${rateLimitCaption} ${capacityCaption}`.trim();
   const isSource = component.archetype === "client";
+  const title = node.label ?? component.title;
+  const category = CATEGORY_LABELS[component.category];
+  // The kind of component, when the heading is a name of the user's rather than the kind itself.
+  const subtitle = title === component.title ? category : `${component.title} · ${category}`;
 
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{node.label ?? component.title}</h2>
-        <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
       </header>
 
       {state && isSource && (
