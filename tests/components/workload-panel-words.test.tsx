@@ -38,10 +38,12 @@ const openTrafficPanel = async () => {
 
 describe("what the traffic panel says about its two halves", () => {
   it("says that the slider and the request classes are one control", async () => {
-    await openTrafficPanel();
+    const user = await openTrafficPanel();
 
+    expect(await screen.findByText("The slider multiplies this rate.")).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "More about Base rate" }));
     expect(
-      await screen.findByText("The slider and the request classes are one control."),
+      await screen.findByText(/The slider and the request classes are one control/),
     ).toBeVisible();
   });
 

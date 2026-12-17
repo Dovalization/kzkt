@@ -115,7 +115,7 @@ describe("a number field puts the figure of the design back in the box when a us
     );
     await user.click(screen.getByRole("button", { name: /^Traffic, / }));
 
-    const field = await typeJunkThenLeave("Headline rps", "-");
+    const field = await typeJunkThenLeave("Base rate", "-");
 
     expect(field).toHaveValue("2000");
   });

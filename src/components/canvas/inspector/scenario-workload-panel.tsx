@@ -25,8 +25,8 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
 
   return (
     <section className="flex flex-col gap-2">
-      <Row label="Headline rps">
-        <span className="font-mono">{typeof workload.rps === "number" ? workload.rps : 0}</span>
+      <Row label="Base rate">
+        <span className="font-mono">{typeof workload.rps === "number" ? workload.rps : 0} rps</span>
       </Row>
 
       {simple ? (

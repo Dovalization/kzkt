@@ -62,7 +62,7 @@ interface HeadlineRpsFieldProps {
 
 /** Why a rate has the mark, and what removes it. The header says the same on hover. */
 const SLIDER_NOTE =
-  "The slider and the request classes are one control. The slider multiplies this rate, so share-based classes scale with it and fixed-rate classes do not.";
+  "The slider multiplies this rate. The slider and the request classes are one control, so share-based classes scale with it and fixed-rate classes do not.";
 
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
@@ -260,11 +260,11 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
   return (
     <div className="flex flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-        <label htmlFor={fieldId}>Headline rps</label>
-        <InfoHint subject="Headline rps" text={SLIDER_NOTE} />
+        <label htmlFor={fieldId}>Base rate</label>
+        <InfoHint subject="Base rate" text={SLIDER_NOTE} />
         {source && (
           <FigureSourceMenu
-            figure="Headline rps"
+            figure="Base rate"
             source={source}
             offered={["stated"]}
             onChoose={confirm}
@@ -275,6 +275,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
         id={fieldId}
         type="number"
         className="font-mono"
+        unit="rps"
         min={0}
         step={100}
         value={text}

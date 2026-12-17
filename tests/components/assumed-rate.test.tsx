@@ -80,7 +80,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
         "The import chose this rate. A manifest states none. Type the rate of your system.",
       ),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Source of Headline rps: assumed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Source of Base rate: assumed" })).toBeVisible();
   });
 
   it("removes the mark when a user types a rate", async () => {
@@ -88,14 +88,14 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     open();
 
     await user.click(trigger());
-    const field = await screen.findByRole("spinbutton", { name: "Headline rps" });
+    const field = await screen.findByRole("spinbutton", { name: "Base rate" });
     await user.clear(field);
     await user.type(field, "750");
 
     expect(written().rps).toBe(750);
     expect(written()).not.toHaveProperty("provenance");
     expect(trigger()).not.toHaveTextContent("assumed");
-    expect(screen.queryByRole("button", { name: /^Source of Headline rps/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Source of Base rate/ })).toBeNull();
   });
 
   it("removes the mark and keeps the rate when a user confirms it", async () => {
@@ -103,9 +103,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     open();
 
     await user.click(trigger());
-    await user.click(
-      await screen.findByRole("button", { name: "Source of Headline rps: assumed" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Source of Base rate: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
     expect(written().rps).toBe(200);
