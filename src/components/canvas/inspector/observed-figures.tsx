@@ -213,21 +213,23 @@ function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: Observe
         {row.name}
       </th>
       <td>
-        <Input
-          type="number"
-          className="w-24 font-mono"
-          aria-label={row.field}
-          min={0}
-          step="any"
-          unit={row.unit}
-          value={text}
-          onChange={(event) => {
-            handleChange(event.target.value);
-          }}
-          onBlur={() => {
-            setText(displayValue);
-          }}
-        />
+        <div className="w-24">
+          <Input
+            type="number"
+            className="font-mono"
+            aria-label={row.field}
+            min={0}
+            step="any"
+            unit={row.unit}
+            value={text}
+            onChange={(event) => {
+              handleChange(event.target.value);
+            }}
+            onBlur={() => {
+              setText(displayValue);
+            }}
+          />
+        </div>
       </td>
       <td className="text-right font-mono text-sm">{boardText}</td>
       <td className="pl-2 text-right font-mono text-sm text-muted-foreground">{differenceText}</td>

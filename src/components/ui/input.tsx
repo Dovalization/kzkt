@@ -13,7 +13,8 @@ import type { ComponentProps, CSSProperties } from "react";
 interface InputProps extends ComponentProps<"input"> {
   /**
    * Drawn inside the field at its right edge, and read with the field's name as its description.
-   * Hidden while a placeholder shows, so "none" never reads "none ms".
+   * Hidden while a placeholder shows, so "none" never reads "none ms". The unit sits at the edge of
+   * the space the field is given, so a narrow field takes its width from a wrapper, not a class.
    */
   unit?: string | undefined;
 }
