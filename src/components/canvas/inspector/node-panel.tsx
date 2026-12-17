@@ -594,8 +594,8 @@ function FleetField({ node, canScale }: FleetFieldProps) {
                   }}
                 />
                 <span className="text-xs text-muted-foreground-subtle">
-                  The most replicas the scaler may run. Set it below the current {node.replicas},
-                  and the {node.replicas} stay.
+                  The most replicas the scaler may run. Below {node.replicas}, the scaler keeps the{" "}
+                  {node.replicas} that run now.
                 </span>
               </label>
 
