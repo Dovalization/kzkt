@@ -66,6 +66,17 @@ export function TrafficControl() {
     (left, right) => Number(left.kind === "write") - Number(right.kind === "write"),
   );
   const simple = toSimpleWorkload(workload);
+  // From the store at the moment of the write, not from `workload`: that is the SOLVED input, one
+  // worker reply behind, and spreading it wrote back a rate typed a moment before.
+  const writeShare = (share: number): void => {
+    const current = store.getState().workload;
+    const currentSimple = toSimpleWorkload(current);
+    if (!currentSimple) return;
+    store.getState().setWorkload({
+      ...current,
+      requestClasses: readWriteRequestClassesFrom(currentSimple.source, share),
+    });
+  };
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
@@ -191,13 +202,7 @@ export function TrafficControl() {
                   value={writePercent}
                   disabled={scenario !== undefined}
                   onChange={(event) => {
-                    store.getState().setWorkload({
-                      ...workload,
-                      requestClasses: readWriteRequestClassesFrom(
-                        simple.source,
-                        event.target.valueAsNumber / 100,
-                      ),
-                    });
+                    writeShare(event.target.valueAsNumber / 100);
                   }}
                   className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
                 />
