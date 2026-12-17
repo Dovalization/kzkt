@@ -1,5 +1,5 @@
 schema: kzkt/rule@1
-id: service.blocked-not-busy
+id: service.thread-pool-full-utilisation-low
 severity: warn
 title: Thread pool full, utilisation low
 

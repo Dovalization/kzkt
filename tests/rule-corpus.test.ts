@@ -357,7 +357,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "service.blocked-not-busy",
+    ruleId: "service.thread-pool-full-utilisation-low",
     // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
     // blocked. The store has room, so the rule's own advice applies: more
@@ -1042,16 +1042,16 @@ describe("what the rules deliberately do not say", () => {
     );
   });
 
-  it("blocked-not-busy: nothing about a service that is simply busy", () => {
+  it("thread-pool-full-utilisation-low: nothing about a service that is simply busy", () => {
     // Six replicas at 8x is 89% — genuinely working, and blocked on the slow
     // store as well. The rule has to tell those apart or it is a second
     // saturation chip.
     expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).not.toContain(
-      "service.blocked-not-busy",
+      "service.thread-pool-full-utilisation-low",
     );
   });
 
-  it("blocked-not-busy: fires on a proxy holding synchronous calls open too, not just a service", () => {
+  it("thread-pool-full-utilisation-low: fires on a proxy holding synchronous calls open too, not just a service", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
     // `load-balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
@@ -1065,7 +1065,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(proxyBlocked, 8)).toContain("service.blocked-not-busy");
+    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full-utilisation-low");
   });
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {

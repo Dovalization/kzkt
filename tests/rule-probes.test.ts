@@ -369,7 +369,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "an autoscaler",
   },
   {
-    ruleId: "service.blocked-not-busy",
+    ruleId: "service.thread-pool-full-utilisation-low",
     fires: appBlocked,
     nearMiss: withParams(appBlocked, "app", { params: { concurrency: 1024 } }),
     nearMissLabel: "1,024 threads",
@@ -538,13 +538,13 @@ describe("probe G: where a developer expects a warning", () => {
     // repair, so the finding names it, and the call into a store with room is not one.
     const heldPool = saturatingPair({}, 9000);
 
-    expect(firedRuleIds(heldPool)).toContain("service.blocked-not-busy");
+    expect(firedRuleIds(heldPool)).toContain("service.thread-pool-full-utilisation-low");
     expect(firedRuleIds(heldPool)).not.toContain("sync.without-timeout-into-saturated");
   });
 
   it.each([
-    { networkMs: 80, rps: 1500, rule: "service.blocked-not-busy" },
-    { networkMs: 80, rps: 2000, rule: "service.blocked-not-busy" },
+    { networkMs: 80, rps: 1500, rule: "service.thread-pool-full-utilisation-low" },
+    { networkMs: 80, rps: 2000, rule: "service.thread-pool-full-utilisation-low" },
     { networkMs: 40, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
     { networkMs: 40, rps: 2700, rule: "service.thread-pool-full-near-capacity" },
     { networkMs: 80, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
@@ -570,7 +570,7 @@ describe("probe G: where a developer expects a warning", () => {
     for (const rps of [1500, 2400, 2850]) {
       const fired = firedRuleIds(smallPoolNoCall(rps));
 
-      expect(fired).not.toContain("service.blocked-not-busy");
+      expect(fired).not.toContain("service.thread-pool-full-utilisation-low");
       expect(fired).not.toContain("service.thread-pool-full-near-capacity");
     }
   });
@@ -581,7 +581,7 @@ describe("probe G: where a developer expects a warning", () => {
         const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 
         expect(
-          fired.includes("service.blocked-not-busy") &&
+          fired.includes("service.thread-pool-full-utilisation-low") &&
             fired.includes("service.thread-pool-full-near-capacity"),
         ).toBe(false);
       }

@@ -1130,7 +1130,7 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     such call is a candidate, so a full pool with a call always names one. Take one App Server with
     16 threads and a call across a 1 ms hop to a store with room. Its own work is 12 ms at the
     median and the call wait is 7 ms. With no call, the pool is full at the same rates. With the
-    call, the card's "Waits on" row names the store, and `service.blocked-not-busy` or
+    call, the card's "Waits on" row names the store, and `service.thread-pool-full-utilisation-low` or
     `service.thread-pool-full-near-capacity` fires and blames the call. The row and the two rules
     read one definition, so they agree. Both rules give the repairs that add threads first, and
     those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**

@@ -3,6 +3,12 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
+## Unreleased
+
+- **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
+  title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
+  must name the new id, or the finding comes back.
+
 ## 0.3.0 (2026-12-16)
 
 The first public release. These are the changes since 0.2.0.
