@@ -3,7 +3,6 @@ import { Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { List, ListRow, RowTitle } from "@/components/ui/list-row";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 
@@ -42,7 +41,6 @@ export default function ScenariosPage() {
             href={sceneHref.scenario(scenario.id)}
             icon={<Target aria-hidden className="size-4" />}
             title={<RowTitle>{scenario.title}</RowTitle>}
-            badges={<DifficultyBadge difficulty={scenario.difficulty} />}
             /*
               Prose rather than `RowSecondary`, which sets mono for an ADDRESS.
               A brief is a sentence somebody wrote, and setting it in the face
