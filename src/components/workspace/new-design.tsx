@@ -62,8 +62,6 @@ interface DestinationOptionProps {
   title: string;
   /** What choosing this one means, said on the option rather than under it. */
   detail: string;
-  /** Paints the detail as a warning — a browser that refused to keep things. */
-  isWarning?: boolean;
 }
 
 /**
@@ -107,8 +105,15 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
   const chosen = listed.find((target) => toValue(target) === destination);
+  // With no connection the listing fails, so "unavailable" is the usual answer for nothing listed.
   const shouldOfferConnection =
-    persistentStorage === "denied" && targets?.kind === "listed" && listed.length === 0;
+    targets !== undefined && targets.kind !== "unauthorized" && listed.length === 0;
+  const browserDetail =
+    persistentStorage !== "denied"
+      ? "No repository behind it. Nothing else has a copy until you publish it."
+      : listed.length > 0
+        ? "This browser can clear designs that are kept only here. Choose a repository below, or publish it later."
+        : "This browser can clear designs that are kept only here.";
 
   const create = () => {
     setIsCreating(true);
@@ -189,16 +194,17 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
         </DialogHeader>
 
         <div className="flex flex-col gap-2">
-          <Input
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-            aria-label="Title"
-            placeholder="Checkout write path"
-            autoFocus
-            onKeyDown={onKeyDown}
-          />
+          <label className="flex flex-col gap-1.5 text-sm">
+            Title
+            <Input
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+              autoFocus
+              onKeyDown={onKeyDown}
+            />
+          </label>
 
           {/*
             A row per destination, each carrying its own consequence, rather
@@ -224,12 +230,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
               }}
               icon={<HardDrive aria-hidden className="size-4" />}
               title={storeTitle}
-              detail={
-                persistentStorage === "denied"
-                  ? "This browser can clear designs that are kept only here. Choose a repository below, or publish it later."
-                  : "No repository behind it. Nothing else has a copy until you publish it."
-              }
-              isWarning={persistentStorage === "denied"}
+              detail={browserDetail}
             />
 
             {listed.map((target) => (
@@ -296,7 +297,6 @@ function DestinationOption({
   icon,
   title,
   detail,
-  isWarning = false,
 }: DestinationOptionProps) {
   return (
     <button
@@ -318,14 +318,7 @@ function DestinationOption({
 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm">{title}</span>
-        <span
-          className={cn(
-            "text-sm leading-snug",
-            isWarning ? "text-warning" : "text-muted-foreground",
-          )}
-        >
-          {detail}
-        </span>
+        <span className="text-sm leading-snug text-muted-foreground">{detail}</span>
       </span>
 
       {isSelected && <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />}
