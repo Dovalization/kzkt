@@ -31,7 +31,7 @@ const buildWritesFirstScene = (): CanvasScene => {
 };
 
 describe("the read and write split in the header", () => {
-  it("gives reads first, whatever order the workload lists them in", () => {
+  it("names the share of reads, whatever order the workload lists its classes in", () => {
     render(
       <CanvasProviders scene={buildWritesFirstScene()}>
         <TrafficControl />
@@ -40,7 +40,6 @@ describe("the read and write split in the header", () => {
 
     const shown = screen.getByRole("button", { name: /^Traffic, / }).textContent;
 
-    expect(shown.indexOf("reads")).toBeGreaterThan(-1);
-    expect(shown.indexOf("reads")).toBeLessThan(shown.indexOf("writes"));
+    expect(shown).toMatch(/\d+%reads/);
   });
 });

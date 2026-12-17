@@ -231,7 +231,7 @@ export function TrafficControl() {
 }
 
 /**
- * Percentages when a ratio expresses the workload, rates when it does not.
+ * The read share when a ratio expresses the workload, rates when it does not.
  *
  * The total sits immediately left, so the rates were that number split in two
  * — arithmetic a user can do. The shares are the thing it cannot: what the
@@ -243,33 +243,33 @@ export function TrafficControl() {
  * spelled out on the ones the slider does not move.
  */
 function EntryRates({ entries, writePercent }: EntryRatesProps) {
+  if (writePercent !== undefined) {
+    const isAllWrites = writePercent === 100;
+    return (
+      <span
+        title={`${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`}
+        className="flex items-center gap-1.5"
+      >
+        <span className="font-mono text-foreground">
+          <LiveFigure width={4}>{`${String(isAllWrites ? 100 : 100 - writePercent)}%`}</LiveFigure>
+        </span>
+        <span>{isAllWrites ? "writes" : "reads"}</span>
+      </span>
+    );
+  }
+
   return (
     <>
-      {entries.map((entry) => {
-        const percent =
-          writePercent === undefined
-            ? undefined
-            : entry.kind === "write"
-              ? writePercent
-              : 100 - writePercent;
-
-        return (
-          <span
-            key={entry.requestClassId}
-            title={entry.label}
-            className="flex items-center gap-1.5"
-          >
-            <RequestClassKindTag isNamed kind={entry.kind} />
-            {/* Before its own figure, where it cannot read as the next one's (A25). */}
-            {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
-            <span className="font-mono text-foreground">
-              <LiveFigure width={percent === undefined ? 5 : 4}>
-                {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}
-              </LiveFigure>
-            </span>
+      {entries.map((entry) => (
+        <span key={entry.requestClassId} title={entry.label} className="flex items-center gap-1.5">
+          <RequestClassKindTag isNamed kind={entry.kind} />
+          {/* Before its own figure, where it cannot read as the next one's (A25). */}
+          {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
+          <span className="font-mono text-foreground">
+            <LiveFigure width={5}>{formatRps(entry.rps)}</LiveFigure>
           </span>
-        );
-      })}
+        </span>
+      ))}
     </>
   );
 }
