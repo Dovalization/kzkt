@@ -258,12 +258,12 @@ export function CommitLog() {
                 {sinceThen(entry.authoredAtMs, log.readAt)}
               </span>
 
-              {/* The sha, which is the remote's sha as well now. Dim until the
+              {/* The sha, which is the remote's sha as well now. Bright until the
                   remote has it, so "only in this browser" reads at a glance. */}
               <span
                 className={cn(
                   "w-14 shrink-0 text-right font-mono text-xs",
-                  isOnRemote ? "text-muted-foreground-subtle" : "text-warning",
+                  isOnRemote ? "text-muted-foreground-subtle" : "text-foreground",
                 )}
               >
                 {entry.oid.slice(0, 7)}

@@ -17,7 +17,6 @@ import { PageSection } from "@/components/ui/page-shell";
 import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { TEXT_TONE } from "@/shared/lib/colours";
 import { toStoreTitle } from "@/workspace/local-store";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -228,21 +227,15 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
       badges={
         <>
           {commitsAhead > 0 && (
-            <span className={`flex items-center gap-1 font-mono text-sm ${TEXT_TONE.warning}`}>
+            <span className="flex items-center gap-1 font-mono text-sm text-muted-foreground">
               <ArrowUp aria-hidden className="size-3.5" />
               {commitsAhead}
             </span>
           )}
 
-          {/*
-            "No remote" is a LOUD state rather than a quiet one, which
-            Phase 32's risk section asks for by name: a repository
-            with nowhere to push is the case where clearing this browser's
-            storage loses the work outright.
-          */}
           {origin === undefined && isReadable && (
             <span
-              className={`flex items-center gap-1.5 text-sm ${TEXT_TONE["status-saturated"]}`}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground"
               title="Nothing outside this browser has a copy of this."
             >
               <HardDrive aria-hidden className="size-3.5" />

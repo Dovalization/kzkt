@@ -7,6 +7,7 @@ import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import {
   ArrowDown,
+  ArrowUp,
   ChevronDown,
   CloudUpload,
   FileCode,
@@ -106,9 +107,9 @@ const refusedBecause = (
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   saved: "status-idle",
   uncommitted: undefined,
-  ahead: "warning",
+  ahead: undefined,
   pushing: undefined,
-  behind: "warning",
+  behind: undefined,
   conflicted: "status-saturated",
   unreachable: "status-saturated",
   "not-connected": "status-saturated",
@@ -148,7 +149,6 @@ interface GitPanelProps {
   remote: RemoteHome | undefined;
   /** The branches the remote has, so the list can mark the local-only ones. */
   remoteBranches: string[];
-  commitsAhead: number;
 }
 
 /**
@@ -231,7 +231,7 @@ export function GitControls() {
 
   if (!repository) return null;
 
-  const { state, failure, changes, branch, branches, remoteBranches, commitsAhead, hasRemote } =
+  const { state, failure, changes, branch, branches, remoteBranches, hasRemote } =
     repository.snapshot;
   // Nothing was pushed when there is nowhere to push to.
   const stateLabel = state === "saved" && !hasRemote ? "Saved" : LABEL[state];
@@ -305,14 +305,11 @@ export function GitControls() {
         }
       >
         {/*
-          **The icon says what KIND of repository this is; the colour says
-          whether anything is at risk.** Separate channels is what solves `No
-          remote`, which is a permanent property rather than an alarm — painting
-          it red for the life of every design with no remote is an indicator always lit,
-          which ADR-033 rules out and nobody reads by the time it means
-          something. The risk is already computed: a repository with no remote
-          counts its commits as unpushed, so one with work in it takes the amber
-          and a clean one stays grey.
+          **The icon says where the repository stands; colour is kept for a
+          fault.** Work that is only in this browser, a branch that moved and a
+          repository with no remote are facts, so they take an icon and stay
+          neutral (UI.md §8.4). An indicator that is always lit is one that
+          ADR-033 rules out, and nobody reads it by the time it means something.
         */}
         {state === "pushing" ? (
           <Spinner aria-hidden className="size-3.5" />
@@ -320,6 +317,8 @@ export function GitControls() {
           <TriangleAlert aria-hidden className="size-3.5" />
         ) : state === "behind" ? (
           <ArrowDown aria-hidden className="size-3.5" />
+        ) : state === "ahead" ? (
+          <ArrowUp aria-hidden className="size-3.5" />
         ) : hasRemote ? (
           <GitBranch aria-hidden className="size-3.5" />
         ) : (
@@ -359,7 +358,6 @@ export function GitControls() {
           failure={failure}
           remote={repository.home.remote}
           remoteBranches={remoteBranches}
-          commitsAhead={commitsAhead}
           branches={branches}
           fallback={impliedBranch(repository.home)}
           onSwitch={onSwitch}
@@ -405,7 +403,6 @@ function GitPanel({
   failure,
   remote,
   remoteBranches,
-  commitsAhead,
 }: GitPanelProps) {
   return (
     <div className="flex flex-col">
@@ -462,14 +459,7 @@ function GitPanel({
         ) : (
           <>
             <PopoverTitle>Repository</PopoverTitle>
-            <span
-              className={cn(
-                "ml-auto flex items-center gap-1 text-xs",
-                commitsAhead > 0 || changes.length > 0
-                  ? TEXT_TONE.warning
-                  : "text-muted-foreground",
-              )}
-            >
+            <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
               <HardDrive aria-hidden className="size-3.5" />
               Local only
             </span>
@@ -843,7 +833,7 @@ export function SyncItem() {
 
   return (
     <StatusItem
-      className={cn("gap-0.5", commitsAhead > 0 && TEXT_TONE.warning)}
+      className="gap-0.5"
       onClick={onSync}
       aria-label={isSyncing ? "Syncing…" : label}
       title={isSyncing ? "Syncing…" : label}

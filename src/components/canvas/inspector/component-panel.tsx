@@ -53,18 +53,15 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
         <p className="text-sm leading-relaxed text-muted-foreground">{summaryFirstSentence}</p>
       </section>
 
-      {/* The "does NOT" list, which is the highest-value field per word in the
-          whole registry — and the reason this panel is worth opening before a
-          node exists rather than after. `text-warning` because a caveat is
-          about something going wrong, which is what that colour means
-          everywhere else on this board. */}
       {component.caveats && component.caveats.length > 0 && (
         <>
           <Separator />
           <section className="flex flex-col gap-2 p-4">
             {component.caveats.map((caveat) => (
-              <p key={caveat} className="flex gap-1.5 text-sm leading-snug text-warning">
-                <span aria-hidden>✕</span>
+              <p key={caveat} className="flex gap-1.5 text-sm leading-snug text-foreground">
+                <span aria-hidden className="text-muted-foreground">
+                  ✕
+                </span>
                 <span className="min-w-0">{caveat}</span>
               </p>
             ))}
