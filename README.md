@@ -103,7 +103,7 @@ For a new designs repository, copy the folder `designs-template/`. It holds a wo
 this, an example design and a `kzkt.config.yaml` file. On a pull request, the workflow puts each
 finding on the line of the design that causes it:
 
-<img src="docs/media/readme/pull-request-annotation.png" width="832" alt="A pull request on GitHub that adds a payment provider to shop.design.yaml, with a call that retries three times and has no timeout. Under Files changed, kzkt's check marks the line of the new call with the error Retries with no timeout.">
+<img src="docs/media/readme/pull-request-annotation.png" alt="The Files changed view of a pull request that adds a payment provider to shop.design.yaml, with a call that retries three times and has no timeout. kzkt's check marks the line of the new call with the error Retries with no timeout.">
 
 The exit code is the result:
 
