@@ -24,7 +24,7 @@ import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { buildRequestClassId } from "./build-request-class-id";
 import { FieldSelect } from "./field-select";
-import { FigureSourceMenu } from "./figure-source";
+import { FigureInfo } from "./figure-source";
 import { RequestClassKindTag } from "./request-class-kind-tag";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
@@ -261,14 +261,16 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
     <div className="flex flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
         <label htmlFor={fieldId}>Base rate</label>
-        <InfoHint subject="Base rate" text={SLIDER_NOTE} />
-        {source && (
-          <FigureSourceMenu
+        {source ? (
+          <FigureInfo
             figure="Base rate"
+            help={SLIDER_NOTE}
             source={source}
             offered={["stated"]}
             onChoose={confirm}
           />
+        ) : (
+          <InfoHint subject="Base rate" text={SLIDER_NOTE} />
         )}
       </span>
       <Input

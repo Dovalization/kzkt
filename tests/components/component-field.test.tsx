@@ -157,19 +157,19 @@ describe("the component of a node, in the inspector (A54)", () => {
     const user = userEvent.setup();
     open();
 
-    expect(screen.getByRole("button", { name: "Source of Component: assumed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Options for Component: assumed" })).toBeVisible();
 
     await choose(user, "Cache");
 
-    expect(screen.queryByRole("button", { name: /^Source of Component/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for Component/ })).toBeNull();
   });
 
   it("lets a user confirm an assumed component without a change to it", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.click(screen.getByRole("button", { name: "Source of Component: assumed" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+    await user.click(screen.getByRole("button", { name: "Options for Component: assumed" }));
+    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
     expect(written().node.componentId).toBe("app-server");
     expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
@@ -181,8 +181,8 @@ describe("the component of a node, in the inspector (A54)", () => {
 
     expect(screen.getByRole("textbox", { name: "Replicas" })).toHaveValue("3");
 
-    await user.click(screen.getByRole("button", { name: "Source of Replicas: assumed" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+    await user.click(screen.getByRole("button", { name: "Options for Replicas: assumed" }));
+    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
     expect(written().node.provenance).toEqual({ componentId: { source: "assumed" } });
   });
@@ -202,6 +202,6 @@ describe("the component of a node, in the inspector (A54)", () => {
   it("shows no mark for a component and a replica count that the design states", () => {
     open(design({ provenance: undefined }));
 
-    expect(screen.queryByRole("button", { name: /^Source of (Component|Replicas)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for (Component|Replicas)/ })).toBeNull();
   });
 });

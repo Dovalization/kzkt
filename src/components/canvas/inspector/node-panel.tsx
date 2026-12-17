@@ -28,7 +28,7 @@ import { BlastRadius } from "./blast-radius";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
-import { FigureSourceMenu } from "./figure-source";
+import { FigureInfo } from "./figure-source";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
@@ -517,7 +517,7 @@ function FleetField({ node, canScale }: FleetFieldProps) {
       );
   };
   const replicasMark = replicasSource && (
-    <FigureSourceMenu
+    <FigureInfo
       figure="Replicas"
       source={replicasSource}
       offered={["stated"]}

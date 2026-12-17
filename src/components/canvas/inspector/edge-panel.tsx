@@ -30,7 +30,7 @@ import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
-import { FigureSourceMenu } from "./figure-source";
+import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 
@@ -547,7 +547,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
             Direction
             {directionSource && (
-              <FigureSourceMenu
+              <FigureInfo
                 figure="Direction"
                 source={directionSource}
                 offered={["stated"]}
@@ -565,7 +565,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
             Call
             {modeSource && (
-              <FigureSourceMenu
+              <FigureInfo
                 figure="Call"
                 source={modeSource}
                 offered={["stated"]}
