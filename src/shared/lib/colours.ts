@@ -9,16 +9,10 @@ import type { Severity } from "kzkt/registry/rule";
  * exactly as they are read here.
  */
 export type Tone =
-  | "status-idle"
-  | "status-healthy"
-  | "warning"
-  | "status-shedding"
-  | "status-saturated"
-  | "status-down";
+  "status-idle" | "warning" | "status-shedding" | "status-saturated" | "status-down";
 
 export const TEXT_TONE: Record<Tone, string> = {
   "status-idle": "text-status-idle",
-  "status-healthy": "text-status-healthy",
   warning: "text-warning",
   "status-shedding": "text-status-shedding",
   "status-saturated": "text-status-saturated",
@@ -27,7 +21,6 @@ export const TEXT_TONE: Record<Tone, string> = {
 
 export const BACKGROUND_TONE: Record<Tone, string> = {
   "status-idle": "bg-status-idle",
-  "status-healthy": "bg-status-healthy",
   warning: "bg-warning",
   "status-shedding": "bg-status-shedding",
   "status-saturated": "bg-status-saturated",
@@ -36,7 +29,6 @@ export const BACKGROUND_TONE: Record<Tone, string> = {
 
 export const BORDER_TONE: Record<Tone, string> = {
   "status-idle": "border-status-idle",
-  "status-healthy": "border-status-healthy",
   warning: "border-warning",
   "status-shedding": "border-status-shedding",
   "status-saturated": "border-status-saturated",
@@ -51,7 +43,6 @@ export const BORDER_TONE: Record<Tone, string> = {
  */
 export const RING_TONE: Record<Tone, string> = {
   "status-idle": "ring-status-idle",
-  "status-healthy": "ring-status-healthy",
   warning: "ring-warning",
   "status-shedding": "ring-status-shedding",
   "status-saturated": "ring-status-saturated",
@@ -80,13 +71,14 @@ export const mixColour = (from: number, to: number, amount: number): number => {
 /**
  * One colour per status, and the ramp is the point.
  *
- * Green through orange to red is the one encoding a user does not have to be
+ * Amber through orange to red is the one encoding a user does not have to be
  * taught, which matters more here than palette harmony: the whole milestone is
  * whether a database going red is legible at a glance. A full pool takes the
  * shedding orange, because it refuses what does not fit. `down` breaks the ramp
  * deliberately — it is not the far end of "busy", it is a different kind of
  * thing, and colouring it darkest red would read as merely worse than
- * saturated.
+ * saturated. `healthy` takes the idle slate: a status colour means something is
+ * wrong, in the frame as on the board (UI.md §8.3).
  */
 export const STATUS_COLOUR = {
   /*
@@ -102,7 +94,7 @@ export const STATUS_COLOUR = {
    * carries no warning, because it is a slate rather than a hue.
    */
   idle: "status-idle",
-  healthy: "status-healthy",
+  healthy: "status-idle",
   queueing: "status-shedding",
   limited: "status-shedding",
   shedding: "status-shedding",
@@ -113,7 +105,7 @@ export const STATUS_COLOUR = {
 /**
  * An edge's MODE disc, and it is deliberately OFF the severity ramp.
  *
- * Async is not a worse sync — it is a different KIND of thing, and green
+ * Async is not a worse sync — it is a different KIND of thing, and amber
  * through red is a severity axis. An async edge is a design decision rather than
  * a problem, so a colour borrowed from that ramp would mark a deliberate choice
  * as a fault. (The deleted `edgeWrite` made the same argument for a write not
@@ -133,7 +125,7 @@ export const CATEGORY_COLOUR = {
 } as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**
- * How the traffic on a track is FARING — green, amber, red.
+ * How the traffic on a track is FARING — plain, amber, red.
  *
  * The board's one encoding a user does not have to be taught, applied to the
  * flow rather than to the pipe. That distinction is the whole allocation: a pipe
@@ -143,8 +135,8 @@ export const CATEGORY_COLOUR = {
  * opacity onto its own ramp.
  *
  * Its red is the saturated node's red, and its amber is the chrome's `--warning`,
- * the amber of a warn finding. There is no neutral: a track is drawn only when traffic
- * is moving on it, so "nothing flowing" is already "no track".
+ * the amber of a warn finding. A track is drawn only when traffic is moving on it, so
+ * "nothing flowing" is already "no track".
  */
 /**
  * A status with nothing to report, and therefore no colour to spend.

@@ -286,7 +286,6 @@
    * muted label are one grey.
    */
   --status-idle: var(--muted-foreground);
-  --status-healthy: #34d399;
   --status-shedding: #fb923c;
   --status-saturated: var(--destructive);
   --status-down: #8b5cf6;
@@ -298,6 +297,12 @@
    * on a star is how a colour's meaning drifts from its name.
    */
   --starred: var(--warning);
+
+  /*
+   * An added file in a list of git changes. The one green in the frame: git's A, M and D keep
+   * the colours of a diff, because each other tool shows them that way (UI.md §8.3).
+   */
+  --diff-added: #34d399;
 
   /*
    * `--font-*-loaded` comes from `next/font` in `layout.tsx`, which mints a
@@ -366,11 +371,11 @@
    * and converting a number at render time.
    */
   --color-status-idle: var(--status-idle);
-  --color-status-healthy: var(--status-healthy);
   --color-status-shedding: var(--status-shedding);
   --color-status-saturated: var(--status-saturated);
   --color-status-down: var(--status-down);
   --color-starred: var(--starred);
+  --color-diff-added: var(--diff-added);
 
   /* Cursor identity, so a roster avatar and a pointer wear one class. */
 

@@ -63,7 +63,7 @@ export const Kinds: Story = {
         hint="`currentColor`, so a track drawn on a failing edge inherits the failure's colour without the swatch knowing anything about status."
         stacked
       >
-        <div className="flex items-center gap-3 text-status-healthy">
+        <div className="flex items-center gap-3 text-status-idle">
           <WeaveSwatch />
           <span className="text-sm">Healthy</span>
         </div>

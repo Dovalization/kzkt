@@ -210,7 +210,7 @@ export const Tokens: Story = {
         stacked
       >
         <div className="flex flex-wrap items-center gap-3">
-          {(["status-healthy", "warning", "status-saturated"] as const).map((tone) => (
+          {(["status-idle", "warning", "status-saturated"] as const).map((tone) => (
             <div
               key={tone}
               className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2"

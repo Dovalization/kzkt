@@ -373,8 +373,8 @@ function RequestClassRow({
           The legend for the board, and it teaches WEAVE rather than colour now.
 
           It was a coloured chip per request class, which had become a lie twice
-          over. Colour on an edge means how the traffic is FARING — green,
-          amber, red — so a fixed request class colour named something the board no
+          over. Colour on an edge means how the traffic is FARING — amber or
+          red, or none — so a fixed request class colour named something the board no
           longer draws. And the chip was per REQUEST CLASS while the colour map
           behind it was keyed by KIND, so two read request classes always drew the
           same cyan: the old key implied a granularity the board never had.

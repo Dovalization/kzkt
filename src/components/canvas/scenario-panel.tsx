@@ -9,7 +9,7 @@ import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -115,10 +115,11 @@ export function ScenarioPanel() {
         {gradable > 0 && (
           <span
             className={cn(
-              "shrink-0 font-mono text-sm",
-              TEXT_TONE[isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error],
+              "flex shrink-0 items-center gap-1 font-mono text-sm",
+              isEveryObjectiveMet ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
             )}
           >
+            {isEveryObjectiveMet && <Check aria-hidden className="size-3.5" />}
             {met}/{gradable}
           </span>
         )}
@@ -301,7 +302,9 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const colour =
     reading.status === "not-modelled"
       ? undefined
-      : TEXT_TONE[passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error];
+      : passed
+        ? "text-foreground"
+        : TEXT_TONE[SEVERITY_COLOUR.error];
 
   return (
     <div className="flex items-baseline gap-2 text-sm">
@@ -347,10 +350,11 @@ function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
         </span>
         <span
           className={cn(
-            "font-mono text-sm",
-            TEXT_TONE[passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error],
+            "flex items-center gap-1 font-mono text-sm",
+            passed ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
           )}
         >
+          {passed && <Check aria-hidden className="size-3.5" />}
           {latest.metCount}/{latest.gradableCount}
         </span>
       </div>

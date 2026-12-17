@@ -35,7 +35,7 @@ interface EdgeOverlayPanelProps {
 /**
  * What a degraded or failing track adds beyond its colour, in the order it
  * gets worse. Healthy has no entry — the same absence-is-the-encoding rule the
- * marks use, and the reason this stays one line: the green rate already says
+ * marks use, and the reason this stays one line: the plain rate already says
  * "fine," and a "keeping up" sentence under every healthy track was the whole
  * complaint the first version of this panel drew.
  */
@@ -300,7 +300,6 @@ function Declaration({ rows }: { rows: EdgeDeclarationRow[] }) {
  */
 const TONE_RANK: Record<Tone, number> = {
   "status-idle": 0,
-  "status-healthy": 0,
   warning: 2,
   "status-shedding": 3,
   "status-saturated": 4,
