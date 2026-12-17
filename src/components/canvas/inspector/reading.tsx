@@ -21,6 +21,12 @@ interface ReadingProps {
  * string copied around: a stack of readings that disagree about alignment
  * reads as unrelated facts instead of one measurement.
  */
+/**
+ * A panel's headline readings stay in view while the form below them scrolls. The 1 px shadow is the
+ * rule under the block, so it stays when the next section's own rule has scrolled away.
+ */
+export const PINNED_READINGS = "sticky top-0 z-10 bg-sidebar shadow-[0_1px_0_var(--color-border)]";
+
 export function Reading({ label, value, isWorse = false, mark }: ReadingProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">

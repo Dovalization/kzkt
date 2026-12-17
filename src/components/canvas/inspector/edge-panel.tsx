@@ -22,6 +22,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
+import { cn } from "@/shared/utils/cn";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
@@ -31,7 +32,7 @@ import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { FigureSourceMenu } from "./figure-source";
-import { Reading } from "./reading";
+import { PINNED_READINGS, Reading } from "./reading";
 
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
@@ -428,7 +429,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       {state && (
         <>
           <Separator />
-          <section className="flex flex-col gap-1 p-4">
+          <section className={cn("flex flex-col gap-1 p-4", PINNED_READINGS)}>
             <Reading label="carries" value={`${formatRps(state.baseRps)} rps`} />
             <Reading label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
             <Reading label="amplification" value={`${state.amplification.toFixed(2)}×`} />
