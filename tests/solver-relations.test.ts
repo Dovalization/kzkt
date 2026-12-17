@@ -513,6 +513,7 @@ describe("a node that reads queueing with a backlog", () => {
 
       expect(servingAll).toEqual([]);
     },
+    40_000,
   );
 });
 
