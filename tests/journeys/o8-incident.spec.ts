@@ -18,14 +18,11 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
-const SERVICE_TIME_P50_FIELD = 3;
-const SERVICE_TIME_P99_FIELD = 4;
-
 const setServiceTimes = async (page: Page, p50Ms: number, p99Ms: number): Promise<void> => {
-  const fields = page.getByRole("spinbutton");
-  await fields.nth(SERVICE_TIME_P50_FIELD).fill(String(p50Ms));
-  await fields.nth(SERVICE_TIME_P99_FIELD).fill(String(p99Ms));
-  await fields.nth(SERVICE_TIME_P99_FIELD).press("Tab");
+  const p99Field = page.getByRole("spinbutton", { name: /^Service time \(p99\)/ });
+  await page.getByRole("spinbutton", { name: /^Service time \(p50\)/ }).fill(String(p50Ms));
+  await p99Field.fill(String(p99Ms));
+  await p99Field.press("Tab");
 };
 
 const readHeaderP99 = async (page: Page): Promise<string> => {

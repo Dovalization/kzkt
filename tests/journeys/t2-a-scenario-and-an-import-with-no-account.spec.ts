@@ -35,7 +35,7 @@ const isWritePending = (page: Page): Promise<boolean> =>
 
 const importDesignFile = async (page: Page): Promise<void> => {
   await page.goto("/designs/import");
-  await page.getByRole("radio", { name: /Design file/ }).click();
+  await page.getByRole("tab", { name: /Design file/ }).click();
   await page.locator('input[type="file"]').setInputFiles(DESIGN_FILES.checkoutSync);
   await page.getByRole("button", { name: /save and open/i }).click();
 };
