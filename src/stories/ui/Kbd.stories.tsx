@@ -4,12 +4,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * A key chip — and half of what it does is only visible somewhere else.
- *
- * Inside a `TooltipContent` the chip inverts (`in-data-[slot=tooltip-content]:`),
- * because a tooltip is drawn on the foreground colour and a chip styled for the
- * page background would disappear into it. A story showing only a bare `Kbd`
- * would miss the case the styling was written for, so both are here.
+ * A key chip, alone and inside a tooltip. A tooltip is drawn on the popover surface, the same as
+ * every hover panel, so the chip keeps one style in both places.
  */
 const meta = {
   title: "UI/Kbd",

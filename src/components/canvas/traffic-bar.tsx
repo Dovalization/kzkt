@@ -1,7 +1,7 @@
 "use client";
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
-import { Frame, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { Button } from "@/components/ui/button";
@@ -243,7 +243,7 @@ function FitControl() {
       shortcut={[keys.shift, "1"]}
       onClick={requestFraming}
     >
-      <Frame aria-hidden />
+      <Maximize aria-hidden />
     </ToolbarButton>
   );
 }
