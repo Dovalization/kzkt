@@ -430,10 +430,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <>
           <Separator />
           <section className={cn("flex flex-col gap-1 p-4", PINNED_READINGS)}>
-            <Reading label="carries" value={`${formatRps(state.baseRps)} rps`} />
-            <Reading label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
-            <Reading label="amplification" value={`${state.amplification.toFixed(2)}×`} />
-            <Reading label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+            <Reading label="Carries" value={`${formatRps(state.baseRps)} rps`} />
+            <Reading label="Attempted" value={`${formatRps(state.attemptedRps)} rps`} />
+            <Reading label="Amplification" value={`${state.amplification.toFixed(2)}×`} />
+            <Reading label="Timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
             {/*
             What the CALLER waits here, which is not what the target takes: an
             edge widens its target's tail for fan-out, truncates it at the
@@ -447,11 +447,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             {state.callerWaitMs && (
               <>
                 <Reading
-                  label="caller waits"
+                  label="Caller waits"
                   value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`}
                 />
                 <Reading
-                  label="caller waits"
+                  label="Caller waits"
                   value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`}
                 />
               </>
@@ -483,15 +483,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
               return (
                 <div key={requestClass.id} className="flex flex-col gap-1">
                   <h3 className="text-sm text-foreground">{requestClass.label}</h3>
-                  <Reading label="carries" value={`${formatRps(reading.baseRps)} rps`} />
-                  <Reading label="attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
+                  <Reading label="Carries" value={`${formatRps(reading.baseRps)} rps`} />
+                  <Reading label="Attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
                   <Reading
-                    label="timeout rate"
+                    label="Timeout rate"
                     value={`${(reading.timeoutRate * 100).toFixed(1)}%`}
                   />
                   {reading.waitMs && (
                     <Reading
-                      label="caller waits"
+                      label="Caller waits"
                       value={`${reading.waitMs.p99.toFixed(1)}ms p99`}
                       isWorse={reading.setsCallerWait?.p99 === true}
                     />
