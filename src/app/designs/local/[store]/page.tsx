@@ -13,14 +13,18 @@ import { SHARED_STORE, toStoreTitle } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Designs in this browser",
-};
-
 const Params = z.object({ store: z.string().min(1) });
 
 interface LocalStorePageProps {
   params: Promise<z.input<typeof Params>>;
+}
+
+export async function generateMetadata({ params }: LocalStorePageProps): Promise<Metadata> {
+  const parsed = Params.safeParse(await params);
+  if (!parsed.success) return { title: "Designs" };
+
+  const { store } = await requireStoreRoute(parsed.data.store);
+  return { title: toStoreTitle(store) };
 }
 
 export default async function LocalStorePage({ params }: LocalStorePageProps) {
