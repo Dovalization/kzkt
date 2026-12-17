@@ -23,7 +23,8 @@ import {
   CommandList,
   useCommandState,
 } from "@/components/ui/command";
-import { Kbd } from "@/components/ui/kbd";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { useKeyNames } from "@/components/ui/use-key-names";
 import { cn } from "@/shared/utils/cn";
 
 import {
@@ -200,6 +201,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
+  const keys = useKeyNames();
   const [isScoped, setScoped] = useState(false);
   // Controlled only so Backspace can tell an empty field from a typed one.
   // `cmdk` filters on this value either way.
@@ -526,7 +528,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
         <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
           <CommandEmpty>
             {isScoped && favouriteComponents.length === 0
-              ? "Nothing in favourites yet. ⇧⏎ on a component adds it."
+              ? `Nothing in favourites yet. ${keys.shift}${keys.enter} on a component adds it.`
               : "No component matches."}
           </CommandEmpty>
 
@@ -589,7 +591,16 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> {landsAt ? "add" : "place"} <Kbd>⇧⏎</Kbd> favourite <Kbd>⌥S</Kbd>{" "}
+        <Kbd>{keys.enter}</Kbd> {landsAt ? "add" : "place"}{" "}
+        <KbdGroup>
+          <Kbd>{keys.shift}</Kbd>
+          <Kbd>{keys.enter}</Kbd>
+        </KbdGroup>{" "}
+        favourite{" "}
+        <KbdGroup>
+          <Kbd>{keys.alt}</Kbd>
+          <Kbd>S</Kbd>
+        </KbdGroup>{" "}
         {FAVOURITES.toLowerCase()}
       </p>
     </Command>

@@ -10,6 +10,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
+import { useKeyNames } from "@/components/ui/use-key-names";
 import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -29,6 +30,7 @@ interface StatusRowProps {
 }
 
 export function LegendPopover() {
+  const keys = useKeyNames();
   return (
     <Popover>
       <PopoverTrigger
@@ -72,8 +74,8 @@ export function LegendPopover() {
           <LegendRow>
             <span className="text-muted-foreground">Add a component</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Ctrl</Kbd>
-              <Kbd>Shift</Kbd>
+              <Kbd>{keys.primary}</Kbd>
+              <Kbd>{keys.shift}</Kbd>
               <Kbd>P</Kbd>
             </KbdGroup>
           </LegendRow>
@@ -92,7 +94,7 @@ export function LegendPopover() {
           <LegendRow>
             <span className="text-muted-foreground">Zoom at the middle</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Ctrl</Kbd>
+              <Kbd>{keys.primary}</Kbd>
               <Kbd>+</Kbd>
               <Kbd>−</Kbd>
             </KbdGroup>
@@ -100,7 +102,7 @@ export function LegendPopover() {
           <LegendRow>
             <span className="text-muted-foreground">Zoom at the pointer</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Ctrl</Kbd>
+              <Kbd>{keys.primary}</Kbd>
               <Kbd>Wheel</Kbd>
             </KbdGroup>
           </LegendRow>
@@ -111,15 +113,15 @@ export function LegendPopover() {
           <LegendRow>
             <span className="text-muted-foreground">Undo</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Ctrl</Kbd>
+              <Kbd>{keys.primary}</Kbd>
               <Kbd>Z</Kbd>
             </KbdGroup>
           </LegendRow>
           <LegendRow>
             <span className="text-muted-foreground">Redo</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Ctrl</Kbd>
-              <Kbd>Shift</Kbd>
+              <Kbd>{keys.primary}</Kbd>
+              <Kbd>{keys.shift}</Kbd>
               <Kbd>Z</Kbd>
             </KbdGroup>
           </LegendRow>
@@ -130,7 +132,7 @@ export function LegendPopover() {
           <LegendRow>
             <span className="text-muted-foreground">Add to selection</span>
             <KbdGroup className="ml-auto">
-              <Kbd>Shift</Kbd>
+              <Kbd>{keys.shift}</Kbd>
               <Kbd>Click</Kbd>
             </KbdGroup>
           </LegendRow>

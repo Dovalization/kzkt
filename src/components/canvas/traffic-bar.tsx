@@ -5,8 +5,9 @@ import { Frame, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-reac
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useKeyNames } from "@/components/ui/use-key-names";
 import {
   ERROR_FLOOR,
   formatAnsweredRate,
@@ -28,7 +29,8 @@ import type { ReactNode } from "react";
 
 interface ToolbarButtonProps {
   label: string;
-  shortcut: string;
+  /** One key cap each, in the order they are pressed. */
+  shortcut: readonly string[];
   onClick: () => void;
   children: ReactNode;
 }
@@ -229,12 +231,17 @@ export function TrafficBar() {
  */
 function FitControl() {
   const interaction = useInteractionStore();
+  const keys = useKeyNames();
   const requestFraming = () => {
     interaction.getState().requestFraming();
   };
 
   return (
-    <ToolbarButton label="Frame the whole design" shortcut="⇧1" onClick={requestFraming}>
+    <ToolbarButton
+      label="Frame the whole design"
+      shortcut={[keys.shift, "1"]}
+      onClick={requestFraming}
+    >
       <Frame aria-hidden />
     </ToolbarButton>
   );
@@ -243,12 +250,17 @@ function FitControl() {
 /** The palette, from where a first user looks for it (A44). Ctrl+Shift+P stays the fast way. */
 function PaletteControl() {
   const interaction = useInteractionStore();
+  const keys = useKeyNames();
   const openPalette = () => {
     interaction.getState().setPaletteOpen(true);
   };
 
   return (
-    <ToolbarButton label="Add a component" shortcut="Ctrl+Shift+P" onClick={openPalette}>
+    <ToolbarButton
+      label="Add a component"
+      shortcut={[keys.primary, keys.shift, "P"]}
+      onClick={openPalette}
+    >
       <Plus aria-hidden />
     </ToolbarButton>
   );
@@ -257,6 +269,7 @@ function PaletteControl() {
 /** Zoom about the middle of the board. The wheel pans, so zoom needs a control of its own (A76). */
 function ZoomControl() {
   const interaction = useInteractionStore();
+  const keys = useKeyNames();
   const zoomIn = () => {
     interaction.getState().requestZoom(ZOOM_STEP_FACTOR);
   };
@@ -266,10 +279,10 @@ function ZoomControl() {
 
   return (
     <>
-      <ToolbarButton label="Zoom in" shortcut="Ctrl+" onClick={zoomIn}>
+      <ToolbarButton label="Zoom in" shortcut={[keys.primary, "+"]} onClick={zoomIn}>
         <ZoomIn aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="Zoom out" shortcut="Ctrl−" onClick={zoomOut}>
+      <ToolbarButton label="Zoom out" shortcut={[keys.primary, "−"]} onClick={zoomOut}>
         <ZoomOut aria-hidden />
       </ToolbarButton>
     </>
@@ -294,7 +307,12 @@ function ToolbarButton({ label, shortcut, onClick, children }: ToolbarButtonProp
           {children}
         </TooltipTrigger>
         <TooltipContent>
-          {label} <Kbd>{shortcut}</Kbd>
+          {label}{" "}
+          <KbdGroup>
+            {shortcut.map((key) => (
+              <Kbd key={key}>{key}</Kbd>
+            ))}
+          </KbdGroup>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
