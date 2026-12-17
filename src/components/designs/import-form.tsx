@@ -12,10 +12,11 @@ import { sceneHref } from "@/app/scenes";
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { readImportFile } from "@/components/designs/read-import-file";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
@@ -25,7 +26,7 @@ import type { LocalStore } from "@/workspace/local-store";
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
-import type { ComponentProps } from "react";
+import type { ChangeEvent, ComponentProps } from "react";
 
 /**
  * The three things this form can turn into a `Design` — `importManifests`
@@ -167,6 +168,11 @@ interface ImportPreviewProps {
 interface LeftOutProps {
   heading: string;
   entries: readonly Skipped[];
+}
+
+interface FileFieldProps {
+  accept: string;
+  onFileChosen: (file: File | undefined) => void;
 }
 
 /** The order the source tabs are drawn in. */
@@ -357,17 +363,7 @@ export function ImportForm({ home }: ImportFormProps) {
             />
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Or upload a file</span>
-            <input
-              key={source}
-              type="file"
-              accept={config.fileAccept}
-              onChange={(event) => {
-                onFileChosen(event.target.files?.[0]);
-              }}
-            />
-          </label>
+          <FileField key={source} accept={config.fileAccept} onFileChosen={onFileChosen} />
         </TabsPanel>
       </Tabs>
 
@@ -520,6 +516,52 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
         <Button size="sm" isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
           Save and open
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A file picker that looks like the frame's other controls. The native input stays, hidden, so the
+ * browser still owns the picker and the keyboard reaches it. The label is the button.
+ */
+function FileField({ accept, onFileChosen }: FileFieldProps) {
+  const inputId = useId();
+  const headingId = useId();
+  const [fileName, setFileName] = useState<string>();
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    setFileName(file?.name);
+    onFileChosen(file);
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span id={headingId} className="text-sm text-muted-foreground">
+        Or upload a file
+      </span>
+      <div className="flex items-center gap-3">
+        <input
+          id={inputId}
+          type="file"
+          accept={accept}
+          aria-labelledby={headingId}
+          className="peer sr-only"
+          onChange={handleChange}
+        />
+        <label
+          htmlFor={inputId}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+          )}
+        >
+          Choose a file
+        </label>
+        <span className="truncate text-sm text-muted-foreground">
+          {fileName ?? "No file chosen"}
+        </span>
       </div>
     </div>
   );
