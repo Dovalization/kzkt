@@ -79,7 +79,7 @@ export default async function MenuPage() {
         <StartCard
           href={sceneHref.designImport()}
           title="Import"
-          blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
+          blurb="Start from a Kubernetes manifest set, a trace export or a design file instead of an empty canvas."
           icon={Upload}
         />
       </div>
