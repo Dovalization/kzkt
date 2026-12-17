@@ -44,7 +44,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
         </h2>
         <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
         {productList !== undefined && (
-          <p className="text-sm text-muted-foreground-subtle">Stands for {productList}</p>
+          <p className="text-xs text-muted-foreground-subtle">Stands for {productList}</p>
         )}
       </header>
 

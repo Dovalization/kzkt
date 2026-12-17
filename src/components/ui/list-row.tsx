@@ -122,7 +122,7 @@ interface RowMetaProps {
 /** A branch, a count. Mono and quiet, the way the status bar sets them. */
 export function RowMeta({ children }: RowMetaProps) {
   return (
-    <span className="flex items-center gap-1.5 font-mono text-sm text-muted-foreground-subtle">
+    <span className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground-subtle">
       {children}
     </span>
   );

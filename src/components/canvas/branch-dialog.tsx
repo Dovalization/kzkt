@@ -113,7 +113,7 @@ export function BranchDialog({
             />
             {/* Only when it differs, so the ordinary case says nothing. */}
             {name !== typed && (
-              <span className="text-sm text-muted-foreground-subtle">
+              <span className="text-xs text-muted-foreground-subtle">
                 git will take this as <span className="font-mono">{name}</span>.
               </span>
             )}
@@ -150,7 +150,7 @@ export function BranchDialog({
               ))}
             </select>
             {branches.length > 1 && isDirty && (
-              <span className="text-sm text-muted-foreground-subtle">
+              <span className="text-xs text-muted-foreground-subtle">
                 Commit first to start from another branch — a checkout would overwrite these files.
               </span>
             )}

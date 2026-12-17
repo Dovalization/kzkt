@@ -127,16 +127,19 @@ export const Scale: Story = {
 
       <Section
         title="Colour"
-        hint="Three tiers, and the gap between the last two is deliberate. --muted-foreground clears 4.5:1 because it carries sentences; --muted-foreground-subtle sits below it and carries figures a user scans."
+        hint="Three levels with even steps between them, each tied to a role (UI.md §8.2). --muted-foreground-subtle clears 4.5:1 on every ground, --accent included."
         stacked
       >
-        <Row className="text-sm text-foreground" note="the thing you came to read">
+        <Row className="text-sm text-foreground" note="titles, values and readings">
           {SPECIMEN}
         </Row>
-        <Row className="text-sm text-muted-foreground" note="labels, hints, eyebrows">
+        <Row className="text-sm text-muted-foreground" note="labels">
           {SPECIMEN}
         </Row>
-        <Row className="text-sm text-muted-foreground-subtle" note="units and second-order figures">
+        <Row
+          className="text-xs text-muted-foreground-subtle"
+          note="helper text, units and timestamps"
+        >
           {SPECIMEN}
         </Row>
         <Row className="text-sm text-destructive" note="a value that is a consequence">

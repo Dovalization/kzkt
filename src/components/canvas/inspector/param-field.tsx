@@ -97,7 +97,7 @@ export function ParamField({
       </div>
       <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
       {spec.help && (
-        <span className="text-sm text-muted-foreground-subtle">{helpFirstSentence}</span>
+        <span className="text-xs text-muted-foreground-subtle">{helpFirstSentence}</span>
       )}
     </div>
   );

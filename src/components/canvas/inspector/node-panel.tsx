@@ -415,7 +415,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
         }}
         onBlur={releasePlacementFocus}
       />
-      <span className="text-sm text-muted-foreground-subtle">
+      <span className="text-xs text-muted-foreground-subtle">
         What this node is called on the board. Empty falls back to {component.title}.
       </span>
     </label>
@@ -577,7 +577,7 @@ function FleetField({ node, canScale }: FleetFieldProps) {
           </label>
 
           {policy === undefined ? (
-            <span className="text-sm text-muted-foreground-subtle">
+            <span className="text-xs text-muted-foreground-subtle">
               A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
             </span>
           ) : (
@@ -591,7 +591,7 @@ function FleetField({ node, canScale }: FleetFieldProps) {
                     commitCeiling(event.target.value);
                   }}
                 />
-                <span className="text-sm text-muted-foreground-subtle">
+                <span className="text-xs text-muted-foreground-subtle">
                   The most replicas the scaler may run. Set it below the current {node.replicas},
                   and the {node.replicas} stay.
                 </span>
@@ -607,7 +607,7 @@ function FleetField({ node, canScale }: FleetFieldProps) {
                     commitHold(event.target.value);
                   }}
                 />
-                <span className="text-sm text-muted-foreground-subtle">
+                <span className="text-xs text-muted-foreground-subtle">
                   The utilisation it scales to keep. Empty holds at the default.
                 </span>
               </label>

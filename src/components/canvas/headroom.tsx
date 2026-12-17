@@ -430,7 +430,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       <HelpText
         subject="what the traffic figures cover"
         text={footnote}
-        className="text-sm leading-relaxed text-muted-foreground-subtle"
+        className="text-xs leading-relaxed text-muted-foreground-subtle"
       />
     </div>
   );

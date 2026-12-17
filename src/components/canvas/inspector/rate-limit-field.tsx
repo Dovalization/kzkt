@@ -122,7 +122,7 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
         <InfoHint subject="Rate limit" text={HELP} />
       </SectionHeading>
       {fields}
-      <span className="text-sm text-muted-foreground-subtle">
+      <span className="text-xs text-muted-foreground-subtle">
         Refused requests fail at once, and a retry spends the same limit.
       </span>
     </fieldset>

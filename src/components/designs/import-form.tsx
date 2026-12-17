@@ -468,7 +468,7 @@ function LeftOut({ heading, entries }: LeftOutProps) {
 
         return (
           <div key={reason} className="flex flex-col gap-1">
-            <p id={reasonId} className="text-sm text-muted-foreground-subtle">
+            <p id={reasonId} className="text-xs text-muted-foreground-subtle">
               {reason}
             </p>
             <ul

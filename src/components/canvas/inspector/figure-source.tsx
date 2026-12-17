@@ -92,7 +92,7 @@ export function FigureSourceMenu({
           <button
             type="button"
             aria-label={triggerName}
-            className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground-subtle outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground"
+            className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground-subtle outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground"
           />
         }
       >

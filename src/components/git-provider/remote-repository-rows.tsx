@@ -89,7 +89,7 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
             }
             badges={
               summary.isPrivate ? (
-                <span className="text-sm text-muted-foreground-subtle">Private</span>
+                <span className="text-xs text-muted-foreground-subtle">Private</span>
               ) : undefined
             }
             meta={<RowMeta>{summary.defaultBranch}</RowMeta>}

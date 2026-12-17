@@ -496,7 +496,7 @@ export function ConflictDialog() {
         */}
         {isDirty && (
           <div className="-mx-3 flex flex-col gap-2">
-            <p className="px-3 text-sm text-muted-foreground-subtle">
+            <p className="px-3 text-xs text-muted-foreground-subtle">
               Taking theirs or replaying overwrites this file, so commit first. Keeping yours needs
               no commit.
             </p>

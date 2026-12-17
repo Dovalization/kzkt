@@ -101,8 +101,11 @@
    * The canvas reads its own dim label from here (`--canvas-label-dim`), so the
    * two halves of the app agree on what "secondary" looks like by construction
    * rather than by two opinions that sat 2x apart in contrast.
+   *
+   * Raised again, from #8fa9c4, so that the step down to the subtle level is as
+   * wide as the step up to the foreground (UI.md §8.2).
    */
-  --muted-foreground: #8fa9c4;
+  --muted-foreground: #a1bcd8;
   /*
    * The tier below a label -- a unit, a timestamp, a help string, the value a
    * diff is moving away from. It existed already as a 70% opacity on the label
@@ -540,7 +543,7 @@ body {
     margin-top: -24px;
     pointer-events: none;
     background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa9c4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1bcd8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
         center bottom 2px / 14px 14px no-repeat,
       linear-gradient(to bottom, transparent, var(--scroll-cue-surface, var(--card)));
     opacity: 0;

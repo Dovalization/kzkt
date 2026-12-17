@@ -487,9 +487,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
               </label>
             ))}
             {defaultCarriesHint && (
-              <span className="text-sm text-muted-foreground-subtle">{defaultCarriesHint}</span>
+              <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
             )}
-            <span className="text-sm text-muted-foreground-subtle">
+            <span className="text-xs text-muted-foreground-subtle">
               Untick to route a request class around this edge — writes past a cache, say.
             </span>
           </fieldset>
@@ -617,7 +617,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <section className="flex flex-col gap-2 p-4">
             <SectionHeading>Not modelled</SectionHeading>
             {modelLimits.map((limit) => (
-              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground-subtle">
+              <p key={limit.id} className="text-xs leading-relaxed text-muted-foreground-subtle">
                 {limit.caption}
               </p>
             ))}
@@ -655,7 +655,7 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
         }}
         onBlur={resetText}
       />
-      <span className="text-sm text-muted-foreground-subtle">{field.hint}</span>
+      <span className="text-xs text-muted-foreground-subtle">{field.hint}</span>
     </label>
   );
 }
@@ -699,7 +699,7 @@ function FieldHeading({ label, inputId, help }: { label: string; inputId: string
 function FieldHelp({ text }: { text: string }) {
   const { first } = splitFirstSentence(text);
 
-  return <span className="text-sm text-muted-foreground-subtle">{first}</span>;
+  return <span className="text-xs text-muted-foreground-subtle">{first}</span>;
 }
 
 /**
@@ -906,7 +906,7 @@ function EdgeNameField({ edge }: { edge: Edge }) {
           commit(event.target.value);
         }}
       />
-      <span className="text-sm text-muted-foreground-subtle">
+      <span className="text-xs text-muted-foreground-subtle">
         Drawn beside this edge on the board. Empty draws nothing.
       </span>
     </label>

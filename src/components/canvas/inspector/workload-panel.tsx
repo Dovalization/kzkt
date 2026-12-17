@@ -284,9 +284,9 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
         onBlur={resetText}
       />
       {source === "assumed" && (
-        <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
+        <span className="text-xs text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}
-      <span className="text-sm text-muted-foreground-subtle">{sliderNoteFirstSentence}</span>
+      <span className="text-xs text-muted-foreground-subtle">{sliderNoteFirstSentence}</span>
     </div>
   );
 }

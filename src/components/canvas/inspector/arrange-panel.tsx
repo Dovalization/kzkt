@@ -177,7 +177,7 @@ export function ArrangePanel() {
         Arrange by flow
       </Button>
 
-      <p className="text-sm leading-relaxed text-muted-foreground-subtle">
+      <p className="text-xs leading-relaxed text-muted-foreground-subtle">
         Arranging by flow reads the calls between the selected nodes only, and keeps the group where
         it already sits. The same button on the bar above lays out the whole design.
       </p>
