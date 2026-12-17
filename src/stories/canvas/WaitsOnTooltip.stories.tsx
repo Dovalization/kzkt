@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 /**
  * The whole name of the node a card waits on.
  *
- * The card's "waits on" row has room for ten characters, so "Order ledger" reads "Order led…"
+ * The card's "waits on" row has room for ten characters, so "Order ledger" reads "Order…dger"
  * there. Hovering the row gives the name in full.
  */
 const meta = {

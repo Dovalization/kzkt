@@ -10,6 +10,8 @@ import {
   isFailing,
 } from "@/shared/lib/format";
 
+import { buildMiddleCut } from "./node-label-fit";
+
 import type { NodeStatus } from "kzkt/primitives";
 import type { Archetype } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
@@ -155,9 +157,7 @@ const CALL_WAIT: Figure = {
 const MAX_WAITED_ON_CHARACTER_COUNT = 10;
 
 export const formatWaitedOnLabel = (label: string): string =>
-  label.length > MAX_WAITED_ON_CHARACTER_COUNT
-    ? `${label.slice(0, MAX_WAITED_ON_CHARACTER_COUNT - 1).trimEnd()}…`
-    : label;
+  buildMiddleCut(label, (text) => text.length, MAX_WAITED_ON_CHARACTER_COUNT);
 
 /**
  * The marks under the card: what is wrong here, one mark each.

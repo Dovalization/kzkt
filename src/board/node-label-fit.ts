@@ -1,6 +1,6 @@
 const ELLIPSIS = "…";
 
-const buildMiddleCut = (
+export const buildMiddleCut = (
   line: string,
   getWidth: (text: string) => number,
   maximumWidth: number,
