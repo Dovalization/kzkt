@@ -6,8 +6,8 @@ record. Each statement has one home.
 
 ## What this is
 
-A canvas where you assemble a system from typed blocks — app servers, caches, databases,
-queues, proxies — connect them, and then **run it**. Turn traffic up and watch what
+A canvas where you assemble a system from ready-made components — app servers, caches,
+databases, queues, proxies — connect them, and then **run it**. Turn traffic up and watch what
 saturates, what queues, what cascades.
 
 It is a tool for **real systems**, not interview practice. Copy, defaults and examples
