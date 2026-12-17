@@ -56,6 +56,17 @@ describe("the cue at the foot of a scroll region", () => {
     expect(readRule(FADE_SELECTOR)).toContain("m6 9 6 6 6-6");
   });
 
+  it("sits the chevron on a disc of the panel's colour, so that it covers no text", () => {
+    const rule = readRule(FADE_SELECTOR);
+    const discStart = rule.indexOf("radial-gradient(");
+
+    expect(discStart).toBeGreaterThan(rule.indexOf("m6 9 6 6 6-6"));
+    expect(discStart).toBeLessThan(rule.indexOf("linear-gradient("));
+    expect(rule.slice(discStart)).toMatch(
+      /^radial-gradient\(\s*circle 10px[^;]*var\(--scroll-cue-surface, var\(--card\)\) 9px/,
+    );
+  });
+
   it("is a block 24 pixels tall, takes no room, lets clicks through and starts clear", () => {
     const rule = readRule(FADE_SELECTOR);
 
