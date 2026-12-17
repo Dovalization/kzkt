@@ -79,9 +79,7 @@ export const buildStatusBadges = (
      * `buildStatusRows` already resolved when the status would mislead; this reads its answer
      * rather than recomputing a different one.
      */
-    description: row.isFailing
-      ? "Requests through this node are not getting an answer. Its own capacity may be fine; a dependency's is not."
-      : STATUS_MEANING[state.status],
+    description: row.isFailing ? FAILING_MEANING : STATUS_MEANING[state.status],
   }));
 
   const faults = FAULT_BADGES.flatMap<StatusBadge>((fault) => {
@@ -232,6 +230,9 @@ export interface StatusBadge extends CardRow {
  * from originates here, and a track's or a finding's borrowing of the same
  * colour does not get its own meaning.
  */
+export const FAILING_MEANING =
+  "Requests through this node are not getting an answer. Its own capacity may be fine; a dependency's is not.";
+
 export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
   healthy: "Inside every limit it declares.",

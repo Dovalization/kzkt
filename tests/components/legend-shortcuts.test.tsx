@@ -38,3 +38,20 @@ describe("the shortcuts in the legend", () => {
     expect(screen.queryByText("Scroll")).not.toBeInTheDocument();
   });
 });
+
+/** The board draws these, and the legend is where a user looks to decode them (UI-33). */
+describe("the marks in the legend", () => {
+  it.each(["Failing", "Retrying", "Losing requests", "Finding", "Asynchronous", "Awaited"])(
+    "name %s, with a sentence behind it",
+    async (mark) => {
+      render(<LegendPopover />);
+      await userEvent.click(screen.getByRole("button"));
+
+      const row = await screen.findByRole("button", { name: mark });
+      await userEvent.click(row);
+
+      expect(row).toHaveAttribute("aria-expanded", "true");
+      expect(row.parentElement?.querySelector("p")?.textContent).toMatch(/\w+\./);
+    },
+  );
+});
