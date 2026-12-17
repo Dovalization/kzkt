@@ -65,8 +65,9 @@ params:
       flatter than a generic shape.
 
   - key: concurrency
-    label: Concurrency per replica (requests)
+    label: Concurrency per replica
     kind: number
+    unit: requests
     min: 1
     max: 4096
     step: 1

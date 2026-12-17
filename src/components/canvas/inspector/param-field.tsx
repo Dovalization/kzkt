@@ -114,6 +114,9 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
   bytes: "B",
   percent: "%",
   share: "%",
+  connections: "connections",
+  requests: "requests",
+  jobs: "jobs",
   "usd-per-month": "$/mo",
 };
 

@@ -38,8 +38,9 @@ ports:
 
 params:
   - key: concurrency
-    label: Concurrency per replica (connections)
+    label: Concurrency per replica
     kind: number
+    unit: connections
     min: 100
     max: 500000
     step: 100

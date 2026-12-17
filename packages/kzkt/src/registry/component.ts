@@ -87,6 +87,7 @@ export const Param = z.discriminatedUnion("kind", [
      * nothing should not be declarable. It stays in the shared `Unit` enum
      * because `Derivation.terms` uses it, where a bare number does want naming.
      * A `share` is stored from 0 to 1 and the inspector shows it as a percent.
+     * `connections`, `requests` and `jobs` name what a count counts, so the label does not.
      */
     unit: Unit.exclude(["count"]).optional(),
     min: z.number(),
