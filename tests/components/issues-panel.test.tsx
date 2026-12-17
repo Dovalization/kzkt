@@ -95,12 +95,11 @@ describe("the issues panel", () => {
     expect(screen.getAllByText("Retries with no timeout")).toHaveLength(1);
   });
 
-  it("says which rule made the claim", () => {
+  it("offers the reason of the rule and keeps its id out of the row", () => {
     mount(asDraftScene());
 
-    // The provenance is the reason the row carries an id at all: a user can
-    // go and read `registry/rules/retry-without-timeout.yaml`.
-    expect(screen.getAllByText("(retry.without-timeout)")).toHaveLength(1);
+    expect(screen.queryByText("(retry.without-timeout)")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Why / })).toHaveLength(1);
   });
 
   it("lists a finding once, under every subject it names", () => {

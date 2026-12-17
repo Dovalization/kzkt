@@ -76,7 +76,7 @@ describe("the title and location dialog", () => {
       "/sign-in?callbackUrl=%2Fdesigns%2Flocal%2Fpublic%2Fx",
     );
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByText("Address: /designs/local/public/visited")).toBeVisible();
+    expect(screen.queryByText(/Address:/)).toBeNull();
   });
 
   it("offers no move out of My local designs", async () => {
@@ -87,7 +87,7 @@ describe("the title and location dialog", () => {
     expect(screen.queryByRole("button", { name: "Move" })).toBeNull();
   });
 
-  it("offers a move or a copy of a shared design to My local designs, and shows the new address", async () => {
+  it("offers a move or a copy of a shared design to My local designs", async () => {
     await openDialog("shared", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
 
@@ -97,7 +97,6 @@ describe("the title and location dialog", () => {
 
     expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save a copy" })).toBeVisible();
-    expect(screen.getByText("Address: /designs/local/ada/payments-flow")).toBeVisible();
   });
 
   it("changes nothing on Keep", async () => {

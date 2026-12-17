@@ -3,9 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { toDesignName } from "kzkt/design/format/discover";
-
-import { sceneHref } from "@/app/scenes";
 import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
 import { type StoreChange, useChangeDesignStore } from "@/components/canvas/move-design";
@@ -23,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { toFileName } from "@/git-provider/design-path";
-import { SHARED_STORE } from "@/workspace/local-store";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
@@ -131,12 +127,6 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   const home = repository?.home;
   const choice = findLocationChoice(location, home);
   const target = choice.kind === "shared" && place === "mine" ? choice.accountStore : undefined;
-  const addressStore =
-    target ?? (choice.kind === "mine" ? location?.accountStore : undefined) ?? SHARED_STORE;
-  const isTitleKept = draft.trim() === title;
-  const addressName =
-    isTitleKept && home !== undefined ? toDesignName(home.designPath) : toFileName(draft.trim());
-  const address = sceneHref.localDesign(addressStore.addressSegment, addressName);
 
   const submitChange = async (change: StoreChange | undefined) => {
     const next = draft.trim();
@@ -207,7 +197,6 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
         ? { title: "Moved, but the copy in Shared in this browser could not be removed." }
         : {
             title: "Moved to My local designs",
-            description: `Its address is now ${changed.address}.`,
             type: "success",
           },
     );
@@ -242,9 +231,6 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
           }}
         />
       </label>
-      {choice.kind !== "none" && (
-        <p className="text-xs text-muted-foreground">Address: {address}</p>
-      )}
 
       {choice.kind === "visitor" && (
         <p className="text-sm leading-relaxed text-muted-foreground">

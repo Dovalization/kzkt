@@ -111,6 +111,5 @@ export const SharedSignedIn: Story = {
     await userEvent.click(await page.findByRole("radio", { name: "My local designs" }));
     await expect(page.getByRole("button", { name: "Move" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save a copy" })).toBeVisible();
-    await expect(page.getByText("Address: /designs/local/ada/checkout")).toBeVisible();
   },
 };

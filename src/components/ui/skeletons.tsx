@@ -21,7 +21,7 @@ import { cn } from "@/shared/utils/cn";
  */
 
 interface BoardSkeletonProps {
-  /** What is opening, named so the wait says which design it is for. */
+  /** What is opening, for the accessible name. The line on screen does not print it: it is an address. */
   label: string;
 }
 
@@ -122,7 +122,7 @@ export function BoardSkeleton({ label }: BoardSkeletonProps) {
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center bg-canvas-field">
-        <span className="text-sm text-muted-foreground">Opening {label}…</span>
+        <span className="text-sm text-muted-foreground">Opening the design…</span>
       </div>
 
       <div className="flex h-[111px] shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
