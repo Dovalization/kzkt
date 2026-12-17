@@ -7,6 +7,7 @@ import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
 import { summariseAssumed } from "kzkt/design/import-result";
 import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { CircleX } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { buildLayeredLayout } from "@/board/auto-layout";
@@ -177,6 +178,10 @@ interface FileFieldProps {
 
 /** The order the source tabs are drawn in. */
 const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel", "design"];
+
+interface ImportProblemProps {
+  message: string;
+}
 
 type SourceTabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
 
@@ -364,15 +369,25 @@ export function ImportForm({ home }: ImportFormProps) {
           </label>
 
           <FileField key={source} accept={config.fileAccept} onFileChosen={onFileChosen} />
+
+          {isEmptyRead && <ImportProblem message={emptyReadMessage} />}
+
+          {error && <ImportProblem message={error} />}
         </TabsPanel>
       </Tabs>
 
       {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
-
-      {isEmptyRead && <p className="text-sm text-destructive">{emptyReadMessage}</p>}
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
+  );
+}
+
+/** A reason that the import did not happen, under the two ways to give it a file. */
+function ImportProblem({ message }: ImportProblemProps) {
+  return (
+    <p className="flex items-start gap-1.5 text-sm text-destructive">
+      <CircleX aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {message}
+    </p>
   );
 }
 
