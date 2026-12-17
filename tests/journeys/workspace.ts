@@ -125,7 +125,7 @@ const openedDesign = async (page: Page): Promise<OpenedDesign> => {
 export const seedDesign = async (page: Page, designFile: string): Promise<OpenedDesign> => {
   const designText = readFileSync(designFile, "utf8");
   await page.goto("/designs/import");
-  await page.getByRole("radio", { name: "Design file" }).click();
+  await page.getByRole("tab", { name: "Design file" }).click();
   await page.getByRole("textbox", { name: /design file/i }).fill(designText);
   await page.getByRole("button", { name: "Save and open" }).click();
   return openedDesign(page);

@@ -13,9 +13,9 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { readImportFile } from "@/components/designs/read-import-file";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
@@ -25,7 +25,7 @@ import type { LocalStore } from "@/workspace/local-store";
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
-import type { KeyboardEvent } from "react";
+import type { ComponentProps } from "react";
 
 /**
  * The three things this form can turn into a `Design` — `importManifests`
@@ -169,29 +169,13 @@ interface LeftOutProps {
   entries: readonly Skipped[];
 }
 
-interface SourceButtonProps {
-  current: ImportSource;
-  value: ImportSource;
-  label: string;
-  onSelect: (value: ImportSource) => void;
-}
-
-/**
- * The order an arrow key steps through, and the order they are drawn in.
- *
- * One array rather than two hand-written buttons: a roving tabindex needs to
- * know what comes next, and an order written twice is an order that stops
- * agreeing with itself the first time a third source is added.
- */
+/** The order the source tabs are drawn in. */
 const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel", "design"];
 
-/** Both axes, because a radio group does not know which way it is laid out. */
-const ARROW_STEP: Record<string, number> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
+type SourceTabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
+
+const isImportSource = (value: unknown): value is ImportSource =>
+  SOURCE_ORDER.some((each) => each === value);
 
 /**
  * Paste a manifest set, a trace export or a design file, preview what it
@@ -292,27 +276,8 @@ export function ImportForm({ home }: ImportFormProps) {
     setError(null);
   };
 
-  /**
-   * Arrow keys move within the group, and moving selects.
-   *
-   * Focus is moved by asking the group for its own radios rather than by
-   * holding a ref per button: the buttons are drawn from `SOURCE_ORDER`, so
-   * their DOM order IS that array, and the alternative is a ref map that
-   * exists only to re-derive it.
-   */
-  const onSourceKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = ARROW_STEP[event.key];
-    if (step === undefined) return;
-
-    event.preventDefault();
-
-    const nextIndex =
-      (SOURCE_ORDER.indexOf(source) + step + SOURCE_ORDER.length) % SOURCE_ORDER.length;
-    const next = SOURCE_ORDER[nextIndex];
-    if (!next) return;
-
-    onSourceChange(next);
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
+  const handleSourceTabChange: SourceTabChangeHandler = (value, details) => {
+    if (details.reason === "none" && isImportSource(value)) onSourceChange(value);
   };
 
   const onFileChosen = (file: File | undefined) => {
@@ -370,46 +335,41 @@ export function ImportForm({ home }: ImportFormProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        className="flex gap-2"
-        role="radiogroup"
-        aria-label="Import source"
-        onKeyDown={onSourceKeyDown}
-      >
-        {SOURCE_ORDER.map((value) => (
-          <SourceButton
-            key={value}
-            current={source}
-            value={value}
-            label={SOURCES[value].name}
-            onSelect={onSourceChange}
-          />
-        ))}
-      </div>
+      <Tabs className="gap-4" value={source} onValueChange={handleSourceTabChange}>
+        <TabsList aria-label="Import source" className="border-b border-border">
+          {SOURCE_ORDER.map((value) => (
+            <TabsTab key={value} value={value}>
+              {SOURCES[value].name}
+            </TabsTab>
+          ))}
+        </TabsList>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">{config.label}</span>
-        <Textarea
-          className="h-64 font-mono"
-          placeholder={config.placeholder}
-          value={manifestText}
-          onChange={(event) => {
-            setManifestText(event.target.value);
-          }}
-        />
-      </label>
+        <TabsPanel value={source} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted-foreground">{config.label}</span>
+            <Textarea
+              className="h-64 font-mono"
+              placeholder={config.placeholder}
+              value={manifestText}
+              onChange={(event) => {
+                setManifestText(event.target.value);
+              }}
+            />
+          </label>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Or upload a file</span>
-        <input
-          key={source}
-          type="file"
-          accept={config.fileAccept}
-          onChange={(event) => {
-            onFileChosen(event.target.files?.[0]);
-          }}
-        />
-      </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted-foreground">Or upload a file</span>
+            <input
+              key={source}
+              type="file"
+              accept={config.fileAccept}
+              onChange={(event) => {
+                onFileChosen(event.target.files?.[0]);
+              }}
+            />
+          </label>
+        </TabsPanel>
+      </Tabs>
 
       {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
 
@@ -417,33 +377,6 @@ export function ImportForm({ home }: ImportFormProps) {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
-  );
-}
-
-function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
-  const isSelected = current === value;
-
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={isSelected}
-      // Roving: Tab reaches the group once, landing on the chosen option, and
-      // the arrow keys move within it. Two stops on the way past a two-option
-      // picker is what a radio group exists not to be.
-      tabIndex={isSelected ? 0 : -1}
-      onClick={() => {
-        onSelect(value);
-      }}
-      className={cn(
-        "rounded-lg border px-3 py-1.5 text-sm transition-colors focus-ring",
-        isSelected
-          ? "border-primary bg-primary/10 text-foreground"
-          : "border-border text-muted-foreground hover:border-primary/50",
-      )}
-    >
-      {label}
-    </button>
   );
 }
 

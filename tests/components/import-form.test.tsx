@@ -114,8 +114,8 @@ describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    expect(screen.getByRole("radio", { name: "Kubernetes" })).toHaveAttribute(
-      "aria-checked",
+    expect(screen.getByRole("tab", { name: "Kubernetes" })).toHaveAttribute(
+      "aria-selected",
       "true",
     );
     expect(screen.getByText("Manifest set (YAML)")).toBeInTheDocument();
@@ -124,14 +124,14 @@ describe("ImportForm", () => {
   it("switches the label and placeholder when OpenTelemetry is selected", async () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    await userEvent.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await userEvent.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
 
-    expect(screen.getByRole("radio", { name: "OpenTelemetry trace" })).toHaveAttribute(
-      "aria-checked",
+    expect(screen.getByRole("tab", { name: "OpenTelemetry trace" })).toHaveAttribute(
+      "aria-selected",
       "true",
     );
-    expect(screen.getByRole("radio", { name: "Kubernetes" })).toHaveAttribute(
-      "aria-checked",
+    expect(screen.getByRole("tab", { name: "Kubernetes" })).toHaveAttribute(
+      "aria-selected",
       "false",
     );
     expect(screen.getByText("Trace export (JSON)")).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe("ImportForm", () => {
     await userEvent.type(textbox(), "kind: Deployment");
     expect(textbox()).toHaveValue("kind: Deployment");
 
-    await userEvent.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await userEvent.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
 
     expect(textbox()).toHaveValue("");
   });
@@ -152,7 +152,7 @@ describe("ImportForm", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
     await userEvent.type(textbox(), "kind: Deployment");
-    await userEvent.click(screen.getByRole("radio", { name: "Kubernetes" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Kubernetes" }));
 
     // Re-selecting the current source is a no-op — it must not clear text
     // the same way an actual switch does.
@@ -276,7 +276,7 @@ describe("ImportForm", () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
     await user.paste(TRACE_WITH_A_WAIT);
 
@@ -291,7 +291,7 @@ describe("ImportForm", () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
     await user.paste(TRACE_WITH_A_WAIT);
 
@@ -304,7 +304,7 @@ describe("ImportForm", () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
     await user.paste(TRACE_WITH_A_WAIT);
 
@@ -318,7 +318,7 @@ describe("ImportForm", () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
     await user.paste(TRACE_WITH_A_WAIT);
     await user.click(await screen.findByRole("button", { name: /save and open/i }));
@@ -401,7 +401,7 @@ describe("ImportForm", () => {
     const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) => {
       const user = userEvent.setup();
       render(<ImportForm home={home} />);
-      await user.click(screen.getByRole("radio", { name: "Design file" }));
+      await user.click(screen.getByRole("tab", { name: "Design file" }));
       await user.click(screen.getByRole("textbox", { name: /design file/i }));
       await user.paste(text);
       return user;

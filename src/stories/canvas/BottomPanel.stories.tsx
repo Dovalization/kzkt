@@ -25,7 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const listOf = (canvas: HTMLElement): HTMLElement => {
-  const list = canvas.querySelector<HTMLElement>(".bottom-panel")?.lastElementChild;
+  const list = canvas.querySelector<HTMLElement>('.bottom-panel [role="tabpanel"]');
   if (!(list instanceof HTMLElement)) throw new Error("The panel has no list");
   return list;
 };

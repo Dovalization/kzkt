@@ -65,7 +65,7 @@ export const waitForDrawnBoard = async (page: Page): Promise<void> => {
  */
 export const seedStressDesign = async (page: Page, designFile: string): Promise<string> => {
   await page.goto("/designs/import");
-  await page.getByRole("radio", { name: "Design file" }).click();
+  await page.getByRole("tab", { name: "Design file" }).click();
   await page.getByRole("textbox", { name: /design file/i }).fill(readFileSync(designFile, "utf8"));
   await page.getByRole("button", { name: "Save and open" }).click();
   await page.waitForURL(/\/designs\/local\//);

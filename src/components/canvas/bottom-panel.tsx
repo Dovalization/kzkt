@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/shared/utils/cn";
 
 import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
@@ -13,7 +14,9 @@ import { useFindings } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+
+type TabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
 
 /**
  * The strip under the board, with more than one thing in it: the findings, and the history of the design.
@@ -22,11 +25,7 @@ import type { ReactNode } from "react";
 
 type TabId = "issues" | "history";
 
-interface TabButtonProps {
-  tab: TabDefinition;
-  isActive: boolean;
-  onSelect: () => void;
-}
+const isTabId = (value: unknown): value is TabId => value === "issues" || value === "history";
 
 interface BottomPanelProviderProps {
   children: ReactNode;
@@ -138,6 +137,11 @@ export function BottomPanel() {
   // one.
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
+  // Only a click or a key: an automatic change, as a tab that went away, must not open the panel.
+  const handleTabChange: TabChangeHandler = (value, details) => {
+    if (details.reason === "none" && isTabId(value)) select(value);
+  };
+
   return (
     <section
       ref={panelRef}
@@ -152,21 +156,22 @@ export function BottomPanel() {
         this panel until the status bar's did. The strip is the row; the tablist
         is the tabs within it. Phase 33
       */}
-      <div className="flex items-stretch border-b border-border">
-        <div className="flex items-stretch" role="tablist">
-          {tabs.map((tab) => (
-            <TabButton
-              key={tab.id}
-              tab={tab}
-              isActive={tab.id === activeId}
-              onSelect={() => {
-                select(tab.id);
-              }}
-            />
-          ))}
-        </div>
+      <Tabs className="contents" value={active?.id ?? null} onValueChange={handleTabChange}>
+        <div className="flex items-stretch border-b border-border">
+          <TabsList>
+            {tabs.map((tab) => (
+              <TabsTab key={tab.id} value={tab.id}>
+                {tab.label}
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-xs text-muted-foreground">
+                    {tab.badge}
+                  </span>
+                )}
+              </TabsTab>
+            ))}
+          </TabsList>
 
-        {/*
+          {/*
           Chrome for the container rather than content, which is the one thing
           in this panel that belongs at the far edge — the same reason a
           window's controls sit there.
@@ -175,23 +180,23 @@ export function BottomPanel() {
           and the header has no room for one it does not already have; a control
           that strands you is worse than one fewer control.
         */}
-        <span className="ml-auto flex items-center gap-0.5 pr-1.5">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? "Expand the panel" : "Collapse the panel"}
-            onClick={toggleCollapsed}
-          >
-            <ChevronDown
-              aria-hidden
-              className={cn("transition-transform", isCollapsed && "rotate-180")}
-            />
-          </Button>
-        </span>
-      </div>
+          <span className="ml-auto flex items-center gap-0.5 pr-1.5">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-expanded={!isCollapsed}
+              aria-label={isCollapsed ? "Expand the panel" : "Collapse the panel"}
+              onClick={toggleCollapsed}
+            >
+              <ChevronDown
+                aria-hidden
+                className={cn("transition-transform", isCollapsed && "rotate-180")}
+              />
+            </Button>
+          </span>
+        </div>
 
-      {/*
+        {/*
         `min-h-0` is what lets this shrink under its content rather than growing
         the row — the same reason the inspector's scroll region carries it. The
         board is what gives way when this is tall, and it cannot if the panel
@@ -201,40 +206,18 @@ export function BottomPanel() {
         overlays the foot of the board, so a height that grew with every finding
         covered more of the board each time a rule fired.
       */}
-      {!isCollapsed && (
-        <div
-          className={cn(
-            "scroll-cue min-h-0 overflow-y-auto",
-            active?.id === "issues" && "max-h-28",
-          )}
-        >
-          {active?.panel}
-        </div>
-      )}
+        {!isCollapsed && active && (
+          <TabsPanel
+            value={active.id}
+            className={cn(
+              "scroll-cue min-h-0 overflow-y-auto",
+              active.id === "issues" && "max-h-28",
+            )}
+          >
+            {active.panel}
+          </TabsPanel>
+        )}
+      </Tabs>
     </section>
-  );
-}
-
-function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      onClick={onSelect}
-      className={cn(
-        "focus-ring flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm transition-colors focus-visible:ring-inset",
-        isActive
-          ? "border-b-primary text-foreground"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {tab.label}
-      {tab.badge !== undefined && tab.badge > 0 && (
-        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-xs text-muted-foreground">
-          {tab.badge}
-        </span>
-      )}
-    </button>
   );
 }

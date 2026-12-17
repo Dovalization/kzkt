@@ -61,7 +61,7 @@ const uploadToImport = async (
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<string> => {
   await page.goto("/designs/import");
-  await page.getByRole("radio", { name: sourceName }).click();
+  await page.getByRole("tab", { name: sourceName }).click();
   await page.getByLabel("Or upload a file").setInputFiles(file);
   const preview = page.getByText(/^\d+ nodes?, \d+ edges?\.$/).locator("..");
   await expect(preview).toBeVisible();

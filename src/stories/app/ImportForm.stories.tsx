@@ -100,44 +100,36 @@ export const Empty: Story = {};
 /** The other source, whose label, placeholder and accepted file type all change. */
 export const OpenTelemetry: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("radio", { name: /opentelemetry/i }));
+    await userEvent.click(canvas.getByRole("tab", { name: /opentelemetry/i }));
   },
 };
 
 /**
- * The picker under the keyboard, which is what `role="radio"` promises.
- *
- * Tab reaches the group once and lands on the chosen option, then an arrow key
- * moves within it and selects as it goes. Before the roving tabindex this was
- * two tab stops and no arrow keys at all — a group that announced itself as a
- * radio group and then behaved like two buttons.
+ * The picker under the keyboard, as a tab list. Tab reaches the list once, on the chosen source. An
+ * arrow key moves the focus and wraps at the end, and Enter chooses. An arrow alone does not choose,
+ * because choosing clears what was typed.
  */
 export const KeyboardPicker: Story = {
   play: async ({ canvas, userEvent }) => {
-    const kubernetes = canvas.getByRole("radio", { name: /kubernetes/i });
-    const otel = canvas.getByRole("radio", { name: /opentelemetry/i });
-    const designFile = canvas.getByRole("radio", { name: /design file/i });
+    const kubernetes = canvas.getByRole("tab", { name: /kubernetes/i });
+    const otel = canvas.getByRole("tab", { name: /opentelemetry/i });
+    const designFile = canvas.getByRole("tab", { name: /design file/i });
 
-    // Only the selected one is in the tab order; the others are reachable by arrow.
     await expect(kubernetes).toHaveAttribute("tabindex", "0");
     await expect(otel).toHaveAttribute("tabindex", "-1");
-    await expect(designFile).toHaveAttribute("tabindex", "-1");
 
     kubernetes.focus();
     await userEvent.keyboard("{ArrowRight}");
-
     await expect(otel).toHaveFocus();
-    await expect(otel).toBeChecked();
+    await expect(otel).toHaveAttribute("aria-selected", "false");
+
+    await userEvent.keyboard("{Enter}");
+    await expect(otel).toHaveAttribute("aria-selected", "true");
 
     await userEvent.keyboard("{ArrowRight}");
-
     await expect(designFile).toHaveFocus();
-    await expect(designFile).toBeChecked();
-
-    // And it wraps, which is what stops the last option being a dead end.
     await userEvent.keyboard("{ArrowRight}");
     await expect(kubernetes).toHaveFocus();
-    await expect(kubernetes).toBeChecked();
   },
 };
 
