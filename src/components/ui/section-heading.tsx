@@ -7,14 +7,22 @@ interface SectionHeadingProps extends Omit<ComponentProps<"h3">, "ref"> {
   as?: "h2" | "h3" | "legend" | "span";
 }
 
+/**
+ * A `legend` holds an `h3`, so a fieldset's head is a heading as well as the name of its group, and
+ * a screen reader that moves by heading reaches it as it reaches every other section.
+ */
 function SectionHeading({ as: Element = "h3", className, ...props }: SectionHeadingProps) {
-  return (
-    <Element
-      data-slot="section-heading"
-      className={cn("text-base font-semibold text-foreground", className)}
-      {...props}
-    />
-  );
+  const headingClassName = cn("text-base font-semibold text-foreground", className);
+
+  if (Element === "legend") {
+    return (
+      <legend data-slot="section-heading">
+        <h3 className={headingClassName} {...props} />
+      </legend>
+    );
+  }
+
+  return <Element data-slot="section-heading" className={headingClassName} {...props} />;
 }
 
 export { SectionHeading };

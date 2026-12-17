@@ -80,40 +80,58 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
     write(merged, `rate-limit:${node.id}:${requestClassId}`);
   };
 
-  const fields =
-    current !== undefined && isByRequestClassWrapped(current) ? (
-      requestClasses.map((requestClass) => {
-        const requestClassLimit = getRequestClassValue(current, requestClass.id);
-        return (
-          <LimitInput
-            key={requestClass.id}
-            label={`Rate limit · ${requestClass.label}`}
-            value={requestClassLimit}
-            onCommit={(value) => {
-              commitRequestClassLimit(requestClass.id, value);
-            }}
-          />
-        );
-      })
-    ) : (
-      <LimitInput
-        label="Rate limit"
-        value={current}
-        onCommit={(value) => {
-          write(value, `rate-limit:${node.id}`);
-        }}
-        mark={
-          source && (
+  const isPerRequestClass = current !== undefined && isByRequestClassWrapped(current);
+  const fields = isPerRequestClass ? (
+    requestClasses.map((requestClass) => {
+      const requestClassLimit = getRequestClassValue(current, requestClass.id);
+      return (
+        <LimitInput
+          key={requestClass.id}
+          label={`Rate limit · ${requestClass.label}`}
+          value={requestClassLimit}
+          onCommit={(value) => {
+            commitRequestClassLimit(requestClass.id, value);
+          }}
+        />
+      );
+    })
+  ) : (
+    <LimitInput
+      label="Rate limit"
+      value={current}
+      onCommit={(value) => {
+        write(value, `rate-limit:${node.id}`);
+      }}
+      mark={
+        <>
+          <InfoHint subject="Rate limit" text={HELP} />
+          {source && (
             <FigureSourceMenu
               figure="Rate limit"
               source={source}
               offered={["measured", "stated"]}
               onChoose={chooseSource}
             />
-          )
-        }
-      />
+          )}
+        </>
+      }
+    />
+  );
+  const refusalNote = (
+    <span className="text-xs text-muted-foreground-subtle">
+      Refused requests fail at once, and a retry spends the same limit.
+    </span>
+  );
+
+  // One field needs no head above it: "Rate limit" over "Rate limit" said the same thing twice.
+  if (!isPerRequestClass) {
+    return (
+      <div className="flex flex-col gap-2">
+        {fields}
+        {refusalNote}
+      </div>
     );
+  }
 
   return (
     <fieldset className="flex flex-col gap-2">
@@ -122,9 +140,7 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
         <InfoHint subject="Rate limit" text={HELP} />
       </SectionHeading>
       {fields}
-      <span className="text-xs text-muted-foreground-subtle">
-        Refused requests fail at once, and a retry spends the same limit.
-      </span>
+      {refusalNote}
     </fieldset>
   );
 }
