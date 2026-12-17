@@ -1254,3 +1254,103 @@ The text of a label is always complete in the edge panel, whatever the board dra
 
 `src/board/edge-label-placement.ts` holds the rules and is pure. `src/render/edge-labels.ts`
 measures the text and draws the answer.
+
+---
+
+## 8. The rules of the frame
+
+The product owner decided these ten rules on 2026-12-17. They apply to the frame: the header,
+the bars, the panels, the menus and the dialogs. §2 and §3 stay canonical for the board. Where a
+rule names the board, it says so.
+
+### 8.1 The type scale
+
+The frame uses four sizes:
+
+| Size  | Weight | Role                            |
+| ----- | ------ | ------------------------------- |
+| 12 px | 400    | Meta text and helper text       |
+| 14 px | 400    | Body text, labels and readings  |
+| 16 px | 600    | Section titles and panel titles |
+| 20 px | 600    | Page titles                     |
+
+The frame uses the weights 400, 500 and 600, and no other weight. The board keeps mono 700 for a
+node's name. Mono is for figures and code. A label is never mono: "Slowest" and "errors" are
+labels, and the figures beside them are mono. One component, `SectionHeading`, draws each section
+head.
+
+### 8.2 Three levels of text colour
+
+The frame has three levels of text, and each level has a role:
+
+- **Foreground** for a title, a value and a reading.
+- **Muted** for a label.
+- **Subtle** for helper text, a unit and a timestamp.
+
+The gap between two levels is visible. Subtle clears 4.5:1 on each ground, `--accent` included.
+The gap comes from a brighter muted level, not from a darker subtle level. The board's dim label
+reads the muted level, so it moves with it.
+
+### 8.3 No green in the frame
+
+The frame follows the board's rule in §3: green is not a colour for "good". A node that holds
+shows in grey. A met objective is in the foreground colour, with a check icon. The legend's
+"Healthy" row has a neutral grey dot.
+
+There is one exception: the file marks of git, A, M and D. They keep the colours of a diff. Each
+other tool shows them in these colours, so a person reads them that way.
+
+### 8.4 Warm colour only for a fault
+
+Amber and red show one of three things:
+
+- a fault that the model found,
+- an action that failed,
+- an action that loses data.
+
+A state that is a fact is neutral, with an icon. "Only in this browser" and "No remote" are facts.
+A status hue and a category hue never share a value, and they stay apart. Violet stays the colour
+of `down` (§2), and the storage category hue moves away from it.
+
+### 8.5 One unit vocabulary
+
+The frame writes a unit as the "On screen" column of `GLOSSARY.md` writes it: rps, ms and %. The
+frame does not write "req/s". The unit is a suffix inside the field, on each field. A person types
+a percent wherever the frame shows a percent. The design file keeps a share from 0 to 1, and the
+field converts it.
+
+### 8.6 The order of the inspector
+
+The inspector shows three groups, in this order:
+
+1. **Now:** the status, the readings, Why, and the headroom of the node.
+2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
+3. **Context:** the owners, the notes, the caveats, Observed and "If this dies".
+
+The readings stay at the top when the form under them scrolls.
+
+### 8.7 Names, not identifiers
+
+The frame shows titles and labels. An id shows only where a person copies it: in a tooltip, or
+with a "copy id" control. A rule id is not in a finding row. The Why panel maps each term of the
+engine to its title in the app. The engine and the CLI output keep their own labels.
+
+### 8.8 Case and symbols
+
+- Each label and each heading is in sentence case. A status word at the start of a line, for
+  example "Failing" on a card, keeps its capital.
+- A metric name is as `GLOSSARY.md` writes it: p50 and p99.
+- Each factor uses the sign ×, never the letter x.
+- A key shows the glyph of the platform: ⌘ and ⇧ on a Mac, Ctrl and Shift on other systems.
+- The text does not use capitals for stress. A caveat says "does not".
+
+### 8.9 One hierarchy of buttons
+
+Each surface has one filled primary button. A secondary button has an outline. A tertiary button
+is a ghost. The frame uses no native control, and it uses one tab component. The primary action of
+the menu waits for the new menu.
+
+### 8.10 One name for each thing
+
+The "On screen" column of `GLOSSARY.md` wins over each other name. A thing that the frame shows
+has a row there before the frame shows it.
