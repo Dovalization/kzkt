@@ -116,7 +116,7 @@ an unsettled solve stops at figures that prove nothing.
 
 ## Decisions on the shape
 
-**`caveats` on a component** lists what it does not do: "a cache does NOT help writes". A caveat is
+**`caveats` on a component** lists what it does not do: "a cache does not help writes". A caveat is
 the cheapest defence against fluent nonsense.
 
 **`affects` on a parameter** names the solver inputs that the parameter feeds. A parameter that

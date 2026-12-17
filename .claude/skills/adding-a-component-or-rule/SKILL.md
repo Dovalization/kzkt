@@ -28,7 +28,7 @@ Copy the closest file in `packages/kzkt/registry/components/` and change it.
 
 - **Pick the archetype that behaves like the thing.** Memcached, Varnish and a CDN are all a
   `cache`. The `Archetype` enum in `component.ts` lists the seven, with one line each.
-- **Write the caveats honestly.** A caveat says what the component does NOT do. "Does NOT help
+- **Write the caveats honestly.** A caveat says what the component does not do. "Does not help
   writes" teaches more per word than a paragraph of definition. `cache.yaml` is the model.
 - **Each capacity figure carries a confidence tier:** `benchmarked`, `vendor-claim`,
   `rule-of-thumb` or `estimate` (`ConfidenceTier` in `component.ts`). An honest `rule-of-thumb`

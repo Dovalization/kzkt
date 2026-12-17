@@ -296,7 +296,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * What this component does NOT do. Rendered in the inspector.
    *
    * Stolen shamelessly, because it's the cheapest known defence against
-   * plausible-sounding nonsense: "It does NOT help writes" teaches more
+   * plausible-sounding nonsense: "It does not help writes" teaches more
    * per word than three paragraphs of what a cache is.
    */
   caveats: z.array(z.string()).optional(),
