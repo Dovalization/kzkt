@@ -21,7 +21,7 @@ import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
-import type { PublicConnection } from "@/git-provider/identity";
+import type { GitProvider, PublicConnection } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -33,6 +33,12 @@ export const metadata: Metadata = {
  * Parsed rather than read, and an unrecognised reason renders nothing at all.
  */
 const ConnectionsSearchParams = z.object({ error: z.string().optional() });
+
+/** What a person runs, for each provider that takes a host. */
+const HOSTED_PROVIDER_NAME: Record<GitProvider, string> = {
+  github: "GitHub Enterprise Server",
+  gitlab: "self-managed GitLab",
+};
 
 interface ConnectionsPageProps {
   searchParams: Promise<z.input<typeof ConnectionsSearchParams>>;
@@ -80,6 +86,10 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
       .filter(([, url]) => url !== undefined),
   ) as Record<string, string>;
 
+  const hostedProviderNames: string[] = [];
+  for (const gitProvider of gitProviders)
+    hostedProviderNames.push(HOSTED_PROVIDER_NAME[gitProvider]);
+
   const parsedParams = ConnectionsSearchParams.safeParse(await searchParams);
   const failure = parsedParams.success ? toFailure(parsedParams.data.error) : undefined;
 
@@ -111,7 +121,9 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
 
       {addable.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">Add another</h2>
+          <h2 className="text-base font-semibold">
+            {summaries.length === 0 ? "Connect a Git provider" : "Add another"}
+          </h2>
           <div className="flex flex-wrap gap-2">
             {addable.map((gitProvider) => (
               /*
@@ -138,8 +150,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
         <form method="get" className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">A host you run</h2>
           <p className="text-sm leading-snug text-muted-foreground">
-            GitHub Enterprise Server and self-managed GitLab are the ordinary case, not an edge.
-            Give the host — no scheme, no path.
+            Give the host of your {hostedProviderNames.join(" or ")}. Write no scheme and no path.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
