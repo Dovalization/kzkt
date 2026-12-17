@@ -1,11 +1,12 @@
 schema: kzkt/rule@1
 id: service.blocked-not-busy
 severity: warn
-title: Blocked, not busy
+title: Thread pool full, utilisation low
 
 message: >-
   Each thread of this node waits on a call, so it refuses requests while it
-  has spare capacity. It is blocked, not busy.
+  has spare capacity. Its utilisation is low, because each thread waits on a
+  call.
 
 explain: >-
   This node has spare capacity, but each of its threads holds a synchronous

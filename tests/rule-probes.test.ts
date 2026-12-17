@@ -553,7 +553,7 @@ describe("probe G: where a developer expects a warning", () => {
     "a full thread pool across a $networkMs ms hop at $rps rps is $rule, and only that",
     ({ networkMs, rps, rule }) => {
       // The store has room, so the call into it is not the finding. Below 70% the caller
-      // is blocked, not busy. From 70% it is near its capacity as well.
+      // has low utilisation. From 70% it is near its capacity as well.
       const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 
       expect(
