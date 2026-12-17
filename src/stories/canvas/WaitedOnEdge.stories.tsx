@@ -32,10 +32,14 @@ const onBoard = () => (
   </div>
 );
 
+/** Pixi starts cold in the first story of a file, which takes past one second on a busy machine. */
 const findBoardCanvas = (canvasElement: HTMLElement) =>
-  waitFor(() => {
-    expect(canvasElement.querySelector("canvas")).not.toBeNull();
-  });
+  waitFor(
+    () => {
+      expect(canvasElement.querySelector("canvas")).not.toBeNull();
+    },
+    { timeout: 10_000 },
+  );
 
 /** The checkout selected: the edge to the ledger brightens. */
 export const Selected: Story = {
