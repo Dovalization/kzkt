@@ -102,33 +102,35 @@ export function ScenarioPanel() {
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring focus-visible:ring-inset"
+        className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring focus-visible:ring-inset"
       >
         <ChevronDown
           aria-hidden
           className={cn(
-            "size-3.5 shrink-0 text-muted-foreground transition-transform",
+            "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
             !isOpen && "-rotate-90",
           )}
         />
-        <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 text-sm leading-snug font-medium">{scenario.title}</span>
-        {gradable > 0 && (
-          <span className="flex shrink-0 items-center gap-1 text-sm">
-            <span
-              className={cn(
-                "flex items-center gap-1 font-mono",
-                isEveryObjectiveMet ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
-              )}
-            >
-              {isEveryObjectiveMet && <Check aria-hidden className="size-3.5" />}
-              {met}/{gradable}
+        <Target aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm leading-snug font-medium">{scenario.title}</span>
+          {gradable > 0 && (
+            <span className="flex items-center gap-1 text-sm">
+              <span
+                className={cn(
+                  "flex items-center gap-1 font-mono",
+                  isEveryObjectiveMet ? "text-foreground" : TEXT_TONE[SEVERITY_COLOUR.error],
+                )}
+              >
+                {isEveryObjectiveMet && <Check aria-hidden className="size-3.5" />}
+                {met}/{gradable}
+              </span>
+              <span className="text-xs text-muted-foreground-subtle">
+                met at {formatFactor(trafficFactor)}
+              </span>
             </span>
-            <span className="text-xs text-muted-foreground-subtle">
-              met at {formatFactor(trafficFactor)}
-            </span>
-          </span>
-        )}
+          )}
+        </span>
       </button>
 
       {/* Clipped to nothing is still PRESENT — so it has to be hidden from a
