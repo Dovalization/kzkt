@@ -8,6 +8,7 @@ import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -161,9 +162,7 @@ const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0">
-      <h3 className="cursor-default text-sm tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
+      <SectionHeading className="cursor-default">{title}</SectionHeading>
       {children}
     </div>
   );

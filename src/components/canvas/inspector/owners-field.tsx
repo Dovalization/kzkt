@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 import type { KeyboardEvent } from "react";
 
@@ -40,7 +41,7 @@ export function OwnersField({ owners, emptyText, onChange }: OwnersFieldProps) {
 
   return (
     <section className="flex flex-col gap-2 p-4">
-      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Owners</h3>
+      <SectionHeading>Owners</SectionHeading>
       {owners.length === 0 ? (
         <p className="text-sm leading-relaxed text-muted-foreground">{emptyText}</p>
       ) : (

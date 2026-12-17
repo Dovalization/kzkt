@@ -6,6 +6,7 @@ import { compareSolves, type SolveComparison } from "kzkt/simulation/solve-diff"
 import { solve } from "kzkt/simulation/solver";
 
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, isVisibleChange, signed, signedFixed } from "@/shared/lib/format";
@@ -93,7 +94,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
     <>
       <Separator />
       <section className="flex flex-col gap-2 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">If this dies</h3>
+        <SectionHeading>If this dies</SectionHeading>
 
         <Button variant="outline" size="sm" className="self-start" onClick={run}>
           {comparison ? "Ask again" : "What breaks?"}
@@ -131,9 +132,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 
             {elsewhere.length > 0 ? (
               <div className="mt-2 flex flex-col gap-1">
-                <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
-                  Takes with it
-                </h4>
+                <h4 className="text-sm font-medium text-muted-foreground">Takes with it</h4>
                 {elsewhere.map((impact) => (
                   <ImpactRow
                     key={impact.nodeId}

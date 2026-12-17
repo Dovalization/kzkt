@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -115,7 +116,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
 
       <Separator />
       <section className="flex flex-col gap-2 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Tags</h3>
+        <SectionHeading>Tags</SectionHeading>
         <div className="flex flex-wrap gap-1.5">
           {SUGGESTED_GROUP_TAGS.map((tag) => (
             <Button
@@ -172,7 +173,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
 
       <Separator />
       <section className="flex flex-col gap-2 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Children</h3>
+        <SectionHeading>Children</SectionHeading>
         {memberNodeIds.length === 0 && nestedGroupIds.length === 0 && (
           <p className="text-sm leading-relaxed text-muted-foreground">
             Nothing in this group yet.

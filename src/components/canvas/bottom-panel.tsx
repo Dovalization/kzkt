@@ -223,7 +223,7 @@ function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
       aria-selected={isActive}
       onClick={onSelect}
       className={cn(
-        "focus-ring flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm tracking-wide uppercase transition-colors focus-visible:ring-inset",
+        "focus-ring flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm transition-colors focus-visible:ring-inset",
         isActive
           ? "border-b-primary text-foreground"
           : "text-muted-foreground hover:text-foreground",

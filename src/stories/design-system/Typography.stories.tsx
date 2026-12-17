@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/ui/section-heading";
 import { TEXT_SIZE } from "@/render/theme";
 
 import { Section } from "./scaffold";
@@ -101,15 +102,18 @@ export const Scale: Story = {
 
       <Section
         title="Weight"
-        hint="Two for the sans — 400 and 500 — because that is what the app asks for. 600 was declared and then requested by nothing once the four canvas tooltip titles joined the frame at font-medium, and a face nobody renders is a download nobody needed. Mono adds 700 for the board."
+        hint="Three for the sans in the frame — 400, 500 and 600, and no other (UI.md §8.1). Mono adds 700 for the board, and only there."
         stacked
       >
-        <Row className="text-sm font-normal text-foreground" note="the default, ×1 explicit">
+        <Row className="text-sm font-normal text-foreground" note="body text and readings">
+          {SPECIMEN}
+        </Row>
+        <Row className="text-sm font-medium text-foreground" note="labels that lead a row, buttons">
           {SPECIMEN}
         </Row>
         <Row
-          className="text-sm font-medium text-foreground"
-          note="labels, headings and titles, ×30"
+          className="text-base font-semibold text-foreground"
+          note="section, panel and page titles"
         >
           {SPECIMEN}
         </Row>
@@ -122,30 +126,12 @@ export const Scale: Story = {
       </Section>
 
       <Section
-        title="The eyebrow"
-        hint="One combination, used 18 times and varying only in truncation — a panel heading that names a region rather than saying something. All caps earns its place here and nowhere else."
+        title="The section heading"
+        hint="One component, SectionHeading, for every section of a panel: 16px at 600 in the foreground colour, in sentence case. A sub-head inside a section is a label: 14px at 500 in the muted colour."
         stacked
       >
-        <span className="text-sm tracking-wide text-muted-foreground uppercase">Capacity</span>
-        <code className="font-mono text-2xs text-muted-foreground-subtle">
-          text-sm tracking-wide text-muted-foreground uppercase
-        </code>
-      </Section>
-
-      <Section
-        title="Tracking"
-        hint="Left alone everywhere except the eyebrow, which opens up. The wordmark is a drawing in public/brand/, not set type, so it has no tracking here."
-        stacked
-      >
-        <Row
-          className="text-sm tracking-wide text-muted-foreground uppercase"
-          note="every eyebrow, ×20"
-        >
-          Capacity
-        </Row>
-        <Row className="text-sm text-foreground" note="everything else">
-          {SPECIMEN}
-        </Row>
+        <SectionHeading>Capacity</SectionHeading>
+        <span className="text-sm font-medium text-muted-foreground">Where it came from</span>
       </Section>
 
       <Section

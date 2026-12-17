@@ -10,6 +10,7 @@ import {
 
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
@@ -116,10 +117,10 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="flex items-baseline gap-1.5 text-sm tracking-wide text-muted-foreground uppercase">
+      <SectionHeading as="legend" className="flex items-baseline gap-1.5">
         Rate limit
         <InfoHint subject="Rate limit" text={HELP} />
-      </legend>
+      </SectionHeading>
       {fields}
       <span className="text-sm text-muted-foreground-subtle">
         Refused requests fail at once, and a retry spends the same limit.

@@ -3,6 +3,7 @@
 import { getEdge } from "kzkt/design/lookup";
 
 import { buildEdgeSelection } from "@/board/store";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 
@@ -81,7 +82,7 @@ export function DerivationPanel({
     <>
       <Separator />
       <section className="flex flex-col gap-2 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">{heading}</h3>
+        <SectionHeading>{heading}</SectionHeading>
 
         <p className="font-mono text-sm leading-relaxed text-foreground">
           {toTitledEquation(derivation.equation)}
@@ -120,9 +121,7 @@ export function DerivationPanel({
 
         {derivation.contributors && derivation.contributors.length > 0 && (
           <div className="mt-1 flex flex-col gap-1">
-            <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
-              Where it came from
-            </h4>
+            <h4 className="text-sm font-medium text-muted-foreground">Where it came from</h4>
             {/*
             Clickable, which `schema.ts` has claimed of `contributors` since the
             first solver and nothing delivered until the findings panel made

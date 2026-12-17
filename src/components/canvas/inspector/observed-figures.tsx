@@ -5,6 +5,7 @@ import { useId } from "react";
 import { compareObserved, FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
 
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
@@ -108,9 +109,7 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
 
   return (
     <section className="flex flex-col gap-2 p-4">
-      <h3 id={headingId} className="text-sm tracking-wide text-muted-foreground uppercase">
-        Observed
-      </h3>
+      <SectionHeading id={headingId}>Observed</SectionHeading>
       <p className="text-xs text-muted-foreground">
         Type what this node does in production, from a dashboard, to compare it with the board.
       </p>

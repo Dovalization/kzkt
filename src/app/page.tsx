@@ -92,7 +92,7 @@ export default async function MenuPage() {
 function Stat({ label, value }: StatProps) {
   return (
     <div className="flex flex-col items-end gap-1">
-      <span className="text-sm tracking-wide text-muted-foreground uppercase">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <span className="font-mono text-lg">{value}</span>
     </div>
   );
@@ -128,9 +128,7 @@ function NewDesignCard({ starters }: NewDesignCardProps) {
         </span>
       </Link>
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs tracking-wide text-muted-foreground uppercase">
-          Or use a starter
-        </span>
+        <span className="text-sm text-muted-foreground">Or use a starter</span>
         <ul className="flex flex-col gap-1">
           {starters.map(({ id, title }) => {
             const starterHref = sceneHref.newDesign(id);

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
@@ -473,9 +474,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         */}
         {carriesOptions.length > 0 && (
           <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm tracking-wide text-muted-foreground uppercase">
-              Carries
-            </legend>
+            <SectionHeading as="legend">Carries</SectionHeading>
             {carriesOptions.map((requestClass) => (
               <label key={requestClass.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
@@ -616,7 +615,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-2 p-4">
-            <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Not modelled</h3>
+            <SectionHeading>Not modelled</SectionHeading>
             {modelLimits.map((limit) => (
               <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground-subtle">
                 {limit.caption}

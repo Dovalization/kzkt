@@ -9,6 +9,7 @@ import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import {
@@ -247,7 +248,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Does not</h3>
+            <SectionHeading>Does not</SectionHeading>
             {component.caveats.map((claim) => (
               <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
                 {claim}
@@ -551,7 +552,7 @@ function FleetField({ node, canScale }: FleetFieldProps) {
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm tracking-wide text-muted-foreground uppercase">Fleet</legend>
+      <SectionHeading as="legend">Fleet</SectionHeading>
 
       <div className="flex flex-col gap-1">
         <span className="flex items-center gap-1 text-sm text-muted-foreground">

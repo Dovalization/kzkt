@@ -8,6 +8,7 @@ import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -139,7 +140,7 @@ export function ScenarioPanel() {
       >
         <div className="overflow-hidden">
           <div className="flex flex-col gap-3 border-t border-border px-3 py-3">
-            <span className="text-sm tracking-wide text-muted-foreground uppercase">Brief</span>
+            <SectionHeading as="span">Brief</SectionHeading>
 
             <p className="text-sm leading-snug text-muted-foreground">{scenario.brief}</p>
 
@@ -157,9 +158,7 @@ export function ScenarioPanel() {
 
             {readings.length > 0 && (
               <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-                <span className="text-sm tracking-wide text-muted-foreground uppercase">
-                  Objectives
-                </span>
+                <SectionHeading as="span">Objectives</SectionHeading>
 
                 {/* Only where a `costUsdPerMonth` objective actually needs it — the
                     one assumption the model refuses to make silently. Blank
@@ -341,9 +340,7 @@ function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm tracking-wide text-muted-foreground uppercase">
-          Attempt {latest.submissionNumber}
-        </span>
+        <SectionHeading as="span">Attempt {latest.submissionNumber}</SectionHeading>
         <span
           className={cn(
             "flex items-center gap-1 font-mono text-sm",

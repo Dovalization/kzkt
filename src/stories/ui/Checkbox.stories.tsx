@@ -1,4 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -48,7 +49,7 @@ export const States: Story = {
 export const CarriedSegments: Story = {
   render: () => (
     <div className="flex w-64 flex-col gap-2">
-      <span className="text-sm tracking-wide text-muted-foreground uppercase">Carries</span>
+      <SectionHeading as="span">Carries</SectionHeading>
       <label className="flex items-center gap-2 text-sm">
         <Checkbox defaultChecked /> Browse
       </label>

@@ -34,7 +34,7 @@ test("O3.2: the board names the first node to saturate, and the request types be
   await page.evaluate(() => window.interactionStore?.getState().setTrafficFactor(2.5));
   await selectNode(page, "Checkout API");
 
-  const origin = page.getByText("WHERE IT CAME FROM", { exact: false });
+  const origin = page.getByText("Where it came from", { exact: true });
   await expect(origin).toBeVisible();
   const originSection = origin.locator("xpath=..");
   await expect(originSection).toContainText("Order status");

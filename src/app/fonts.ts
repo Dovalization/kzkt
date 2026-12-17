@@ -26,9 +26,8 @@ import localFont from "next/font/local";
  *
  * Weights are declared rather than left to the variable range: the canvas is
  * the only consumer of 700, and a weight no DOM node requests is a weight
- * `document.fonts.ready` will happily resolve without. The sans lost 600 for
- * that reason -- the four canvas tooltip titles were its only callers, and they
- * say what the frame's own titles say at 500.
+ * `document.fonts.ready` will happily resolve without. The sans declares 600 for
+ * the frame's titles (UI.md §8.1).
  */
 export const schibstedGrotesk = localFont({
   src: [
@@ -40,6 +39,11 @@ export const schibstedGrotesk = localFont({
     {
       path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
       weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
+      weight: "600",
       style: "normal",
     },
   ],
