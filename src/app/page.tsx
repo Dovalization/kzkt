@@ -17,6 +17,7 @@ interface StatProps {
 }
 
 interface NewDesignCardProps {
+  isSignedIn: boolean;
   starters: { id: string; title: string }[];
 }
 
@@ -54,7 +55,7 @@ export default async function MenuPage() {
       />
 
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <NewDesignCard starters={starters} />
+        <NewDesignCard isSignedIn={isSignedIn} starters={starters} />
         {isSignedIn ? (
           <StartCard
             href={sceneHref.designs()}
@@ -113,8 +114,9 @@ function StartCard({ href, title, blurb, icon: Icon }: StartCardProps) {
   );
 }
 
-function NewDesignCard({ starters }: NewDesignCardProps) {
+function NewDesignCard({ isSignedIn, starters }: NewDesignCardProps) {
   const newDesignHref = sceneHref.newDesign();
+  const blurb = isSignedIn ? "Start blank." : "Start blank. No account is needed to try it.";
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border p-6 transition-colors duration-150 hover:border-primary">
@@ -122,9 +124,7 @@ function NewDesignCard({ starters }: NewDesignCardProps) {
         <FilePlus aria-hidden className="size-10 shrink-0 text-primary" />
         <span className="flex flex-col gap-1.5">
           <span className="text-base font-semibold">New design</span>
-          <span className="text-sm leading-snug text-muted-foreground">
-            Start blank. No account is needed to try it.
-          </span>
+          <span className="text-sm leading-snug text-muted-foreground">{blurb}</span>
         </span>
       </Link>
       <div className="flex flex-col gap-1.5">
