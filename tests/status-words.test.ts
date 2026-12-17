@@ -33,7 +33,7 @@ describe("stateLimits", () => {
 
 describe("describeRateLimit", () => {
   it("names a limit for all traffic, and one for each request class", () => {
-    expect(describeRateLimit(100)).toBe("Refuses above its rate limit of 100/s.");
+    expect(describeRateLimit(100)).toBe("Refuses above its rate limit of 100 rps.");
     expect(describeRateLimit({ byRequestClass: { checkout: 10 } })).toBe(
       "Refuses above its rate limit for each request class.",
     );

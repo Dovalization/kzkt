@@ -56,5 +56,5 @@ export const describeRateLimit = (
   rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]>,
 ): string =>
   typeof rateLimitRps === "number"
-    ? `Refuses above its rate limit of ${formatRps(rateLimitRps)}/s.`
+    ? `Refuses above its rate limit of ${formatRps(rateLimitRps)} rps.`
     : "Refuses above its rate limit for each request class.";

@@ -290,7 +290,7 @@ export const RateLimited: Story = {
 
     await expect(panel.getByRole("spinbutton", { name: "Rate limit" })).toHaveValue("100");
     await expect(panel.getByText("43% refused")).toBeVisible();
-    await expect(panel.getByText("Refuses above its rate limit of 100/s.")).toBeVisible();
+    await expect(panel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
     await expect(panel.queryByText("Autoscales with load")).toBeNull();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },

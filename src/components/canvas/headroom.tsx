@@ -141,11 +141,11 @@ const describeBreakingPoint = (
 ): string => {
   if (point.status === "limited" && rateLimitRps !== undefined) {
     const ofTheLimit = formatUtilisation(point.offeredRps / rateLimitRps);
-    return `refuses above its rate limit of ${formatRps(rateLimitRps)}/s · ${ofTheLimit} of the limit`;
+    return `refuses above its rate limit of ${formatRps(rateLimitRps)} rps · ${ofTheLimit} of the limit`;
   }
   const utilisation = formatUtilisationReading(point.utilisation, shedAbove);
   return point.status === "shedding" && shedAbove !== undefined
-    ? `starts shedding above ${formatUtilisation(shedAbove)} · ${utilisation}`
+    ? `starts shedding above ${formatUtilisation(shedAbove)} utilisation, at ${formatUtilisation(point.utilisation, shedAbove)}`
     : `${STATUS_VERB[point.status]} · ${utilisation}`;
 };
 

@@ -140,5 +140,5 @@ test("D1.6: a dependency that the team does not run takes a rate limit, and refu
     .toBe(1);
   await expect(page.getByText("Rate limited", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/^\d+% refused$/)).toBeVisible();
-  await expect(page.getByText("Refuses above its rate limit of 1/s.")).toBeVisible();
+  await expect(page.getByText("Refuses above its rate limit of 1 rps.")).toBeVisible();
 });
