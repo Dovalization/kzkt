@@ -50,7 +50,7 @@ export function OwnersField({ owners, emptyText, onChange }: OwnersFieldProps) {
             <Button
               key={owner}
               size="xs"
-              variant="secondary"
+              variant="outline"
               className="rounded-full"
               aria-label={`Remove ${owner} as owner`}
               onClick={() => {

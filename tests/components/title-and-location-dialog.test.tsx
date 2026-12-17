@@ -106,7 +106,7 @@ describe("the title and location dialog", () => {
     });
     await userEvent.type(screen.getByRole("textbox", { name: "Title" }), " more");
 
-    await userEvent.click(screen.getByRole("button", { name: "Keep as is" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());

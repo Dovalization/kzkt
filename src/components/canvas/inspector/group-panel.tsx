@@ -136,7 +136,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
             <Button
               key={tag}
               size="xs"
-              variant="secondary"
+              variant="outline"
               className="rounded-full"
               aria-label={`Remove ${tag} tag`}
               onClick={() => {
