@@ -15,6 +15,7 @@ import {
   roundedErrorPercent,
   roundedLatencyMs,
   sharePercent,
+  signedFixed,
   toPercent,
   toShare,
 } from "@/shared/lib/format";
@@ -425,5 +426,13 @@ describe("formatCostUnits", () => {
 
   it("says nothing rather than NaN", () => {
     expect(formatCostUnits(Number.NaN)).toBe("—");
+  });
+});
+
+describe("signedFixed", () => {
+  it("reads the sign from the rounded value, so a change too small to print has no minus", () => {
+    expect(signedFixed(-0.0004, "%", 1)).toBe("+0.0%");
+    expect(signedFixed(-0.06, "%", 1)).toBe("−0.1%");
+    expect(signedFixed(12.4, " ms")).toBe("+12 ms");
   });
 });

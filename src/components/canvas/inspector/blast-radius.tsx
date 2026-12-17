@@ -163,10 +163,14 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
  * section empty in exactly the case it exists for.
  */
 function ImpactRow({ label, impact }: ImpactRowProps) {
+  const isErrorChangeVisible = isVisibleChange(impact.errorRate * 100, 1);
+  // A status change with no visible change in errors says all it has to without "+0.0% errors".
+  const showsErrors = isErrorChangeVisible || impact.status === undefined;
+
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="truncate text-sm text-muted-foreground">{label}</span>
-      <span className="shrink-0 font-mono text-sm">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="ml-auto text-right font-mono text-sm">
         {impact.status && (
           <>
             <span className="text-muted-foreground">{STATUS_LABEL[impact.status.from]}</span>
@@ -181,18 +185,20 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
             <span className={TEXT_TONE[STATUS_COLOUR[impact.status.to]]}>
               {STATUS_LABEL[impact.status.to]}
             </span>
-            <span className="text-muted-foreground-subtle"> · </span>
+            {showsErrors && <span className="text-muted-foreground-subtle"> · </span>}
           </>
         )}
-        <span
-          className={cn(
-            impact.errorRate > 0 && isVisibleChange(impact.errorRate * 100, 1)
-              ? TEXT_TONE[STATUS_COLOUR.saturated]
-              : "text-muted-foreground",
-          )}
-        >
-          {signedFixed(impact.errorRate * 100, "% errors", 1)}
-        </span>
+        {showsErrors && (
+          <span
+            className={cn(
+              impact.errorRate > 0 && isErrorChangeVisible
+                ? TEXT_TONE[STATUS_COLOUR.saturated]
+                : "text-muted-foreground",
+            )}
+          >
+            {signedFixed(impact.errorRate * 100, "% errors", 1)}
+          </span>
+        )}
       </span>
     </div>
   );

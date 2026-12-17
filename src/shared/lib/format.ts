@@ -403,6 +403,11 @@ export const plural = (count: number, one: string, many: string): string =>
 export const signed = (value: number, magnitude: string): string =>
   `${value >= 0 ? "+" : "−"}${magnitude}`;
 
-/** The common case: a fixed number of decimals and a literal unit. */
-export const signedFixed = (value: number, unit: string, digits = 0): string =>
-  signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
+/**
+ * The common case: a fixed number of decimals and a literal unit. The sign is read from the
+ * rounded value, so a change too small to print is `+0.0%`, not `−0.0%`.
+ */
+export const signedFixed = (value: number, unit: string, digits = 0): string => {
+  const rounded = Number(value.toFixed(digits));
+  return signed(rounded, `${Math.abs(rounded).toFixed(digits)}${unit}`);
+};
