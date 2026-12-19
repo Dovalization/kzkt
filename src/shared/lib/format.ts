@@ -8,6 +8,8 @@
  * thinks to write a test for.
  */
 
+import type { Objective } from "kzkt/scenario/scenario";
+
 /**
  * Past this, a utilisation is written as a bound rather than a figure.
  *
@@ -420,4 +422,26 @@ export const signed = (value: number, magnitude: string): string =>
 export const signedFixed = (value: number, unit: string, digits = 0): string => {
   const rounded = Number(value.toFixed(digits));
   return signed(rounded, `${Math.abs(rounded).toFixed(digits)}${unit}`);
+};
+
+/** One word each. `errors` and `uptime` match what the bar says. */
+export const SLO_LABEL: Record<Objective["metric"], string> = {
+  latencyP95Ms: "p95",
+  latencyP99Ms: "p99",
+  availability: "uptime",
+  errorRate: "errors",
+  costUsdPerMonth: "cost",
+};
+
+export const formatSloValue = (metric: Objective["metric"], value: number): string => {
+  switch (metric) {
+    case "latencyP95Ms":
+    case "latencyP99Ms":
+      return formatLatency(value);
+    case "availability":
+    case "errorRate":
+      return formatErrorRate(value);
+    case "costUsdPerMonth":
+      return `$${Math.round(value).toString()}`;
+  }
 };

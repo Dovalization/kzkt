@@ -9,6 +9,7 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
+  formatSloValue,
   formatUtilisation,
   isFailing,
   isVisibleChange,
@@ -457,5 +458,14 @@ describe("signedFixed", () => {
     expect(signedFixed(-0.0004, "%", 1)).toBe("+0.0%");
     expect(signedFixed(-0.06, "%", 1)).toBe("−0.1%");
     expect(signedFixed(12.4, " ms")).toBe("+12 ms");
+  });
+});
+
+describe("formatSloValue", () => {
+  it("writes an objective's threshold the way the bar writes its reading", () => {
+    expect(formatSloValue("latencyP99Ms", 300)).toBe(formatLatency(300));
+    expect(formatSloValue("errorRate", 0.001)).toBe(formatErrorRate(0.001));
+    expect(formatSloValue("availability", 0.01)).toBe(formatErrorRate(0.01));
+    expect(formatSloValue("costUsdPerMonth", 2000.4)).toBe("$2000");
   });
 });
