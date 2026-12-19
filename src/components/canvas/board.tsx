@@ -41,9 +41,10 @@ import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
 import { type PendingConnection } from "@/render/graph-layer";
 import { HELD_CARD_ID } from "@/render/held-card";
-import { isSoftwareRendererName } from "@/render/software-renderer";
+import { animatesOnOpen, isSoftwareRendererName } from "@/render/software-renderer";
 
 import { BoardContextMenu } from "./board-context-menu";
+import { readAnimateOnOpenChoice } from "./board-preferences";
 import { useBottomPanel } from "./bottom-panel";
 import { ComponentPalette } from "./component-palette";
 import { recordInsertion } from "./component-preferences";
@@ -767,10 +768,9 @@ export function Board() {
 
       view.current = created;
 
-      // The animation starts frozen on a machine that draws on the CPU. Pressing Play afterwards
-      // is a deliberate override.
-      if (isSoftwareRendererName(created.rendererName)) {
-        interaction.getState().setSoftwareRenderer(true);
+      const isSoftwareRenderer = isSoftwareRendererName(created.rendererName);
+      interaction.getState().setSoftwareRenderer(isSoftwareRenderer);
+      if (!animatesOnOpen(readAnimateOnOpenChoice(), isSoftwareRenderer)) {
         interaction.getState().setAnimating(false);
       }
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { isSoftwareRendererName, readRendererName } from "@/render/software-renderer";
+import {
+  animatesOnOpen,
+  isSoftwareRendererName,
+  readRendererName,
+} from "@/render/software-renderer";
 
 describe("isSoftwareRendererName", () => {
   it.each([
@@ -55,5 +59,20 @@ describe("readRendererName", () => {
     expect(
       readRendererName(buildContext({ UNMASKED_RENDERER_WEBGL: 37446 }, null)),
     ).toBeUndefined();
+  });
+});
+
+describe("animatesOnOpen", () => {
+  it("animates on a GPU when the user has not chosen", () => {
+    expect(animatesOnOpen(undefined, false)).toBe(true);
+  });
+
+  it("starts paused on a software renderer when the user has not chosen", () => {
+    expect(animatesOnOpen(undefined, true)).toBe(false);
+  });
+
+  it("follows the user's choice over the detection", () => {
+    expect(animatesOnOpen(true, true)).toBe(true);
+    expect(animatesOnOpen(false, false)).toBe(false);
   });
 });

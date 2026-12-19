@@ -13,14 +13,16 @@ import { useSyncExternalStore } from "react";
  * and no design.
  */
 
-const read = (key: string, fallback: boolean): boolean => {
+const readChoice = (key: string): boolean | undefined => {
   try {
     const raw = localStorage.getItem(key);
-    return raw === null ? fallback : (JSON.parse(raw) as boolean);
+    return raw === null ? undefined : (JSON.parse(raw) as boolean);
   } catch {
-    return fallback;
+    return undefined;
   }
 };
+
+const read = (key: string, fallback: boolean): boolean => readChoice(key) ?? fallback;
 
 const write = (key: string, value: boolean): void => {
   try {
@@ -41,7 +43,7 @@ const listeners = new Set<() => void>();
  * a write to one key can only invalidate that key and clearing three entries
  * costs nothing next to getting the bookkeeping wrong.
  */
-const cache = new Map<string, boolean>();
+const cache = new Map<string, boolean | null>();
 
 const announce = (): void => {
   cache.clear();
@@ -53,10 +55,20 @@ const announce = (): void => {
 /** One remembered boolean, read through the cache above. */
 const booleanSnapshot = (key: string, fallback: boolean) => (): boolean => {
   const held = cache.get(key);
-  if (held !== undefined) return held;
+  if (held !== undefined && held !== null) return held;
 
   const value = read(key, fallback);
   cache.set(key, value);
+  return value;
+};
+
+/** One remembered boolean that may never have been chosen, read through the cache above. */
+const buildChoiceSnapshot = (key: string) => (): boolean | undefined => {
+  const held = cache.get(key);
+  if (held !== undefined) return held ?? undefined;
+
+  const value = readChoice(key);
+  cache.set(key, value ?? null);
   return value;
 };
 
@@ -119,5 +131,25 @@ export const useIsNarrowScreenNoticeDismissed = (): boolean =>
 
 export const setNarrowScreenNoticeDismissed = (dismissed: boolean): void => {
   write(NARROW_SCREEN_NOTICE_KEY, dismissed);
+  announce();
+};
+
+const ANIMATE_ON_OPEN_KEY = "kzkt.board.animateOnOpen";
+
+/**
+ * Whether the flow animates when the board opens, as the user chose it in Board settings.
+ *
+ * Undefined until the user chooses, so the board's own default still applies: off where the
+ * browser draws on the CPU, on elsewhere.
+ */
+const animateOnOpenSnapshot = buildChoiceSnapshot(ANIMATE_ON_OPEN_KEY);
+
+export const useAnimateOnOpenChoice = (): boolean | undefined =>
+  useSyncExternalStore(subscribe, animateOnOpenSnapshot, () => undefined);
+
+export const readAnimateOnOpenChoice = (): boolean | undefined => animateOnOpenSnapshot();
+
+export const setAnimateOnOpen = (animate: boolean): void => {
+  write(ANIMATE_ON_OPEN_KEY, animate);
   announce();
 };
