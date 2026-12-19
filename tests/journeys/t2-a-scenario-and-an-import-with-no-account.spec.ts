@@ -55,7 +55,11 @@ test.describe("a visitor", () => {
     await page.goto("/");
     await page.getByRole("link", { name: /^Scenarios/ }).click();
     await expect(page).toHaveURL("/scenarios");
-    await page.getByRole("link", { name: SCENARIO_TITLE }).click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: SCENARIO_TITLE })
+      .getByRole("link", { name: "Open the scenario" })
+      .click();
     await expect(page).toHaveURL(SCENARIO);
     await waitForBoard(page);
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
