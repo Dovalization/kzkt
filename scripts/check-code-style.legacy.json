@@ -582,9 +582,6 @@
     "src/app/page.tsx": {
       "MenuPage": 5
     },
-    "src/app/scenarios/page.tsx": {
-      "ScenariosPage": 1
-    },
     "src/app/sign-in/page.tsx": {
       "SignInPage": 2
     },
