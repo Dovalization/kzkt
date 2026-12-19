@@ -1,5 +1,5 @@
 import { solve } from "kzkt/simulation/solver";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { components, registryVersion } from "@/components/canvas/registry";
@@ -9,6 +9,7 @@ import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { ComponentProps } from "react";
 
 /**
  * Everything about one node, in the sidebar rather than a modal.
@@ -297,5 +298,112 @@ export const RateLimited: Story = {
     await expect(panel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
     await expect(panel.queryByText("Autoscales with load")).toBeNull();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
+  },
+};
+
+/** The inspector's own scroller, which the header watches. A short one, so the form is longer than it. */
+const inScroller = (args: ComponentProps<typeof NodePanel>) => (
+  <div data-slot="sidebar-content" className="h-[30rem] overflow-auto">
+    <NodePanel {...args} />
+  </div>
+);
+
+const scrollTheInspector = async (canvasElement: HTMLElement, to: number): Promise<void> => {
+  const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
+  if (!scroller) throw new Error("the story should mount the scroller");
+  scroller.scrollTop = to;
+};
+
+/**
+ * Nothing scrolled, so the header is whole: the name and the kind, the status with where its
+ * states start, and every reading.
+ */
+export const HeaderAtRest: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+
+    await expect(header().getByText("App server · Compute")).toBeVisible();
+    await expect(header().getByText("Healthy")).toBeVisible();
+    await expect(header().getByText("10% utilisation")).toBeVisible();
+    for (const label of ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"]) {
+      await expect(header().getByText(label)).toBeVisible();
+    }
+  },
+};
+
+/**
+ * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Shed stay. The
+ * kind, In queue, Backlog and Cost fold away. It grows back whole under 20 px.
+ */
+export const HeaderCompact: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+
+    await scrollTheInspector(canvasElement, 60);
+    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
+    await expect(header().getByText("Healthy")).toBeVisible();
+    await expect(header().getByText("10%")).toBeVisible();
+    for (const label of ["Offered", "p99", "Shed"]) {
+      await expect(header().getByText(label)).toBeVisible();
+    }
+    await expect(header().queryByText("In queue")).toBeNull();
+    await expect(header().queryByText("App server · Compute")).toBeNull();
+
+    await scrollTheInspector(canvasElement, 10);
+    await waitFor(() => expect(panel.getByText("Cost")).toBeVisible());
+  },
+};
+
+/** The longest status word, at eight times the traffic: the name keeps what room is left. */
+export const HeaderCompactPoolExhausted: Story = {
+  args: argsFor(NODE.orders, 8),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+
+    await scrollTheInspector(canvasElement, 60);
+    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    await expect(header().getByText("Pool exhausted")).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
+  },
+};
+
+/** Under reduced motion the header changes at once: nothing in it is animated. */
+export const HeaderCompactUnderReducedMotion: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+    const originalMatchMedia = window.matchMedia.bind(window);
+    const originalAnimate = HTMLElement.prototype.animate;
+    const animations = { count: 0 };
+    window.matchMedia = (query: string) => {
+      const list = originalMatchMedia(query);
+      return query.includes("prefers-reduced-motion")
+        ? Object.create(list, { matches: { value: true } })
+        : list;
+    };
+    HTMLElement.prototype.animate = function (...parameters: Parameters<Element["animate"]>) {
+      animations.count += 1;
+      return originalAnimate.apply(this, parameters);
+    };
+
+    try {
+      await scrollTheInspector(canvasElement, 60);
+      await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+      await expect(animations.count).toBe(0);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      HTMLElement.prototype.animate = originalAnimate;
+    }
   },
 };
