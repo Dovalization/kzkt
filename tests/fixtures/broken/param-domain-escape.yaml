@@ -7,7 +7,7 @@ schema: kzkt/component@1
 id: broken.param_domain_escape
 title: Broken
 archetype: stream
-category: async
+category: messaging
 summary: Declares a param whose range leaves its solver field's domain.
 ports:
   in:

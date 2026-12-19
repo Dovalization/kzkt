@@ -118,10 +118,11 @@ export const STATUS_COLOUR = {
 export const MODE_COLOUR = STATUS_COLOUR.idle;
 
 export const CATEGORY_COLOUR = {
+  external: "canvas-category-external",
+  networking: "canvas-category-networking",
   compute: "canvas-category-compute",
   storage: "canvas-category-storage",
-  async: "canvas-category-async",
-  "traffic-edge": "canvas-category-traffic",
+  messaging: "canvas-category-messaging",
 } as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**

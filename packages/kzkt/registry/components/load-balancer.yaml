@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: load-balancer
 title: Load balancer
 archetype: proxy
-category: traffic-edge
+category: networking
 canStateRateLimit: true
 summary: >-
   Spreads requests across replicas and adds a hop. Cheap per request and hard to

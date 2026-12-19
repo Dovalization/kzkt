@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: queue
 title: Message queue
 archetype: queue
-category: async
+category: messaging
 summary: >-
   Takes work now and hands it over later. A spike the consumer cannot serve
   becomes a backlog rather than a wall of errors — the requests survive, and the

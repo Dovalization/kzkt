@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
 import { getEdge, getNode } from "kzkt/design/lookup";
-import { CATEGORY_LABELS } from "kzkt/registry/component";
+import { CATEGORY_LABELS, CATEGORY_ORDER, CATEGORY_SEARCH_ALIASES } from "kzkt/registry/component";
 import { Star } from "lucide-react";
 
 import { findNearestClearSpot } from "@/board/arrange";
@@ -104,7 +104,7 @@ const sourceComponent = (
 };
 
 export const rowValue = (component: ComponentDefinition): string =>
-  `${component.title} ${CATEGORY_LABELS[component.category]}`;
+  `${component.title} ${CATEGORY_LABELS[component.category]} ${CATEGORY_SEARCH_ALIASES[component.category]}`.trim();
 
 /**
  * The product a search found this component by, when its name did not. A row that answers
@@ -148,19 +148,12 @@ export const paletteFilter = (value: string, search: string, keywords?: string[]
   return Math.max(defaultFilter(value, search), productScore);
 };
 
-/** Registry order within a category, categories in first-seen order. */
-const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] => {
-  const grouped = new Map<string, ComponentDefinition[]>();
-
-  for (const component of list) {
-    const heading = CATEGORY_LABELS[component.category];
-    const existing = grouped.get(heading);
-    if (existing) existing.push(component);
-    else grouped.set(heading, [component]);
-  }
-
-  return [...grouped];
-};
+/** Registry order within a category, categories in the order of `CATEGORY_ORDER`. */
+const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] =>
+  CATEGORY_ORDER.map((category): [string, ComponentDefinition[]] => [
+    CATEGORY_LABELS[category],
+    list.filter((component) => component.category === category),
+  ]).filter(([, members]) => members.length > 0);
 
 export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   const interaction = useInteractionStore();

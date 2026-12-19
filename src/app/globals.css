@@ -254,17 +254,19 @@
   /*
    * ── The category hues, on the crest ──────────────────────────
    *
-   * Four, keyed on `category` and not on the archetype: `cache` is `storage` and `cdn`
-   * is `traffic-edge`. None is green, amber, orange or red, and each sits at lower
-   * chroma than a fault mark. Traffic and edge is a grey with no hue.
+   * Four hues for five categories, keyed on `category` and not on the archetype: `cache`
+   * is `storage` and `cdn` is `networking`. `external` reads the token of `networking`.
+   * None is green, amber, orange or red, and each sits at lower chroma than a fault
+   * mark. Networking is a grey with no hue.
    *
    * Change one only with the margin check of UI Section 2 run again: the four are
    * spaced against each other and against the status marks in each colour vision.
    */
   --canvas-category-compute: #0968a2;
   --canvas-category-storage: #9b91ba;
-  --canvas-category-async: #4cbea5;
-  --canvas-category-traffic: #747474;
+  --canvas-category-messaging: #4cbea5;
+  --canvas-category-networking: #747474;
+  --canvas-category-external: var(--canvas-category-networking);
 
   /*
    * ── The status ramp ──────────────────────────────────────────

@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: sidecar
 title: Service mesh sidecar
 archetype: proxy
-category: traffic-edge
+category: networking
 canStateRateLimit: true
 summary: >-
   The proxy that runs beside one service and handles every call in and out of

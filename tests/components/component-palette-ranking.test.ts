@@ -62,3 +62,29 @@ describe("the palette's ranking of a product name and of its words", () => {
     expect(topIds.filter((id) => !holderIds.includes(id))).toEqual([]);
   });
 });
+
+describe("the palette's search by the old words for a category", () => {
+  const matchedTitles = (query: string): string[] =>
+    registeredComponents
+      .filter(
+        (component) => paletteFilter(rowValue(component), query, component.products ?? []) > 0,
+      )
+      .filter((component) => !holdsQuery(component, query))
+      .map((component) => component.title);
+
+  it.each(["traffic", "edge"])("still finds every Networking component by %j", (query) => {
+    const networking = registeredComponents
+      .filter((component) => component.category === "networking")
+      .map((component) => component.title);
+
+    expect(matchedTitles(query)).toEqual(expect.arrayContaining(networking));
+  });
+
+  it("still finds every Messaging component by async", () => {
+    const messaging = registeredComponents
+      .filter((component) => component.category === "messaging")
+      .map((component) => component.title);
+
+    expect(matchedTitles("async")).toEqual(expect.arrayContaining(messaging));
+  });
+});

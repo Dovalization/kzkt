@@ -320,23 +320,28 @@ the p99 row and in the inspector. A full pool refuses requests while the node it
 read healthy, so the name tells the user where to look. A name longer than 10 characters is cut
 with an ellipsis: that is what fits beside the label, measured on the board.
 
-**Four category hues, not fifteen and not seven.** Kind colour only works if it is never
+**Four category hues for five categories, not fifteen and not seven.** Kind colour only works if it is never
 mistaken for health, so the category hues sit at lower chroma than any fault mark and none
-of them is green, amber, orange or red. Compute, storage, async, traffic-and-edge. Fifteen
+of them is green, amber, orange or red. External, networking, compute, storage, messaging. Fifteen
 component hues is not a palette; category is what predicts behaviour, which is what a glance
 should answer.
 
 **The four hues are palette E** _(decided 2026-12-17)_:
 
-| Category         | Token                       | Value     | OKLCH              |
-| ---------------- | --------------------------- | --------- | ------------------ |
-| Compute          | `--canvas-category-compute` | `#0968a2` | 0.499, 0.121, 244° |
-| Storage          | `--canvas-category-storage` | `#9b91ba` | 0.680, 0.061, 296° |
-| Async            | `--canvas-category-async`   | `#4cbea5` | 0.730, 0.110, 176° |
-| Traffic and edge | `--canvas-category-traffic` | `#747474` | 0.559, 0, no hue   |
+| Category   | Token                          | Value        | OKLCH              |
+| ---------- | ------------------------------ | ------------ | ------------------ |
+| Compute    | `--canvas-category-compute`    | `#0968a2`    | 0.499, 0.121, 244° |
+| Storage    | `--canvas-category-storage`    | `#9b91ba`    | 0.680, 0.061, 296° |
+| Messaging  | `--canvas-category-messaging`  | `#4cbea5`    | 0.730, 0.110, 176° |
+| Networking | `--canvas-category-networking` | `#747474`    | 0.559, 0, no hue   |
+| External   | `--canvas-category-external`   | Networking's | Networking's       |
 
-Traffic and edge is a grey with no hue. A grey crest is a kind, and it is not an absence. §3
+Networking is a grey with no hue. A grey crest is a kind, and it is not an absence. §3
 keeps grey for absence on an edge, and a crest is never absent.
+
+External uses the grey of Networking, and its token reads the token of Networking. The icon
+tells the two apart. A cyan crest was built and dropped _(decided 2026-12-19)_: cyan is
+reserved for flow lines and the selection, and a fifth hue would lower the margin below 0.90.
 
 **The margin method.** A pair of colours has a score, which is the smallest of three ratios.
 The first ratio is the OKLab distance ×100 in normal vision, divided by 15. The other two are
@@ -360,7 +365,7 @@ each category, so the hue is the only mark that separates them.
 it, E's margin is 0.76: storage and idle are 11.4 apart in normal vision. Each hue is at least
 27 from the node fill in normal vision.
 
-**Four category hues, keyed on `ComponentDefinition.category`** — which tightened from a
+**Four category hues, keyed on `ComponentDefinition.category`, which has five values** — which tightened from a
 free `z.string()` to an enum on 2026-09-09 and cost no registry edit, because all nineteen
 components already declared exactly these four. A typo'd category used to become a component
 with no colour and no complaint; it is a load error a contributor sees now. It caught two
