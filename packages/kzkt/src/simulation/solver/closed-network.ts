@@ -152,3 +152,33 @@ export const getPoolWait = (
     poolWaitShare: answered.poolWaitShare,
   };
 };
+
+/** Each pool wait of one solve, by the six numbers that `getPoolWait` reads. */
+export type PoolWaits = Map<string, PoolWaitMeanAndShare>;
+
+/**
+ * `getPoolWait`, found once for one solve. The numbers are the key as they are, so a hit needs the
+ * same doubles, and a −0 is found fresh, because a key cannot tell it from 0.
+ */
+export const getCachedPoolWait = (
+  poolWaits: PoolWaits,
+  network: ClosedNetwork,
+  load: PoolLoad,
+): PoolWaitMeanAndShare => {
+  const inputs = [
+    network.threadCount,
+    network.serverCount,
+    network.serviceDemandMeanMs,
+    network.callWaitMeanMs,
+    load.offeredRps,
+    load.queueCapacityCount,
+  ];
+  if (inputs.some((value) => Object.is(value, -0))) return getPoolWait(network, load);
+
+  const key = inputs.join("|");
+  const found = poolWaits.get(key);
+  if (found !== undefined) return found;
+  const poolWait = getPoolWait(network, load);
+  poolWaits.set(key, poolWait);
+  return poolWait;
+};

@@ -6,8 +6,8 @@ import {
 } from "./by-request-class";
 import {
   type ClosedNetwork,
+  getCachedPoolWait,
   getClosedNetworkRps,
-  getPoolWait,
   getPoolWaitMeanMs,
 } from "./closed-network";
 import { log } from "./correctly-rounded";
@@ -489,7 +489,7 @@ const getPoolWaitBelowLimit = (
     round.fullPoolNodeIds.add(nodeId);
     return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
   }
-  const closedNetworkWait = getPoolWait(network, {
+  const closedNetworkWait = getCachedPoolWait(round.designIndex.poolWaits, network, {
     offeredRps: replicaServedRps,
     queueCapacityCount: resolved.queueCapacity,
   });

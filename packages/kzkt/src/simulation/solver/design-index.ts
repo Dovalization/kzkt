@@ -25,6 +25,7 @@ import {
   writeServiceRatio,
 } from "./node";
 
+import type { PoolWaits } from "./closed-network";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
@@ -87,6 +88,11 @@ export interface DesignIndex {
    * fresh fit would, and a new index starts empty.
    */
   retriedWaits: RetriedWaits;
+  /**
+   * The pool wait of each pool below its limit, found once for one solve. The trial walks of the
+   * ceiling searches ask again for most of the same pools at the same load.
+   */
+  poolWaits: PoolWaits;
   /** The nodes that wait on themselves through a synchronous cycle. */
   waitCycleNodeIds: ReadonlySet<string>;
   /**
@@ -208,6 +214,7 @@ export function buildDesignIndex(
     waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
     retriedWaits: new Map(),
+    poolWaits: new Map(),
     shouldKeepSearchCeilingAtFullNode: false,
   };
 }
