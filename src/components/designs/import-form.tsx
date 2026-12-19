@@ -162,8 +162,6 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
 
 interface ImportPreviewProps {
   preview: ImportResult;
-  isPending: boolean;
-  onConfirm: () => void;
 }
 
 interface LeftOutProps {
@@ -217,6 +215,7 @@ const PREVIEW_DEBOUNCE_MS = 300;
 export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
+  const noPreviewReasonId = useId();
   const [manifestText, setManifestText] = useState("");
   /**
    * A read, tied to the text it was taken from.
@@ -376,7 +375,25 @@ export function ImportForm({ home }: ImportFormProps) {
         </TabsPanel>
       </Tabs>
 
-      {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
+      {preview && <ImportPreview preview={preview} />}
+
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          disabled={!preview}
+          aria-describedby={preview ? undefined : noPreviewReasonId}
+          isPending={isPending}
+          pendingLabel="Opening…"
+          onClick={onConfirm}
+        >
+          Save and open
+        </Button>
+        {!preview && (
+          <span id={noPreviewReasonId} className="sr-only">
+            Paste or choose something to import first.
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -451,7 +468,7 @@ const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
   ];
 };
 
-function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
+function ImportPreview({ preview }: ImportPreviewProps) {
   // Clients are counted out: an importer seeds one that the source never
   // described, and a design file's clients are its traffic, not its services.
   const placedNodeCount = preview.design.nodes.filter(
@@ -526,12 +543,6 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
 
       <LeftOut heading="The import took no service time from these:" entries={preview.untimed} />
       <LeftOut heading="The import did not place these on the board:" entries={preview.skipped} />
-
-      <div className="flex gap-2">
-        <Button size="sm" isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
-          Save and open
-        </Button>
-      </div>
     </div>
   );
 }

@@ -110,6 +110,14 @@ beforeEach(() => {
   createDesignWithoutRemoteFrom.mockClear();
 });
 
+const findEnabledSaveButton = async () => {
+  const button = await screen.findByRole("button", { name: /save and open/i });
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+  return button;
+};
+
 describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
@@ -159,13 +167,10 @@ describe("ImportForm", () => {
     expect(textbox()).toHaveValue("kind: Deployment");
   });
 
-  it("shows nothing to open until the input parses into something", () => {
+  it("keeps Save and open disabled until the input parses into something", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    // There is no Preview button to disable any more — the form reads the box
-    // as it settles. An empty box has produced no read, so the only evidence
-    // is the absence of the thing a read would offer.
-    expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
   });
 
   /**
@@ -203,7 +208,7 @@ describe("ImportForm", () => {
     await waitFor(() => {
       expect(screen.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
-    expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
   });
 
   it("says how many values a manifest import assumed, by what each one is (ADR-040)", async () => {
@@ -251,7 +256,7 @@ describe("ImportForm", () => {
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
-    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+    await user.click(await findEnabledSaveButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);
@@ -268,7 +273,7 @@ describe("ImportForm", () => {
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
 
-    await screen.findByRole("button", { name: /save and open/i });
+    await findEnabledSaveButton();
     expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
   });
 
@@ -321,7 +326,7 @@ describe("ImportForm", () => {
     await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
     await user.paste(TRACE_WITH_A_WAIT);
-    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+    await user.click(await findEnabledSaveButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
@@ -339,7 +344,7 @@ describe("ImportForm", () => {
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
 
-    await screen.findByRole("button", { name: /save and open/i });
+    await findEnabledSaveButton();
     expect(screen.queryByText(/^The rate is/)).toBeNull();
   });
 
@@ -349,7 +354,7 @@ describe("ImportForm", () => {
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
-    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+    await user.click(await findEnabledSaveButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
@@ -410,7 +415,7 @@ describe("ImportForm", () => {
     describe("for a visitor", () => {
       it("is kept in the shared store under its own title", async () => {
         const user = await pasteDesignFile(checkoutText, VISITOR_HOME);
-        await user.click(await screen.findByRole("button", { name: /save and open/i }));
+        await user.click(await findEnabledSaveButton());
 
         await waitFor(() => {
           expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
@@ -426,7 +431,7 @@ describe("ImportForm", () => {
         await writeFile(store.workspaceId, "local-held", "checkout.design.yaml", checkoutText);
 
         const user = await pasteDesignFile(checkoutText, { store, author: VISITOR_HOME.author });
-        await user.click(await screen.findByRole("button", { name: /save and open/i }));
+        await user.click(await findEnabledSaveButton());
 
         await waitFor(() => {
           expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
@@ -448,7 +453,7 @@ describe("ImportForm", () => {
     it("says nothing about guesses, because the file holds none", async () => {
       await pasteDesignFile(checkoutText);
 
-      await screen.findByRole("button", { name: /save and open/i });
+      await findEnabledSaveButton();
       expect(screen.queryByRole("list", { name: /the import assumed/i })).toBeNull();
     });
 
@@ -458,13 +463,13 @@ describe("ImportForm", () => {
       await waitFor(() => {
         expect(screen.getByText(/schema — missing/)).toBeInTheDocument();
       });
-      expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+      expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
     });
 
     it("keeps the workload that the file carries", async () => {
       const user = await pasteDesignFile(checkoutText);
 
-      await user.click(await screen.findByRole("button", { name: /save and open/i }));
+      await user.click(await findEnabledSaveButton());
 
       await waitFor(() => {
         expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);

@@ -150,8 +150,8 @@ export const Previewed: Story = {
 
     await waitFor(() => {
       // No click: the form reads the box as it settles. `Save and open` is what
-      // a read that produced something offers, so its arrival IS the preview.
-      expect(canvas.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
+      // a read that produced something offers, so it becoming enabled IS the preview.
+      expect(canvas.getByRole("button", { name: /save and open/i })).toBeEnabled();
     });
   },
 };
@@ -172,7 +172,7 @@ export const PartiallyMapped: Story = {
     await userEvent.paste(`${MANIFESTS}\n---\nkind: CronJob\nmetadata:\n  name: nightly-report\n`);
 
     await waitFor(() => {
-      expect(canvas.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
+      expect(canvas.getByRole("button", { name: /save and open/i })).toBeEnabled();
     });
     await expect(canvas.getByText("CronJob/nightly-report")).toBeInTheDocument();
   },
@@ -198,10 +198,15 @@ export const Opens: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.paste(MANIFESTS);
-    // The read happens on its own; `findBy` is what waits for it.
-    await userEvent.click(
-      await canvas.findByRole("button", { name: /save and open/i }, { timeout: 10000 }),
+    // The read happens on its own, and the button stays disabled until it lands.
+    const saveButton = await canvas.findByRole("button", { name: /save and open/i });
+    await waitFor(
+      () => {
+        expect(saveButton).toBeEnabled();
+      },
+      { timeout: 10000 },
     );
+    await userEvent.click(saveButton);
 
     await waitFor(
       async () => {
@@ -235,6 +240,6 @@ export const ReadsIntoNothing: Story = {
     await waitFor(() => {
       expect(canvas.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
-    expect(canvas.queryByRole("button", { name: /save and open/i })).toBeNull();
+    expect(canvas.getByRole("button", { name: /save and open/i })).toBeDisabled();
   },
 };
