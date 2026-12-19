@@ -1,4 +1,5 @@
-<!-- Title: type(scope): description, the same form as a commit. One change for each PR. -->
+<!-- Title: type(scope): description, the same form as a commit, about 60 characters. One change for each PR. -->
+<!-- Leave out a section that does not apply. -->
 
 ## What changes
 
@@ -10,11 +11,13 @@
 
 ## Before and after
 
-<!-- Necessary for each change that a person can see. The same page, state and width on each side. -->
+<!-- Necessary for each change that a person can see. One heading for each view, with the same page, state and width on each side. Attach the images to the PR. -->
 
-| Before | After |
-| ------ | ----- |
-|        |       |
+### A short name for the view
+
+**Before**
+
+**After**
 
 ## Testing
 
@@ -22,9 +25,9 @@
 
 <!-- What ran, with the counts. -->
 
-- [ ] `pnpm check`
-- [ ] The story suite (`pnpm exec vitest run --project stories`)
-- [ ] The journeys (`pnpm test:journeys`), if a flow changed
+- [ ] `pnpm check` (CI runs it on the PR)
+- [ ] The stories that the change reaches (`pnpm exec vitest related --run --project stories <changed files>`), or all of them for a stylesheet change
+- [ ] The journey of each flow that changed (`pnpm test:journeys <spec>`)
 - [ ] New tests, if any
 
 ### By hand
