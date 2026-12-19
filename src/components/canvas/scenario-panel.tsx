@@ -10,7 +10,7 @@ import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatErrorRate, formatFactor, formatLatency } from "@/shared/lib/format";
+import { formatFactor, formatSloValue, SLO_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
@@ -19,7 +19,6 @@ import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
 import type { ObjectiveReading } from "kzkt/scenario/objective";
-import type { Objective } from "kzkt/scenario/scenario";
 import type { Verdict } from "kzkt/scenario/verdict";
 
 /**
@@ -36,28 +35,6 @@ import type { Verdict } from "kzkt/scenario/verdict";
  * the detail stays in the DOM while collapsed, so an uncapped panel shrink-to-fits to the max-content of
  * the brief paragraph it is not showing.
  */
-
-/** One word each. `errors` and `uptime` match what the bar says. */
-const SLO_LABEL: Record<Objective["metric"], string> = {
-  latencyP95Ms: "p95",
-  latencyP99Ms: "p99",
-  availability: "uptime",
-  errorRate: "errors",
-  costUsdPerMonth: "cost",
-};
-
-const formatSloValue = (metric: Objective["metric"], value: number): string => {
-  switch (metric) {
-    case "latencyP95Ms":
-    case "latencyP99Ms":
-      return formatLatency(value);
-    case "availability":
-    case "errorRate":
-      return formatErrorRate(value);
-    case "costUsdPerMonth":
-      return `$${Math.round(value).toString()}`;
-  }
-};
 
 interface ObjectiveRowProps {
   reading: ObjectiveReading;
