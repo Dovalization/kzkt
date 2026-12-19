@@ -85,7 +85,9 @@ export const FromAnImport: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("button", { name: "Options for Call: assumed" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Options for Direction: assumed" })).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Options for Direction: assumed" }),
+    ).toBeVisible();
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },
 };
