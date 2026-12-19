@@ -46,13 +46,14 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const accountId = (await currentUser())?.id;
   const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "visitor" };
 
+  const hasStarter = buildScenarioRegistry().get(id)?.starter !== undefined;
   const starterHref = sceneHref.newDesign(id);
-  const actions = (
+  const actions = hasStarter ? (
     <Link href={starterHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
       <FilePlus aria-hidden data-icon="inline-start" />
       <span className="max-sm:sr-only">New design from this starter</span>
     </Link>
-  );
+  ) : undefined;
 
   return (
     <Canvas
