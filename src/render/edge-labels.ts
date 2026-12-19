@@ -191,6 +191,7 @@ export const buildEdgeAnnotationObstacles = ({
       cards: cardBoxes,
       boxes: [...badgeBoxes, ...footerBoxes],
       hidden: coveredBoxes,
+      viewport: { minX: 0, maxX: screen.width, minY: 0, maxY: screen.height },
     },
   };
 };

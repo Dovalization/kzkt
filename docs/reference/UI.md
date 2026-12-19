@@ -1254,7 +1254,8 @@ up to two. The rules below say where the board draws them.
    one end is over it. On a vertical run it sits centred on the slot, on the line, then goes right
    of the line, then left of it. A badge in the slot puts the plate just above the badge, so a
    label moves up when its edge gets a badge. With no clear spot at the slot, the board uses the
-   middle of the longest run.
+   middle of the longest run. It does this only when something on the board blocks the slot. A
+   slot under the bottom panel, or off the screen, has no label, and the label does not move.
 4. **L4. The plate sits beside the run, at a fixed gap.** On a horizontal run the label sits
    above the line, or below it if that spot is not clear. On a vertical run it sits to the
    right of the line, then to the left. The near edge of the plate is the gap from the line. A
