@@ -47,7 +47,7 @@ export const Open: Story = {
 };
 
 /**
- * On a browser that draws on the CPU the animation starts frozen, and the popover says why in one line.
+ * On a browser that draws on the CPU the animation starts paused, and the popover says why in one line.
  */
 export const OnASoftwareRenderer: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
@@ -55,7 +55,7 @@ export const OnASoftwareRenderer: Story = {
     window.interactionStore?.getState().setSoftwareRenderer(true);
     await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
 
-    await expect(await screen.findByText(/draws the board on the CPU/)).toBeVisible();
+    await expect(await screen.findByText(/Paused to keep this browser responsive/)).toBeVisible();
   },
 };
 
