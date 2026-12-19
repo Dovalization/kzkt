@@ -66,6 +66,19 @@ test.describe("a visitor", () => {
     await expect(page.getByRole("button", { name: /open Issues/i })).toHaveCount(0);
   });
 
+  test("a scenario with no starter offers only the scenario, on its row and on its page", async ({
+    page,
+  }) => {
+    await page.goto("/scenarios");
+    const row = page.getByRole("listitem").filter({ hasText: "The room nobody leaves" });
+    await expect(row.getByRole("link", { name: "Open the scenario" })).toHaveCount(1);
+    await expect(row.getByRole("link", { name: "Open as a design" })).toHaveCount(0);
+
+    await page.goto("/scenarios/collab.live-room");
+    await waitForBoard(page);
+    await expect(page.getByRole("link", { name: "New design from this starter" })).toHaveCount(0);
+  });
+
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({
     page,
     context,

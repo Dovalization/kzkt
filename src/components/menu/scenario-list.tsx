@@ -27,6 +27,9 @@ const secondaryButton = cn(buttonVariants({ variant: "outline", size: "sm" }));
  * Every scenario, with two ways in: its starting system as a design of your own, or the
  * scenario itself with its objectives graded as you change it.
  *
+ * A scenario with no starter has one way in. Its starting system is the entry node alone, and a
+ * design that is one node is not a system to open.
+ *
  * Rules between the rows and none around the list, so the surface that holds it chooses the edge.
  */
 export function ScenarioList({ scenarios }: ScenarioListProps) {
@@ -43,6 +46,7 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
   const titleId = `scenario-title-${scenario.id}`;
   const asDesignHref = sceneHref.newDesign(scenario.id);
   const scenarioHref = sceneHref.scenario(scenario.id);
+  const hasStarter = scenario.starter !== undefined;
 
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
@@ -55,9 +59,11 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
       </div>
 
       <div className="flex shrink-0 gap-2">
-        <Link href={asDesignHref} aria-describedby={titleId} className={secondaryButton}>
-          Open as a design
-        </Link>
+        {hasStarter && (
+          <Link href={asDesignHref} aria-describedby={titleId} className={secondaryButton}>
+            Open as a design
+          </Link>
+        )}
         <Link href={scenarioHref} aria-describedby={titleId} className={secondaryButton}>
           <Target aria-hidden data-icon="inline-start" />
           Open the scenario

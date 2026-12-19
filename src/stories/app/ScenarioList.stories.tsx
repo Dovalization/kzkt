@@ -43,3 +43,22 @@ export const Registry: Story = {
     );
   },
 };
+
+/** The scenario whose file has no `starter:` block offers the scenario and nothing else. */
+export const WithoutAStarter: Story = {
+  args: { scenarios },
+  play: async ({ canvas }) => {
+    const roomRow = canvas.getByText("The room nobody leaves").closest("li");
+    if (roomRow === null) throw new Error("The room scenario has no row.");
+    const room = within(roomRow);
+
+    await expect(room.queryByRole("link", { name: "Open as a design" })).toBeNull();
+    await expect(room.getByRole("link", { name: "Open the scenario" })).toHaveAttribute(
+      "href",
+      "/scenarios/collab.live-room",
+    );
+    await expect(canvas.getAllByRole("link", { name: "Open as a design" })).toHaveLength(
+      scenarios.length - 1,
+    );
+  },
+};
