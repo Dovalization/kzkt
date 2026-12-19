@@ -31,6 +31,7 @@ import { renderGroupLabels, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { type NodeLabels, renderLabels } from "./node-labels";
 import { buildPortCandidates } from "./port-candidates";
+import { readRendererName } from "./software-renderer";
 import { getThemeColour, waitForTheme } from "./theme";
 import {
   buildAsyncIcon,
@@ -601,6 +602,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
   return {
     requestRender,
+    rendererName: "gl" in app.renderer ? readRendererName(app.renderer.gl) : undefined,
     getEdgeAnnotationIcons: () => labelIcons.spots,
     applyViewPatch: (patch) => {
       Object.assign(loop, patch);

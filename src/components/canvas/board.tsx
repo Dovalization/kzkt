@@ -41,6 +41,7 @@ import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
 import { type PendingConnection } from "@/render/graph-layer";
 import { HELD_CARD_ID } from "@/render/held-card";
+import { isSoftwareRendererName } from "@/render/software-renderer";
 
 import { BoardContextMenu } from "./board-context-menu";
 import { useBottomPanel } from "./bottom-panel";
@@ -765,6 +766,13 @@ export function Board() {
       if (!active.current) return created;
 
       view.current = created;
+
+      // The animation starts frozen on a machine that draws on the CPU. Pressing Play afterwards
+      // is a deliberate override.
+      if (isSoftwareRendererName(created.rendererName)) {
+        interaction.getState().setSoftwareRenderer(true);
+        interaction.getState().setAnimating(false);
+      }
 
       // Push what the stores already hold, then follow them. Subscriptions fire
       // only on change, so a canvas created after the last edit would otherwise
