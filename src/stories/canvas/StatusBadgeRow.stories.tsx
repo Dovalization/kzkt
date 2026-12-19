@@ -95,7 +95,7 @@ const ROWS: readonly Row[] = [
     name: "Saturated. The status takes the usage row.",
     state: state({ status: "saturated", utilisation: 1.4, errorRate: 0.3, throughputRps: 1400 }),
     finding: errorFinding,
-    statusRow: "saturated 140%",
+    statusRow: "saturated ≥100% 140%",
   },
   {
     name: "Shedding, alone.",
