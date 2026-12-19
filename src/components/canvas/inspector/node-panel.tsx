@@ -259,7 +259,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <SectionHeading>Does not</SectionHeading>
+            <SectionHeading>Limits</SectionHeading>
             {component.caveats.map((claim) => (
               <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
                 {claim}
