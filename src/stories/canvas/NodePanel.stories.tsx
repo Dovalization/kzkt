@@ -119,8 +119,12 @@ export const FromAnImport: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("combobox", { name: "Component" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Options for Component: assumed" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Options for Replicas: derived" })).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Options for Component: assumed" }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Options for Replicas: derived" }),
+    ).toBeVisible();
   },
 };
 
