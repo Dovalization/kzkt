@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { buildLadderInputKey } from "kzkt/simulation/solver";
 import {
   type BreakingPoint,
   type LadderInput,
@@ -169,11 +170,18 @@ export function useLadderReading(enabled: boolean): LadderReading | undefined {
    * the point. Add replicas to whatever gives way first and watch the marks
    * slide right under you. The last ladder is held while the next one is
    * solved, so an edit never flickers back to the ask.
+   *
+   * An edit that no rung figure reads, a move or a name, keeps the ladder input
+   * it had, so it asks for no ladder.
    */
-  const input = useMemo<LadderInput>(
+  const solvedInput = useMemo<LadderInput>(
     () => ({ design, workload, registryVersion }),
     [design, workload, registryVersion],
   );
+  const solvedKey = useMemo(() => buildLadderInputKey(solvedInput, components), [solvedInput]);
+  const [held, setHeld] = useState({ key: solvedKey, input: solvedInput });
+  if (held.key !== solvedKey) setHeld({ key: solvedKey, input: solvedInput });
+  const input = held.key === solvedKey ? held.input : solvedInput;
   const { isInline, latest, ask } = useLadderPool(enabled);
   const inline = useMemo(
     () => (enabled && isInline ? readLadder(input, components) : undefined),
