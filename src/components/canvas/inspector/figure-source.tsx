@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 
-import { ChevronDown, Info, Pencil, RotateCcw } from "lucide-react";
+import { ChevronDown, Ellipsis, Pencil, RotateCcw } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -83,7 +83,9 @@ interface FigureInfoProps extends FigureSourceMenuProps {
 }
 
 /**
- * The one ⓘ of a figure: the rest of its help, and the choice of what it rests on. ADR-040
+ * The one ⋯ of a figure: the rest of its help, and the choice of what it rests on. ADR-040
+ *
+ * ⋯ and not ⓘ, because it holds a choice. An ⓘ holds information only, and opens on hover.
  *
  * It opens on a press and not on hover, as a menu does, because it holds a control. Focus moves
  * into it, so the keyboard reaches the choice. A sibling of the field's `<label>`, never inside it.
@@ -116,12 +118,12 @@ export function FigureInfo({
           render={
             <button
               type="button"
-              aria-label={`About ${figure}: ${word}`}
+              aria-label={`Options for ${figure}: ${word}`}
               className="focus-ring inline-flex size-4 shrink-0 items-center justify-center rounded-full align-text-bottom text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
             />
           }
         >
-          <Info aria-hidden className="size-3.5" />
+          <Ellipsis aria-hidden className="size-3.5" />
         </PopoverTrigger>
 
         <PopoverContent side="top" align="start" aria-label={figure} className="w-80">

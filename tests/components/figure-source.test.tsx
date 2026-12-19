@@ -66,7 +66,8 @@ const open = (start: Design) =>
 
 const written = () => screen.getByLabelText("written").textContent;
 const medianField = () => screen.getByRole("spinbutton", { name: "Service time (p50)" });
-const medianSource = () => screen.getByRole("button", { name: /^About Service time \(p50\)/ });
+const medianSource = () =>
+  screen.getByRole("button", { name: /^Options for Service time \(p50\)/ });
 
 describe("the source of a figure, in the inspector", () => {
   it.each<[string, Partial<NodeInstance>, string]>([
@@ -81,7 +82,7 @@ describe("the source of a figure, in the inspector", () => {
   ])("names %s", (_what, api, word) => {
     open(design(api));
 
-    expect(medianSource()).toHaveAccessibleName(`About Service time (p50): ${word}`);
+    expect(medianSource()).toHaveAccessibleName(`Options for Service time (p50): ${word}`);
   });
 
   it("becomes stated when a user types over a measured figure (A61)", async () => {
@@ -92,7 +93,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.type(medianField(), "30");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 30 }, provenance: null }));
-    expect(medianSource()).toHaveAccessibleName("About Service time (p50): stated");
+    expect(medianSource()).toHaveAccessibleName("Options for Service time (p50): stated");
   });
 
   it("lets a user mark a stated figure as measured (A14)", async () => {
@@ -127,7 +128,7 @@ describe("the source of a figure, in the inspector", () => {
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 20 }, provenance: null }));
   });
 
-  it("returns the figure to its default from the ⓘ, and names the default (A60)", async () => {
+  it("returns the figure to its default from the ⋯, and names the default (A60)", async () => {
     const user = userEvent.setup();
     open(design(MEASURED));
 
@@ -150,7 +151,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.tab();
 
     expect(medianField()).toHaveValue("12");
-    expect(medianSource()).toHaveAccessibleName("About Service time (p50): default");
+    expect(medianSource()).toHaveAccessibleName("Options for Service time (p50): default");
   });
 
   it("keeps an emptied field empty while a user types the next figure", async () => {
@@ -177,12 +178,12 @@ describe("the source of a figure, in the inspector", () => {
   it("gives free text no source", () => {
     open(design());
 
-    expect(screen.queryByRole("button", { name: /^About Implementation notes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for Implementation notes/ })).toBeNull();
   });
 
-  it("gives every figure an ⓘ, a figure with no help text too", () => {
+  it("gives every figure a ⋯, a figure with no help text too", () => {
     open(design());
-    const figures = screen.getAllByRole("button", { name: /^About / });
+    const figures = screen.getAllByRole("button", { name: /^Options for / });
     const sourceMenus = screen.queryAllByRole("button", { name: /^Source of / });
 
     expect(figures.length).toBeGreaterThan(3);
