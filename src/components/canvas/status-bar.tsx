@@ -111,7 +111,7 @@ export function StatusItem({ onClick, className, children, ...props }: StatusIte
       onClick={onClick}
       className={cn(
         shape,
-        "transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
       )}
       {...props}
     >

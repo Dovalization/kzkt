@@ -580,7 +580,7 @@ function FileField({ accept, onFileChosen }: FileFieldProps) {
           htmlFor={inputId}
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
-            "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+            "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring",
           )}
         >
           Choose a file

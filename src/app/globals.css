@@ -169,7 +169,7 @@
    * ground, next to the board's grid; `--primary` dropped into it would read as
    * a slate mark in a cyan world. Different medium, not duplicate intent.
    */
-  --ring: oklch(from var(--primary) l c h / 40%);
+  --ring: oklch(from var(--primary) l c h / 60%);
 
   /*
    * The inspector's own palette, for `components/ui/sidebar.tsx`. Aliased
@@ -436,7 +436,7 @@
 }
 
 @utility focus-ring {
-  @apply outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
+  @apply outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring;
 }
 
 html,
