@@ -53,6 +53,51 @@ export async function refreshCredential(
   const client = toGitProviderClient(env, connection.gitProvider);
   if (!client) return { kind: "unavailable" };
 
+  const { refreshToken } = credential;
+  const shared = sharedRefreshes.get(refreshToken);
+  if (shared && nowMs - shared.startedAtMs < SHARED_REFRESH_MS) return shared.answer;
+
+  forgetOldRefreshes(nowMs);
+  const answer = exchangeRefreshToken(connection, client, nowMs);
+  sharedRefreshes.set(refreshToken, { answer, startedAtMs: nowMs });
+  // An answer that kept the credential spent nothing, so the next request tries again.
+  void answer.then((settled) => {
+    if (settled === credential) sharedRefreshes.delete(refreshToken);
+  });
+  return answer;
+}
+
+/**
+ * How long a refresh answers every request that holds the same refresh token.
+ *
+ * A Git provider rotates the refresh token on use, so a second refresh with it is refused, and a
+ * refusal revokes the connection. Two requests can hold it: they run at the same time, or the second
+ * left the browser before the first one's new cookie arrived. Both get the first one's answer.
+ * One server instance only: another instance does not see this map. ADR-051.
+ */
+const SHARED_REFRESH_MS = 60_000;
+
+interface SharedRefresh {
+  answer: Promise<GitProviderCredential>;
+  startedAtMs: number;
+}
+
+const sharedRefreshes = new Map<string, SharedRefresh>();
+
+const forgetOldRefreshes = (nowMs: number): void => {
+  sharedRefreshes.forEach((shared, refreshToken) => {
+    if (nowMs - shared.startedAtMs >= SHARED_REFRESH_MS) sharedRefreshes.delete(refreshToken);
+  });
+};
+
+async function exchangeRefreshToken(
+  connection: GitProviderConnection,
+  client: NonNullable<ReturnType<typeof toGitProviderClient>>,
+  nowMs: number,
+): Promise<GitProviderCredential> {
+  const { credential } = connection;
+  if (credential.kind !== "active" || credential.refreshToken === undefined) return credential;
+
   const parsed = await postForToken(
     buildEndpoints(connection.gitProvider, connection.host).tokenUrl,
     {

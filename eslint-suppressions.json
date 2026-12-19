@@ -4,7 +4,7 @@
       "count": 1
     }
   },
-  "src/shared/infra/auth.ts": {
+  "src/shared/infra/session-jwt.ts": {
     "import/no-restricted-paths": {
       "count": 1
     }

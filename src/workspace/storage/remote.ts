@@ -1,5 +1,6 @@
 import "client-only";
 
+import { SESSION_READ_PATH } from "@/shared/infra/session-read";
 import {
   type Repository,
   type RepositoryId,
@@ -27,8 +28,30 @@ import { loadGit } from "@/workspace/storage/working-tree";
  */
 export const GIT_PROXY = "/api/git";
 
-/** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. */
-const loadWebHttp = async () => (await import("isomorphic-git/http/web")).default;
+const sessionRead = { pending: undefined as Promise<void> | undefined };
+
+/**
+ * Asks the session endpoint first, so a credential that is due is refreshed before the proxy reads
+ * it. The proxy reads the cookie, and only the session endpoint refreshes it and writes it back.
+ * One read at a time for each tab. A failed read changes nothing: the proxy still answers. ADR-051.
+ */
+const refreshSession = (): Promise<void> => {
+  sessionRead.pending ??= fetch(SESSION_READ_PATH, { cache: "no-store" })
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .finally(() => {
+      sessionRead.pending = undefined;
+    });
+  return sessionRead.pending;
+};
+
+/** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. Once per operation. */
+const loadWebHttp = async () => {
+  await refreshSession();
+  return (await import("isomorphic-git/http/web")).default;
+};
 
 export const cloneRepository = async (
   workspaceId: string,
