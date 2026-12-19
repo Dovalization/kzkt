@@ -1,6 +1,7 @@
 # A faster solver: three items, priced
 
 **Date:** 2026-12-08. **Status:** a scope, not a decision. Items 0, 1 and 2 are built (§6).
+§7 records a slowdown that was found on 2026-12-19.
 
 The product owner asked for a scope of three items. They are a flat solver over typed arrays, a
 cheaper retried edge, and the headroom ladder on more than one worker. An investigation read the
@@ -252,3 +253,39 @@ same reading as the thread.
 Four workers make a ladder 1.5 to 2.3 times faster. One worker costs the same as the thread, so
 the messages cost almost nothing. Six workers are not faster than four, because a batch holds
 at most nine solves and the slowest solve sets its time. That agrees with the limit of four.
+
+## 7. What the closed network cost, measured on 2026-12-19
+
+**The figures in §4 and §6 are older than the closed network of Phase 56.** Commit `41a9fc58`
+added it on 2026-12-09. On `main` at `2bc273b8`, a ladder of the retried tree at 251 nodes takes
+7.8 s on one thread in headless Chromium, and 3.6 s on four workers. §6 gives 748 ms. A bisection
+over the 437 commits that change the engine found `41a9fc58` as the first slow commit. A solve of
+that tree at 2× takes 157 ms before it and 998 ms after it.
+
+**Two causes multiply.**
+
+- The solve takes 14 rounds, and not 5, at each traffic factor above 1×. The closed network makes
+  the map of each round steeper near the fixed point. The first step stops 51% from the answer,
+  and before it stopped 0.15% from it. Three rounds flip between 40 and 95 nodes. A slower ease of
+  the damping gives more rounds, not fewer: 15 rounds with two calm rounds before an ease, and 16
+  with three.
+- Each round costs 2.3 times as much. The closed network takes a fifth of a solve: one solve at 2×
+  calls `getClosedNetworkRps` 3.25 million times. Each round also calls the correctly rounded
+  `exp` 2.2 times as often.
+
+The plain tree at 251 nodes is slower too: 92 ms at 2×, against 34 ms before `41a9fc58`. The cause
+is not measured yet.
+
+**What is built.**
+
+- The design index keeps each pool wait for one solve (`getCachedPoolWait`). The trial walks of
+  the ceiling searches ask again for the same pools at the same load. Of 57,627 pool waits in a
+  solve at 2×, 14,792 are distinct. Of the 195 outputs of the snapshot, 0 values differ. The solve
+  at 2× takes 873 ms, and not 969 ms.
+- `tests/solver-scaling.test.ts` fails when that solve takes more than 14 rounds, or when it costs
+  20 times the plain tree or more. The bench reports and does not assert, so no test failed on the
+  slowdown.
+
+**What is open.** Two changes can remove rounds, and each one moves figures. One is a warm start
+for each rung of a ladder. The other is an accelerated fixed point in place of the damping. Each
+change needs the sign-off of the product owner, and neither is measured yet.
