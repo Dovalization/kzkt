@@ -37,7 +37,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       // mounted in the root layout, so at an equal z-index the backdrop is
       // simply later in the DOM and paints over the toast.
       className={cn(
-        "pointer-events-none fixed top-24 left-1/2 z-60 w-full max-w-lg -translate-x-1/2 outline-hidden",
+        "pointer-events-none fixed top-24 left-1/2 z-60 max-md:top-52 w-full max-w-lg -translate-x-1/2 outline-hidden",
         className,
       )}
       {...props}
