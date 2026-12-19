@@ -156,6 +156,20 @@ export const Searched: Story = {
   },
 };
 
+/** "Async" was the label of the group that is now Messaging, and still finds it. */
+export const SearchedByAnOldCategoryWordAsync: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "async",
+    );
+    await expect(screen.getByRole("option", { name: "Message queue" })).toBeVisible();
+    await expect(screen.queryByRole("option", { name: "App server" })).toBeNull();
+  },
+};
+
 /** A product finds the component that stands for it, and the row names the product (A41). */
 export const SearchedByProduct: Story = {
   play: async ({ userEvent }) => {

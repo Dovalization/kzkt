@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: external-api
 title: Third-party API
 archetype: service
-category: compute
+category: external
 canStateRateLimit: true
 fixedReplicas: true
 summary: >-

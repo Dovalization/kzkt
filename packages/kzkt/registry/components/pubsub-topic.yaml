@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: pubsub-topic
 title: Pub/Sub topic
 archetype: stream
-category: async
+category: messaging
 summary: >-
   One publish, one delivery per subscriber. A topic keeps nothing: there is no
   cursor to rewind and no backlog to replay, so a subscriber that was not

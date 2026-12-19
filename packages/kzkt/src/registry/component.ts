@@ -284,7 +284,7 @@ export const componentDefBase = SchemaFileBase.extend({
   /**
    * What KIND of thing this is, which is what the board colours a crest by.
    */
-  category: z.enum(["traffic-edge", "compute", "storage", "async"]),
+  category: z.enum(["external", "networking", "compute", "storage", "messaging"]),
   /** The inspector offers a node of this component a rate limit (`NodeInstance.rateLimitRps`). */
   canStateRateLimit: z.boolean().optional(),
   /**
@@ -564,13 +564,26 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
 });
 export type ComponentDefinition = z.infer<typeof ComponentDefinition>;
 
-/** What the palette and the inspector call each category. */
+/** What the palette and the inspector call each category, in the order they list them. */
 export const CATEGORY_LABELS = {
-  "traffic-edge": "Traffic and edge",
+  external: "External",
+  networking: "Networking",
   compute: "Compute",
   storage: "Storage",
-  async: "Async",
+  messaging: "Messaging",
 } as const satisfies Record<ComponentDefinition["category"], string>;
+
+/** The words that found a category before it had its present label. The palette search still reads them. */
+export const CATEGORY_SEARCH_ALIASES = {
+  external: "",
+  networking: "traffic edge",
+  compute: "",
+  storage: "",
+  messaging: "async",
+} as const satisfies Record<ComponentDefinition["category"], string>;
+
+/** The categories in the order the palette and the component field list them. */
+export const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as ComponentDefinition["category"][];
 
 /**
  * The param key that feeds a solver field on this component, or `undefined`. `affects` is the

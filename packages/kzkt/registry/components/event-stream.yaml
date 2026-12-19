@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: event-stream
 title: Event stream
 archetype: stream
-category: async
+category: messaging
 summary: >-
   An append-only log that many readers consume at their own pace. Unlike a queue,
   reading does not remove — so a slow consumer falls behind rather than holding

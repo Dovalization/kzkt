@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: cdn
 title: CDN
 archetype: cache
-category: traffic-edge
+category: networking
 summary: >-
   Caches responses at the network edge, close to the client, before a request
   ever reaches the origin. Same absorption mechanism as an application cache

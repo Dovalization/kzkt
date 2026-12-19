@@ -1,7 +1,7 @@
 "use client";
 
 import { toComponentChange } from "kzkt/design/change-component";
-import { CATEGORY_LABELS } from "kzkt/registry/component";
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "kzkt/registry/component";
 
 import {
   Select,
@@ -26,7 +26,9 @@ interface ComponentFieldProps {
 }
 
 const EVERY_COMPONENT = [...components.values()];
-const CATEGORIES = [...new Set(EVERY_COMPONENT.map((each) => each.category))];
+const CATEGORIES = CATEGORY_ORDER.filter((category) =>
+  EVERY_COMPONENT.some((each) => each.category === category),
+);
 const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, each.title]));
 
 /**

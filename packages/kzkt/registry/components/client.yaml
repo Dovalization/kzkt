@@ -2,7 +2,7 @@ schema: kzkt/component@1
 id: client
 title: Client
 archetype: client
-category: traffic-edge
+category: external
 fixedReplicas: true
 summary: >-
   Where traffic enters the design. Every request class names the node it enters at,
