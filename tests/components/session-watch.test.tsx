@@ -34,10 +34,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Mounts on a live session, then lets the session end: the mount asks once, and that is spent. */
+const mountThenEndSession = async () => {
+  const fetchSession = answerSession(SIGNED_IN);
+  render(<SessionWatch workspaceId="ada" />);
+  await waitForAnswer();
+  fetchSession.mockImplementation(() => Promise.resolve(Response.json(null)));
+  return fetchSession;
+};
+
 describe("a tab whose session ended without the account menu", () => {
-  it("signs out and loads the start page afresh when it becomes visible", async () => {
+  it("asks once when it mounts, which is the read that may refresh a credential", async () => {
     const fetchSession = answerSession(null);
     render(<SessionWatch workspaceId="ada" />);
+
+    await waitFor(() => {
+      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+    });
+    expect(fetchSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs out and loads the start page afresh when it becomes visible", async () => {
+    const fetchSession = await mountThenEndSession();
 
     showTab();
 
@@ -49,8 +67,7 @@ describe("a tab whose session ended without the account menu", () => {
   });
 
   it("asks again when a server answers 401, and signs out", async () => {
-    answerSession(null);
-    render(<SessionWatch workspaceId="ada" />);
+    await mountThenEndSession();
 
     announceIfUnauthorized(401);
 
@@ -72,13 +89,14 @@ describe("a tab whose session is still there", () => {
     expect(announceSignOut).not.toHaveBeenCalled();
   });
 
-  it("does not ask on any failure other than a 401", () => {
-    const fetchSession = answerSession(null);
-    render(<SessionWatch workspaceId="ada" />);
+  it("does not ask on any failure other than a 401", async () => {
+    const fetchSession = await mountThenEndSession();
 
     announceIfUnauthorized(404);
+    await waitForAnswer();
 
-    expect(fetchSession).not.toHaveBeenCalled();
+    expect(fetchSession).toHaveBeenCalledTimes(1);
+    expect(openHomeFresh).not.toHaveBeenCalled();
   });
 
   it("stays where it is when the question itself fails", async () => {
