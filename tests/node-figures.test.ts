@@ -235,7 +235,9 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("writes shedding in the usage row, which shows it, and keeps the usage", () => {
-    const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service", 0.9);
+    const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service", {
+      shedAbove: 0.9,
+    });
 
     expect(rows.find((row) => row.status === "shedding")).toMatchObject({
       label: "shedding",
@@ -253,11 +255,9 @@ describe("what a card says when something is wrong", () => {
       [0.98, "98%"],
       [0.99, "99%"],
     ])("says shedding starts above the component's own %s", (shedAbove, limit) => {
-      const rows = buildBodyRows(
-        state({ status: "shedding", utilisation: 0.995 }),
-        "service",
+      const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.995 }), "service", {
         shedAbove,
-      );
+      });
 
       expect(rows.find((row) => row.status === "shedding")).toMatchObject({
         label: "shedding",
@@ -268,11 +268,9 @@ describe("what a card says when something is wrong", () => {
     it.each([0.9, 0.95, 0.99, 1, undefined])(
       "says saturation starts at 100% whatever the shed band is (%s)",
       (shedAbove) => {
-        const rows = buildBodyRows(
-          state({ status: "saturated", utilisation: 1.52 }),
-          "datastore",
+        const rows = buildBodyRows(state({ status: "saturated", utilisation: 1.52 }), "datastore", {
           shedAbove,
-        );
+        });
 
         expect(rows.find((row) => row.status === "saturated")).toMatchObject({
           label: "saturated",
@@ -285,11 +283,9 @@ describe("what a card says when something is wrong", () => {
     it.each([1, 0, undefined])(
       "names no limit for shedding where the component has no shed band (%s)",
       (shedAbove) => {
-        const rows = buildBodyRows(
-          state({ status: "shedding", utilisation: 0.93 }),
-          "service",
+        const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service", {
           shedAbove,
-        );
+        });
 
         const shedding = rows.find((row) => row.status === "shedding");
 
@@ -302,11 +298,9 @@ describe("what a card says when something is wrong", () => {
       const archetypes = ["service", "proxy", "datastore", "cache", "queue", "stream"] as const;
 
       for (const archetype of archetypes) {
-        const rows = buildBodyRows(
-          state({ status: "saturated", utilisation: 1.2 }),
-          archetype,
-          0.95,
-        );
+        const rows = buildBodyRows(state({ status: "saturated", utilisation: 1.2 }), archetype, {
+          shedAbove: 0.95,
+        });
 
         expect(rows.find((row) => row.status === "saturated")).toMatchObject({
           label: "saturated",
