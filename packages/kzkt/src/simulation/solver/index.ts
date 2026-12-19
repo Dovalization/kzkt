@@ -20,4 +20,4 @@ export {
   toCapacity,
 } from "./node";
 export { solve, SOLVE_FINDING_CATALOGUE, type SolveOptions } from "./solve";
-export { solveKey } from "./solve-key";
+export { buildLadderInputKey, solveKey } from "./solve-key";

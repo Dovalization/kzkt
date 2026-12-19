@@ -1,13 +1,15 @@
 import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
-import { buildComponentRegistry } from "kzkt/registry/loader";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { readLadder, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FIXTURE_SCENARIO } from "./scenario-fixture";
+import { FIXTURE_SCENARIO, FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 import { StandInWorker } from "./stand-in-worker";
 
+import type { CanvasScene } from "@/app/scenes";
 import type { SolveRequest } from "@/components/canvas/solve-protocol";
 
 /**
@@ -237,5 +239,98 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
 
     expect(headroom()).toBe(expectedFor(newest));
     expect(headroom()).toMatch(/orders@6\.25(?!\d)/);
+  });
+});
+
+type DesignState = ReturnType<DesignStore["getState"]>;
+
+/**
+ * The fixture's starter as a design of its own. In a scenario the scenario's workload wins over the
+ * store's, so only a design with no scenario can change its workload.
+ */
+const DESIGN_SCENE = ((): CanvasScene => {
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  if (!scenario) throw new Error("the corpus should carry the fixture scenario");
+  const { scenarioId, ...design } = buildScenarioStarterDesign(scenario);
+
+  return { name: "design", design: { id: "design-id", design, workload: scenario.workload } };
+})();
+
+/** How many rungs an edit asks for once the board has taken it, after a whole ladder. */
+const rungsAskedAfter = (edit: (state: DesignState) => void): number => {
+  render(
+    <CanvasProviders scene={DESIGN_SCENE}>
+      <HeadroomProbe />
+    </CanvasProviders>,
+  );
+  askForHeadroom();
+  drain({ isReversed: false });
+
+  const store = tap.store;
+  if (!store) throw new Error("the probe should hold the design store");
+  act(() => {
+    edit(store.getState());
+  });
+  liveWorker()
+    .unanswered()
+    .forEach((request) => {
+      act(() => {
+        liveWorker().reply(request.id);
+      });
+    });
+
+  return waiting().length;
+};
+
+describe("which edits ask for a new ladder", { timeout: LADDER_TIMEOUT_MS }, () => {
+  it.each<[string, (state: DesignState) => void]>([
+    [
+      "a move",
+      (state) => state.dispatch({ op: "move", nodeId: "orders", to: { x: 480, y: 320 } }, "move"),
+    ],
+    [
+      "a design title",
+      (state) => state.dispatch({ op: "setTitle", title: "Checkout, renamed" }, "rename"),
+    ],
+    [
+      "a node label",
+      (state) =>
+        state.dispatch({ op: "setNodeLabel", nodeId: "orders", label: "Order service" }, "label"),
+    ],
+    [
+      "an edge label",
+      (state) =>
+        state.dispatch(
+          { op: "patchEdge", edgeId: "orders-ledger", patch: { label: "write the sale" } },
+          "label",
+        ),
+    ],
+  ])("asks for none after %s, and keeps the ladder it has", (_kind, edit) => {
+    const asked = rungsAskedAfter(edit);
+
+    expect(asked).toBe(0);
+    expect(headroom()).not.toBe("working");
+  });
+
+  it.each<[string, (state: DesignState) => void]>([
+    [
+      "a param",
+      (state) =>
+        state.dispatch(
+          { op: "setParam", nodeId: "orders", key: "serviceTimeP50Ms", value: 90 },
+          "param",
+        ),
+    ],
+    ["the workload", (state) => state.setWorkload({ ...state.workload, rps: 2400 })],
+    [
+      "an edge",
+      (state) =>
+        state.dispatch(
+          { op: "patchEdge", edgeId: "orders-ledger", patch: { timeoutMs: 50 } },
+          "edge",
+        ),
+    ],
+  ])("asks for a new ladder after %s", (_kind, edit) => {
+    expect(rungsAskedAfter(edit)).toBeGreaterThan(0);
   });
 });

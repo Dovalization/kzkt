@@ -45,6 +45,32 @@ const toSolverWorkload = (workload: SolveInput["workload"]): unknown => ({
   })),
 });
 
+/** The design without what only names a thing. The figures of a node do not read it. */
+const withoutNames = (design: Design): Design => {
+  const { meta, groups, ...rest } = design;
+  return {
+    ...rest,
+    title: "",
+    nodes: design.nodes.map(({ label, owners, observed, ...node }) => node),
+    edges: design.edges.map(({ label, ...edge }) => edge),
+  };
+};
+
+/**
+ * What the headroom ladder reads: the solve key without the traffic, which the ladder sets for
+ * each rung, and without the names, which no rung figure reads.
+ */
+export function buildLadderInputKey(
+  input: Omit<SolveInput, "trafficFactor">,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): string {
+  return JSON.stringify({
+    design: toCanonicalDesignForm(withoutNames(toSolverDesign(input.design, components))),
+    workload: toSolverWorkload(input.workload),
+    registryVersion: input.registryVersion,
+  });
+}
+
 export function solveKey(
   input: SolveInput,
   registrySnapshot: RegistrySnapshot,
