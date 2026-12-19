@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
@@ -463,6 +463,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     >
       {/* `mx-1` puts this row on the same left and right edges as the rows
           below it: `Command` pads by 1 and `CommandGroup` pads by 1 again. */}
+      <KeepActiveDescendantCurrent />
       <div className="mx-1 flex items-center gap-1">
         <CommandInput
           /*
@@ -609,4 +610,29 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
  */
 function MatchCount() {
   return <>{useCommandState((state) => state.filtered.count)}</>;
+}
+
+/**
+ * `cmdk` 1.1.1 chooses the highlighted row after a search, and after the rows first mount, from
+ * inside the layout pass that is about to mark that row. It reads the highlighted row from the
+ * DOM too early, so `aria-activedescendant` is empty when the palette opens, and after a search
+ * it names the row that was highlighted before. 1.1.1 is the latest release. This copies the id
+ * of the row marked `aria-selected` once the rows are marked, in the same commit.
+ */
+function KeepActiveDescendantCurrent() {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const highlightedValue = useCommandState((state) => state.value);
+  const search = useCommandState((state) => state.search);
+
+  useLayoutEffect(() => {
+    const root = anchor.current?.closest("[cmdk-root]");
+    const highlightedRow = root?.querySelector('[cmdk-item][aria-selected="true"]');
+    if (!root || !highlightedRow) return;
+
+    for (const element of root.querySelectorAll("[cmdk-input], [cmdk-list]")) {
+      element.setAttribute("aria-activedescendant", highlightedRow.id);
+    }
+  }, [highlightedValue, search]);
+
+  return <span ref={anchor} hidden />;
 }

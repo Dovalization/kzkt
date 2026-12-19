@@ -142,6 +142,49 @@ export const HighlightsTheRowUnderTheCursor: Story = {
   },
 };
 
+/**
+ * A screen reader follows `aria-activedescendant`, so it has to name the row that is highlighted.
+ * `cmdk` 1.1.1 chose the highlighted row after a search before it marked the row, so the
+ * attribute named the row that WAS highlighted, and after a search that moved the highlight to
+ * another group it named a row that no longer exists.
+ */
+export const ActiveDescendantNamesTheHighlightedRow: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+    const search = await screen.findByRole("combobox", { name: "Search components" });
+    const highlightedId = (): string | undefined =>
+      document.querySelector('[cmdk-item][data-selected="true"]')?.id;
+
+    await waitFor(() => {
+      expect(search.getAttribute("aria-activedescendant")).toBe(highlightedId());
+    });
+
+    await userEvent.type(search, "edge");
+    await expect(screen.getByRole("option", { name: "API gateway" })).toBeVisible();
+    await waitFor(() => {
+      expect(search.getAttribute("aria-activedescendant")).toBe(highlightedId());
+    });
+
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => {
+      expect(search.getAttribute("aria-activedescendant")).toBe(highlightedId());
+    });
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "zzzz");
+    await expect(screen.queryByRole("option")).toBeNull();
+    await waitFor(() => {
+      expect(search.getAttribute("aria-activedescendant")).toBeNull();
+    });
+
+    await userEvent.clear(search);
+    await waitFor(() => {
+      expect(highlightedId()).toBeDefined();
+      expect(search.getAttribute("aria-activedescendant")).toBe(highlightedId());
+    });
+  },
+};
+
 /** Typing narrows it, on the name and on the category together. */
 export const Searched: Story = {
   play: async ({ userEvent }) => {
