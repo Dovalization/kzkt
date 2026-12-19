@@ -237,7 +237,8 @@ test.describe("a visitor", () => {
   });
 
   test("tells a screen under 1,024 px that KZKT is made for a wider one", async ({ page }) => {
-    const notice = page.getByRole("note").filter({ hasText: /1,024 px wide or more/ });
+    const notice = page.getByRole("dialog").filter({ hasText: /1,024 px wide or more/ });
+    const sheet = page.getByRole("dialog").filter({ hasNotText: /1,024 px wide or more/ });
     const inspectorButton = page.getByRole("button", { name: "Open the inspector" });
 
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -256,11 +257,16 @@ test.describe("a visitor", () => {
     await expect(inspectorButton).toBeVisible();
 
     await inspectorButton.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(sheet).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(sheet).toBeHidden();
 
-    await notice.getByRole("button", { name: "Dismiss" }).click();
+    await notice.hover();
+    await notice.getByRole("button", { name: "Close toast" }).click();
+    await expect(notice).toBeHidden();
+    await page.reload();
+    await waitForBoard(page);
+    await expect(inspectorButton).toBeVisible();
     await expect(notice).toBeHidden();
   });
 

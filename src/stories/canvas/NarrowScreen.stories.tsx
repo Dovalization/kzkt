@@ -1,36 +1,53 @@
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { InspectorSheetButton } from "@/components/canvas/inspector-sheet-button";
 import { NarrowScreenNotice } from "@/components/canvas/narrow-screen-notice";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/toast";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
+const DISMISSED_KEY = "kzkt.notice.narrowScreenDismissed";
+
 /**
- * What a screen narrower than 1,024 px gets: a notice under the header, and below 768 px a button
- * that opens the inspector. `canvas.tsx` holds the breakpoints, so these stories show the parts at
- * any width. The journey `t1` checks that each one appears at 800 px and at 390 px.
+ * What a screen narrower than 1,024 px gets: a notice in a toast, and below 768 px a button that
+ * opens the inspector. `canvas.tsx` holds the breakpoints, so these stories show the parts at any
+ * width. The journey `t1` checks that each one appears at 800 px and at 390 px.
  *
- * The notice lasts for the tab. A reload brings it back.
+ * Closed once, the notice stays closed in this browser.
  */
 const meta = {
   title: "Canvas/NarrowScreen",
   component: NarrowScreenNotice,
+  args: { isShown: true },
+  beforeEach: () => {
+    localStorage.removeItem(DISMISSED_KEY);
+  },
+  render: (args) => (
+    <>
+      <NarrowScreenNotice {...args} />
+      <Toaster />
+    </>
+  ),
 } satisfies Meta<typeof NarrowScreenNotice>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Dismiss takes the notice away. */
+/** Closing the toast takes the notice away, and this browser remembers it. */
 export const Notice: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("note")).toHaveTextContent(/1,024 px wide or more/);
+    const page = within(canvasElement.ownerDocument.body);
+    const notice = await page.findByRole("dialog");
+    await expect(notice).toHaveTextContent(/1,024 px wide or more/);
 
-    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
+    // The close control joins the accessibility tree once the toast is hovered or focused.
+    await userEvent.hover(notice);
+    await userEvent.click(await within(notice).findByRole("button", { name: "Close toast" }));
 
-    await expect(canvas.queryByRole("note")).toBeNull();
+    await waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
+    await expect(localStorage.getItem(DISMISSED_KEY)).toBe("true");
   },
 };
 

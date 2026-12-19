@@ -108,3 +108,16 @@ export const setOpensInspectorOnSelect = (open: boolean): void => {
   write(INSPECTOR_KEY, open);
   announce();
 };
+
+const NARROW_SCREEN_NOTICE_KEY = "kzkt.notice.narrowScreenDismissed";
+
+/** Whether this browser dismissed the notice that KZKT is made for a wider screen. */
+const narrowScreenNoticeSnapshot = booleanSnapshot(NARROW_SCREEN_NOTICE_KEY, false);
+
+export const useIsNarrowScreenNoticeDismissed = (): boolean =>
+  useSyncExternalStore(subscribe, narrowScreenNoticeSnapshot, () => true);
+
+export const setNarrowScreenNoticeDismissed = (dismissed: boolean): void => {
+  write(NARROW_SCREEN_NOTICE_KEY, dismissed);
+  announce();
+};

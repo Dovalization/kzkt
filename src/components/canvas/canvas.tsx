@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
+import { useIsNarrowScreen } from "@/hooks/use-narrow-screen";
 
 import { setOpensInspectorOnSelect, useOpensInspectorOnSelect } from "./board-preferences";
 import { BottomPanel, BottomPanelProvider, useBottomPanel } from "./bottom-panel";
@@ -70,6 +71,8 @@ interface InspectorSidebarProps {
 }
 
 export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
+  const isNarrowScreen = useIsNarrowScreen();
+
   return (
     <CanvasProviders scene={scene}>
       {/*
@@ -84,9 +87,7 @@ export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
       <InspectorSidebar>
         <CanvasHeader account={account} actions={actions} />
 
-        <div className="lg:hidden">
-          <NarrowScreenNotice />
-        </div>
+        <NarrowScreenNotice isShown={isNarrowScreen} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}
