@@ -160,14 +160,14 @@ export const WhereTheNumberCameFrom: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const [measured, derived, assumed, stated, registryDefault] = canvas.getAllByRole("button", {
-      name: /^About Service time \(p50\)/,
+      name: /^Options for Service time \(p50\)/,
     });
 
-    await expect(measured).toHaveAccessibleName("About Service time (p50): measured");
-    await expect(derived).toHaveAccessibleName("About Service time (p50): derived");
-    await expect(assumed).toHaveAccessibleName("About Service time (p50): assumed");
-    await expect(stated).toHaveAccessibleName("About Service time (p50): stated");
-    await expect(registryDefault).toHaveAccessibleName("About Service time (p50): default");
+    await expect(measured).toHaveAccessibleName("Options for Service time (p50): measured");
+    await expect(derived).toHaveAccessibleName("Options for Service time (p50): derived");
+    await expect(assumed).toHaveAccessibleName("Options for Service time (p50): assumed");
+    await expect(stated).toHaveAccessibleName("Options for Service time (p50): stated");
+    await expect(registryDefault).toHaveAccessibleName("Options for Service time (p50): default");
 
     if (!assumed) throw new Error("the story should render an assumed figure");
     await userEvent.click(assumed);
@@ -262,7 +262,7 @@ export const SetByTheDesignSaysNothing: Story = {
 };
 
 /**
- * A help text of more than one sentence shows its first, under the field. The ⓘ beside the label
+ * A help text of more than one sentence shows its first, under the field. The ⋯ beside the label
  * opens the whole text, above the choice of source.
  */
 export const LongHelpShowsItsFirstSentence: Story = {
@@ -273,7 +273,7 @@ export const LongHelpShowsItsFirstSentence: Story = {
     await expect(canvas.getByText("Fraction of reads served from cache.")).toBeVisible();
     await expect(canvas.queryByText(/A cache does not help writes/)).toBeNull();
 
-    await userEvent.click(canvas.getByRole("button", { name: "About Hit rate: default" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Options for Hit rate: default" }));
 
     await expect(
       await within(document.body).findByText(/A cache does not help writes/),
@@ -281,7 +281,7 @@ export const LongHelpShowsItsFirstSentence: Story = {
   },
 };
 
-/** A help text of one sentence is all under the field, so the ⓘ holds only the source. */
+/** A help text of one sentence is all under the field, so the ⋯ holds only the source. */
 export const OneSentenceHelpStaysUnderTheField: Story = {
   args: { spec: NUMBER, value: undefined, provenance: undefined },
   play: async ({ canvasElement }) => {
@@ -289,7 +289,9 @@ export const OneSentenceHelpStaysUnderTheField: Story = {
     const help = "Own work only, excluding time spent waiting on its dependencies.";
 
     await expect(canvas.getByText(help)).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: /^About Service time \(p50\)/ }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: /^Options for Service time \(p50\)/ }),
+    );
     const popup = await within(document.body).findByRole("dialog");
 
     await expect(within(popup).getByRole("radio", { name: /^Default/ })).toBeChecked();
