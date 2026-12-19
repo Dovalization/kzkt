@@ -128,6 +128,8 @@ export const TEXT_SIZE = {
   nodeLabel: 13,
   /** A body row's label and its value — the five figures under the name. */
   nodeRow: 11,
+  /** Where a status row's state starts, a size under the word it follows. */
+  nodeRowLimit: 9,
   /** The percentage inside the usage meter. */
   nodeMeter: 10,
 } as const;

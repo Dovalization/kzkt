@@ -124,7 +124,7 @@ function BadgeRow({ row }: { row: Row }) {
   const ringStatus = statusRow?.isFailing ? "saturated" : statusRow?.status;
   const ringTone = ringStatus && TEXT_TONE[STATUS_COLOUR[ringStatus]];
   const statusRowText = statusRow
-    ? [statusRow.label, statusRow.value].filter(Boolean).join(" ")
+    ? [statusRow.label, statusRow.limit, statusRow.value].filter(Boolean).join(" ")
     : "";
   const glyphSize = STATUS_BADGE_RADIUS * 2 * STATUS_BADGE_GLYPH_RATIO;
   const width = CARD.maxX - CARD.minX;
