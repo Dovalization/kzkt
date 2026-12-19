@@ -31,6 +31,7 @@ const STEPS = SNAP_STEPS.map((step) => ({ value: String(step), name: `${step} un
 export function BoardSettings() {
   const snapStep = useInteraction((state) => state.snapStep);
   const setSnapStep = useInteraction((state) => state.setSnapStep);
+  const isSoftwareRenderer = useInteraction((state) => state.isSoftwareRenderer);
 
   const chosenStep = String(snapStep);
   const chooseStep = (value: unknown) => {
@@ -82,6 +83,11 @@ export function BoardSettings() {
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
+        {isSoftwareRenderer && (
+          <p className="text-muted-foreground">
+            The flow animation starts off here. This browser draws the board on the CPU.
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   );

@@ -46,6 +46,19 @@ export const Open: Story = {
   },
 };
 
+/**
+ * On a browser that draws on the CPU the animation starts frozen, and the popover says why in one line.
+ */
+export const OnASoftwareRenderer: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    window.interactionStore?.getState().setSoftwareRenderer(true);
+    await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
+
+    await expect(await screen.findByText(/draws the board on the CPU/)).toBeVisible();
+  },
+};
+
 /** Choosing a step moves the one choice: a ladder never has two rungs chosen, or none. */
 export const ChoosesAStep: Story = {
   decorators: [canvasHarness({ scene: designScene() })],

@@ -347,6 +347,8 @@ export interface InteractionState {
    * a way to turn the traffic off; that is what the multiplier at 0 is for.
    */
   isAnimating: boolean;
+  /** The browser draws the board on the CPU, which makes every step of saving wait for a frame. */
+  isSoftwareRenderer: boolean;
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
@@ -402,6 +404,7 @@ export interface InteractionState {
   setSweepLoop: (loop: boolean) => void;
   setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
+  setSoftwareRenderer: (isSoftware: boolean) => void;
   setSelection: (selection: Selection) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
@@ -495,6 +498,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // Starts running. A board that opens frozen looks broken rather than
       // paused, and the first thing anyone does with this tool is watch it move.
       isAnimating: true,
+      isSoftwareRenderer: false,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
       // Closed. It is a dialog over the middle of the board, so leaving it up
@@ -540,6 +544,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setUsdPerCostUnit: (rate) =>
         set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
+      setSoftwareRenderer: (isSoftware) => set({ isSoftwareRenderer: isSoftware }),
       setSelection: (selection) =>
         set(({ nameFocusNodeId }) => ({
           selection,

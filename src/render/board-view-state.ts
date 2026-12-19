@@ -169,6 +169,8 @@ export interface BoardView {
    * world space. The pointer is tested against these, so they are what the eye last saw.
    */
   getEdgeAnnotationIcons: () => ReadonlyMap<string, EdgeLabelIconSpot>;
+  /** The graphics driver's name for the renderer, or nothing when the browser hides it. */
+  rendererName: string | undefined;
   resize: () => void;
   destroy: () => void;
 }
