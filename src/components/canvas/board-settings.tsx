@@ -66,7 +66,7 @@ export function BoardSettings() {
           <PopoverTitle>{LABEL}</PopoverTitle>
         </PopoverHeader>
         <span className="text-muted-foreground" id="snap-step-label">
-          Snap to grid
+          Snap to grid, in units
         </span>
         {/* A ladder rather than a free number: each step divides the next, so two
             people on one design with different steps land on coordinates the other
