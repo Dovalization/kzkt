@@ -12,8 +12,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { animatesOnOpen } from "@/render/software-renderer";
 
+import { setAnimateOnOpen, useAnimateOnOpenChoice } from "./board-preferences";
 import { useInteraction } from "./interaction-provider";
 
 import type { SnapStep } from "@/board/grid";
@@ -32,6 +35,9 @@ export function BoardSettings() {
   const snapStep = useInteraction((state) => state.snapStep);
   const setSnapStep = useInteraction((state) => state.setSnapStep);
   const isSoftwareRenderer = useInteraction((state) => state.isSoftwareRenderer);
+  const animateOnOpenChoice = useAnimateOnOpenChoice();
+  const animatesOnOpenNow = animatesOnOpen(animateOnOpenChoice, isSoftwareRenderer);
+  const isPausedByDetection = isSoftwareRenderer && animateOnOpenChoice === undefined;
 
   const chosenStep = String(snapStep);
   const chooseStep = (value: unknown) => {
@@ -83,7 +89,11 @@ export function BoardSettings() {
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        {isSoftwareRenderer && (
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">Animate the flow when the board opens</span>
+          <Switch checked={animatesOnOpenNow} onCheckedChange={setAnimateOnOpen} />
+        </label>
+        {isPausedByDetection && (
           <p className="text-muted-foreground">
             Paused to keep this browser responsive: it draws the board without a GPU.
           </p>

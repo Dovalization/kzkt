@@ -15,3 +15,7 @@ export const readRendererName = (
   const rendererName: unknown = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
   return typeof rendererName === "string" ? rendererName : undefined;
 };
+
+/** The user's choice in Board settings wins. With no choice, the board animates unless it draws on the CPU. */
+export const animatesOnOpen = (choice: boolean | undefined, isSoftwareRenderer: boolean): boolean =>
+  choice ?? !isSoftwareRenderer;

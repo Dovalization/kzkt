@@ -5,6 +5,9 @@ import { BoardSettings } from "@/components/canvas/board-settings";
 
 import { canvasHarness, designScene } from "./harness";
 
+const ANIMATE_ON_OPEN_KEY = "kzkt.board.animateOnOpen";
+const ANIMATE_ON_OPEN = "Animate the flow when the board opens";
+
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -18,6 +21,9 @@ const meta = {
   title: "Canvas/BoardSettings",
   component: BoardSettings,
   tags: ["autodocs"],
+  beforeEach: () => {
+    localStorage.removeItem(ANIMATE_ON_OPEN_KEY);
+  },
 } satisfies Meta<typeof BoardSettings>;
 
 export default meta;
@@ -47,7 +53,8 @@ export const Open: Story = {
 };
 
 /**
- * On a browser that draws on the CPU the animation starts paused, and the popover says why in one line.
+ * On a browser that draws on the CPU the animation starts paused: the switch is off, and the
+ * popover says why in one line.
  */
 export const OnASoftwareRenderer: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
@@ -55,7 +62,43 @@ export const OnASoftwareRenderer: Story = {
     window.interactionStore?.getState().setSoftwareRenderer(true);
     await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
 
-    await expect(await screen.findByText(/Paused to keep this browser responsive/)).toBeVisible();
+    await expect(await screen.findByRole("switch", { name: ANIMATE_ON_OPEN })).not.toBeChecked();
+    await expect(screen.getByText(/Paused to keep this browser responsive/)).toBeVisible();
+  },
+};
+
+/** A choice overrides the detection, and the line that explains the detection goes. */
+export const OnASoftwareRendererChosenOn: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    window.interactionStore?.getState().setSoftwareRenderer(true);
+    await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
+
+    await userEvent.click(await screen.findByRole("switch", { name: ANIMATE_ON_OPEN }));
+
+    await expect(screen.getByRole("switch", { name: ANIMATE_ON_OPEN })).toBeChecked();
+    await expect(screen.queryByText(/Paused to keep this browser responsive/)).toBeNull();
+    await expect(localStorage.getItem(ANIMATE_ON_OPEN_KEY)).toBe("true");
+  },
+};
+
+/**
+ * On a GPU the switch is on. Turning it off is kept for the next time the board opens, and does
+ * not pause the animation that runs now: Play and Pause do that.
+ */
+export const OnAGpuChosenOff: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
+    const animateOnOpen = await screen.findByRole("switch", { name: ANIMATE_ON_OPEN });
+    await expect(animateOnOpen).toBeChecked();
+
+    await userEvent.click(animateOnOpen);
+
+    await expect(animateOnOpen).not.toBeChecked();
+    await expect(localStorage.getItem(ANIMATE_ON_OPEN_KEY)).toBe("false");
+    await expect(window.interactionStore?.getState().isAnimating).toBe(true);
+    await expect(screen.queryByText(/Paused to keep this browser responsive/)).toBeNull();
   },
 };
 
