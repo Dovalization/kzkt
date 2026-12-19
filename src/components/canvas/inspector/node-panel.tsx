@@ -12,14 +12,7 @@ import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
-import {
-  capitaliseLabel,
-  formatCostUnits,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-} from "@/shared/lib/format";
+import { formatErrorRate, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
@@ -29,12 +22,12 @@ import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { FigureInfo } from "./figure-source";
+import { NodeHeader } from "./node-header";
+import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
-import { PinnedReadings } from "./pinned-readings";
 import { RateLimitField } from "./rate-limit-field";
-import { Reading } from "./reading";
 import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
 
 import type { ChosenSource } from "./figure-source";
@@ -57,10 +50,6 @@ interface NodeNameFieldProps {
 interface FleetFieldProps {
   node: NodeInstance;
   canScale: boolean;
-}
-
-interface SourceReadingsProps {
-  state: NodeState;
 }
 
 interface NodeParamFieldProps {
@@ -113,82 +102,41 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
   const subtitle = title === component.title ? category : `${component.title} · ${category}`;
 
+  const compactStatusReading =
+    state?.status === "limited"
+      ? statusReading
+      : formatUtilisation(state?.utilisation ?? 0, shedAbove);
+  const readings = state
+    ? buildNodeReadings(component.archetype, state, {
+        shedByTheFleet,
+        costMark: costTier && <ConfidenceMark {...costTier} />,
+        ...(state.status === "limited" && {
+          shedNote: `Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`,
+        }),
+      })
+    : undefined;
+
+  const headerStatus =
+    state && !isSource
+      ? {
+          label: STATUS_LABEL[state.status],
+          value: statusReading,
+          compactValue: compactStatusReading,
+        }
+      : undefined;
+  const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];
+
   return (
     <div className="flex flex-col">
-      <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
-      </header>
-
-      {state && isSource && (
-        <>
-          <Separator />
-          <SourceReadings state={state} />
-        </>
-      )}
-
-      {state && !isSource && (
-        <>
-          <Separator />
-          <PinnedReadings>
-            <Reading label={STATUS_LABEL[state.status]} value={statusReading} />
-            {limitsCaption && (
-              <p className="text-xs text-muted-foreground-subtle">{limitsCaption}</p>
-            )}
-            {/* Capitalised at the call site, not inside `Reading`. That component also renders
-              the WHY panel's derivation terms, which are identifiers lifted out of the
-              equation beside them — `RpsPerReplica` would stop matching
-              `utilisation = offered / (replicas × replicaCapacityRps)`. */}
-            <Reading
-              label={capitaliseLabel("offered")}
-              value={`${formatRps(state.offeredRps)} rps`}
-            />
-            <Reading label="p99" value={formatLatency(state.latencyP99Ms)} />
-            {/* The node's OWN queue, in the units the model carries it in.
-              `queueingMs` was computed on every solve and displayed on no
-              surface at all — the face's `call wait` row is the downstream half
-              of the same split, so the one part of a node's latency that is
-              this node's fault was the invisible one. A card could read
-              `62.0ms` beside `Queued 0` while 17 of those milliseconds were
-              this node's queue.
-
-              Time rather than a count, deliberately: the model computes a wait
-              and Little's Law would be a second derivation to get requests out
-              of it. scope-simulation-audit N4. */}
-            <Reading
-              label={capitaliseLabel("in queue")}
-              value={formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0)}
-            />
-            {/* Shed and the backlog live here rather than on the face: the two
-              bottom slots hold two numbers and these lost the priority contest.
-              Both were computed on every solve and displayed NOWHERE before
-              this — a node dropping 40% of its traffic said so on no surface. */}
-            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedByTheFleet)} />
-            {state.status === "limited" && (
-              <p className="text-xs text-muted-foreground-subtle">
-                {`Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`}
-              </p>
-            )}
-            {/* `backlog`, not `queued`, and the rename is what makes the row
-              above legible. `NodeState.backlog` is in-flight work past
-              `concurrency` — the accept queue, which `Baseline` calls
-              "bounded queue IN FRONT of the component". That is a different
-              queue from the one a request waits in once admitted, and two
-              adjacent rows both saying `queue` would have made the pair worse
-              rather than better. */}
-            <Reading label={capitaliseLabel("backlog")} value={formatCount(state.backlog)} />
-            {/* The fleet's weight, not one replica's — `toCapacity` has already
-              multiplied by `replicas`, so this moves when a scaler grows the
-              node. Last in the section because it is the one figure here that
-              is about what is provisioned rather than what is happening. */}
-            <Reading
-              label={capitaliseLabel("cost")}
-              value={`${formatCostUnits(state.costUnits)} units`}
-              mark={costTier && <ConfidenceMark {...costTier} />}
-            />
-          </PinnedReadings>
-        </>
-      )}
+      <NodeHeader
+        title={title}
+        subtitle={subtitle}
+        status={headerStatus}
+        notes={headerNotes}
+        readings={readings?.all ?? []}
+        compactReadings={readings?.compact ?? []}
+        footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
+      />
 
       {state?.derivation && (
         <DerivationPanel
@@ -430,30 +378,6 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
         What this node is called on the board. Empty falls back to {component.title}.
       </span>
     </label>
-  );
-}
-
-/** What a source sends and what it sees come back. It has no capacity, so no usage, queue or shed. */
-function SourceReadings({ state }: SourceReadingsProps) {
-  const sends = `${formatRps(state.offeredRps)} rps`;
-  const p99Label = capitaliseLabel("p99");
-  const p99 = formatLatency(state.latencyP99Ms);
-  const errorsLabel = capitaliseLabel("errors");
-  const errors = formatErrorRate(state.errorRate);
-  const inFlightLabel = capitaliseLabel("in flight");
-  // A source has no concurrency limit, so its backlog is all it holds in flight.
-  const inFlight = formatCount(state.backlog);
-
-  return (
-    <PinnedReadings>
-      <Reading label="Sends" value={sends} />
-      <Reading label={p99Label} value={p99} />
-      <Reading label={errorsLabel} value={errors} />
-      <Reading label={inFlightLabel} value={inFlight} />
-      <p className="text-xs text-muted-foreground-subtle">
-        The traffic control in the toolbar sets the rate it sends.
-      </p>
-    </PinnedReadings>
   );
 }
 
