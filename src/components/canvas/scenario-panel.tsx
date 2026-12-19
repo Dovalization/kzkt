@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { gradeDesign } from "kzkt/scenario/objective";
-import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
+import { Check, ChevronDown, Target, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
@@ -276,20 +276,20 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
 
   return (
     <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <DollarSign aria-hidden className="size-3.5 shrink-0" />
-      <span className="flex-1">per cost unit·mo</span>
+      <span className="flex-1">Price per cost unit</span>
       <Input
         type="number"
+        unit="$/mo"
         min={0}
         step={1}
         value={text}
         placeholder="rate"
-        aria-label="Dollars per cost unit, per month"
+        aria-label="Price per cost unit"
         onChange={(event) => {
           handleChange(event.target.value);
         }}
         onBlur={resetText}
-        className="h-auto w-14 shrink-0 rounded-sm px-1.5 py-0.5 text-right font-mono text-sm text-foreground md:text-sm"
+        className="h-auto w-28 shrink-0 rounded-sm px-1.5 py-0.5 text-right font-mono text-sm text-foreground md:text-sm"
       />
     </label>
   );

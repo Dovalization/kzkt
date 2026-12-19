@@ -28,10 +28,9 @@ const open = () =>
     </CanvasProviders>,
   );
 
-const rateField = () =>
-  screen.getByRole("spinbutton", { name: "Dollars per cost unit, per month" });
+const rateField = () => screen.getByRole("spinbutton", { name: "Price per cost unit" });
 
-describe("the dollars per cost unit, in the Objectives panel", () => {
+describe("the price per cost unit, in the Objectives panel", () => {
   it("reads a typed comma as a point, whatever the browser locale (A87)", async () => {
     const user = userEvent.setup();
     open();
