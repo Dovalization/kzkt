@@ -240,6 +240,9 @@ const keepOnSide = (rounded: number, exact: number, boundary: number): number =>
  * A node's utilisation as a percentage. `1` is exactly at capacity, so this
  * reads past 100% routinely and that is the point.
  *
+ * A reading beyond the shed limit that would round to the limit's own number takes one
+ * decimal, since the card says "shedding >90%" and "90%" beside it would contradict it.
+ *
  * `shedAbove` is the component's own, read from the same place the gauge's tick
  * is so the two cannot disagree — and omitted where there is no tick to compare
  * against, which is every caller that is not a node's utilisation.
@@ -247,7 +250,14 @@ const keepOnSide = (rounded: number, exact: number, boundary: number): number =>
 export const formatUtilisation = (utilisation: number, shedAbove?: number): string => {
   const exact = (Math.round(utilisation * RATIO_PRECISION) / RATIO_PRECISION) * 100;
   const hasShedThreshold = shedAbove !== undefined && shedAbove > 0 && shedAbove < 1;
-  const boundaries = hasShedThreshold ? [shedAbove * 100, AT_CAPACITY] : [AT_CAPACITY];
+  const shedLimit = hasShedThreshold ? shedAbove * 100 : undefined;
+  const boundaries = shedLimit === undefined ? [AT_CAPACITY] : [shedLimit, AT_CAPACITY];
+  const isBeyondShedLimitInWholePercents =
+    shedLimit !== undefined && exact > shedLimit && Math.round(exact) === shedLimit;
+  if (isBeyondShedLimitInWholePercents) {
+    const tenths = Math.max(Math.round(exact * 10) / 10, shedLimit + 0.1);
+    return `${tenths.toFixed(1)}%`;
+  }
   const percent = boundaries.reduce(
     (rounded, boundary) => keepOnSide(rounded, exact, boundary),
     Math.round(exact),
