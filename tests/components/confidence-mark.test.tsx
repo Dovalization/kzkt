@@ -6,7 +6,7 @@ import { components } from "@/components/canvas/registry";
 const appServer = components.get("app-server");
 if (!appServer) throw new Error("the registry should carry `app-server`");
 
-describe("the confidence mark beside a term of the WHY panel", () => {
+describe("the confidence mark beside a term of a Formula", () => {
   it("marks the registry's service time where the node states no setting for it", () => {
     expect(toTermSoftTier(appServer, "serviceTimeMs", undefined)).toBeDefined();
     expect(toTermSoftTier(appServer, "serviceTimeMs", { concurrency: 64 })).toBeDefined();

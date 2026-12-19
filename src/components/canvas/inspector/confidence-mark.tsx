@@ -66,7 +66,7 @@ export const toSoftTier = (
 };
 
 /**
- * The same answer for a term in the WHY panel, which names capacity fields
+ * The same answer for a term of a Formula, which names capacity fields
  * directly (`replicaCapacityRps`) rather than through a param. A node that states a
  * setting feeding the field has replaced the registry's figure, so the tier no
  * longer describes it.
@@ -92,6 +92,10 @@ export const toTermSoftTier = (
  * only place the sentence lives, so a trigger nobody can reach by keyboard
  * would hide it from exactly the users who cannot hover.
  */
+interface ConfidenceLabelProps {
+  label: string;
+}
+
 interface ConfidenceMarkProps {
   label: string;
   explains: string;
@@ -115,4 +119,12 @@ export function ConfidenceMark({ label, explains }: ConfidenceMarkProps) {
       </Tooltip>
     </TooltipProvider>
   );
+}
+
+/**
+ * The same answer as `ConfidenceMark`, as words, for a place that is itself a popover: a tooltip
+ * would open inside it.
+ */
+export function ConfidenceLabel({ label }: ConfidenceLabelProps) {
+  return <span className="text-xs text-muted-foreground-subtle">≈ {label}</span>;
 }

@@ -9,7 +9,8 @@ message: >-
 
 explain: >-
   The fan-out is where this load comes from, and it grows with the traffic. The
-  Why section of the called node's inspector shows this edge's share.
+  formula of the called node's utilisation shows this edge's share. The ⓘ after
+  its status opens it.
 
   Two levers, and removing calls is usually the cheaper one. Scaling the
   dependency buys capacity in steps. Removing a call, by batching the calls,

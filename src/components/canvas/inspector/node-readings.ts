@@ -18,6 +18,8 @@ export interface HeaderReading {
   value: string;
   /** A mark beside the label. */
   mark?: ReactNode;
+  /** A control after the value, as the ⓘ that opens the formula behind it. */
+  info?: ReactNode;
   /** A line under the reading that qualifies it. */
   note?: string;
 }
@@ -34,9 +36,12 @@ interface NodeReadingOptions {
   costMark?: ReactNode;
   /** Under Shed: what the reading leaves out. */
   shedNote?: string;
+  /** The rate a full pool lets through, where the pool binds. */
+  servesUp?: { value: string; info: ReactNode };
 }
 
-type ReadingKey = "offered" | "hitRate" | "p99" | "inQueue" | "shed" | "backlog" | "cost";
+type ReadingKey =
+  "offered" | "hitRate" | "p99" | "inQueue" | "shed" | "backlog" | "servesUp" | "cost";
 
 /** The three readings that stay when the header is compact, by kind. The product owner chose them on 2026-12-19. */
 const COMPACT_READINGS: Record<Exclude<Archetype, "client">, readonly ReadingKey[]> = {
@@ -56,6 +61,7 @@ const READING_ORDER: readonly ReadingKey[] = [
   "inQueue",
   "shed",
   "backlog",
+  "servesUp",
   "cost",
 ];
 
@@ -75,7 +81,7 @@ const buildSourceReadings = (state: NodeState): NodeReadings => {
 export const buildNodeReadings = (
   archetype: Archetype,
   state: NodeState,
-  { shedByTheFleet, costMark, shedNote }: NodeReadingOptions,
+  { shedByTheFleet, costMark, shedNote, servesUp }: NodeReadingOptions,
 ): NodeReadings => {
   if (archetype === "client") return buildSourceReadings(state);
 
@@ -92,6 +98,9 @@ export const buildNodeReadings = (
       ...(shedNote !== undefined && { note: shedNote }),
     },
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
+    ...(servesUp !== undefined && {
+      servesUp: { label: "Serves up to", value: servesUp.value, info: servesUp.info },
+    }),
     cost: {
       label: capitaliseLabel("cost"),
       value: `${formatCostUnits(state.costUnits)} units`,

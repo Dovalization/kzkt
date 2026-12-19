@@ -1,6 +1,6 @@
 import { expect, within } from "storybook/test";
 
-import { DerivationPanel } from "@/components/canvas/inspector/derivation-panel";
+import { Formula } from "@/components/canvas/inspector/formula";
 import { components } from "@/components/canvas/registry";
 
 import { canvasHarness, NODE, solveSeeded } from "./harness";
@@ -24,13 +24,13 @@ import type { Derivation } from "kzkt/simulation/output";
  * show — a plausible explanation that no solver produced.
  */
 const meta = {
-  title: "Canvas/Inspector/DerivationPanel",
-  component: DerivationPanel,
+  title: "Canvas/Inspector/Formula",
+  component: Formula,
   tags: ["autodocs"],
   decorators: [
     canvasHarness({ className: "w-(--inspector-width) border border-border bg-card p-4" }),
   ],
-} satisfies Meta<typeof DerivationPanel>;
+} satisfies Meta<typeof Formula>;
 
 export default meta;
 
@@ -62,8 +62,8 @@ const componentOrThrow = (componentId: string): ComponentDefinition => {
 /** An app server keeping up. */
 export const Healthy: Story = {
   args: {
-    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 1),
+    resultUnit: "percent",
     component: componentOrThrow("app-server"),
   },
 };
@@ -71,8 +71,8 @@ export const Healthy: Story = {
 /** The same node at twelve times the traffic, so the terms carry different weight. */
 export const UnderLoad: Story = {
   args: {
-    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 12),
+    resultUnit: "percent",
     component: componentOrThrow("app-server"),
   },
 };
@@ -84,8 +84,8 @@ export const UnderLoad: Story = {
  */
 export const Datastore: Story = {
   args: {
-    heading: "Why",
     derivation: traceOrThrow(NODE.records, 4),
+    resultUnit: "percent",
     component: componentOrThrow("nosql-store"),
   },
 };
@@ -97,14 +97,14 @@ export const Datastore: Story = {
  */
 export const ATermThatIsAGuess: Story = {
   args: {
-    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 4),
+    resultUnit: "percent",
     component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByText("rule of thumb")).toBeInTheDocument();
+    await expect(canvas.getByText("≈ rule of thumb")).toBeInTheDocument();
   },
 };
 
@@ -115,14 +115,15 @@ export const ATermThatIsAGuess: Story = {
  */
 export const ThreadPoolCeiling: Story = {
   args: {
-    heading: "Why it serves less",
     derivation: ceilingDerivationOrThrow(NODE.orders, 12),
+    resultUnit: "rps",
     component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByText("Why it serves less")).toBeInTheDocument();
+    await expect(canvas.getByRole("heading", { name: "Formula" })).toBeInTheDocument();
+    await expect(canvas.getByText("Result").nextSibling).toHaveTextContent("5.3k rps");
     await expect(
       canvas.getByRole("button", { name: /Pool wait · record the sale/ }),
     ).toBeInTheDocument();
@@ -151,8 +152,8 @@ const lineStartIndexes = (paragraph: HTMLElement): number[] => {
  */
 export const FormulaWrapsAfterAnOperator: Story = {
   args: {
-    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 1),
+    resultUnit: "percent",
     component: componentOrThrow("app-server"),
   },
   decorators: [
