@@ -2,7 +2,9 @@ import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
-import { benchWorkload, tree } from "./bench/designs";
+import { benchWorkload, retriedTree, tree } from "./bench/designs";
+
+import type { Design } from "kzkt/design/design";
 
 /**
  * That the solver stays roughly linear in the size of the design.
@@ -70,4 +72,55 @@ describe("the solver's cost against the size of the design", () => {
     expect(solved.system.totalRps).toBeGreaterThan(0);
     expect(Number.isFinite(solved.system.p99)).toBe(true);
   });
+});
+
+const solveAt = (design: Design, trafficFactor: number) =>
+  solve(
+    { design, workload: benchWorkload, registryVersion: "scaling", trafficFactor },
+    { components },
+  );
+
+/** The faster of `runs` timed solves, after one to warm the JIT. */
+const fastestSolveMs = (design: Design, trafficFactor: number, runs: number) => {
+  solveAt(design, trafficFactor);
+  return Math.min(
+    ...Array.from({ length: runs }, () => {
+      const started = performance.now();
+      solveAt(design, trafficFactor);
+      return performance.now() - started;
+    }),
+  );
+};
+
+/**
+ * That a retried design does not grow dearer to solve without anybody noticing.
+ *
+ * Phase 56's closed network made a retried solve of 251 nodes take 14 rounds where it took 5, and
+ * each round cost about twice as much. A headroom ladder on it went from 1.08 s to 7.8 s on one
+ * thread, and nothing failed, because the bench reports and asserts nothing.
+ * `docs/evidence/scope-solver-speed.md` has the measurements.
+ *
+ * The round count is pure, so its bound is exact. The ratio guards the cost of a round, against
+ * the plain tree of the same size timed in the same process. Measured 2026-12-19 in this test: 14.3,
+ * the same in five runs. The bound leaves room for noise and fails on a round that costs 40% more.
+ */
+describe("the cost of a retried design", () => {
+  const retried = retriedTree(251);
+
+  it("settles in at most 14 rounds", () => {
+    const rounds = [2, 16].map((trafficFactor) => solveAt(retried, trafficFactor).iterations);
+
+    expect(
+      rounds.every((count) => count <= 14),
+      `rounds at 2x and 16x: ${rounds.join(", ")}`,
+    ).toBe(true);
+  });
+
+  it("costs less than 20 times the plain tree of the same size", () => {
+    const plainMs = fastestSolveMs(tree(251), 2, 5);
+    const retriedMs = fastestSolveMs(retried, 2, 2);
+    const ratio = retriedMs / plainMs;
+
+    expect(ratio, `the retried tree cost ${ratio.toFixed(1)}x the plain tree`).toBeLessThan(20);
+  }, 30_000);
 });
