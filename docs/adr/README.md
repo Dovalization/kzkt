@@ -134,4 +134,4 @@ of a default.
 | 048 | One field says who owns a thing, on nodes and on groups                      | `accepted`                                |
 | 049 | A timeout fix reads the caller wait at 8×, and not the declared p99          | `accepted`                                |
 | 050 | A change of request classes is one undo step, with its edges                 | `accepted`                                |
-| 051 | A refresh token is spent only where the cookie is written                    | `proposed`                                |
+| 051 | A refresh token is spent only where the cookie is written                    | `accepted`                                |
