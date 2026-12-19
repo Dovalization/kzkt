@@ -74,13 +74,13 @@ export function InfoPopover({
       (popupRef.current?.contains(next) === true || triggerRef.current?.contains(next) === true);
     if (!isInside) setOpen(false);
   };
-  const close = () => {
+  const handleClose = () => {
     setOpen(false);
   };
   const getAnchor = () =>
     (anchorSelector === undefined ? null : triggerRef.current?.closest(anchorSelector)) ??
     triggerRef.current;
-  const content = typeof children === "function" ? children(close) : children;
+  const content = typeof children === "function" ? children(handleClose) : children;
 
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
