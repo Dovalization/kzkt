@@ -140,5 +140,8 @@ test("D1.6: a dependency that the team does not run takes a rate limit, and refu
     .toBe(1);
   await expect(page.getByText("Rate limited", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/^\d+% refused$/)).toBeVisible();
+  // The header turns compact while the form scrolls, and says why the node refuses only in full.
+  await page.getByRole("spinbutton", { name: "Rate limit" }).hover();
+  await page.mouse.wheel(0, -4000);
   await expect(page.getByText("Refuses above its rate limit of 1 rps.")).toBeVisible();
 });

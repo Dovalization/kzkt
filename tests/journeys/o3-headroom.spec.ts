@@ -34,11 +34,12 @@ test("O3.2: the board names the first node to saturate, and the request types be
   await page.evaluate(() => window.interactionStore?.getState().setTrafficFactor(2.5));
   await selectNode(page, "Checkout API");
 
-  const origin = page.getByText("Where it came from", { exact: true });
+  await page.getByRole("button", { name: "Formula for utilisation" }).click();
+  const formula = page.getByRole("dialog", { name: "Formula", exact: true });
+  const origin = formula.getByText("Where it came from", { exact: true });
   await expect(origin).toBeVisible();
   const originSection = origin.locator("xpath=..");
-  await expect(originSection).toContainText("Order status");
-  await expect(originSection).toContainText("70%");
-  await expect(originSection).toContainText("Checkout");
-  await expect(originSection).toContainText("30%");
+  // 2.5k rps at 2.5×, split 70% and 30% between the two request types.
+  await expect(originSection).toContainText("Order status 1.8k rps");
+  await expect(originSection).toContainText("Checkout 750 rps");
 });
