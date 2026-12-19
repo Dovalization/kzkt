@@ -47,8 +47,13 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
 
   const handleSignOut = () => {
     startSignOut(async () => {
-      announceSignOut(workspaceId);
-      await signOutOfAccount();
+      // Other tabs load the start page when they hear of it, so the cookie goes first. The keys
+      // are forgotten even when the server could not be reached.
+      try {
+        await signOutOfAccount();
+      } finally {
+        announceSignOut(workspaceId);
+      }
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's
       // open store and its index of the account's local designs in memory.
       openHomeFresh();
