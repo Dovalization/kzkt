@@ -53,6 +53,7 @@ Six tables, one for each subject. A term is in one table, and the other tables u
 | trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                        | `trialRps`, `getTrial`, `MAX_CEILING_TRIALS`, `STALLED_TRIALS` | —                           | count |
 | derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it        | `Derivation`, `derivation`, `ceilingDerivation`                | "Why", "Why it serves less" | —     |
 | model limit    | —                     | Something that the solver ignores on each design                                                                  | —                                                              | —                           | —     |
+| caveat         | —                     | A line in a component's file that says what the component does not do                                             | `caveats`                                                      | "Limits"                    | —     |
 | finding        | —                     | What a rule says about a design. The list ranks the findings, and a scenario holds them back until a user submits | `Finding`                                                      | "Issues", the tab           | —     |
 
 | Solve status  | Meaning                                                                                                        |
