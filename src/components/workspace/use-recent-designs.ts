@@ -1,0 +1,74 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { readRecentDesigns } from "@/workspace/storage/recent";
+import { readRepositories } from "@/workspace/storage/workspace";
+import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
+
+import type { LocalStore } from "@/workspace/local-store";
+import type { WorkspaceRepository } from "@/workspace/workspace";
+
+/** A design, resolved against the workspace of the store that holds it. */
+export interface OpenedDesign {
+  store: LocalStore;
+  repository: WorkspaceRepository;
+  design: string;
+  openedAtMs: number;
+}
+
+export type RecentListing = { kind: "reading" } | { kind: "read"; designs: OpenedDesign[] };
+
+/** A store's last opens whose design is still in its workspace. */
+const readOpened = async (store: LocalStore, count: number): Promise<OpenedDesign[]> => {
+  const held = await readRepositories(store.workspaceId);
+  const byId = new Map(held.map((each) => [each.repository.id, each]));
+
+  return readRecentDesigns(store.workspaceId, count)
+    .map((entry) => {
+      const repository = byId.get(entry.repositoryId);
+      // Still listed as a design of that repository, rather than trusted:
+      // a working copy can lose a file without the history hearing.
+      return repository?.isReadable && repository.designs.includes(entry.design)
+        ? { store, repository, design: entry.design, openedAtMs: entry.openedAtMs }
+        : undefined;
+    })
+    .filter((each) => each !== undefined);
+};
+
+/**
+ * The designs most recently opened in these stores, newest first across all of them.
+ *
+ * Reads the disk after mount, so the first listing is `reading` on the server and in the first
+ * paint. It reads again whenever the workspace changes.
+ */
+export const useRecentDesigns = (stores: LocalStore[], count: number): RecentListing => {
+  const [listing, setListing] = useState<RecentListing>({ kind: "reading" });
+
+  useEffect(() => {
+    const mounted = { isCurrent: true };
+
+    const read = () => {
+      void Promise.all(stores.map((store) => readOpened(store, count).catch(() => []))).then(
+        (perStore) => {
+          if (!mounted.isCurrent) return;
+
+          const designs = perStore
+            .flat()
+            .sort((a, b) => b.openedAtMs - a.openedAtMs)
+            .slice(0, count);
+          setListing({ kind: "read", designs });
+        },
+      );
+    };
+
+    read();
+    const unsubscribe = subscribeToWorkspaceChanged(read);
+    return () => {
+      mounted.isCurrent = false;
+      unsubscribe();
+    };
+  }, [stores, count]);
+
+  return listing;
+};
