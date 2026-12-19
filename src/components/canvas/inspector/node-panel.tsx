@@ -106,7 +106,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     state?.status === "limited"
       ? statusReading
       : formatUtilisation(state?.utilisation ?? 0, shedAbove);
-  // Where the pool binds the pool's formula answers for the status, and the rate it serves has its own.
+  // Each figure opens its own formula: the status the utilisation one, the pool's rate the pool one.
   const poolFormulaInfo = state?.ceilingDerivation && (
     <FormulaInfo
       subject="Formula for the rate the pool serves"
@@ -151,7 +151,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           label: STATUS_LABEL[state.status],
           value: statusReading,
           compactValue: compactStatusReading,
-          info: poolFormulaInfo ?? utilisationFormulaInfo,
+          info: utilisationFormulaInfo,
         }
       : undefined;
   const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];

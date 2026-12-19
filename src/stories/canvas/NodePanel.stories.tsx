@@ -477,7 +477,7 @@ export const FormulaEdgeButtonSelectsTheEdge: Story = {
 
 /**
  * Where the pool binds there is a reading for the rate it lets through, between Backlog and Cost,
- * with its own ⓘ. The status line's ⓘ opens the same formula, since the pool is the limit.
+ * with its own ⓘ. The status line's ⓘ still opens the utilisation formula; each figure has its own.
  */
 export const FormulaOnThePoolRate: Story = {
   args: argsFor(NODE.orders, 8),
@@ -488,10 +488,10 @@ export const FormulaOnThePoolRate: Story = {
     const header = within(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await expect(header.getByText("Serves up to").nextSibling).toHaveTextContent("4.9k rps");
-    await expect(panel.queryByRole("button", { name: "Formula for utilisation" })).toBeNull();
+    await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
     await expect(
       panel.getAllByRole("button", { name: "Formula for the rate the pool serves" }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
 
     const formula = await openFormula(canvasElement, "Formula for the rate the pool serves");
 
