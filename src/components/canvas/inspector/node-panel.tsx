@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
-import { formatErrorRate, formatUtilisation } from "@/shared/lib/format";
+import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
@@ -20,8 +20,8 @@ import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
-import { DerivationPanel } from "./derivation-panel";
 import { FigureInfo } from "./figure-source";
+import { FormulaInfo } from "./formula-info";
 import { NodeHeader } from "./node-header";
 import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
@@ -106,10 +106,39 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     state?.status === "limited"
       ? statusReading
       : formatUtilisation(state?.utilisation ?? 0, shedAbove);
+  // Where the pool binds the pool's formula answers for the status, and the rate it serves has its own.
+  const poolFormulaInfo = state?.ceilingDerivation && (
+    <FormulaInfo
+      subject="Formula for the rate the pool serves"
+      formula={{
+        derivation: state.ceilingDerivation,
+        resultUnit: "rps",
+        component,
+        statedParams: node.params,
+      }}
+    />
+  );
+  const utilisationFormulaInfo = state?.derivation && (
+    <FormulaInfo
+      subject="Formula for utilisation"
+      formula={{
+        derivation: state.derivation,
+        resultUnit: "percent",
+        component,
+        statedParams: node.params,
+      }}
+    />
+  );
   const readings = state
     ? buildNodeReadings(component.archetype, state, {
         shedByTheFleet,
         costMark: costTier && <ConfidenceMark {...costTier} />,
+        ...(state.ceilingDerivation && {
+          servesUp: {
+            value: `${formatRps(state.ceilingDerivation.result)} rps`,
+            info: poolFormulaInfo,
+          },
+        }),
         ...(state.status === "limited" && {
           shedNote: `Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`,
         }),
@@ -122,6 +151,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           label: STATUS_LABEL[state.status],
           value: statusReading,
           compactValue: compactStatusReading,
+          info: poolFormulaInfo ?? utilisationFormulaInfo,
         }
       : undefined;
   const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];
@@ -137,24 +167,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactReadings={readings?.compact ?? []}
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
       />
-
-      {state?.derivation && (
-        <DerivationPanel
-          heading="Why"
-          derivation={state.derivation}
-          component={component}
-          statedParams={node.params}
-        />
-      )}
-
-      {state?.ceilingDerivation && (
-        <DerivationPanel
-          heading="Why it serves less"
-          derivation={state.ceilingDerivation}
-          component={component}
-          statedParams={node.params}
-        />
-      )}
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">

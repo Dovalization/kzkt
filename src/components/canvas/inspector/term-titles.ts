@@ -1,5 +1,5 @@
 /**
- * The words the Why panel prints for the labels of a derivation. The engine's labels are identifiers
+ * The words the Formula prints for the labels of a derivation. The engine's labels are identifiers
  * (`replicaCapacityRps`) that the CLI prints and the tests read, so the screen maps them here and the
  * engine keeps them.
  */

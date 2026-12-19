@@ -11,6 +11,8 @@ interface ReadingProps {
   isWorse?: boolean;
   /** A mark beside the label — how good the registry's figure is, where it is soft. */
   mark?: ReactNode;
+  /** A control after the value, as the ⓘ that opens the formula behind it. */
+  info?: ReactNode;
 }
 
 /**
@@ -21,15 +23,18 @@ interface ReadingProps {
  * string copied around: a stack of readings that disagree about alignment
  * reads as unrelated facts instead of one measurement.
  */
-export function Reading({ label, value, isWorse = false, mark }: ReadingProps) {
+export function Reading({ label, value, isWorse = false, mark, info }: ReadingProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
         {label}
         {mark}
       </span>
-      <span className={cn("font-mono text-sm", isWorse && TEXT_TONE[STATUS_COLOUR.saturated])}>
-        {value}
+      <span className="flex items-baseline gap-1.5">
+        <span className={cn("font-mono text-sm", isWorse && TEXT_TONE[STATUS_COLOUR.saturated])}>
+          {value}
+        </span>
+        {info}
       </span>
     </div>
   );

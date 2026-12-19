@@ -94,13 +94,19 @@ test("D3.3: the header gives the median as well as the tail", async ({ page }) =
 test("D3.4: a node shows the calculation behind its figures", async ({ page }) => {
   await selectNode(page, "Payments");
 
-  await expect(page.getByRole("heading", { name: "Why", exact: true })).toBeVisible();
-  await expect(page.locator("dl dt").first()).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Formula for / })
+    .first()
+    .click();
+  const formula = page.getByRole("dialog", { name: "Formula", exact: true });
+  await expect(formula.getByRole("heading", { name: "Formula", exact: true })).toBeVisible();
+  await expect(formula.locator("dl dt").first()).toBeVisible();
+  await expect(formula.getByText("Result", { exact: true })).toBeVisible();
 });
 
 test("D3.5: more replicas change the capacity and the cost in the same step", async ({ page }) => {
   await selectNode(page, "Payments");
-  await expect(page.getByRole("heading", { name: "Why", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Formula for / }).first()).toBeVisible();
   const costBefore = await inspectorFigure(page, COST_ROW);
   const usageBefore = await inspectorFigure(page, USAGE_ROW);
 

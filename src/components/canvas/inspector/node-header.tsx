@@ -252,7 +252,12 @@ export function NodeHeader({
               ))}
               {readings.map((reading) => (
                 <div key={reading.label} className="flex flex-col gap-1">
-                  <Reading label={reading.label} value={reading.value} mark={reading.mark} />
+                  <Reading
+                    label={reading.label}
+                    value={reading.value}
+                    mark={reading.mark}
+                    info={reading.info}
+                  />
                   {reading.note && (
                     <p className="text-xs text-muted-foreground-subtle">{reading.note}</p>
                   )}

@@ -1,7 +1,8 @@
 import { solve } from "kzkt/simulation/solver";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { useInteraction } from "@/components/canvas/interaction-provider";
 import { components, registryVersion } from "@/components/canvas/registry";
 
 import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
@@ -9,7 +10,7 @@ import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 /**
  * Everything about one node, in the sidebar rather than a modal.
@@ -405,5 +406,115 @@ export const HeaderCompactUnderReducedMotion: Story = {
       window.matchMedia = originalMatchMedia;
       HTMLElement.prototype.animate = originalAnimate;
     }
+  },
+};
+
+/** What an edge button in a formula selected, read from the store the board reads. */
+function SelectionProbe() {
+  const edges = useInteraction((state) => state.selection.edges);
+
+  return <output aria-label="Selected edges">{[...edges].join(",")}</output>;
+}
+
+const withSelectionProbe = (Story: () => ReactNode) => (
+  <>
+    <Story />
+    <SelectionProbe />
+  </>
+);
+
+const openFormula = async (canvasElement: HTMLElement, subject: string) => {
+  const [firstButton] = within(canvasElement).getAllByRole("button", { name: subject });
+  if (!firstButton) throw new Error(`the panel should carry a button named ${subject}`);
+  await userEvent.click(firstButton);
+  return within(await within(document.body).findByRole("dialog", { name: "Formula" }));
+};
+
+/**
+ * The ⓘ after the status opens the formula of utilisation: the equation, its terms with the
+ * figures they stand for, the result, and the calls that fed it. The Why sections it replaces are
+ * gone from the panel.
+ */
+export const FormulaOnUtilisation: Story = {
+  args: argsFor(NODE.orders, 1),
+  decorators: [withSelectionProbe],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await expect(panel.queryByRole("heading", { name: "Why" })).toBeNull();
+
+    const formula = await openFormula(canvasElement, "Formula for utilisation");
+
+    await expect(formula.getByText(/^utilisation = offered/)).toBeVisible();
+    await expect(formula.getByText("Offered").nextSibling).toHaveTextContent("1.2k rps");
+    await expect(formula.getByText("Replicas").nextSibling).toHaveTextContent("4");
+    await expect(formula.getByText("Capacity per replica")).toBeVisible();
+    await expect(formula.getByText("≈ rule of thumb")).toBeVisible();
+    await expect(formula.getByText("Result").nextSibling).toHaveTextContent("10%");
+    await expect(formula.getByRole("heading", { name: "Where it came from" })).toBeVisible();
+    // One edge, split by request class on a second line.
+    await expect(formula.getAllByRole("button")).toHaveLength(1);
+    await expect(formula.getByText("Order history 780 rps · Orders 420 rps")).toBeVisible();
+  },
+};
+
+/** Pressing the edge in the formula selects it, and the formula closes. */
+export const FormulaEdgeButtonSelectsTheEdge: Story = {
+  args: argsFor(NODE.orders, 1),
+  decorators: [withSelectionProbe],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const formula = await openFormula(canvasElement, "Formula for utilisation");
+
+    await userEvent.click(formula.getByRole("button"));
+
+    await expect(within(canvasElement).getByLabelText("Selected edges")).toHaveTextContent(
+      "edge-orders",
+    );
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+  },
+};
+
+/**
+ * Where the pool binds there is a reading for the rate it lets through, between Backlog and Cost,
+ * with its own ⓘ. The status line's ⓘ opens the same formula, since the pool is the limit.
+ */
+export const FormulaOnThePoolRate: Story = {
+  args: argsFor(NODE.orders, 8),
+  decorators: [withSelectionProbe],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = within(panel.getByRole("region", { name: "Checkout API, now" }));
+
+    await expect(header.getByText("Serves up to").nextSibling).toHaveTextContent("4.9k rps");
+    await expect(panel.queryByRole("button", { name: "Formula for utilisation" })).toBeNull();
+    await expect(
+      panel.getAllByRole("button", { name: "Formula for the rate the pool serves" }),
+    ).toHaveLength(2);
+
+    const formula = await openFormula(canvasElement, "Formula for the rate the pool serves");
+
+    await expect(formula.getByText(/^ceiling = threads/)).toBeVisible();
+    await expect(formula.getByText("Threads").nextSibling).toHaveTextContent("640");
+    await expect(formula.getByText("Result").nextSibling).toHaveTextContent("4.9k rps");
+    // The pool has no contributors: its one edge is the term it names.
+    await expect(formula.queryByRole("heading", { name: "Where it came from" })).toBeNull();
+
+    await userEvent.click(formula.getByRole("button", { name: /Pool wait · record the sale/ }));
+
+    await expect(panel.getByLabelText("Selected edges")).toHaveTextContent("orders-ledger");
+  },
+};
+
+/** With no pool limit the reading is absent, and the status line's ⓘ is the utilisation one. */
+export const NoPoolRateWhileThePoolHolds: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.queryByText("Serves up to")).toBeNull();
+    await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
   },
 };
