@@ -12,7 +12,7 @@ import { edgeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign, useSolveInput } from "../solution-provider";
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
-import { toTermTitle, toTitledEquation } from "./term-titles";
+import { toTermTitle, toTitledEquation, toWrappableEquation } from "./term-titles";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -85,7 +85,7 @@ export function DerivationPanel({
         <SectionHeading>{heading}</SectionHeading>
 
         <p className="font-mono text-sm leading-relaxed text-foreground">
-          {toTitledEquation(derivation.equation)}
+          {toWrappableEquation(toTitledEquation(derivation.equation))}
         </p>
 
         <dl className="flex flex-col gap-1">

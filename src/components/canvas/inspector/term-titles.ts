@@ -33,3 +33,22 @@ const LABEL_PATTERN = new RegExp(`\\b(${LABELS_LONGEST_FIRST.join("|")})\\b`, "g
 /** An equation with each label of its terms in words, in lower case inside the sentence. */
 export const toTitledEquation = (equation: string): string =>
   equation.replace(LABEL_PATTERN, (label) => toLowercaseFirstLetter(toTermTitle(label)));
+
+const BREAKS_AFTER = new Set(["=", "/", "÷", "×", "+", "−"]);
+const NO_BREAK_SPACE = "\u00a0";
+
+/**
+ * An equation that wraps only after an operator or a comma. The words of a term ("capacity per
+ * replica") hold together, so a line never ends inside one.
+ */
+export const toWrappableEquation = (equation: string): string => {
+  const words = equation.split(" ");
+
+  return words
+    .map((word, index) => {
+      if (index === words.length - 1) return word;
+      const canBreakAfter = BREAKS_AFTER.has(word) || word.endsWith(",");
+      return word + (canBreakAfter ? " " : NO_BREAK_SPACE);
+    })
+    .join("");
+};
