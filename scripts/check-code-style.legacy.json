@@ -579,9 +579,6 @@
     "src/app/not-found.tsx": {
       "NotFound": 2
     },
-    "src/app/page.tsx": {
-      "MenuPage": 5
-    },
     "src/app/sign-in/page.tsx": {
       "SignInPage": 2
     },
