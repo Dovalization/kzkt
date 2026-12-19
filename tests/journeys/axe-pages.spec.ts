@@ -132,6 +132,17 @@ test.describe("the pages a visitor reaches", () => {
 });
 
 test.describe("the board", () => {
+  test("has no violation on the menu once Continue lists a design", async ({ page }) => {
+    await page.goto("/designs/new");
+    await waitForBoard(page);
+    await closeFirstOpenDialog(page);
+
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("No designs yet. Start one below.")).toHaveCount(0);
+    await expectNoViolations(page, "the menu, with a design in Continue");
+  });
+
   test("has no violation in a state a visitor can put it in", async ({ page }) => {
     test.slow();
     await page.goto("/designs/new");

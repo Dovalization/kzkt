@@ -53,8 +53,6 @@ test.describe("a visitor", () => {
 
   test("opens a scenario from the menu", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /^Scenarios/ }).click();
-    await expect(page).toHaveURL("/scenarios");
     await page
       .getByRole("listitem")
       .filter({ hasText: SCENARIO_TITLE })

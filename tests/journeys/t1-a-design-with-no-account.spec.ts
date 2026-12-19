@@ -68,6 +68,7 @@ test.describe("a visitor", () => {
 
   test("starts a design from the menu, and Back returns to the menu", async ({ page }) => {
     await page.goto("/");
+    await expect(page.getByText("No designs yet. Start one below.")).toBeVisible();
     await page.getByRole("link", { name: /^New design/ }).click();
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
@@ -114,7 +115,11 @@ test.describe("a visitor", () => {
     const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
 
     await page.goto("/");
-    await page.getByRole("link", { name: /^Designs/ }).click();
+    const continuePanel = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Continue" }),
+    });
+    await expect(continuePanel.getByRole("link", { name })).toBeVisible();
+    await continuePanel.getByRole("link", { name: "All designs" }).click();
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
     await expect(page.getByRole("link", { name })).toBeVisible();
 
@@ -130,7 +135,11 @@ test.describe("a visitor", () => {
 
   test("starts from a starter, named by its title", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "The checkout that retries itself down" }).click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "The checkout that retries itself down" })
+      .getByRole("link", { name: "Open as a design" })
+      .click();
     await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
     await waitForBoard(page);
   });
