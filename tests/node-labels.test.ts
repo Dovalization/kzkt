@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { renderLabels } from "@/render/node-labels";
-import { forgetThemeColours, getThemeColour, PALETTE } from "@/render/theme";
+import { forgetThemeColours, getThemeColour, PALETTE, TEXT_SIZE } from "@/render/theme";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 
 import type { RenderableNode } from "@/render/graph-layer";
@@ -84,13 +84,37 @@ describe("the colour of a card's status word", () => {
       const rows = renderRows(new Map(), buildState({ status, utilisation }));
       const usageRow = rows[FIRST_FIGURE_ROW];
 
-      expect(usageRow?.label.text).toBe(
-        status === "saturated" ? "Saturated ≥100%" : "Shedding >95%",
-      );
+      expect(usageRow?.label.text).toBe(status === "saturated" ? "Saturated" : "Shedding");
       expect(usageRow?.label.style.fill).toBe(getThemeColour(token));
       expect(usageRow?.value.style.fill).toBe(getThemeColour(token));
     },
   );
+
+  it.each([
+    { status: "saturated", utilisation: 1.2, limit: "≥100%" },
+    { status: "shedding", utilisation: 1.1, limit: ">95%" },
+  ] as const)(
+    "writes where $status starts after its word, dim and a size down",
+    ({ status, utilisation, limit }) => {
+      const rows = renderRows(new Map(), buildState({ status, utilisation }));
+      const usageRow = rows[FIRST_FIGURE_ROW];
+
+      expect(usageRow?.limit.text).toBe(limit);
+      expect(usageRow?.limit.visible).toBe(true);
+      expect(usageRow?.limit.style.fill).toBe(PALETTE.labelDim);
+      expect(usageRow?.limit.style.fontSize).toBe(TEXT_SIZE.nodeRowLimit);
+      expect(usageRow?.limit.position.x).toBeGreaterThanOrEqual(
+        (usageRow?.label.position.x ?? 0) + (usageRow?.label.width ?? 0),
+      );
+    },
+  );
+
+  it("shows no limit on a row that is not a status", () => {
+    const rows = renderRows(new Map(), buildState({ status: "saturated", utilisation: 1.2 }));
+
+    expect(rows[SECOND_FIGURE_ROW]?.limit.visible).toBe(false);
+    expect(rows[0]?.limit.visible).toBe(false);
+  });
 
   it("leaves the other row labels dim", () => {
     const rows = renderRows(new Map(), buildState({ status: "saturated", utilisation: 1.2 }));

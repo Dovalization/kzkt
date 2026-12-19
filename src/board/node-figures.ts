@@ -291,6 +291,13 @@ export interface CardRow {
    * whole reason the status costs no figure. See `STATUS_ROWS`.
    */
   label: string;
+  /**
+   * Where the state on a status row starts: `≥100%` for saturated, `>90%` for shedding (A79).
+   *
+   * Its own field, because the card draws it a size down and dim after the label, and a string
+   * the renderer had to split would make it parse what the board already knew.
+   */
+  limit?: string;
   /** Absent on `replicas`, whose value is the stepper's pill rather than text. */
   value?: string;
   /**
@@ -360,19 +367,17 @@ const isFailingBehindItsStatus = (state: NodeState): boolean => {
 };
 
 /**
- * The status word of a row that sits beside a load figure, with where that state starts (A79):
- * "saturated ≥100%", "shedding >90%". The signs are `node-state.ts`'s own comparisons. Saturation
- * starts AT capacity and shedding strictly above the component's `shedAbove`, so the limit and the
- * figure beside it name the same quantity.
+ * Where the state of a row that sits beside a load figure starts (A79): `≥100%`, `>90%`. The
+ * signs are `node-state.ts`'s own comparisons. Saturation starts AT capacity and shedding strictly
+ * above the component's `shedAbove`, so the limit and the figure beside it name the same quantity.
  */
-const formatStatusRowLabel = (state: NodeState, shedAbove: number | undefined): string => {
-  const word = formatStatusWord(state);
+const findStatusLimit = (state: NodeState, shedAbove: number | undefined): string | undefined => {
   const hasShedBand = shedAbove !== undefined && shedAbove > 0 && shedAbove < 1;
 
-  if (state.status === "saturated") return `${word} ≥${formatUtilisation(1)}`;
-  if (state.status === "shedding" && hasShedBand) return `${word} >${formatUtilisation(shedAbove)}`;
+  if (state.status === "saturated") return `≥${formatUtilisation(1)}`;
+  if (state.status === "shedding" && hasShedBand) return `>${formatUtilisation(shedAbove)}`;
 
-  return word;
+  return undefined;
 };
 
 const STATUS_WORD: Record<NodeStatus, string> = {
@@ -434,9 +439,17 @@ export const buildBodyRows = (
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
 
-    return figure.label === taken
-      ? [{ label: formatStatusRowLabel(state, shedAbove), value, status: state.status }]
-      : [{ label: figure.label, value }];
+    if (figure.label !== taken) return [{ label: figure.label, value }];
+
+    const limit = findStatusLimit(state, shedAbove);
+    return [
+      {
+        label: formatStatusWord(state),
+        ...(limit === undefined ? {} : { limit }),
+        value,
+        status: state.status,
+      },
+    ];
   });
 
   const isStatusWritten = figures.some((row) => row.status !== undefined);

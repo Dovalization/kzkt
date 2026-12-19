@@ -20,8 +20,8 @@ import type { Container } from "pixi.js";
 /**
  * The text on a node face, pooled by node id.
  *
- * Eleven per node: the name, the replica count, the meter's reading, the status
- * line, and five label/value pairs.
+ * The name, the replica count, the meter's reading, and for each body row a label,
+ * the limit of its state and a value.
  *
  * Pooled because a `Text` rebuilt per frame costs a font-atlas entry sixty times
  * a second. Created once, moved and rescaled per frame, destroyed with the node.
@@ -40,8 +40,12 @@ export interface NodeLabels {
    * on the way to saturation — and building `Text` objects at that moment is a stutter
    * exactly when the eye is on the card.
    */
-  rows: { label: Text; value: Text }[];
+  rows: { label: Text; limit: Text; value: Text }[];
 }
+
+const LIMIT_GAP = 4;
+/** A 9-unit limit centred on the line sits above the baseline of the 11-unit word beside it. */
+const LIMIT_BASELINE_OFFSET = 0.9;
 
 const createText = (fill: number, size: number) =>
   new Text({ text: "", style: { fill, fontFamily: getThemeFont(), fontSize: size } });
@@ -102,6 +106,7 @@ const buildLabels = (): NodeLabels => {
               },
             })
           : createText(PALETTE.labelDim, TEXT_SIZE.nodeRow),
+      limit: createText(PALETTE.labelDim, TEXT_SIZE.nodeRowLimit),
       value: createText(PALETTE.label, TEXT_SIZE.nodeRow),
     })),
   };
@@ -109,8 +114,9 @@ const buildLabels = (): NodeLabels => {
   labels.label.anchor.set(0.5, 0.5);
   labels.replicas.anchor.set(0.5, 0.5);
   labels.meter.anchor.set(0.5, 0.5);
-  labels.rows.forEach(({ label, value }) => {
+  labels.rows.forEach(({ label, limit, value }) => {
     label.anchor.set(0, 0.5);
+    limit.anchor.set(0, 0.5);
     // Right-anchored, so a column of values lines up on its last digit — down a card
     // and across every card on the board, since the inset is the same for all of them.
     value.anchor.set(1, 0.5);
@@ -242,7 +248,7 @@ export const renderLabels = (
 
     const hasCountRow = renderable.component?.fixedReplicas !== true;
 
-    labels.rows.forEach(({ label, value }, index) => {
+    labels.rows.forEach(({ label, limit, value }, index) => {
       const slot = layout.rows[index];
       const row = rows[index];
       // A card with no count starts its readings in row zero, and they read as readings.
@@ -251,12 +257,17 @@ export const renderLabels = (
       if (label.style.fontWeight !== fontWeight) label.style.fontWeight = fontWeight;
 
       label.alpha = readingAlpha;
+      limit.alpha = readingAlpha;
       value.alpha = readingAlpha;
 
       // Blanked rather than left holding whatever it last showed, which is what a node
       // recovering from saturation would otherwise do with its vacated fault rows.
       place(label, slot?.label ?? position, row ? capitaliseLabel(row.label) : "");
       place(value, slot?.value ?? position, row?.value ?? "");
+      place(limit, slot?.label ?? position, row?.limit ?? "");
+      // After the label, which is as wide as its word, and level with its baseline.
+      limit.position.x = label.position.x + label.width + LIMIT_GAP * scale;
+      limit.position.y += LIMIT_BASELINE_OFFSET * scale;
 
       /*
        * A row the status has TAKEN wears the status colour; every other row stays
@@ -283,5 +294,5 @@ const getTexts = (labels: NodeLabels): Text[] => [
   labels.label,
   labels.replicas,
   labels.meter,
-  ...labels.rows.flatMap(({ label, value }) => [label, value]),
+  ...labels.rows.flatMap(({ label, limit, value }) => [label, limit, value]),
 ];

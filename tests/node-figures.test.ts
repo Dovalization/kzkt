@@ -228,7 +228,7 @@ describe("what a card says when something is wrong", () => {
     const saturated = state({ status: "saturated", utilisation: 1.43 });
     const rows = buildBodyRows(saturated, "service");
 
-    expect(rows.map((row) => row.label)).toContain("saturated ≥100%");
+    expect(rows.map((row) => row.label)).toContain("saturated");
     expect(rows.map((row) => row.label)).not.toContain("utilisation");
     expect(rows).toHaveLength(buildBodyRows(state(), "service").length);
     expect(buildStatusBadges(saturated)[0]?.status).toBe("saturated");
@@ -238,7 +238,8 @@ describe("what a card says when something is wrong", () => {
     const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service", 0.9);
 
     expect(rows.find((row) => row.status === "shedding")).toMatchObject({
-      label: "shedding >90%",
+      label: "shedding",
+      limit: ">90%",
       value: "93%",
     });
     expect(rows.map((row) => row.label)).not.toContain("utilisation");
@@ -258,7 +259,10 @@ describe("what a card says when something is wrong", () => {
         shedAbove,
       );
 
-      expect(rows.find((row) => row.status === "shedding")?.label).toBe(`shedding >${limit}`);
+      expect(rows.find((row) => row.status === "shedding")).toMatchObject({
+        label: "shedding",
+        limit: `>${limit}`,
+      });
     });
 
     it.each([0.9, 0.95, 0.99, 1, undefined])(
@@ -271,7 +275,8 @@ describe("what a card says when something is wrong", () => {
         );
 
         expect(rows.find((row) => row.status === "saturated")).toMatchObject({
-          label: "saturated ≥100%",
+          label: "saturated",
+          limit: "≥100%",
           value: "152%",
         });
       },
@@ -286,7 +291,10 @@ describe("what a card says when something is wrong", () => {
           shedAbove,
         );
 
-        expect(rows.find((row) => row.status === "shedding")?.label).toBe("shedding");
+        const shedding = rows.find((row) => row.status === "shedding");
+
+        expect(shedding?.label).toBe("shedding");
+        expect(shedding).not.toHaveProperty("limit");
       },
     );
 
@@ -300,7 +308,10 @@ describe("what a card says when something is wrong", () => {
           0.95,
         );
 
-        expect(rows.find((row) => row.status === "saturated")?.label).toBe("saturated ≥100%");
+        expect(rows.find((row) => row.status === "saturated")).toMatchObject({
+          label: "saturated",
+          limit: "≥100%",
+        });
       }
     });
   });
