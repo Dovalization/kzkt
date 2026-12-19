@@ -48,7 +48,7 @@ const FALLOFF = { centreShare: 1, boundaryShare: 0.45 };
 const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
 /** Alpha at the focus, before the falloff scales it down toward the edges. */
-const GRID_ALPHA = { major: 0.4, minor: 0.24 };
+const GRID_ALPHA = { major: 0.2, minor: 0.24 };
 
 interface GridLine {
   from: Point;
