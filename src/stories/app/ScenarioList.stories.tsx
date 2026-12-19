@@ -1,0 +1,45 @@
+import { buildScenarioRegistry } from "kzkt/registry/loader";
+import { expect, within } from "storybook/test";
+
+import { ScenarioList } from "@/components/menu/scenario-list";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The scenarios of the registry, listed as the menu lists them.
+ *
+ * The scenarios are the corpus's own rather than a fixture: a row that read well on a made-up
+ * title would say nothing about the longest brief or the row with three objectives.
+ */
+const meta = {
+  title: "App/ScenarioList",
+  component: ScenarioList,
+  tags: ["autodocs"],
+} satisfies Meta<typeof ScenarioList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const scenarios = [...buildScenarioRegistry().values()];
+
+/** Every scenario in the registry, each with both ways in. */
+export const Registry: Story = {
+  args: { scenarios },
+  play: async ({ canvas }) => {
+    const rows = canvas.getAllByRole("listitem");
+    await expect(rows).toHaveLength(scenarios.length);
+
+    const checkoutRow = canvas.getByText("The checkout that retries itself down").closest("li");
+    if (checkoutRow === null) throw new Error("The checkout scenario has no row.");
+    const checkout = within(checkoutRow);
+    await expect(checkout.getByRole("link", { name: "Open as a design" })).toHaveAttribute(
+      "href",
+      "/designs/new?starter=checkout.fan-out",
+    );
+    await expect(checkout.getByRole("link", { name: "Open the scenario" })).toHaveAttribute(
+      "href",
+      "/scenarios/checkout.fan-out",
+    );
+  },
+};

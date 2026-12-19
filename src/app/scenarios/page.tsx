@@ -1,9 +1,8 @@
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { List, ListRow, RowTitle } from "@/components/ui/list-row";
+import { ScenarioList } from "@/components/menu/scenario-list";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 
 import type { Metadata } from "next";
@@ -34,25 +33,9 @@ export default function ScenariosPage() {
         </p>
       )}
 
-      <List>
-        {scenarios.map((scenario) => (
-          <ListRow
-            key={scenario.id}
-            href={sceneHref.scenario(scenario.id)}
-            icon={<Target aria-hidden className="size-4" />}
-            title={<RowTitle>{scenario.title}</RowTitle>}
-            /*
-              Prose rather than `RowSecondary`, which sets mono for an ADDRESS.
-              A brief is a sentence somebody wrote, and setting it in the face
-              the canvas uses for figures would be the slot dictating the
-              content instead of holding it.
-            */
-            secondary={
-              <span className="text-sm leading-snug text-muted-foreground">{scenario.brief}</span>
-            }
-          />
-        ))}
-      </List>
+      <div className="border-y border-border">
+        <ScenarioList scenarios={scenarios} />
+      </div>
     </PageShell>
   );
 }
