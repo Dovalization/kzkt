@@ -50,7 +50,7 @@ function SegmentedControlItem({ className, children, ...props }: RadioPrimitive.
       className={cn(
         "rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none",
         "transition-colors hover:text-foreground",
-        "focus-visible:ring-3 focus-visible:ring-ring/50",
+        "focus-visible:ring-3 focus-visible:ring-ring",
         // The chosen segment is the one that looks like a surface; the rest are
         // labels on the group's own ground.
         "data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm",

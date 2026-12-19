@@ -248,7 +248,7 @@ export function CommitLog() {
                 select(entry.oid);
               }}
               aria-expanded={entry.oid === selected}
-              className="flex items-baseline gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex items-baseline gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1 truncate text-sm">{toSubject(entry.message)}</span>
 
