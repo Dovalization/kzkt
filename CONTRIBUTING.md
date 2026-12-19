@@ -2,6 +2,8 @@
 
 **Issues are welcome. This project does not accept pull requests yet.** A pull request is
 closed with a link to this file. Open an issue instead, and the change can come from there.
+The project's own changes reach `main` through pull requests that pass CI. The project still
+closes a pull request from outside.
 
 ## Issues
 
