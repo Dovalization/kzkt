@@ -85,7 +85,7 @@ export function BoardSettings() {
         </SegmentedControl>
         {isSoftwareRenderer && (
           <p className="text-muted-foreground">
-            The flow animation starts off here. This browser draws the board on the CPU.
+            Paused to keep this browser responsive: it draws the board without a GPU.
           </p>
         )}
       </PopoverContent>
