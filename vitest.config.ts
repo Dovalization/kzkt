@@ -1,5 +1,6 @@
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -14,6 +15,42 @@ import { defineConfig } from "vitest/config";
  * longer still set their own limit.
  */
 const TEST_TIMEOUT_MS = 20_000;
+
+const SOURCE_ROOT = fileURLToPath(new URL("./src", import.meta.url));
+const SOURCE_FILE = /\.tsx?$/;
+const TYPE_ONLY_IMPORT = /import\s+type\s[^;]*?from\s*["'][^"']+["']/gs;
+const PREBUNDLED_SPECIFIER =
+  /(?:from\s*|import\s*\(\s*|import\s*)["'](@base-ui\/react\/[^"']+|isomorphic-git(?:\/[^"']+)?)["']/g;
+
+/**
+ * The package subpaths the app imports, which Vite must optimise before the first test runs.
+ *
+ * Vite keeps the optimised dependencies in `node_modules/.cache/storybook` and reuses them while
+ * its config is unchanged, so a subpath that a story meets for the first time is found in the
+ * middle of a run. Vite then reloads the page, and every story running at that moment fails with
+ * an empty `TypeError`. Listing a specifier in `optimizeDeps.include` changes the config, so Vite
+ * optimises it at start-up instead. The list is read from the source, so a new import joins it
+ * with no edit here. A type-only import has no runtime module and stays out.
+ */
+export const findPrebundledSpecifiers = (sources: Iterable<string>): string[] => {
+  const specifiers = new Set<string>();
+
+  for (const source of sources) {
+    const runtimeSource = source.replace(TYPE_ONLY_IMPORT, "");
+    for (const match of runtimeSource.matchAll(PREBUNDLED_SPECIFIER)) {
+      if (match[1] !== undefined) specifiers.add(match[1]);
+    }
+  }
+
+  return [...specifiers].sort();
+};
+
+const readSourceFiles = (): string[] =>
+  readdirSync(SOURCE_ROOT, { recursive: true, encoding: "utf8" })
+    .filter((path) => SOURCE_FILE.test(path))
+    .map((path) => readFileSync(`${SOURCE_ROOT}/${path}`, "utf8"));
+
+export const listPrebundledSpecifiers = (): string[] => findPrebundledSpecifiers(readSourceFiles());
 
 export default defineConfig({
   resolve: {
@@ -133,6 +170,7 @@ export default defineConfig({
             storybookScript: "pnpm storybook --ci",
           }),
         ],
+        optimizeDeps: { include: listPrebundledSpecifiers() },
         test: {
           name: "stories",
           /*
