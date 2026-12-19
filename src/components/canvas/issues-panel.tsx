@@ -7,6 +7,7 @@ import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
 import { InfoPopover } from "@/components/ui/info-hint";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
@@ -339,6 +340,7 @@ function RuleReference({ finding }: { finding: Finding }) {
       popoverLabel={finding.title}
       popoverClassName="w-[min(56ch,90vw)] gap-2"
     >
+      <SectionHeading>{finding.title}</SectionHeading>
       <span className="font-mono text-xs text-muted-foreground-subtle">{finding.ruleId}</span>
       <span className="text-sm leading-snug text-foreground">{finding.message}</span>
       {/*

@@ -1,4 +1,4 @@
-import { expect, screen } from "storybook/test";
+import { expect, screen, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
@@ -131,7 +131,9 @@ export const Explained: Story = {
     if (!why) throw new Error("expected a rule reference per finding");
     await userEvent.click(why);
 
-    await expect(await screen.findByRole("dialog")).toBeVisible();
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(within(dialog).getByRole("heading")).toBeVisible();
   },
 };
 
