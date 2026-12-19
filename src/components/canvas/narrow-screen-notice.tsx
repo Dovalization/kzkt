@@ -1,32 +1,52 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
 
-import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 
-export function NarrowScreenNotice() {
-  const [isDismissed, setIsDismissed] = useState(false);
+import {
+  setNarrowScreenNoticeDismissed,
+  useIsNarrowScreenNoticeDismissed,
+} from "./board-preferences";
 
-  if (isDismissed) return null;
+interface NarrowScreenNoticeProps {
+  isShown: boolean;
+}
 
-  return (
-    <div
-      role="note"
-      className="flex shrink-0 items-center gap-3 border-b border-border bg-card/60 px-3 py-1.5 text-xs text-muted-foreground"
-    >
-      <p className="min-w-0 flex-1 leading-snug">
-        KZKT is made for a screen that is 1,024 px wide or more. On a narrower screen, some parts do
-        not fit well.
-      </p>
-      <Button
-        variant="ghost"
-        size="xs"
-        onClick={() => {
-          setIsDismissed(true);
-        }}
-      >
-        Dismiss
-      </Button>
-    </div>
-  );
+const NOTICE_ID = "narrow-screen-notice";
+
+export const NARROW_SCREEN_TEXT =
+  "KZKT is made for a screen that is 1,024 px wide or more. On a narrower screen, some parts do not fit well.";
+
+/** A toast that stays until the user closes it. Closed once, it stays closed in this browser. */
+export function NarrowScreenNotice({ isShown }: NarrowScreenNoticeProps) {
+  const isDismissed = useIsNarrowScreenNoticeDismissed();
+
+  useEffect(() => {
+    if (!isShown || isDismissed) return;
+
+    // The notice also closes when the screen widens or the board unmounts, and neither is a dismissal.
+    const closing = { isByTheBoard: false };
+    // A frame later, because `Toaster` subscribes to the manager in its own effect, and the manager
+    // drops an add that comes before it. When both mount in one commit, this effect runs first.
+    const frame = requestAnimationFrame(() => {
+      toast.add({
+        id: NOTICE_ID,
+        type: "info",
+        description: NARROW_SCREEN_TEXT,
+        timeout: 0,
+        onClose: () => {
+          if (!closing.isByTheBoard) setNarrowScreenNoticeDismissed(true);
+        },
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      closing.isByTheBoard = true;
+      toast.close(NOTICE_ID);
+    };
+  }, [isShown, isDismissed]);
+
+  return null;
 }
