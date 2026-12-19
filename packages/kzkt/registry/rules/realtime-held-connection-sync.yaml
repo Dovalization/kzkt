@@ -8,7 +8,6 @@ message: >-
   counts as latency. The p99 stops meaning much.
 
 explain: >-
-  This edge holds a connection open, and the caller is drawn waiting on it.
   Holding does not wait: a browser keeps a socket for a whole session, and
   nobody is blocked meanwhile.
 

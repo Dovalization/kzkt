@@ -8,15 +8,14 @@ message: >-
   data lives. Its misses go nowhere.
 
 explain: >-
-  This cache has nothing behind it, so it is not a cache: it is where the data
-  lives. Sessions, carts, counters and locks often live this way.
+  Sessions, carts, counters and locks often live this way.
 
-  The board treats it as a cache, so its hit rate filters traffic on the way to
-  a store that does not exist. The figures answer the wrong question.
+  The board treats it as a cache, so its hit rate filters traffic on the way
+  to a store that does not exist. The figures answer the wrong question.
 
   If the data has a durable home, draw the edge to it, and the cache earns its
-  hit rate. If it does not, use a Key-value store: the same engine and latency,
-  with no hit rate.
+  hit rate. If it does not, use a Key-value store: the same engine and
+  latency, with no hit rate.
 
   Nothing here models data that exists in one place only, and the Key-value
   store says so under Does not.

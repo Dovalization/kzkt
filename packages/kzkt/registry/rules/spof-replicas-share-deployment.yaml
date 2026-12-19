@@ -8,8 +8,8 @@ message: >-
   them at once.
 
 explain: >-
-  Every replica of this node sits in one deployment group. Whatever takes the
-  group down, a bad rollout, a rack or a zone, takes all of them with it.
+  Whatever takes the group down, a bad rollout, a rack or a zone, takes all of
+  the replicas with it.
 
   Replicas buy availability only if one can fail without the others. Here four
   replicas fail like one.

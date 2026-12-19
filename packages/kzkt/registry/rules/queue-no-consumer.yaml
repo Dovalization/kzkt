@@ -9,12 +9,11 @@ message: >-
   topic drops each message as it arrives.
 
 explain: >-
-  Work reaches this queue or stream, and no edge leaves it, so nothing reads
-  what arrives.
+  No edge leaves this queue or stream.
 
-  The board reads it as healthy, because a buffer is charged only for accepting
-  a message. In production a queue fills and then refuses, a log keeps its
-  messages until retention ends, and a topic delivers to no one.
+  The board reads it as healthy, because a buffer is charged only for
+  accepting a message. In production a queue fills and then refuses, a log
+  keeps its messages until retention ends, and a topic delivers to no one.
 
   Connect the consumer, or remove the buffer if nothing should read it. If a
   system outside this design reads it, draw that reader as a node.
