@@ -84,7 +84,9 @@ describe("the colour of a card's status word", () => {
       const rows = renderRows(new Map(), buildState({ status, utilisation }));
       const usageRow = rows[FIRST_FIGURE_ROW];
 
-      expect(usageRow?.label.text).toBe(status === "saturated" ? "Saturated" : "Shedding");
+      expect(usageRow?.label.text).toBe(
+        status === "saturated" ? "Saturated ≥100%" : "Shedding >95%",
+      );
       expect(usageRow?.label.style.fill).toBe(getThemeColour(token));
       expect(usageRow?.value.style.fill).toBe(getThemeColour(token));
     },

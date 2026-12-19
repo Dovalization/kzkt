@@ -144,9 +144,15 @@ const describeBreakingPoint = (
     return `refuses above its rate limit of ${formatRps(rateLimitRps)} rps · ${ofTheLimit} of the limit`;
   }
   const utilisation = formatUtilisationReading(point.utilisation, shedAbove);
-  return point.status === "shedding" && shedAbove !== undefined
-    ? `starts shedding above ${formatUtilisation(shedAbove)} utilisation, at ${formatUtilisation(point.utilisation, shedAbove)}`
-    : `${STATUS_VERB[point.status]} · ${utilisation}`;
+  const reached = formatUtilisation(point.utilisation, shedAbove);
+  if (point.status === "shedding" && shedAbove !== undefined) {
+    return `starts shedding above ${formatUtilisation(shedAbove)} utilisation, at ${reached}`;
+  }
+  if (point.status === "saturated") {
+    return `saturates from ${formatUtilisation(1)} utilisation, at ${reached}`;
+  }
+
+  return `${STATUS_VERB[point.status]} · ${utilisation}`;
 };
 
 export function useLadderReading(enabled: boolean): LadderReading | undefined {

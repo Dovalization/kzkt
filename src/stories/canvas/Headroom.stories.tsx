@@ -196,6 +196,66 @@ export const ALongDetailWraps: Story = {
   },
 };
 
+const SATURATING_QUEUE_DESIGN: Design = {
+  title: "Orders into a small queue",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 8 },
+    { id: "orders", componentId: "queue", replicas: 1, params: { replicaCapacityRps: 2300 } },
+  ],
+  edges: [
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "api-orders",
+      from: { nodeId: "api" },
+      to: { nodeId: "orders" },
+      mode: "async",
+      fanout: 1,
+    },
+  ],
+  groups: [],
+};
+
+const SATURATING_QUEUE_WORKLOAD: WorkloadInput = {
+  rps: 1000,
+  requestClasses: [
+    { id: "all", label: "All", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+  ],
+};
+
+/** A node that saturates names where saturation starts, as a node that sheds names its limit (A79). */
+export const SaturationNamesItsLimit: Story = {
+  decorators: [
+    canvasHarness({
+      scene: {
+        name: "design",
+        design: {
+          id: "story-saturating-queue",
+          design: SATURATING_QUEUE_DESIGN,
+          workload: SATURATING_QUEUE_WORKLOAD,
+        },
+      },
+      className: "w-96 border border-border bg-card p-4",
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    const detail = await canvas.findByText(/saturates from 100% utilisation, at 10\d%/, undefined, {
+      timeout: LADDER_TIMEOUT_MS,
+    });
+
+    await expect(detail).toBeVisible();
+    await expect(canvas.queryByText(/saturates · /)).toBeNull();
+  },
+};
+
 const WRITE_BOUND_DESIGN: Design = {
   title: "Sessions in one store",
   nodes: [

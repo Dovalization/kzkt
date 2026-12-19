@@ -228,20 +228,81 @@ describe("what a card says when something is wrong", () => {
     const saturated = state({ status: "saturated", utilisation: 1.43 });
     const rows = buildBodyRows(saturated, "service");
 
-    expect(rows.map((row) => row.label)).toContain("saturated");
+    expect(rows.map((row) => row.label)).toContain("saturated ≥100%");
     expect(rows.map((row) => row.label)).not.toContain("utilisation");
     expect(rows).toHaveLength(buildBodyRows(state(), "service").length);
     expect(buildStatusBadges(saturated)[0]?.status).toBe("saturated");
   });
 
   it("writes shedding in the usage row, which shows it, and keeps the usage", () => {
-    const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service");
+    const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service", 0.9);
 
     expect(rows.find((row) => row.status === "shedding")).toMatchObject({
-      label: "shedding",
+      label: "shedding >90%",
       value: "93%",
     });
     expect(rows.map((row) => row.label)).not.toContain("utilisation");
+  });
+
+  describe("names where the state starts, beside the load figure (A79)", () => {
+    it.each([
+      [0.9, "90%"],
+      [0.95, "95%"],
+      [0.97, "97%"],
+      [0.98, "98%"],
+      [0.99, "99%"],
+    ])("says shedding starts above the component's own %s", (shedAbove, limit) => {
+      const rows = buildBodyRows(
+        state({ status: "shedding", utilisation: 0.995 }),
+        "service",
+        shedAbove,
+      );
+
+      expect(rows.find((row) => row.status === "shedding")?.label).toBe(`shedding >${limit}`);
+    });
+
+    it.each([0.9, 0.95, 0.99, 1, undefined])(
+      "says saturation starts at 100% whatever the shed band is (%s)",
+      (shedAbove) => {
+        const rows = buildBodyRows(
+          state({ status: "saturated", utilisation: 1.52 }),
+          "datastore",
+          shedAbove,
+        );
+
+        expect(rows.find((row) => row.status === "saturated")).toMatchObject({
+          label: "saturated ≥100%",
+          value: "152%",
+        });
+      },
+    );
+
+    it.each([1, 0, undefined])(
+      "names no limit for shedding where the component has no shed band (%s)",
+      (shedAbove) => {
+        const rows = buildBodyRows(
+          state({ status: "shedding", utilisation: 0.93 }),
+          "service",
+          shedAbove,
+        );
+
+        expect(rows.find((row) => row.status === "shedding")?.label).toBe("shedding");
+      },
+    );
+
+    it("names the limit on every archetype that shows a utilisation figure", () => {
+      const archetypes = ["service", "proxy", "datastore", "cache", "queue", "stream"] as const;
+
+      for (const archetype of archetypes) {
+        const rows = buildBodyRows(
+          state({ status: "saturated", utilisation: 1.2 }),
+          archetype,
+          0.95,
+        );
+
+        expect(rows.find((row) => row.status === "saturated")?.label).toBe("saturated ≥100%");
+      }
+    });
   });
 
   it("writes a full pool as the word alone, on the replicas row, and keeps every figure", () => {

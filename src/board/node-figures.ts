@@ -359,6 +359,22 @@ const isFailingBehindItsStatus = (state: NodeState): boolean => {
   return isStatusQuiet && isFailing(state);
 };
 
+/**
+ * The status word of a row that sits beside a load figure, with where that state starts (A79):
+ * "saturated ≥100%", "shedding >90%". The signs are `node-state.ts`'s own comparisons. Saturation
+ * starts AT capacity and shedding strictly above the component's `shedAbove`, so the limit and the
+ * figure beside it name the same quantity.
+ */
+const formatStatusRowLabel = (state: NodeState, shedAbove: number | undefined): string => {
+  const word = formatStatusWord(state);
+  const hasShedBand = shedAbove !== undefined && shedAbove > 0 && shedAbove < 1;
+
+  if (state.status === "saturated") return `${word} ≥${formatUtilisation(1)}`;
+  if (state.status === "shedding" && hasShedBand) return `${word} >${formatUtilisation(shedAbove)}`;
+
+  return word;
+};
+
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
@@ -419,7 +435,7 @@ export const buildBodyRows = (
     if (value === undefined) return [];
 
     return figure.label === taken
-      ? [{ label: formatStatusWord(state), value, status: state.status }]
+      ? [{ label: formatStatusRowLabel(state, shedAbove), value, status: state.status }]
       : [{ label: figure.label, value }];
   });
 
