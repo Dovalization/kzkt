@@ -444,10 +444,11 @@ function RequestClassRow({
         </label>
 
         <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-sm text-muted-foreground">{isShare ? "Percent" : "Rps"}</span>
+          <span className="text-sm text-muted-foreground">Amount</span>
           <Input
             type="number"
             className="font-mono"
+            unit={isShare ? "%" : "rps"}
             min={0}
             step={isShare ? 5 : 100}
             value={rateText}
