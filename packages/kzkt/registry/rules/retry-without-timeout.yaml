@@ -8,17 +8,14 @@ message: >-
   slowest answer takes.
 
 explain: >-
-  This edge retries, and it has no timeout, so each attempt waits as long as
-  the target takes before the next one starts.
-
   As the target slows down, the caller holds its connections open longer and
   sends more of them.
 
-  Set a timeout. A tight one lowers the caller's p99 and raises its error rate,
-  because giving up early costs less time and more correctness. The suggested
-  timeout is set well above how long this call takes even at 8× today's
-  traffic. Up to 8× it never cuts off a call that would succeed, but it stops a
-  call from waiting forever when the dependency hangs.
+  Set a timeout. A tight one lowers the caller's p99 and raises its error
+  rate, because giving up early costs less time and more correctness. The
+  suggested timeout is set well above how long this call takes even at 8×
+  today's traffic. Up to 8× it never cuts off a call that would succeed, but
+  it stops a call from waiting forever when the dependency hangs.
 
 supersededBy: [retry.storm]
 

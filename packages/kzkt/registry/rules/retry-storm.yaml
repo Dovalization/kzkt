@@ -8,9 +8,8 @@ message: >-
   more and draws more retries.
 
 explain: >-
-  Retries on this edge land on a node that is already saturated. It fails
-  because it is full, the caller retries because it failed, and the retry
-  lands on the same full node.
+  A saturated node fails a request because it is full. The retry then lands on
+  the same full node.
 
   Attempts are limited, so the load settles, but at several times what one try
   would send.

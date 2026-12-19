@@ -9,9 +9,8 @@ message: >-
   call.
 
 explain: >-
-  This node has spare capacity, but each of its threads holds a synchronous
-  call open. Its thread pool is full before its capacity is, and it refuses the
-  requests that do not fit.
+  A synchronous call keeps its thread until the answer comes back. The thread
+  pool is full before the capacity is.
 
   Do not read the utilisation of this node. Read the node it waits on, which
   its card names.

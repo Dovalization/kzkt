@@ -8,18 +8,18 @@ message: >-
   the store behind it at once.
 
 explain: >-
-  One cache answers most of the reads that reach the store behind it. At an 85%
-  hit rate it holds back about seven times the load the store sees now.
+  At an 85% hit rate it holds back about seven times the load the store sees
+  now.
 
   Restart it, deploy it or lose its host, and that load lands on the store at
   once, with no change in traffic. The data is safe, so this is not "One
   replica holding state": the risk is to the store behind the cache.
 
-  Add replicas, so a loss is partial. Or give the store enough room to take the
-  traffic cold.
+  Add replicas, so a loss is partial. Or give the store enough room to take
+  the traffic cold.
 
-  Cache warming and request coalescing are real answers too, and the model does
-  not show them.
+  Cache warming and request coalescing are real answers too, and the model
+  does not show them.
 
 match:
   kind: edge

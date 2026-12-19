@@ -805,6 +805,36 @@ describe("the shipped corpus", () => {
     });
   });
 
+  it("keeps the first sentence of every explanation from repeating its message (clearest cases)", () => {
+    // A pass is not proof: no word count separates a rewording from a shared topic, so review is the guard.
+    const MAX_SHARED_WORDS_RATIO = 0.3;
+    const STOP_WORDS = new Set(
+      "a an the this that these those it its is are was were be been to of in on at by for with and or but so as if then than from into onto not no".split(
+        " ",
+      ),
+    );
+    const toContentWords = (text: string) =>
+      new Set(
+        text
+          .toLowerCase()
+          .replace(/[^a-z0-9% ]+/g, " ")
+          .split(/\s+/)
+          .filter((word) => word !== "" && !STOP_WORDS.has(word))
+          .map((word) => word.replace(/(ing|ed|es|s)$/, "")),
+      );
+
+    RULES.forEach((rule) => {
+      const messageWords = toContentWords(rule.message);
+      const firstSentence = rule.explain.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
+      const sentenceWords = toContentWords(firstSentence);
+      const sharedCount = [...messageWords].filter((word) => sentenceWords.has(word)).length;
+      const unionCount = messageWords.size + sentenceWords.size - sharedCount;
+      const sharedRatio = unionCount === 0 ? 0 : sharedCount / unionCount;
+
+      expect(sharedRatio, rule.id).toBeLessThan(MAX_SHARED_WORDS_RATIO);
+    });
+  });
+
   it("silent-loss: nothing when the caller declared it awaits the publish", () => {
     /*
      * The discriminator, and the reason the rule exists. An `async` edge the
