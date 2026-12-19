@@ -134,6 +134,13 @@ export const Explained: Story = {
     const dialog = await screen.findByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(within(dialog).getByRole("heading")).toBeVisible();
+
+    const explanation = dialog.querySelector<HTMLElement>("[tabindex='0']");
+    if (!explanation) throw new Error("expected the explanation to scroll");
+    await userEvent.click(explanation);
+
+    await expect(explanation).toHaveFocus();
+    await expect(dialog).toBeVisible();
   },
 };
 

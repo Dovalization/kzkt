@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useRef, useState } from "react";
 
 import { Info } from "lucide-react";
 
@@ -22,7 +22,13 @@ interface InfoPopoverProps {
   popoverLabel: string;
   popoverClassName?: string | undefined;
   className?: string | undefined;
-  children: ReactNode;
+  /** The side of the button, or of `anchorSelector`'s element, that the popover opens on. */
+  side?: "top" | "left";
+  sideOffset?: number;
+  /** Opens beside the button's closest ancestor that matches this, rather than the button. */
+  anchorSelector?: string;
+  /** A function gets `close`, for content that closes the popover when it is used. */
+  children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 /**
@@ -31,8 +37,8 @@ interface InfoPopoverProps {
  * A `Popover`, as `RuleReference` is, because a tooltip opens on neither a tap nor Enter. The
  * button opens it on hover, on keyboard focus and on a press or tap, and a press keeps it open.
  *
- * Focus stays on the button when the popover opens, so Tab walks on from where it was and moving
- * focus away closes it. Focus that arrives by a press does not open it on its own: the press does,
+ * Focus stays on the button when the popover opens, so Tab walks on from where it was. Focus that
+ * moves into the popover keeps it open, and focus that leaves the button and the popover closes it. Focus that arrives by a press does not open it on its own: the press does,
  * and opening it twice would close it. A press ends at its click, which Safari sends without any
  * focus, so the next focus is the keyboard's and opens it.
  */
@@ -41,10 +47,15 @@ export function InfoPopover({
   popoverLabel,
   popoverClassName,
   className,
+  side = "top",
+  sideOffset,
+  anchorSelector,
   children,
 }: InfoPopoverProps) {
   const [isOpen, setOpen] = useState(false);
   const isPressedByPointer = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   const handlePointerDown = () => {
     isPressedByPointer.current = true;
@@ -55,14 +66,26 @@ export function InfoPopover({
   const handleClick = () => {
     isPressedByPointer.current = false;
   };
-  const handleBlur = () => {
+  const handleBlur = (event: FocusEvent) => {
     isPressedByPointer.current = false;
+    const next = event.relatedTarget;
+    const isInside =
+      next instanceof Node &&
+      (popupRef.current?.contains(next) === true || triggerRef.current?.contains(next) === true);
+    if (!isInside) setOpen(false);
+  };
+  const close = () => {
     setOpen(false);
   };
+  const getAnchor = () =>
+    (anchorSelector === undefined ? null : triggerRef.current?.closest(anchorSelector)) ??
+    triggerRef.current;
+  const content = typeof children === "function" ? children(close) : children;
 
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverTrigger
+        ref={triggerRef}
         openOnHover
         delay={300}
         closeDelay={100}
@@ -85,14 +108,18 @@ export function InfoPopover({
       </PopoverTrigger>
 
       <PopoverContent
-        side="top"
+        ref={popupRef}
+        anchor={getAnchor}
+        side={side}
         align="start"
+        sideOffset={sideOffset}
         aria-label={popoverLabel}
         initialFocus={false}
         finalFocus={false}
+        onBlur={handleBlur}
         className={popoverClassName}
       >
-        {children}
+        {content}
       </PopoverContent>
     </Popover>
   );
