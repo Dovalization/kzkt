@@ -80,6 +80,7 @@
  * purpose: the chrome's depth steps, and the two prose tiers.
  */
 :root {
+  color-scheme: dark;
   --background: #0c0e1a;
   --foreground: #dde4f0;
   --card: #10121f;
