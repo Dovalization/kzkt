@@ -247,7 +247,8 @@ it are what speak instead.
 
 **The body writes every loud status** _(2026-12-13)_, which removes the cost of 2026-09-07.
 `saturated` and `shedding` take the label of the usage row, and the usage stays:
-`saturated 105%`, `shedding 93%`. The word and the usage both wear the status colour.
+`saturated ≥100% 105%`, `shedding >90% 93%`. The word and the usage both wear the status colour.
+The limit beside the word says where the state starts. It is a size down, in the dim level.
 
 A loud status that no figure shows is `failing`, `pool exhausted` or `down`. That status takes
 the label of the replicas row, as the word alone, in the status colour: `pool exhausted ×4`.
