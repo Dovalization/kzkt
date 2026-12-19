@@ -626,11 +626,12 @@ function KeepActiveDescendantCurrent() {
 
   useLayoutEffect(() => {
     const root = anchor.current?.closest("[cmdk-root]");
-    const highlightedRow = root?.querySelector('[cmdk-item][aria-selected="true"]');
-    if (!root || !highlightedRow) return;
+    if (!root) return;
 
+    const highlightedRow = root.querySelector('[cmdk-item][aria-selected="true"]');
     for (const element of root.querySelectorAll("[cmdk-input], [cmdk-list]")) {
-      element.setAttribute("aria-activedescendant", highlightedRow.id);
+      if (highlightedRow) element.setAttribute("aria-activedescendant", highlightedRow.id);
+      else element.removeAttribute("aria-activedescendant");
     }
   }, [highlightedValue, search]);
 
