@@ -128,3 +128,49 @@ export const ThreadPoolCeiling: Story = {
     ).toBeInTheDocument();
   },
 };
+
+const BREAKS_AFTER = "=/÷×+−,";
+
+/** The characters at which a line begins, found from where each one is drawn. */
+const lineStartIndexes = (paragraph: HTMLElement): number[] => {
+  const text = paragraph.firstChild;
+  if (!text || text.nodeType !== Node.TEXT_NODE) throw new Error("the equation should be one text");
+  const range = document.createRange();
+  const tops = Array.from({ length: text.textContent?.length ?? 0 }, (_, index) => {
+    range.setStart(text, index);
+    range.setEnd(text, index + 1);
+    return range.getBoundingClientRect().top;
+  });
+
+  return tops.flatMap((top, index) => (top > (tops[index - 1] ?? -Infinity) + 2 ? [index] : []));
+};
+
+/**
+ * The panel at half its width, so that the formula has to wrap. A line ends after an
+ * operator, never inside the words of a term.
+ */
+export const FormulaWrapsAfterAnOperator: Story = {
+  args: {
+    heading: "Why",
+    derivation: traceOrThrow(NODE.orders, 1),
+    component: componentOrThrow("app-server"),
+  },
+  decorators: [
+    (Story) => (
+      <div className="w-40">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const paragraph = within(canvasElement).getByText(/^utilisation/);
+    const content = paragraph.textContent ?? "";
+    const starts = lineStartIndexes(paragraph);
+
+    await expect(starts.length).toBeGreaterThan(1);
+    for (const start of starts.slice(1)) {
+      const lineEnd = content.slice(0, start).trimEnd().slice(-1);
+      await expect(BREAKS_AFTER).toContain(lineEnd);
+    }
+  },
+};
