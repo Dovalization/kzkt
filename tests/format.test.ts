@@ -76,13 +76,36 @@ describe("formatUtilisation", () => {
     expect(formatUtilisation(0.8986, 0.9)).toBe("89%");
     // And the reading that HAS reached it still prints at the line.
     expect(formatUtilisation(0.9, 0.9)).toBe("90%");
-    expect(formatUtilisation(0.904, 0.9)).toBe("90%");
+  });
+
+  it("prints one decimal for a reading beyond the shed limit that would round to the limit", () => {
+    // The card says "shedding >90%", and "90%" beside it reads as a contradiction.
+    expect(formatUtilisation(0.903, 0.9)).toBe("90.3%");
+    expect(formatUtilisation(0.904, 0.9)).toBe("90.4%");
+    expect(formatUtilisation(0.9049, 0.9)).toBe("90.5%");
+    expect(formatUtilisation(0.953, 0.95)).toBe("95.3%");
+    expect(formatUtilisation(0.993, 0.99)).toBe("99.3%");
+  });
+
+  it("keeps a reading beyond the shed limit above it when the decimal would land on it", () => {
+    expect(formatUtilisation(0.90004, 0.9)).toBe("90.1%");
+  });
+
+  it("keeps whole percents everywhere else around the shed limit", () => {
+    expect(formatUtilisation(0.905, 0.9)).toBe("91%");
+    expect(formatUtilisation(0.91, 0.9)).toBe("91%");
+    expect(formatUtilisation(0.8999, 0.9)).toBe("89%");
+    // Without a limit to be beyond, 90.4 is 90.
+    expect(formatUtilisation(0.904)).toBe("90%");
+    expect(formatUtilisation(0.904, 1)).toBe("90%");
   });
 
   it("does not round a reading onto capacity it has not reached", () => {
     // The end of the track is a line too, and it needs no component to know it.
     expect(formatUtilisation(0.996)).toBe("99%");
     expect(formatUtilisation(1.004)).toBe("100%");
+    // Beside "saturated ≥100%", "100%" does not contradict, so capacity takes no decimal.
+    expect(formatUtilisation(1.004, 0.9)).toBe("100%");
   });
 
   it("leaves a reading nowhere near a line exactly where it was", () => {
