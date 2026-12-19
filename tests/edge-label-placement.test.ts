@@ -53,6 +53,7 @@ const placeOne = (
     cards?: { minX: number; maxX: number; minY: number; maxY: number }[];
     boxes?: { minX: number; maxX: number; minY: number; maxY: number }[];
     hidden?: { minX: number; maxX: number; minY: number; maxY: number }[];
+    viewport?: { minX: number; maxX: number; minY: number; maxY: number };
   } = {},
   placementMetrics: EdgeLabelMetrics = metrics,
 ) => {
@@ -63,6 +64,7 @@ const placeOne = (
       cards: obstacles.cards ?? [],
       boxes: obstacles.boxes ?? [],
       hidden: obstacles.hidden ?? [],
+      ...(obstacles.viewport && { viewport: obstacles.viewport }),
     },
     placementMetrics,
   );
@@ -517,6 +519,50 @@ describe("a label near a part of the screen that something else covers", () => {
     if (!row) throw new Error("the plate should sit below the line");
 
     expect(row.centre.y).toBeGreaterThan(100);
+  });
+});
+
+describe("a label whose badge slot the screen does not show", () => {
+  const longVerticalPath = verticalPath(400);
+  const slotAtFoot = { centre: { x: 100, y: 450 } };
+  const labelAtFoot = {
+    ...request(longVerticalPath, "record the sale"),
+    slot: slotAtFoot,
+  };
+
+  it("stays hidden when the cover is over the slot, and does not move to the middle of the run", () => {
+    const placement = placeOne(labelAtFoot, {
+      hidden: [{ minX: 0, maxX: 1000, minY: 400, maxY: 800 }],
+    });
+
+    expect(placement.clear).toBeUndefined();
+    expect(placement.icon).toBeUndefined();
+  });
+
+  it("stays hidden when the slot is outside the screen", () => {
+    const placement = placeOne(labelAtFoot, {
+      viewport: { minX: 0, maxX: 1000, minY: 0, maxY: 400 },
+    });
+
+    expect(placement.clear).toBeUndefined();
+    expect(placement.icon).toBeUndefined();
+  });
+
+  it("shows when the slot is seen", () => {
+    const placement = placeOne(labelAtFoot, {
+      hidden: [{ minX: 0, maxX: 1000, minY: 600, maxY: 800 }],
+      viewport: { minX: 0, maxX: 1000, minY: 0, maxY: 800 },
+    });
+
+    expect(placement.clear?.[0]?.centre.y).toBeCloseTo(450);
+  });
+
+  it("still moves to the middle of the run when a card is over the slot", () => {
+    const placement = placeOne(labelAtFoot, {
+      cards: [{ minX: 40, maxX: 160, minY: 430, maxY: 600 }],
+    });
+
+    expect(placement.clear).toBeDefined();
   });
 });
 

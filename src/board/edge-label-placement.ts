@@ -81,6 +81,8 @@ export interface EdgeLabelObstacles {
   boxes: readonly ScreenRect[];
   /** Parts of the screen that something else covers, like the bottom panel. Nothing goes there. */
   hidden: readonly ScreenRect[];
+  /** The part of the screen that shows the board. A label whose slot is outside it stays hidden. */
+  viewport?: ScreenRect;
 }
 
 interface StraightRun {
@@ -317,6 +319,9 @@ const buildInsetBox = (box: ScreenRect, inset: number): ScreenRect => ({
   minY: box.minY + inset,
   maxY: box.maxY - inset,
 });
+
+const isPointInBox = (point: Point, box: ScreenRect): boolean =>
+  point.x >= box.minX && point.x <= box.maxX && point.y >= box.minY && point.y <= box.maxY;
 
 const isClear = (
   rows: readonly PlacedEdgeLabelRow[],
@@ -582,19 +587,26 @@ export const buildEdgeLabelPlacements = (
         candidate.isOnRun && linesOffSlot ? { ...crowded, lines: linesOffSlot } : crowded,
         spillWidth,
       );
+    // A slot that the panel covers or the screen does not show has no label to move: the label
+    // returns when the slot is seen, and does not jump to another run meanwhile.
+    const isSlotUnseen =
+      slot !== undefined &&
+      (obstacles.hidden.some((covered) => isPointInBox(slot.centre, covered)) ||
+        (obstacles.viewport !== undefined && !isPointInBox(slot.centre, obstacles.viewport)));
     // At the slot, touching no card, and then spilling onto one.
-    const clear =
-      atSlot.find((candidate) => isClearAtSlot(candidate, 0))?.rows ??
-      atSlot.find((candidate) => isClearAtSlot(candidate, metrics.spillWidth))?.rows ??
-      runs
-        .flatMap((run) =>
-          getTextWidthLimits(run)
-            .flatMap((limit) => buildRowsBesideRun(run, limit))
-            .filter((candidate) => isFittingRun(run, candidate)),
-        )
-        .find((candidate) => isClear(candidate, crowded, metrics.spillWidth));
+    const clear = isSlotUnseen
+      ? undefined
+      : (atSlot.find((candidate) => isClearAtSlot(candidate, 0))?.rows ??
+        atSlot.find((candidate) => isClearAtSlot(candidate, metrics.spillWidth))?.rows ??
+        runs
+          .flatMap((run) =>
+            getTextWidthLimits(run)
+              .flatMap((limit) => buildRowsBesideRun(run, limit))
+              .filter((candidate) => isFittingRun(run, candidate)),
+          )
+          .find((candidate) => isClear(candidate, crowded, metrics.spillWidth)));
     const icon =
-      clear === undefined
+      clear === undefined && !isSlotUnseen
         ? findIconSpot(buildStraightRuns(path), path, obstacles, placedBoxes, metrics.iconRadius)
         : undefined;
 
