@@ -54,7 +54,10 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
         <span id={titleId} className="text-sm font-medium">
           {scenario.title}
         </span>
-        <span className="text-xs text-muted-foreground">{scenario.brief}</span>
+        {/* Clamped by the eye only: the whole brief stays in the page for a screen reader. */}
+        <span title={scenario.brief} className="line-clamp-2 text-xs text-muted-foreground">
+          {scenario.brief}
+        </span>
         <ObjectivesLine objectives={scenario.objectives} />
       </div>
 
