@@ -6,7 +6,7 @@ import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InfoPopover } from "@/components/ui/info-hint";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
@@ -301,7 +301,7 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
 /**
  * One line, and it stays one line.
  *
- * The claim, then "Why", which opens the rule's `explain` and shows the rule id for
+ * The claim, then the ⓘ named "Why", which opens the rule's `explain` and shows the rule id for
  * copying. Nothing is right-aligned: the panel is as wide as the board,
  * and `margin-left: auto` reads as alignment at 384px and as abandonment at
  * 1400.
@@ -334,52 +334,28 @@ function RuleReference({ finding }: { finding: Finding }) {
   const paragraphs = finding.explain.split("\n").filter((paragraph) => paragraph.trim() !== "");
 
   return (
-    <Popover>
-      <PopoverTrigger
-        openOnHover
-        delay={400}
-        closeDelay={100}
-        render={
-          <button
-            type="button"
-            aria-label={`Why ${finding.title.toLowerCase()}`}
-            className="focus-ring shrink-0 rounded-sm text-xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
-          />
-        }
-      >
-        Why
-      </PopoverTrigger>
-
+    <InfoPopover
+      buttonLabel={`Why ${finding.title.toLowerCase()}`}
+      popoverLabel={finding.title}
+      popoverClassName="w-[min(56ch,90vw)] gap-2"
+    >
+      <span className="font-mono text-xs text-muted-foreground-subtle">{finding.ruleId}</span>
+      <span className="text-sm leading-snug text-foreground">{finding.message}</span>
       {/*
-        Wider than the `w-72` default, because there is finally room: `explain`
-        runs to four short paragraphs and this is the surface built to hold it.
-        Capped and scrollable rather than growing — a panel taller than the
-        board is a panel that covers what it is talking about.
+        `tabIndex` because it scrolls: axe's `scrollable-region-focusable`
+        caught the version without it, and the catch is the point of this
+        whole surface — a user who opened the panel from the keyboard could
+        not have reached past the fold of the one thing it exists to show.
       */}
-      <PopoverContent
-        side="top"
-        align="start"
-        className="w-[min(56ch,90vw)] gap-2"
-        aria-label={finding.title}
+      <div
+        tabIndex={0}
+        className="focus-ring flex max-h-56 flex-col gap-2 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
       >
-        <span className="font-mono text-xs text-muted-foreground-subtle">{finding.ruleId}</span>
-        <span className="text-sm leading-snug text-foreground">{finding.message}</span>
-        {/*
-          `tabIndex` because it scrolls: axe's `scrollable-region-focusable`
-          caught the version without it, and the catch is the point of this
-          whole surface — a user who opened the panel from the keyboard could
-          not have reached past the fold of the one thing it exists to show.
-        */}
-        <div
-          tabIndex={0}
-          className="focus-ring flex max-h-56 flex-col gap-2 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
-        >
-          {paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+        {paragraphs.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+      </div>
+    </InfoPopover>
   );
 }
 
