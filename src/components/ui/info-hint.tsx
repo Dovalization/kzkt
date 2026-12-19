@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Info } from "lucide-react";
 
@@ -15,22 +15,36 @@ interface InfoHintProps {
   className?: string;
 }
 
+interface InfoPopoverProps {
+  /** Names the button that opens the popover, for example "More about Shards". */
+  buttonLabel: string;
+  /** Names the popover itself. */
+  popoverLabel: string;
+  popoverClassName?: string | undefined;
+  className?: string | undefined;
+  children: ReactNode;
+}
+
 /**
- * The way in to the rest of a long help text, for a text that shows its first sentence.
+ * The ⓘ button and the popover it opens, for every ⓘ in the app.
  *
  * A `Popover`, as `RuleReference` is, because a tooltip opens on neither a tap nor Enter. The
  * button opens it on hover, on keyboard focus and on a press or tap, and a press keeps it open.
- * It renders nothing for a text of one sentence, so a caller never tests that first.
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was and moving
  * focus away closes it. Focus that arrives by a press does not open it on its own: the press does,
  * and opening it twice would close it. A press ends at its click, which Safari sends without any
  * focus, so the next focus is the keyboard's and opens it.
  */
-export function InfoHint({ subject, text, className }: InfoHintProps) {
+export function InfoPopover({
+  buttonLabel,
+  popoverLabel,
+  popoverClassName,
+  className,
+  children,
+}: InfoPopoverProps) {
   const [isOpen, setOpen] = useState(false);
   const isPressedByPointer = useRef(false);
-  if (splitFirstSentence(text).rest === "") return null;
 
   const handlePointerDown = () => {
     isPressedByPointer.current = true;
@@ -59,7 +73,7 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
         render={
           <button
             type="button"
-            aria-label={`More about ${subject}`}
+            aria-label={buttonLabel}
             className={cn(
               "focus-ring inline-flex size-4 shrink-0 items-center justify-center rounded-full align-text-bottom text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground",
               className,
@@ -73,14 +87,34 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
       <PopoverContent
         side="top"
         align="start"
-        aria-label={subject}
+        aria-label={popoverLabel}
         initialFocus={false}
         finalFocus={false}
-        className="w-[min(32ch,90vw)] text-sm leading-snug text-popover-foreground"
+        className={popoverClassName}
       >
-        {text}
+        {children}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The way in to the rest of a long help text, for a text that shows its first sentence.
+ *
+ * It renders nothing for a text of one sentence, so a caller never tests that first.
+ */
+export function InfoHint({ subject, text, className }: InfoHintProps) {
+  if (splitFirstSentence(text).rest === "") return null;
+
+  return (
+    <InfoPopover
+      buttonLabel={`More about ${subject}`}
+      popoverLabel={subject}
+      popoverClassName="w-[min(32ch,90vw)] text-sm leading-snug text-popover-foreground"
+      className={className}
+    >
+      {text}
+    </InfoPopover>
   );
 }
 
