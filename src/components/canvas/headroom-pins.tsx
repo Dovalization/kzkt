@@ -1,16 +1,19 @@
 "use client";
 
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { recoverySentence } from "./headroom";
-import { buildPinGroups } from "./headroom-pin-groups";
+import { recoverySentence, useBreakingPointReader, WriteLimitLever } from "./headroom";
+import { buildPinGroups, buildPinTag } from "./headroom-pin-groups";
+import { HoverPanel } from "./hover-panel";
 import { STATUS_VERB } from "./inspector/status";
 import { useInteractionStore } from "./interaction-provider";
-import { nodeLabel } from "./node-label";
-import { components } from "./registry";
-import { useSolveInput } from "./solution-provider";
 
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
@@ -51,111 +54,202 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, max }: Headroom
   const recoveryLabel = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
 
   return (
-    <div className="@container pointer-events-none absolute inset-0">
-      {SCALE_FACTORS.map((factor) => (
-        <span
-          key={factor}
-          aria-hidden="true"
-          style={{ left: toTrackPosition(factor, max) }}
-          className={cn(
-            "absolute top-full mt-1.5 -translate-x-1/2 font-mono text-2xs text-muted-foreground-subtle",
-            hasNoBreakingPoint && factor === max && "font-semibold text-muted-foreground",
-          )}
-        >
-          {factor === 0 ? "0" : formatFactor(factor)}
-        </span>
-      ))}
-
-      {recoversUpTo !== undefined && recoversUpTo > 0 && (
-        <button
-          type="button"
-          aria-label={recoveryLabel}
-          title={recoveryLabel}
-          style={{ left: toTrackPosition(recoversUpTo, max) }}
-          onClick={() => {
-            interaction.getState().setTrafficFactor(recoversUpTo);
-          }}
-          className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
-        />
-      )}
-
-      {groups.map((group) => {
-        const groupKey = group.map((point) => point.nodeId).join();
-
-        return <PinGroup key={groupKey} group={group} max={max} />;
-      })}
-
-      {hasNoBreakingPoint && (
-        <button
-          type="button"
-          aria-label={`Holds to ${formatFactor(max)}`}
-          title={`Holds to ${formatFactor(max)}`}
-          style={{ left: toTrackPosition(max, max) }}
-          onClick={() => {
-            interaction.getState().setTrafficFactor(max);
-          }}
-          className="pointer-events-auto absolute top-1/2 h-5 w-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus-ring"
-        >
+    <TooltipProvider>
+      <div className="@container pointer-events-none absolute inset-0">
+        {SCALE_FACTORS.map((factor) => (
           <span
-            aria-hidden
-            className="absolute top-1/2 left-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground"
+            key={factor}
+            aria-hidden="true"
+            style={{ left: toTrackPosition(factor, max) }}
+            className={cn(
+              "absolute top-full mt-1.5 -translate-x-1/2 font-mono text-2xs text-muted-foreground-subtle",
+              hasNoBreakingPoint && factor === max && "font-semibold text-muted-foreground",
+            )}
+          >
+            {factor === 0 ? "0" : formatFactor(factor)}
+          </span>
+        ))}
+
+        {recoversUpTo !== undefined && recoversUpTo > 0 && (
+          <button
+            type="button"
+            aria-label={recoveryLabel}
+            title={recoveryLabel}
+            style={{ left: toTrackPosition(recoversUpTo, max) }}
+            onClick={() => {
+              interaction.getState().setTrafficFactor(recoversUpTo);
+            }}
+            className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
           />
-        </button>
-      )}
-    </div>
+        )}
+
+        {groups.map((group) => {
+          const groupKey = group.map((point) => point.nodeId).join();
+
+          return <PinGroup key={groupKey} group={group} max={max} />;
+        })}
+
+        {hasNoBreakingPoint && <CapMark max={max} />}
+      </div>
+    </TooltipProvider>
+  );
+}
+
+/**
+ * The top of the track, when the design holds to there. Not a pin: a pin always means that
+ * something gives way.
+ */
+function CapMark({ max }: { max: number }) {
+  const interaction = useInteractionStore();
+  const holdsLabel = `Holds to ${formatFactor(max)}`;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={holdsLabel}
+            style={{ left: toTrackPosition(max, max) }}
+            onClick={() => {
+              interaction.getState().setTrafficFactor(max);
+            }}
+            className="pointer-events-auto absolute top-1/2 h-5 w-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus-ring"
+          />
+        }
+      >
+        <span
+          aria-hidden
+          className="absolute top-1/2 left-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground"
+        />
+      </TooltipTrigger>
+      <HoverPanel
+        tone={STATUS_COLOUR.healthy}
+        width="chip"
+        side="top"
+        align="end"
+        className="text-xs"
+      >
+        {holdsLabel}
+      </HoverPanel>
+    </Tooltip>
   );
 }
 
 /**
  * The pins of one run, under one hit area. Two pins a few pixels apart would otherwise lie one on
  * the other and the nearer would never be reachable, so the run is one button that spans from its
- * first pin to its last, and a press on it goes to the first factor.
+ * first pin to its last.
+ *
+ * Hover and focus show the quick read, a tag over the pins. A press opens the panel: for each node
+ * in the run, why it gives way there and what moves it, and one button that takes the slider to
+ * the first factor.
  *
  * The marks are drawn in container units: a percentage inside the button would be of the button.
  */
 function PinGroup({ group, max }: PinGroupProps) {
   const interaction = useInteractionStore();
-  const { design } = useSolveInput();
+  const readBreakingPoint = useBreakingPointReader();
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [first] = group;
   const last = group.at(-1);
   if (first === undefined || last === undefined) return null;
 
   const firstFactor = first.atTrafficFactor;
   const spanPercent = ((last.atTrafficFactor - firstFactor) / max) * 100;
+  const tone = STATUS_COLOUR[first.status];
   const label = group
     .map((point) => {
-      const named = nodeLabel(point.nodeId, design, components);
+      const { label: named } = readBreakingPoint(point);
       return `${formatFactor(point.atTrafficFactor)}, where ${named} ${STATUS_VERB[point.status]}`;
     })
     .join("; ");
+  const tag = buildPinTag(group, (point) => readBreakingPoint(point).label);
+  const moveLabel = `Move the slider to ${formatFactor(firstFactor)}`;
+
+  const handleMove = (): void => {
+    interaction.getState().setTrafficFactor(firstFactor);
+    setIsPanelOpen(false);
+  };
 
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      style={{
-        left: `calc(${toTrackPosition(firstFactor, max)} - 0.5rem)`,
-        width: `calc(${spanPercent.toString()}% + 1rem)`,
-      }}
-      onClick={() => {
-        interaction.getState().setTrafficFactor(firstFactor);
-      }}
-      className="group pointer-events-auto absolute top-1/2 h-8 -translate-y-1/2 cursor-pointer focus-ring"
-    >
-      {group.map((point) => (
-        <span
-          key={point.nodeId}
-          aria-hidden
-          style={{
-            left: `calc(0.5rem + ${(((point.atTrafficFactor - firstFactor) / max) * 100).toString()}cqw)`,
-          }}
-          className={cn("absolute inset-y-0 w-0", TEXT_TONE[STATUS_COLOUR[point.status]])}
+    <Popover open={isPanelOpen} onOpenChange={setIsPanelOpen}>
+      <Tooltip disabled={isPanelOpen}>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={label}
+                  style={{
+                    left: `calc(${toTrackPosition(firstFactor, max)} - 0.5rem)`,
+                    width: `calc(${spanPercent.toString()}% + 1rem)`,
+                  }}
+                  className="group pointer-events-auto absolute top-1/2 h-8 -translate-y-1/2 cursor-pointer focus-ring"
+                />
+              }
+            />
+          }
         >
-          <span className="absolute top-1/2 -mt-4 -ml-1 border-x-4 border-t-[6px] border-x-transparent border-t-current" />
-          <span className="absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]" />
-        </span>
-      ))}
-    </button>
+          {group.map((point) => (
+            <span
+              key={point.nodeId}
+              aria-hidden
+              style={{
+                left: `calc(0.5rem + ${(((point.atTrafficFactor - firstFactor) / max) * 100).toString()}cqw)`,
+              }}
+              className={cn("absolute inset-y-0 w-0", TEXT_TONE[STATUS_COLOUR[point.status]])}
+            >
+              <span className="absolute top-1/2 -mt-4 -ml-1 border-x-4 border-t-[6px] border-x-transparent border-t-current" />
+              <span className="absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]" />
+            </span>
+          ))}
+        </TooltipTrigger>
+        <HoverPanel tone={tone} width="chip" side="top" className={cn("text-xs", TEXT_TONE[tone])}>
+          {tag}
+        </HoverPanel>
+      </Tooltip>
+
+      <PopoverContent
+        aria-label={`Where it gives way, ${formatFactor(firstFactor)}`}
+        align="start"
+        className="w-80 gap-3 p-3"
+      >
+        {group.map((point, index) => {
+          const { label: named, detail, note } = readBreakingPoint(point);
+
+          return (
+            <div key={point.nodeId} className="flex flex-col gap-3">
+              {index > 0 && <hr className="border-border" />}
+              <div className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-2">
+                  <span className={cn("font-mono", TEXT_TONE[STATUS_COLOUR[point.status]])}>
+                    {formatFactor(point.atTrafficFactor)}
+                  </span>
+                  <span className="font-medium">{named}</span>
+                </div>
+                <p className="text-muted-foreground">{detail}</p>
+                {note !== undefined && (
+                  <ul className="flex flex-col gap-1 text-xs text-muted-foreground-subtle">
+                    <li>
+                      <WriteLimitLever line={note.replicas} />
+                    </li>
+                    {note.shards !== undefined && (
+                      <li>
+                        <WriteLimitLever line={note.shards} />
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <Button variant="outline" size="sm" className="self-start" onClick={handleMove}>
+          {moveLabel}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -18,8 +18,8 @@ import type { ComponentProps, ReactNode, RefObject } from "react";
  */
 interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
   tone: Tone;
-  /** `wide` for a panel that stacks rows, `narrow` for one that states a line. */
-  width?: "wide" | "narrow" | undefined;
+  /** `wide` for a panel that stacks rows, `narrow` for one that states a line, `chip` for a tag. */
+  width?: "wide" | "narrow" | "chip" | undefined;
 }
 
 interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "side" | "align"> {
@@ -30,12 +30,18 @@ interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "sid
   children: ReactNode;
 }
 
+const HOVER_PANEL_WIDTH = {
+  wide: "w-72",
+  narrow: "w-64",
+  chip: "w-fit px-1.5 py-0.5 font-mono whitespace-nowrap",
+} as const;
+
 export function HoverPanel({ tone, width = "wide", className, ...props }: HoverPanelProps) {
   return (
     <TooltipContent
       className={cn(
         "max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground shadow-md ring-1",
-        width === "wide" ? "w-72" : "w-64",
+        HOVER_PANEL_WIDTH[width],
         RING_TONE[tone],
         className,
       )}
