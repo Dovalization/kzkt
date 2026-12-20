@@ -46,8 +46,7 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   page,
 }) => {
   await selectNode(page, "Checkout API");
-  const headroom = page.getByText(/^Headroom [\d.]+×$/);
-  await expect(headroom).toHaveText("Headroom 2.5×");
+  await expect(page.getByText("Headroom 2.5×")).toBeVisible();
 
   await page.evaluate(() => {
     const store = window.designStore?.getState();
@@ -56,6 +55,6 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
     store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 12 }, "spread wide");
   });
 
-  await expect(headroom).not.toHaveText("Headroom 2.5×");
-  await expect(headroom).toHaveText(/^Headroom [\d.]+×$/);
+  await expect(page.getByText("Headroom past 16×")).toBeVisible();
+  await expect(page.getByText("Headroom 2.5×")).toBeHidden();
 });
