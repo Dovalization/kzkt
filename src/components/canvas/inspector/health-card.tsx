@@ -56,7 +56,7 @@ interface CellTriggerProps {
 
 const CELL_ICON = { now: Activity, headroom: Gauge, dies: Unplug } as const;
 
-const SWEEP_SIZE = { full: "h-[3px] w-13", compact: "h-0.5 w-9" } as const;
+const SWEEP_SIZE = { full: "h-[3px] w-full", compact: "h-0.5 w-full" } as const;
 
 /** The shape of an answer still at work, in the place of its figure. Its motion is in `globals.css`. */
 export function WorkingSweep({ size }: WorkingSweepProps) {
@@ -187,7 +187,9 @@ export function CompactHealthCard({ cells }: CompactHealthCardProps) {
               className="flex h-7 min-w-0 flex-auto items-center gap-1.5 rounded-md bg-muted px-2 whitespace-nowrap"
             >
               <Icon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-              <span className="font-mono text-sm">{cell.compactFigure}</span>
+              <span className={cn("font-mono text-sm", index > 0 && "min-w-0 flex-1")}>
+                {cell.compactFigure}
+              </span>
               {index === 0 && (
                 <span
                   className={cn(

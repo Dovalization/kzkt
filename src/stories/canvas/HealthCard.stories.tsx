@@ -76,6 +76,17 @@ const BLAST_WORKING: HealthCellWords = {
   name: "If this dies: checking what breaks",
 };
 
+const HEADROOM_WORKING: HealthCellWords = {
+  kind: "headroom",
+  label: "Headroom",
+  tone: "status-idle",
+  figure: <WorkingSweep size="full" />,
+  compactFigure: <WorkingSweep size="compact" />,
+  caption: undefined,
+  name: "Headroom: Trying traffic up to 16×",
+  announcement: "Updating headroom",
+};
+
 const meta = {
   title: "Canvas/Inspector/Health card",
   component: HealthCard,
@@ -133,22 +144,7 @@ const reducedMotionRules = (): Map<string, CSSStyleDeclaration> => {
 
 /** After an edit: the sweep in both cells until the ladder settles and the blast radius answers. */
 export const BothAtWork: Story = {
-  args: {
-    cells: [
-      NOW,
-      {
-        kind: "headroom",
-        label: "Headroom",
-        tone: "status-idle",
-        figure: <WorkingSweep size="full" />,
-        compactFigure: <WorkingSweep size="compact" />,
-        caption: undefined,
-        name: "Headroom: Trying traffic up to 16×",
-        announcement: "Updating headroom",
-      },
-      BLAST_WORKING,
-    ],
-  },
+  args: { cells: [NOW, HEADROOM_WORKING, BLAST_WORKING] },
   play: async ({ canvasElement }) => {
     await expect(visibleText(canvasElement, "Trying traffic up to 16×")).toHaveLength(0);
     await expect(visibleText(canvasElement, "Checking what breaks")).toHaveLength(0);
@@ -157,6 +153,14 @@ export const BothAtWork: Story = {
     const sweeps = canvasElement.querySelectorAll<HTMLElement>("[data-slot=working-sweep]");
     await expect(sweeps).toHaveLength(2);
     for (const sweep of Array.from(sweeps)) {
+      // The track fills the figure box, and the bar keeps a quarter of the track.
+      const trackWidth = sweep.getBoundingClientRect().width;
+      const figureWidth = sweep.parentElement?.getBoundingClientRect().width ?? 0;
+      await expect(Math.abs(trackWidth - figureWidth)).toBeLessThan(0.5);
+      await expect(trackWidth).toBeGreaterThan(52);
+      const barWidth = Number.parseFloat(getComputedStyle(sweep, "::after").width);
+      await expect(Math.abs(barWidth - trackWidth / 4)).toBeLessThan(0.5);
+
       const shape = getComputedStyle(sweep);
       await expect(shape.animationName).toBe("working-sweep-in");
       await expect(shape.animationDuration).toBe("0.15s");
@@ -262,6 +266,27 @@ export const Compact: Story = {
 
     await waitFor(() => expect(canvasElement.querySelector("[data-compact]")).not.toBeNull());
     await expect(within(canvasElement).getByText("Healthy")).toBeInTheDocument();
+  },
+};
+
+/** The compact card at work: each sweep takes the room after its icon. */
+export const CompactAtWork: Story = {
+  args: { cells: [NOW, HEADROOM_WORKING, BLAST_WORKING] },
+  play: async ({ canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
+    if (!scroller) throw new Error("the story should mount the scroller");
+    scroller.scrollTop = 120;
+    scroller.dispatchEvent(new Event("scroll"));
+    await waitFor(() => expect(canvasElement.querySelector("[data-compact]")).not.toBeNull());
+
+    const sweeps = canvasElement.querySelectorAll<HTMLElement>("[data-slot=working-sweep]");
+    await expect(sweeps).toHaveLength(2);
+    for (const sweep of Array.from(sweeps)) {
+      const trackWidth = sweep.getBoundingClientRect().width;
+      const figureWidth = sweep.parentElement?.getBoundingClientRect().width ?? 0;
+      await expect(Math.abs(trackWidth - figureWidth)).toBeLessThan(0.5);
+      await expect(trackWidth).toBeGreaterThan(34);
+    }
   },
 };
 

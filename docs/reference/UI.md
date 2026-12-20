@@ -1411,7 +1411,8 @@ The inspector shows three groups, in this order:
      not. That limit is a thread pool, a rate limit, or a node that goes down.
    - A working cell shows no loading words. Its figure is a sweep, and its caption row is empty.
      The loading words are its name and its hover text. In the sweep, a short bar crosses a
-     thin track and then rests. It shows after a delay of 150 ms, and it then takes 150 ms to
+     thin track and then rests. The track fills the width of the figure, and in the compact card
+     the room after the icon. The bar is a quarter of the track. It shows after a delay of 150 ms, and it then takes 150 ms to
      fade in. With reduced motion the bar stays still and dim. The sweep comes from Carbon, and
      `THIRD-PARTY-NOTICES.md` gives its licence.
    - After an edit, and on the first load, the Headroom and "If this dies" cells both show the
