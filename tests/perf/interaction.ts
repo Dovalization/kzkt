@@ -231,9 +231,9 @@ export const editToAnswer = (
         const label = [...document.querySelectorAll("label")].find((candidate) =>
           candidate.textContent?.trim().startsWith("Service time (p50)"),
         );
-        const input = label?.querySelector("input");
+        const input = label && document.getElementById(label.htmlFor);
         const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        if (!timings || !input || !setValue) {
+        if (!timings || !(input instanceof HTMLInputElement) || !setValue) {
           reject(new Error("No solve timings, or no service time in the inspector"));
           return;
         }
@@ -267,9 +267,12 @@ export const editToAnswer = (
   );
 
 /**
- * The round trip of the headroom ladder that an edit starts. The edit goes through the design
- * store, as the inspector's does, so the traffic strip stays open. Headroom must be asked already,
- * and it asks again one live answer after the edit.
+ * The round trip of the headroom ladder that an edit starts: from its first rung request to the
+ * reply of its last. The edit goes through the design store, as the inspector's does, so the traffic
+ * strip stays open. Headroom must be asked already, and it asks again one live answer after the edit.
+ *
+ * The pool posts a batch's successor inside the handler of its last reply, so once every rung
+ * request since the edit has a reply, no later batch is coming and the ladder is whole.
  */
 export const headroomLadderRoundTrip = (
   page: Page,
@@ -292,20 +295,21 @@ export const headroomLadderRoundTrip = (
           .dispatch({ op: "setParam", nodeId: id, key: "serviceTimeP50Ms", value }, "perf edit");
 
         const check = () => {
-          const request = timings.requests.find(
-            (each) => each.kind === "ladder" && each.at >= editedAt,
+          const rungs = timings.requests.filter(
+            (each) => each.kind === "rung" && each.at >= editedAt,
           );
-          const reply =
-            request &&
-            timings.replies.find(
-              (each) => each.worker === request.worker && each.id === request.id,
-            );
-          if (request && reply) {
-            resolve(reply.at - request.at);
+          const replies = rungs.map((rung) =>
+            timings.replies.find((each) => each.worker === rung.worker && each.id === rung.id),
+          );
+          const firstRequestAt = rungs[0]?.at;
+          const isWhole = rungs.length > 0 && replies.every((reply) => reply !== undefined);
+          if (firstRequestAt !== undefined && isWhole) {
+            const lastReplyAt = Math.max(...replies.map((reply) => reply?.at ?? 0));
+            resolve(lastReplyAt - firstRequestAt);
             return;
           }
           if (performance.now() - editedAt > 60_000) {
-            reject(new Error("No ladder within 60 seconds of the edit"));
+            reject(new Error("No whole ladder within 60 seconds of the edit"));
             return;
           }
           requestAnimationFrame(check);
