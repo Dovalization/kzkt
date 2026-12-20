@@ -46,7 +46,7 @@ const SETTLED_HEADROOM: HealthCellWords = {
   tone: "status-shedding",
   figure: toned("4.25×"),
   compactFigure: toned("4.25×"),
-  caption: "then starts shedding",
+  caption: "starts shedding",
   name: "Headroom 4.25×, then starts shedding",
   detail: (
     <>
@@ -128,7 +128,7 @@ const visibleText = (canvasElement: HTMLElement, text: string) =>
 /** The run ended: the first factor where it gives way, and the nodes a stop takes with it. */
 export const Settled: Story = {
   play: async ({ canvasElement }) => {
-    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("then starts shedding");
+    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("4.25×starts shedding");
     await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3go down with it");
 
     // Three rows of 32 px, and the figures end on one line while the captions start on one line.
@@ -142,7 +142,7 @@ export const Settled: Story = {
       return text.getBoundingClientRect().right;
     });
     await expect(new Set(figureRights.map(Math.round)).size).toBe(1);
-    const captionLefts = ["utilisation", "then starts shedding", "go down with it"].map(
+    const captionLefts = ["utilisation", "starts shedding", "go down with it"].map(
       (caption) => within(canvasElement).getByText(caption).getBoundingClientRect().left,
     );
     await expect(new Set(captionLefts.map(Math.round)).size).toBe(1);
@@ -150,8 +150,8 @@ export const Settled: Story = {
 };
 
 /**
- * The longest caption, "then exhausts its thread pool", fits at 360 px beside every status word
- * but "Rate limited" and "Pool exhausted", which are wider than "If this dies".
+ * The longest caption, "exhausts its thread pool", fits at 360 px. Beside "Pool exhausted", the
+ * widest status word, Chromium on Linux cuts it with "…", and the row's name keeps the words.
  */
 export const LongestCaption: Story = {
   args: {
@@ -159,14 +159,14 @@ export const LongestCaption: Story = {
       NOW,
       {
         ...SETTLED_HEADROOM,
-        caption: "then exhausts its thread pool",
+        caption: "exhausts its thread pool",
         name: "Headroom 4.25×, then exhausts its thread pool",
       },
       TAKES_THREE,
     ],
   },
   play: async ({ canvasElement }) => {
-    const caption = within(canvasElement).getByText("then exhausts its thread pool");
+    const caption = within(canvasElement).getByText("exhausts its thread pool");
     await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };

@@ -21,8 +21,8 @@ import {
   formatReachingTraffic,
   formatTakenCaption,
   formatTakenName,
-  formatThenCaption,
 } from "./health-card-words";
+import { STATUS_VERB } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { BlastRadiusWork } from "./use-blast-radius";
@@ -170,7 +170,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
     }
 
     const figure = formatFactor(point.atTrafficFactor);
-    const caption = formatThenCaption(point.status);
+    const caption = STATUS_VERB[point.status];
     const holds =
       range.lowerFactor > 0 && `Holds at ${formatFactor(range.lowerFactor)}, not at ${figure}`;
 
@@ -181,7 +181,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         figure: <span className={TEXT_TONE[tone]}>{figure}</span>,
         compactFigure: <span className={TEXT_TONE[tone]}>{figure}</span>,
         caption,
-        name: `Headroom ${figure}, ${caption}`,
+        name: `Headroom ${figure}, then ${caption}`,
         detail: (
           <>
             {reading && <p className="text-muted-foreground">{reading.detail}</p>}

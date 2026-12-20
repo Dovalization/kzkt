@@ -129,7 +129,7 @@ describe("the Headroom cell while the ladder runs", () => {
 
     const cell = within(cellOf("headroom"));
     expect(cell.getByText("4.25×")).toBeInTheDocument();
-    expect(cell.getByText("then exhausts its thread pool")).toBeInTheDocument();
+    expect(cell.getByText("exhausts its thread pool")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
   });
 

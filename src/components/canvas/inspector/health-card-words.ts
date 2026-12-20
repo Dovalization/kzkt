@@ -1,12 +1,9 @@
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
-import { STATUS_LABEL, STATUS_VERB } from "./status";
+import { STATUS_LABEL } from "./status";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
-
-/** What the node does at the headroom figure: "then starts shedding". */
-export const formatThenCaption = (status: NodeStatus): string => `then ${STATUS_VERB[status]}`;
 
 /** What a node that fails at today's traffic already does: "already shedding". */
 export const formatAlreadyCaption = (status: NodeStatus): string =>

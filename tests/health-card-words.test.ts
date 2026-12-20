@@ -5,17 +5,11 @@ import {
   formatReachingTraffic,
   formatTakenCaption,
   formatTakenName,
-  formatThenCaption,
 } from "@/components/canvas/inspector/health-card-words";
 
 /** The words of the health card (ADR-052), each one as the product owner approved it. */
 
 describe("the Headroom captions", () => {
-  it("say what the node does at the figure", () => {
-    expect(formatThenCaption("shedding")).toBe("then starts shedding");
-    expect(formatThenCaption("queueing")).toBe("then exhausts its thread pool");
-  });
-
   it("say what a node that fails today already does", () => {
     expect(formatAlreadyCaption("shedding")).toBe("already shedding");
     expect(formatAlreadyCaption("saturated")).toBe("already saturated");
