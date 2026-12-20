@@ -32,7 +32,7 @@ import { useTextBuffer } from "./use-text-buffer";
 const TRAFFIC = { min: 0, max: 16, step: TRAFFIC_STEP };
 
 /** What `.canvas` and the board's overlays read to sit below the strip. */
-const STRIP_HEIGHT_PROPERTY = "--traffic-strip-height";
+export const TRAFFIC_STRIP_HEIGHT_PROPERTY = "--traffic-strip-height";
 
 export const TRAFFIC_STRIP_ID = "traffic-strip";
 
@@ -81,7 +81,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     if (!strip || !canvas) return;
 
     const handleResize = (): void => {
-      canvas.style.setProperty(STRIP_HEIGHT_PROPERTY, `${String(strip.offsetHeight)}px`);
+      canvas.style.setProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY, `${String(strip.offsetHeight)}px`);
     };
     handleResize();
     const observer = new ResizeObserver(handleResize);
@@ -89,7 +89,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
     return () => {
       observer.disconnect();
-      canvas.style.removeProperty(STRIP_HEIGHT_PROPERTY);
+      canvas.style.removeProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY);
     };
   }, []);
 
