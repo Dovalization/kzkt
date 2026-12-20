@@ -3,6 +3,7 @@
 import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
+import { HeadroomProvider } from "./headroom-provider";
 import { InteractionProvider } from "./interaction-provider";
 import { SolutionProvider } from "./solution-provider";
 
@@ -43,7 +44,9 @@ export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
       <InteractionProvider>
         <SolutionProvider>
           <AttemptProvider>
-            <FindingsProvider>{children}</FindingsProvider>
+            <FindingsProvider>
+              <HeadroomProvider>{children}</HeadroomProvider>
+            </FindingsProvider>
           </AttemptProvider>
         </SolutionProvider>
       </InteractionProvider>

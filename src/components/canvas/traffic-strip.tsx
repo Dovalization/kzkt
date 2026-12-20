@@ -13,8 +13,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "./design-provider";
-import { HeadroomPanel, useHeadroom, useSweepPlay } from "./headroom";
+import { HeadroomPanel, useSweepPlay } from "./headroom";
 import { HeadroomPins } from "./headroom-pins";
+import { useHeadroom } from "./headroom-provider";
 import { FieldSelect } from "./inspector/field-select";
 import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
@@ -189,7 +190,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           />
           <HeadroomPins
             points={headroom.points ?? []}
-            isAnswered={headroom.points !== undefined}
+            isAnswered={!headroom.isRunning}
             recoversUpTo={headroom.recoversUpTo}
             max={TRAFFIC.max}
           />
@@ -298,7 +299,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 <RequestClassLatencies />
               </div>
               <div className="border-t border-border p-4">
-                <HeadroomPanel headroom={headroom} sliderStep={TRAFFIC.step} />
+                <HeadroomPanel headroom={headroom} />
               </div>
             </PopoverContent>
           </Popover>

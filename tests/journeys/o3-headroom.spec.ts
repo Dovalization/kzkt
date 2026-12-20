@@ -22,10 +22,8 @@ test("O3.2: the board names the first node to saturate, and the request types be
 }) => {
   await openTrafficPanel(page);
   const traffic = await openTrafficDetails(page);
-  await traffic.getByRole("button", { name: "What breaks first?" }).click();
 
-  await expect(traffic).toContainText("Holds to");
-  await expect(traffic).toContainText("gives way at 2.5×");
+  await expect(traffic).toContainText("Headroom 2.5×");
   const firstToGiveWay = traffic.getByText("Checkout API").first();
   await expect(firstToGiveWay).toBeVisible();
   await expect(traffic).toContainText("exhausts its thread pool");

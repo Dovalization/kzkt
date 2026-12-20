@@ -1,6 +1,7 @@
 import { expect, screen, waitFor } from "storybook/test";
 
-import { HeadroomPanel, useHeadroom } from "@/components/canvas/headroom";
+import { HeadroomPanel } from "@/components/canvas/headroom";
+import { useHeadroom } from "@/components/canvas/headroom-provider";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import { canvasHarness, designScene } from "./harness";
@@ -17,16 +18,15 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * out at exactly the slider's own maximum. `TrafficStrip.stories.tsx` is
  * where that pairing is shown; this is the panel underneath, on its own.
  *
- * Still behind a button, and the reason is not cost — the whole nine-rung
- * ladder is about three milliseconds. It is the pull half of "advisory must not
- * nag": the rules volunteer what they noticed, this answers when asked.
+ * Always on (ADR-052): the ladder runs for the design on screen, with no ask, and
+ * runs again when what it solves changes.
  */
 function HeadroomStory() {
   const headroom = useHeadroom();
 
   // No popover to dismiss in a story, so playing has nothing to get out of the
   // way of.
-  return <HeadroomPanel headroom={headroom} sliderStep={0.25} />;
+  return <HeadroomPanel headroom={headroom} />;
 }
 
 const LADDER_TIMEOUT_MS = 15_000;
@@ -47,19 +47,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Unasked, which is how it sits until somebody wants the answer. */
-export const Unasked: Story = {};
-
 /**
- * Asked. Every figure comes from the same pure `solve()` the board uses, run at
+ * Answered, with no ask. Every figure comes from the same pure `solve()` the board uses, run at
  * each rung — and the nodes that never give way are listed too, which the
  * answer itself omits. A full quiet bar is the background the short bright ones
  * read against, so nothing is buried by saying so.
  */
 export const Answered: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
     // The note under the rows shows its first sentence; the button holds the rest.
     await expect(
       await canvas.findByText(/^Turning up user traffic only\./, undefined, {
@@ -113,11 +108,9 @@ export const RecoversFromAStorm: Story = {
       className: "w-96 border border-border bg-card p-4",
     }),
   ],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
+  play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(/gives way at 3×\. Recovers from a storm up to 1×\./, undefined, {
+      await canvas.findByText(/Recovers from a storm up to 1×\./, undefined, {
         timeout: LADDER_TIMEOUT_MS,
       }),
     ).toBeVisible();
@@ -138,8 +131,6 @@ export const ARowMovesTheSlider: Story = {
     </>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
     const rows = await waitFor(
       () => {
         const found = canvas.getAllByRole("button", { name: /\d×$/ });
@@ -169,9 +160,7 @@ export const ALongDetailWraps: Story = {
       className: "w-72 border border-border bg-card p-4",
     }),
   ],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
+  play: async ({ canvas }) => {
     const details = await canvas.findAllByText(/\d+% utilisation/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
@@ -244,9 +233,7 @@ export const SaturationNamesItsLimit: Story = {
       className: "w-96 border border-border bg-card p-4",
     }),
   ],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
+  play: async ({ canvas }) => {
     const detail = await canvas.findByText(/saturates from 100% utilisation, at 10\d%/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
@@ -321,8 +308,6 @@ export const AWriteBoundStore: Story = {
     }),
   ],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
     const replicasLine = await canvas.findByText(/^spread its reads, not its writes/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
@@ -389,9 +374,7 @@ export const ARateLimitedProvider: Story = {
       className: "w-96 border border-border bg-card p-4",
     }),
   ],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
-
+  play: async ({ canvas }) => {
     const detail = await canvas.findByText(
       /^refuses above its rate limit of 100 rps · \d+% of the limit$/,
       undefined,

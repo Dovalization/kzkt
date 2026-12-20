@@ -22,7 +22,7 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
-/** The multiple of the traffic in a tick of "What breaks first?", from its name. */
+/** The multiple of the traffic in a pin of the headroom, from its name. */
 const breakingPointNames = (page: Page): Promise<string[]> =>
   page
     .getByRole("button", { name: /^[\d.]+×, where / })
@@ -30,10 +30,9 @@ const breakingPointNames = (page: Page): Promise<string[]> =>
       ticks.map((tick) => tick.getAttribute("aria-label") ?? tick.getAttribute("title") ?? ""),
     );
 
-const askWhatBreaksFirst = async (page: Page): Promise<void> => {
+const waitForHeadroom = async (page: Page): Promise<void> => {
   await openTrafficPanel(page);
   await openTrafficDetails(page);
-  await page.getByRole("button", { name: "What breaks first?" }).click();
   await expect(page.getByRole("button", { name: /^[\d.]+×, where / }).first()).toBeVisible();
 };
 
@@ -51,7 +50,7 @@ const USAGE_ROW = /(?:No traffic|Healthy|Pool exhausted|Saturated|Shedding|Down)
 test("D3.1: the board names the nodes that give way, and the multiple of the traffic", async ({
   page,
 }) => {
-  await askWhatBreaksFirst(page);
+  await waitForHeadroom(page);
 
   const names = await breakingPointNames(page);
   const panelText = await page.getByRole("dialog", { name: "Details" }).innerText();
@@ -62,21 +61,16 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
   });
 });
 
-test("D3.1: the traffic that the design holds is below the traffic where it gives way", async ({
-  page,
-}) => {
-  await askWhatBreaksFirst(page);
+test("D3.1: the headroom is the first pin, at a position the slider can take", async ({ page }) => {
+  await waitForHeadroom(page);
 
   const [firstBreak = ""] = await breakingPointNames(page);
-  const summary =
-    (await page.getByText(/^Holds to [\d.]+×, gives way at [\d.]+×$/).textContent()) ?? "";
-  const [, holdsTo = "", givesWayAt = ""] =
-    /^Holds to ([\d.]+)×, gives way at ([\d.]+)×$/.exec(summary) ?? [];
+  const summary = (await page.getByText(/^Headroom [\d.]+×$/).textContent()) ?? "";
+  const [, headroom = ""] = /^Headroom ([\d.]+)×$/.exec(summary) ?? [];
 
-  expect(Number.parseFloat(holdsTo)).toBeLessThan(Number.parseFloat(givesWayAt));
-  expect(Number.parseFloat(givesWayAt)).toBe(Number.parseFloat(firstBreak));
+  expect(Number.parseFloat(headroom)).toBe(Number.parseFloat(firstBreak));
   // A position the slider can take, not a rung of the coarse ladder.
-  expect(Number.parseFloat(givesWayAt) % 0.25).toBe(0);
+  expect(Number.parseFloat(headroom) % 0.25).toBe(0);
 });
 
 test("D3.3: the header gives the median as well as the tail", async ({ page }) => {

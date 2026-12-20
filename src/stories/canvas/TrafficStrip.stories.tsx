@@ -194,36 +194,12 @@ export const AnAssumedRate: Story = {
 
 const LADDER_TIMEOUT_MS = 15_000;
 
-type UserEvent = Parameters<NonNullable<Story["play"]>>[0]["userEvent"];
-
-/** The question is asked in Details, and the popover is closed again so the track is in view. */
-const askInDetails = async (strip: HTMLElement, userEvent: UserEvent): Promise<void> => {
-  await userEvent.click(within(strip).getByRole("button", { name: /^Details/ }));
-  const details = await screen.findByRole("dialog", { name: "Details" });
-  await userEvent.click(within(details).getByRole("button", { name: "What breaks first?" }));
-  await userEvent.keyboard("{Escape}");
-};
-
-/** Before anybody asks, the track shows its scale and no pin. */
-export const NotAskedYet: Story = {
-  decorators: [canvasHarness({ scene: designScene() })],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
-    const strip = await canvas.findByRole("region", { name: "Traffic" });
-
-    await expect(within(strip).getByText("16×")).toBeVisible();
-    await expect(within(strip).queryByRole("button", { name: "What breaks first?" })).toBeNull();
-    await expect(within(strip).queryByRole("button", { name: /where / })).toBeNull();
-  },
-};
-
 /** Two nodes give way at one multiple: one pin, one hit area, and both named in its label. */
 export const PinsAtOneFactorShareAPin: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
     const strip = await canvas.findByRole("region", { name: "Traffic" });
-    await askInDetails(strip, userEvent);
 
     const pin = await within(strip).findByRole(
       "button",
@@ -241,7 +217,6 @@ export const NothingBreaksHoldsTo16: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
     const strip = await canvas.findByRole("region", { name: "Traffic" });
-    await askInDetails(strip, userEvent);
 
     await expect(
       await within(strip).findByRole(
@@ -277,7 +252,6 @@ export const OneRowAt1440KeepsTheCloseButtonInside: Story = {
       );
 
     await expectCloseInside();
-    await askInDetails(strip, userEvent);
     await within(strip).findByRole("button", { name: /, where / }, { timeout: LADDER_TIMEOUT_MS });
     await expectCloseInside();
   },
@@ -291,7 +265,6 @@ export const APinShowsItsTagOnHover: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
     const strip = await canvas.findByRole("region", { name: "Traffic" });
-    await askInDetails(strip, userEvent);
     const pin = await within(strip).findByRole(
       "button",
       { name: PIN_NAME },
@@ -310,7 +283,6 @@ export const APinShowsItsTagOnFocus: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
     const strip = await canvas.findByRole("region", { name: "Traffic" });
-    await askInDetails(strip, userEvent);
     const pin = await within(strip).findByRole(
       "button",
       { name: PIN_NAME },
@@ -332,7 +304,6 @@ export const APressOpensThePanelOfThePin: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
     const strip = await canvas.findByRole("region", { name: "Traffic" });
-    await askInDetails(strip, userEvent);
     const pin = await within(strip).findByRole(
       "button",
       { name: PIN_NAME },
