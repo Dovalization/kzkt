@@ -236,6 +236,39 @@ export function useSweepPlay(
   return { play, isSweeping };
 }
 
+export interface BreakingPointReading {
+  label: string;
+  /** Why it gives way there, in the words of the row in Details. */
+  detail: string;
+  /** What moves the break, for a store whose writes are the limit. */
+  note: WriteLimitNote | undefined;
+}
+
+/**
+ * How a breaking point reads: the node's name, the reason it gives way and what moves it. One
+ * reading for the rows of Details and for the panel of a pin, so the two cannot say different things.
+ */
+export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPointReading {
+  const { design, workload } = useSolveInput();
+  const solution = useSolution();
+  const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
+
+  return (point) => {
+    const node = design.nodes.find((candidate) => candidate.id === point.nodeId);
+    const shedAbove = components.get(node?.componentId ?? "")?.baseline.shedAbove;
+    const rateLimitRps =
+      typeof node?.rateLimitRps === "number" && node.rateLimitRps > 0
+        ? node.rateLimitRps
+        : undefined;
+
+    return {
+      label: nodeLabel(point.nodeId, design, components),
+      detail: describeBreakingPoint(point, shedAbove, rateLimitRps),
+      note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
+    };
+  };
+}
+
 interface HeadroomMarksProps {
   points: readonly BreakingPoint[];
   recoversUpTo: number | undefined;
@@ -326,9 +359,8 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * engine is unchanged; only the drawing is.
  */
 export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
-  const { design, workload } = useSolveInput();
-  const solution = useSolution();
-  const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
+  const { design } = useSolveInput();
+  const readBreakingPoint = useBreakingPointReader();
   const interaction = useInteractionStore();
   const { points, recoversUpTo } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
@@ -370,20 +402,6 @@ export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
     (node) => !broken.has(node.id) && components.get(node.componentId)?.archetype !== "client",
   );
 
-  /**
-   * The threshold the rung's percentage is read against, so a breaking point
-   * cannot print the number of the line it has just crossed.
-   * `shared/lib/format.ts`, `formatUtilisation`.
-   */
-  const toShedThreshold = (nodeId: string): number | undefined =>
-    components.get(design.nodes.find((node) => node.id === nodeId)?.componentId ?? "")?.baseline
-      .shedAbove;
-
-  const toStatedRateLimit = (nodeId: string): number | undefined => {
-    const rateLimitRps = design.nodes.find((node) => node.id === nodeId)?.rateLimitRps;
-    return typeof rateLimitRps === "number" && rateLimitRps > 0 ? rateLimitRps : undefined;
-  };
-
   const stormAssumption =
     recovery === undefined
       ? ""
@@ -396,25 +414,17 @@ export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
 
       <div className="flex flex-col gap-1.5">
         {points.map((point) => {
-          const shedAbove = toShedThreshold(point.nodeId);
-          const detail = describeBreakingPoint(point, shedAbove, toStatedRateLimit(point.nodeId));
-          const writeLimitNote = findWriteLimitNote(
-            point.nodeId,
-            design,
-            solution,
-            writeRequestClassIds,
-            components,
-          );
+          const { label, detail, note } = readBreakingPoint(point);
 
           return (
             <HeadroomBar
               key={point.nodeId}
-              label={nodeLabel(point.nodeId, design, components)}
+              label={label}
               detail={detail}
               fraction={point.atTrafficFactor / ceiling}
               tone={STATUS_COLOUR[point.status]}
               value={formatFactor(point.atTrafficFactor)}
-              note={writeLimitNote}
+              note={note}
               onSelect={() => {
                 interaction.getState().setTrafficFactor(point.atTrafficFactor);
               }}
