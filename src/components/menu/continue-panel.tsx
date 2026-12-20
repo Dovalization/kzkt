@@ -5,9 +5,10 @@ import Link from "next/link";
 import { FolderOpen } from "lucide-react";
 
 import { MenuPanel } from "@/components/menu/menu-panel";
+import { useDesignTitles } from "@/components/menu/use-design-titles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { useRecentDesigns } from "@/components/workspace/use-recent-designs";
+import { toOpenedKey, useRecentDesigns } from "@/components/workspace/use-recent-designs";
 import { toStoreTitle } from "@/workspace/local-store";
 
 import type { OpenedDesign } from "@/components/workspace/use-recent-designs";
@@ -22,9 +23,12 @@ interface ContinuePanelProps {
 
 interface ContinueCellProps {
   opened: OpenedDesign;
+  /** The title of its file, once read. Until then the cell says the file's name. */
+  title: string | undefined;
 }
 
 const SHOWN_COUNT = 3;
+const NO_DESIGNS: OpenedDesign[] = [];
 
 /** One height for all three states, so the page does not move when the designs arrive. */
 const BODY_CLASS = "grid min-h-16 sm:grid-cols-3";
@@ -37,6 +41,7 @@ const BODY_CLASS = "grid min-h-16 sm:grid-cols-3";
  */
 export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
   const listing = useRecentDesigns(stores, SHOWN_COUNT);
+  const titles = useDesignTitles(listing.kind === "read" ? listing.designs : NO_DESIGNS);
 
   const allDesigns = (
     <Link
@@ -73,12 +78,10 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
 
       {listing.kind === "read" && listing.designs.length > 0 && (
         <ul className={`${BODY_CLASS} divide-y divide-border sm:divide-x sm:divide-y-0`}>
-          {listing.designs.map((opened) => (
-            <ContinueCell
-              key={`${opened.store.workspaceId}:${opened.repository.repository.id}:${opened.design}`}
-              opened={opened}
-            />
-          ))}
+          {listing.designs.map((opened) => {
+            const openedKey = toOpenedKey(opened);
+            return <ContinueCell key={openedKey} opened={opened} title={titles[openedKey]} />;
+          })}
         </ul>
       )}
     </MenuPanel>
@@ -86,7 +89,7 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
 }
 
 /** Its own component because the address is a hook. */
-function ContinueCell({ opened }: ContinueCellProps) {
+function ContinueCell({ opened, title }: ContinueCellProps) {
   const href = useDesignHref(opened.repository, opened.design, opened.store);
   const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(opened.store);
 
@@ -96,7 +99,7 @@ function ContinueCell({ opened }: ContinueCellProps) {
         href={href}
         className="flex h-full min-w-0 flex-col gap-1 px-4 py-3 transition-colors hover:bg-accent/40 focus-ring"
       >
-        <span className="truncate text-sm font-medium">{opened.design}</span>
+        <span className="truncate text-sm font-medium">{title ?? opened.design}</span>
         <span className="truncate text-xs text-muted-foreground">{keptIn}</span>
       </Link>
     </li>

@@ -1,5 +1,8 @@
-import { expect } from "storybook/test";
+import { buildSeedDesign } from "kzkt/design/new-design";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { expect, waitFor } from "storybook/test";
 
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { ContinuePanel } from "@/components/menu/continue-panel";
 import { SHARED_STORE, toAccountStore } from "@/workspace/local-store";
 import { commit } from "@/workspace/storage/history";
@@ -29,16 +32,22 @@ type Story = StoryObj<typeof meta>;
 const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 const OPENED_AT_MS = 1_700_000_000_000;
 
+/** A design file that parses, with this title. */
+const fileTitled = (title: string): string => {
+  const design = { ...buildSeedDesign(() => crypto.randomUUID()), title };
+  return buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+};
+
 /** One design in its own repository, opened `ageMinutes` before the others. */
-const seedOpened = async (store: LocalStore, design: string, ageMinutes: number) => {
+const seedOpened = async (
+  store: LocalStore,
+  design: string,
+  ageMinutes: number,
+  text = fileTitled(design),
+) => {
   const { workspaceId } = store;
   await initRepository(workspaceId, design);
-  await writeFile(
-    workspaceId,
-    design,
-    `${design}.design.yaml`,
-    `schema: kzkt/design@1\ntitle: ${design}\n`,
-  );
+  await writeFile(workspaceId, design, `${design}.design.yaml`, text);
   await commit(workspaceId, design, `Add ${design}`, AUTHOR);
   writeRecentDesign(workspaceId, design, design, OPENED_AT_MS - ageMinutes * 60_000);
 };
@@ -67,17 +76,18 @@ export const ThreeDesigns: Story = {
   beforeEach: async ({ args }) => {
     const [store] = args.stores;
     if (store === undefined) return;
-    await seedOpened(store, "checkout", 0);
-    await seedOpened(store, "payments", 60);
-    await seedOpened(store, "feed", 120);
-    await seedOpened(store, "oldest", 600);
+    await seedOpened(store, "checkout", 0, fileTitled("Checkout, with timeouts"));
+    await seedOpened(store, "payments", 60, fileTitled("Payments gateway"));
+    await seedOpened(store, "feed", 120, fileTitled("Feed read path"));
+    await seedOpened(store, "oldest", 600, fileTitled("The oldest"));
   },
   play: async ({ canvas }) => {
     const cells = await canvas.findAllByRole("listitem");
     await expect(cells).toHaveLength(3);
-    await expect(cells[0]).toHaveTextContent("checkout");
+    await waitFor(() => expect(cells[0]).toHaveTextContent("Checkout, with timeouts"));
     await expect(cells[0]).toHaveTextContent("My local designs");
-    await expect(canvas.queryByText("oldest")).toBeNull();
+    await expect(cells[1]).toHaveTextContent("Payments gateway");
+    await expect(canvas.queryByText("The oldest")).toBeNull();
   },
 };
 
@@ -94,5 +104,27 @@ export const SharedOnly: Story = {
     const cell = await canvas.findByRole("link", { name: /shared-checkout/ });
     await expect(cell).toHaveTextContent("Shared in this browser");
     await expect(cell).toHaveAttribute("href", "/designs/local/public/shared-checkout");
+  },
+};
+
+/** A design with no title, and one whose file does not parse, are named by their files. */
+export const NamedByTheFile: Story = {
+  args: {
+    stores: [toAccountStore({ accountId: "story-continue-file-name", login: "ada" })],
+    allDesignsHref: "/designs",
+  },
+  beforeEach: async ({ args }) => {
+    const [store] = args.stores;
+    if (store === undefined) return;
+    await seedOpened(store, "untitled", 0, fileTitled(""));
+    await seedOpened(store, "broken", 60, "schema: kzkt/design@1\ntitle: [unclosed\n");
+  },
+  play: async ({ canvas }) => {
+    const cells = await canvas.findAllByRole("listitem");
+    await expect(cells).toHaveLength(2);
+    // Give the titles time to arrive: a name that is still the name afterwards is the fallback.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect(cells[0]).toHaveTextContent("untitled");
+    await expect(cells[1]).toHaveTextContent("broken");
   },
 };
