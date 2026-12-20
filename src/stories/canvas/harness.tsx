@@ -16,6 +16,8 @@ import { toRepositoryId } from "@/workspace/repository";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Hovered } from "@/board/hovered";
+import type { Camera } from "@/board/projection";
+import type { LinkedSubject } from "@/board/subject-links";
 import type { EdgeSide } from "kzkt/design/design";
 import type { Design } from "kzkt/design/design";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -249,6 +251,10 @@ interface Seeded {
    * the board would have written.
    */
   hovered?: Hovered;
+  /** Where the board looks. `buildCameraFor` builds one that puts a subject where a story needs it. */
+  camera?: Camera;
+  /** The node or edge that a name in the frame is under the pointer of. */
+  linked?: LinkedSubject;
   /** Opens the component palette, which is closed until something triggers it. */
   paletteOpen?: boolean;
   /**
@@ -274,6 +280,8 @@ function Seed({
   groupId,
   trafficFactor,
   hovered,
+  camera,
+  linked,
   paletteOpen,
   connectingFrom,
   children,
@@ -285,6 +293,8 @@ function Seed({
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
     if (hovered !== undefined) setHovered(hovered);
+    if (camera !== undefined) interaction.getState().setCamera(camera);
+    if (linked !== undefined) interaction.getState().setLinked(linked);
     // Ahead of the palette, because opening it is what a released edge does and
     // closing it is what abandons one — the order is the behaviour.
     if (connectingFrom) {
@@ -302,7 +312,18 @@ function Seed({
     if (edgeId) setSelection(buildEdgeSelection(edgeId));
     else if (groupId) setSelection(buildGroupSelection(groupId));
     else if (nodeId) setSelection(buildNodeSelection([nodeId]));
-  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, paletteOpen, connectingFrom]);
+  }, [
+    interaction,
+    nodeId,
+    edgeId,
+    groupId,
+    trafficFactor,
+    hovered,
+    camera,
+    linked,
+    paletteOpen,
+    connectingFrom,
+  ]);
 
   return children;
 }
@@ -334,6 +355,8 @@ export const canvasHarness = (
         {...(options.groupId !== undefined && { groupId: options.groupId })}
         {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
         {...(options.hovered !== undefined && { hovered: options.hovered })}
+        {...(options.camera !== undefined && { camera: options.camera })}
+        {...(options.linked !== undefined && { linked: options.linked })}
         {...(options.paletteOpen !== undefined && { paletteOpen: options.paletteOpen })}
         {...(options.connectingFrom !== undefined && { connectingFrom: options.connectingFrom })}
       >
