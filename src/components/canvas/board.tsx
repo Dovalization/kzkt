@@ -37,6 +37,7 @@ import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
+import { buildRevealedCamera, getSubjectAnchor } from "@/board/subject-links";
 import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
@@ -737,6 +738,29 @@ export function Board() {
     const { camera, setCamera } = interaction.getState();
     setCamera(zoomCamera(camera, size, middle, zoomRequest.factor));
   }, [zoomRequest, interaction]);
+
+  const revealRequest = useInteraction((state) => state.revealRequest);
+  useEffect(() => {
+    if (revealRequest.count === 0 || revealRequest.subject === undefined) return;
+
+    const host = hostRef.current;
+    if (!host) return;
+
+    const anchor = getSubjectAnchor(
+      revealRequest.subject,
+      designStore.getState().design,
+      components,
+    );
+    if (!anchor) return;
+
+    const size = { width: host.clientWidth, height: host.clientHeight };
+    const covered = {
+      coveredTopPx: getCoveredTopPx(host),
+      coveredBottomPx: panelHeightRef.current,
+    };
+    const { camera, setCamera } = interaction.getState();
+    setCamera(buildRevealedCamera(camera, anchor, size, covered));
+  }, [revealRequest, interaction, designStore]);
 
   useEffect(() => {
     const host = hostRef.current;
