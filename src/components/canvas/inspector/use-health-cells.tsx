@@ -254,9 +254,9 @@ function useBlastRadiusCell(
 ): HealthCellWords {
   const { design } = useSolveInput();
   const [heldComparison, setHeldComparison] = useState<SolveComparison | undefined>(undefined);
-  if (!wait.isWaiting && work.kind === "answered" && work.comparison !== heldComparison) {
-    setHeldComparison(work.comparison);
-  }
+  const isNewAnswerShown =
+    !wait.isWaiting && work.kind === "answered" && work.comparison !== heldComparison;
+  if (isNewAnswerShown) setHeldComparison(work.comparison);
   const base = { kind: "dies" as const, label: "If this dies" };
 
   if (work.kind === "none") {
@@ -366,9 +366,8 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 
   const isBothAnswered = !headroom.isRunning && work.kind === "answered";
   const isPairOpen = isPairStarted || (pair?.ladderKey === ladderKey && pair?.isReleased === false);
-  if (isPairOpen && isBothAnswered && ladderKey !== undefined) {
-    setPair({ ladderKey, isReleased: true });
-  }
+  const isPairReleased = isPairOpen && isBothAnswered && ladderKey !== undefined;
+  if (isPairReleased) setPair({ ladderKey, isReleased: true });
 
   const isPairWaiting = isPairOpen && !isBothAnswered;
   const isHeadroomWaiting = headroom.isRunning || isPairWaiting;
