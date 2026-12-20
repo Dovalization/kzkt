@@ -283,9 +283,7 @@ export const Compact: Story = {
     scroller.scrollTop = 120;
     scroller.dispatchEvent(new Event("scroll"));
 
-    await waitFor(() =>
-      expect(canvasElement.querySelector("[data-compact]")).not.toBeNull(),
-    );
+    await waitFor(() => expect(canvasElement.querySelector("[data-compact]")).not.toBeNull());
     await expect(within(canvasElement).getByText("Healthy")).toBeInTheDocument();
   },
 };

@@ -104,7 +104,9 @@ export const HeadroomNamesTheThreadPool: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
-    await expect(within(canvasElement).getByText(/^exhausts its thread pool ·/, SHOWN)).toBeVisible();
+    await expect(
+      within(canvasElement).getByText(/^exhausts its thread pool ·/, SHOWN),
+    ).toBeVisible();
   },
 };
 

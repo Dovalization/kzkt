@@ -60,7 +60,9 @@ const SWEEP_SIZE = { full: "h-[3px] w-13", compact: "h-0.5 w-9" } as const;
 
 /** The shape of an answer still at work, in the place of its figure. Its motion is in `globals.css`. */
 export function WorkingSweep({ size }: WorkingSweepProps) {
-  return <span aria-hidden data-slot="working-sweep" className={cn("working-sweep", SWEEP_SIZE[size])} />;
+  return (
+    <span aria-hidden data-slot="working-sweep" className={cn("working-sweep", SWEEP_SIZE[size])} />
+  );
 }
 
 // The impact rows are a table of a name and its change, and at the default width each row wraps.
