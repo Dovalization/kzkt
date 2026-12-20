@@ -1,3 +1,5 @@
+import { expect } from "storybook/test";
+
 import { BlastRadius } from "@/components/canvas/inspector/blast-radius";
 
 import { canvasHarness, designScene, NODE } from "./harness";
@@ -8,12 +10,13 @@ import type { NodeInstance } from "kzkt/design/design";
 /**
  * What else stops working if this node does.
  *
- * The question a diagram cannot answer and a solve can: remove the node, run it
- * again, and report the difference. It is behind a button rather than always
- * shown because it costs a second solve and most of the time nobody is asking.
+ * The question a diagram cannot answer and a solve can: remove the node, run it again, and report
+ * the difference. It answers with no click, on a worker of its own. While a new answer is on its
+ * way the old figures are gone and the working words stand in their place, so a figure on screen
+ * is always the answer to the design on screen (ADR-052).
  *
- * `hasCapacity` false renders nothing at all — a `client` has no
- * capacity to lose, so "what breaks if it fails" is not a question about it.
+ * `hasCapacity` false renders nothing at all: a `client` has no capacity to lose, so "what breaks
+ * if it fails" is not a question about it.
  */
 const meta = {
   title: "Canvas/Inspector/BlastRadius",
@@ -40,15 +43,21 @@ const nodeFrom = (id: string): NodeInstance => {
   return node;
 };
 
-export const Unasked: Story = {
-  args: { node: nodeFrom(NODE.records), hasCapacity: true },
-};
-
-/** Asked. The readings and the list underneath only exist after the second solve. */
+/** Answered with no click. A node that others depend on takes them with it. */
 export const Answered: Story = {
   args: { node: nodeFrom(NODE.records), hasCapacity: true },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /what breaks/i }));
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("heading", { name: "Takes with it" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /what breaks/i })).toBeNull();
+  },
+};
+
+/** A node that nothing else depends on: one quiet line and no rows. */
+export const NothingElseBreaks: Story = {
+  args: { node: nodeFrom(NODE.mailer), hasCapacity: true },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Nothing else breaks")).toBeVisible();
+    await expect(canvas.queryByRole("heading", { name: "Takes with it" })).toBeNull();
   },
 };
 

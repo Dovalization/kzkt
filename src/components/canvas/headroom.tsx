@@ -30,7 +30,8 @@ import type { WriteLimitLine, WriteLimitNote } from "./write-limit";
  * to it is how the claim gets checked.
  *
  * **Still behind an ask.** The button is not a performance gate. It is the pull half of ADR-033: the
- * rules push what they noticed, and this and `BlastRadius` answer when asked.
+ * rules push what they noticed, and headroom answers when asked. `BlastRadius` no longer waits for a
+ * click (ADR-052).
  */
 
 /**

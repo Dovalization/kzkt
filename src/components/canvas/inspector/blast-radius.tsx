@@ -1,26 +1,21 @@
 "use client";
 
-import { useState } from "react";
-
-import { findBlastRadius } from "kzkt/simulation/blast-radius";
-
-import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
+import { WorkingLine } from "@/components/ui/working-line";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, isVisibleChange, signed, signedFixed } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
-import { useSolution, useSolveInput } from "../solution-provider";
+import { useSolveInput } from "../solution-provider";
 import { Reading } from "./reading";
 import { STATUS_LABEL } from "./status";
+import { useBlastRadius } from "./use-blast-radius";
 
 import type { NodeInstance } from "kzkt/design/design";
-import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
-
-/** Interrogation rather than advisory: you ask, and the board answers (ADR-033). It runs on click, not on render. */
+import type { NodeImpact } from "kzkt/simulation/solve-diff";
 
 interface BlastRadiusProps {
   node: NodeInstance;
@@ -33,22 +28,21 @@ interface ImpactRowProps {
   impact: NodeImpact;
 }
 
+/**
+ * What else stops working if this node does, answered with no click (ADR-052). While a new
+ * answer is on its way, the old rows are gone and the working line stands in their place.
+ */
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const input = useSolveInput();
-  const solution = useSolution();
-  const [comparison, setComparison] = useState<SolveComparison | undefined>(undefined);
 
   // A client has no `replicaCapacityRps`, so stopping it changes nothing: traffic
   // enters at `RequestClass.source` whatever its replica count. Offering the
   // question and answering "nothing happens" would read as the model being
   // wrong rather than the question being inapplicable.
-  if (!hasCapacity) return null;
+  const work = useBlastRadius(hasCapacity ? node.id : undefined);
+  if (work.kind === "none") return null;
 
-  const run = () => {
-    // Same pinned inputs, one field changed. Anything else and the delta
-    // reports the difference between two questions.
-    setComparison(findBlastRadius(input, node.id, solution, components));
-  };
+  const comparison = work.kind === "answered" ? work.comparison : undefined;
 
   // The node that died is the premise, not the consequence. "What breaks if
   // this dies" should not answer with "this dies".
@@ -60,11 +54,15 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
       <section className="flex flex-col gap-2 p-4">
         <SectionHeading>If this dies</SectionHeading>
 
-        <Button variant="outline" size="sm" className="self-start" onClick={run}>
-          What breaks?
-        </Button>
+        {work.kind === "working" && <WorkingLine words="Checking what breaks…" />}
 
-        {comparison && (
+        {comparison && elsewhere.length === 0 && (
+          <p className="text-sm leading-relaxed text-muted-foreground-subtle">
+            Nothing else breaks
+          </p>
+        )}
+
+        {comparison && elsewhere.length > 0 && (
           <div className="flex flex-col gap-1">
             {/* The p99 is of the requests that are answered, which is not all of them once
               the node is down. */}
@@ -96,23 +94,16 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
               />
             )}
 
-            {elsewhere.length > 0 ? (
-              <div className="mt-2 flex flex-col gap-1">
-                <h4 className="text-sm font-medium text-muted-foreground">Takes with it</h4>
-                {elsewhere.map((impact) => (
-                  <ImpactRow
-                    key={impact.nodeId}
-                    label={nodeLabel(impact.nodeId, input.design, components)}
-                    impact={impact}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Nothing else is affected. Whatever depends on this is not calling it on the path
-                this workload exercises.
-              </p>
-            )}
+            <div className="mt-2 flex flex-col gap-1">
+              <h4 className="text-sm font-medium text-muted-foreground">Takes with it</h4>
+              {elsewhere.map((impact) => (
+                <ImpactRow
+                  key={impact.nodeId}
+                  label={nodeLabel(impact.nodeId, input.design, components)}
+                  impact={impact}
+                />
+              ))}
+            </div>
           </div>
         )}
       </section>
