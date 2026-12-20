@@ -17,6 +17,10 @@ export interface OpenedDesign {
   openedAtMs: number;
 }
 
+/** One design among the opened ones, across stores. */
+export const toOpenedKey = (opened: OpenedDesign): string =>
+  `${opened.store.workspaceId}:${opened.repository.repository.id}:${opened.design}`;
+
 export type RecentListing = { kind: "reading" } | { kind: "read"; designs: OpenedDesign[] };
 
 /** A store's last opens whose design is still in its workspace. */
