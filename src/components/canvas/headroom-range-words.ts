@@ -6,7 +6,9 @@ import { formatFactor } from "@/shared/lib/format";
 export type HeadroomBand = { [Bound in keyof HeadroomRange]: number };
 
 export interface HeadroomRangeWords {
-  /** The figure or the range, after the word "Headroom". */
+  /** The figure or the range: "4.25×", "between 4× and 6×", "past 16×". */
+  figure: string;
+  /** The figure after the word "Headroom". */
   line: string;
   /** What the finished solves prove. Absent when the range is settled, where the reason is the node's own. */
   reason: string | undefined;
@@ -22,25 +24,19 @@ interface HeadroomRangeWordsInput {
   ceilingFactor: number;
 }
 
-/**
- * The words for a headroom range, from the first state of a run to the settled figure.
- *
- * A run only narrows the range, so the words go from a wide claim to a narrow one and never back.
- * The figure of a settled range is the first factor where it fails, as the breaking point is.
- */
-export const formatHeadroomRange = ({
+const readRangeWords = ({
   range,
   isSettled,
   ceilingFactor,
-}: HeadroomRangeWordsInput): HeadroomRangeWords => {
+}: HeadroomRangeWordsInput): Omit<HeadroomRangeWords, "line"> => {
   const { lowerFactor, upperFactor } = range;
 
   if (isSettled) {
     return {
-      line:
+      figure:
         upperFactor === undefined
-          ? `Headroom past ${formatFactor(ceilingFactor)}`
-          : `Headroom ${formatFactor(upperFactor)}`,
+          ? `past ${formatFactor(ceilingFactor)}`
+          : formatFactor(upperFactor),
       reason: undefined,
       band: undefined,
     };
@@ -49,16 +45,16 @@ export const formatHeadroomRange = ({
   if (upperFactor === undefined) {
     if (lowerFactor === 0) {
       return {
-        line: "Headroom …",
+        figure: "…",
         reason: `Trying traffic up to ${formatFactor(ceilingFactor)}`,
         band: { lowerFactor: 0, upperFactor: ceilingFactor },
       };
     }
     return {
-      line:
+      figure:
         lowerFactor >= ceilingFactor
-          ? `Headroom past ${formatFactor(ceilingFactor)}`
-          : `Headroom above ${formatFactor(lowerFactor)}`,
+          ? `past ${formatFactor(ceilingFactor)}`
+          : `above ${formatFactor(lowerFactor)}`,
       reason: `Holds at ${formatFactor(lowerFactor)}, still trying higher`,
       band: { lowerFactor: lowerFactor, upperFactor: ceilingFactor },
     };
@@ -66,7 +62,7 @@ export const formatHeadroomRange = ({
 
   if (lowerFactor === 0) {
     return {
-      line: `Headroom below ${formatFactor(upperFactor)}`,
+      figure: `below ${formatFactor(upperFactor)}`,
       reason: `Not at ${formatFactor(upperFactor)}, still trying lower`,
       band: { lowerFactor: 0, upperFactor: upperFactor },
     };
@@ -74,10 +70,21 @@ export const formatHeadroomRange = ({
 
   const isOneStepApart = upperFactor - lowerFactor <= TRAFFIC_STEP;
   return {
-    line: isOneStepApart
-      ? `Headroom ${formatFactor(upperFactor)}`
-      : `Headroom between ${formatFactor(lowerFactor)} and ${formatFactor(upperFactor)}`,
+    figure: isOneStepApart
+      ? formatFactor(upperFactor)
+      : `between ${formatFactor(lowerFactor)} and ${formatFactor(upperFactor)}`,
     reason: `Holds at ${formatFactor(lowerFactor)}, not at ${formatFactor(upperFactor)}`,
     band: { lowerFactor: lowerFactor, upperFactor: upperFactor },
   };
+};
+
+/**
+ * The words for a headroom range, from the first state of a run to the settled figure.
+ *
+ * A run only narrows the range, so the words go from a wide claim to a narrow one and never back.
+ * The figure of a settled range is the first factor where it fails, as the breaking point is.
+ */
+export const formatHeadroomRange = (input: HeadroomRangeWordsInput): HeadroomRangeWords => {
+  const { figure, reason, band } = readRangeWords(input);
+  return { figure, line: `Headroom ${figure}`, reason, band };
 };

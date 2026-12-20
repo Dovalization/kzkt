@@ -1,21 +1,13 @@
 "use client";
 
-import { useState } from "react";
-
-import { type HeadroomRange, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
-
-import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { formatHeadroomRange } from "./headroom-range-words";
+import { useHeadroomReading } from "./use-headroom-reading";
+
+import type { HeadroomRange } from "kzkt/simulation/traffic-sweep";
 
 const HEADROOM_WORD = "Headroom ";
-
-/** An update shows only after this long, so a quick one never flickers. */
-const UPDATE_DELAY_MS = 150;
-
-const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 
 interface HeadroomLineProps {
   range: HeadroomRange;
@@ -26,11 +18,6 @@ interface HeadroomLineProps {
   /** The tone of the settled figure: the status the node has where it gives way. */
   tone: Tone;
   className?: string | undefined;
-}
-
-interface SettledWords {
-  figure: string;
-  reason: string | undefined;
 }
 
 /**
@@ -47,44 +34,34 @@ export function HeadroomLine({
   tone,
   className,
 }: HeadroomLineProps) {
-  const words = formatHeadroomRange({
+  const { isUpdateShown, updating, settled } = useHeadroomReading({
     range,
-    isSettled: !isRunning,
-    ceilingFactor: CEILING_FACTOR,
+    isRunning,
+    settledReason,
   });
-  const isUpdateShown = useDelayedFlag(isRunning, UPDATE_DELAY_MS);
-
-  const settled: SettledWords = {
-    figure: words.line.slice(HEADROOM_WORD.length),
-    reason: settledReason,
-  };
-  const [lastSettled, setLastSettled] = useState<SettledWords | undefined>(undefined);
-  const isSettledChanged =
-    !isRunning && (lastSettled?.figure !== settled.figure || lastSettled.reason !== settled.reason);
-  if (isSettledChanged) setLastSettled(settled);
-  const shownSettled = isRunning ? lastSettled : settled;
 
   return (
     <div aria-live="polite" className={cn("flex min-h-10 flex-col", className)}>
-      {isRunning && isUpdateShown && <span className="sr-only">Updating headroom</span>}
-      {isRunning && isUpdateShown && (
+      {isUpdateShown && <span className="sr-only">Updating headroom</span>}
+      {isUpdateShown && (
         <>
           <p aria-hidden="true" className="working-line text-sm leading-5">
-            {words.line}
+            {HEADROOM_WORD}
+            {updating.figure}
           </p>
           <p aria-hidden="true" className="working-line text-xs leading-4">
-            {words.reason}
+            {updating.reason}
           </p>
         </>
       )}
-      {!(isRunning && isUpdateShown) && shownSettled && (
+      {!isUpdateShown && settled && (
         <>
           <p className="text-sm leading-5 text-muted-foreground">
             {HEADROOM_WORD}
-            <span className={cn("font-mono", TEXT_TONE[tone])}>{shownSettled.figure}</span>
+            <span className={cn("font-mono", TEXT_TONE[tone])}>{settled.figure}</span>
           </p>
-          {shownSettled.reason && (
-            <p className="text-xs leading-4 text-muted-foreground-subtle">{shownSettled.reason}</p>
+          {settled.reason && (
+            <p className="text-xs leading-4 text-muted-foreground-subtle">{settled.reason}</p>
           )}
         </>
       )}
