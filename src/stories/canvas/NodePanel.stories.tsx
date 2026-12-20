@@ -388,6 +388,15 @@ export const HeaderAtRest: Story = {
 
     await expect(header().getByText("App server · Compute")).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
+
+    // The ⓘ sits on the label row of the status cell, centred on it.
+    const centreOf = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const formula = header().getByRole("button", { name: "Formula for utilisation" });
+    const label = header().getByText("Healthy", { exact: true });
+    await expect(Math.abs(centreOf(formula) - centreOf(label))).toBeLessThanOrEqual(1);
     for (const label of ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
