@@ -4,6 +4,7 @@ import {
   formatAlreadyCaption,
   formatReachingTraffic,
   formatTakenCaption,
+  formatTakenName,
   formatThenCaption,
   hasNoFinishedRung,
   toCellRangeCaption,
@@ -67,7 +68,12 @@ describe("the figure of a running ladder in a cell", () => {
 });
 
 describe("the If this dies caption", () => {
-  it("counts the nodes a stop takes with it", () => {
-    expect(formatTakenCaption(3)).toBe("takes 3 with it");
+  it("leaves the count to the figure, so it is said once", () => {
+    expect(formatTakenCaption(3)).toBe("go down with it");
+    expect(formatTakenCaption(1)).toBe("goes down with it");
+  });
+
+  it("keeps the count in the name for a screen reader", () => {
+    expect(formatTakenName(3)).toBe("If this dies, takes 3 with it");
   });
 });

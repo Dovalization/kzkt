@@ -207,7 +207,7 @@ describe("the If this dies cell while the blast radius runs", () => {
     replyTo("impact");
 
     const cell = within(cellOf("dies"));
-    expect(cell.getByText(/^takes \d+ with it$/)).toBeInTheDocument();
+    expect(cell.getByText(/^go(es)? down with it$/)).toBeInTheDocument();
     expect(workingSweepsIn(cellOf("dies"))).toBe(0);
   });
 

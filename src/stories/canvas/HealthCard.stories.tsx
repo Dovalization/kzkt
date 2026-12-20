@@ -62,7 +62,7 @@ const TAKES_THREE: HealthCellWords = {
   tone: "status-saturated",
   figure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
   compactFigure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
-  caption: "takes 3 with it",
+  caption: "go down with it",
   name: "If this dies, takes 3 with it",
   detail: <p className="text-muted-foreground">Checkout API, Load balancer, Shoppers</p>,
 };
@@ -113,7 +113,7 @@ const visibleText = (canvasElement: HTMLElement, text: string) =>
 export const Settled: Story = {
   play: async ({ canvasElement }) => {
     await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("then starts shedding");
-    await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("takes 3 with it");
+    await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3go down with it");
   },
 };
 
