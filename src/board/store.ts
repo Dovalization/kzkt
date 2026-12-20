@@ -365,6 +365,14 @@ export interface InteractionState {
    */
   isPaletteOpen: boolean;
   /**
+   * Whether the traffic strip is open over the top of the board.
+   *
+   * Here rather than in the chip's own `useState` because the chip is in the bar and the strip is
+   * in the board's cell, and neither is inside the other. UI state on the same carve-out as
+   * `isPaletteOpen`: which panel is open is not Design data.
+   */
+  isTrafficStripOpen: boolean;
+  /**
    * The component the palette is pointing at, which the inspector describes.
    *
    * A component rather than a node, and that is the whole of what makes it a
@@ -411,6 +419,7 @@ export interface InteractionState {
   setSnapStep: (step: SnapStep) => void;
   /** Open or close the palette. `target` is the board point it was asked for. See `palettePoint`. */
   setPaletteOpen: (open: boolean, target?: Point) => void;
+  setTrafficStripOpen: (open: boolean) => void;
   setPreviewedComponent: (componentId: string | undefined) => void;
 }
 
@@ -504,6 +513,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // Closed. It is a dialog over the middle of the board, so leaving it up
       // would mean the board opens with its own canvas covered.
       isPaletteOpen: false,
+      isTrafficStripOpen: false,
       previewedComponent: undefined,
 
       setCamera: (next) => set({ camera: next }),
@@ -576,6 +586,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
           palettePoint: open ? target : undefined,
           ...(!open && get().gesture.kind === "newEdge" ? { gesture: IDLE } : {}),
         }),
+
+      setTrafficStripOpen: (open) => set({ isTrafficStripOpen: open }),
 
       setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),
     };
