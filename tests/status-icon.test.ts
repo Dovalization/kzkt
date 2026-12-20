@@ -1,0 +1,26 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { NodeStatus } from "kzkt/primitives";
+import { describe, expect, it } from "vitest";
+
+import { StatusIcon } from "@/components/canvas/status-icon";
+import { BY_STATUS } from "@/render/type-icons";
+
+const markupFor = (status: NodeStatus): string =>
+  renderToStaticMarkup(createElement(StatusIcon, { status }));
+
+describe("the frame's status icon", () => {
+  it.each(NodeStatus.options.filter((status) => BY_STATUS[status] !== undefined))(
+    "is the board's badge for %s",
+    (status) => {
+      expect(markupFor(status)).toContain(`lucide-${BY_STATUS[status]?.name ?? ""}`);
+    },
+  );
+
+  it("is nothing for a status the board gives no badge", () => {
+    const unbadged = NodeStatus.options.filter((status) => BY_STATUS[status] === undefined);
+
+    expect(unbadged.map(markupFor)).toEqual(unbadged.map(() => ""));
+  });
+});

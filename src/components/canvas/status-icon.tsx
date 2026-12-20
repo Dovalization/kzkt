@@ -3,6 +3,7 @@ import {
   Ban,
   CircleDashed,
   FlagTriangleRight,
+  Funnel,
   Layers,
   PowerOff,
   X,
@@ -17,6 +18,7 @@ import type { SVGProps } from "react";
 const ICON_BY_KEY: Record<string, typeof X> = {
   idle: CircleDashed,
   queueing: Layers,
+  limited: Funnel,
   shedding: Ban,
   saturated: ArrowBigDownDash,
   down: PowerOff,
