@@ -1,0 +1,187 @@
+import { type CoveredEdges } from "@/board/fit-to-design";
+import { type PanelSide, type ScreenRect } from "@/board/picking";
+import {
+  buildProjector,
+  type Camera,
+  type Point,
+  type ScreenSize,
+  type WorldRect,
+} from "@/board/projection";
+
+import { buildEdgeAttachments, buildEndpointLookup } from "./edge-attachments";
+import { EDGE_BADGE_RADIUS, getEdgeBadgeCentre } from "./edge-geometry";
+import { getCardBounds, getRectCentre } from "./node-geometry";
+
+import type { Design } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
+
+/**
+ * A node or an edge that the frame names and the user can point at.
+ */
+export type LinkedSubject = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
+
+export const isSameSubject = (left: LinkedSubject, right: LinkedSubject): boolean =>
+  left.kind === "node"
+    ? right.kind === "node" && left.nodeId === right.nodeId
+    : right.kind === "edge" && left.edgeId === right.edgeId;
+
+/** What must be in view for a subject to count as on screen, and the point that a marker aims at. */
+export interface SubjectAnchor {
+  point: Point;
+  rect: WorldRect;
+}
+
+/** An angle in radians, as `Math.atan2` gives it. */
+export type Radians = number;
+
+export interface MarkerPlacement {
+  point: Point;
+  /** `atan2` in screen space with y down, from the middle of the view to the subject. */
+  angle: Radians;
+  /** The side of the marker that its card opens on: toward the middle of the view. */
+  cardSide: PanelSide;
+}
+
+/** How far a marker stands in from the edge of the visible board, in screen pixels. */
+const MARKER_INSET_PX = 20;
+
+/** The board minus the parts that the traffic strip and the bottom panel cover. */
+export const getVisibleRect = (screen: ScreenSize, covered: CoveredEdges): ScreenRect => ({
+  minX: 0,
+  maxX: screen.width,
+  minY: covered.coveredTopPx,
+  maxY: screen.height - covered.coveredBottomPx,
+});
+
+/**
+ * For a node, the middle of the card and the whole card. For an edge, the point that its badges
+ * start from and a square of the badge radius around it: the middle of an edge is where its discs
+ * and its own panel are, and a long edge is often in part off screen, so its path is the wrong
+ * thing to test. `undefined` for a subject the design does not hold.
+ */
+export const getSubjectAnchor = (
+  subject: LinkedSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): SubjectAnchor | undefined => {
+  if (subject.kind === "node") {
+    const position = buildEndpointLookup(design, components)(subject.nodeId)?.position;
+    if (!position) return undefined;
+
+    const rect = getCardBounds(position);
+    return { point: getRectCentre(rect), rect };
+  }
+
+  const attachment = buildEdgeAttachments(design, components).get(subject.edgeId);
+  if (!attachment) return undefined;
+
+  const centre = getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment);
+  return {
+    point: centre,
+    rect: {
+      minX: centre.x - EDGE_BADGE_RADIUS,
+      maxX: centre.x + EDGE_BADGE_RADIUS,
+      minY: centre.y - EDGE_BADGE_RADIUS,
+      maxY: centre.y + EDGE_BADGE_RADIUS,
+    },
+  };
+};
+
+const toScreenRect = (rect: WorldRect, camera: Camera, screen: ScreenSize): ScreenRect => {
+  const projector = buildProjector(camera, screen);
+  const corner = projector.project({ x: rect.minX, y: rect.minY });
+  const opposite = projector.project({ x: rect.maxX, y: rect.maxY });
+
+  return {
+    minX: Math.min(corner.x, opposite.x),
+    maxX: Math.max(corner.x, opposite.x),
+    minY: Math.min(corner.y, opposite.y),
+    maxY: Math.max(corner.y, opposite.y),
+  };
+};
+
+/** The whole anchor rect, projected, lies inside what the covered edges leave visible. */
+export const isSubjectInView = (
+  anchor: SubjectAnchor,
+  camera: Camera,
+  screen: ScreenSize,
+  covered: CoveredEdges,
+): boolean => {
+  const shown = toScreenRect(anchor.rect, camera, screen);
+  const visible = getVisibleRect(screen, covered);
+
+  return (
+    shown.minX >= visible.minX &&
+    shown.maxX <= visible.maxX &&
+    shown.minY >= visible.minY &&
+    shown.maxY <= visible.maxY
+  );
+};
+
+const getCardSide = (towardsMiddle: Point): PanelSide => {
+  if (Math.abs(towardsMiddle.x) >= Math.abs(towardsMiddle.y)) {
+    return towardsMiddle.x >= 0 ? "right" : "left";
+  }
+  return towardsMiddle.y >= 0 ? "bottom" : "top";
+};
+
+/**
+ * Where a marker stands for a subject that is not in view: on the line from the middle of the
+ * visible board to the subject's point, where that line leaves the visible board pulled in by
+ * `MARKER_INSET_PX`. A subject exactly at the middle has no direction, and the marker points right.
+ */
+export const getMarkerPlacement = (
+  anchor: SubjectAnchor,
+  camera: Camera,
+  screen: ScreenSize,
+  covered: CoveredEdges,
+): MarkerPlacement => {
+  const visible = getVisibleRect(screen, covered);
+  const middle = {
+    x: (visible.minX + visible.maxX) / 2,
+    y: (visible.minY + visible.maxY) / 2,
+  };
+  const target = buildProjector(camera, screen).project(anchor.point);
+  const direction = { x: target.x - middle.x, y: target.y - middle.y };
+
+  const reachX = (visible.maxX - visible.minX) / 2 - MARKER_INSET_PX;
+  const reachY = (visible.maxY - visible.minY) / 2 - MARKER_INSET_PX;
+  const scaleX = direction.x === 0 ? Infinity : reachX / Math.abs(direction.x);
+  const scaleY = direction.y === 0 ? Infinity : reachY / Math.abs(direction.y);
+  const scale = Math.min(scaleX, scaleY);
+  const hasDirection = Number.isFinite(scale);
+
+  const point = hasDirection
+    ? { x: middle.x + direction.x * scale, y: middle.y + direction.y * scale }
+    : middle;
+
+  return {
+    point,
+    angle: Math.atan2(direction.y, direction.x),
+    cardSide: getCardSide({ x: -direction.x, y: -direction.y }),
+  };
+};
+
+/**
+ * The camera with the anchor point at the middle of the visible board, at the zoom it had. A
+ * subject already in view gets the same camera object back: a click on a name that is on screen
+ * moves nothing, and a zoom change on a click is a surprise.
+ */
+export const buildRevealedCamera = (
+  camera: Camera,
+  anchor: SubjectAnchor,
+  screen: ScreenSize,
+  covered: CoveredEdges,
+): Camera => {
+  if (isSubjectInView(anchor, camera, screen, covered)) return camera;
+
+  const visible = getVisibleRect(screen, covered);
+  const wantedAt = { x: (visible.minX + visible.maxX) / 2, y: (visible.minY + visible.maxY) / 2 };
+  const scale = buildProjector(camera, screen).getScaleAt(anchor.point);
+
+  return {
+    ...camera,
+    focusX: anchor.point.x - (wantedAt.x - screen.width / 2) / scale,
+    focusY: anchor.point.y + (wantedAt.y - screen.height / 2) / scale,
+  };
+};
