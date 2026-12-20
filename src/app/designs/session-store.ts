@@ -9,6 +9,7 @@ import { parseStoreSegment, SHARED_STORE, toAccountStore } from "@/workspace/loc
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { CommitAuthor } from "@/workspace/storage/history";
+import type { Session } from "next-auth";
 
 export interface SessionStore {
   kind: "visitor" | "account";
@@ -16,22 +17,36 @@ export interface SessionStore {
   author: CommitAuthor;
 }
 
-/**
- * The store of the session that reads a page. A session from before ADR-047 has no login, so it has
- * no address for its store, and signs in again to get one.
- */
-export const requireSessionStore = async (): Promise<SessionStore> => {
-  const session = await auth();
-  if (!session?.user?.id) {
+/** A session with no login is a visitor's here, since an account's store is addressed by its login. */
+const toSessionStore = (session: Session | null): SessionStore => {
+  if (!session?.user?.id || session.login === undefined) {
     return { kind: "visitor", store: SHARED_STORE, author: toCommitAuthor({}) };
   }
-  if (session.login === undefined) redirect("/sign-in");
 
   return {
     kind: "account",
     store: toAccountStore({ accountId: session.user.id, login: session.login }),
     author: toCommitAuthor({ ...session.user, gitHubLogin: session.gitHubLogin }),
   };
+};
+
+/**
+ * The store of the session that reads a page, for a page that is open to everybody: the menu.
+ *
+ * A session from before ADR-047 has no login, so it has no address for its store. Here it reads
+ * the shared store as a visitor does, and is not sent anywhere.
+ */
+export const readSessionStore = async (): Promise<SessionStore> => toSessionStore(await auth());
+
+/**
+ * The store of the session that reads a page. A session from before ADR-047 has no login, so it has
+ * no address for its store, and signs in again to get one.
+ */
+export const requireSessionStore = async (): Promise<SessionStore> => {
+  const session = await auth();
+  if (session?.user?.id && session.login === undefined) redirect("/sign-in");
+
+  return toSessionStore(session);
 };
 
 /** The account's store, for a page that has nothing for a visitor. */

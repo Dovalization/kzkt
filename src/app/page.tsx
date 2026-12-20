@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { FilePlus, Target, Upload } from "lucide-react";
 
-import { requireSessionStore } from "@/app/designs/session-store";
+import { readSessionStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ContinuePanel } from "@/components/menu/continue-panel";
@@ -20,7 +20,7 @@ const secondaryButton = cn(buttonVariants({ variant: "outline" }));
 
 export default async function MenuPage() {
   const scenarios = [...buildScenarioRegistry().values()];
-  const { kind, store } = await requireSessionStore();
+  const { kind, store } = await readSessionStore();
   const isSignedIn = kind === "account";
   const stores = isSignedIn ? [store, SHARED_STORE] : [SHARED_STORE];
   const allDesignsHref = isSignedIn
