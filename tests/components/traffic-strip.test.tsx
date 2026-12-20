@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -93,5 +93,17 @@ describe("the traffic strip", () => {
     expect(screen.getByText("Enters at")).toBeVisible();
     expect(screen.getByRole("button", { name: "Details" })).toBeVisible();
     expect(screen.getByRole("slider", { name: "Traffic multiplier" })).toBeVisible();
+  });
+
+  it("says the factor once: the label is Traffic and the readout carries the multiple", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    const strip = await screen.findByRole("region", { name: "Traffic" });
+
+    expect(within(strip).getByText("Traffic")).toBeVisible();
+    expect(within(strip).getByText("1× = 2.0k rps")).toBeVisible();
+    expect(within(strip).queryByText("1×")).toBeNull();
   });
 });
