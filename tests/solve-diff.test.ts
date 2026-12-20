@@ -76,10 +76,13 @@ describe("compareSolves", () => {
     const api = delta.affected.find((impact) => impact.nodeId === "api");
     expect(api?.status).toBeUndefined();
     expect(api?.errorRate).toBeGreaterThan(0.9);
+    expect(api?.after.status).toBe("healthy");
+    expect(api?.after.errorRate).toBe(killed.nodes.api?.errorRate);
 
     // And the store itself moves on both axes.
     const db = delta.affected.find((impact) => impact.nodeId === "db");
     expect(db?.status).toEqual({ from: "healthy", to: "down" });
+    expect(db?.after.status).toBe("down");
   });
 
   it("reports nothing when nothing moved", () => {

@@ -11,7 +11,11 @@ const comparisonWith = (errorRates: Record<string, number>): SolveComparison => 
   errorRate: 0.5,
   availability: -0.5,
   totalRps: 0,
-  affected: Object.entries(errorRates).map(([nodeId, errorRate]) => ({ nodeId, errorRate })),
+  affected: Object.entries(errorRates).map(([nodeId, errorRate]) => ({
+    nodeId,
+    errorRate,
+    after: { status: "healthy", errorRate },
+  })),
   appeared: [],
   disappeared: [],
 });
