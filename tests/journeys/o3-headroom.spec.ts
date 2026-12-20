@@ -46,7 +46,7 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   page,
 }) => {
   await selectNode(page, "Checkout API");
-  const headroom = page.getByRole("group", { name: "Headroom" });
+  const headroom = page.getByRole("button", { name: /^Headroom/ });
   await expect(headroom).toContainText("2.5×");
 
   await page.evaluate(() => {
@@ -62,13 +62,14 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
 
 test("O3.4: the compact header keeps the factor after the status figure", async ({ page }) => {
   await selectNode(page, "Checkout API");
-  await expect(page.getByRole("group", { name: "Headroom" })).toContainText("2.5×");
+  await expect(page.getByRole("button", { name: /^Headroom/ })).toContainText("2.5×");
 
   await page.locator("[data-slot=sidebar-content]").evaluate((scroller) => {
     scroller.scrollTop = 80;
   });
 
   const header = page.getByRole("region", { name: "Checkout API, now" });
-  await expect(header.getByText("2.5×")).toBeVisible();
-  await expect(page.getByRole("group", { name: "Headroom" })).toBeHidden();
+  await expect(header.getByRole("button", { name: /^Headroom 2\.5×/ })).toContainText("2.5×");
+  // The compact card keeps the figure and leaves the caption to the full card.
+  await expect(page.getByText("then exhausts its thread pool", { exact: true })).toBeHidden();
 });
