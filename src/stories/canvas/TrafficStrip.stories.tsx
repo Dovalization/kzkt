@@ -78,7 +78,7 @@ export const WideOneRow: Story = {
   decorators: [
     canvasHarness({ scene: designScene() }),
     (Story) => (
-      <div style={{ width: 1400 }}>
+      <div style={{ width: 1500 }}>
         <Story />
       </div>
     ),
@@ -91,6 +91,30 @@ export const WideOneRow: Story = {
 
     await expect(baseRate.getBoundingClientRect().top).toBeLessThan(
       track.getBoundingClientRect().bottom,
+    );
+  },
+};
+
+/**
+ * A laptop width below the one-row layout. Every control, the close button last, stays inside the
+ * strip: at 1280 and 1366 px the one-row layout pushed the close button off the screen.
+ */
+export const LaptopWidthKeepsEveryControlInside: Story = {
+  decorators: [
+    canvasHarness({ scene: designScene() }),
+    (Story) => (
+      <div style={{ width: 1366 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const close = within(strip).getByRole("button", { name: "Close the traffic strip" });
+
+    await expect(close.getBoundingClientRect().right).toBeLessThanOrEqual(
+      strip.getBoundingClientRect().right,
     );
   },
 };

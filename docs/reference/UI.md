@@ -98,7 +98,7 @@ The sweep controls sit in the traffic bar. A panel over the board would hide wha
 
 **The traffic strip is a panel over the top of the board** _(decided 2026-12-19)_. The chip in the
 traffic bar opens it. It holds the slider, the base rate, the request classes, the entry point
-and Details. It is as wide as the board's cell. It has one row when the strip is 80 rem wide or
+and Details. It is as wide as the board's cell. It has one row when the strip is 90 rem wide or
 more, and two rows when it is narrower. The strip decides this from its own width, not from the
 window. It reports its height as `--traffic-strip-height`. The inspector and the scenario panel
 start under it, so the strip never covers them. At 1024 px the open inspector keeps 422 px of
