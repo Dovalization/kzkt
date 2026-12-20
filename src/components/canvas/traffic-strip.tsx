@@ -22,7 +22,7 @@ import { LiveFigure } from "./live-figure";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { RequestClassLatencies } from "./request-class-latency";
-import { useScenario, useSolveInput } from "./solution-provider";
+import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
 /**
@@ -70,6 +70,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   const headroom = useHeadroom();
   const { play } = useSweepPlay(headroom.points, TRAFFIC.step);
   const scenario = useScenario();
+  const solution = useSolution();
   const { workload, design } = useSolveInput();
   const stripRef = useRef<HTMLElement>(null);
   const baseRateId = useId();
@@ -116,10 +117,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const isRateAssumed = workload.provenance?.rps?.source === "assumed";
-  const baseRateText =
-    typeof workload.rps === "number" && workload.rps > 0
-      ? `1× = ${formatRps(workload.rps)} rps`
-      : undefined;
+  const readout = `${formatFactor(trafficFactor)} = ${formatRps(solution.system.totalRps)} rps`;
   const requestClassesText = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
     : `${String(workload.requestClasses.length)} request classes`;
@@ -174,17 +172,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
         </Button>
 
         <div className="flex h-8 flex-col justify-center text-sm leading-tight">
-          <span className="text-xs text-muted-foreground">
-            Traffic{" "}
-            <span className="font-mono text-foreground">
-              <LiveFigure width={4}>{formatFactor(trafficFactor)}</LiveFigure>
-            </span>
-          </span>
+          <span className="text-xs text-muted-foreground">Traffic</span>
           <span
             className="font-mono text-foreground"
-            title="The headline rps. The slider and the multiples multiply it."
+            title="The multiple of the base rate, and the rps that enters the design at it."
           >
-            {baseRateText ?? "—"}
+            <LiveFigure width={16}>{readout}</LiveFigure>
           </span>
         </div>
 
