@@ -17,7 +17,7 @@ import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/form
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
-import { BlastRadius } from "./blast-radius";
+import { BlastRadiusFoot, BlastRadiusRow } from "./blast-radius";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
@@ -30,6 +30,7 @@ import { ParamField } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
 import { NodeHeadroomFigure, NodeHeadroomRow } from "./status-headroom";
+import { useBlastRadius } from "./use-blast-radius";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -98,6 +99,9 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     node.rateLimitRps === undefined ? "" : describeRateLimit(node.rateLimitRps);
   const limitsCaption = `${rateLimitCaption} ${capacityCaption}`.trim();
   const isSource = component.archetype === "client";
+  // A node with no capacity has none to lose, and asks nothing.
+  const hasCapacityToLose = (component.baseline.replicaCapacityRps ?? 0) > 0;
+  const blastRadiusWork = useBlastRadius(hasCapacityToLose ? node.id : undefined);
   const title = node.label ?? component.title;
   const category = CATEGORY_LABELS[component.category];
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
@@ -171,6 +175,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
         headroom={hasHeadroomRow ? <NodeHeadroomRow nodeId={node.id} /> : undefined}
         compactHeadroom={hasHeadroomRow ? <NodeHeadroomFigure nodeId={node.id} /> : undefined}
+        consequence={<BlastRadiusRow work={blastRadiusWork} nodeId={node.id} />}
+        consequenceFoot={<BlastRadiusFoot work={blastRadiusWork} nodeId={node.id} />}
       />
 
       <Separator />
@@ -217,8 +223,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           <ObservedSection node={node} state={state} />
         </>
       )}
-
-      <BlastRadius node={node} hasCapacity={(component.baseline.replicaCapacityRps ?? 0) > 0} />
 
       {component.caveats && component.caveats.length > 0 && (
         <>

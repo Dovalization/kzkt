@@ -1403,8 +1403,13 @@ The inspector shows three groups, in this order:
      shimmers, with the proof under it, and it shows no old figure. With reduced motion the text
      stays still.
    - When the header is compact, the factor follows the status figure.
+   - The row "If this dies" is the third row of the status block, after the headroom. It says what
+     else stops if the node stops. Under it are the nodes that the node takes with it, the worst
+     first, with their change in errors. The row names three at most, and then it gives a count.
+   - The two changes of the whole system are at the foot of the block, under a small label.
+   - A node with no capacity has no row. The compact header does not show the row.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
-3. **Context:** the owners, the notes, the caveats, Observed and "If this dies".
+3. **Context:** the owners, the notes, the caveats and Observed.
 
 The readings stay at the top when the form under them scrolls.
 

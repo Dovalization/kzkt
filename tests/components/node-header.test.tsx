@@ -25,7 +25,12 @@ interface HeadroomSlots {
   compactHeadroom: ReactNode;
 }
 
-const mountScrolled = (slots?: HeadroomSlots) => {
+interface ConsequenceSlots {
+  consequence: ReactNode;
+  consequenceFoot: ReactNode;
+}
+
+const mountScrolled = (slots?: Partial<HeadroomSlots & ConsequenceSlots>) => {
   const position = { top: 0 };
   const view = render(
     <div data-slot="sidebar-content">
@@ -38,6 +43,8 @@ const mountScrolled = (slots?: HeadroomSlots) => {
         compactReadings={compactReadings}
         headroom={slots?.headroom}
         compactHeadroom={slots?.compactHeadroom}
+        consequence={slots?.consequence}
+        consequenceFoot={slots?.consequenceFoot}
       />
       <div>The form</div>
     </div>,
@@ -166,6 +173,37 @@ describe("the headroom in the header", () => {
     mountScrolled();
 
     expect(screen.queryByText("Headroom row")).toBeNull();
+  });
+});
+
+describe("what a stop costs in the header", () => {
+  const slots: ConsequenceSlots = {
+    consequence: <p>Consequence row</p>,
+    consequenceFoot: <p>Consequence foot</p>,
+  };
+  const follows = (earlier: HTMLElement, later: HTMLElement) =>
+    Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("puts the row after the headroom and before the note, and the foot after the readings", () => {
+    mountScrolled({ ...slots, headroom: <p>Headroom row</p> });
+
+    const headroom = screen.getByText("Headroom row");
+    const row = screen.getByText("Consequence row");
+    const note = screen.getByText(/Sheds above 95%/);
+    const lastReading = screen.getByText("Cost");
+    const foot = screen.getByText("Consequence foot");
+    expect(follows(headroom, row)).toBe(true);
+    expect(follows(row, note)).toBe(true);
+    expect(follows(lastReading, foot)).toBe(true);
+  });
+
+  it("leaves the compact header as it was", () => {
+    const { scrollTo } = mountScrolled(slots);
+
+    scrollTo(25);
+
+    expect(screen.queryByText("Consequence row")).toBeNull();
+    expect(screen.queryByText("Consequence foot")).toBeNull();
   });
 });
 

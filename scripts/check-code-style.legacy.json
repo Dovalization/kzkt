@@ -610,9 +610,6 @@
     "src/components/canvas/headroom.tsx": {
       "HeadroomPanel": 2
     },
-    "src/components/canvas/inspector/blast-radius.tsx": {
-      "BlastRadius": 4
-    },
     "src/components/canvas/inspector/component-panel.tsx": {
       "ComponentPanel": 6
     },

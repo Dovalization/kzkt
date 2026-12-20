@@ -21,7 +21,9 @@ vi.stubGlobal("Worker", StandInWorker);
 // After the stub, deliberately — see `StandInWorker`.
 const { CanvasProviders } = await import("@/components/canvas/canvas-providers");
 const { useDesignStore } = await import("@/components/canvas/design-provider");
-const { BlastRadius } = await import("@/components/canvas/inspector/blast-radius");
+const { BlastRadiusFoot, BlastRadiusRow } =
+  await import("@/components/canvas/inspector/blast-radius");
+const { useBlastRadius } = await import("@/components/canvas/inspector/use-blast-radius");
 
 const WORDS = "Checking what breaks…";
 
@@ -40,7 +42,13 @@ function Selected({ nodeId }: { nodeId: string }) {
     tap.dispatch = designStore.getState;
   }, [designStore]);
   const node = designStore.getState().design.nodes.find((each) => each.id === nodeId);
-  return <BlastRadius node={node as NodeInstance} hasCapacity />;
+  const work = useBlastRadius((node as NodeInstance).id);
+  return (
+    <>
+      <BlastRadiusRow work={work} nodeId={nodeId} />
+      <BlastRadiusFoot work={work} nodeId={nodeId} />
+    </>
+  );
 }
 
 const replyToImpact = (index: number) => {
@@ -112,6 +120,7 @@ describe("the blast radius while it is worked out", () => {
     });
 
     expect(screen.queryByText("p99 of the answered")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "If this dies" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "If this dies" })).toBeInTheDocument();
+    expect(screen.getAllByText("If this dies")).toHaveLength(1);
   });
 });

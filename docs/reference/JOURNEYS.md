@@ -512,9 +512,11 @@ holds it.**
 
 **O3.3. I select a service, and the inspector says what breaks if it stops, with no click.**
 
-- The inspector shows what the other services lose when this one stops. It shows them without a
-  click, so a figure on the screen is always the answer for the design on the screen.
-- If nothing else breaks, the inspector says so in one line.
+- The status block has a row "If this dies". The row says what the other services lose when this
+  one stops. It shows it without a click, so a figure on the screen is always the answer for the
+  design on the screen.
+- When other services break, the row says how many, and names the worst three with their errors.
+- If nothing else breaks, the row says so in one line.
 - A move or a new name does not ask again. A change to a figure or to the traffic does ask again,
   and the old rows go while the new answer is on its way.
 
