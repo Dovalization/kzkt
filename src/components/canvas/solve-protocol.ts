@@ -1,4 +1,5 @@
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { findBlastRadius } from "kzkt/simulation/blast-radius";
 import { solve } from "kzkt/simulation/solver";
 import { type RungSummary, summariseRung } from "kzkt/simulation/traffic-sweep";
 
@@ -8,6 +9,7 @@ import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { Rule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { SolveStart } from "kzkt/simulation/solver/graph";
 
 /**
@@ -25,16 +27,26 @@ export interface FixAsk {
 export type FixResolution =
   { kind: "command"; command: Command } | { kind: "unreachable"; reason: FixUnreachableReason };
 
+/** `baseline` is the live answer for `input`, sent so the worker solves once rather than twice. */
+export interface ImpactAsk {
+  kind: "impact";
+  input: SolveInput;
+  nodeId: string;
+  baseline: SolveResult;
+}
+
 export type SolveAsk =
   | { kind: "solve"; input: SolveInput }
   | { kind: "rung"; input: SolveInput; from: SolveStart }
   | { kind: "system"; input: SolveInput }
+  | ImpactAsk
   | FixAsk;
 
 export type SolveAnswer =
   | { kind: "solve"; result: SolveResult }
   | { kind: "rung"; summary: RungSummary }
   | { kind: "system"; system: SolveResult["system"]; status: SolveResult["status"] }
+  | { kind: "impact"; comparison: SolveComparison }
   | { kind: "fix"; resolution: FixResolution };
 
 /**
@@ -76,6 +88,12 @@ export const answer = (request: SolveRequest): SolveReply => {
       const { system, status } = solve(request.input, { components });
       return { id: request.id, kind: "system", system, status };
     }
+    case "impact":
+      return {
+        id: request.id,
+        kind: "impact",
+        comparison: findBlastRadius(request.input, request.nodeId, request.baseline, components),
+      };
     case "fix":
       return { id: request.id, kind: "fix", resolution: resolveFixAsk(request) };
   }
