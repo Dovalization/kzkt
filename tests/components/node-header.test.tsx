@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NodeHeader, splitFigure } from "@/components/canvas/inspector/node-header";
 
 import type { HeaderReading } from "@/components/canvas/inspector/node-readings";
+import type { ReactNode } from "react";
 
 const readings: HeaderReading[] = [
   { label: "Offered", value: "1.2k rps" },
@@ -19,7 +20,12 @@ const compactReadings = [readings[0], readings[1], readings[3]].flatMap((reading
 
 const status = { label: "Healthy", value: "10% utilisation", compactValue: "10%" };
 
-const mountScrolled = () => {
+interface HeadroomSlots {
+  headroom: ReactNode;
+  compactHeadroom: ReactNode;
+}
+
+const mountScrolled = (slots?: HeadroomSlots) => {
   const position = { top: 0 };
   const view = render(
     <div data-slot="sidebar-content">
@@ -30,6 +36,8 @@ const mountScrolled = () => {
         notes={["Sheds above 95% utilisation, and saturates at 100%."]}
         readings={readings}
         compactReadings={compactReadings}
+        headroom={slots?.headroom}
+        compactHeadroom={slots?.compactHeadroom}
       />
       <div>The form</div>
     </div>,
@@ -123,6 +131,41 @@ describe("the node header once scrolled", () => {
     scrollTo(19);
     expect(screen.getByText("Cost")).toBeInTheDocument();
     expect(screen.getByText("10% utilisation")).toBeInTheDocument();
+  });
+});
+
+describe("the headroom in the header", () => {
+  const slots: HeadroomSlots = {
+    headroom: <p>Headroom row</p>,
+    compactHeadroom: <span>Compact factor</span>,
+  };
+  const follows = (earlier: HTMLElement, later: HTMLElement) =>
+    Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("puts the row directly under the status, before the shared note", () => {
+    mountScrolled(slots);
+
+    const status = screen.getByText("10% utilisation");
+    const row = screen.getByText("Headroom row");
+    const note = screen.getByText(/Sheds above 95%/);
+    expect(follows(status, row)).toBe(true);
+    expect(follows(row, note)).toBe(true);
+    expect(screen.queryByText("Compact factor")).toBeNull();
+  });
+
+  it("swaps the row for the factor after the status figure once compact", () => {
+    const { scrollTo } = mountScrolled(slots);
+
+    scrollTo(25);
+
+    expect(screen.queryByText("Headroom row")).toBeNull();
+    expect(follows(screen.getByText("10%"), screen.getByText("Compact factor"))).toBe(true);
+  });
+
+  it("adds nothing where the status already says it", () => {
+    mountScrolled();
+
+    expect(screen.queryByText("Headroom row")).toBeNull();
   });
 });
 
