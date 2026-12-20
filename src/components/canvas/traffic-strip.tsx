@@ -159,7 +159,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
       aria-label="Traffic"
       className="traffic-strip @container border-b border-border bg-card/90 backdrop-blur-sm"
     >
-      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-4 gap-y-4 px-4 py-2.5 @min-[80rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-4 gap-y-4 px-4 py-2.5 @min-[90rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
         <Button
           variant="outline"
 
@@ -204,7 +204,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[80rem]:contents">
+        <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
             <span className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
               <label htmlFor={baseRateId}>Base rate</label>
@@ -318,7 +318,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           size="icon"
           aria-label="Close the traffic strip"
           onClick={onClose}
-          className="col-start-4 row-start-1 @min-[80rem]:col-auto @min-[80rem]:row-auto"
+          className="col-start-4 row-start-1 @min-[90rem]:col-auto @min-[90rem]:row-auto"
         >
           <X aria-hidden />
         </Button>
