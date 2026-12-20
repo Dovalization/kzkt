@@ -1,4 +1,5 @@
-import { expect, within } from "storybook/test";
+import { withRps } from "kzkt/simulation/workload";
+import { expect, screen, within } from "storybook/test";
 
 import { TrafficControl } from "@/components/canvas/traffic-control";
 import { TrafficStrip } from "@/components/canvas/traffic-strip";
@@ -163,6 +164,16 @@ const importedScene = (): CanvasScene => {
   };
 };
 
+/** The starter at one request a second, where nothing gives way up to 16×. */
+const quietScene = (): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should give a design scene");
+  const { workload } = scene.design;
+  if (!workload) throw new Error("the story scene should carry a workload");
+
+  return { ...scene, design: { ...scene.design, workload: withRps(workload, 1) } };
+};
+
 /**
  * A rate that an import chose.
  *
@@ -178,5 +189,96 @@ export const AnAssumedRate: Story = {
     await expect(trigger).toHaveTextContent("assumed");
 
     await userEvent.click(trigger);
+  },
+};
+
+const LADDER_TIMEOUT_MS = 15_000;
+
+type UserEvent = Parameters<NonNullable<Story["play"]>>[0]["userEvent"];
+
+/** The question is asked in Details, and the popover is closed again so the track is in view. */
+const askInDetails = async (strip: HTMLElement, userEvent: UserEvent): Promise<void> => {
+  await userEvent.click(within(strip).getByRole("button", { name: /^Details/ }));
+  const details = await screen.findByRole("dialog", { name: "Details" });
+  await userEvent.click(within(details).getByRole("button", { name: "What breaks first?" }));
+  await userEvent.keyboard("{Escape}");
+};
+
+/** Before anybody asks, the track shows its scale and no pin. */
+export const NotAskedYet: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+
+    await expect(within(strip).getByText("16×")).toBeVisible();
+    await expect(within(strip).queryByRole("button", { name: "What breaks first?" })).toBeNull();
+    await expect(within(strip).queryByRole("button", { name: /where / })).toBeNull();
+  },
+};
+
+/** Two nodes give way at one multiple: one pin, one hit area, and both named in its label. */
+export const PinsAtOneFactorShareAPin: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    await askInDetails(strip, userEvent);
+
+    const pin = await within(strip).findByRole(
+      "button",
+      { name: /^4\.25×, where Order ledger .*; 4\.25×, where Checkout API / },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    await expect(pin).toBeVisible();
+    await expect(within(strip).getAllByRole("button", { name: /where / })).toHaveLength(1);
+  },
+};
+
+/** Nothing gives way up to the top of the track: a cap and no pin. */
+export const NothingBreaksHoldsTo16: Story = {
+  decorators: [canvasHarness({ scene: quietScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    await askInDetails(strip, userEvent);
+
+    await expect(
+      await within(strip).findByRole(
+        "button",
+        { name: "Holds to 16×" },
+        { timeout: LADDER_TIMEOUT_MS },
+      ),
+    ).toBeVisible();
+    await expect(within(strip).queryByRole("button", { name: /, where / })).toBeNull();
+  },
+};
+
+/**
+ * The widest the one-row layout gets is its narrowest width, 1440 px. The close button stays inside
+ * the strip before the question is asked and after it is answered, with the pins on the track.
+ */
+export const OneRowAt1440KeepsTheCloseButtonInside: Story = {
+  decorators: [
+    canvasHarness({ scene: designScene() }),
+    (Story) => (
+      <div style={{ width: 1440 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const close = within(strip).getByRole("button", { name: "Close the traffic strip" });
+    const expectCloseInside = () =>
+      expect(close.getBoundingClientRect().right).toBeLessThanOrEqual(
+        strip.getBoundingClientRect().right,
+      );
+
+    await expectCloseInside();
+    await askInDetails(strip, userEvent);
+    await within(strip).findByRole("button", { name: /, where / }, { timeout: LADDER_TIMEOUT_MS });
+    await expectCloseInside();
   },
 };
