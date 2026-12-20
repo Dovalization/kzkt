@@ -56,7 +56,8 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
     store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 12 }, "spread wide");
   });
 
-  await expect(headroom).toContainText("past 16×");
+  await expect(headroom).toContainText(">16×");
+  await expect(headroom).toHaveAccessibleName("Headroom past 16×");
   await expect(headroom).not.toContainText("2.5×");
 });
 

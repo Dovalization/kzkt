@@ -1399,6 +1399,8 @@ The inspector shows three groups, in this order:
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way, in the tone of the status
      that it reaches there. The caption gives that status.
+   - A node that holds past the top rung has the figure ">16×" and no caption. Its name for a
+     screen reader is "Headroom past 16×".
    - A node that gives way at today's traffic keeps the Headroom cell. Its figure is "—", and its
      caption is "already" with the status. A figure below 1× never shows.
    - A line under the card gives the reason when the reason names a limit that the thresholds do
