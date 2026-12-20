@@ -132,6 +132,20 @@ const describeBreakingPoint = (
 };
 
 /**
+ * Whether the reason of a breaking point only says again what the status note under the status
+ * says: the threshold where a node starts shedding or saturates. A rate limit, a thread pool and a
+ * node that goes down name another limit.
+ */
+const repeatsStatusNote = (
+  point: BreakingPoint,
+  shedAbove: number | undefined,
+  rateLimitRps: number | undefined,
+): boolean => {
+  if (point.status === "limited" && rateLimitRps !== undefined) return false;
+  return (point.status === "shedding" && shedAbove !== undefined) || point.status === "saturated";
+};
+
+/**
  * Walk the traffic up and let the board be the readout.
  *
  * Quantised to the slider's own step, so the sweep asks for exactly the values a drag would and
@@ -170,6 +184,8 @@ export interface BreakingPointReading {
   label: string;
   /** Why it gives way there, in the words of the row in Details. */
   detail: string;
+  /** The status note of the node already says the detail, so the inspector leaves it out. */
+  repeatsStatusNote: boolean;
   /** What moves the break, for a store whose writes are the limit. */
   note: WriteLimitNote | undefined;
 }
@@ -194,6 +210,7 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
     return {
       label: nodeLabel(point.nodeId, design, components),
       detail: describeBreakingPoint(point, shedAbove, rateLimitRps),
+      repeatsStatusNote: repeatsStatusNote(point, shedAbove, rateLimitRps),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
     };
   };

@@ -30,6 +30,10 @@ interface NodeHeaderProps {
   compactReadings: readonly HeaderReading[];
   /** A line under the readings. */
   footnote?: string | undefined;
+  /** The headroom row, directly under the status row. Absent where the status already says it. */
+  headroom?: ReactNode;
+  /** The factor after the status figure when the header is compact. */
+  compactHeadroom?: ReactNode;
 }
 
 interface CompactFigureProps {
@@ -75,6 +79,8 @@ export function NodeHeader({
   readings,
   compactReadings,
   footnote,
+  headroom,
+  compactHeadroom,
 }: NodeHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const firstRects = useRef<Map<string, DOMRect> | null>(null);
@@ -203,6 +209,7 @@ export function NodeHeader({
                 </span>
                 <span data-flip="status-value" className="flex items-baseline gap-1.5">
                   <span className="font-mono text-sm">{statusValue}</span>
+                  {compactHeadroom}
                   {status.info}
                 </span>
               </span>
@@ -245,6 +252,7 @@ export function NodeHeader({
                   </span>
                 </div>
               )}
+              {headroom}
               {notes.map((note) => (
                 <p key={note} className="text-xs text-muted-foreground-subtle">
                   {note}

@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
+import { COPING } from "kzkt/simulation/traffic-sweep";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,13 +24,13 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
 import { NodeHeader } from "./node-header";
-import { NodeHeadroom } from "./node-headroom";
 import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
+import { NodeHeadroomFigure, NodeHeadroomRow } from "./status-headroom";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -156,6 +157,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         }
       : undefined;
   const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];
+  // A client is where the traffic enters, so it has no headroom of its own. A node that is past
+  // healthy at today's traffic has none left to state: its status already says it.
+  const hasHeadroomRow =
+    headerStatus !== undefined && state !== undefined && COPING.includes(state.status);
 
   return (
     <div className="flex flex-col">
@@ -167,17 +172,9 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
+        headroom={hasHeadroomRow ? <NodeHeadroomRow nodeId={node.id} /> : undefined}
+        compactHeadroom={hasHeadroomRow ? <NodeHeadroomFigure nodeId={node.id} /> : undefined}
       />
-
-      {/* A client is where the traffic enters, so it has no headroom of its own. */}
-      {!isSource && (
-        <>
-          <Separator />
-          <section className="p-4">
-            <NodeHeadroom nodeId={node.id} />
-          </section>
-        </>
-      )}
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">
