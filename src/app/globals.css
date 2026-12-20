@@ -503,6 +503,18 @@ body {
 }
 
 /*
+ * The traffic strip is in the board's cell too, over its top edge and as wide as the cell. The
+ * inspector and the scenario panel read its height (`--traffic-strip-height`, set while it is
+ * open) and sit below it.
+ */
+.canvas > .traffic-strip {
+  grid-row: 2;
+  align-self: start;
+  position: relative;
+  z-index: 20;
+}
+
+/*
  * The inspector overlays the board and only the board.
  *
  * It shares the board's grid cell rather than being placed beside it, which

@@ -92,18 +92,8 @@ export interface Headroom {
 
 interface HeadroomPanelProps {
   headroom: Headroom;
-  /**
-   * The slider's own granularity. A sweep quantised to it asks for exactly the
-   * values a drag would, so nothing downstream sees traffic it could not
-   * already have been handed.
-   */
+  /** The slider's own granularity, which is how far below a break the last held position lies. */
   sliderStep: number;
-  /**
-   * Called as a sweep starts, so the control that holds this can get out of the
-   * way. The board IS the readout — a popover over it is the one thing that
-   * makes playing the ladder pointless.
-   */
-  onPlay: () => void;
 }
 
 interface HeadroomBarProps {
@@ -211,6 +201,41 @@ export function useHeadroom(): Headroom {
   };
 }
 
+/**
+ * Walk the traffic up and let the board be the readout.
+ *
+ * Quantised to the slider's own step, so the sweep asks for exactly the values a drag would and
+ * nothing downstream sees traffic it could not already have been handed. Reduced motion gets the
+ * destination rather than the journey — straight to the first rung that breaks, which is what the
+ * animation exists to show.
+ */
+export function useSweepPlay(
+  points: readonly BreakingPoint[] | undefined,
+  sliderStep: number,
+): { play: () => void; isSweeping: boolean } {
+  const interaction = useInteractionStore();
+  const isSweeping = useInteraction((state) => state.sweep !== undefined);
+  const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
+
+  const play = (): void => {
+    if (prefersReducedMotion()) {
+      interaction.getState().setTrafficFactor(points?.[0]?.atTrafficFactor ?? 1);
+      return;
+    }
+
+    interaction.getState().sweepTraffic({
+      fromTrafficFactor: TRAFFIC_LADDER[0] ?? 1,
+      toTrafficFactor: ceiling,
+      durationMs: SWEEP_MS,
+      trafficFactorStep: sliderStep,
+      holdMs: SWEEP_HOLD_MS,
+      loop: false,
+    });
+  };
+
+  return { play, isSweeping };
+}
+
 interface HeadroomMarksProps {
   points: readonly BreakingPoint[];
   recoversUpTo: number | undefined;
@@ -300,12 +325,11 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * survives and "four of your seven never move" stops being invisible. The
  * engine is unchanged; only the drawing is.
  */
-export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelProps) {
+export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
   const { design, workload } = useSolveInput();
   const solution = useSolution();
   const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
   const interaction = useInteractionStore();
-  const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const { points, recoversUpTo } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 
@@ -347,30 +371,6 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   );
 
   /**
-   * Walk the traffic up and let the board be the readout.
-   *
-   * Reduced motion gets the destination rather than the journey — straight to
-   * the first rung that breaks, which is what the animation exists to show.
-   */
-  const play = (): void => {
-    onPlay();
-
-    if (prefersReducedMotion()) {
-      interaction.getState().setTrafficFactor(points[0]?.atTrafficFactor ?? 1);
-      return;
-    }
-
-    interaction.getState().sweepTraffic({
-      fromTrafficFactor: TRAFFIC_LADDER[0] ?? 1,
-      toTrafficFactor: ceiling,
-      durationMs: SWEEP_MS,
-      trafficFactorStep: sliderStep,
-      holdMs: SWEEP_HOLD_MS,
-      loop: false,
-    });
-  };
-
-  /**
    * The threshold the rung's percentage is read against, so a breaking point
    * cannot print the number of the line it has just crossed.
    * `shared/lib/format.ts`, `formatUtilisation`.
@@ -392,13 +392,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">{reading}</span>
-
-        <Button variant="ghost" size="sm" disabled={isSweeping} onClick={play}>
-          {isSweeping ? "Running…" : "▶ Play"}
-        </Button>
-      </div>
+      <span className="text-sm text-muted-foreground">{reading}</span>
 
       <div className="flex flex-col gap-1.5">
         {points.map((point) => {

@@ -19,6 +19,7 @@ interface FieldSelectProps {
   onValueChange: (value: string) => void;
   /** For a select whose label is a sibling `<span>` rather than a `<label>`. */
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -33,11 +34,18 @@ interface FieldSelectProps {
  * Without it Base UI shows the raw value, which for the source select would be
  * a node id — the exact thing `nodeLabel` exists to keep off the screen.
  */
-export function FieldSelect({ value, options, onValueChange, ariaLabel }: FieldSelectProps) {
+export function FieldSelect({
+  value,
+  options,
+  onValueChange,
+  ariaLabel,
+  disabled = false,
+}: FieldSelectProps) {
   return (
     <Select
       items={Object.fromEntries(options.map((option) => [option.value, option.label]))}
       value={value}
+      disabled={disabled}
       onValueChange={(next: unknown) => {
         onValueChange(String(next));
       }}

@@ -17,6 +17,7 @@ import { useInteraction } from "./interaction-provider";
 import { NarrowScreenNotice } from "./narrow-screen-notice";
 import { StatusBar } from "./status-bar";
 import { TrafficBar } from "./traffic-bar";
+import { TrafficStrip } from "./traffic-strip";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { CSSProperties, ReactNode } from "react";
@@ -94,6 +95,7 @@ export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
         <BottomPanelProvider>
           <main className="canvas">
             <TrafficBar />
+            <TrafficStrip />
             <Board />
 
             <InspectorPanel />
@@ -221,7 +223,10 @@ function InspectorSidebar({ children }: InspectorSidebarProps) {
  */
 function InspectorPanel() {
   const { panelHeight } = useBottomPanel();
-  const size = { height: `calc(100% - ${String(panelHeight)}px)` };
+  const size = {
+    top: "var(--traffic-strip-height, 0px)",
+    height: `calc(100% - ${String(panelHeight)}px - var(--traffic-strip-height, 0px))`,
+  };
 
   return (
     <Sidebar
