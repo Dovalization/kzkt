@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import {
   readWriteRequestClassesFrom,
@@ -59,7 +57,8 @@ export function TrafficControl() {
   const solution = useSolution();
   // The RESOLVED workload, so this reads the same claim `solve()` answered.
   const { workload } = useSolveInput();
-  const [isOpen, setIsOpen] = useState(false);
+  const isOpen = useInteraction((state) => state.isTrafficStripOpen);
+  const setIsOpen = interaction.getState().setTrafficStripOpen;
 
   // Reads, then writes: a design file keeps its classes in canonical order, not the scenario's.
   const entries = [...toRequestClassEntryRates(workload, trafficFactor)].sort(
