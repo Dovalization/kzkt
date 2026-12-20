@@ -1410,3 +1410,14 @@ primary button is "New design".
 
 The "On screen" column of `GLOSSARY.md` wins over each other name. A thing that the frame shows
 has a row there before the frame shows it.
+
+### 8.11 A scenario row shows its system
+
+A row in the list of scenarios shows the system that the scenario opens with. It draws one disc for
+each node of the starter, in the order that the starter lists them. A disc has the colour of the
+category and the mark of the type, as the crest of a card has on the board. Under the discs, the
+row gives the number of nodes.
+
+A scenario with no starter shows one disc, the client, and the sentence "Starts with only the
+client: you build the rest." The discs are a picture. A screen reader reads the names of the
+components in one sentence and skips the discs.
