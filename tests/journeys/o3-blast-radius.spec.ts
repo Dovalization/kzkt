@@ -20,16 +20,17 @@ test.afterEach(async ({ page }) => {
 test("O3.3: the inspector says what breaks if a service stops, with no click", async ({ page }) => {
   await selectNode(page, "Orders");
 
-  const section = page.locator("section", { hasText: "If this dies" });
-  await expect(section.getByRole("heading", { name: "Takes with it" })).toBeVisible();
-  await expect(section).toContainText("Checkout API");
+  const row = page.getByRole("group", { name: "If this dies" });
+  await expect(row).toContainText(/takes \d+ with it/);
+  await expect(row).toContainText("Checkout API");
+  await expect(page.getByText("p99 of the answered")).toBeVisible();
   await expect(page.getByRole("button", { name: /what breaks/i })).toHaveCount(0);
 });
 
 test("O3.3: a move keeps the answer, and a change to the design asks again", async ({ page }) => {
   await selectNode(page, "Orders");
-  const section = page.locator("section", { hasText: "If this dies" });
-  await expect(section.getByRole("heading", { name: "Takes with it" })).toBeVisible();
+  const row = page.getByRole("group", { name: "If this dies" });
+  await expect(row).toContainText(/takes \d+ with it/);
 
   await page.evaluate(() => {
     const store = window.designStore?.getState();
@@ -37,8 +38,8 @@ test("O3.3: a move keeps the answer, and a change to the design asks again", asy
     if (!store || !node) throw new Error("the design should hold Orders");
     store.dispatch({ op: "move", nodeId: node.id, to: { x: 640, y: 360 } }, "move");
   });
-  await expect(section.getByRole("heading", { name: "Takes with it" })).toBeVisible();
-  await expect(section.getByText("Checking what breaks…")).toHaveCount(0);
+  await expect(row).toContainText(/takes \d+ with it/);
+  await expect(row.getByText("Checking what breaks…")).toHaveCount(0);
 
   await page.evaluate(() => {
     const store = window.designStore?.getState();
@@ -46,6 +47,6 @@ test("O3.3: a move keeps the answer, and a change to the design asks again", asy
     if (!store || !node) throw new Error("the design should hold Orders");
     store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 3 }, "replicas");
   });
-  await expect(section.getByRole("heading", { name: "Takes with it" })).toBeVisible();
-  await expect(section).toContainText("Checkout API");
+  await expect(row).toContainText(/takes \d+ with it/);
+  await expect(row).toContainText("Checkout API");
 });

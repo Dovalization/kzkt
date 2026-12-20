@@ -34,6 +34,10 @@ interface NodeHeaderProps {
   headroom?: ReactNode;
   /** The factor after the status figure when the header is compact. */
   compactHeadroom?: ReactNode;
+  /** What else stops if this node does: a row after the status row, with the nodes it takes. */
+  consequence?: ReactNode;
+  /** The system's two changes if this node dies, at the foot of the status block. */
+  consequenceFoot?: ReactNode;
 }
 
 interface CompactFigureProps {
@@ -81,6 +85,8 @@ export function NodeHeader({
   footnote,
   headroom,
   compactHeadroom,
+  consequence,
+  consequenceFoot,
 }: NodeHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const firstRects = useRef<Map<string, DOMRect> | null>(null);
@@ -253,6 +259,7 @@ export function NodeHeader({
                 </div>
               )}
               {headroom}
+              {consequence}
               {notes.map((note) => (
                 <p key={note} className="text-xs text-muted-foreground-subtle">
                   {note}
@@ -272,6 +279,7 @@ export function NodeHeader({
                 </div>
               ))}
               {footnote && <p className="text-xs text-muted-foreground-subtle">{footnote}</p>}
+              {consequenceFoot}
             </div>
           )}
         </>

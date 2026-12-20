@@ -407,6 +407,8 @@ export const HeaderCompact: Story = {
     }
     await expect(header().queryByText("In queue")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
+    // The compact header is unchanged: what a stop costs is in the whole header only.
+    await expect(header().queryByText("If this dies")).toBeNull();
 
     await scrollTheInspector(canvasElement, 10);
     await waitFor(() => expect(panel.getByText("Cost")).toBeVisible());
