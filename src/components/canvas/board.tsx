@@ -61,6 +61,7 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 import { TRAFFIC_STRIP_HEIGHT_PROPERTY } from "./traffic-strip";
 import { useInspectorClearance } from "./use-inspector-clearance";
 import { useReframeOnPanelChoice } from "./use-reframe-on-panel-choice";
+import { useReframeOnStripToggle } from "./use-reframe-on-strip-toggle";
 import { WaitsOnTooltip } from "./waits-on-tooltip";
 
 import type { SnapStep } from "@/board/grid";
@@ -709,6 +710,11 @@ export function Board() {
     setCamera(framed);
   };
   useReframeOnPanelChoice({ panelHeight, activeId, isCollapsed }, fitDesignAbovePanel);
+
+  const isTrafficStripOpen = useInteraction((state) => state.isTrafficStripOpen);
+  useReframeOnStripToggle(isTrafficStripOpen, () => {
+    fitDesignAbovePanel(panelHeightRef.current);
+  });
 
   const zoomRequest = useInteraction((state) => state.zoomRequest);
   useEffect(() => {
