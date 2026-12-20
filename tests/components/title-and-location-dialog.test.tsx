@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = {
   push: () => {},
@@ -20,12 +20,18 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { buildDesignFile } from "@/components/canvas/design-file";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
+import { useDesign } from "@/components/canvas/design-provider";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
+import { DESIGN_NAME_WORDS, titleFromName } from "@/design/design-name";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { LocalStore } from "@/workspace/local-store";
+
+const StoredTitle = () => (
+  <output aria-label="stored title">{useDesign((state) => state.design.title)}</output>
+);
 
 const MINE: LocalStore = { workspaceId: toAccountWorkspaceId("5151"), addressSegment: "ada" };
 
@@ -55,12 +61,17 @@ const openDialog = async (
         scene={{ name: "design", design: { id: name, design, workload, repository: home } }}
       >
         <TitleAndLocationDialog title={name} isOpen onOpenChange={onOpenChange} />
+        <StoredTitle />
       </CanvasProviders>
     </DesignLocationProvider>,
   );
   await screen.findByRole("dialog", { name: "Title and location" });
   return { onOpenChange };
 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/designs/local/public/x");
@@ -112,5 +123,66 @@ describe("the title and location dialog", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
     expect(window.location.pathname).toBe("/designs/local/public/x");
+  });
+
+  describe("the Regenerate name button", () => {
+    const firstName = `${DESIGN_NAME_WORDS.adjectives[0]}-${DESIGN_NAME_WORDS.nouns[0]}`;
+
+    const seedTakenName = async (name: string) => {
+      await initRepository(SHARED_WORKSPACE_ID, `local-${name}`);
+      const design = { ...buildSeedDesign(() => crypto.randomUUID()), title: name };
+      await writeFile(
+        SHARED_WORKSPACE_ID,
+        `local-${name}`,
+        `${name}.design.yaml`,
+        buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
+      );
+    };
+
+    it("is named Regenerate name, and is there for every design", async () => {
+      await openDialog("named", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+
+      expect(screen.getByRole("button", { name: "Regenerate name" })).toBeVisible();
+      expect(screen.getByRole("textbox", { name: "Title" })).toBeVisible();
+    });
+
+    it("draws a new title into the field on each click, never a taken name", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      await seedTakenName(firstName);
+      await openDialog("dice-one", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+      const field = screen.getByRole("textbox", { name: "Title" });
+      const button = screen.getByRole("button", { name: "Regenerate name" });
+
+      await userEvent.click(button);
+      await waitFor(() => {
+        expect(field).toHaveValue(titleFromName(`${firstName}-2`));
+      });
+
+      await userEvent.click(button);
+      await waitFor(() => {
+        expect(field).toHaveValue(titleFromName(`${firstName}-3`));
+      });
+    });
+
+    it("changes the draft only: Escape keeps the title that the design had", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      const { onOpenChange } = await openDialog("dice-two", {
+        workspaceId: SHARED_WORKSPACE_ID,
+        accountStore: undefined,
+      });
+      const field = screen.getByRole("textbox", { name: "Title" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Regenerate name" }));
+      await waitFor(() => {
+        expect(field).not.toHaveValue("dice-two");
+      });
+      await userEvent.keyboard("{Escape}");
+
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+      });
+      expect(screen.getByLabelText("stored title")).toHaveTextContent("dice-two");
+      expect(window.location.pathname).toBe("/designs/local/public/x");
+    });
   });
 });

@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+
+import { Dices } from "lucide-react";
 
 import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
 import { type StoreChange, useChangeDesignStore } from "@/components/canvas/move-design";
 import { useRenameDesign } from "@/components/canvas/rename-design";
+import { readTakenNames } from "@/components/designs/taken-names";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,8 +22,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
 import { findDesignRepository } from "@/workspace/storage/workspace";
+import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
@@ -32,6 +38,8 @@ export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.title-and-location.first-open";
 
 const SHARED_DESCRIPTION = "Anybody who uses this browser profile can open it.";
 const MINE_DESCRIPTION = "Encrypted, and opens only when you are signed in.";
+
+const REGENERATE_LABEL = "Regenerate name";
 
 type Place = "shared" | "mine";
 
@@ -123,6 +131,7 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   const [place, setPlace] = useState<Place>("shared");
   const [failure, setFailure] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
+  const titleId = useId();
 
   const home = repository?.home;
   const choice = findLocationChoice(location, home);
@@ -203,9 +212,21 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
     return undefined;
   };
 
+  const buildNewTitle = async (): Promise<string> => {
+    const taken = await readTakenNames(home?.workspaceId ?? SHARED_WORKSPACE_ID);
+    const name = drawDesignName(
+      Math.random,
+      (candidate) => taken.has(candidate) || candidate === toFileName(draft),
+    );
+    return titleFromName(name);
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void submitChange(target === undefined ? undefined : "move");
+  };
+  const handleRegenerate = () => {
+    void buildNewTitle().then(setDraft);
   };
   const handlePlaceChange = (value: unknown) => {
     setPlace(value === "mine" ? "mine" : "shared");
@@ -218,19 +239,42 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1.5 text-sm">
-        Title
-        <Input
-          autoFocus
-          value={draft}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-          onChange={(event) => {
-            setDraft(event.target.value);
-          }}
-        />
-      </label>
+      <div className="flex flex-col gap-1.5 text-sm">
+        <label htmlFor={titleId}>Title</label>
+        <div className="relative">
+          <Input
+            id={titleId}
+            autoFocus
+            className="pr-10"
+            value={draft}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    aria-label={REGENERATE_LABEL}
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-1/2 right-1 -translate-y-1/2"
+                    onClick={handleRegenerate}
+                  />
+                }
+              >
+                <Dices aria-hidden />
+              </TooltipTrigger>
+              <TooltipContent>{REGENERATE_LABEL}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      </div>
 
       {choice.kind === "visitor" && (
         <p className="text-sm leading-relaxed text-muted-foreground">
