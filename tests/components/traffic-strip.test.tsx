@@ -104,6 +104,6 @@ describe("the traffic strip", () => {
 
     expect(within(strip).getByText("Traffic")).toBeVisible();
     expect(within(strip).getByText("1× = 2.0k rps")).toBeVisible();
-    expect(within(strip).queryByText("1×")).toBeNull();
+    expect(within(strip).queryByText("Traffic 1×")).toBeNull();
   });
 });

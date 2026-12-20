@@ -537,7 +537,7 @@ function WriteLimitLever({ line }: { line: WriteLimitLine }) {
   );
 }
 
-const recoverySentence = (recoversUpTo: number): string =>
+export const recoverySentence = (recoversUpTo: number): string =>
   recoversUpTo > 0
     ? `Recovers from a storm up to ${formatFactor(recoversUpTo)}.`
     : "Does not recover from a storm at any traffic.";

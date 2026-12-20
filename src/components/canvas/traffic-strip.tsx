@@ -13,7 +13,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "./design-provider";
-import { HeadroomMarks, HeadroomPanel, useHeadroom, useSweepPlay } from "./headroom";
+import { HeadroomPanel, useHeadroom, useSweepPlay } from "./headroom";
+import { HeadroomPins } from "./headroom-pins";
 import { FieldSelect } from "./inspector/field-select";
 import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
@@ -149,9 +150,6 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     });
   };
 
-  const headroomPoints = headroom.points ?? [];
-  const hasHeadroomMarks = headroomPoints.length > 0 || headroom.recoversUpTo !== undefined;
-
   return (
     <section
       ref={stripRef}
@@ -159,14 +157,8 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
       aria-label="Traffic"
       className="traffic-strip @container border-b border-border bg-card/90 backdrop-blur-sm"
     >
-      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-4 gap-y-4 px-4 py-2.5 @min-[90rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
-        <Button
-          variant="outline"
-
-          disabled={isSweeping}
-          onClick={play}
-          className="gap-1.5"
-        >
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-4 gap-y-4 px-4 pt-2.5 pb-4 @min-[90rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
+        <Button variant="outline" disabled={isSweeping} onClick={play} className="gap-1.5">
           <Play aria-hidden className="size-3.5" />
           {isSweeping ? "Running…" : "Play"}
         </Button>
@@ -195,13 +187,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
             }}
             className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
           />
-          {hasHeadroomMarks && (
-            <HeadroomMarks
-              points={headroomPoints}
-              recoversUpTo={headroom.recoversUpTo}
-              max={TRAFFIC.max}
-            />
-          )}
+          <HeadroomPins
+            points={headroom.points ?? []}
+            isAnswered={headroom.points !== undefined}
+            recoversUpTo={headroom.recoversUpTo}
+            max={TRAFFIC.max}
+          />
         </div>
 
         <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
