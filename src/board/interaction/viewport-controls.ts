@@ -600,7 +600,8 @@ export function attachViewportControls({
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
+    const { gesture, setGesture, setCamera, camera, hovered, setHovered, linked, clearLinked } =
+      interaction.getState();
 
     /*
      * The pointer takes the ghost, in WORLD coordinates and on the grid.
@@ -666,6 +667,7 @@ export function attachViewportControls({
     // pointer entered — a pan would carry the board out from under a panel still naming
     // the mark that used to be there.
     if (hovered) setHovered(undefined);
+    if (linked) clearLinked(linked);
 
     const point = getLocalPoint(event);
 
