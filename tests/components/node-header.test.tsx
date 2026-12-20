@@ -21,13 +21,11 @@ const compactReadings = [readings[0], readings[1], readings[3]].flatMap((reading
 interface CardSlots {
   card: ReactNode;
   compactCard: ReactNode;
-  cardNote: string;
 }
 
 const CARD: CardSlots = {
   card: <p>The card</p>,
   compactCard: <p>The compact card</p>,
-  cardNote: "exhausts its thread pool · 43% utilisation",
 };
 
 const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
@@ -39,7 +37,6 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
         subtitle="App server · Compute"
         card={slots.card}
         compactCard={slots.compactCard}
-        cardNote={slots.cardNote}
         readings={readings}
         compactReadings={compactReadings}
       />
@@ -94,7 +91,7 @@ afterEach(() => {
 });
 
 describe("the node header at rest", () => {
-  it("lists every reading, with the kind, the card and the note under it", () => {
+  it("lists every reading, with the kind and the card", () => {
     mountScrolled();
 
     ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"].forEach((label) => {
@@ -102,7 +99,6 @@ describe("the node header at rest", () => {
     });
     expect(screen.getByText("App server · Compute")).toBeInTheDocument();
     expect(screen.getByText("The card")).toBeInTheDocument();
-    expect(screen.getByText(CARD.cardNote)).toBeInTheDocument();
   });
 });
 
@@ -120,7 +116,6 @@ describe("the node header once scrolled", () => {
     expect(screen.getByRole("heading", { name: "Checkout API" })).toBeInTheDocument();
     expect(screen.getByText("The compact card")).toBeInTheDocument();
     expect(screen.queryByText("The card")).toBeNull();
-    expect(screen.queryByText(CARD.cardNote)).toBeNull();
     ["Offered", "p99", "Shed"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
@@ -143,20 +138,10 @@ describe("the card in the header", () => {
   const follows = (earlier: HTMLElement, later: HTMLElement) =>
     Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it("puts the card first, then its note, then the readings", () => {
+  it("puts the card first, then the readings", () => {
     mountScrolled();
 
-    const card = screen.getByText("The card");
-    const note = screen.getByText(CARD.cardNote);
-    expect(follows(card, note)).toBe(true);
-    expect(follows(note, screen.getByText("Offered"))).toBe(true);
-  });
-
-  it("has no note line where the card needs none", () => {
-    mountScrolled({ card: CARD.card, compactCard: CARD.compactCard });
-
-    expect(screen.getByText("The card")).toBeInTheDocument();
-    expect(screen.queryByText(CARD.cardNote)).toBeNull();
+    expect(follows(screen.getByText("The card"), screen.getByText("Offered"))).toBe(true);
   });
 });
 

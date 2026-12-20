@@ -32,7 +32,7 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
   const component = node && components.get(node.componentId);
   const hasCapacityToLose = (component?.baseline.replicaCapacityRps ?? 0) > 0;
   const blastRadius = useBlastRadius(hasCapacityToLose ? nodeId : undefined);
-  const health = useHealthCells({
+  const { cells } = useHealthCells({
     nodeId,
     status,
     statusLabel: STATUS_LABEL[status],
@@ -45,12 +45,11 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
   return (
     <>
       <div data-testid="full">
-        <HealthCard cells={health.cells} />
+        <HealthCard cells={cells} />
       </div>
       <div data-testid="compact">
-        <CompactHealthCard cells={health.cells} />
+        <CompactHealthCard cells={cells} />
       </div>
-      <p data-testid="reason">{health.reason}</p>
     </>
   );
 }

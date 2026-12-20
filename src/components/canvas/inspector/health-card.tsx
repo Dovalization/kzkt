@@ -9,8 +9,10 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { HoverPanel } from "../hover-panel";
+import { StatusIcon } from "../status-icon";
 
 import type { Tone } from "@/shared/lib/colours";
+import type { NodeStatus } from "kzkt/primitives";
 
 export type HealthCellKind = "now" | "headroom" | "dies";
 
@@ -18,11 +20,13 @@ export type HealthCellKind = "now" | "headroom" | "dies";
 export interface HealthCellWords {
   kind: HealthCellKind;
   label: string;
-  /** The status word is in the tone of the status. The other labels have none. */
-  labelTone?: Tone | undefined;
-  /** The ring of the hover panel. */
+  /** The status of the node, in the Now cell only. Its icon is the board's badge, in `tone`. */
+  status?: NodeStatus | undefined;
+  /** The ring of the hover panel, and the tone of a status icon. */
   tone: Tone;
   figure: ReactNode;
+  /** The figure is words or the working sweep, and takes the room of the caption too. */
+  isFigureWide?: boolean | undefined;
   /** The figure in a compact cell, where words do not fit. */
   compactFigure: ReactNode;
   caption: ReactNode;
@@ -48,6 +52,11 @@ interface WorkingSweepProps {
   size: "full" | "compact";
 }
 
+interface CellIconProps {
+  cell: HealthCellWords;
+  className: string;
+}
+
 interface CellTriggerProps {
   cell: HealthCellWords;
   className: string;
@@ -63,6 +72,23 @@ export function WorkingSweep({ size }: WorkingSweepProps) {
   return (
     <span aria-hidden data-slot="working-sweep" className={cn("working-sweep", SWEEP_SIZE[size])} />
   );
+}
+
+/** A healthy node has no badge on the board, so its cell keeps the neutral Activity icon. */
+function CellIcon({ cell, className }: CellIconProps) {
+  const hasStatusBadge = cell.status !== undefined && cell.status !== "healthy";
+  if (hasStatusBadge) {
+    return (
+      <StatusIcon
+        aria-hidden
+        status={cell.status}
+        className={cn("shrink-0", className, TEXT_TONE[cell.tone])}
+      />
+    );
+  }
+
+  const Icon = CELL_ICON[cell.kind];
+  return <Icon aria-hidden className={cn("shrink-0 text-muted-foreground", className)} />;
 }
 
 // The impact rows are a table of a name and its change, and at the default width each row wraps.
@@ -127,42 +153,63 @@ function Announcements({ cells }: { cells: readonly HealthCellWords[] }) {
 }
 
 /**
- * The status, the headroom and what a stop takes with it, side by side at the top of a node's
- * inspector (ADR-052). The caption row keeps room for two lines, so the card is one height in every
- * state and nothing under it moves when a run settles.
+ * The status, the headroom and what a stop takes with it, one row each at the top of a node's
+ * inspector (ADR-053). The rows share their columns, so the figures end on one line and the
+ * captions start on one line. Each row is one line high in every state.
+ *
+ * The card is set in the figure's font, so the figure column's `5ch` is the width of "4.25×".
  */
 export function HealthCard({ cells, info }: HealthCardProps) {
   return (
     <TooltipProvider>
-      <div data-slot="health-card" data-flip="health-card" className="grid grid-cols-3 gap-2">
+      <div
+        data-slot="health-card"
+        data-flip="health-card"
+        className="grid grid-cols-[14px_max-content_minmax(calc(5ch+4px),max-content)_1fr_12px] gap-x-[7px] rounded-md bg-muted px-2.5 font-mono text-sm"
+      >
         {cells.map((cell, index) => {
-          const Icon = CELL_ICON[cell.kind];
-          const isFirst = index === 0;
+          const rowInfo = index === 0 ? info : undefined;
+          const hasInfo = Boolean(rowInfo);
+          const wideFigureSpan = hasInfo ? "col-span-2" : "col-span-3";
 
           return (
-            <div key={cell.kind} className="relative min-w-0 rounded-md bg-muted">
+            <div
+              key={cell.kind}
+              className={cn(
+                "col-span-full grid h-8 grid-cols-subgrid items-center",
+                index > 0 && "border-t border-border",
+              )}
+            >
               <CellTrigger
                 cell={cell}
-                className="flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2"
+                className={cn(
+                  "grid h-full grid-cols-subgrid items-center",
+                  hasInfo ? "col-span-4" : "col-span-full",
+                )}
               >
-                <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
-                  <Icon aria-hidden className="size-3.5 shrink-0" />
-                  <span className={cn("truncate", cell.labelTone && TEXT_TONE[cell.labelTone])}>
-                    {cell.label}
-                  </span>
+                <CellIcon cell={cell} className="size-3.5" />
+                <span className="font-sans text-xs whitespace-nowrap text-muted-foreground">
+                  {cell.label}
                 </span>
-                <span className="flex h-15 flex-col">
-                  <span className="flex h-7 items-center font-mono text-base whitespace-nowrap">
+                {cell.isFigureWide ? (
+                  <span className={cn("flex items-center font-sans", wideFigureSpan)}>
                     {cell.figure}
                   </span>
-                  <span className="text-xs leading-4 text-balance text-muted-foreground-subtle">
-                    {cell.caption}
-                  </span>
-                </span>
+                ) : (
+                  <>
+                    <span className="text-right whitespace-nowrap tabular-nums">{cell.figure}</span>
+                    <span
+                      className={cn(
+                        "min-w-0 truncate font-sans text-xs text-muted-foreground-subtle",
+                        !hasInfo && "col-span-2",
+                      )}
+                    >
+                      {cell.caption}
+                    </span>
+                  </>
+                )}
               </CellTrigger>
-              {isFirst && info && (
-                <span className="absolute top-2 right-2.5 flex h-4 items-center">{info}</span>
-              )}
+              {rowInfo && <span className="flex items-center">{rowInfo}</span>}
             </div>
           );
         })}
@@ -172,37 +219,23 @@ export function HealthCard({ cells, info }: HealthCardProps) {
   );
 }
 
-/** The card in the compact header: an icon and a figure in each cell, and the status word in the first. */
+/** The card in the compact header: an icon and a figure in each cell. The status is its icon. */
 export function CompactHealthCard({ cells }: CompactHealthCardProps) {
   return (
     <TooltipProvider>
       <div data-slot="health-card" data-flip="health-card" className="flex gap-1.5">
-        {cells.map((cell, index) => {
-          const Icon = CELL_ICON[cell.kind];
-
-          return (
-            <CellTrigger
-              key={cell.kind}
-              cell={cell}
-              className="flex h-7 min-w-0 flex-auto items-center gap-1.5 rounded-md bg-muted px-2 whitespace-nowrap"
-            >
-              <Icon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-              <span className={cn("font-mono text-sm", index > 0 && "min-w-0 flex-1")}>
-                {cell.compactFigure}
-              </span>
-              {index === 0 && (
-                <span
-                  className={cn(
-                    "truncate text-xs text-muted-foreground",
-                    cell.labelTone && TEXT_TONE[cell.labelTone],
-                  )}
-                >
-                  {cell.label}
-                </span>
-              )}
-            </CellTrigger>
-          );
-        })}
+        {cells.map((cell, index) => (
+          <CellTrigger
+            key={cell.kind}
+            cell={cell}
+            className="flex h-7 min-w-0 flex-auto items-center gap-1.5 rounded-md bg-muted px-2 whitespace-nowrap"
+          >
+            <CellIcon cell={cell} className="size-3" />
+            <span className={cn("font-mono text-sm", index > 0 && "min-w-0 flex-1")}>
+              {cell.compactFigure}
+            </span>
+          </CellTrigger>
+        ))}
       </div>
       <Announcements cells={cells} />
     </TooltipProvider>

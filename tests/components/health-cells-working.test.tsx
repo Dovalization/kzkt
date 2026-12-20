@@ -123,16 +123,13 @@ describe("the Headroom cell while the ladder runs", () => {
     expect(visibleWithText("Holds at 1×")).toHaveLength(0);
   });
 
-  it("settles on the first factor where the node gives way, and names the limit under the card", () => {
+  it("settles on the first factor where the node gives way, and names the limit", () => {
     mount();
     answerBoth();
 
     const cell = within(cellOf("headroom"));
     expect(cell.getByText("4.25×")).toBeInTheDocument();
     expect(cell.getByText("then exhausts its thread pool")).toBeInTheDocument();
-    expect(screen.getByTestId("reason")).toHaveTextContent(
-      "exhausts its thread pool · 43% utilisation",
-    );
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
   });
 
