@@ -28,8 +28,30 @@ export const selectEdge = (page: Page, edgeId: string): Promise<void> =>
       .setSelection({ nodes: new Set(), edges: new Set([id]), groups: new Set() });
   }, edgeId);
 
-/** Opens the traffic panel from the traffic bar. */
+/** Opens the traffic strip from the chip in the traffic bar. */
 export const openTrafficPanel = async (page: Page): Promise<void> => {
   await page.getByRole("button", { name: /^Traffic, / }).click();
-  await expect(page.getByRole("dialog", { name: "Traffic" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Traffic" })).toBeVisible();
+};
+
+/** Opens the request classes popover of the open traffic strip, and returns it. */
+export const openRequestClasses = async (page: Page) => {
+  await page
+    .getByRole("region", { name: "Traffic" })
+    .getByRole("button", { name: /% reads/ })
+    .click();
+  const requestClasses = page.getByRole("dialog", { name: "Request classes" });
+  await expect(requestClasses).toBeVisible();
+  return requestClasses;
+};
+
+/** Opens the Details popover of the open traffic strip, and returns it. */
+export const openTrafficDetails = async (page: Page) => {
+  await page
+    .getByRole("region", { name: "Traffic" })
+    .getByRole("button", { name: "Details" })
+    .click();
+  const details = page.getByRole("dialog", { name: "Details" });
+  await expect(details).toBeVisible();
+  return details;
 };

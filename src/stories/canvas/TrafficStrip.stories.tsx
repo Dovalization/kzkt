@@ -1,0 +1,158 @@
+import { expect, within } from "storybook/test";
+
+import { TrafficControl } from "@/components/canvas/traffic-control";
+import { TrafficStrip } from "@/components/canvas/traffic-strip";
+
+import { canvasHarness, designScene, scenarioScene } from "./harness";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The traffic multiplier, and the workload behind it, in the strip the chip opens.
+ *
+ * Worth two stories because the strip is a different thing in each. On a
+ * document you own the mix is yours to edit; in a scenario it is PINNED — the
+ * problem states the traffic, and letting a solver be graded against a workload
+ * the solver's author chose would make the grade meaningless.
+ *
+ * The multiplier stays live in both, because turning traffic up is how you find
+ * what gives way, and that is a question about the design rather than about the
+ * problem.
+ *
+ * Note the workload is not part of the `Design` — it is a pinned input to
+ * `solve()`, which is why moving this slider is not an undoable edit.
+ */
+const meta = {
+  title: "Canvas/TrafficStrip",
+  component: TrafficStrip,
+  tags: ["autodocs"],
+  render: () => (
+    <>
+      <TrafficControl />
+      <TrafficStrip />
+    </>
+  ),
+} satisfies Meta<typeof TrafficStrip>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const OnADocument: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+
+    await expect(within(strip).getByRole("spinbutton", { name: "Base rate" })).toBeEnabled();
+    await expect(within(strip).getByRole("slider", { name: "Traffic multiplier" })).toBeEnabled();
+    await expect(within(strip).getByRole("button", { name: "Details" })).toBeVisible();
+  },
+};
+
+/** Where the board's cell is narrow, the fields drop to a second row under the track. */
+export const NarrowTwoRows: Story = {
+  decorators: [
+    canvasHarness({ scene: designScene() }),
+    (Story) => (
+      <div style={{ width: 1000 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const track = within(strip).getByRole("slider", { name: "Traffic multiplier" });
+    const baseRate = within(strip).getByRole("spinbutton", { name: "Base rate" });
+
+    await expect(baseRate.getBoundingClientRect().top).toBeGreaterThan(
+      track.getBoundingClientRect().bottom,
+    );
+  },
+};
+
+/** One row where the cell is wide: the fields sit beside the track. */
+export const WideOneRow: Story = {
+  decorators: [
+    canvasHarness({ scene: designScene() }),
+    (Story) => (
+      <div style={{ width: 1400 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const track = within(strip).getByRole("slider", { name: "Traffic multiplier" });
+    const baseRate = within(strip).getByRole("spinbutton", { name: "Base rate" });
+
+    await expect(baseRate.getBoundingClientRect().top).toBeLessThan(
+      track.getBoundingClientRect().bottom,
+    );
+  },
+};
+
+/** Escape closes it from the chip, which keeps the focus. */
+export const EscapeClosesIt: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    await canvas.findByRole("region", { name: "Traffic" });
+    await userEvent.keyboard("{Escape}");
+
+    await expect(canvas.queryByRole("region", { name: "Traffic" })).toBeNull();
+  },
+};
+
+export const PinnedByAScenario: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+
+    await expect(within(strip).getByRole("spinbutton", { name: "Base rate" })).toBeDisabled();
+    await expect(within(strip).getByRole("slider", { name: "Traffic multiplier" })).toBeEnabled();
+  },
+};
+
+/** Closed, which is how it sits in the traffic bar most of the time. */
+export const Closed: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+};
+
+const importedScene = (): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("the story scene should be a design");
+
+  const workload = scene.design.workload;
+  if (!workload) throw new Error("the story scene should carry a workload");
+
+  return {
+    ...scene,
+    design: {
+      ...scene.design,
+      workload: { ...workload, provenance: { rps: { source: "assumed" } } },
+    },
+  };
+};
+
+/**
+ * A rate that an import chose.
+ *
+ * A manifest states no rate, so the import takes the highest rate at which
+ * each node keeps up. The bar says so beside the figure, and the panel says
+ * what to do. A typed rate removes the mark, and so does the word, which is a
+ * menu that confirms the rate.
+ */
+export const AnAssumedRate: Story = {
+  decorators: [canvasHarness({ scene: importedScene() })],
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: /^traffic,/i });
+    await expect(trigger).toHaveTextContent("assumed");
+
+    await userEvent.click(trigger);
+  },
+};

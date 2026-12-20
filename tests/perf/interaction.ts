@@ -268,7 +268,7 @@ export const editToAnswer = (
 
 /**
  * The round trip of the headroom ladder that an edit starts. The edit goes through the design
- * store, as the inspector's does, so the traffic panel stays open. Headroom must be asked already,
+ * store, as the inspector's does, so the traffic strip stays open. Headroom must be asked already,
  * and it asks again one live answer after the edit.
  */
 export const headroomLadderRoundTrip = (
@@ -319,7 +319,7 @@ export const headroomLadderRoundTrip = (
  * During a drag of the traffic slider, the milliseconds from the slider showing a value to the frame
  * that draws the answer for that value. The slider moves one step each frame, from 1× to 4× and
  * back. A value whose answer the solver skipped, because a newer one was waiting, has no lag. The
- * traffic panel must be open.
+ * traffic strip must be open.
  */
 export const trafficDragLags = (
   page: Page,
@@ -330,7 +330,7 @@ export const trafficDragLags = (
       new Promise<{ lags: number[]; shown: number }>((resolve, reject) => {
         const timings = window.__solveTimings;
         const slider = document.querySelector<HTMLInputElement>(
-          '[role="dialog"] input[type="range"]',
+          '#traffic-strip input[type="range"]',
         );
         const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
         if (!timings || !slider || !setValue) {
