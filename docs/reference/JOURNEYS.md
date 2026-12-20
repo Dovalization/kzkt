@@ -505,6 +505,13 @@ holds it.**
 - The board names the first node to saturate, and the request type that brings most of its load.
 - I see what happens to the other request types that pass through that node.
 
+**O3.4. I select a service, and the inspector says its headroom with no click, and says it again
+after an edit.**
+
+- The inspector gives the headroom of the service, and why it stops there.
+- After an edit that changes a figure, the old figure goes. The inspector shows the range that
+  the finished solves prove, and then the new figure.
+
 ### O4. The failure I fear: its effect, before it happens
 
 Goal: the effect of one failure on each request type, and what limits that effect.
@@ -846,6 +853,7 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | O2.3  | partial | —                  | 57 landed, not scheduled               |
 | O3.1  | fails   | —                  | not scheduled                          |
 | O3.2  | holds   | A29                | 59 landed                              |
+| O3.4  | holds   | —                  | ADR-052                                |
 | O4.1  | partial | —                  | not scheduled                          |
 | O4.2  | partial | A1, A13            | 56 steps 4 and 5 landed, not scheduled |
 | O4.3  | partial | —                  | not scheduled                          |

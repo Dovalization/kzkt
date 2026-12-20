@@ -41,3 +41,21 @@ test("O3.2: the board names the first node to saturate, and the request types be
   await expect(originSection).toContainText("Order status 1.8k rps");
   await expect(originSection).toContainText("Checkout 750 rps");
 });
+
+test("O3.4: the inspector says the headroom of a service with no click, and says it again after an edit", async ({
+  page,
+}) => {
+  await selectNode(page, "Checkout API");
+  const headroom = page.getByText(/^Headroom [\d.]+×$/);
+  await expect(headroom).toHaveText("Headroom 2.5×");
+
+  await page.evaluate(() => {
+    const store = window.designStore?.getState();
+    const node = store?.design.nodes.find((candidate) => candidate.label === "Checkout API");
+    if (!store || !node) throw new Error("the design should hold Checkout API");
+    store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 12 }, "spread wide");
+  });
+
+  await expect(headroom).not.toHaveText("Headroom 2.5×");
+  await expect(headroom).toHaveText(/^Headroom [\d.]+×$/);
+});

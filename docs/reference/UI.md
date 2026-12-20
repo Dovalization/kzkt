@@ -1389,7 +1389,9 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the status, the readings, Why, and the headroom of the node.
+1. **Now:** the status, the readings, Why, and the headroom of the node. The headroom needs no
+   ask (ADR-052). While a run goes, the line shows the range that the finished solves prove, as
+   text that shimmers, and no old figure. With reduced motion the text stays still.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
 3. **Context:** the owners, the notes, the caveats, Observed and "If this dies".
 
