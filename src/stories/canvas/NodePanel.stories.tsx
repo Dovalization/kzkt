@@ -102,7 +102,7 @@ export const HeadroomNamesTheThreadPool: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(healthCell(canvasElement, /^Headroom /)).getByText("then exhausts its thread pool"),
+      within(healthCell(canvasElement, /^Headroom /)).getByText("exhausts its thread pool"),
     ).toBeVisible();
   },
 };

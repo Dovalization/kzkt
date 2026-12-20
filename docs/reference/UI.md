@@ -1407,8 +1407,9 @@ The inspector shows three groups, in this order:
      the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way, in the tone of the status
-     that it reaches there. The caption gives that status. No line under the card repeats the
-     reason, and the Now panel gives the utilisation.
+     that it reaches there. The caption gives the limit that it reaches, with no "then", for
+     example "exhausts its thread pool". The name for a screen reader keeps "then". No line under
+     the card repeats the reason, and the Now panel gives the utilisation.
    - A node that holds past the top rung has the figure ">16×" and no caption. Its name for a
      screen reader is "Headroom past 16×".
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "—", and its

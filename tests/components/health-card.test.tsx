@@ -30,7 +30,7 @@ const CELLS: HealthCellWords[] = [
     tone: "status-shedding",
     figure: "4.25×",
     compactFigure: "4.25×",
-    caption: "then starts shedding",
+    caption: "starts shedding",
     name: "Headroom 4.25×, then starts shedding",
   },
   {
@@ -81,7 +81,7 @@ describe("the full card", () => {
 
     expect(headroom.getByText("Headroom")).toBeInTheDocument();
     expect(headroom.getByText("4.25×")).toBeInTheDocument();
-    expect(headroom.getByText("then starts shedding")).toBeInTheDocument();
+    expect(headroom.getByText("starts shedding")).toBeInTheDocument();
   });
 
   it("is three rows one line high, so the card is one height in every state", () => {
