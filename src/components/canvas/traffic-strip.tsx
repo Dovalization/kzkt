@@ -211,7 +211,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="col-span-4 col-start-1 row-start-2 flex items-end gap-4 @min-[80rem]:contents">
+        <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[80rem]:contents">
           <div className="flex w-40 flex-col gap-1">
             <span className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
               <label htmlFor={baseRateId}>Base rate</label>
