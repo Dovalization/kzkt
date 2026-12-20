@@ -1396,7 +1396,9 @@ The inspector shows three groups, in this order:
      reaches there.
    - The row shows a reason only where the reason names a limit that the note does not: a thread
      pool, a rate limit, or a node that goes down.
-   - A node that is past healthy at today's traffic has no row. Its status says it.
+   - A node that gives way at today's traffic has a headroom below 1×, and it has no row. Its status
+     says it. The ladder decides this, and the slider does not: at 6× a node that holds at today's
+     traffic keeps its row.
    - While a run goes, the figure is the range that the finished solves prove. It is text that
      shimmers, with the proof under it, and it shows no old figure. With reduced motion the text
      stays still.

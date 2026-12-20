@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
-import { COPING } from "kzkt/simulation/traffic-sweep";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -157,10 +156,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         }
       : undefined;
   const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];
-  // A client is where the traffic enters, so it has no headroom of its own. A node that is past
-  // healthy at today's traffic has none left to state: its status already says it.
-  const hasHeadroomRow =
-    headerStatus !== undefined && state !== undefined && COPING.includes(state.status);
+  // A client is where the traffic enters, so it has no headroom of its own.
+  const hasHeadroomRow = headerStatus !== undefined;
 
   return (
     <div className="flex flex-col">

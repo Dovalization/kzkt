@@ -60,17 +60,26 @@ const argsFor = (id: string, trafficFactor: number) => {
 /** An app server keeping up: params, readings, derivation, caveats. */
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
-/** The same node at twelve times the traffic, where the readings turn. */
+const HEADROOM_TIMEOUT_MS = 20000;
+
+/**
+ * The same node at twelve times the traffic, where the readings turn. The headroom is a fact of the
+ * ladder, not of the slider, so the row stays: it is where it helps most.
+ */
 export const Saturated: Story = {
   args: argsFor(NODE.orders, 12),
   play: async ({ canvasElement }) => {
-    // The status already says it, so there is no headroom row to add to it.
     await expect(within(canvasElement).getByText("Pool exhausted")).toBeVisible();
-    await expect(within(canvasElement).queryByRole("group", { name: "Headroom" })).toBeNull();
+    const row = () => within(within(canvasElement).getByRole("group", { name: "Headroom" }));
+    await waitFor(
+      () => {
+        expect(row().getByText(/^\d+(\.\d+)?×$/)).toBeVisible();
+        expect(row().queryByText(/^Holds at/)).toBeNull();
+      },
+      { timeout: HEADROOM_TIMEOUT_MS },
+    );
   },
 };
-
-const HEADROOM_TIMEOUT_MS = 20000;
 
 /** The thread pool gives way first, so its reason stays under the row. The ladder is real. */
 export const HeadroomNamesTheThreadPool: Story = {

@@ -41,7 +41,7 @@ export const TRAFFIC_LADDER: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 12, 16]
 export const TRAFFIC_STEP = 0.25;
 
 /** `idle` is a node nothing reaches, not a node coping. Neither is a problem. */
-export const COPING: readonly NodeStatus[] = ["idle", "healthy"];
+const COPING: readonly NodeStatus[] = ["idle", "healthy"];
 
 export interface BreakingPoint {
   nodeId: string;

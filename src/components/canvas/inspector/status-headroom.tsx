@@ -1,13 +1,13 @@
 "use client";
 
+import { type HeadroomRange, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+
 import { STATUS_COLOUR, TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useBreakingPointReader } from "../headroom";
 import { useHeadroom } from "../headroom-provider";
 import { useHeadroomReading } from "../use-headroom-reading";
-
-import type { HeadroomRange } from "kzkt/simulation/traffic-sweep";
 
 interface StatusHeadroomInput {
   range: HeadroomRange;
@@ -29,6 +29,17 @@ type NodeHeadroomRowProps = NodeHeadroomInput;
 type NodeHeadroomFigureProps = NodeHeadroomInput;
 
 const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
+
+/** The traffic of today, the first rung of the ladder. */
+const BASE_FACTOR = TRAFFIC_LADDER[0] ?? 1;
+
+/**
+ * A node that already gives way at today's traffic has a headroom below 1×, and its status says it.
+ * The ladder knows this, whatever the slider shows: at 6× a node that holds at today's traffic
+ * still has the headroom it has.
+ */
+const failsAtBaseTraffic = (range: HeadroomRange): boolean =>
+  range.upperFactor !== undefined && range.upperFactor <= BASE_FACTOR;
 
 /** What a node's headroom rests on: its range, whether a run still narrows it, and its settled reason. */
 const useNodeHeadroom = (nodeId: string): StatusHeadroomInput => {
@@ -122,9 +133,13 @@ export function StatusHeadroomFigure({
 }
 
 export function NodeHeadroomRow({ nodeId }: NodeHeadroomRowProps) {
-  return <StatusHeadroomRow {...useNodeHeadroom(nodeId)} />;
+  const headroom = useNodeHeadroom(nodeId);
+  if (failsAtBaseTraffic(headroom.range)) return null;
+  return <StatusHeadroomRow {...headroom} />;
 }
 
 export function NodeHeadroomFigure({ nodeId }: NodeHeadroomFigureProps) {
-  return <StatusHeadroomFigure {...useNodeHeadroom(nodeId)} />;
+  const headroom = useNodeHeadroom(nodeId);
+  if (failsAtBaseTraffic(headroom.range)) return null;
+  return <StatusHeadroomFigure {...headroom} />;
 }
