@@ -115,7 +115,9 @@ describe("the Headroom cell while the ladder runs", () => {
     expect(cell.getByText("above 1×")).toBeInTheDocument();
     expect(cell.getByText("Holds at 1×")).toBeInTheDocument();
     expect(visibleWithText("Holds at 1×, still trying higher")).toHaveLength(0);
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom above 1×. Holds at 1×, still trying higher");
+    expect(cellOf("headroom")).toHaveAccessibleName(
+      "Headroom above 1×. Holds at 1×, still trying higher",
+    );
     expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
   });
 

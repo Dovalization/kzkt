@@ -148,9 +148,7 @@ describe("the hover panels", () => {
 
     while (document.activeElement !== cellOf("headroom")) await user.tab();
 
-    expect(await findPanel()).toHaveTextContent(
-      "Headroom 4.25×, then exhausts its thread pool",
-    );
+    expect(await findPanel()).toHaveTextContent("Headroom 4.25×, then exhausts its thread pool");
   });
 
   it("are each cell's description, so a focus reads the name and then the detail", () => {
@@ -166,7 +164,9 @@ describe("the hover panels", () => {
   it("say the threshold note in the Now panel", async () => {
     selectNode("orders");
 
-    expect((await openPanel(cellOf("now"))).getByText("Sheds above 95% utilisation.")).toBeInTheDocument();
+    expect(
+      (await openPanel(cellOf("now"))).getByText("Sheds above 95% utilisation."),
+    ).toBeInTheDocument();
   });
 
   it("say what the finished rungs prove and the traffic that reaches the limit", async () => {
@@ -179,8 +179,10 @@ describe("the hover panels", () => {
 
   it("give the traffic the solve at the figure offers, which retries make more than today's times it", async () => {
     const offeredAt = (trafficFactor: number) =>
-      solve({ design: starter, workload: scenario.workload, trafficFactor, registryVersion }, { components })
-        .nodes["ledger"]?.offeredRps ?? 0;
+      solve(
+        { design: starter, workload: scenario.workload, trafficFactor, registryVersion },
+        { components },
+      ).nodes["ledger"]?.offeredRps ?? 0;
     const reaching = formatRps(offeredAt(4.25));
     expect(reaching).not.toBe(formatRps(offeredAt(1) * 4.25));
 
