@@ -510,6 +510,14 @@ holds it.**
 - The board names the first node to saturate, and the request type that brings most of its load.
 - I see what happens to the other request types that pass through that node.
 
+**O3.3. I select a service, and the inspector says what breaks if it stops, with no click.**
+
+- The inspector shows what the other services lose when this one stops. It shows them without a
+  click, so a figure on the screen is always the answer for the design on the screen.
+- If nothing else breaks, the inspector says so in one line.
+- A move or a new name does not ask again. A change to a figure or to the traffic does ask again,
+  and the old rows go while the new answer is on its way.
+
 **O3.4. I select a service, and the inspector says its headroom with no click, and says it again
 after an edit.**
 
@@ -861,6 +869,7 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | O2.3  | partial | —                  | 57 landed, not scheduled               |
 | O3.1  | fails   | —                  | not scheduled                          |
 | O3.2  | holds   | A29                | 59 landed                              |
+| O3.3  | holds   | —                  | ADR-052                                |
 | O3.4  | holds   | —                  | ADR-052                                |
 | O4.1  | partial | —                  | not scheduled                          |
 | O4.2  | partial | A1, A13            | 56 steps 4 and 5 landed, not scheduled |
