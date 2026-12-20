@@ -1,5 +1,5 @@
 import { withRps } from "kzkt/simulation/workload";
-import { expect, screen, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { TrafficControl } from "@/components/canvas/traffic-control";
 import { TrafficStrip } from "@/components/canvas/traffic-strip";
@@ -280,5 +280,84 @@ export const OneRowAt1440KeepsTheCloseButtonInside: Story = {
     await askInDetails(strip, userEvent);
     await within(strip).findByRole("button", { name: /, where / }, { timeout: LADDER_TIMEOUT_MS });
     await expectCloseInside();
+  },
+};
+
+const PIN_NAME = /^4\.25×, where Order ledger /;
+
+/** The quick read: hovering a pin names the multiple and the nodes, in the tone of the first. */
+export const APinShowsItsTagOnHover: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    await askInDetails(strip, userEvent);
+    const pin = await within(strip).findByRole(
+      "button",
+      { name: PIN_NAME },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+
+    await userEvent.hover(pin);
+
+    await expect(await screen.findByText("4.25× · Order ledger, Checkout API")).toBeVisible();
+  },
+};
+
+/** The same tag shows for a keyboard user who reaches the pin. */
+export const APinShowsItsTagOnFocus: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    await askInDetails(strip, userEvent);
+    const pin = await within(strip).findByRole(
+      "button",
+      { name: PIN_NAME },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+
+    pin.focus();
+
+    await expect(await screen.findByText("4.25× · Order ledger, Checkout API")).toBeVisible();
+  },
+};
+
+/**
+ * A press opens the panel of the pin: each node of the run with why it gives way, and one button
+ * that takes the slider to the first multiple. Escape closes it and the focus goes back to the pin.
+ */
+export const APressOpensThePanelOfThePin: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    await askInDetails(strip, userEvent);
+    const pin = await within(strip).findByRole(
+      "button",
+      { name: PIN_NAME },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+
+    await userEvent.click(pin);
+    const panel = await screen.findByRole("dialog", { name: /^Where it gives way, 4\.25×/ });
+    await expect(within(panel).getByText("Order ledger")).toBeVisible();
+    await expect(within(panel).getByText("Checkout API")).toBeVisible();
+    await expect(within(panel).getByText(/starts shedding above/)).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /^Where it gives way/ })).toBeNull(),
+    );
+    await expect(pin).toHaveFocus();
+
+    await userEvent.click(pin);
+    await userEvent.click(await screen.findByRole("button", { name: "Move the slider to 4.25×" }));
+    await expect(within(strip).getByRole("slider", { name: "Traffic multiplier" })).toHaveValue(
+      "4.25",
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /^Where it gives way/ })).toBeNull(),
+    );
   },
 };

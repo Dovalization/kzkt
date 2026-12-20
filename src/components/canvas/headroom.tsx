@@ -90,6 +90,10 @@ export interface Headroom {
   ask: () => void;
 }
 
+interface WriteLimitLeverProps {
+  line: WriteLimitLine;
+}
+
 interface HeadroomPanelProps {
   headroom: Headroom;
   /** The slider's own granularity, which is how far below a break the last held position lies. */
@@ -529,7 +533,7 @@ function HeadroomBar({
   );
 }
 
-function WriteLimitLever({ line }: { line: WriteLimitLine }) {
+export function WriteLimitLever({ line }: WriteLimitLeverProps) {
   return (
     <>
       <span className="font-medium text-muted-foreground">{line.lever}</span> {line.effect}
