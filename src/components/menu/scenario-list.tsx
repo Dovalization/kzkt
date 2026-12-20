@@ -7,6 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatSloValue, SLO_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
+import { ScenarioCrests } from "./scenario-crests";
+
 import type { Objective, Scenario } from "kzkt/scenario/scenario";
 
 interface ScenarioListProps {
@@ -59,6 +61,7 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
           {scenario.brief}
         </span>
         <ObjectivesLine objectives={scenario.objectives} />
+        <ScenarioCrests scenario={scenario} />
       </div>
 
       <div className="flex shrink-0 gap-2">
