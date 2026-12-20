@@ -197,6 +197,88 @@ export interface LadderSolve {
 export const buildLadderKey = ({ trafficFactor, from }: LadderSolve): string =>
   `${from} ${trafficFactor.toString()}`;
 
+/** What the finished solves of a ladder prove about where a node gives way, while the ladder runs. */
+export interface HeadroomRange {
+  /** The traffic factor up to which it holds at every solve the breaking points read. Zero before one. */
+  lowerFactor: number;
+  /** The lowest finished traffic factor at which it gives way. Absent until one is finished. */
+  upperFactor: number | undefined;
+}
+
+/**
+ * The calm traffic factors that the breaking points read, in order, as far as the finished rungs
+ * say. A rung where a node first gives way adds the steps below it. That depends only on the rungs
+ * at or below it, so this list never changes below the first rung that is not finished yet.
+ */
+const listKnownPointFactors = (
+  calmAt: (trafficFactor: number) => RungSummary | undefined,
+): number[] => {
+  const firstPending = TRAFFIC_LADDER.findIndex((rung) => calmAt(rung) === undefined);
+  const finishedRungs =
+    firstPending === -1 ? TRAFFIC_LADDER : TRAFFIC_LADDER.slice(0, firstPending);
+  const rungsWhereSomethingBreaks = new Set(
+    findBreakingPoints(
+      finishedRungs.flatMap((trafficFactor) => {
+        const solution = calmAt(trafficFactor);
+        return solution ? [{ trafficFactor, solution }] : [];
+      }),
+    ).map((point) => point.atTrafficFactor),
+  );
+
+  return finishedRungs.flatMap((rung, index) => [
+    ...(rungsWhereSomethingBreaks.has(rung)
+      ? listTrafficFactorsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung)
+      : []),
+    rung,
+  ]);
+};
+
+/**
+ * Each node's headroom as a range, from the solves a ladder has finished, in any order. Each bound
+ * moves in one direction only as more solves finish. When the ladder is complete, `upperFactor` is the
+ * node's breaking point, and a node with no breaking point has `lowerFactor` at the top of the ladder.
+ */
+export const findHeadroomRanges = (
+  known: ReadonlyMap<string, RungSummary>,
+): Map<string, HeadroomRange> => {
+  const getCalmSummary = (trafficFactor: number) =>
+    known.get(buildLadderKey({ trafficFactor, from: "calm" }));
+  const factors = listKnownPointFactors(getCalmSummary);
+  const nodeIds = new Set([...known.values()].flatMap((summary) => Object.keys(summary.nodes)));
+
+  return new Map(
+    [...nodeIds].map((nodeId): [string, HeadroomRange] => {
+      const getStatus = (trafficFactor: number) =>
+        getCalmSummary(trafficFactor)?.nodes[nodeId]?.status;
+      const isBrokenAt = (trafficFactor: number) => {
+        const status = getStatus(trafficFactor);
+        return status !== undefined && !COPING.includes(status);
+      };
+      const firstUnproven = factors.findIndex(
+        (trafficFactor) => getCalmSummary(trafficFactor) === undefined || isBrokenAt(trafficFactor),
+      );
+      const proven = firstUnproven === -1 ? factors : factors.slice(0, firstUnproven);
+
+      return [nodeId, { lowerFactor: proven.at(-1) ?? 0, upperFactor: factors.find(isBrokenAt) }];
+    }),
+  );
+};
+
+/** A design's headroom is the smallest of its nodes', so its range is the smallest of each bound. */
+export const getDesignHeadroomRange = (
+  ranges: ReadonlyMap<string, HeadroomRange>,
+): HeadroomRange => {
+  const values = [...ranges.values()];
+  const uppers = values.flatMap((range) =>
+    range.upperFactor === undefined ? [] : [range.upperFactor],
+  );
+
+  return {
+    lowerFactor: values.length === 0 ? 0 : Math.min(...values.map((range) => range.lowerFactor)),
+    upperFactor: uppers.length === 0 ? undefined : Math.min(...uppers),
+  };
+};
+
 /** The next solves the ladder needs, or its reading once it has them all. */
 export type LadderStep =
   { kind: "solve"; solves: LadderSolve[] } | { kind: "read"; reading: LadderReading };
@@ -289,6 +371,7 @@ export const planLadder = (known: ReadonlyMap<string, RungSummary>): LadderStep 
 export const readLadder = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
+  onSolve?: (solve: LadderSolve, summary: RungSummary) => void,
 ): LadderReading => {
   const known = new Map<string, RungSummary>();
   const advanceLadder = (): LadderReading => {
@@ -299,7 +382,9 @@ export const readLadder = (
         { ...input, trafficFactor: each.trafficFactor },
         { components, from: each.from },
       );
-      known.set(buildLadderKey(each), summariseRung(solution));
+      const summary = summariseRung(solution);
+      known.set(buildLadderKey(each), summary);
+      onSolve?.(each, summary);
     });
     return advanceLadder();
   };
