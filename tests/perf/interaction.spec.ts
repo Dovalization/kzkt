@@ -186,7 +186,7 @@ const interactiveMeasures = (design: string, cpuSlowdown: number): void => {
     await openTrafficDetails(page);
     await page.getByRole("button", { name: "What breaks first?" }).click();
     await page.waitForFunction(() =>
-      window.__solveTimings?.replies.some((reply) => reply.kind === "ladder"),
+      window.__solveTimings?.replies.some((reply) => reply.kind === "rung"),
     );
 
     // Not 30 or 20: the edit to answer leaves one of them in place, and an edit to the same
