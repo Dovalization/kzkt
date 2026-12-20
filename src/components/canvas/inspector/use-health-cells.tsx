@@ -301,13 +301,13 @@ function useBlastRadiusCell(nodeId: string, work: BlastRadiusWork): HealthCellWo
 
   const taken = findTakenWithIt(comparison, nodeId);
   if (taken.length === 0) {
-    const name = "If this dies, nothing else breaks";
+    const name = "If this dies, nothing else goes down";
     return {
       ...base,
       tone: STATUS_COLOUR.idle,
       figure: (
         <span className="font-sans text-sm leading-5 whitespace-normal text-muted-foreground">
-          Nothing else breaks
+          Nothing else goes down
         </span>
       ),
       compactFigure: renderMuted("—"),
