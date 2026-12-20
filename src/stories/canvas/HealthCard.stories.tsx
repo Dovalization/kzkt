@@ -37,7 +37,6 @@ const NOW: HealthCellWords = {
 };
 
 const muted = (text: string) => <span className="text-muted-foreground-subtle">{text}</span>;
-const working = (text: string) => <span className="working-line">{text}</span>;
 const toned = (text: string) => <span className={TEXT_TONE["status-shedding"]}>{text}</span>;
 
 const SETTLED_HEADROOM: HealthCellWords = {
@@ -132,8 +131,8 @@ const reducedMotionRules = (): Map<string, CSSStyleDeclaration> => {
   return rules;
 };
 
-/** Before the first rung: the sweep in both cells at work, and no loading words. */
-export const BeforeTheFirstRung: Story = {
+/** After an edit: the sweep in both cells until the ladder settles and the blast radius answers. */
+export const BothAtWork: Story = {
   args: {
     cells: [
       NOW,
@@ -171,28 +170,6 @@ export const BeforeTheFirstRung: Story = {
     await expect(stillBar?.animationName).toBe("none");
     await expect(stillBar?.opacity).toBe("0.45");
     await expect(reducedMotionRules().has(".working-sweep")).toBe(false);
-  },
-};
-
-/** A rung has answered: the range it proves, as a partial answer, while the blast radius sweeps. */
-export const Narrowing: Story = {
-  args: {
-    cells: [
-      NOW,
-      {
-        kind: "headroom",
-        label: "Headroom",
-        tone: "status-idle",
-        figure: working("4–6×"),
-        compactFigure: working("4–6×"),
-        caption: working("Holds at 4×, not at 6×"),
-        name: "Headroom between 4× and 6×. Holds at 4×, not at 6×",
-      },
-      BLAST_WORKING,
-    ],
-  },
-  play: async ({ canvasElement }) => {
-    await expect(cell(canvasElement, /^Headroom between/)).toHaveTextContent("4–6×");
   },
 };
 

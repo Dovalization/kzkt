@@ -7,9 +7,10 @@ import { StandInWorker } from "./stand-in-worker";
 import type { SolveRequest } from "@/components/canvas/solve-protocol";
 
 /**
- * The health card while its answers are worked out (ADR-052). Before the first rung the Headroom
- * cell shows the sweep, and while the blast radius runs the third cell shows it too. Both
- * show only after 150 ms, and neither shows loading words: those are the cell's name.
+ * The health card while its answers are worked out (ADR-053). After an edit, and on the first load,
+ * both cells show the sweep until the ladder settles and the blast radius answers, and then both
+ * answers show together. The sweep shows only after 150 ms, and no cell shows loading words: those
+ * are the cell's name.
  */
 
 vi.stubGlobal("Worker", StandInWorker);
@@ -21,12 +22,13 @@ const { HealthCellsProbe, announced, cellOf, probeTap, visibleWithText, workingS
 
 const UPDATE_DELAY_MS = 150;
 
-const mount = (nodeId = "orders") =>
-  render(
-    <CanvasProviders scene={FIXTURE_SCENARIO}>
-      <HealthCellsProbe nodeId={nodeId} />
-    </CanvasProviders>,
-  );
+const probeFor = (nodeId: string) => (
+  <CanvasProviders scene={FIXTURE_SCENARIO}>
+    <HealthCellsProbe nodeId={nodeId} />
+  </CanvasProviders>
+);
+
+const mount = (nodeId = "orders") => render(probeFor(nodeId));
 
 const unanswered = (kind: SolveRequest["kind"]) =>
   StandInWorker.created.flatMap((worker) =>
@@ -55,6 +57,11 @@ const answerEveryRung = (afterEachReply?: () => void) => {
     afterEachReply?.();
   });
   answerEveryRung(afterEachReply);
+};
+
+const answerBoth = () => {
+  answerEveryRung();
+  replyTo("impact");
 };
 
 const waitForTheDelay = () => {
@@ -99,7 +106,7 @@ describe("the Headroom cell while the ladder runs", () => {
     expect(announced()).toContain("Updating headroom");
   });
 
-  it("shows what the finished rungs prove, as a partial answer", () => {
+  it("keeps the sweep after the first rung, and shows no partial range", () => {
     mount();
     waitForTheDelay();
     const firstRung = unanswered("rung").find(
@@ -111,19 +118,14 @@ describe("the Headroom cell while the ladder runs", () => {
       firstRung.worker.reply(firstRung.request.id);
     });
 
-    const cell = within(cellOf("headroom"));
-    expect(cell.getByText("above 1×")).toBeInTheDocument();
-    expect(cell.getByText("Holds at 1×")).toBeInTheDocument();
-    expect(visibleWithText("Holds at 1×, still trying higher")).toHaveLength(0);
-    expect(cellOf("headroom")).toHaveAccessibleName(
-      "Headroom above 1×. Holds at 1×, still trying higher",
-    );
-    expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
+    expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom: Trying traffic up to 16×");
+    expect(visibleWithText("Holds at 1×")).toHaveLength(0);
   });
 
   it("settles on the first factor where the node gives way, and names the limit under the card", () => {
     mount();
-    answerEveryRung();
+    answerBoth();
 
     const cell = within(cellOf("headroom"));
     expect(cell.getByText("4.25×")).toBeInTheDocument();
@@ -136,7 +138,7 @@ describe("the Headroom cell while the ladder runs", () => {
 
   it("keeps the figure for a run shorter than the delay, and shows no old figure after it", () => {
     mount();
-    answerEveryRung();
+    answerBoth();
 
     act(() => {
       probeTap.store
@@ -156,12 +158,13 @@ describe("the Headroom cell while the ladder runs", () => {
 describe("a node that gives way at today's traffic", () => {
   const underOne = /\b0\.\d+×|below 1×/;
 
-  it("shows no headroom as soon as the rung at 1× fails, and never a figure under 1×", () => {
+  it("waits for the settle like any answer, and never shows a figure under 1×", () => {
     mount();
-    answerEveryRung();
+    answerBoth();
 
     edit("serviceTimeP50Ms", 5000);
     waitForTheDelay();
+    replyTo("impact");
     answerEveryRung(() => {
       expect(cellOf("headroom").textContent).not.toMatch(underOne);
       expect(cellOf("headroom", "compact").textContent).not.toMatch(underOne);
@@ -175,9 +178,9 @@ describe("a node that gives way at today's traffic", () => {
 describe("a node that recovers", () => {
   it("drops the held No headroom at once when the live status is quiet again", () => {
     mount();
-    answerEveryRung();
+    answerBoth();
     edit("serviceTimeP50Ms", 5000);
-    answerEveryRung();
+    answerBoth();
     expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom: /);
 
     edit("serviceTimeP50Ms", 12);
@@ -202,9 +205,9 @@ describe("the If this dies cell while the blast radius runs", () => {
     expect(announced()).toContain("Checking what breaks");
   });
 
-  it("shows the count when the answer lands", () => {
+  it("shows the count once the ladder has settled too", () => {
     mount();
-    replyTo("impact");
+    answerBoth();
 
     const cell = within(cellOf("dies"));
     expect(cell.getByText(/^go(es)? down with it$/)).toBeInTheDocument();
@@ -213,7 +216,7 @@ describe("the If this dies cell while the blast radius runs", () => {
 
   it("keeps the last answer through the delay when an edit asks again, then shows the sweep", () => {
     mount();
-    replyTo("impact");
+    answerBoth();
     const answered = cellOf("dies").textContent;
 
     edit("serviceTimeP50Ms", 90);
@@ -222,6 +225,47 @@ describe("the If this dies cell while the blast radius runs", () => {
     waitForTheDelay();
 
     expect(within(cellOf("dies")).queryByText(/with it$/)).not.toBeInTheDocument();
+    expect(workingSweepsIn(cellOf("dies"))).toBe(1);
+  });
+});
+
+describe("the two answers of an edit", () => {
+  it("holds a blast radius that lands first until the ladder settles, then shows both", () => {
+    mount();
+    waitForTheDelay();
+
+    replyTo("impact");
+    expect(workingSweepsIn(cellOf("dies"))).toBe(1);
+    expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
+
+    answerEveryRung();
+    expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+  });
+
+  it("holds a settled headroom until the blast radius answers, then shows both", () => {
+    mount();
+    waitForTheDelay();
+
+    answerEveryRung();
+    expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
+    expect(screen.queryByText("4.25×")).not.toBeInTheDocument();
+    expect(workingSweepsIn(cellOf("dies"))).toBe(1);
+
+    replyTo("impact");
+    expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+  });
+
+  it("leaves the Headroom figure alone on a selection, and shows the sweep in If this dies only", () => {
+    const { rerender } = mount();
+    answerBoth();
+
+    rerender(probeFor("ledger"));
+    waitForTheDelay();
+
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, then starts shedding");
+    expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });
 });
