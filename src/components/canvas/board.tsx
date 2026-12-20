@@ -38,6 +38,7 @@ import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
 import { buildRevealedCamera, getSubjectAnchor } from "@/board/subject-links";
+import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
@@ -55,6 +56,7 @@ import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PlacementHint } from "./placement-hint";
+import { readInspectorCoverPx } from "./read-inspector-cover";
 import { components } from "./registry";
 import { requestClassLatencies } from "./request-class-latency";
 import { ScenarioPanel } from "./scenario-panel";
@@ -437,6 +439,7 @@ const fitToDesign = (
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
   useInspectorClearance(hostRef);
+  const isMobile = useSidebarIfProvided()?.isMobile ?? false;
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const { panelHeight, activeId, isCollapsed } = useBottomPanel();
@@ -757,10 +760,11 @@ export function Board() {
     const covered = {
       coveredTopPx: getCoveredTopPx(host),
       coveredBottomPx: panelHeightRef.current,
+      coveredRightPx: isMobile ? 0 : readInspectorCoverPx(),
     };
     const { camera, setCamera } = interaction.getState();
     setCamera(buildRevealedCamera(camera, anchor, size, covered));
-  }, [revealRequest, interaction, designStore]);
+  }, [revealRequest, interaction, designStore, isMobile]);
 
   useEffect(() => {
     const host = hostRef.current;

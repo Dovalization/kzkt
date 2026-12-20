@@ -35,21 +35,25 @@ const readSettledCamera = async (page: Page): Promise<Camera> => {
   return readCamera(page);
 };
 
-test("a request to reveal a node centres it and keeps the zoom", async ({ page }) => {
+test("a request to reveal a node centres it in what the inspector leaves, and keeps the zoom", async ({
+  page,
+}) => {
   await sendCameraFarAway(page);
 
-  const nodeX = await page.evaluate(() => {
+  const { nodeX, inspectorWidth } = await page.evaluate(() => {
     const store = window.designStore?.getState();
     const node = store?.design.nodes.find((candidate) => candidate.label === "Orders");
     const position = node ? store?.design.layout?.[node.id] : undefined;
-    if (!node || !position) throw new Error("the design should place Orders");
+    const panel = document.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
+    if (!node || !position || !panel) throw new Error("the design should place Orders");
     window.interactionStore?.getState().requestReveal({ kind: "node", nodeId: node.id });
-    return position.x;
+    return { nodeX: position.x, inspectorWidth: panel.offsetWidth };
   });
 
   const camera = await readSettledCamera(page);
+  expect(inspectorWidth).toBeGreaterThan(0);
   expect(camera.zoom).toBe(0.6);
-  expect(camera.focusX).toBeCloseTo(nodeX, 6);
+  expect(camera.focusX).toBeCloseTo(nodeX + inspectorWidth / (2 * camera.zoom), 6);
 });
 
 test("a request to reveal an edge moves the board once, and a second request moves nothing", async ({
