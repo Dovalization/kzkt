@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { HeadroomMarks, useLadderReading } from "./headroom";
+import { HeadroomMarks } from "./headroom";
+import { useHeadroom } from "./headroom-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 
@@ -25,16 +26,14 @@ export function SweepTransport() {
   const sweep = useInteraction((state) => state.sweep);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
 
-  // By the time a sweep is running somebody has asked, so computing the marks
-  // here volunteers nothing that was not already on screen.
-  const reading = useLadderReading(sweep !== undefined);
+  const headroom = useHeadroom();
 
   if (!sweep) return null;
 
   const { stopSweep, restartSweep, setSweepLoop } = interaction.getState();
   const progress = Math.min(1, Math.max(0, trafficFactor / sweep.toTrafficFactor));
-  const markedPoints = reading?.points ?? [];
-  const recoversUpTo = reading?.recoversUpTo;
+  const markedPoints = headroom.points ?? [];
+  const { recoversUpTo } = headroom;
   const hasMarks = markedPoints.length > 0 || recoversUpTo !== undefined;
   const loopLabel = sweep.loop ? "Stop looping" : "Loop the sweep";
   /*

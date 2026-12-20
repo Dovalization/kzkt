@@ -54,7 +54,8 @@ const mount = () => {
       <SolvedProbe />
     </CanvasProviders>,
   );
-  const worker = StandInWorker.created[0];
+  // The headroom pool is created first, because a child's effects run before its parent's.
+  const worker = StandInWorker.created.at(-1);
   if (!worker) throw new Error("mounting the provider should have created a worker");
   return worker;
 };
@@ -80,7 +81,6 @@ describe("the solve worker protocol", () => {
   it("answers the first render inline and asks the worker for nothing", () => {
     const worker = mount();
 
-    expect(StandInWorker.created).toHaveLength(1);
     expect(worker.requests).toHaveLength(0);
     expect(solved()).toBe("1x 1200");
   });

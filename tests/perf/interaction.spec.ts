@@ -184,7 +184,6 @@ const interactiveMeasures = (design: string, cpuSlowdown: number): void => {
     await installStores(page);
     await showTrafficPanel(page);
     await openTrafficDetails(page);
-    await page.getByRole("button", { name: "What breaks first?" }).click();
     await page.waitForFunction(() =>
       window.__solveTimings?.replies.some((reply) => reply.kind === "rung"),
     );

@@ -424,9 +424,6 @@
     "src/components/auth/connection-list.tsx": {
       "describe(isSignInConnection)": 1
     },
-    "src/components/canvas/headroom.tsx": {
-      "useLadderReading(enabled)": 1
-    },
     "src/git-provider/storage/connections.ts": {
       "getCookieName(isSecure)": 1
     },

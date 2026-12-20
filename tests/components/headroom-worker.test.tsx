@@ -13,10 +13,9 @@ import type { CanvasScene } from "@/app/scenes";
 import type { SolveRequest } from "@/components/canvas/solve-protocol";
 
 /**
- * Headroom's ladder through the worker pool (ADR-045): nothing asked until
- * asked, one rung per request, the same reading whatever order the rungs come
- * back in, and the last ladder held while the next one is solved so an edit
- * never flickers back to the ask. The live solve's protocol is fixed in
+ * Headroom's ladder through the worker pool (ADR-045, ADR-052): asked with no ask, one rung per
+ * request, the same reading whatever order the rungs come back in, and no figure of the old
+ * design while the next ladder is solved. The live solve's protocol is fixed in
  * `solution-provider-worker.test.tsx`.
  */
 
@@ -25,29 +24,26 @@ vi.stubGlobal("Worker", StandInWorker);
 // After the stub, deliberately — see `StandInWorker`.
 const { CanvasProviders } = await import("@/components/canvas/canvas-providers");
 const { useDesignStore } = await import("@/components/canvas/design-provider");
-const { useHeadroom } = await import("@/components/canvas/headroom");
+const { useHeadroom } = await import("@/components/canvas/headroom-provider");
 
 const components = buildComponentRegistry();
 
 type DesignStore = ReturnType<typeof useDesignStore>;
 
-const tap: { store?: DesignStore; ask?: () => void } = {};
+const tap: { store?: DesignStore } = {};
 
-/** What the panel would show: the ask, the wait, or the ladder. */
+/** What the panel would show: the wait, or the ladder. */
 function HeadroomProbe() {
   const store = useDesignStore();
-  const { ask, hasAsked, points } = useHeadroom();
+  const { points } = useHeadroom();
 
   useEffect(() => {
     tap.store = store;
-    tap.ask = ask;
-  }, [store, ask]);
+  }, [store]);
 
   const shown =
     points === undefined
-      ? hasAsked
-        ? "working"
-        : "unasked"
+      ? "working"
       : points.map((point) => `${point.nodeId}@${String(point.atTrafficFactor)}`).join(" ");
 
   return <output data-testid="headroom">{shown}</output>;
@@ -62,19 +58,16 @@ const mount = () =>
 
 const headroom = () => screen.getByTestId("headroom").textContent ?? "";
 
-/** The live solve's worker is the first one created; the pool is every one after it. */
+/**
+ * The pool is created before the live solve's worker, because a child's effects run before its
+ * parent's: the live worker is the last one created, and the pool is every one before it.
+ */
 const liveWorker = () => {
-  const worker = StandInWorker.created[0];
-  if (!worker) throw new Error("the live solve's worker is the first created");
+  const worker = StandInWorker.created.at(-1);
+  if (!worker) throw new Error("the live solve's worker is the last created");
   return worker;
 };
-const poolWorkers = () => StandInWorker.created.slice(1);
-
-const askForHeadroom = () => {
-  act(() => {
-    tap.ask?.();
-  });
-};
+const poolWorkers = () => StandInWorker.created.slice(0, -1);
 
 /** Each rung waiting anywhere in the pool, with the worker holding it. */
 const waiting = () =>
@@ -112,16 +105,16 @@ afterEach(() => {
 const LADDER_TIMEOUT_MS = 30_000;
 
 describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () => {
-  it("creates no pool and asks nothing until asked", () => {
+  it("asks for the ladder as soon as the design is on screen, with no ask", () => {
     mount();
 
-    expect(headroom()).toBe("unasked");
-    expect(StandInWorker.created).toHaveLength(1);
+    expect(headroom()).toBe("working");
+    expect(poolWorkers().length).toBeGreaterThan(0);
+    expect(waiting().length).toBeGreaterThan(0);
   });
 
   it("asks one rung per request, says it is working meanwhile, and reads the ladder inline would", () => {
     mount();
-    askForHeadroom();
 
     expect(poolWorkers().length).toBeGreaterThan(0);
     const [first] = waiting();
@@ -137,7 +130,6 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
 
   it("reads the same ladder when the rungs come back in reverse", () => {
     mount();
-    askForHeadroom();
     const [first] = waiting();
     if (!first) throw new Error("asking should send the first rungs");
 
@@ -146,9 +138,8 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
     expect(headroom()).toBe(expectedFor(first.request));
   });
 
-  it("holds the last ladder while an edit's ladder is solved, then shows the new one", () => {
+  it("shows no old ladder while an edit's ladder is solved, then shows the new one", () => {
     mount();
-    askForHeadroom();
     drain({ isReversed: false });
     const before = headroom();
 
@@ -161,7 +152,7 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
     // The edit reaches the live solve first. Headroom ladders the SOLVED
     // design — what is on screen — rather than the store's, so no second
     // ladder goes out until the board has taken the edit, and the first ladder
-    // stays on screen throughout.
+    // stays on screen until the board has taken the edit.
     expect(liveWorker().requests.map((each) => each.kind)).toEqual(["solve"]);
     expect(waiting()).toHaveLength(0);
     expect(headroom()).toBe(before);
@@ -172,7 +163,7 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
 
     const [edited] = waiting();
     if (!edited) throw new Error("the edit should start a second ladder");
-    expect(headroom()).toBe(before);
+    expect(headroom()).toBe("working");
 
     drain({ isReversed: false });
 
@@ -184,7 +175,6 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
     // Two workers, so one can hold an old rung while the other solves the whole new first batch.
     Object.defineProperty(navigator, "hardwareConcurrency", { value: 4, configurable: true });
     mount();
-    askForHeadroom();
     expect(poolWorkers()).toHaveLength(2);
 
     // The old ladder runs until a worker holds its rung at 6×. Before the edit, `orders` breaks at
@@ -263,7 +253,6 @@ const rungsAskedAfter = (edit: (state: DesignState) => void): number => {
       <HeadroomProbe />
     </CanvasProviders>,
   );
-  askForHeadroom();
   drain({ isReversed: false });
 
   const store = tap.store;

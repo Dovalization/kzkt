@@ -1,30 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { buildLadderInputKey } from "kzkt/simulation/solver";
-import {
-  type BreakingPoint,
-  type LadderInput,
-  type LadderReading,
-  readLadder,
-  TRAFFIC_LADDER,
-} from "kzkt/simulation/traffic-sweep";
+import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
-import { Button } from "@/components/ui/button";
 import { HelpText, InfoHint } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
+import { HeadroomLine } from "./headroom-line";
+import { type Headroom } from "./headroom-provider";
 import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
-import { useLadderPool } from "./use-ladder-pool";
 import { findWriteLimitNote } from "./write-limit";
 
 import type { WriteLimitLine, WriteLimitNote } from "./write-limit";
@@ -80,24 +73,12 @@ export const shownTickLabels = (factors: readonly number[], max: number): number
       return distancePx >= neededPx ? [...shown, factor] : shown;
     }, []);
 
-export interface Headroom {
-  /** Absent until answered. Empty means nothing gives way anywhere on the ladder. */
-  points: BreakingPoint[] | undefined;
-  /** `LadderReading.recoversUpTo`. Absent until answered, and where each level recovers. */
-  recoversUpTo: number | undefined;
-  /** Asked and not yet answered is the one state the button has to say something about. */
-  hasAsked: boolean;
-  ask: () => void;
-}
-
 interface WriteLimitLeverProps {
   line: WriteLimitLine;
 }
 
 interface HeadroomPanelProps {
   headroom: Headroom;
-  /** The slider's own granularity, which is how far below a break the last held position lies. */
-  sliderStep: number;
 }
 
 interface HeadroomBarProps {
@@ -149,61 +130,6 @@ const describeBreakingPoint = (
 
   return `${STATUS_VERB[point.status]} · ${utilisation}`;
 };
-
-export function useLadderReading(enabled: boolean): LadderReading | undefined {
-  const { design, workload, registryVersion } = useSolveInput();
-
-  /*
-   * `trafficFactor` is deliberately NOT a dependency. The sweep supplies its
-   * own ladder, so its answer does not depend on where the slider happens to
-   * be — and including it would re-run nine solves on every frame of a slider
-   * drag to produce the identical result. That matters more now than it did in
-   * a panel: playing the ladder moves the slider nine times.
-   *
-   * Once asked, it stays live: edit the design and the answer moves, which is
-   * the point. Add replicas to whatever gives way first and watch the marks
-   * slide right under you. The last ladder is held while the next one is
-   * solved, so an edit never flickers back to the ask.
-   *
-   * An edit that no rung figure reads, a move or a name, keeps the ladder input
-   * it had, so it asks for no ladder.
-   */
-  const solvedInput = useMemo<LadderInput>(
-    () => ({ design, workload, registryVersion }),
-    [design, workload, registryVersion],
-  );
-  const solvedKey = useMemo(() => buildLadderInputKey(solvedInput, components), [solvedInput]);
-  const [held, setHeld] = useState({ key: solvedKey, input: solvedInput });
-  if (held.key !== solvedKey) setHeld({ key: solvedKey, input: solvedInput });
-  const input = held.key === solvedKey ? held.input : solvedInput;
-  const { isInline, latest, ask } = useLadderPool(enabled);
-  const inline = useMemo(
-    () => (enabled && isInline ? readLadder(input, components) : undefined),
-    [enabled, isInline, input],
-  );
-
-  useEffect(() => {
-    if (enabled) ask(input);
-  }, [enabled, ask, input]);
-
-  if (!enabled) return undefined;
-
-  return inline ?? latest?.reading;
-}
-
-export function useHeadroom(): Headroom {
-  const [hasAsked, setHasAsked] = useState(false);
-  const reading = useLadderReading(hasAsked);
-
-  return {
-    points: reading?.points,
-    recoversUpTo: reading?.recoversUpTo,
-    hasAsked,
-    ask: () => {
-      setHasAsked(true);
-    },
-  };
-}
 
 /**
  * Walk the traffic up and let the board be the readout.
@@ -362,43 +288,22 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * survives and "four of your seven never move" stops being invisible. The
  * engine is unchanged; only the drawing is.
  */
-export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
+export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
   const { design } = useSolveInput();
   const readBreakingPoint = useBreakingPointReader();
   const interaction = useInteractionStore();
-  const { points, recoversUpTo } = headroom;
+  const { points, recoversUpTo, isRunning, designRange } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
+  const firstPoint = points?.[0];
+  const recovery = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
+  const tone = firstPoint ? STATUS_COLOUR[firstPoint.status] : STATUS_COLOUR.healthy;
+  const headroomLine = (
+    <HeadroomLine range={designRange} isRunning={isRunning} settledReason={recovery} tone={tone} />
+  );
 
-  if (points === undefined) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={headroom.hasAsked}
-        onClick={() => {
-          headroom.ask();
-        }}
-      >
-        {headroom.hasAsked ? "Working…" : "What breaks first?"}
-      </Button>
-    );
-  }
+  if (points === undefined) return headroomLine;
 
   const broken = new Set(points.map((point) => point.nodeId));
-
-  // The position one step below the first break is solved, and everything coped
-  // there — `breakingPointsAlongLadder` searched the whole interval below it.
-  const firstBreak = points[0]?.atTrafficFactor;
-  const holdsTo = (firstBreak ?? 0) - sliderStep;
-  const summary =
-    firstBreak === undefined
-      ? `Nothing gives way up to ${formatFactor(ceiling)}`
-      : holdsTo > 0
-        ? `Holds to ${formatFactor(holdsTo)}, gives way at ${formatFactor(firstBreak)}`
-        : `Gives way at ${formatFactor(firstBreak)}`;
-  const recovery = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
-  const reading = recovery === undefined ? summary : `${summary}. ${recovery}`;
 
   // A client is a source, never a bottleneck — its own caveat says so — so
   // listing one as holding is a row that could never have said anything else.
@@ -414,7 +319,7 @@ export function HeadroomPanel({ headroom, sliderStep }: HeadroomPanelProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-sm text-muted-foreground">{reading}</span>
+      {headroomLine}
 
       <div className="flex flex-col gap-1.5">
         {points.map((point) => {
