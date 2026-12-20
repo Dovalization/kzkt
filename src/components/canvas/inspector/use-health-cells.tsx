@@ -140,7 +140,7 @@ function useHeadroomCell(
     const base = { kind: "headroom" as const, label: "Headroom" };
 
     if (!point) {
-      const figure = `past ${ceiling}`;
+      const figure = `>${ceiling}`;
       return {
         cell: {
           ...base,
@@ -148,7 +148,7 @@ function useHeadroomCell(
           figure,
           compactFigure: figure,
           caption: undefined,
-          name: `Headroom ${figure}`,
+          name: `Headroom past ${ceiling}`,
           detail: <p className="text-muted-foreground">{`Holds at ${ceiling}`}</p>,
         },
         reason: undefined,

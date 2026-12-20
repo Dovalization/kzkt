@@ -67,6 +67,14 @@ describe("the three cells", () => {
     expect(within(cellOf("dies", "compact")).getByText(/^\d+$/)).toBeInTheDocument();
   });
 
+  it("show >16× past the top rung, and say it in words to a screen reader", () => {
+    selectNode("records");
+
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom past 16×");
+    expect(within(cellOf("headroom")).getByText(">16×")).toBeInTheDocument();
+    expect(within(cellOf("headroom", "compact")).getByText(">16×")).toBeInTheDocument();
+  });
+
   it("put the reason under the card only where it names another limit", () => {
     selectNode("orders");
 
