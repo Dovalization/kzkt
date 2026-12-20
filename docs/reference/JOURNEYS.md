@@ -508,9 +508,12 @@ holds it.**
 **O3.4. I select a service, and the inspector says its headroom with no click, and says it again
 after an edit.**
 
-- The inspector gives the headroom of the service, and why it stops there.
-- After an edit that changes a figure, the old figure goes. The inspector shows the range that
-  the finished solves prove, and then the new figure.
+- The inspector has a Headroom row directly under the status. The row gives the headroom of the
+  service.
+- The row gives a reason only where the reason names a limit that the status note does not.
+- After an edit that changes a figure, the old figure goes. The row shows the range that the
+  finished solves prove, and then the new figure.
+- When the header is compact, the factor follows the status figure.
 
 ### O4. The failure I fear: its effect, before it happens
 

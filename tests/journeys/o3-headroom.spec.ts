@@ -46,7 +46,8 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   page,
 }) => {
   await selectNode(page, "Checkout API");
-  await expect(page.getByText("Headroom 2.5×")).toBeVisible();
+  const headroom = page.getByRole("group", { name: "Headroom" });
+  await expect(headroom).toContainText("2.5×");
 
   await page.evaluate(() => {
     const store = window.designStore?.getState();
@@ -55,6 +56,19 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
     store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 12 }, "spread wide");
   });
 
-  await expect(page.getByText("Headroom past 16×")).toBeVisible();
-  await expect(page.getByText("Headroom 2.5×")).toBeHidden();
+  await expect(headroom).toContainText("past 16×");
+  await expect(headroom).not.toContainText("2.5×");
+});
+
+test("O3.4: the compact header keeps the factor after the status figure", async ({ page }) => {
+  await selectNode(page, "Checkout API");
+  await expect(page.getByRole("group", { name: "Headroom" })).toContainText("2.5×");
+
+  await page.locator("[data-slot=sidebar-content]").evaluate((scroller) => {
+    scroller.scrollTop = 80;
+  });
+
+  const header = page.getByRole("region", { name: "Checkout API, now" });
+  await expect(header.getByText("2.5×")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Headroom" })).toBeHidden();
 });
