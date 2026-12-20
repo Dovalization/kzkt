@@ -155,7 +155,7 @@ export function HealthCard({ cells, info }: HealthCardProps) {
                   <span className="flex h-7 items-center font-mono text-base whitespace-nowrap">
                     {cell.figure}
                   </span>
-                  <span className="text-xs leading-4 text-muted-foreground-subtle">
+                  <span className="text-xs leading-4 text-balance text-muted-foreground-subtle">
                     {cell.caption}
                   </span>
                 </span>
