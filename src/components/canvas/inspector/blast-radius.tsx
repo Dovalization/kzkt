@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-import { compareSolves, type SolveComparison } from "kzkt/simulation/solve-diff";
-import { solve } from "kzkt/simulation/solver";
+import { findBlastRadius } from "kzkt/simulation/blast-radius";
 
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -18,8 +17,8 @@ import { useSolution, useSolveInput } from "../solution-provider";
 import { Reading } from "./reading";
 import { STATUS_LABEL } from "./status";
 
-import type { Design, NodeInstance } from "kzkt/design/design";
-import type { NodeImpact } from "kzkt/simulation/solve-diff";
+import type { NodeInstance } from "kzkt/design/design";
+import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /** Interrogation rather than advisory: you ask, and the board answers (ADR-033). It runs on click, not on render. */
 
@@ -33,37 +32,6 @@ interface ImpactRowProps {
   label: string;
   impact: NodeImpact;
 }
-
-/**
- * The same design with one node stopped — asking a question by solving a
- * design that does not exist.
- *
- * `solve()` is pure, so this is a second call rather than a second engine.
- * **It produces a design to solve, never a design to keep**: not a `Command`,
- * must not enter the history, must never be applied so the user can "see it"
- * — a node kill in the undo stack would change a design's identity in order to
- * ask a question about it.
- *
- * `replicas: 0` is the whole mechanism and needs no schema support: the
- * solver already reports `down` for a node with capacity and no replicas
- * (`toStatus`), already gives it `effectiveRps: 0`, and already sheds
- * everything offered to it. A client is unaffected, correctly: it declares no
- * `replicaCapacityRps`, so `hasCapacity` is already false and this component
- * returns before ever calling it — see the guard below.
- *
- * The scaler stops with the node. `getScaledReplicas` sizes an autoscaled
- * fleet from its load, up to `maxReplicas`, so with the policy kept a stopped
- * fleet grows back and the answer is that nothing breaks. The policy is the
- * only thing in the solver that gives a node with no replicas its capacity.
- */
-const withNodeDown = (design: Design, nodeId: string): Design => ({
-  ...design,
-  nodes: design.nodes.map((node) => {
-    if (node.id !== nodeId) return node;
-    const { autoscale: _scaler, ...fixedFleet } = node;
-    return { ...fixedFleet, replicas: 0 };
-  }),
-});
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const input = useSolveInput();
@@ -79,11 +47,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const run = () => {
     // Same pinned inputs, one field changed. Anything else and the delta
     // reports the difference between two questions.
-    const after = solve(
-      { ...input, design: withNodeDown(input.design, node.id) },
-      { components: components },
-    );
-    setComparison(compareSolves(solution, after));
+    setComparison(findBlastRadius(input, node.id, solution, components));
   };
 
   // The node that died is the premise, not the consequence. "What breaks if
