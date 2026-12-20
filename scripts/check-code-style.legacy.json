@@ -101,7 +101,6 @@
       "breakerRejectedRate": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
-      "atTrafficFactor": 1,
       "TRAFFIC_STEP": 1
     },
     "src/board/grid.ts": {
