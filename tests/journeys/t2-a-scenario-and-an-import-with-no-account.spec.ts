@@ -77,6 +77,19 @@ test.describe("a visitor", () => {
     await expect(page.getByRole("link", { name: "New design from this starter" })).toHaveCount(0);
   });
 
+  test("a scenario row shows the system it opens with", async ({ page }) => {
+    await page.goto("/");
+    const checkoutRow = page
+      .getByRole("listitem")
+      .filter({ hasText: "The checkout that retries itself down" });
+    await expect(checkoutRow.getByText(/^\d+ nodes$/)).toBeVisible();
+
+    const roomRow = page.getByRole("listitem").filter({ hasText: "The room nobody leaves" });
+    await expect(
+      roomRow.getByText("Starts with only the client: you build the rest."),
+    ).toBeVisible();
+  });
+
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({
     page,
     context,
