@@ -157,6 +157,43 @@ describe("the headroom row of a node", () => {
   });
 });
 
+describe("a node that gives way at today's traffic", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    StandInWorker.created.length = 0;
+    vi.useRealTimers();
+  });
+
+  const overloadOrders = () => {
+    act(() => {
+      tap.store
+        ?.getState()
+        .dispatch(
+          { op: "setParam", nodeId: "orders", key: "serviceTimeP50Ms", value: 5000 },
+          "overload",
+        );
+    });
+    act(() => {
+      liveWorker().reply(0);
+    });
+  };
+
+  it("has no headroom row and no compact factor, since its status says it", () => {
+    mount();
+    drain();
+    expect(row().getByText("4.25×")).toBeInTheDocument();
+
+    overloadOrders();
+    drain();
+
+    expect(screen.queryByRole("group", { name: "Headroom" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("compact")).toBeEmptyDOMElement();
+  });
+});
+
 describe("the headroom figure of the compact header", () => {
   beforeEach(() => {
     vi.useFakeTimers();
