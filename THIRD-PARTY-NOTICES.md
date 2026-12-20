@@ -8,8 +8,8 @@ holds it, the source, the copyright and the licence.
 - **Code:** the shape and the keyframes of the indeterminate progress bar. A bar of a quarter of
   the track crosses the track in 80% of 1400 ms, and then the track stays empty.
 - **In KZKT:** the `.working-sweep` rules in `src/app/globals.css`.
-- **Source:** <https://github.com/carbon-design-system/carbon>, the file
-  `packages/styles/scss/components/progress-bar/_progress-bar.scss` of `@carbon/styles` 1.122.0.
+- **Source:** the progress bar styles of `@carbon/styles` 1.122.0,
+  <https://github.com/carbon-design-system/carbon/blob/main/packages/styles/scss/components/progress-bar/_progress-bar.scss>.
 - **Copyright:** Copyright IBM Corp. 2021, 2026.
 - **Licence:** Apache License 2.0. The full text is below. Carbon has no NOTICE file.
 - **Changes:** KZKT writes the rules in plain CSS with its own colour tokens. It adds a faint
