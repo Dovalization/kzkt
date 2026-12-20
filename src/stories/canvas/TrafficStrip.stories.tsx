@@ -211,8 +211,8 @@ export const PinsAtOneFactorShareAPin: Story = {
   },
 };
 
-/** Nothing gives way up to the top of the track: a cap and no pin. */
-export const NothingBreaksHoldsTo16: Story = {
+/** Nothing gives way up to the top of the track: a cap that says "Headroom past 16×", and no pin. */
+export const NothingBreaksHeadroomPast16: Story = {
   decorators: [canvasHarness({ scene: quietScene() })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
@@ -221,7 +221,7 @@ export const NothingBreaksHoldsTo16: Story = {
     await expect(
       await within(strip).findByRole(
         "button",
-        { name: "Holds to 16×" },
+        { name: "Headroom past 16×" },
         { timeout: LADDER_TIMEOUT_MS },
       ),
     ).toBeVisible();
@@ -311,15 +311,13 @@ export const APressOpensThePanelOfThePin: Story = {
     );
 
     await userEvent.click(pin);
-    const panel = await screen.findByRole("dialog", { name: /^Where it gives way, 4\.25×/ });
+    const panel = await screen.findByRole("dialog", { name: /^Headroom 4\.25×/ });
     await expect(within(panel).getByText("Order ledger")).toBeVisible();
     await expect(within(panel).getByText("Checkout API")).toBeVisible();
     await expect(within(panel).getByText(/starts shedding above/)).toBeVisible();
 
     await userEvent.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: /^Where it gives way/ })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Headroom / })).toBeNull());
     await expect(pin).toHaveFocus();
 
     await userEvent.click(pin);
@@ -327,8 +325,6 @@ export const APressOpensThePanelOfThePin: Story = {
     await expect(within(strip).getByRole("slider", { name: "Traffic multiplier" })).toHaveValue(
       "4.25",
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: /^Where it gives way/ })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Headroom / })).toBeNull());
   },
 };

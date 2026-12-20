@@ -23,6 +23,7 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
 import { NodeHeader } from "./node-header";
+import { NodeHeadroom } from "./node-headroom";
 import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
@@ -167,6 +168,16 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactReadings={readings?.compact ?? []}
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
       />
+
+      {/* A client is where the traffic enters, so it has no headroom of its own. */}
+      {!isSource && (
+        <>
+          <Separator />
+          <section className="p-4">
+            <NodeHeadroom nodeId={node.id} />
+          </section>
+        </>
+      )}
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">
