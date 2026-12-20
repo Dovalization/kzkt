@@ -21,6 +21,7 @@ import {
   formatAlreadyCaption,
   formatReachingTraffic,
   formatTakenCaption,
+  formatTakenName,
   formatThenCaption,
   hasNoFinishedRung,
   toCellRangeCaption,
@@ -319,7 +320,7 @@ function useBlastRadiusCell(nodeId: string, work: BlastRadiusWork): HealthCellWo
   const count = String(taken.length);
   const caption = formatTakenCaption(taken.length);
   const tone = STATUS_COLOUR.saturated;
-  const name = `If this dies, ${caption}`;
+  const name = formatTakenName(taken.length);
   const takenRows = taken.map((impact) => ({
     impact,
     label: nodeLabel(impact.nodeId, design, components),

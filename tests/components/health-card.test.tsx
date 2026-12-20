@@ -37,7 +37,7 @@ const CELLS: HealthCellWords[] = [
     tone: "status-saturated",
     figure: "3",
     compactFigure: "3",
-    caption: "takes 3 with it",
+    caption: "go down with it",
     name: "If this dies, takes 3 with it",
     announcement: "If this dies, takes 3 with it",
   },

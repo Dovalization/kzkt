@@ -91,7 +91,7 @@ describe("what breaks if this dies", () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("dies"));
 
-    expect(within(cellOf("dies")).getByText(/^takes \d+ with it$/)).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
     expect(panel.getByText("Receipt mailer")).toBeInTheDocument();

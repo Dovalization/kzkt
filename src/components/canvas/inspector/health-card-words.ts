@@ -23,7 +23,11 @@ export const formatAlreadyCaption = (status: NodeStatus): string =>
 export const formatReachingTraffic = (point: BreakingPoint): string =>
   `${formatRps(point.offeredRps)} rps reach it at ${formatFactor(point.atTrafficFactor)}`;
 
-export const formatTakenCaption = (count: number): string => `takes ${String(count)} with it`;
+export const formatTakenCaption = (count: number): string =>
+  count === 1 ? "goes down with it" : "go down with it";
+
+export const formatTakenName = (count: number): string =>
+  `If this dies, takes ${String(count)} with it`;
 
 /**
  * The figure of a running ladder in a cell. "between 4× and 6×" is too wide for one, so it is
