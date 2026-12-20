@@ -1,0 +1,97 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { TrafficControl } from "@/components/canvas/traffic-control";
+import { TrafficStrip } from "@/components/canvas/traffic-strip";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { Design } from "kzkt/design/design";
+
+const design: Design = {
+  title: "Checkout",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1, label: "api" },
+  ],
+  edges: [
+    { id: "entry", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+  ],
+};
+
+const scene: CanvasScene = {
+  name: "design",
+  design: { id: "design-id", design, workload: buildDefaultWorkload("client") },
+};
+
+const renderBoard = () =>
+  render(
+    <CanvasProviders scene={scene}>
+      <TrafficControl />
+      <TrafficStrip />
+    </CanvasProviders>,
+  );
+
+const chip = () => screen.getByRole("button", { name: /^Traffic, / });
+
+describe("the traffic strip", () => {
+  it("is shut until the chip opens it, and the chip says which", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    expect(screen.queryByRole("region", { name: "Traffic" })).toBeNull();
+    expect(chip()).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(chip());
+
+    expect(await screen.findByRole("region", { name: "Traffic" })).toBeVisible();
+    expect(chip()).toHaveAttribute("aria-expanded", "true");
+    expect(chip()).toHaveAttribute("aria-controls", "traffic-strip");
+  });
+
+  it("closes from the chip again, from its own close button and on Escape", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    await user.click(chip());
+    expect(screen.queryByRole("region", { name: "Traffic" })).toBeNull();
+
+    await user.click(chip());
+    await user.click(await screen.findByRole("button", { name: "Close the traffic strip" }));
+    expect(screen.queryByRole("region", { name: "Traffic" })).toBeNull();
+
+    await user.click(chip());
+    await screen.findByRole("region", { name: "Traffic" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Traffic" })).toBeNull();
+  });
+
+  it("closes an open request class popover first on Escape", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
+    await screen.findByRole("dialog", { name: "Request classes" });
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Request classes" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Traffic" })).toBeVisible();
+  });
+
+  it("holds the base rate, the request classes, the entry point and Details", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+
+    expect(await screen.findByRole("spinbutton", { name: "Base rate" })).toBeVisible();
+    expect(screen.getByText("Request classes")).toBeVisible();
+    expect(screen.getByText("Enters at")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Details" })).toBeVisible();
+    expect(screen.getByRole("slider", { name: "Traffic multiplier" })).toBeVisible();
+  });
+});

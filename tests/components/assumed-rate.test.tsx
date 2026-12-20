@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
 import { TrafficControl } from "@/components/canvas/traffic-control";
+import { TrafficStrip } from "@/components/canvas/traffic-strip";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "kzkt/design/design";
@@ -46,6 +47,7 @@ const open = (workload: WorkloadInput = assumed) =>
     <CanvasProviders scene={scene(workload)}>
       <Written />
       <TrafficControl />
+      <TrafficStrip />
     </CanvasProviders>,
   );
 
@@ -53,6 +55,11 @@ const written = (): WorkloadInput =>
   JSON.parse(screen.getByLabelText("written").textContent) as WorkloadInput;
 
 const trigger = () => screen.getByRole("button", { name: /^Traffic, / });
+
+const openRequestClasses = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(trigger());
+  await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
+};
 
 describe("the rate that an import assumed, in the header (A50, ADR-040)", () => {
   it("says beside the rate that the import assumed it", () => {
@@ -73,7 +80,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     const user = userEvent.setup();
     open();
 
-    await user.click(trigger());
+    await openRequestClasses(user);
 
     expect(
       await screen.findByText(
@@ -102,7 +109,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     const user = userEvent.setup();
     open();
 
-    await user.click(trigger());
+    await openRequestClasses(user);
     await user.click(await screen.findByRole("button", { name: "Options for Base rate: assumed" }));
     await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
 
@@ -115,7 +122,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     const user = userEvent.setup();
     open();
 
-    await user.click(trigger());
+    await openRequestClasses(user);
     const split = await screen.findByRole("slider", { name: /reads \/ writes/i });
     split.focus();
     await user.keyboard("{ArrowRight}");

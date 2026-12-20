@@ -8,6 +8,7 @@ import { useDesign } from "@/components/canvas/design-provider";
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { TrafficControl } from "@/components/canvas/traffic-control";
+import { TrafficStrip } from "@/components/canvas/traffic-strip";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "kzkt/design/design";
@@ -54,6 +55,7 @@ function Panels() {
       <NodePanel node={node} component={component} state={undefined} />
       <EdgePanel edge={edge} state={undefined} />
       <TrafficControl />
+      <TrafficStrip />
     </>
   );
 }
@@ -106,7 +108,7 @@ describe("a number field puts the figure of the design back in the box when a us
     expect(field).toHaveValue("40");
   });
 
-  it("in the headline rate of the traffic panel", async () => {
+  it("in the base rate of the traffic strip", async () => {
     const user = userEvent.setup();
     render(
       <CanvasProviders scene={scene}>

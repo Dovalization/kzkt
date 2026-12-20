@@ -26,7 +26,7 @@ function HeadroomStory() {
 
   // No popover to dismiss in a story, so playing has nothing to get out of the
   // way of.
-  return <HeadroomPanel headroom={headroom} sliderStep={0.25} onPlay={() => undefined} />;
+  return <HeadroomPanel headroom={headroom} sliderStep={0.25} />;
 }
 
 const LADDER_TIMEOUT_MS = 15_000;
