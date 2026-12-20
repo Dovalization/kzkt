@@ -213,7 +213,9 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   };
 
   const buildNewTitle = async (): Promise<string> => {
-    const taken = await readTakenNames(home?.workspaceId ?? SHARED_WORKSPACE_ID);
+    const currentTaken = await readTakenNames(home?.workspaceId ?? SHARED_WORKSPACE_ID);
+    const targetTaken = target === undefined ? [] : await readTakenNames(target.workspaceId);
+    const taken = new Set([...currentTaken, ...targetTaken]);
     const name = drawDesignName(
       Math.random,
       (candidate) => taken.has(candidate) || candidate === toFileName(draft),

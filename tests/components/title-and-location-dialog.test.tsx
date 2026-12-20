@@ -164,6 +164,35 @@ describe("the title and location dialog", () => {
       });
     });
 
+    it("draws against the store that is selected, so it never offers a name the Save would refuse", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.9999);
+      const mineName = `${DESIGN_NAME_WORDS.adjectives.at(-1)}-${DESIGN_NAME_WORDS.nouns.at(-1)}`;
+      await initRepository(MINE.workspaceId, `local-${mineName}`);
+      const taken = { ...buildSeedDesign(() => crypto.randomUUID()), title: mineName };
+      await writeFile(
+        MINE.workspaceId,
+        `local-${mineName}`,
+        `${mineName}.design.yaml`,
+        buildDesignFile(taken, buildDefaultWorkload(taken.nodes[0]?.id ?? "")),
+      );
+      await openDialog("dice-three", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
+      const field = screen.getByRole("textbox", { name: "Title" });
+      const button = screen.getByRole("button", { name: "Regenerate name" });
+
+      await userEvent.click(button);
+      await waitFor(() => {
+        expect(field).toHaveValue(titleFromName(mineName));
+      });
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "Something else");
+      await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+      await userEvent.click(button);
+      await waitFor(() => {
+        expect(field).toHaveValue(titleFromName(`${mineName}-2`));
+      });
+    });
+
     it("changes the draft only: Escape keeps the title that the design had", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.5);
       const { onOpenChange } = await openDialog("dice-two", {
