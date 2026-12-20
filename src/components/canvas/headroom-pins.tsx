@@ -32,8 +32,8 @@ interface HeadroomPinsProps {
 
 interface PinGroupProps {
   group: readonly BreakingPoint[];
-  /** The nearest run, which is the headroom of the design: its pin brightens once as it lands. */
-  isFirstRun: boolean;
+  /** The pin of the headroom lands as a run ends: it brightens once. Not when the track opens on an answer. */
+  isLanding: boolean;
   max: number;
 }
 
@@ -63,6 +63,8 @@ const toTrackPosition = (factor: number, max: number): string =>
  */
 export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: HeadroomPinsProps) {
   const interaction = useInteractionStore();
+  const [hasSeenRun, setHasSeenRun] = useState(!isAnswered);
+  if (!isAnswered && !hasSeenRun) setHasSeenRun(true);
   const groups = buildPinGroups(points);
   const hasNoBreakingPoint = isAnswered && points.length === 0;
   const recoveryLabel = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
@@ -102,7 +104,14 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
         {groups.map((group, index) => {
           const groupKey = group.map((point) => point.nodeId).join();
 
-          return <PinGroup key={groupKey} group={group} isFirstRun={index === 0} max={max} />;
+          return (
+            <PinGroup
+              key={groupKey}
+              group={group}
+              isLanding={hasSeenRun && index === 0}
+              max={max}
+            />
+          );
         })}
 
         {hasNoBreakingPoint && <CapMark max={max} />}
@@ -163,7 +172,7 @@ function CapMark({ max }: { max: number }) {
  *
  * The marks are drawn in container units: a percentage inside the button would be of the button.
  */
-function PinGroup({ group, isFirstRun, max }: PinGroupProps) {
+function PinGroup({ group, isLanding, max }: PinGroupProps) {
   const interaction = useInteractionStore();
   const readBreakingPoint = useBreakingPointReader();
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -221,7 +230,7 @@ function PinGroup({ group, isFirstRun, max }: PinGroupProps) {
               <span
                 className={cn(
                   "absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]",
-                  isFirstRun && "headroom-pin-landing",
+                  isLanding && "headroom-pin-landing",
                 )}
               />
             </span>

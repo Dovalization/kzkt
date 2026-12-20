@@ -21,18 +21,28 @@ const pointAt = (nodeId: string, atTrafficFactor: number): BreakingPoint => ({
   offeredRps: 100,
 });
 
-const mountTrack = (props: {
+interface TrackProps {
   points: BreakingPoint[];
   isAnswered: boolean;
   band: { lowerFactor: number; upperFactor: number } | undefined;
-}) =>
-  render(
-    <CanvasProviders scene={FIXTURE_SCENARIO}>
-      <div className="relative">
-        <HeadroomPins {...props} recoversUpTo={undefined} max={TRACK_MAX} />
-      </div>
-    </CanvasProviders>,
-  );
+}
+
+const buildTrack = (props: TrackProps) => (
+  <CanvasProviders scene={FIXTURE_SCENARIO}>
+    <div className="relative">
+      <HeadroomPins {...props} recoversUpTo={undefined} max={TRACK_MAX} />
+    </div>
+  </CanvasProviders>
+);
+
+const mountTrack = (props: TrackProps) => {
+  const { rerender } = render(buildTrack(props));
+  return {
+    rerenderTrack: (next: TrackProps) => {
+      rerender(buildTrack(next));
+    },
+  };
+};
 
 const band = () => document.querySelector("[data-slot=headroom-band]");
 
@@ -74,17 +84,21 @@ describe("the band on the track while a ladder runs", () => {
 });
 
 describe("the pin that lands when a ladder ends", () => {
-  it("brightens for the nearest run only", () => {
-    mountTrack({
-      points: [pointAt("db", 4.25), pointAt("api", 9)],
-      isAnswered: true,
-      band: undefined,
-    });
+  const settledPoints = [pointAt("db", 4.25), pointAt("api", 9)];
 
-    const landing = document.querySelectorAll(".headroom-pin-landing");
+  it("brightens for the nearest run when a run ends while the track is on screen", () => {
+    const { rerenderTrack } = mountTrack({ points: [], isAnswered: false, band: undefined });
 
-    expect(landing).toHaveLength(1);
+    rerenderTrack({ points: settledPoints, isAnswered: true, band: undefined });
+
+    expect(document.querySelectorAll(".headroom-pin-landing")).toHaveLength(1);
     const nearestPin = screen.getByRole("button", { name: /^4\.25×/ });
     expect(nearestPin.querySelector(".headroom-pin-landing")).not.toBeNull();
+  });
+
+  it("does not brighten when the track opens on an answer", () => {
+    mountTrack({ points: settledPoints, isAnswered: true, band: undefined });
+
+    expect(document.querySelectorAll(".headroom-pin-landing")).toHaveLength(0);
   });
 });
