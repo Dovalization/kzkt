@@ -28,6 +28,8 @@ export interface LadderPool {
   isInline: boolean;
   /** The last whole reading, with the input it answers. */
   latest: { asked: LadderInput; reading: LadderReading } | undefined;
+  /** The solves of the newest ladder that are back, by `buildLadderKey`, with the input they answer. */
+  finished: { asked: LadderInput; known: ReadonlyMap<string, RungSummary> } | undefined;
   /** Start a ladder for this input, dropping any ladder still running. Nothing, while inline. */
   ask: (input: LadderInput) => void;
 }
@@ -46,6 +48,7 @@ interface Pool {
   known: Map<string, RungSummary>;
   nextId: number;
   onReading: (asked: LadderInput, reading: LadderReading) => void;
+  onSolve: (asked: LadderInput, known: ReadonlyMap<string, RungSummary>) => void;
 }
 
 const dispatch = (pool: Pool): void => {
@@ -95,6 +98,7 @@ const advance = (pool: Pool): void => {
 export function useLadderPool(enabled: boolean): LadderPool {
   const [isInline, setIsInline] = useState(!isWorkerAvailable);
   const [latest, setLatest] = useState<LadderPool["latest"]>(undefined);
+  const [finished, setFinished] = useState<LadderPool["finished"]>(undefined);
   const poolRef = useRef<Pool | undefined>(undefined);
 
   useEffect(() => {
@@ -114,6 +118,9 @@ export function useLadderPool(enabled: boolean): LadderPool {
       onReading: (asked, reading) => {
         setLatest({ asked, reading });
       },
+      onSolve: (asked, known) => {
+        setFinished({ asked, known });
+      },
     };
     poolRef.current = pool;
 
@@ -124,8 +131,10 @@ export function useLadderPool(enabled: boolean): LadderPool {
         pool.idle.push(worker);
 
         const isCurrent = answered !== undefined && answered.generation === pool.generation;
-        if (isCurrent && event.data.kind === "rung") {
+        const isCurrentRung = isCurrent && event.data.kind === "rung";
+        if (isCurrentRung && pool.input !== undefined) {
           pool.known.set(buildLadderKey(answered.solve), event.data.summary);
+          pool.onSolve(pool.input, new Map(pool.known));
         }
         advance(pool);
       };
@@ -154,8 +163,9 @@ export function useLadderPool(enabled: boolean): LadderPool {
     pool.input = input;
     pool.known = new Map();
     pool.queue = [];
+    pool.onSolve(input, new Map());
     advance(pool);
   }, []);
 
-  return { isInline, latest, ask };
+  return { isInline, latest, finished, ask };
 }
