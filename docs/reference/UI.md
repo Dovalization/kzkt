@@ -1389,9 +1389,18 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the status, the readings, Why, and the headroom of the node. The headroom needs no
-   ask (ADR-052). While a run goes, the line shows the range that the finished solves prove, as
-   text that shimmers, and no old figure. With reduced motion the text stays still.
+1. **Now:** the status, the headroom of the node, the readings and Why. The headroom is a row
+   under the status, in the grid of the readings. The status and the row share one note of
+   thresholds. The headroom needs no ask (ADR-052).
+   - The row gives the first factor where the node gives way, in the tone of the status that it
+     reaches there.
+   - The row shows a reason only where the reason names a limit that the note does not: a thread
+     pool, a rate limit, or a node that goes down.
+   - A node that is past healthy at today's traffic has no row. Its status says it.
+   - While a run goes, the figure is the range that the finished solves prove. It is text that
+     shimmers, with the proof under it, and it shows no old figure. With reduced motion the text
+     stays still.
+   - When the header is compact, the factor follows the status figure.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
 3. **Context:** the owners, the notes, the caveats, Observed and "If this dies".
 
