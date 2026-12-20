@@ -576,6 +576,38 @@ body {
   }
 }
 
+/* The words of a pending answer: the quiet tone, with a lighter band running through the glyphs. */
+.working-line {
+  color: transparent;
+  background: linear-gradient(
+      100deg,
+      var(--muted-foreground-subtle) 30%,
+      var(--foreground) 50%,
+      var(--muted-foreground-subtle) 70%
+    )
+    0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: working-line-shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-line {
+    animation: none;
+    background: none;
+    color: var(--muted-foreground-subtle);
+  }
+}
+
+@keyframes working-line-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @keyframes scroll-cue-fade {
   from {
     opacity: 1;
