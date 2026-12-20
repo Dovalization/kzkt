@@ -1,4 +1,5 @@
 import { fitCamera, moveFocusTo } from "./camera";
+import { DETAIL_TIER_ZOOM } from "./detail-tier";
 import { getDesignExtentBounds } from "./layout";
 
 import type { Camera, ScreenSize } from "./projection";
@@ -26,6 +27,12 @@ export interface CoveredEdges {
  * The camera that frames a design in what the panels leave visible, or `null` to leave the one we
  * have.
  *
+ * An open traffic strip covers the top of the board, and the fit goes below it. It zooms out only as
+ * far as the tier that draws figures: if the design would not fit below the strip at that zoom, but
+ * would fit without the strip at it, the zoom stays at the tier and the top of the design sits under
+ * the strip. A design that is already too big for that tier without the strip keeps the fit below
+ * the strip.
+ *
  * `null` for the single-node case deliberately, and it is the whole reason this is a predicate
  * rather than an unconditional fit: framing one 192-unit face in a 700-pixel viewport zooms hard
  * into a lone client, which is worse than the default and is what every new draft and every
@@ -48,6 +55,20 @@ export const buildFittedCamera = (
 
   const fitted = fitCamera(camera, bounds, { width, height });
   const visibleMiddle = { x: screen.width / 2, y: covered.coveredTopPx + visibleHeight / 2 };
+  const fittedBelowCovered = moveFocusTo(fitted, screen, visibleMiddle);
+  if (covered.coveredTopPx <= 0 || fitted.zoom >= DETAIL_TIER_ZOOM.reading)
+    return fittedBelowCovered;
 
-  return moveFocusTo(fitted, screen, visibleMiddle);
+  const heightWithoutTopPx = height + covered.coveredTopPx;
+  const fittedWithoutTop = fitCamera(camera, bounds, { width, height: heightWithoutTopPx });
+  if (fittedWithoutTop.zoom < DETAIL_TIER_ZOOM.reading) return fittedBelowCovered;
+
+  const designHeightPx = (bounds.maxY - bounds.minY) * DETAIL_TIER_ZOOM.reading;
+  const bottomEdgePx = screen.height - covered.coveredBottomPx - FIT_PADDING;
+  const clamped = { ...fitted, zoom: DETAIL_TIER_ZOOM.reading };
+
+  return moveFocusTo(clamped, screen, {
+    x: screen.width / 2,
+    y: bottomEdgePx - designHeightPx / 2,
+  });
 };
