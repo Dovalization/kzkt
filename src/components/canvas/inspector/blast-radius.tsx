@@ -1,37 +1,22 @@
 "use client";
 
-import { WorkingLine } from "@/components/ui/working-line";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, isVisibleChange, signed, signedFixed } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { nodeLabel } from "../node-label";
-import { components } from "../registry";
-import { useSolveInput } from "../solution-provider";
 import { Reading } from "./reading";
 import { STATUS_LABEL } from "./status";
 
-import type { BlastRadiusWork } from "./use-blast-radius";
 import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
-interface BlastRadiusRowProps {
-  work: BlastRadiusWork;
-  /** The node that stops. It is the premise of the answer, so it is never listed in it. */
-  nodeId: string;
-}
-
-interface BlastRadiusFootProps {
-  work: BlastRadiusWork;
-  nodeId: string;
+interface BlastRadiusChangesProps {
+  comparison: SolveComparison;
 }
 
 interface ImpactRowProps {
   label: string;
   impact: NodeImpact;
 }
-
-/** The nodes that the row names. The rest come as a count. */
-const NAMED_IMPACT_COUNT = 3;
 
 /**
  * The nodes that stop working with this one, the worst first: the biggest rise in errors, and a
@@ -43,63 +28,11 @@ export const findTakenWithIt = (comparison: SolveComparison, nodeId: string): No
     .filter((impact) => impact.nodeId !== nodeId)
     .sort((left, right) => right.errorRate - left.errorRate);
 
-const readTakenWithIt = (work: BlastRadiusWork, nodeId: string): NodeImpact[] =>
-  work.kind === "answered" ? findTakenWithIt(work.comparison, nodeId) : [];
-
 /**
- * What else stops working if this node does, as the third row of the status block (ADR-052): a
- * one-line answer, and under it the nodes it takes with it, in the type of a note. It needs no
- * click. While a new answer is on its way, the old rows are gone and the working words stand in
- * their place.
- *
- * A node with no capacity has no row: a client has no `replicaCapacityRps`, so stopping it changes
- * nothing, and "nothing happens" would read as the model being wrong rather than the question
- * being inapplicable.
+ * The changes of the whole system if this node dies. The p99 is of the requests that are answered,
+ * which is not all of them once the node is down.
  */
-export function BlastRadiusRow({ work, nodeId }: BlastRadiusRowProps) {
-  const input = useSolveInput();
-  if (work.kind === "none") return null;
-
-  const taken = readTakenWithIt(work, nodeId);
-  const named = taken.slice(0, NAMED_IMPACT_COUNT);
-  const unnamedCount = taken.length - named.length;
-
-  return (
-    <div role="group" aria-label="If this dies" className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted-foreground">If this dies</span>
-        {work.kind === "working" && (
-          <WorkingLine words="Checking what breaks…" className="font-mono" />
-        )}
-        {work.kind === "answered" && taken.length === 0 && (
-          <span className="font-mono text-sm">Nothing else breaks</span>
-        )}
-        {work.kind === "answered" && taken.length > 0 && (
-          <span className={cn("font-mono text-sm", TEXT_TONE[STATUS_COLOUR.saturated])}>
-            {`takes ${String(taken.length)} with it`}
-          </span>
-        )}
-      </div>
-
-      {named.map((impact) => {
-        const label = nodeLabel(impact.nodeId, input.design, components);
-        return <ImpactRow key={impact.nodeId} label={label} impact={impact} />;
-      })}
-      {unnamedCount > 0 && (
-        <p className="text-xs text-muted-foreground-subtle">{`and ${String(unnamedCount)} more`}</p>
-      )}
-    </div>
-  );
-}
-
-/**
- * The two changes of the whole system if this node dies, at the foot of the status block under a
- * small label. The p99 is of the requests that are answered, which is not all of them once the
- * node is down.
- */
-export function BlastRadiusFoot({ work, nodeId }: BlastRadiusFootProps) {
-  if (work.kind !== "answered" || readTakenWithIt(work, nodeId).length === 0) return null;
-  const { comparison } = work;
+export function BlastRadiusChanges({ comparison }: BlastRadiusChangesProps) {
   const p99Change = signedFixed(comparison.p99Ms, " ms");
   const errorChange = signedFixed(comparison.errorRate * 100, "%", 1);
   const trafficChange = signed(
@@ -108,8 +41,7 @@ export function BlastRadiusFoot({ work, nodeId }: BlastRadiusFootProps) {
   );
 
   return (
-    <div className="mt-2 flex flex-col gap-1">
-      <p className="text-xs font-medium text-muted-foreground">If this dies</p>
+    <div className="flex flex-col gap-1">
       <Reading
         label="p99 of the answered"
         value={p99Change}
@@ -138,7 +70,7 @@ export function BlastRadiusFoot({ work, nodeId }: BlastRadiusFootProps) {
  * rather than hanging, so callers keep their status and lose their requests, and showing only a
  * status change would leave this empty in exactly the case it exists for.
  */
-function ImpactRow({ label, impact }: ImpactRowProps) {
+export function ImpactRow({ label, impact }: ImpactRowProps) {
   const isErrorChangeVisible = isVisibleChange(impact.errorRate * 100, 1);
   // A status change with no visible change in errors says all it has to without "+0.0% errors".
   const showsErrors = isErrorChangeVisible || impact.status === undefined;

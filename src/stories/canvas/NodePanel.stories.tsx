@@ -62,6 +62,31 @@ export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
 const HEADROOM_TIMEOUT_MS = 20000;
 
+/** Each cell keeps a hidden copy of its panel's detail as its description, which is not on show. */
+const SHOWN = { ignore: "[hidden] *, script, style" };
+
+const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
+  within(canvasElement).getByRole("button", { name });
+
+/** The ladder has settled: the Headroom cell is named with a factor, and no run is narrowing it. */
+const waitForSettledHeadroom = (canvasElement: HTMLElement) =>
+  waitFor(
+    () => {
+      expect(healthCell(canvasElement, /^Headroom \d+(\.\d+)?×, then /)).toBeVisible();
+    },
+    { timeout: HEADROOM_TIMEOUT_MS },
+  );
+
+/** The hover panel of a cell, which a keyboard focus opens as a hover does. */
+const openCellPanel = async (cell: HTMLElement) => {
+  await userEvent.hover(cell);
+  return waitFor(() => {
+    const panel = document.querySelector<HTMLElement>("[data-slot=tooltip-content]");
+    if (!panel) throw new Error("no hover panel is open");
+    return within(panel);
+  });
+};
+
 /**
  * The same node at twelve times the traffic, where the readings turn. The headroom is a fact of the
  * ladder, not of the slider, so the row stays: it is where it helps most.
@@ -70,47 +95,27 @@ export const Saturated: Story = {
   args: argsFor(NODE.orders, 12),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText("Pool exhausted")).toBeVisible();
-    const row = () => within(within(canvasElement).getByRole("group", { name: "Headroom" }));
-    await waitFor(
-      () => {
-        expect(row().getByText(/^\d+(\.\d+)?×$/)).toBeVisible();
-        expect(row().queryByText(/^Holds at/)).toBeNull();
-      },
-      { timeout: HEADROOM_TIMEOUT_MS },
-    );
+    await waitForSettledHeadroom(canvasElement);
   },
 };
 
-/** The thread pool gives way first, so its reason stays under the row. The ladder is real. */
+/** The thread pool gives way first, so its reason is a line under the card. The ladder is real. */
 export const HeadroomNamesTheThreadPool: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
-    const row = () => within(within(canvasElement).getByRole("group", { name: "Headroom" }));
-    await waitFor(
-      () => {
-        expect(row().getByText(/^\d+(\.\d+)?×$/)).toBeVisible();
-        expect(row().queryByText(/^Holds at/)).toBeNull();
-      },
-      { timeout: HEADROOM_TIMEOUT_MS },
-    );
-    await expect(row().getByText(/^exhausts its thread pool/)).toBeVisible();
+    await waitForSettledHeadroom(canvasElement);
+    await expect(within(canvasElement).getByText(/^exhausts its thread pool ·/, SHOWN)).toBeVisible();
   },
 };
 
-/** The store sheds first, and the note already says where. So the row has no reason of its own. */
+/** The store sheds first, and its thresholds already say where. So no line goes under the card. */
 export const HeadroomLeavesOutTheRepeatedNote: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
-    const row = () => within(within(canvasElement).getByRole("group", { name: "Headroom" }));
-    await waitFor(
-      () => {
-        expect(row().getByText(/^\d+(\.\d+)?×$/)).toBeVisible();
-        expect(row().queryByText(/^Holds at/)).toBeNull();
-      },
-      { timeout: HEADROOM_TIMEOUT_MS },
-    );
-    await expect(row().queryByText(/starts shedding/)).toBeNull();
-    await expect(within(canvasElement).getByText(/^Sheds above/)).toBeVisible();
+    await waitForSettledHeadroom(canvasElement);
+    await expect(within(canvasElement).queryByText(/· \d+% utilisation$/, SHOWN)).toBeNull();
+    const panel = await openCellPanel(healthCell(canvasElement, /^Healthy/));
+    await expect(panel.getByText(/^Sheds above/)).toBeVisible();
   },
 };
 
@@ -346,8 +351,10 @@ export const RateLimited: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("spinbutton", { name: "Rate limit" })).toHaveValue("100");
-    await expect(panel.getByText("43% refused")).toBeVisible();
-    await expect(panel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
+    const now = healthCell(canvasElement, /^Rate limited, 43% refused$/);
+    await expect(now).toBeVisible();
+    const nowPanel = await openCellPanel(now);
+    await expect(nowPanel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
     await expect(panel.queryByText("Autoscales with load")).toBeNull();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },
@@ -367,8 +374,8 @@ const scrollTheInspector = async (canvasElement: HTMLElement, to: number): Promi
 };
 
 /**
- * Nothing scrolled, so the header is whole: the name and the kind, the status with where its
- * states start, and every reading.
+ * Nothing scrolled, so the header is whole: the name and the kind, the health card, and every
+ * reading.
  */
 export const HeaderAtRest: Story = {
   args: argsFor(NODE.orders, 1),
@@ -378,8 +385,7 @@ export const HeaderAtRest: Story = {
     const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await expect(header().getByText("App server · Compute")).toBeVisible();
-    await expect(header().getByText("Healthy")).toBeVisible();
-    await expect(header().getByText("10% utilisation")).toBeVisible();
+    await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
     for (const label of ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
@@ -407,8 +413,9 @@ export const HeaderCompact: Story = {
     }
     await expect(header().queryByText("In queue")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
-    // The compact header is unchanged: what a stop costs is in the whole header only.
+    // The compact card keeps a label for the status only, and names each cell in full.
     await expect(header().queryByText("If this dies")).toBeNull();
+    await expect(header().getByRole("button", { name: /^If this dies/ })).toBeVisible();
 
     await scrollTheInspector(canvasElement, 10);
     await waitFor(() => expect(panel.getByText("Cost")).toBeVisible());

@@ -1,0 +1,305 @@
+import { expect, userEvent, waitFor, within } from "storybook/test";
+
+import {
+  CompactHealthCard,
+  HealthCard,
+  type HealthCellWords,
+  WorkingSweep,
+} from "@/components/canvas/inspector/health-card";
+import { NodeHeader } from "@/components/canvas/inspector/node-header";
+import { TEXT_TONE } from "@/shared/lib/colours";
+
+import type { HeaderReading } from "@/components/canvas/inspector/node-readings";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The health card at the top of a node's inspector (ADR-052): the status, the headroom and what a
+ * stop takes with it, side by side. Each cell opens a hover panel on a hover or a keyboard focus.
+ * A working cell shows a shape and no loading words, and the caption row keeps two lines, so the
+ * card is one height in every state.
+ */
+
+const readings: HeaderReading[] = [
+  { label: "Offered", value: "537 rps" },
+  { label: "p99", value: "64ms" },
+  { label: "Shed", value: "0.0%" },
+];
+
+const NOW: HealthCellWords = {
+  kind: "now",
+  label: "Healthy",
+  tone: "status-idle",
+  figure: "22%",
+  compactFigure: "22%",
+  caption: "utilisation",
+  name: "Healthy, 22% utilisation",
+  detail: <p className="text-muted-foreground">Sheds above 90% utilisation.</p>,
+};
+
+const muted = (text: string) => <span className="text-muted-foreground-subtle">{text}</span>;
+const working = (text: string) => <span className="working-line">{text}</span>;
+const toned = (text: string) => <span className={TEXT_TONE["status-shedding"]}>{text}</span>;
+
+const SETTLED_HEADROOM: HealthCellWords = {
+  kind: "headroom",
+  label: "Headroom",
+  tone: "status-shedding",
+  figure: toned("4.25×"),
+  compactFigure: toned("4.25×"),
+  caption: "then starts shedding",
+  name: "Headroom 4.25×, then starts shedding",
+  detail: (
+    <>
+      <p className="text-muted-foreground">Holds at 4×, not at 4.25×</p>
+      <p className="text-muted-foreground">2.3k rps reach it at 4.25×</p>
+    </>
+  ),
+};
+
+const TAKES_THREE: HealthCellWords = {
+  kind: "dies",
+  label: "If this dies",
+  tone: "status-saturated",
+  figure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
+  compactFigure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
+  caption: "takes 3 with it",
+  name: "If this dies, takes 3 with it",
+  detail: <p className="text-muted-foreground">Checkout API, Load balancer, Shoppers</p>,
+};
+
+const BLAST_WORKING: HealthCellWords = {
+  kind: "dies",
+  label: "If this dies",
+  tone: "status-idle",
+  figure: <WorkingSweep size="full" />,
+  compactFigure: <WorkingSweep size="compact" />,
+  caption: undefined,
+  name: "If this dies: checking what breaks",
+};
+
+const meta = {
+  title: "Canvas/Inspector/Health card",
+  component: HealthCard,
+  tags: ["autodocs"],
+  args: { cells: [NOW, SETTLED_HEADROOM, TAKES_THREE] },
+  render: ({ cells }) => (
+    <div data-slot="sidebar-content" className="h-[30rem] w-(--inspector-width) overflow-auto">
+      <NodeHeader
+        title="Order ledger"
+        subtitle="SQL store · Storage"
+        card={<HealthCard cells={cells} />}
+        compactCard={<CompactHealthCard cells={cells} />}
+        readings={readings}
+        compactReadings={readings}
+      />
+      <div className="h-[60rem]" />
+    </div>
+  ),
+} satisfies Meta<typeof HealthCard>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const cell = (canvasElement: HTMLElement, name: RegExp) =>
+  within(canvasElement).getByRole("button", { name });
+
+const visibleText = (canvasElement: HTMLElement, text: string) =>
+  within(canvasElement)
+    .queryAllByText(text)
+    .filter((element) => element.closest(".sr-only") === null);
+
+/** The run ended: the first factor where it gives way, and the nodes a stop takes with it. */
+export const Settled: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("then starts shedding");
+    await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("takes 3 with it");
+  },
+};
+
+/** The rules that the stylesheet gives under `prefers-reduced-motion: reduce`, by selector. */
+const reducedMotionRules = (): Map<string, CSSStyleDeclaration> => {
+  const rules = new Map<string, CSSStyleDeclaration>();
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      if (!rule.conditionText.includes("prefers-reduced-motion: reduce")) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (inner instanceof CSSStyleRule) rules.set(inner.selectorText, inner.style);
+      }
+    }
+  }
+  return rules;
+};
+
+/** Before the first rung: the sweep in both cells at work, and no loading words. */
+export const BeforeTheFirstRung: Story = {
+  args: {
+    cells: [
+      NOW,
+      {
+        kind: "headroom",
+        label: "Headroom",
+        tone: "status-idle",
+        figure: <WorkingSweep size="full" />,
+        compactFigure: <WorkingSweep size="compact" />,
+        caption: undefined,
+        name: "Headroom: Trying traffic up to 16×",
+        announcement: "Updating headroom",
+      },
+      BLAST_WORKING,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(visibleText(canvasElement, "Trying traffic up to 16×")).toHaveLength(0);
+    await expect(visibleText(canvasElement, "Checking what breaks")).toHaveLength(0);
+    await expect(cell(canvasElement, /^Headroom: Trying traffic/)).toBeInTheDocument();
+
+    const sweeps = canvasElement.querySelectorAll<HTMLElement>("[data-slot=working-sweep]");
+    await expect(sweeps).toHaveLength(2);
+    for (const sweep of Array.from(sweeps)) {
+      const shape = getComputedStyle(sweep);
+      await expect(shape.animationName).toBe("working-sweep-in");
+      await expect(shape.animationDuration).toBe("0.15s");
+      const bar = getComputedStyle(sweep, "::after");
+      await expect(bar.animationName).toBe("working-sweep");
+      await expect(bar.animationDuration).toBe("1.4s");
+    }
+
+    // With reduced motion the bar stays still and dim. The fade is not motion, so it stays.
+    const stillBar = reducedMotionRules().get(".working-sweep::after");
+    await expect(stillBar?.animationName).toBe("none");
+    await expect(stillBar?.opacity).toBe("0.45");
+    await expect(reducedMotionRules().has(".working-sweep")).toBe(false);
+  },
+};
+
+/** A rung has answered: the range it proves, as a partial answer, while the blast radius sweeps. */
+export const Narrowing: Story = {
+  args: {
+    cells: [
+      NOW,
+      {
+        kind: "headroom",
+        label: "Headroom",
+        tone: "status-idle",
+        figure: working("4–6×"),
+        compactFigure: working("4–6×"),
+        caption: working("Holds at 4×, not at 6×"),
+        name: "Headroom between 4× and 6×. Holds at 4×, not at 6×",
+      },
+      BLAST_WORKING,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(cell(canvasElement, /^Headroom between/)).toHaveTextContent("4–6×");
+  },
+};
+
+/** Nothing gives way on the ladder, and a stop takes nothing else with it. No "0" shows. */
+export const NothingBreaks: Story = {
+  args: {
+    cells: [
+      NOW,
+      {
+        kind: "headroom",
+        label: "Headroom",
+        tone: "status-idle",
+        figure: "past 16×",
+        compactFigure: "past 16×",
+        caption: undefined,
+        name: "Headroom past 16×",
+      },
+      {
+        kind: "dies",
+        label: "If this dies",
+        tone: "status-idle",
+        figure: (
+          <span className="font-sans text-sm leading-5 whitespace-normal text-muted-foreground">
+            Nothing else breaks
+          </span>
+        ),
+        compactFigure: muted("—"),
+        caption: undefined,
+        name: "If this dies, nothing else breaks",
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(cell(canvasElement, /^If this dies/).textContent).not.toMatch(/\b0\b/);
+  },
+};
+
+/** A node that gives way at today's traffic keeps the Headroom cell, with a dash. */
+export const FailsToday: Story = {
+  args: {
+    cells: [
+      {
+        ...NOW,
+        label: "Pool exhausted",
+        labelTone: "warning",
+        tone: "warning",
+        figure: "64%",
+        name: "Pool exhausted, 64% utilisation",
+      },
+      {
+        kind: "headroom",
+        label: "Headroom",
+        tone: "warning",
+        figure: muted("—"),
+        compactFigure: muted("—"),
+        caption: "pool already exhausted",
+        name: "No headroom: pool already exhausted",
+      },
+      TAKES_THREE,
+    ],
+  },
+};
+
+/** A node with no capacity of its own to lose: the third cell has a muted dash. */
+export const NoCapacityToLose: Story = {
+  args: {
+    cells: [
+      NOW,
+      SETTLED_HEADROOM,
+      {
+        kind: "dies",
+        label: "If this dies",
+        tone: "status-idle",
+        figure: muted("—"),
+        compactFigure: muted("—"),
+        caption: undefined,
+        name: "If this dies: not checked, it has no capacity of its own",
+      },
+    ],
+  },
+};
+
+/** Past a short scroll the header turns compact, and the card becomes one row. */
+export const Compact: Story = {
+  play: async ({ canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
+    if (!scroller) throw new Error("the story should mount the scroller");
+    scroller.scrollTop = 120;
+    scroller.dispatchEvent(new Event("scroll"));
+
+    await waitFor(() =>
+      expect(canvasElement.querySelector("[data-compact]")).not.toBeNull(),
+    );
+    await expect(within(canvasElement).getByText("Healthy")).toBeInTheDocument();
+  },
+};
+
+/** A keyboard reaches each cell, and its panel opens on the focus. */
+export const PanelOnFocus: Story = {
+  play: async ({ canvasElement }) => {
+    const target = cell(canvasElement, /^Headroom 4\.25×/);
+    while (document.activeElement !== target) await userEvent.tab();
+
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=tooltip-content]")).toHaveTextContent(
+        "2.3k rps reach it at 4.25×",
+      ),
+    );
+  },
+};

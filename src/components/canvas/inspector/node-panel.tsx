@@ -17,11 +17,11 @@ import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/form
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
-import { BlastRadiusFoot, BlastRadiusRow } from "./blast-radius";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
+import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
 import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
@@ -29,8 +29,8 @@ import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
-import { NodeHeadroomFigure, NodeHeadroomRow } from "./status-headroom";
 import { useBlastRadius } from "./use-blast-radius";
+import { useHealthCells } from "./use-health-cells";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -150,33 +150,29 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       })
     : undefined;
 
-  const headerStatus =
-    state && !isSource
-      ? {
-          label: STATUS_LABEL[state.status],
-          value: statusReading,
-          compactValue: compactStatusReading,
-          info: utilisationFormulaInfo,
-        }
-      : undefined;
-  const headerNotes = headerStatus && limitsCaption ? [limitsCaption] : [];
-  // A client is where the traffic enters, so it has no headroom of its own.
-  const hasHeadroomRow = headerStatus !== undefined;
+  const health = useHealthCells({
+    nodeId: node.id,
+    status: state?.status ?? "idle",
+    statusLabel: state ? STATUS_LABEL[state.status] : "",
+    statusValue: statusReading,
+    compactStatusValue: compactStatusReading,
+    notes: limitsCaption ? [limitsCaption] : [],
+    blastRadius: blastRadiusWork,
+  });
+  // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
+  const hasCard = state !== undefined && !isSource;
 
   return (
     <div className="flex flex-col">
       <NodeHeader
         title={title}
         subtitle={subtitle}
-        status={headerStatus}
-        notes={headerNotes}
+        card={hasCard && <HealthCard cells={health.cells} info={utilisationFormulaInfo} />}
+        compactCard={hasCard && <CompactHealthCard cells={health.cells} />}
+        cardNote={hasCard ? health.reason : undefined}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
-        headroom={hasHeadroomRow ? <NodeHeadroomRow nodeId={node.id} /> : undefined}
-        compactHeadroom={hasHeadroomRow ? <NodeHeadroomFigure nodeId={node.id} /> : undefined}
-        consequence={<BlastRadiusRow work={blastRadiusWork} nodeId={node.id} />}
-        consequenceFoot={<BlastRadiusFoot work={blastRadiusWork} nodeId={node.id} />}
       />
 
       <Separator />

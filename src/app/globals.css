@@ -576,6 +576,63 @@ body {
   }
 }
 
+/*
+  An answer still at work: a quarter of the track crosses it, then the track rests. Ported from the
+  indeterminate progress bar of Carbon (Apache-2.0, IBM Corp.); see THIRD-PARTY-NOTICES.md.
+  It fades in, so a run that ends soon after the delay leaves only a faint mark.
+*/
+.working-sweep {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  border-radius: 9999px;
+  animation: working-sweep-in 150ms ease-out both;
+}
+
+.working-sweep::before,
+.working-sweep::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background-color: var(--muted-foreground);
+}
+
+.working-sweep::before {
+  inline-size: 100%;
+  opacity: 0.12;
+}
+
+.working-sweep::after {
+  inline-size: 25%;
+  animation: working-sweep 1400ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-sweep::after {
+    animation: none;
+    inline-size: 33%;
+    opacity: 0.45;
+  }
+}
+
+@keyframes working-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  80%,
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+@keyframes working-sweep-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The words of a pending answer: the quiet tone, with a lighter band running through the glyphs. */
 .working-line {
   color: transparent;
