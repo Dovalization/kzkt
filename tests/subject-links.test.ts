@@ -12,6 +12,7 @@ import {
   isSubjectInView,
   type LinkedSubject,
   type SubjectAnchor,
+  type SubjectCover,
 } from "@/board/subject-links";
 
 import type { Camera, ScreenSize } from "@/board/projection";
@@ -31,6 +32,7 @@ const STRIP_PX = 120;
 const PANEL_PX = 150;
 const HALF_CARD = CARD_SIZE.width / 2;
 const MARKER_INSET_PX = 20;
+const INSPECTOR_PX = 360;
 
 const buildDesign = (
   layout: NonNullable<Design["layout"]>,
@@ -92,6 +94,15 @@ describe("what the board leaves visible", () => {
   });
 });
 
+describe("what the inspector leaves visible", () => {
+  it("takes the inspector off the right of the board, and none when it is not given", () => {
+    const withInspector = getVisibleRect(SCREEN, { ...NO_COVER, coveredRightPx: INSPECTOR_PX });
+
+    expect(withInspector.maxX).toBe(1000 - INSPECTOR_PX);
+    expect(getVisibleRect(SCREEN, NO_COVER).maxX).toBe(1000);
+  });
+});
+
 describe("the anchor of a subject", () => {
   it("is the middle and the whole card for a node", () => {
     const anchor = getNodeAnchor({ x: 300, y: -200 });
@@ -129,7 +140,7 @@ describe("the anchor of a subject", () => {
 });
 
 describe("a node in view", () => {
-  const isInView = (position: Point, covered = NO_COVER) =>
+  const isInView = (position: Point, covered: SubjectCover = NO_COVER) =>
     isSubjectInView(getNodeAnchor(position), DEFAULT_CAMERA, SCREEN, covered);
 
   it("is in view when the whole face is", () => {
@@ -149,6 +160,16 @@ describe("a node in view", () => {
   it("is in view with its face against the edge, and not one pixel past it", () => {
     expect(isInView({ x: 500 - HALF_CARD, y: 0 })).toBe(true);
     expect(isInView({ x: 500 - HALF_CARD + 1, y: 0 })).toBe(false);
+  });
+
+  it("is not in view when the inspector covers part of its face", () => {
+    const nearTheInspector = { x: 500 - INSPECTOR_PX - HALF_CARD, y: 0 };
+    const underTheInspector = { x: 500 - INSPECTOR_PX, y: 0 };
+    const withInspector = { ...NO_COVER, coveredRightPx: INSPECTOR_PX };
+
+    expect(isInView(nearTheInspector, withInspector)).toBe(true);
+    expect(isInView(underTheInspector)).toBe(true);
+    expect(isInView(underTheInspector, withInspector)).toBe(false);
   });
 
   it("is not in view when the bottom panel covers part of its face", () => {
@@ -180,7 +201,7 @@ describe("an edge in view", () => {
 });
 
 describe("the marker for a subject that is not in view", () => {
-  const placeNodeAt = (position: Point, covered = NO_COVER) =>
+  const placeNodeAt = (position: Point, covered: SubjectCover = NO_COVER) =>
     getMarkerPlacement(getNodeAnchor(position), DEFAULT_CAMERA, SCREEN, covered);
 
   const MIDDLE = { x: 500, y: 350 };
@@ -259,6 +280,14 @@ describe("the marker for a subject that is not in view", () => {
     expect(placement.point.y).toBeCloseTo(visibleMiddleY, 10);
   });
 
+  it("stands in from the inspector, at the edge of what is left of the board", () => {
+    const covered = { ...NO_COVER, coveredRightPx: INSPECTOR_PX };
+    const placement = placeNodeAt({ x: 2000, y: 0 }, covered);
+
+    expect(placement.point.x).toBeCloseTo(1000 - INSPECTOR_PX - MARKER_INSET_PX, 10);
+    expect(placement.point.y).toBeCloseTo(350, 10);
+  });
+
   it("points right when the subject is exactly at the middle of the view", () => {
     const placement = getMarkerPlacement(
       { point: { x: 0, y: 0 }, rect: { minX: -1, maxX: 1, minY: -1, maxY: 1 } },
@@ -295,6 +324,16 @@ describe("the camera that reveals a subject", () => {
     const shown = toScreen(anchor.point, revealed);
     expect(shown.x).toBeCloseTo(500, 8);
     expect(shown.y).toBeCloseTo((STRIP_PX + (700 - PANEL_PX)) / 2, 8);
+  });
+
+  it("centres the anchor in what the inspector leaves, so a click does not land it under the panel", () => {
+    const anchor = getNodeAnchor({ x: 3000, y: 1200 });
+    const withInspector = { ...covered, coveredRightPx: INSPECTOR_PX };
+
+    const revealed = buildRevealedCamera(camera, anchor, SCREEN, withInspector);
+
+    expect(toScreen(anchor.point, revealed).x).toBeCloseTo((1000 - INSPECTOR_PX) / 2, 8);
+    expect(isSubjectInView(anchor, revealed, SCREEN, withInspector)).toBe(true);
   });
 
   it("brings an edge into view by its middle", () => {

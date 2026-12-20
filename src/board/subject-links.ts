@@ -31,6 +31,9 @@ export interface SubjectAnchor {
   rect: WorldRect;
 }
 
+/** A length in screen pixels. */
+export type Pixels = number;
+
 /** An angle in radians, as `Math.atan2` gives it. */
 export type Radians = number;
 
@@ -45,10 +48,18 @@ export interface MarkerPlacement {
 /** How far a marker stands in from the edge of the visible board, in screen pixels. */
 const MARKER_INSET_PX = 20;
 
-/** The board minus the parts that the traffic strip and the bottom panel cover. */
-export const getVisibleRect = (screen: ScreenSize, covered: CoveredEdges): ScreenRect => ({
+/**
+ * What covers the board: the strip and the bottom panel, and the inspector over the right of it
+ * when it is open. A cover that is not given is zero.
+ */
+export interface SubjectCover extends CoveredEdges {
+  coveredRightPx?: Pixels | undefined;
+}
+
+/** The board minus the parts that the traffic strip, the bottom panel and the inspector cover. */
+export const getVisibleRect = (screen: ScreenSize, covered: SubjectCover): ScreenRect => ({
   minX: 0,
-  maxX: screen.width,
+  maxX: screen.width - (covered.coveredRightPx ?? 0),
   minY: covered.coveredTopPx,
   maxY: screen.height - covered.coveredBottomPx,
 });
@@ -105,7 +116,7 @@ export const isSubjectInView = (
   anchor: SubjectAnchor,
   camera: Camera,
   screen: ScreenSize,
-  covered: CoveredEdges,
+  covered: SubjectCover,
 ): boolean => {
   const shown = toScreenRect(anchor.rect, camera, screen);
   const visible = getVisibleRect(screen, covered);
@@ -134,7 +145,7 @@ export const getMarkerPlacement = (
   anchor: SubjectAnchor,
   camera: Camera,
   screen: ScreenSize,
-  covered: CoveredEdges,
+  covered: SubjectCover,
 ): MarkerPlacement => {
   const visible = getVisibleRect(screen, covered);
   const middle = {
@@ -171,7 +182,7 @@ export const buildRevealedCamera = (
   camera: Camera,
   anchor: SubjectAnchor,
   screen: ScreenSize,
-  covered: CoveredEdges,
+  covered: SubjectCover,
 ): Camera => {
   if (isSubjectInView(anchor, camera, screen, covered)) return camera;
 
