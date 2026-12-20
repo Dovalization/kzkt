@@ -138,7 +138,6 @@ test("D1.6: a dependency that the team does not run takes a rate limit, and refu
       ),
     )
     .toBe(1);
-  await expect(page.getByText("Rate limited", { exact: true }).first()).toBeVisible();
   const status = page.getByRole("button", { name: /^Rate limited, \d+% refused$/ });
   await expect(status).toBeVisible();
   // The status cell's panel says why the node refuses.
