@@ -126,6 +126,18 @@ export const CATEGORY_COLOUR = {
 } as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**
+ * The same category hues as classes, for a frame surface that wears the crest of a component.
+ * Written out in full, as the tone maps above are, so Tailwind generates each one.
+ */
+export const CATEGORY_BACKGROUND: Record<ComponentDefinition["category"], string> = {
+  external: "bg-canvas-category-external",
+  networking: "bg-canvas-category-networking",
+  compute: "bg-canvas-category-compute",
+  storage: "bg-canvas-category-storage",
+  messaging: "bg-canvas-category-messaging",
+};
+
+/**
  * How the traffic on a track is FARING — plain, amber, red.
  *
  * The board's one encoding a user does not have to be taught, applied to the

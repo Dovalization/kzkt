@@ -367,6 +367,16 @@
    * status in the status's own colour without reaching into the canvas palette
    * and converting a number at render time.
    */
+  /*
+   * The category hues as utilities, for the crest a frame surface draws the way a card does:
+   * the scenario list shows each starting node as a disc in its category's colour.
+   */
+  --color-canvas-category-compute: var(--canvas-category-compute);
+  --color-canvas-category-storage: var(--canvas-category-storage);
+  --color-canvas-category-messaging: var(--canvas-category-messaging);
+  --color-canvas-category-networking: var(--canvas-category-networking);
+  --color-canvas-category-external: var(--canvas-category-external);
+
   --color-status-idle: var(--status-idle);
   --color-status-shedding: var(--status-shedding);
   --color-status-saturated: var(--status-saturated);
