@@ -108,13 +108,13 @@ describe("what breaks if this dies", () => {
     expect(panel.getByText("Checkout API")).toBeInTheDocument();
   });
 
-  it("says nothing else breaks in words, and never shows a 0", () => {
+  it("says nothing else goes down in words, and never shows a 0", () => {
     selectNode("mailer");
 
-    expect(within(cellOf("dies")).getByText("Nothing else breaks")).toBeInTheDocument();
-    expect(cellOf("dies")).toHaveAccessibleName("If this dies, nothing else breaks");
+    expect(within(cellOf("dies")).getByText("Nothing else goes down")).toBeInTheDocument();
+    expect(cellOf("dies")).toHaveAccessibleName("If this dies, nothing else goes down");
     expect(within(cellOf("dies", "compact")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("dies", "compact")).toHaveAccessibleName("If this dies, nothing else breaks");
+    expect(cellOf("dies", "compact")).toHaveAccessibleName("If this dies, nothing else goes down");
     [cellOf("dies"), cellOf("dies", "compact")].forEach((cell) => {
       expect(cell.textContent).not.toMatch(/\b0\b/);
     });

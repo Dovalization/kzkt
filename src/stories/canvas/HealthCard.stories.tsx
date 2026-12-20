@@ -216,12 +216,12 @@ export const NothingBreaks: Story = {
         tone: "status-idle",
         figure: (
           <span className="font-sans text-sm leading-5 whitespace-normal text-muted-foreground">
-            Nothing else breaks
+            Nothing else goes down
           </span>
         ),
         compactFigure: muted("—"),
         caption: undefined,
-        name: "If this dies, nothing else breaks",
+        name: "If this dies, nothing else goes down",
       },
     ],
   },

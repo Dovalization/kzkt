@@ -1405,7 +1405,8 @@ The inspector shows three groups, in this order:
      caption is "already" with the status. A figure below 1× never shows.
    - The "If this dies" figure is the number of nodes that go down. Its caption is "go down with
      it", or "goes down with it" for one node, so the number shows once. The name for a screen
-     reader keeps the full sentence, for example "If this dies, takes 3 with it".
+     reader keeps the full sentence, for example "If this dies, takes 3 with it". When no other
+     node goes down, the cell says "Nothing else goes down" in the place of the number.
    - A line under the card gives the reason when the reason names a limit that the thresholds do
      not. That limit is a thread pool, a rate limit, or a node that goes down.
    - A working cell shows no loading words. Its figure is a sweep, and its caption row is empty.
