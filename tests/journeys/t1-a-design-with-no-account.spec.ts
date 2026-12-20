@@ -113,12 +113,14 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
     const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
+    const title = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
+    expect(title).not.toBe("");
 
     await page.goto("/");
     const continuePanel = page.locator("section").filter({
       has: page.getByRole("heading", { name: "Continue" }),
     });
-    await expect(continuePanel.getByRole("link", { name })).toBeVisible();
+    await expect(continuePanel.getByRole("link", { name: title })).toBeVisible();
     await continuePanel.getByRole("link", { name: "All designs" }).click();
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
     await expect(page.getByRole("link", { name })).toBeVisible();
