@@ -32,33 +32,54 @@ describe("a blank design", () => {
 });
 
 describe("a design from a starter", () => {
-  const slug = toFileName(starter.title);
+  const start = (isTaken: (name: string) => boolean = () => false, drawRandom = () => 0) =>
+    startingDesign({ starter, isTaken, drawRandom, newId: ids() });
 
-  it("keeps the starter's title and workload, is named by its slug, and has no scenario", () => {
-    const started = startingDesign({
-      starter,
+  it("is named and titled by a drawn name, like a blank design, and never by the starter's title", () => {
+    const started = start();
+
+    expect(started.name).toMatch(/^[a-z]+-[a-z]+$/);
+    expect(started.name).not.toBe(toFileName(starter.title));
+    expect(started.design.title).not.toBe(starter.title);
+    expect(toFileName(started.design.title)).toBe(started.name);
+  });
+
+  it("draws the same name for a starter as for a blank design from the same dice", () => {
+    const blank = startingDesign({
+      starter: undefined,
       isTaken: () => false,
-      drawRandom: () => 0,
+      drawRandom: () => 0.3,
       newId: ids(),
     });
 
-    expect(started.name).toBe(slug);
-    expect(started.design.title).toBe(starter.title);
+    expect(
+      start(
+        () => false,
+        () => 0.3,
+      ).name,
+    ).toBe(blank.name);
+  });
+
+  it("holds the starter's title as its description, and nothing else of the brief", () => {
+    const started = start();
+
+    expect(started.design.meta).toEqual({ description: starter.title });
+  });
+
+  it("keeps the starter's workload and nodes, and has no scenario", () => {
+    const started = start();
+
     expect(started.workload).toEqual(starter.workload);
+    expect(started.design.nodes).toEqual(buildStarterDesign(starter).nodes);
     expect(started.design.scenarioId).toBeUndefined();
   });
 
-  it("takes a number on a clash, in its name and its title alike", () => {
-    const started = startingDesign({
-      starter,
-      isTaken: (name) => name === slug,
-      drawRandom: () => 0,
-      newId: ids(),
-    });
+  it("draws past a taken name, as a blank design does", () => {
+    const first = start().name;
+    const second = start((name) => name === first).name;
 
-    expect(started.name).toBe(`${slug}-2`);
-    expect(started.design.title).toBe(`${starter.title} 2`);
-    expect(toFileName(started.design.title)).toBe(started.name);
+    expect(second).not.toBe(first);
+    expect(second.startsWith(first)).toBe(true);
   });
 });
 

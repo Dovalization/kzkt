@@ -23,9 +23,9 @@ interface StartingDesignInput {
 }
 
 /**
- * What `/designs/new` makes. A blank design gets a drawn name and the title of that name. A design
- * from a starter keeps the starter's title, is named by its slug, and takes a number on a clash.
- * It has no `scenarioId`, so its findings show.
+ * What `/designs/new` makes. Every new design gets a drawn name and the title of that name, a blank
+ * one and one from a starter alike. A design from a starter keeps the starter's title as its
+ * description, and has no `scenarioId`, so its findings show.
  */
 export const startingDesign = ({
   starter,
@@ -33,14 +33,16 @@ export const startingDesign = ({
   drawRandom,
   newId,
 }: StartingDesignInput): StartingDesign => {
+  const name = drawDesignName(drawRandom, isTaken);
+  const title = titleFromName(name);
+
   if (starter === undefined) {
-    const name = drawDesignName(drawRandom, isTaken);
-    const design = buildSeedDesign(newId, titleFromName(name));
+    const design = buildSeedDesign(newId, title);
     return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
   }
 
-  const { name, title } = buildNameFromTitle(starter.title, isTaken);
-  return { name, design: { ...buildStarterDesign(starter), title }, workload: starter.workload };
+  const design = { ...buildStarterDesign(starter), title, meta: { description: starter.title } };
+  return { name, design, workload: starter.workload };
 };
 
 /** The slug of a title, numbered on a clash, and the title numbered the same way. */

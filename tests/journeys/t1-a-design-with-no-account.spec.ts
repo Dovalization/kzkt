@@ -18,7 +18,7 @@ import type { Page } from "@playwright/test";
  */
 
 const SHARED_ADDRESS = /\/designs\/local\/public\/[a-z]+-[a-z]+$/;
-const STARTER_ADDRESS = "/designs/local/public/the-checkout-that-retries-itself-down";
+const STARTER_TITLE = "The checkout that retries itself down";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -135,20 +135,27 @@ test.describe("a visitor", () => {
     await expect(page.getByText("This browser has no design called brave-otter.")).toBeVisible();
   });
 
-  test("starts from a starter, named by its title", async ({ page }) => {
+  test("starts from a starter, named by a drawn name, with the starter's title as its description", async ({
+    page,
+  }) => {
     await page.goto("/");
     await page
       .getByRole("listitem")
-      .filter({ hasText: "The checkout that retries itself down" })
+      .filter({ hasText: STARTER_TITLE })
       .getByRole("link", { name: "Open as a design" })
       .click();
-    await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
+
+    const design = await page.evaluate(() => window.designStore?.getState().design);
+    expect(design?.title).not.toBe(STARTER_TITLE);
+    expect(design?.meta?.description).toBe(STARTER_TITLE);
   });
 
   test("downloads a plain design file that the import form reads", async ({ page }) => {
     await page.goto("/designs/new?starter=checkout.fan-out");
-    await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    const designName = new URL(page.url()).pathname.split("/").pop();
     await waitForBoard(page);
     await closeFirstOpenDialog(page);
 
@@ -157,10 +164,11 @@ test.describe("a visitor", () => {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download" }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe("the-checkout-that-retries-itself-down.design.yaml");
+    expect(file.suggestedFilename()).toBe(`${designName}.design.yaml`);
 
     const text = readFileSync(await file.path(), "utf8");
     expect(text).toMatch(/^schema: kzkt\/design@\d+$/m);
+    expect(text).toContain(`description: ${STARTER_TITLE}`);
     expect(text).not.toMatch(/scenario/i);
   });
 
@@ -301,8 +309,9 @@ test.describe("a visitor", () => {
 
   test("is refused a name that another design here has", async ({ page }) => {
     await page.goto("/designs/new?starter=checkout.fan-out");
-    await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
+    const takenTitle = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
     await page.goto("/designs/new");
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
@@ -310,7 +319,7 @@ test.describe("a visitor", () => {
     await closeFirstOpenDialog(page);
 
     await openLocationDialog(page);
-    await renameInDialog(page, "The checkout that retries itself down");
+    await renameInDialog(page, takenTitle);
 
     await expect(page.getByText(/There is already a design called/)).toBeVisible();
     expect(page.url()).toBe(address);

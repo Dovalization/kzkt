@@ -130,8 +130,12 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
     await page.getByRole("link", { name: "New design from this starter" }).click();
 
-    await expect(page).toHaveURL("/designs/local/public/the-checkout-that-retries-itself-down");
+    await expect(page).toHaveURL(/\/designs\/local\/public\/[a-z]+-[a-z]+$/);
     await waitForBoard(page);
+    const description = await page.evaluate(
+      () => window.designStore?.getState().design.meta?.description,
+    );
+    expect(description).toBe(SCENARIO_TITLE);
     await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
     await expect(page.getByText("Objectives")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
