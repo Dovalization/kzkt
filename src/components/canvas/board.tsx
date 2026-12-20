@@ -7,7 +7,7 @@ import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workload";
 
-import { fitCamera, moveFocusTo, zoomCamera } from "@/board/camera";
+import { zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
 import { buildSolvedReplicaCounts, toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
@@ -23,13 +23,14 @@ import {
   withPendingEnd,
 } from "@/board/edge-preview";
 import { buildCandidatePorts } from "@/board/edge-slots";
+import { buildFittedCamera } from "@/board/fit-to-design";
 import { getGroupKindsById } from "@/board/group-kinds";
 import { createFooterHold, type FooterHold } from "@/board/interaction/footer-hold";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
 import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
-import { getDesignExtentBounds, resolvePositions } from "@/board/layout";
+import { resolvePositions } from "@/board/layout";
 import { collectNodesWithBadges } from "@/board/node-badges";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
@@ -57,6 +58,7 @@ import { components } from "./registry";
 import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
+import { TRAFFIC_STRIP_HEIGHT_PROPERTY } from "./traffic-strip";
 import { useInspectorClearance } from "./use-inspector-clearance";
 import { useReframeOnPanelChoice } from "./use-reframe-on-panel-choice";
 import { WaitsOnTooltip } from "./waits-on-tooltip";
@@ -410,24 +412,12 @@ const aimingState = (
 };
 
 /**
- * The camera that frames a design, or `null` to leave the one we have.
- *
- * `null` for the single-node case deliberately, and it is the whole reason this
- * is a predicate rather than an unconditional fit: framing one 192-unit face in
- * a 700-pixel viewport zooms hard into a lone client, which is worse than the
- * default and is what every new draft and every starterless scenario opens as.
+ * What the traffic strip covers at the top of the board, in screen pixels. It reports its height
+ * as a custom property on the canvas grid, which the board's host inherits, and it is zero while
+ * the strip is shut.
  */
-/**
- * Breathing room around a framed design, in screen pixels.
- *
- * `fitCamera` already keeps a tenth back, which is a RATIO — so a wide board
- * gets a wide margin and a short one gets a thin one, and the outermost card's
- * label ends up nearly touching the top edge on a laptop. This is the fixed
- * part of the same idea, and it deliberately knows nothing about the inspector:
- * that panel is closed unless something is selected, so a camera that budgeted
- * for it would leave a gap on every board nobody had clicked.
- */
-const FIT_PADDING = 24;
+const getCoveredTopPx = (host: HTMLElement): number =>
+  Number.parseFloat(getComputedStyle(host).getPropertyValue(TRAFFIC_STRIP_HEIGHT_PROPERTY)) || 0;
 
 const fitToDesign = (
   camera: Camera,
@@ -435,19 +425,10 @@ const fitToDesign = (
   host: HTMLElement,
   panelHeight: number,
 ): Camera | null => {
-  if (design.nodes.length < 2) return null;
-
-  const bounds = getDesignExtentBounds(design);
-  const visibleHeight = host.clientHeight - panelHeight;
-  const width = host.clientWidth - FIT_PADDING * 2;
-  const height = visibleHeight - FIT_PADDING * 2;
-  if (!bounds || width <= 0 || height <= 0) return null;
-
-  const fitted = fitCamera(camera, bounds, { width, height });
   const screen = { width: host.clientWidth, height: host.clientHeight };
-  const visibleMiddle = { x: screen.width / 2, y: visibleHeight / 2 };
+  const covered = { coveredTopPx: getCoveredTopPx(host), coveredBottomPx: panelHeight };
 
-  return moveFocusTo(fitted, screen, visibleMiddle);
+  return buildFittedCamera(camera, design, screen, covered);
 };
 
 export function Board() {
