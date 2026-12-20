@@ -48,6 +48,23 @@ describe("a document becomes text and comes back", () => {
     });
   });
 
+  it("keeps a description in `meta`, and reads one a person wrote by hand", () => {
+    const description = "Checkout: fan-out, with a cache";
+    const design: Design = { ...buildSeedDesign(() => "seed-node"), meta: { description } };
+
+    const text = toDesignText(toDesignDocument(design));
+    const read = fromDesignDocument(parseDesignText(text).document);
+
+    expect(text).toContain("meta:\n  description:");
+    expect(read.meta).toEqual({ description });
+    expect(toCanonicalDesignForm(read)).toBe(toCanonicalDesignForm(design));
+
+    const handWritten = text.replace(/description:.*\n/, "description: A note\n");
+    expect(fromDesignDocument(parseDesignText(handWritten).document).meta).toEqual({
+      description: "A note",
+    });
+  });
+
   it("keeps a rate limit mapping whose values are the same, because a bare limit is one shared limit", () => {
     const perClassLimit = { byRequestClass: { read: 100, write: 100 } };
     const design: Design = {

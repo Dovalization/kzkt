@@ -246,6 +246,7 @@ export const Design = SchemaFileBase.omit({ id: true, schema: true }).extend({
   meta: z
     .object({
       title: z.string().optional(),
+      description: z.string().optional(),
       author: z.string().optional(),
       license: z.string().optional(),
       tags: z.array(z.string()).optional(),
