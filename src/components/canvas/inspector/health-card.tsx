@@ -160,7 +160,9 @@ export function HealthCard({ cells, info }: HealthCardProps) {
                   </span>
                 </span>
               </CellTrigger>
-              {isFirst && info && <span className="absolute top-1.5 right-1.5">{info}</span>}
+              {isFirst && info && (
+                <span className="absolute top-2 right-2.5 flex h-4 items-center">{info}</span>
+              )}
             </div>
           );
         })}
