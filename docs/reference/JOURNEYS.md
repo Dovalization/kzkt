@@ -335,6 +335,8 @@ I am the decision maker, before my first sign-in.
   starter as its description.
 - A dialog shows the title and the location of the new design one time. Escape keeps them as
   they are.
+- A dice button at the end of the title field draws a new generated title into the field. The title
+  is not saved until I confirm the dialog.
 - The back control returns me to the menu.
 - Each route that is not for a visitor sends me to sign in.
 - Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu, and
