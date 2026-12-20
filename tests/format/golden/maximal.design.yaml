@@ -1,6 +1,7 @@
 schema: kzkt/design@1
 meta:
   title: Maximal
+  description: "Every field at once, as a starter would state it"
   author: the corpus
   license: CC0
   tags:

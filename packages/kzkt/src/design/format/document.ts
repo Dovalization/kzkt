@@ -345,7 +345,7 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
   return document;
 }
 
-/** The four fields a `Design` has; the two a migration wrote stay on the file. */
+/** The fields a `Design` has in `meta`; the two a migration wrote stay on the file. */
 const buildDesignMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
   const { writtenBy: _writtenBy, migratedFrom: _migratedFrom, ...carried } = meta;
   return carried;
