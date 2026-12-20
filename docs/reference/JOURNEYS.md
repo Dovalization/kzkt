@@ -331,12 +331,14 @@ I am the decision maker, before my first sign-in.
 - From the menu, I start a design or a starter. No form asks for an account.
 - The menu lists my last three designs under "Continue". Before I open a design, it says that I have
   none.
+- A design from a starter gets a drawn name, as any new design does. It holds the title of the
+  starter as its description.
 - A dialog shows the title and the location of the new design one time. Escape keeps them as
   they are.
 - The back control returns me to the menu.
 - Each route that is not for a visitor sends me to sign in.
 - Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu, and
-  Back returns to the menu", "starts from a starter, named by its title", "sees the title and
+  Back returns to the menu", "starts from a starter, named by a drawn name, with the starter's title as its description", "sees the title and
   location dialog once over a new design, and Escape changes nothing" and "is still sent to sign
   in from every other route".
 
@@ -359,7 +361,8 @@ I am the decision maker, before my first sign-in.
 - A scenario with no starter has one button, "Open the scenario". It has no "Open as a design".
 - Each row shows the nodes of its starter as discs, in the order of the starter, and the number of nodes. A scenario with no starter shows the client alone, and says that I build the rest.
 - I submit the attempt, and the findings show.
-- I open the starter of a scenario as a new design, with its findings and with no objectives.
+- I open the starter of a scenario as a new design, with its findings and with no objectives. It has a
+  drawn name, and the title of the scenario is its description.
 - Tests: `tests/journeys/t2-a-scenario-and-an-import-with-no-account.spec.ts`, "opens a scenario from
   the menu", "a scenario with no starter offers only the scenario, on its row and on its page",
   "keeps an attempt across a reload once it is written, and another tab opens it",
