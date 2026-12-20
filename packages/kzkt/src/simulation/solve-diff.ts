@@ -21,6 +21,8 @@ export interface NodeImpact {
   status?: { from: NodeStatus; to: NodeStatus };
   /** after − before. Positive is worse. */
   errorRate: number;
+  /** Where the node ends: its status and its error rate in `after`. */
+  after: { status: NodeStatus; errorRate: number };
 }
 
 /**
@@ -83,6 +85,7 @@ export const compareSolves = (before: SolveResult, after: SolveResult): SolveCom
         nodeId,
         ...(hasMovedStatus ? { status: { from: beforeState.status, to: afterState.status } } : {}),
         errorRate,
+        after: { status: afterState.status, errorRate: afterState.errorRate },
       },
     ];
   }),
