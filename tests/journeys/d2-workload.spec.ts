@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openTrafficPanel, selectEdge } from "./board";
+import { openRequestClasses, openTrafficPanel, selectEdge } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -51,6 +51,7 @@ test("D2.1: the peak rate and the share of writes, and the board follows in the 
   await openTrafficPanel(page);
 
   await page.getByRole("spinbutton", { name: "Base rate" }).fill("10000");
+  await openRequestClasses(page);
   await page.getByRole("slider", { name: /Reads \/ writes/ }).fill("2");
 
   await expect.poll(async () => (await workloadShares(page))?.rps).toBe(10000);
@@ -70,6 +71,7 @@ test("D2.2: one request type takes a path that another does not", async ({ page 
 
 test("D2.2: a new request type takes a share of the same traffic", async ({ page }) => {
   await openTrafficPanel(page);
+  await openRequestClasses(page);
   await page.getByRole("button", { name: "Customise request classes" }).click();
   await page.getByRole("button", { name: "Add a request class" }).click();
 
@@ -89,10 +91,10 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
   page,
 }) => {
   await openTrafficPanel(page);
+  const dialog = await openRequestClasses(page);
   await page.getByRole("button", { name: "Customise request classes" }).click();
   await page.getByRole("button", { name: "Add a request class" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Traffic" });
   await dialog.getByRole("combobox").filter({ hasText: "Share of rps" }).last().click();
   await page.getByRole("option", { name: "Fixed rate" }).click();
   await dialog.getByRole("spinbutton").last().fill("500");
@@ -116,7 +118,7 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
   const fixedBefore = await fixedEntry.innerText();
   const growingBefore = await growingEntry.innerText();
 
-  await dialog.getByRole("slider", { name: /^Traffic/ }).fill("4");
+  await page.getByRole("slider", { name: "Traffic multiplier" }).fill("4");
 
   await expect.poll(() => growingEntry.innerText()).not.toBe(growingBefore);
   expect(await fixedEntry.innerText()).toBe(fixedBefore);

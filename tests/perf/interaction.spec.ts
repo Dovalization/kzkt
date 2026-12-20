@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openTrafficPanel } from "../journeys/board";
+import { openTrafficDetails, openTrafficPanel } from "../journeys/board";
 import { emptyWorkspace, openSharedPage, suiteState } from "../journeys/workspace";
 import {
   arrangeTime,
@@ -62,7 +62,7 @@ const openSeeded = async (
 };
 
 const showTrafficPanel = async (page: Page): Promise<void> => {
-  if (await page.getByRole("dialog", { name: "Traffic" }).isVisible()) return;
+  if (await page.getByRole("region", { name: "Traffic" }).isVisible()) return;
   await openTrafficPanel(page);
 };
 
@@ -183,6 +183,7 @@ const interactiveMeasures = (design: string, cpuSlowdown: number): void => {
     await pauseAnimation(page);
     await installStores(page);
     await showTrafficPanel(page);
+    await openTrafficDetails(page);
     await page.getByRole("button", { name: "What breaks first?" }).click();
     await page.waitForFunction(() =>
       window.__solveTimings?.replies.some((reply) => reply.kind === "ladder"),

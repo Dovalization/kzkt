@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openTrafficPanel, selectNode } from "./board";
+import { openTrafficDetails, openTrafficPanel, selectNode } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -32,6 +32,7 @@ const breakingPointNames = (page: Page): Promise<string[]> =>
 
 const askWhatBreaksFirst = async (page: Page): Promise<void> => {
   await openTrafficPanel(page);
+  await openTrafficDetails(page);
   await page.getByRole("button", { name: "What breaks first?" }).click();
   await expect(page.getByRole("button", { name: /^[\d.]+×, where / }).first()).toBeVisible();
 };
@@ -53,7 +54,7 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
   await askWhatBreaksFirst(page);
 
   const names = await breakingPointNames(page);
-  const panelText = await page.getByRole("dialog", { name: "Traffic" }).innerText();
+  const panelText = await page.getByRole("dialog", { name: "Details" }).innerText();
 
   expect(names[0]).toMatch(/^[\d.]+×, where \S/);
   ["Checkout API", "Payments", "Orders"].forEach((label) => {

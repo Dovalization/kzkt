@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openTrafficPanel, selectNode } from "./board";
+import { openTrafficDetails, openTrafficPanel, selectNode } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 /**
@@ -21,7 +21,7 @@ test("O3.2: the board names the first node to saturate, and the request types be
   page,
 }) => {
   await openTrafficPanel(page);
-  const traffic = page.getByRole("dialog", { name: "Traffic" });
+  const traffic = await openTrafficDetails(page);
   await traffic.getByRole("button", { name: "What breaks first?" }).click();
 
   await expect(traffic).toContainText("Holds to");

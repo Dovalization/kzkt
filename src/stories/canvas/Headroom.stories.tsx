@@ -14,7 +14,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  *
  * It lives on the traffic control now, because a breaking point is a position
  * on the slider rather than a number to print beside it — `TRAFFIC_LADDER` tops
- * out at exactly the slider's own maximum. `TrafficControl.stories.tsx` is
+ * out at exactly the slider's own maximum. `TrafficStrip.stories.tsx` is
  * where that pairing is shown; this is the panel underneath, on its own.
  *
  * Still behind a button, and the reason is not cost — the whole nine-rung
