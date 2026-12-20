@@ -1,0 +1,80 @@
+import { type HeadroomRange, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
+
+import { formatFactor } from "@/shared/lib/format";
+
+export interface HeadroomRangeWords {
+  /** The figure or the range, after the word "Headroom". */
+  line: string;
+  /** What the finished solves prove. Absent when the range is settled, where the reason is the node's own. */
+  reason: string | undefined;
+  /** The part of the track that the range still covers. Absent when the range is settled. */
+  band: Required<HeadroomRange> | undefined;
+}
+
+interface HeadroomRangeWordsInput {
+  range: HeadroomRange;
+  /** `false` while the ladder still runs, where the range is what the finished solves prove. */
+  isSettled: boolean;
+  /** The top of the ladder, which is where "nothing breaks" stops being a claim. */
+  ceilingFactor: number;
+}
+
+/**
+ * The words for a headroom range, from the first state of a run to the settled figure.
+ *
+ * A run only narrows the range, so the words go from a wide claim to a narrow one and never back.
+ * The figure of a settled range is the first factor where it fails, as the breaking point is.
+ */
+export const formatHeadroomRange = ({
+  range,
+  isSettled,
+  ceilingFactor,
+}: HeadroomRangeWordsInput): HeadroomRangeWords => {
+  const { lowerFactor, upperFactor } = range;
+
+  if (isSettled) {
+    return {
+      line:
+        upperFactor === undefined
+          ? `Headroom past ${formatFactor(ceilingFactor)}`
+          : `Headroom ${formatFactor(upperFactor)}`,
+      reason: undefined,
+      band: undefined,
+    };
+  }
+
+  if (upperFactor === undefined) {
+    if (lowerFactor === 0) {
+      return {
+        line: "Headroom …",
+        reason: `Trying traffic up to ${formatFactor(ceilingFactor)}`,
+        band: { lowerFactor: 0, upperFactor: ceilingFactor },
+      };
+    }
+    return {
+      line:
+        lowerFactor >= ceilingFactor
+          ? `Headroom past ${formatFactor(ceilingFactor)}`
+          : `Headroom above ${formatFactor(lowerFactor)}`,
+      reason: `Holds at ${formatFactor(lowerFactor)}, still trying higher`,
+      band: { lowerFactor: lowerFactor, upperFactor: ceilingFactor },
+    };
+  }
+
+  if (lowerFactor === 0) {
+    return {
+      line: `Headroom below ${formatFactor(upperFactor)}`,
+      reason: `Not at ${formatFactor(upperFactor)}, still trying lower`,
+      band: { lowerFactor: 0, upperFactor: upperFactor },
+    };
+  }
+
+  const isOneStepApart = upperFactor - lowerFactor <= TRAFFIC_STEP;
+  return {
+    line: isOneStepApart
+      ? `Headroom ${formatFactor(upperFactor)}`
+      : `Headroom between ${formatFactor(lowerFactor)} and ${formatFactor(upperFactor)}`,
+    reason: `Holds at ${formatFactor(lowerFactor)}, not at ${formatFactor(upperFactor)}`,
+    band: { lowerFactor: lowerFactor, upperFactor: upperFactor },
+  };
+};
