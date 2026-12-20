@@ -68,7 +68,7 @@ const SHOWN = { ignore: "[hidden] *, script, style" };
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
 
-/** The ladder has settled: the Headroom cell is named with a factor, and no run is narrowing it. */
+/** The ladder has settled: the Headroom cell is named with a factor, and no run is at work. */
 const waitForSettledHeadroom = (canvasElement: HTMLElement) =>
   waitFor(
     () => {

@@ -14,7 +14,6 @@ import { useHeadroom } from "../headroom-provider";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
-import { useHeadroomReading } from "../use-headroom-reading";
 import { BlastRadiusChanges, findTakenWithIt, ImpactRow } from "./blast-radius";
 import { WorkingSweep } from "./health-card";
 import {
@@ -23,9 +22,6 @@ import {
   formatTakenCaption,
   formatTakenName,
   formatThenCaption,
-  hasNoFinishedRung,
-  toCellRangeCaption,
-  toCellRangeFigure,
 } from "./health-card-words";
 
 import type { HealthCellWords } from "./health-card";
@@ -66,6 +62,11 @@ const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
 /** The traffic of today, the first rung of the ladder. */
 const BASE_FACTOR = TRAFFIC_LADDER[0] ?? 1;
 
+const CEILING = formatFactor(TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1);
+
+/** The name and hover text of a Headroom cell at work. */
+const TRYING_WORDS = `Trying traffic up to ${CEILING}`;
+
 /** A count of the nodes a stop takes shows after this long, so a quick answer never flickers. */
 const WORKING_DELAY_MS = 150;
 
@@ -77,8 +78,6 @@ const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
 const renderMuted = (text: string): ReactNode => (
   <span className="text-muted-foreground-subtle">{text}</span>
 );
-
-const renderWorking = (text: string): ReactNode => <span className="working-line">{text}</span>;
 
 const failsAtBaseTraffic = (range: HeadroomRange): boolean =>
   range.upperFactor !== undefined && range.upperFactor <= BASE_FACTOR;
@@ -120,9 +119,16 @@ const buildNoHeadroomCell = (status: NodeStatus, detail?: ReactNode): HealthCell
   };
 };
 
+/** Whether a cell is at work, and whether the wait has lasted long enough to show the sweep. */
+interface CellWait {
+  isWaiting: boolean;
+  isShown: boolean;
+}
+
 function useHeadroomCell(
   nodeId: string,
   status: NodeStatus,
+  wait: CellWait,
 ): { cell: HealthCellWords; reason: string | undefined } {
   const headroom = useHeadroom();
   const readBreakingPoint = useBreakingPointReader();
@@ -130,18 +136,12 @@ function useHeadroomCell(
   const reading = point && readBreakingPoint(point);
   const range = headroom.nodeRanges.get(nodeId) ?? NO_SOLVES_YET;
   const settledReason = reading && !reading.repeatsStatusNote ? reading.detail : undefined;
-  const { isUpdateShown, updating } = useHeadroomReading({
-    range,
-    isRunning: headroom.isRunning,
-    settledReason,
-  });
 
   const buildSettled = (): SettledHeadroomCell => {
-    const ceiling = formatFactor(TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1);
     const base = { kind: "headroom" as const, label: "Headroom" };
 
     if (!point) {
-      const figure = `>${ceiling}`;
+      const figure = `>${CEILING}`;
       return {
         cell: {
           ...base,
@@ -149,8 +149,8 @@ function useHeadroomCell(
           figure,
           compactFigure: figure,
           caption: undefined,
-          name: `Headroom past ${ceiling}`,
-          detail: <p className="text-muted-foreground">{`Holds at ${ceiling}`}</p>,
+          name: `Headroom past ${CEILING}`,
+          detail: <p className="text-muted-foreground">{`Holds at ${CEILING}`}</p>,
         },
         reason: undefined,
         failsToday: false,
@@ -203,48 +203,32 @@ function useHeadroomCell(
   const [held, setHeld] = useState<SettledHeadroomCell | undefined>(undefined);
   const settledNow = headroom.isRunning ? undefined : buildSettled();
   const isHeldStale =
+    !wait.isWaiting &&
     settledNow !== undefined &&
     (held?.cell.name !== settledNow.cell.name || held.reason !== settledNow.reason);
   if (isHeldStale) setHeld(settledNow);
 
-  // Once the rung at today's traffic fails, the answer is known: the rungs below it only find how
-  // far under today the node holds, a figure the card never shows.
-  const isKnownToFail =
-    headroom.isRunning && failsAtBaseTraffic(range) && !QUIET_STATUSES.includes(status);
-  if (isKnownToFail) {
-    const cell = buildNoHeadroomCell(status);
-    return { cell: { ...cell, announcement: cell.name }, reason: undefined };
-  }
-
-  // A held "No headroom" beside a quiet status says two things at once, so the run shows at once.
+  // A held "No headroom" beside a quiet status says two things at once, so the wait shows at once.
   const isHeldContradicted =
-    headroom.isRunning && held?.failsToday === true && QUIET_STATUSES.includes(status);
+    wait.isWaiting && held?.failsToday === true && QUIET_STATUSES.includes(status);
 
-  if (isUpdateShown || isHeldContradicted) {
-    const isFirstRung = hasNoFinishedRung(range);
-    const figure = toCellRangeFigure(range, updating.figure);
-    // Before the first rung there is no answer yet, and the sweep alone says the cell is at work.
-    const caption = toCellRangeCaption(range);
-    const name = isFirstRung
-      ? `Headroom: ${updating.reason ?? ""}`
-      : `Headroom ${updating.figure}. ${updating.reason ?? ""}`;
-
+  if (wait.isShown || isHeldContradicted) {
     return {
       cell: {
         kind: "headroom",
         label: "Headroom",
         tone: STATUS_COLOUR.idle,
-        figure: isFirstRung ? <WorkingSweep size="full" /> : renderWorking(figure),
-        compactFigure: isFirstRung ? <WorkingSweep size="compact" /> : renderWorking(figure),
-        caption: caption && renderWorking(caption),
-        name,
+        figure: <WorkingSweep size="full" />,
+        compactFigure: <WorkingSweep size="compact" />,
+        caption: undefined,
+        name: `Headroom: ${TRYING_WORDS}`,
         announcement: "Updating headroom",
       },
       reason: undefined,
     };
   }
 
-  const shown = settledNow ?? held;
+  const shown = wait.isWaiting ? held : (settledNow ?? held);
   if (!shown) {
     return {
       cell: {
@@ -263,11 +247,14 @@ function useHeadroomCell(
   return { cell: { ...shown.cell, announcement: shown.cell.name }, reason: shown.reason };
 }
 
-function useBlastRadiusCell(nodeId: string, work: BlastRadiusWork): HealthCellWords {
+function useBlastRadiusCell(
+  nodeId: string,
+  work: BlastRadiusWork,
+  wait: CellWait,
+): HealthCellWords {
   const { design } = useSolveInput();
-  const isWorkingShown = useDelayedFlag(work.kind === "working", WORKING_DELAY_MS);
   const [heldComparison, setHeldComparison] = useState<SolveComparison | undefined>(undefined);
-  if (work.kind === "answered" && work.comparison !== heldComparison) {
+  if (!wait.isWaiting && work.kind === "answered" && work.comparison !== heldComparison) {
     setHeldComparison(work.comparison);
   }
   const base = { kind: "dies" as const, label: "If this dies" };
@@ -284,18 +271,21 @@ function useBlastRadiusCell(nodeId: string, work: BlastRadiusWork): HealthCellWo
   }
 
   // Before the sweep shows, the last answer stays, so a quick solve does not blank the cell.
-  const comparison =
-    work.kind === "answered" ? work.comparison : isWorkingShown ? undefined : heldComparison;
+  const comparison = wait.isShown
+    ? undefined
+    : wait.isWaiting || work.kind !== "answered"
+      ? heldComparison
+      : work.comparison;
 
   if (!comparison) {
     return {
       ...base,
       tone: STATUS_COLOUR.idle,
-      figure: isWorkingShown && <WorkingSweep size="full" />,
-      compactFigure: isWorkingShown && <WorkingSweep size="compact" />,
+      figure: wait.isShown && <WorkingSweep size="full" />,
+      compactFigure: wait.isShown && <WorkingSweep size="compact" />,
       caption: undefined,
       name: "If this dies: checking what breaks",
-      announcement: isWorkingShown ? "Checking what breaks" : undefined,
+      announcement: wait.isShown ? "Checking what breaks" : undefined,
     };
   }
 
@@ -354,10 +344,53 @@ function useBlastRadiusCell(nodeId: string, work: BlastRadiusWork): HealthCellWo
   };
 }
 
+/**
+ * When each cell is at work (ADR-053). An edit, and the first load, start the ladder and the blast
+ * radius of one design together, and both cells wait until the ladder settles and the blast radius
+ * answers, so the two answers appear together. A selection or the traffic slider runs the blast
+ * radius alone, and the Headroom cell keeps its figure.
+ */
+function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait: CellWait } {
+  const headroom = useHeadroom();
+  const [pair, setPair] = useState<{ ladderKey: string; isReleased: boolean } | undefined>(
+    undefined,
+  );
+
+  const ladderKey = work.kind === "none" ? undefined : work.ladderKey;
+  const isPairStarted =
+    ladderKey !== undefined &&
+    headroom.isRunning &&
+    ladderKey === headroom.inputKey &&
+    pair?.ladderKey !== ladderKey;
+  if (isPairStarted) setPair({ ladderKey, isReleased: false });
+
+  const isBothAnswered = !headroom.isRunning && work.kind === "answered";
+  const isPairOpen = isPairStarted || (pair?.ladderKey === ladderKey && pair?.isReleased === false);
+  if (isPairOpen && isBothAnswered && ladderKey !== undefined) {
+    setPair({ ladderKey, isReleased: true });
+  }
+
+  const isPairWaiting = isPairOpen && !isBothAnswered;
+  const isHeadroomWaiting = headroom.isRunning || isPairWaiting;
+  const isDiesWaiting = work.kind === "working" || isPairWaiting;
+
+  return {
+    headroomWait: {
+      isWaiting: isHeadroomWaiting,
+      isShown: useDelayedFlag(isHeadroomWaiting, WORKING_DELAY_MS),
+    },
+    diesWait: {
+      isWaiting: isDiesWaiting,
+      isShown: useDelayedFlag(isDiesWaiting, WORKING_DELAY_MS),
+    },
+  };
+}
+
 /** The words of the three cells of a node's health card, and the reason that goes under it. */
 export function useHealthCells(input: HealthCellsInput): HealthCells {
-  const headroom = useHeadroomCell(input.nodeId, input.status);
-  const dies = useBlastRadiusCell(input.nodeId, input.blastRadius);
+  const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
+  const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
+  const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
   return { cells: [buildNowCell(input), headroom.cell, dies], reason: headroom.reason };
 }

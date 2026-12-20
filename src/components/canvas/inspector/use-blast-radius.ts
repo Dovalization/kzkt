@@ -12,8 +12,11 @@ import { useSolveWorker } from "../use-solve-worker";
 import type { ImpactAsk } from "../solve-protocol";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 
+/** `ladderKey` is the key of the ladder of the same design, so a card can tell an edit from a selection. */
 export type BlastRadiusWork =
-  { kind: "none" } | { kind: "working" } | { kind: "answered"; comparison: SolveComparison };
+  | { kind: "none" }
+  | { kind: "working"; ladderKey: string }
+  | { kind: "answered"; ladderKey: string; comparison: SolveComparison };
 
 /**
  * The design with one node stopped, solved on a worker of its own so the live answer and the
@@ -28,10 +31,8 @@ export function useBlastRadius(nodeId: string | undefined): BlastRadiusWork {
     () => (nodeId === undefined ? undefined : { kind: "impact", input, nodeId, baseline }),
     [input, nodeId, baseline],
   );
-  const solvedKey = useMemo(
-    () => `${buildLadderInputKey(input, components)} ${input.trafficFactor} ${String(nodeId)}`,
-    [input, nodeId],
-  );
+  const ladderKey = useMemo(() => buildLadderInputKey(input, components), [input]);
+  const solvedKey = `${ladderKey} ${input.trafficFactor} ${String(nodeId)}`;
   const [held, setHeld] = useState({ key: solvedKey, ask: solvedAsk });
   if (held.key !== solvedKey) setHeld({ key: solvedKey, ask: solvedAsk });
   const ask = held.key === solvedKey ? held.ask : solvedAsk;
@@ -56,6 +57,8 @@ export function useBlastRadius(nodeId: string | undefined): BlastRadiusWork {
 
   return useMemo((): BlastRadiusWork => {
     if (!ask) return { kind: "none" };
-    return comparison ? { kind: "answered", comparison } : { kind: "working" };
-  }, [ask, comparison]);
+    return comparison
+      ? { kind: "answered", ladderKey, comparison }
+      : { kind: "working", ladderKey };
+  }, [ask, comparison, ladderKey]);
 }

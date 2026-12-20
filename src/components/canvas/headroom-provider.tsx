@@ -26,6 +26,8 @@ export interface Headroom {
   recoversUpTo: number | undefined;
   /** A ladder for the design on screen is not finished yet. */
   isRunning: boolean;
+  /** The ladder key of the design on screen, which a blast radius of the same design shares. */
+  inputKey: string;
   /** What the finished solves of the run prove for each node. Complete once the run is not running. */
   nodeRanges: ReadonlyMap<string, HeadroomRange>;
   /** The smallest bounds of the nodes. */
@@ -90,10 +92,11 @@ export function HeadroomProvider({ children }: HeadroomProviderProps) {
       points: reading?.points,
       recoversUpTo: reading?.recoversUpTo,
       isRunning: reading === undefined,
+      inputKey: held.key,
       nodeRanges,
       designRange: getDesignHeadroomRange(nodeRanges),
     };
-  }, [reading, known]);
+  }, [reading, known, held.key]);
 
   return <HeadroomContext.Provider value={value}>{children}</HeadroomContext.Provider>;
 }

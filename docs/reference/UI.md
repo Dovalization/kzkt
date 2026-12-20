@@ -1413,8 +1413,11 @@ The inspector shows three groups, in this order:
      The loading words are its name and its hover text. In the sweep, a short bar crosses a
      thin track and then rests. It shows after a delay of 150 ms, and it then takes 150 ms to
      fade in. With reduced motion the bar stays still and dim. The sweep comes from Carbon, and
-     `THIRD-PARTY-NOTICES.md` gives its licence. A partial answer shows, for
-     example "4–6×" with "Holds at 4×, not at 6×".
+     `THIRD-PARTY-NOTICES.md` gives its licence.
+   - After an edit, and on the first load, the Headroom and "If this dies" cells both show the
+     sweep. They show it until the ladder settles and the blast radius answers. Then the two
+     answers show together. The card shows no partial range. A selection or the traffic slider
+     runs only the blast radius, so the Headroom cell keeps its figure.
    - When the header is compact, the card is one row. The first cell keeps the status word.
    - A client has no card. A node with no capacity has "—" in its third cell.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
