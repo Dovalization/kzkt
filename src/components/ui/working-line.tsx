@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { cn } from "@/shared/utils/cn";
+
+import { useDelayedFlag } from "./use-delayed-flag";
 
 const WORKING_LINE_DELAY_MS = 150;
 
@@ -20,16 +20,7 @@ interface WorkingLineProps {
  * copy is hidden from it, so the shimmer does not make it read them again.
  */
 export function WorkingLine({ words, className }: WorkingLineProps) {
-  const [isShown, setIsShown] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsShown(true);
-    }, WORKING_LINE_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, []);
+  const isShown = useDelayedFlag(true, WORKING_LINE_DELAY_MS);
 
   return (
     <>
