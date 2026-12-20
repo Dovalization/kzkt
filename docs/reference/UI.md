@@ -1389,25 +1389,28 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the status, the headroom of the node, the readings and Why. The headroom is a row
-   under the status, in the grid of the readings. The status and the row share one note of
-   thresholds. The headroom needs no ask (ADR-052).
-   - The row gives the first factor where the node gives way, in the tone of the status that it
-     reaches there.
-   - The row shows a reason only where the reason names a limit that the note does not: a thread
-     pool, a rate limit, or a node that goes down.
-   - A node that gives way at today's traffic has a headroom below 1×, and it has no row. Its status
-     says it. The ladder decides this, and the slider does not: at 6× a node that holds at today's
-     traffic keeps its row.
-   - While a run goes, the figure is the range that the finished solves prove. It is text that
-     shimmers, with the proof under it, and it shows no old figure. With reduced motion the text
-     stays still.
-   - When the header is compact, the factor follows the status figure.
-   - The row "If this dies" is the third row of the status block, after the headroom. It says what
-     else stops if the node stops. Under it are the nodes that the node takes with it, the worst
-     first, with their change in errors. The row names three at most, and then it gives a count.
-   - The two changes of the whole system are at the foot of the block, under a small label.
-   - A node with no capacity has no row. The compact header does not show the row.
+1. **Now:** the health card, the readings and Why. The card is at the top, and it has three cells
+   side by side: the status, the headroom and "If this dies". The card needs no ask (ADR-052).
+   - Each cell has an icon, a label, a figure and a caption. The caption row always keeps two
+     lines, so the card has one height in each state.
+   - Each cell is a button. Its name for a screen reader gives the full words. A hover or a
+     keyboard focus opens its panel. The Now panel gives the thresholds. The Headroom panel gives
+     the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
+     that the node takes with it, the worst first, and then the two changes of the whole system.
+   - The Headroom figure is the first factor where the node gives way, in the tone of the status
+     that it reaches there. The caption gives that status.
+   - A node that gives way at today's traffic keeps the Headroom cell. Its figure is "—", and its
+     caption is "already" with the status. A figure below 1× never shows.
+   - A line under the card gives the reason when the reason names a limit that the thresholds do
+     not. That limit is a thread pool, a rate limit, or a node that goes down.
+   - A working cell shows no loading words. Its figure is a sweep, and its caption row is empty.
+     The loading words are its name and its hover text. In the sweep, a short bar crosses a
+     thin track and then rests. It shows after a delay of 150 ms, and it then takes 150 ms to
+     fade in. With reduced motion the bar stays still and dim. The sweep comes from Carbon, and
+     `THIRD-PARTY-NOTICES.md` gives its licence. A partial answer shows, for
+     example "4–6×" with "Holds at 4×, not at 6×".
+   - When the header is compact, the card is one row. The first cell keeps the status word.
+   - A client has no card. A node with no capacity has "—" in its third cell.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
 3. **Context:** the owners, the notes, the caveats and Observed.
 
@@ -1449,3 +1452,8 @@ row gives the number of nodes.
 A scenario with no starter shows one disc, the client, and the sentence "Starts with only the
 client: you build the rest." The discs are a picture. A screen reader reads the names of the
 components in one sentence and skips the discs.
+
+### 8.12 A figure with no value
+
+A figure with no value, or with no room for its words, shows a muted "—". Its full words are its
+name for a screen reader and its hover text. A "0" that means "nothing" never shows.
