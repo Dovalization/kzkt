@@ -1403,8 +1403,8 @@ engine to its title in the app. The engine and the CLI output keep their own lab
 ### 8.9 One hierarchy of buttons
 
 Each surface has one filled primary button. A secondary button has an outline. A tertiary button
-is a ghost. The frame uses no native control, and it uses one tab component. The primary action of
-the menu waits for the new menu.
+is a ghost. The frame uses no native control, and it uses one tab component. On the menu, the
+primary button is "New design".
 
 ### 8.10 One name for each thing
 

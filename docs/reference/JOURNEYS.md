@@ -329,6 +329,8 @@ I am the decision maker, before my first sign-in.
 **D7.1. I start a design with no account, and the board opens at once.**
 
 - From the menu, I start a design or a starter. No form asks for an account.
+- The menu lists my last three designs under "Continue". Before I open a design, it says that I have
+  none.
 - A dialog shows the title and the location of the new design one time. Escape keeps them as
   they are.
 - The back control returns me to the menu.
@@ -354,10 +356,12 @@ I am the decision maker, before my first sign-in.
 **D7.3. I open a scenario with no account, and this browser keeps my attempt.**
 
 - I open a scenario from the menu. A reload keeps my attempt, and another tab opens it.
+- A scenario with no starter has one button, "Open the scenario". It has no "Open as a design".
 - I submit the attempt, and the findings show.
 - I open the starter of a scenario as a new design, with its findings and with no objectives.
 - Tests: `tests/journeys/t2-a-scenario-and-an-import-with-no-account.spec.ts`, "opens a scenario from
-  the menu", "keeps an attempt across a reload once it is written, and another tab opens it",
+  the menu", "a scenario with no starter offers only the scenario, on its row and on its page",
+  "keeps an attempt across a reload once it is written, and another tab opens it",
   "submits an attempt, and the findings show" and "opens the starter as a new design, with findings
   and no objectives".
 
