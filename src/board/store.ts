@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { GRID_STEP, type SnapStep } from "@/board/grid";
 import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
+import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
 import type { Design, EdgeSide } from "kzkt/design/design";
 
@@ -319,6 +320,19 @@ export interface InteractionState {
    */
   zoomRequest: { factor: number; count: number };
   /**
+   * The node or edge that a name in the frame is under the pointer or the keyboard focus of. It is
+   * not `hovered`: that is what the pointer is over ON the board, and it brings up a card's ports
+   * and replica plates and the board's own edge panel. A link is not a pointer on the board and
+   * must not do any of that. `viewport-controls` clears it when a gesture starts.
+   */
+  linked: LinkedSubject | undefined;
+  /**
+   * A subject that a click asked to bring into view. A count beside the subject for the reason
+   * `zoomRequest` has one: two clicks on one name are two requests. The board answers it, because
+   * the camera needs the viewport. The subject is `undefined` until the first request.
+   */
+  revealRequest: { subject: LinkedSubject | undefined; count: number };
+  /**
    * The snapped board point the open palette was asked for: the end of a pull, a double-click,
    * or "Add node". The chosen card lands there when there is room, and a placement starts there
    * when there is not (ADR-044). Absent when the palette opened from the keyboard or the toolbar.
@@ -417,6 +431,14 @@ export interface InteractionState {
   clearNameFocus: () => void;
   /** Ask the board to zoom about its middle by `factor`. See `zoomRequest`. */
   requestZoom: (factor: number) => void;
+  setLinked: (subject: LinkedSubject) => void;
+  /**
+   * Clear the link, but only if it is still `subject`'s. A blur or an unmount that arrives after
+   * another name took over must not clear that name's highlight.
+   */
+  clearLinked: (subject: LinkedSubject) => void;
+  /** Ask the board to bring `subject` into view. See `revealRequest`. */
+  requestReveal: (subject: LinkedSubject) => void;
   setContextMenuAt: (at: Point | undefined) => void;
   setTrafficFactor: (factor: number) => void;
   /**
@@ -527,6 +549,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       framingRequest: 0,
       nameFocusNodeId: undefined,
       zoomRequest: { factor: 1, count: 0 },
+      linked: undefined,
+      revealRequest: { subject: undefined, count: 0 },
       palettePoint: undefined,
       contextMenuAt: undefined,
       selection: EMPTY_SELECTION,
@@ -552,6 +576,13 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
       clearNameFocus: () => set({ nameFocusNodeId: undefined }),
       requestZoom: (factor) => set({ zoomRequest: { factor, count: get().zoomRequest.count + 1 } }),
+      setLinked: (subject) => set({ linked: subject }),
+      clearLinked: (subject) => {
+        const { linked } = get();
+        if (linked && isSameSubject(linked, subject)) set({ linked: undefined });
+      },
+      requestReveal: (subject) =>
+        set({ revealRequest: { subject, count: get().revealRequest.count + 1 } }),
       setContextMenuAt: (at) => set({ contextMenuAt: at }),
       setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
 
