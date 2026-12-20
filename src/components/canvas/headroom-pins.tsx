@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -15,6 +16,7 @@ import { HoverPanel } from "./hover-panel";
 import { STATUS_VERB } from "./inspector/status";
 import { useInteractionStore } from "./interaction-provider";
 
+import type { HeadroomBand } from "./headroom-range-words";
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
 interface HeadroomPinsProps {
@@ -22,14 +24,26 @@ interface HeadroomPinsProps {
   /** Absent until the ladder has answered. Empty means nothing gives way up to `max`. */
   isAnswered: boolean;
   recoversUpTo: number | undefined;
+  /** What a running ladder still leaves open. Absent when it is not running. */
+  band: HeadroomBand | undefined;
   /** The slider's own maximum, so a pin lands where the thumb would. */
   max: number;
 }
 
 interface PinGroupProps {
   group: readonly BreakingPoint[];
+  /** The nearest run, which is the headroom of the design: its pin brightens once as it lands. */
+  isFirstRun: boolean;
   max: number;
 }
+
+interface HeadroomBandProps {
+  band: HeadroomBand;
+  max: number;
+}
+
+/** An update shows only after this long, so a quick one never flickers. */
+const BAND_DELAY_MS = 150;
 
 /** The labelled multiples of the scale, on their true places on the linear track. */
 const SCALE_FACTORS = [0, 1, 2, 4, 8, 16] as const;
@@ -47,7 +61,7 @@ const toTrackPosition = (factor: number, max: number): string =>
  * Absolutely positioned over the track, so the range input keeps its own behaviour and nothing
  * here reimplements dragging.
  */
-export function HeadroomPins({ points, isAnswered, recoversUpTo, max }: HeadroomPinsProps) {
+export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: HeadroomPinsProps) {
   const interaction = useInteractionStore();
   const groups = buildPinGroups(points);
   const hasNoBreakingPoint = isAnswered && points.length === 0;
@@ -83,10 +97,12 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, max }: Headroom
           />
         )}
 
-        {groups.map((group) => {
+        {band && <HeadroomBand band={band} max={max} />}
+
+        {groups.map((group, index) => {
           const groupKey = group.map((point) => point.nodeId).join();
 
-          return <PinGroup key={groupKey} group={group} max={max} />;
+          return <PinGroup key={groupKey} group={group} isFirstRun={index === 0} max={max} />;
         })}
 
         {hasNoBreakingPoint && <CapMark max={max} />}
@@ -101,7 +117,7 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, max }: Headroom
  */
 function CapMark({ max }: { max: number }) {
   const interaction = useInteractionStore();
-  const holdsLabel = `Holds to ${formatFactor(max)}`;
+  const holdsLabel = `Headroom past ${formatFactor(max)}`;
 
   return (
     <Tooltip>
@@ -147,7 +163,7 @@ function CapMark({ max }: { max: number }) {
  *
  * The marks are drawn in container units: a percentage inside the button would be of the button.
  */
-function PinGroup({ group, max }: PinGroupProps) {
+function PinGroup({ group, isFirstRun, max }: PinGroupProps) {
   const interaction = useInteractionStore();
   const readBreakingPoint = useBreakingPointReader();
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -202,7 +218,12 @@ function PinGroup({ group, max }: PinGroupProps) {
               className={cn("absolute inset-y-0 w-0", TEXT_TONE[STATUS_COLOUR[point.status]])}
             >
               <span className="absolute top-1/2 -mt-4 -ml-1 border-x-4 border-t-[6px] border-x-transparent border-t-current" />
-              <span className="absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]" />
+              <span
+                className={cn(
+                  "absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]",
+                  isFirstRun && "headroom-pin-landing",
+                )}
+              />
             </span>
           ))}
         </TooltipTrigger>
@@ -212,7 +233,7 @@ function PinGroup({ group, max }: PinGroupProps) {
       </Tooltip>
 
       <PopoverContent
-        aria-label={`Where it gives way, ${formatFactor(firstFactor)}`}
+        aria-label={`Headroom ${formatFactor(firstFactor)}`}
         align="start"
         className="w-80 gap-3 p-3"
       >
@@ -251,5 +272,29 @@ function PinGroup({ group, max }: PinGroupProps) {
         </Button>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The part of the track that the finished solves of a running ladder still leave open. It narrows
+ * as solves finish, and it shows only after a short delay, so a quick run never flashes it.
+ */
+function HeadroomBand({ band, max }: HeadroomBandProps) {
+  const isShown = useDelayedFlag(true, BAND_DELAY_MS);
+  const lengthFactor = band.upperFactor - band.lowerFactor;
+
+  return (
+    <span
+      aria-hidden
+      data-slot="headroom-band"
+      style={{
+        left: toTrackPosition(band.lowerFactor, max),
+        width: toTrackPosition(lengthFactor, max),
+      }}
+      className={cn(
+        "headroom-band pointer-events-none absolute top-1/2 h-3 -translate-y-1/2 rounded-[3px]",
+        !isShown && "invisible",
+      )}
+    />
   );
 }

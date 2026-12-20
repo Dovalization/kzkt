@@ -608,6 +608,48 @@ body {
   }
 }
 
+/* What a running ladder still leaves open on the track: it narrows, and a lighter band runs along it. */
+.headroom-band {
+  background: linear-gradient(
+      100deg,
+      color-mix(in oklab, var(--primary) 16%, transparent) 30%,
+      color-mix(in oklab, var(--primary) 42%, transparent) 50%,
+      color-mix(in oklab, var(--primary) 16%, transparent) 70%
+    )
+    0 0 / 200% 100%;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent);
+  transition:
+    left 350ms ease,
+    width 350ms ease;
+  animation: working-line-shimmer 1.5s linear infinite;
+}
+
+/* The pin of the headroom brightens once, as the run ends and it lands. */
+.headroom-pin-landing {
+  animation: headroom-pin-landing 700ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headroom-band {
+    animation: none;
+    transition: none;
+    background: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
+
+  .headroom-pin-landing {
+    animation: none;
+  }
+}
+
+@keyframes headroom-pin-landing {
+  from {
+    filter: brightness(2.4) drop-shadow(0 0 5px currentColor);
+  }
+  to {
+    filter: none;
+  }
+}
+
 @keyframes scroll-cue-fade {
   from {
     opacity: 1;

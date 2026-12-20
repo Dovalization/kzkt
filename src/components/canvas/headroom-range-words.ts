@@ -2,13 +2,16 @@ import { type HeadroomRange, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep"
 
 import { formatFactor } from "@/shared/lib/format";
 
+/** Both bounds of a range that a run still leaves open. */
+export type HeadroomBand = { [Bound in keyof HeadroomRange]: number };
+
 export interface HeadroomRangeWords {
   /** The figure or the range, after the word "Headroom". */
   line: string;
   /** What the finished solves prove. Absent when the range is settled, where the reason is the node's own. */
   reason: string | undefined;
   /** The part of the track that the range still covers. Absent when the range is settled. */
-  band: Required<HeadroomRange> | undefined;
+  band: HeadroomBand | undefined;
 }
 
 interface HeadroomRangeWordsInput {

@@ -16,6 +16,7 @@ import { useDesign, useDesignStore } from "./design-provider";
 import { HeadroomPanel, useSweepPlay } from "./headroom";
 import { HeadroomPins } from "./headroom-pins";
 import { useHeadroom } from "./headroom-provider";
+import { formatHeadroomRange } from "./headroom-range-words";
 import { FieldSelect } from "./inspector/field-select";
 import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
@@ -71,6 +72,11 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const headroom = useHeadroom();
   const { play } = useSweepPlay(headroom.points, TRAFFIC.step);
+  const { band } = formatHeadroomRange({
+    range: headroom.designRange,
+    isSettled: !headroom.isRunning,
+    ceilingFactor: TRAFFIC.max,
+  });
   const scenario = useScenario();
   const solution = useSolution();
   const { workload, design } = useSolveInput();
@@ -192,6 +198,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
             points={headroom.points ?? []}
             isAnswered={!headroom.isRunning}
             recoversUpTo={headroom.recoversUpTo}
+            band={band}
             max={TRAFFIC.max}
           />
         </div>
