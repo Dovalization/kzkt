@@ -62,9 +62,6 @@ export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
 const HEADROOM_TIMEOUT_MS = 20000;
 
-/** Each cell keeps a hidden copy of its panel's detail as its description, which is not on show. */
-const SHOWN = { ignore: "[hidden] *, script, style" };
-
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
 
@@ -99,23 +96,22 @@ export const Saturated: Story = {
   },
 };
 
-/** The thread pool gives way first, so its reason is a line under the card. The ladder is real. */
+/** The thread pool gives way first, so the Headroom caption names it. The ladder is real. */
 export const HeadroomNamesTheThreadPool: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(canvasElement).getByText(/^exhausts its thread pool ·/, SHOWN),
+      within(healthCell(canvasElement, /^Headroom /)).getByText("then exhausts its thread pool"),
     ).toBeVisible();
   },
 };
 
-/** The store sheds first, and its thresholds already say where. So no line goes under the card. */
-export const HeadroomLeavesOutTheRepeatedNote: Story = {
+/** The store sheds first, and the panel of its status says where it starts. */
+export const StatusPanelSaysTheThresholds: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
-    await expect(within(canvasElement).queryByText(/· \d+% utilisation$/, SHOWN)).toBeNull();
     const panel = await openCellPanel(healthCell(canvasElement, /^Healthy/));
     await expect(panel.getByText(/^Sheds above/)).toBeVisible();
   },
@@ -389,7 +385,7 @@ export const HeaderAtRest: Story = {
     await expect(header().getByText("App server · Compute")).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
 
-    // The ⓘ sits on the label row of the status cell, centred on it.
+    // The ⓘ sits on the status row, centred on it.
     const centreOf = (element: Element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
@@ -417,14 +413,15 @@ export const HeaderCompact: Story = {
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
-    await expect(header().getByText("Healthy")).toBeVisible();
+    await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
     await expect(header().getByText("10%")).toBeVisible();
     for (const label of ["Offered", "p99", "Shed"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
     await expect(header().queryByText("In queue")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
-    // The compact card keeps a label for the status only, and names each cell in full.
+    // The compact card shows no label, and names each cell in full.
+    await expect(header().queryByText("Healthy")).toBeNull();
     await expect(header().queryByText("If this dies")).toBeNull();
     await expect(header().getByRole("button", { name: /^If this dies/ })).toBeVisible();
 
@@ -433,7 +430,7 @@ export const HeaderCompact: Story = {
   },
 };
 
-/** The longest status word, at eight times the traffic: the name keeps what room is left. */
+/** The longest status word, at eight times the traffic: the compact card shows only its icon. */
 export const HeaderCompactPoolExhausted: Story = {
   args: argsFor(NODE.orders, 8),
   render: inScroller,
@@ -443,7 +440,8 @@ export const HeaderCompactPoolExhausted: Story = {
 
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
-    await expect(header().getByText("Pool exhausted")).toBeVisible();
+    const status = header().getByRole("button", { name: /^Pool exhausted, / });
+    await expect(status.querySelector("svg")).toHaveClass("lucide-layers");
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
   },
 };

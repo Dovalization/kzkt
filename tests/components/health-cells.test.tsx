@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
@@ -62,7 +62,7 @@ describe("the three cells", () => {
   it("show the status, the headroom and the count in the compact card", () => {
     selectNode("orders");
 
-    expect(within(cellOf("now", "compact")).getByText("Healthy")).toBeInTheDocument();
+    expect(cellOf("now", "compact")).toHaveAccessibleName(/^Healthy, /);
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
     expect(within(cellOf("dies", "compact")).getByText(/^\d+$/)).toBeInTheDocument();
   });
@@ -73,14 +73,6 @@ describe("the three cells", () => {
     expect(cellOf("headroom")).toHaveAccessibleName("Headroom past 16×");
     expect(within(cellOf("headroom")).getByText(">16×")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText(">16×")).toBeInTheDocument();
-  });
-
-  it("put the reason under the card only where it names another limit", () => {
-    selectNode("orders");
-
-    expect(screen.getByTestId("reason")).toHaveTextContent(
-      "exhausts its thread pool · 43% utilisation",
-    );
   });
 });
 

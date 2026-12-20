@@ -13,10 +13,10 @@ import type { HeaderReading } from "@/components/canvas/inspector/node-readings"
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * The health card at the top of a node's inspector (ADR-052): the status, the headroom and what a
- * stop takes with it, side by side. Each cell opens a hover panel on a hover or a keyboard focus.
- * A working cell shows a shape and no loading words, and the caption row keeps two lines, so the
- * card is one height in every state.
+ * The health card at the top of a node's inspector (ADR-053): the status, the headroom and what a
+ * stop takes with it, one row each. The rows share their columns, so the figures end on one line.
+ * Each row opens a hover panel on a hover or a keyboard focus. A working row shows a shape and no
+ * loading words, and every row is one line high, so the card is one height in every state.
  */
 
 const readings: HeaderReading[] = [
@@ -28,6 +28,7 @@ const readings: HeaderReading[] = [
 const NOW: HealthCellWords = {
   kind: "now",
   label: "Healthy",
+  status: "healthy",
   tone: "status-idle",
   figure: "22%",
   compactFigure: "22%",
@@ -71,6 +72,7 @@ const BLAST_WORKING: HealthCellWords = {
   label: "If this dies",
   tone: "status-idle",
   figure: <WorkingSweep size="full" />,
+  isFigureWide: true,
   compactFigure: <WorkingSweep size="compact" />,
   caption: undefined,
   name: "If this dies: checking what breaks",
@@ -81,6 +83,7 @@ const HEADROOM_WORKING: HealthCellWords = {
   label: "Headroom",
   tone: "status-idle",
   figure: <WorkingSweep size="full" />,
+  isFigureWide: true,
   compactFigure: <WorkingSweep size="compact" />,
   caption: undefined,
   name: "Headroom: Trying traffic up to 16×",
@@ -114,6 +117,9 @@ type Story = StoryObj<typeof meta>;
 const cell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
 
+const rowsOf = (canvasElement: HTMLElement): HTMLElement[] =>
+  Array.from(canvasElement.querySelectorAll<HTMLElement>("[data-slot=health-card] > *"));
+
 const visibleText = (canvasElement: HTMLElement, text: string) =>
   within(canvasElement)
     .queryAllByText(text)
@@ -124,6 +130,44 @@ export const Settled: Story = {
   play: async ({ canvasElement }) => {
     await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("then starts shedding");
     await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3go down with it");
+
+    // Three rows of 32 px, and the figures end on one line while the captions start on one line.
+    const rows = rowsOf(canvasElement);
+    await expect(rows).toHaveLength(3);
+    for (const row of rows) await expect(row.getBoundingClientRect().height).toBe(32);
+    const figureRights = ["22%", "4.25×", "3"].map((figure) => {
+      // The box of a figure fills its column, so the text itself is what has to end on the line.
+      const text = document.createRange();
+      text.selectNodeContents(within(canvasElement).getByText(figure));
+      return text.getBoundingClientRect().right;
+    });
+    await expect(new Set(figureRights.map(Math.round)).size).toBe(1);
+    const captionLefts = ["utilisation", "then starts shedding", "go down with it"].map(
+      (caption) => within(canvasElement).getByText(caption).getBoundingClientRect().left,
+    );
+    await expect(new Set(captionLefts.map(Math.round)).size).toBe(1);
+  },
+};
+
+/**
+ * The longest caption, "then exhausts its thread pool", fits at 360 px beside every status word
+ * but "Rate limited" and "Pool exhausted", which are wider than "If this dies".
+ */
+export const LongestCaption: Story = {
+  args: {
+    cells: [
+      NOW,
+      {
+        ...SETTLED_HEADROOM,
+        caption: "then exhausts its thread pool",
+        name: "Headroom 4.25×, then exhausts its thread pool",
+      },
+      TAKES_THREE,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const caption = within(canvasElement).getByText("then exhausts its thread pool");
+    await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };
 
@@ -153,11 +197,12 @@ export const BothAtWork: Story = {
     const sweeps = canvasElement.querySelectorAll<HTMLElement>("[data-slot=working-sweep]");
     await expect(sweeps).toHaveLength(2);
     for (const sweep of Array.from(sweeps)) {
-      // The track fills the figure box, and the bar keeps a quarter of the track.
-      const trackWidth = sweep.getBoundingClientRect().width;
-      const figureWidth = sweep.parentElement?.getBoundingClientRect().width ?? 0;
-      await expect(Math.abs(trackWidth - figureWidth)).toBeLessThan(0.5);
-      await expect(trackWidth).toBeGreaterThan(52);
+      // The track runs from the figure column to the end of the row, and the bar keeps a quarter.
+      const track = sweep.getBoundingClientRect();
+      const row = sweep.closest("button")?.getBoundingClientRect();
+      await expect(Math.abs(track.right - (row?.right ?? 0))).toBeLessThan(0.5);
+      const trackWidth = track.width;
+      await expect(trackWidth).toBeGreaterThan(120);
       const barWidth = Number.parseFloat(getComputedStyle(sweep, "::after").width);
       await expect(Math.abs(barWidth - trackWidth / 4)).toBeLessThan(0.5);
 
@@ -196,10 +241,9 @@ export const NothingBreaks: Story = {
         label: "If this dies",
         tone: "status-idle",
         figure: (
-          <span className="font-sans text-sm leading-5 whitespace-normal text-muted-foreground">
-            Nothing else goes down
-          </span>
+          <span className="truncate text-xs text-muted-foreground">Nothing else goes down</span>
         ),
+        isFigureWide: true,
         compactFigure: muted("—"),
         caption: undefined,
         name: "If this dies, nothing else goes down",
@@ -217,20 +261,21 @@ export const FailsToday: Story = {
     cells: [
       {
         ...NOW,
-        label: "Pool exhausted",
-        labelTone: "warning",
-        tone: "warning",
-        figure: "64%",
-        name: "Pool exhausted, 64% utilisation",
+        label: "Shedding",
+        status: "shedding",
+        tone: "status-shedding",
+        figure: toned("93%"),
+        compactFigure: toned("93%"),
+        name: "Shedding, 93% utilisation",
       },
       {
         kind: "headroom",
         label: "Headroom",
-        tone: "warning",
+        tone: "status-shedding",
         figure: muted("—"),
         compactFigure: muted("—"),
-        caption: "pool already exhausted",
-        name: "No headroom: pool already exhausted",
+        caption: "already shedding",
+        name: "No headroom: already shedding",
       },
       TAKES_THREE,
     ],
@@ -265,7 +310,8 @@ export const Compact: Story = {
     scroller.dispatchEvent(new Event("scroll"));
 
     await waitFor(() => expect(canvasElement.querySelector("[data-compact]")).not.toBeNull());
-    await expect(within(canvasElement).getByText("Healthy")).toBeInTheDocument();
+    // The status is its icon: the word is in the name and the panel, not on screen.
+    await expect(cell(canvasElement, /^Healthy, 22%/)).toHaveTextContent(/^22%$/);
   },
 };
 

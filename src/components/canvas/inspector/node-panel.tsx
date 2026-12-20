@@ -150,7 +150,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       })
     : undefined;
 
-  const health = useHealthCells({
+  const { cells: healthCells } = useHealthCells({
     nodeId: node.id,
     status: state?.status ?? "idle",
     statusLabel: state ? STATUS_LABEL[state.status] : "",
@@ -167,9 +167,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <NodeHeader
         title={title}
         subtitle={subtitle}
-        card={hasCard && <HealthCard cells={health.cells} info={utilisationFormulaInfo} />}
-        compactCard={hasCard && <CompactHealthCard cells={health.cells} />}
-        cardNote={hasCard ? health.reason : undefined}
+        card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
+        compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
         footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}

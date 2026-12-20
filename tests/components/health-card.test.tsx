@@ -6,16 +6,18 @@ import {
   HealthCard,
   type HealthCellWords,
 } from "@/components/canvas/inspector/health-card";
+import { TEXT_TONE } from "@/shared/lib/colours";
 
 /**
- * The health card as a component (ADR-052): three cells, each a button named with its full words,
- * a caption row of fixed height, and a compact form with the status word in the first cell only.
+ * The health card as a component (ADR-053): three rows of one line, each a button named with its
+ * full words, and a compact form where the status is its icon.
  */
 
 const CELLS: HealthCellWords[] = [
   {
     kind: "now",
     label: "Healthy",
+    status: "healthy",
     tone: "status-idle",
     figure: "22%",
     compactFigure: "22%",
@@ -43,6 +45,25 @@ const CELLS: HealthCellWords[] = [
   },
 ];
 
+const SHEDDING_NOW: HealthCellWords = {
+  kind: "now",
+  label: "Shedding",
+  status: "shedding",
+  tone: "status-shedding",
+  figure: "93%",
+  compactFigure: "93%",
+  caption: "utilisation",
+  name: "Shedding, 93% utilisation",
+};
+
+const WITH_SHEDDING: HealthCellWords[] = [SHEDDING_NOW, ...CELLS.slice(1)];
+
+const iconOf = (cell: HTMLElement): SVGElement => {
+  const icon = cell.querySelector("svg");
+  if (!icon) throw new Error("the cell should have an icon");
+  return icon;
+};
+
 describe("the full card", () => {
   it("names each cell with its full words", () => {
     render(<HealthCard cells={CELLS} />);
@@ -63,12 +84,49 @@ describe("the full card", () => {
     expect(headroom.getByText("then starts shedding")).toBeInTheDocument();
   });
 
-  it("keeps two lines for every caption, so the card is one height in every state", () => {
+  it("is three rows one line high, so the card is one height in every state", () => {
     render(<HealthCard cells={CELLS.map((cell) => ({ ...cell, caption: undefined }))} />);
 
     screen.getAllByRole("button").forEach((cell) => {
-      expect(cell.querySelector(".h-15")).not.toBeNull();
+      expect(cell.parentElement).toHaveClass("h-8");
     });
+  });
+
+  it("wears the board's badge for a status, in the tone of the status", () => {
+    render(<HealthCard cells={WITH_SHEDDING} />);
+    const icon = iconOf(screen.getByRole("button", { name: /^Shedding/ }));
+
+    expect(icon).toHaveClass("lucide-ban", TEXT_TONE["status-shedding"]);
+  });
+
+  it("keeps the neutral Activity icon for a healthy node, which has no badge", () => {
+    render(<HealthCard cells={CELLS} />);
+    const icon = iconOf(screen.getByRole("button", { name: /^Healthy/ }));
+
+    expect(icon).toHaveClass("lucide-activity", "text-muted-foreground");
+  });
+
+  it("never colours the status word", () => {
+    render(<HealthCard cells={WITH_SHEDDING} />);
+
+    expect(screen.getByText("Shedding")).toHaveClass("text-muted-foreground");
+    expect(screen.getByText("Shedding")).not.toHaveClass(TEXT_TONE["status-shedding"]);
+  });
+
+  it("gives a figure in words the room of the caption", () => {
+    const words: HealthCellWords = {
+      kind: "dies",
+      label: "If this dies",
+      tone: "status-idle",
+      compactFigure: "—",
+      name: "If this dies, nothing else goes down",
+      figure: "Nothing else goes down",
+      isFigureWide: true,
+      caption: undefined,
+    };
+    render(<HealthCard cells={[...CELLS.slice(0, 2), words]} />);
+
+    expect(screen.getByText("Nothing else goes down")).toHaveClass("col-span-3");
   });
 
   it("puts the info mark in the first cell, outside its button", () => {
@@ -91,12 +149,12 @@ describe("the full card", () => {
 });
 
 describe("the compact card", () => {
-  it("shows the status word in the first cell only", () => {
-    render(<CompactHealthCard cells={CELLS} />);
+  it("shows the status as its icon, with no word", () => {
+    render(<CompactHealthCard cells={WITH_SHEDDING} />);
+    const now = screen.getByRole("button", { name: "Shedding, 93% utilisation" });
 
-    expect(screen.getByText("Healthy")).toBeInTheDocument();
-    expect(screen.queryByText("Headroom")).toBeNull();
-    expect(screen.queryByText("If this dies")).toBeNull();
+    expect(now).toHaveTextContent(/^93%$/);
+    expect(iconOf(now)).toHaveClass("lucide-ban", TEXT_TONE["status-shedding"]);
   });
 
   it("keeps the full words as each cell's name", () => {

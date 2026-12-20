@@ -45,14 +45,13 @@ export interface HealthCellsInput {
 
 export interface HealthCells {
   cells: HealthCellWords[];
-  /** Why the node gives way, under the card, only where that names another limit than the notes. */
-  reason: string | undefined;
 }
 
 /** A settled headroom cell, held while a run is on its way so its words do not blink. */
 interface SettledHeadroomCell {
   cell: HealthCellWords;
-  reason: string | undefined;
+  /** Why the node gives way, which the panel says and the name does not. */
+  limit: string | undefined;
   /** The node gave way at today's traffic, which a quiet status now contradicts. */
   failsToday: boolean;
 }
@@ -84,14 +83,15 @@ const failsAtBaseTraffic = (range: HeadroomRange): boolean =>
 
 const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
   const tone = STATUS_COLOUR[input.status];
+  const figureTone = QUIET_STATUSES.includes(input.status) ? undefined : TEXT_TONE[tone];
 
   return {
     kind: "now",
     label: input.statusLabel,
-    labelTone: QUIET_STATUSES.includes(input.status) ? undefined : tone,
+    status: input.status,
     tone,
-    figure: input.statusValue.split(" ")[0],
-    compactFigure: input.compactStatusValue,
+    figure: <span className={figureTone}>{input.statusValue.split(" ")[0]}</span>,
+    compactFigure: <span className={figureTone}>{input.compactStatusValue}</span>,
     caption: input.statusValue.split(" ").slice(1).join(" "),
     name: `${input.statusLabel}, ${input.statusValue}`,
     detail:
@@ -125,17 +125,12 @@ interface CellWait {
   isShown: boolean;
 }
 
-function useHeadroomCell(
-  nodeId: string,
-  status: NodeStatus,
-  wait: CellWait,
-): { cell: HealthCellWords; reason: string | undefined } {
+function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): HealthCellWords {
   const headroom = useHeadroom();
   const readBreakingPoint = useBreakingPointReader();
   const point = headroom.points?.find((candidate) => candidate.nodeId === nodeId);
   const reading = point && readBreakingPoint(point);
   const range = headroom.nodeRanges.get(nodeId) ?? NO_SOLVES_YET;
-  const settledReason = reading && !reading.repeatsStatusNote ? reading.detail : undefined;
 
   const buildSettled = (): SettledHeadroomCell => {
     const base = { kind: "headroom" as const, label: "Headroom" };
@@ -152,7 +147,7 @@ function useHeadroomCell(
           name: `Headroom past ${CEILING}`,
           detail: <p className="text-muted-foreground">{`Holds at ${CEILING}`}</p>,
         },
-        reason: undefined,
+        limit: undefined,
         failsToday: false,
       };
     }
@@ -169,7 +164,7 @@ function useHeadroomCell(
       );
       return {
         cell: buildNoHeadroomCell(point.status, detail),
-        reason: settledReason,
+        limit: reading?.detail,
         failsToday: true,
       };
     }
@@ -195,7 +190,7 @@ function useHeadroomCell(
           </>
         ),
       },
-      reason: settledReason,
+      limit: reading?.detail,
       failsToday: false,
     };
   };
@@ -205,7 +200,7 @@ function useHeadroomCell(
   const isHeldStale =
     !wait.isWaiting &&
     settledNow !== undefined &&
-    (held?.cell.name !== settledNow.cell.name || held.reason !== settledNow.reason);
+    (held?.cell.name !== settledNow.cell.name || held.limit !== settledNow.limit);
   if (isHeldStale) setHeld(settledNow);
 
   // A held "No headroom" beside a quiet status says two things at once, so the wait shows at once.
@@ -214,37 +209,32 @@ function useHeadroomCell(
 
   if (wait.isShown || isHeldContradicted) {
     return {
-      cell: {
-        kind: "headroom",
-        label: "Headroom",
-        tone: STATUS_COLOUR.idle,
-        figure: <WorkingSweep size="full" />,
-        compactFigure: <WorkingSweep size="compact" />,
-        caption: undefined,
-        name: `Headroom: ${TRYING_WORDS}`,
-        announcement: "Updating headroom",
-      },
-      reason: undefined,
+      kind: "headroom",
+      label: "Headroom",
+      tone: STATUS_COLOUR.idle,
+      figure: <WorkingSweep size="full" />,
+      isFigureWide: true,
+      compactFigure: <WorkingSweep size="compact" />,
+      caption: undefined,
+      name: `Headroom: ${TRYING_WORDS}`,
+      announcement: "Updating headroom",
     };
   }
 
   const shown = wait.isWaiting ? held : (settledNow ?? held);
   if (!shown) {
     return {
-      cell: {
-        kind: "headroom",
-        label: "Headroom",
-        tone: STATUS_COLOUR.idle,
-        figure: undefined,
-        compactFigure: undefined,
-        caption: undefined,
-        name: "Headroom",
-      },
-      reason: undefined,
+      kind: "headroom",
+      label: "Headroom",
+      tone: STATUS_COLOUR.idle,
+      figure: undefined,
+      compactFigure: undefined,
+      caption: undefined,
+      name: "Headroom",
     };
   }
 
-  return { cell: { ...shown.cell, announcement: shown.cell.name }, reason: shown.reason };
+  return { ...shown.cell, announcement: shown.cell.name };
 }
 
 function useBlastRadiusCell(
@@ -282,6 +272,7 @@ function useBlastRadiusCell(
       ...base,
       tone: STATUS_COLOUR.idle,
       figure: wait.isShown && <WorkingSweep size="full" />,
+      isFigureWide: true,
       compactFigure: wait.isShown && <WorkingSweep size="compact" />,
       caption: undefined,
       name: "If this dies: checking what breaks",
@@ -296,10 +287,9 @@ function useBlastRadiusCell(
       ...base,
       tone: STATUS_COLOUR.idle,
       figure: (
-        <span className="font-sans text-sm leading-5 whitespace-normal text-muted-foreground">
-          Nothing else goes down
-        </span>
+        <span className="truncate text-xs text-muted-foreground">Nothing else goes down</span>
       ),
+      isFigureWide: true,
       compactFigure: renderMuted("—"),
       caption: undefined,
       name,
@@ -385,11 +375,11 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
   };
 }
 
-/** The words of the three cells of a node's health card, and the reason that goes under it. */
+/** The words of the three cells of a node's health card. */
 export function useHealthCells(input: HealthCellsInput): HealthCells {
   const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  return { cells: [buildNowCell(input), headroom.cell, dies], reason: headroom.reason };
+  return { cells: [buildNowCell(input), headroom, dies] };
 }

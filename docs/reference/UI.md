@@ -1389,38 +1389,47 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the health card, the readings and Why. The card is at the top, and it has three cells
-   side by side: the status, the headroom and "If this dies". The card needs no ask (ADR-052).
-   - Each cell has an icon, a label, a figure and a caption. The caption row always keeps two
-     lines, so the card has one height in each state.
-   - Each cell is a button. Its name for a screen reader gives the full words. A hover or a
+1. **Now:** the health card, the readings and Why. The card is at the top. It is one muted surface
+   with three rows: the status, the headroom and "If this dies". The card needs no ask (ADR-052).
+   - Each row is 32 px high and has one line: an icon, a label, a figure and a caption. A 1 px
+     rule divides the rows. The card has one height in each state.
+   - The rows share their columns. The figures align on the right and use tabular numerals, so
+     they end on one line. The figure column is at least as wide as "4.25×", so a caption does
+     not move when a figure changes. The captions start on one line. A caption that is too long
+     ends with "…".
+   - The icon of the status row is the badge of the status on the board, in the colour of the
+     status. A healthy node has no badge, so it keeps the Activity icon. The other icons and all
+     labels are neutral.
+   - The ⓘ of utilisation is at the end of the status row. On the other rows, the caption also
+     uses that column.
+   - Each row is a button. Its name for a screen reader gives the full words. A hover or a
      keyboard focus opens its panel. The Now panel gives the thresholds. The Headroom panel gives
      the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way, in the tone of the status
-     that it reaches there. The caption gives that status.
+     that it reaches there. The caption gives that status. No line under the card repeats the
+     reason, and the Now panel gives the utilisation.
    - A node that holds past the top rung has the figure ">16×" and no caption. Its name for a
      screen reader is "Headroom past 16×".
-   - A node that gives way at today's traffic keeps the Headroom cell. Its figure is "—", and its
+   - A node that gives way at today's traffic keeps the Headroom row. Its figure is "—", and its
      caption is "already" with the status. A figure below 1× never shows.
    - The "If this dies" figure is the number of nodes that go down. Its caption is "go down with
      it", or "goes down with it" for one node, so the number shows once. The name for a screen
      reader keeps the full sentence, for example "If this dies, takes 3 with it". When no other
-     node goes down, the cell says "Nothing else goes down" in the place of the number.
-   - A line under the card gives the reason when the reason names a limit that the thresholds do
-     not. That limit is a thread pool, a rate limit, or a node that goes down.
-   - A working cell shows no loading words. Its figure is a sweep, and its caption row is empty.
-     The loading words are its name and its hover text. In the sweep, a short bar crosses a
-     thin track and then rests. The track fills the width of the figure, and in the compact card
-     the room after the icon. The bar is a quarter of the track. It shows after a delay of 150 ms, and it then takes 150 ms to
-     fade in. With reduced motion the bar stays still and dim. The sweep comes from Carbon, and
-     `THIRD-PARTY-NOTICES.md` gives its licence.
-   - After an edit, and on the first load, the Headroom and "If this dies" cells both show the
+     node goes down, the row says "Nothing else goes down" across the figure and the caption.
+   - A working row shows no loading words. The sweep goes across the figure and the caption. The
+     loading words are its name and its hover text. In the sweep, a short bar crosses a thin
+     track and then rests. The bar is a quarter of the track. It shows after a delay of 150 ms,
+     and it then takes 150 ms to fade in. With reduced motion the bar stays still and dim. The
+     sweep comes from Carbon, and `THIRD-PARTY-NOTICES.md` gives its licence.
+   - After an edit, and on the first load, the Headroom and "If this dies" rows both show the
      sweep. They show it until the ladder settles and the blast radius answers. Then the two
      answers show together. The card shows no partial range. A selection or the traffic slider
-     runs only the blast radius, so the Headroom cell keeps its figure.
-   - When the header is compact, the card is one row. The first cell keeps the status word.
-   - A client has no card. A node with no capacity has "—" in its third cell.
+     runs only the blast radius, so the Headroom row keeps its figure.
+   - When the header is compact, the card is one line of three tiles: an icon and a figure each.
+     The status is its coloured icon, with no word. The word stays in the name for a screen
+     reader and in the hover text. In a working tile, the sweep fills the room after the icon.
+   - A client has no card. A node with no capacity has "—" in its third row.
 2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
 3. **Context:** the owners, the notes, the caveats and Observed.
 

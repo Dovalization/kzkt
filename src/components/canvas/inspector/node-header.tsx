@@ -16,8 +16,6 @@ interface NodeHeaderProps {
   card?: ReactNode;
   /** The card in the compact header. */
   compactCard?: ReactNode;
-  /** A line under the card, as a reason that names another limit than the status note. */
-  cardNote?: string | undefined;
   readings: readonly HeaderReading[];
   /** The three readings that stay when the header is compact. */
   compactReadings: readonly HeaderReading[];
@@ -56,16 +54,15 @@ const canAnimate = (element: Element): element is HTMLElement =>
  * The top of a node's inspector: its name, its status and its readings, pinned while the form under
  * it scrolls.
  *
- * Past a short scroll the header turns compact: the kind, the note under the card and all but three
- * readings fold away, and the card becomes its compact form under the name. The layout changes once, and FLIP plays the change,
- * so only transform moves. Under reduced motion it changes at once.
+ * Past a short scroll the header turns compact: the kind and all but three readings fold away, and
+ * the card becomes its compact form under the name. The layout changes once, and FLIP plays the
+ * change, so only transform moves. Under reduced motion it changes at once.
  */
 export function NodeHeader({
   title,
   subtitle,
   card,
   compactCard,
-  cardNote,
   readings,
   compactReadings,
   footnote,
@@ -215,7 +212,6 @@ export function NodeHeader({
           {hasReadings && (
             <div className="flex flex-col gap-1 p-4">
               {card}
-              {cardNote && <p className="text-xs text-muted-foreground-subtle">{cardNote}</p>}
               {readings.map((reading) => (
                 <div key={reading.label} className="flex flex-col gap-1">
                   <Reading
