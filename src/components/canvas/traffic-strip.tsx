@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import { readWriteRequestClassesFrom, toSimpleWorkload, withRps } from "kzkt/simulation/workload";
 import { ChevronDown, Play, X } from "lucide-react";
@@ -22,7 +23,6 @@ import { ReadWriteSlider } from "./inspector/read-write-slider";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { RequestClassLatencies } from "./request-class-latency";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
@@ -130,7 +130,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     : `${String(workload.requestClasses.length)} request classes`;
   const sourceOptions = nodes.map((node) => ({
     value: node.id,
-    label: nodeLabel(node.id, { nodes }, components),
+    label: getNodeDisplayName(node.id, { nodes }, components),
   }));
   const isLocked = scenario !== undefined;
 

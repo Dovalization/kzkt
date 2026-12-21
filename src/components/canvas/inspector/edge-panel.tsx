@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
@@ -24,7 +25,6 @@ import { formatErrorRate, formatLatency, formatRps, toPercent, toShare } from "@
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { edgeLabel, nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
@@ -182,7 +182,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriedRequestClasses = arrivingRequestClasses.filter(
     (requestClass) => edge.carries === undefined || edge.carries.includes(requestClass.id),
   );
-  const sourceName = nodeLabel(edge.from.nodeId, design, components);
+  const sourceName = getNodeDisplayName(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,
     design.edges,
@@ -191,7 +191,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
-  const ends = edgeLabel(edge.id, design, components);
+  const ends = getEdgeDisplayName(edge.id, design, components);
   const kind = EDGE_KIND_LABEL[modeValue];
   const title = edge.label ?? ends;
   const subtitle = edge.label === undefined ? kind : `${ends} · ${kind}`;
@@ -346,7 +346,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     }
     const requestClassLabel =
       carriesOptions.find((each) => each.id === requestClassId)?.label ?? requestClassId;
-    const edgeName = edge.label ?? edgeLabel(edge.id, design, components);
+    const edgeName = edge.label ?? getEdgeDisplayName(edge.id, design, components);
     runWithUndoToast(
       store,
       () => {
@@ -480,8 +480,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                 <Reading label="Caller wait p99" value={callerWaitP99Text} />
                 {state.setsCallerWait?.p99 === true && (
                   <p className="text-xs text-muted-foreground-subtle">
-                    This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting
-                    on. Of everything it calls synchronously, this one sets its p99
+                    This is the call {getNodeDisplayName(edge.from.nodeId, design, components)} is
+                    waiting on. Of everything it calls synchronously, this one sets its p99
                     {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
                   </p>
                 )}

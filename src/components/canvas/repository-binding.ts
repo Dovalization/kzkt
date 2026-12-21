@@ -1,6 +1,7 @@
 import { toCanonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
+import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { removeCancelledEntries } from "@/design/reconcile";
@@ -51,7 +52,6 @@ import {
   parseDesignFile,
   withSidecars,
 } from "./design-file";
-import { nodeLabel } from "./node-label";
 import { toPushFailure } from "./push-failure";
 import { components } from "./registry";
 import { initialSnapshot } from "./repository-snapshot";
@@ -615,7 +615,7 @@ export const bindRepository = (
    * ×7`. `toChangeset` takes the namer rather than the registry, the same way
    * everything else in the engine takes definitions as arguments.
    */
-  const name: NodeLabelLookup = (nodeId, design) => nodeLabel(nodeId, design, components);
+  const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
   /** Whether replaying would carry anything across. */
   const hasReplayableWork = (): boolean => {

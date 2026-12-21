@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
@@ -16,7 +17,6 @@ import { type Headroom } from "./headroom-provider";
 import { failsAtBaseTraffic } from "./headroom-range-words";
 import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { findWriteLimitNote } from "./write-limit";
@@ -194,7 +194,7 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
         : undefined;
 
     return {
-      label: nodeLabel(point.nodeId, design, components),
+      label: getNodeDisplayName(point.nodeId, design, components),
       detail: describeBreakingPoint(point, shedAbove, rateLimitRps),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
     };
@@ -255,7 +255,7 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
       )}
       {points.map((point) => {
         const tone = STATUS_COLOUR[point.status];
-        const named = nodeLabel(point.nodeId, design, components);
+        const named = getNodeDisplayName(point.nodeId, design, components);
         const label = `${formatFactor(point.atTrafficFactor)}, where ${named} ${STATUS_VERB[point.status]}`;
 
         return (
@@ -348,7 +348,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
         {holding.map((node) => (
           <HeadroomBar
             key={node.id}
-            label={nodeLabel(node.id, design, components)}
+            label={getNodeDisplayName(node.id, design, components)}
             detail="holds"
             fraction={1}
             tone={STATUS_COLOUR.healthy}

@@ -1,7 +1,7 @@
-import { getEdge, getNode } from "kzkt/design/lookup";
+import { getEdge, getNode } from "./lookup";
 
-import type { Design } from "kzkt/design/design";
-import type { ComponentDefinition } from "kzkt/registry/component";
+import type { ComponentDefinition } from "../registry/component";
+import type { Design } from "./design";
 
 /**
  * What to call a node on screen: its own label, then what the registry calls
@@ -15,7 +15,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * it does for `solve`, `buildRuleContext` and `findIntegrityProblems`. Anything
  * naming nodes can then be driven from a fixture.
  */
-export const nodeLabel = (
+export const getNodeDisplayName = (
   nodeId: string,
   // `nodes` rather than the whole `Design`, because that is all this reads and
   // the wider type forced callers to subscribe to the whole document to name
@@ -30,13 +30,8 @@ export const nodeLabel = (
   return components.get(node?.componentId ?? "")?.title ?? nodeId.slice(0, 8);
 };
 
-/**
- * What to call an edge on screen — "A → B" through `nodeLabel` at both ends,
- * the same fallback chain for each. Third occurrence rather than a fourth:
- * `edge-panel.tsx`'s own header and `describe-changes.ts` each built this
- * inline before this existed; both now call this instead.
- */
-export const edgeLabel = (
+/** What to call an edge on screen: "A → B", with `getNodeDisplayName` at both ends. */
+export const getEdgeDisplayName = (
   edgeId: string,
   design: Pick<Design, "nodes" | "edges">,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -44,5 +39,5 @@ export const edgeLabel = (
   const edge = getEdge(design, edgeId);
   if (!edge) return edgeId.slice(0, 8);
 
-  return `${nodeLabel(edge.from.nodeId, design, components)} → ${nodeLabel(edge.to.nodeId, design, components)}`;
+  return `${getNodeDisplayName(edge.from.nodeId, design, components)} → ${getNodeDisplayName(edge.to.nodeId, design, components)}`;
 };

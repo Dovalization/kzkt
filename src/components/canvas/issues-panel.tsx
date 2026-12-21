@@ -2,6 +2,7 @@
 
 import { Fragment } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
@@ -16,7 +17,6 @@ import { useDesign } from "./design-provider";
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
-import { nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 
 import type { Design } from "kzkt/design/design";
@@ -37,9 +37,9 @@ import type { LucideIcon } from "lucide-react";
  * A node as this panel names it: what to call it, and the mark it wears.
  *
  * A subject is one of these for a node and two for an edge, which is why the
- * heading holds parts rather than the joined string `edgeLabel` returns. The
+ * heading holds parts rather than the joined string `getEdgeDisplayName` returns. The
  * type is an icon here the way it is on the card face, and for the same reason
- * a second dim string beside the name would be worse — `nodeLabel` already
+ * a second dim string beside the name would be worse — `getNodeDisplayName` already
  * falls back from a node's own label to the registry's name for it, so the path
  * would be the same data one rung down.
  */
@@ -67,7 +67,7 @@ const nodeEndpoint = (
 
   return {
     nodeId,
-    label: nodeLabel(nodeId, design, registry),
+    label: getNodeDisplayName(nodeId, design, registry),
     icon: component && TYPE_ICON[typeIconName(component)],
   };
 };

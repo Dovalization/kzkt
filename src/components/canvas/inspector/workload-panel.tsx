@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
   readWriteRequestClassesFrom,
   toSimpleWorkload,
@@ -18,7 +19,6 @@ import { sharePercent } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
@@ -95,7 +95,7 @@ export function WorkloadPanel() {
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
-    label: nodeLabel(node.id, { nodes }, components),
+    label: getNodeDisplayName(node.id, { nodes }, components),
   }));
 
   // A scenario's workload wins over whatever the store has, the same way it
