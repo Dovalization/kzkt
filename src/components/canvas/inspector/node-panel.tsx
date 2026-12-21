@@ -19,13 +19,14 @@ import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/form
 import { useDesign, useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
-import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
+import { buildNodeReadings } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
@@ -178,8 +179,14 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
-        footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
       />
+
+      {isSource && (
+        <>
+          <Separator />
+          <ClientTrafficSection nodeId={node.id} />
+        </>
+      )}
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">

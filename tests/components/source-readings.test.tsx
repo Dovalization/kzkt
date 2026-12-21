@@ -86,7 +86,6 @@ describe("the readings of a client, in the inspector", () => {
 
     expect(screen.queryByRole("textbox", { name: "Replicas" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByText(/traffic control in the toolbar sets the rate/)).toBeInTheDocument();
   });
 
   it("leaves the readings of a node with capacity as they were", () => {
