@@ -123,7 +123,10 @@ test.describe("a visitor", () => {
     await expect(continuePanel.getByRole("link", { name: title })).toBeVisible();
     await continuePanel.getByRole("link", { name: "All designs" }).click();
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
-    await expect(page.getByRole("link", { name })).toBeVisible();
+    await expect(page.getByRole("link", { name: title })).toHaveAttribute(
+      "href",
+      new RegExp(`/${name}$`),
+    );
 
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);

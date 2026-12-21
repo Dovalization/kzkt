@@ -1,42 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { toDesignPath } from "kzkt/design/format/discover";
 import { ArrowUp, FileDown, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
-import { sceneHref } from "@/app/scenes";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { DesignIcon } from "@/components/ui/icons";
-import { List, ListRow, RowMeta } from "@/components/ui/list-row";
-import { PageSection } from "@/components/ui/page-shell";
-import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
-import { toast } from "@/components/ui/toast";
+import { ListRow, RowMeta } from "@/components/ui/list-row";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
-import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
-import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
-
-import { StoreName } from "./store-icon";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
-
-/** What the read produced, or that it has not finished. */
-type Listing =
-  { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepository[] } | { kind: "failed" };
-
-interface WorkspaceListProps {
-  /** One per signed-in person, so two accounts never share a disk. */
-  store: LocalStore;
-  /** What the section says when the store holds nothing. Absent, an empty store shows no section. */
-  emptyText?: string;
-}
 
 interface RepositoryRowProps {
   /** Passed down for the address and the remembered branch on each design's link. */
@@ -67,123 +46,11 @@ interface DesignLinkProps {
   store: LocalStore;
 }
 
-export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
-  const { workspaceId } = store;
-  const title = <StoreName store={store} iconClassName="size-4" />;
-  const storeHref = sceneHref.localStore(store.addressSegment);
-  const [listing, setListing] = useState<Listing>({ kind: "reading" });
-
-  useEffect(() => {
-    // A const-owned flag rather than a rebind: the read is async and the
-    // component can unmount before it lands, and setting state after that is
-    // a warning at best and a leak at worst.
-    const mounted = { isCurrent: true };
-    const read = () => {
-      void readRepositories(workspaceId)
-        .then((repositories) => ({ kind: "read" as const, repositories }))
-        .catch(() => ({ kind: "failed" as const }))
-        .then((next) => {
-          if (mounted.isCurrent) setListing(next);
-        });
-    };
-
-    read();
-    const unsubscribe = subscribeToWorkspaceChanged(read);
-    return () => {
-      mounted.isCurrent = false;
-      unsubscribe();
-    };
-  }, [workspaceId]);
-
-  if (listing.kind === "reading") {
-    return (
-      <PageSection title={title} href={storeHref}>
-        <WorkspaceListSkeleton label="Reading this browser’s storage" />
-      </PageSection>
-    );
-  }
-
-  if (listing.kind === "failed") {
-    return (
-      <PageSection title={title} href={storeHref}>
-        <p role="alert" className="py-6 text-sm leading-relaxed text-destructive">
-          This browser could not read its designs.
-        </p>
-      </PageSection>
-    );
-  }
-
-  const forget = (id: string) => {
-    void removeRepository(workspaceId, id)
-      .then((isGone) => {
-        if (!isGone) {
-          toast.add({ title: "That could not be removed", type: "error" });
-          return;
-        }
-
-        // Its history goes with it: a repository that has left this browser is
-        // not somewhere anybody was recently, and leaving the entry would put a
-        // dead row at the top of the page.
-        removeRecentDesigns(workspaceId, id);
-
-        setListing({
-          kind: "read",
-          repositories: listing.repositories.filter((each) => each.repository.id !== id),
-        });
-        toast.add({
-          title: "Removed from this browser",
-          description: "Anything in it that was never pushed is gone with it.",
-        });
-      })
-      .catch(() => {
-        toast.add({ title: "That could not be removed", type: "error" });
-      });
-  };
-
-  /*
-    **Only the ones with nowhere else to be.** Every repository with a remote is
-    listed under its host now, enriched with exactly these facts — so showing
-    them here too was the same row twice on one page, which is what the join
-    was for. What is left is the case nothing else covers: a repository that
-    exists in this browser and on no server, which is also the only kind whose
-    removal is irreversible.
-  */
-  const local = listing.repositories.filter((each) => each.origin === undefined);
-  if (local.length === 0 && emptyText === undefined) return null;
-  if (local.length === 0) {
-    return (
-      <PageSection title={title} href={storeHref}>
-        <p className="py-6 text-sm leading-relaxed text-muted-foreground">{emptyText}</p>
-      </PageSection>
-    );
-  }
-
-  /*
-    **A place, listed beside the other places.** This was "Local only", which
-    named a technical property — the absence of a remote — and read as a filter
-    rather than somewhere things are. The sections on this page are locations
-    now: `github.com`, `gitlab.com`, and the browser you are sitting in front
-    of. A repository with a remote appears under its host and nowhere else,
-    which is what the join is for.
-
-    It renders nothing at all when there is none, because a heading over an
-    empty rule promises a place that does not exist yet. Making a design is on
-    the page's own heading, where it does not depend on this.
-  */
-  return (
-    <PageSection title={title} href={storeHref}>
-      <List>
-        {local.map((each) => (
-          <RepositoryRow
-            key={each.repository.id}
-            repository={each}
-            onForget={forget}
-            store={store}
-          />
-        ))}
-      </List>
-    </PageSection>
-  );
+interface DesignExportProps {
+  repository: WorkspaceRepository;
+  design: string;
+  /** Needed for the address and to read the remembered branch, which both stores key by account. */
+  store: LocalStore;
 }
 
 /**
@@ -310,7 +177,7 @@ export function DesignLink({ repository, design, store }: DesignLinkProps) {
  * Read from this browser's working copy when the dialog opens, so it hands over the file as it
  * sits here, with any work not yet committed.
  */
-function DesignExport({ repository, design, store }: DesignLinkProps) {
+export function DesignExport({ repository, design, store }: DesignExportProps) {
   const designPath = toDesignPath(design);
   const fileName = designPath.split("/").pop() ?? designPath;
   const readText = () => readFile(store.workspaceId, repository.repository.id, designPath);
