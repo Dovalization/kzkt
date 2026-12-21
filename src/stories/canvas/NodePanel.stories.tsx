@@ -713,7 +713,9 @@ export const FormulaOnThePoolRate: Story = {
     // The pool has no contributors: its one edge is the term it names.
     await expect(formula.queryByRole("heading", { name: "Where it came from" })).toBeNull();
 
-    await userEvent.click(formula.getByRole("button", { name: /Pool wait · record the sale/ }));
+    await userEvent.click(
+      formula.getByRole("button", { name: /Pool wait · Checkout API → Order ledger/ }),
+    );
 
     await expect(panel.getByLabelText("Selected edges")).toHaveTextContent("orders-ledger");
   },

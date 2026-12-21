@@ -2,7 +2,11 @@
 
 import { useId } from "react";
 
-import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
+import {
+  getEdgeDisplayName,
+  getEdgeDisplayNameParts,
+  getNodeDisplayName,
+} from "kzkt/design/display-name";
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
@@ -191,10 +195,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
-  const ends = getEdgeDisplayName(edge.id, design, components);
+  const displayName = getEdgeDisplayNameParts(edge.id, design, components);
+  const title = getEdgeDisplayName(edge.id, design, components);
   const kind = EDGE_KIND_LABEL[modeValue];
-  const title = edge.label ?? ends;
-  const subtitle = edge.label === undefined ? kind : `${ends} · ${kind}`;
   const timeoutRateText = state && formatErrorRate(state.timeoutRate);
   const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
   const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
@@ -346,7 +349,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     }
     const requestClassLabel =
       carriesOptions.find((each) => each.id === requestClassId)?.label ?? requestClassId;
-    const edgeName = edge.label ?? getEdgeDisplayName(edge.id, design, components);
+    const edgeName = getEdgeDisplayName(edge.id, design, components);
     runWithUndoToast(
       store,
       () => {
@@ -454,8 +457,16 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <h2 className="text-base font-semibold">
+          {displayName?.ends ?? title}
+          {displayName?.qualifier && (
+            <>
+              {" "}
+              <span className="font-normal text-muted-foreground">{displayName.qualifier}</span>
+            </>
+          )}
+        </h2>
+        <p className="text-sm text-muted-foreground">{kind}</p>
       </header>
 
       {state && (
@@ -535,7 +546,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">
-        <EdgeNameField edge={edge} />
+        <EdgeLabelField edge={edge} />
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
             Direction
@@ -758,7 +769,7 @@ function FieldHelp({ text }: { text: string }) {
  * next to a "Network · Writes" box would be inviting somebody to state that
  * their writes take a longer route than their reads to the same replica.
  *
- * `EdgeNameField`'s shape and its sparseness for the same reason: an empty box
+ * `EdgeLabelField`'s shape and its sparseness for the same reason: an empty box
  * REMOVES the key rather than storing a zero, so a design that has not been
  * told where its services sit says nothing rather than claiming one rack.
  */
@@ -904,41 +915,35 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
 }
 
 /**
- * The name this edge carries on the board.
+ * The text that the board draws beside this edge. An edge is named by its ends, so this is a
+ * label and not a name.
  *
- * `NodeNameField`'s shape, and the same reason for it: `label` is sparse, so an
- * empty box means unnamed rather than named "". What differs is the
- * PLACEHOLDER — a node falls back to its component's name, which is a real
- * thing to show, and an edge falls back to a sentence built from the two nodes
- * it joins. That sentence is already under the heading, so the box says what
- * typing here would BUY rather than repeating it.
- *
- * Its own component because `useTextBuffer` is a hook and this is the field's
- * state, not the panel's — a second selected edge has a different buffer, which
- * the key on the panel already gives it.
+ * `label` is sparse, as a node's is: an empty box removes the key rather than storing "".
+ * Its own component because `useTextBuffer` is a hook and this is the field's state, not the
+ * panel's.
  */
-function EdgeNameField({ edge }: { edge: Edge }) {
+function EdgeLabelField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const { text, setText } = useTextBuffer(edge.label ?? "");
 
   const commit = (raw: string): void => {
     setText(raw);
 
-    const named = raw.trim();
+    const labelText = raw.trim();
     /*
      * `undefined` REMOVES the key rather than storing `""`. `patchEdge` reads a
      * missing key back as `undefined` and `clearedBy` treats that as "clear it",
      * so this needs no command of its own — and the inverse it generates
-     * restores the old name with no special case either.
+     * restores the old label with no special case either.
      */
     store.getState().dispatch(
       {
         op: "patchEdge",
         edgeId: edge.id,
-        patch: { label: named === "" ? undefined : named },
+        patch: { label: labelText === "" ? undefined : labelText },
       },
-      named === "" ? "cleared edge name" : `named edge ${named}`,
-      // Coalesced per edge, so typing a name is one undo step, not one per
+      labelText === "" ? "cleared edge label" : `labelled edge ${labelText}`,
+      // Coalesced per edge, so typing a label is one undo step, not one per
       // keystroke — `ParamField`'s bargain, for the same reason.
       { coalesceKey: `label:${edge.id}` },
     );
@@ -946,16 +951,16 @@ function EdgeNameField({ edge }: { edge: Edge }) {
 
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Name</span>
+      <span className="text-sm text-muted-foreground">Label</span>
       <Input
         value={text}
-        placeholder="Unnamed"
+        placeholder="none"
         onChange={(event) => {
           commit(event.target.value);
         }}
       />
       <span className="text-xs text-muted-foreground-subtle">
-        Drawn beside this edge on the board. Empty draws nothing.
+        Shows beside this edge on the board. Empty shows nothing.
       </span>
     </label>
   );

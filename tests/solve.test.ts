@@ -2829,7 +2829,7 @@ describe("traffic the design cannot carry", () => {
     );
   });
 
-  it("names an edge by its own label when it has one", () => {
+  it("names an edge by its ends even when it has a label", () => {
     const finding = findUnknownClassFinding(
       withEdgeValues({
         "client-api": {
@@ -2841,7 +2841,7 @@ describe("traffic the design cannot carry", () => {
     );
 
     expect(finding?.message).toBe(
-      "Edge Storefront calls names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Storefront calls names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
+      "Edge Client → App server names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Client → App server names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
     );
   });
 });

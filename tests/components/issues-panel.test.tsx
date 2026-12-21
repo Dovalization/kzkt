@@ -115,4 +115,18 @@ describe("the issues panel", () => {
     expect(screen.getAllByText(/→/)).toHaveLength(2);
     expect(screen.getAllByText(",")).toHaveLength(1);
   });
+
+  it("tells an edge from another with the same ends by its label, muted", () => {
+    const starter = buildScenarioStarterDesign(scenarioOrThrow());
+    const sameEnds = {
+      id: "orders-ledger-again",
+      from: { nodeId: "orders" },
+      to: { nodeId: "ledger" },
+      mode: "sync" as const,
+      fanout: 1,
+    };
+    mount(asDraftScene({ edges: [...starter.edges, sameEnds] }));
+
+    expect(screen.getByText("· record the sale")).toHaveClass("text-muted-foreground");
+  });
 });

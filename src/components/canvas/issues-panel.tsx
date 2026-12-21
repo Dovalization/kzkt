@@ -2,7 +2,7 @@
 
 import { Fragment } from "react";
 
-import { getNodeDisplayName } from "kzkt/design/display-name";
+import { getEdgeDisplayNameParts, getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
@@ -49,11 +49,17 @@ interface SubjectEndpoint {
   icon: LucideIcon | undefined;
 }
 
+/** A node, or the two ends of an edge, and what tells the edge from another with the same ends. */
+interface SubjectPath {
+  endpoints: SubjectEndpoint[];
+  qualifier?: string | undefined;
+}
+
 /** A subject, and everything filed under it. */
 interface IssueGroup {
   key: string;
   /** One path per subject: a node, or the two ends of an edge. */
-  paths: SubjectEndpoint[][];
+  paths: SubjectPath[];
   findings: Finding[];
 }
 
@@ -73,20 +79,25 @@ const nodeEndpoint = (
 };
 
 /** One part for a node, two for an edge, and a truncated id for neither. */
-const endpoints = (
+const toSubjectPath = (
   subject: FindingSubject,
   design: Pick<Design, "nodes" | "edges">,
   registry: ReadonlyMap<string, ComponentDefinition>,
-): SubjectEndpoint[] => {
-  if (subject.kind === "node") return [nodeEndpoint(subject.id, design, registry)];
+): SubjectPath => {
+  if (subject.kind === "node") return { endpoints: [nodeEndpoint(subject.id, design, registry)] };
 
   const edge = getEdge(design, subject.id);
-  if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
+  if (!edge) {
+    return { endpoints: [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }] };
+  }
 
-  return [
-    nodeEndpoint(edge.from.nodeId, design, registry),
-    nodeEndpoint(edge.to.nodeId, design, registry),
-  ];
+  return {
+    endpoints: [
+      nodeEndpoint(edge.from.nodeId, design, registry),
+      nodeEndpoint(edge.to.nodeId, design, registry),
+    ],
+    qualifier: getEdgeDisplayNameParts(subject.id, design, registry)?.qualifier,
+  };
 };
 
 /**
@@ -98,7 +109,7 @@ const endpoints = (
  */
 const buildIssueGroups = (
   findings: readonly Finding[],
-  endpoints: (subject: FindingSubject) => SubjectEndpoint[],
+  toPath: (subject: FindingSubject) => SubjectPath,
 ): IssueGroup[] => {
   const groups = new Map<string, IssueGroup>();
 
@@ -110,7 +121,7 @@ const buildIssueGroups = (
     const existing = groups.get(key);
 
     if (existing) existing.findings.push(finding);
-    else groups.set(key, { key, paths: finding.subjects.map(endpoints), findings: [finding] });
+    else groups.set(key, { key, paths: finding.subjects.map(toPath), findings: [finding] });
   });
 
   return [...groups.values()];
@@ -141,7 +152,7 @@ export function IssuesPanel() {
   const interaction = useInteractionStore();
 
   const groups = buildIssueGroups(findings, (subject) =>
-    endpoints(subject, { nodes, edges }, components),
+    toSubjectPath(subject, { nodes, edges }, components),
   );
 
   const show = (finding: Finding) => {
@@ -226,12 +237,15 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground">
           {group.paths.map((path, pathIndex) => (
             <span key={pathIndex} className="flex items-center gap-1.5">
-              {path.map((endpoint, index) => (
+              {path.endpoints.map((endpoint, index) => (
                 <Fragment key={endpoint.nodeId}>
                   {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
                   <EndpointMark endpoint={endpoint} />
                 </Fragment>
               ))}
+              {path.qualifier && (
+                <span className="font-normal text-muted-foreground">{path.qualifier}</span>
+              )}
               {pathIndex < group.paths.length - 1 && (
                 <span className="-ml-1.5 text-muted-foreground-subtle">,</span>
               )}
