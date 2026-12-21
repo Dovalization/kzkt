@@ -216,7 +216,9 @@ function walkDownstream(
     }),
     enteredCycle: children.some(({ result }) => result.enteredCycle),
   };
-  if (!downstream.enteredCycle) round.downstream.set(memoKey, downstream);
+  if (!downstream.enteredCycle || !designIndex.waitCycleNodeIds.has(nodeId)) {
+    round.downstream.set(memoKey, downstream);
+  }
 
   return downstream;
 }
@@ -588,9 +590,9 @@ export function walkNode(
     };
   }
 
-  // With no synchronous cycle the walk never returns to a node on its path, and a copy of the
-  // path for each node is what made a deep chain cost the square of its depth.
-  const seen = designIndex.waitCycleNodeIds.size === 0 ? visiting : new Set(visiting).add(nodeId);
+  // Only a node on a cycle can be met again on its own path, and a copy of the path for each node
+  // is what made a deep chain cost the square of its depth.
+  const seen = designIndex.waitCycleNodeIds.has(nodeId) ? new Set(visiting).add(nodeId) : visiting;
   const { children, callWaitP99Ms, callWaitP50Ms, enteredCycle } = walkDownstream(
     round,
     nodeId,
@@ -667,10 +669,10 @@ export function walkNode(
     },
     enteredCycle: hasEnteredCycle,
   };
-  // Still not memoised through a cycle: whether the guard fires at all depends
-  // on the path that reached this node, so caching one path's answer would make
-  // the round depend on traversal order rather than on the design.
-  if (!hasEnteredCycle) memo.set(memoKey, walkResult);
+  // A node on a cycle is not memoised once its walk entered the cycle: where the guard fires
+  // depends on the path that reached it. A node off every cycle reaches no node of its own path,
+  // so its answer is the same from every path.
+  if (!hasEnteredCycle || !designIndex.waitCycleNodeIds.has(nodeId)) memo.set(memoKey, walkResult);
 
   return walkResult;
 }
