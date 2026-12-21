@@ -12,6 +12,7 @@
  */
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { resolveCapacity } from "kzkt/simulation/solver";
+import { toMean } from "kzkt/simulation/solver/lognormal";
 import { getContendedShareOfMean, getNodeStretchFactor } from "kzkt/simulation/solver/node";
 
 const LOADS = [0.5, 0.7, 0.8, 0.9, 0.95];
@@ -112,7 +113,7 @@ for (const [componentId, component] of buildComponentRegistry()) {
   const servers = Math.max(1, Math.round(capacity.parallelServers));
   const shape: ServiceShape = {
     servers,
-    contendedShare: getContendedShareOfMean(capacity),
+    contendedShare: getContendedShareOfMean(capacity, toMean(p50Ms, p99Ms)),
     meanMs: p50Ms * Math.exp((logSpread * logSpread) / 2),
     logMedian: Math.log(p50Ms),
     logSpread,

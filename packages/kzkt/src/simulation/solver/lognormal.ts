@@ -153,6 +153,20 @@ export function toMean(p50: number, p99: number): number {
   return p50 * exp((sigma * sigma) / 2);
 }
 
+/** The mean of each (p50, p99) pair, by p50 and then by p99, found once for one solve. */
+export type Means = Map<number, Map<number, number>>;
+
+/** `toMean`, read from `means` when the pair was asked for before in this solve. */
+export const getCachedMean = (means: Means, p50: number, p99: number): number => {
+  const byP99 = means.get(p50) ?? new Map<number, number>();
+  if (byP99.size === 0) means.set(p50, byP99);
+  const known = byP99.get(p99);
+  if (known !== undefined) return known;
+  const mean = toMean(p50, p99);
+  byP99.set(p99, mean);
+  return mean;
+};
+
 export function exceedance(p50: number, p99: number, thresholdMs: number): number {
   if (p99 <= 0) return 0;
   if (thresholdMs <= 0) return 1;
