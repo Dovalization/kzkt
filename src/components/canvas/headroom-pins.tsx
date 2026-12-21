@@ -155,7 +155,9 @@ function CapMark({ max }: { max: number }) {
         align="end"
         className="text-xs"
       >
-        <span aria-hidden>{`Headroom ${figure}`}</span>
+        <span aria-hidden>
+          Headroom <span className="font-mono">{figure}</span>
+        </span>
       </HoverPanel>
     </Tooltip>
   );

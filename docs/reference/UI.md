@@ -1365,9 +1365,10 @@ The frame uses four sizes:
 | 20 px | 600    | Page titles                     |
 
 The frame uses the weights 400, 500 and 600, and no other weight. The board keeps mono 700 for a
-node's name. Mono is for figures and code. A label is never mono: "Slowest" and "errors" are
-labels, and the figures beside them are mono. One component, `SectionHeading`, draws each section
-head.
+node's name. Figures, units, comparison signs, maths symbols, formulas and code are mono, and words
+are sans. A comparison uses the sign `≤` or `≥`, never `<=` or `>=`, and the sans has neither
+sign. A label is never mono: "Slowest" and "errors" are labels, and the figures beside them are
+mono. One component, `SectionHeading`, draws each section head.
 
 ### 8.2 Three levels of text colour
 

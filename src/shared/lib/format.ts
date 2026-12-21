@@ -433,6 +433,26 @@ export const SLO_LABEL: Record<Objective["metric"], string> = {
   costUsdPerMonth: "cost",
 };
 
+const COMPARISON_SIGN: Record<Objective["comparison"], string> = {
+  "<=": "≤",
+  ">=": "≥",
+};
+
+const COMPARISON_WORDS: Record<Objective["comparison"], string> = {
+  "<=": "at most",
+  ">=": "at least",
+};
+
+/** An objective's target as the mono draws it, and as a screen reader says it. */
+export const formatSloTarget = (objective: Objective): { figure: string; spokenFigure: string } => {
+  const value = formatSloValue(objective.metric, objective.threshold);
+
+  return {
+    figure: `${COMPARISON_SIGN[objective.comparison]} ${value}`,
+    spokenFigure: `${COMPARISON_WORDS[objective.comparison]} ${value}`,
+  };
+};
+
 export const formatSloValue = (metric: Objective["metric"], value: number): string => {
   switch (metric) {
     case "latencyP95Ms":

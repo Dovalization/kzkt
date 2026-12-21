@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatFactor, formatSloValue, SLO_LABEL } from "@/shared/lib/format";
+import { formatFactor, formatSloTarget, formatSloValue, SLO_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
@@ -277,7 +278,7 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
 /** `value / target`, the card's own idiom, with the mark the Objectives panel earns. */
 function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const { objective } = reading;
-  const target = `${objective.comparison === "<=" ? "≤" : "≥"} ${formatSloValue(objective.metric, objective.threshold)}`;
+  const target = formatSloTarget(objective);
   const passed = reading.status === "pass";
   const colour =
     reading.status === "not-modelled"
@@ -299,7 +300,9 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
       )}
 
       <span className="text-foreground">{SLO_LABEL[objective.metric]}</span>
-      <span className="text-muted-foreground">{target}</span>
+      <span className="text-muted-foreground">
+        <SpokenFigure figure={target.figure} spokenFigure={target.spokenFigure} />
+      </span>
 
       <span className={cn("ml-auto font-mono", colour)}>
         {reading.status === "not-modelled"
