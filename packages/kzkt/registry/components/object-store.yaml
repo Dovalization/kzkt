@@ -11,7 +11,7 @@ summary: >-
   drain, only a slow-down response the caller has to handle.
 
 products:
-  - Amazon S3
+  - S3
   - Google Cloud Storage
   - Azure Blob Storage
   - MinIO

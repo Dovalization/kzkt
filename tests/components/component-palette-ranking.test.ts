@@ -88,3 +88,35 @@ describe("the palette's search by the old words for a category", () => {
     expect(matchedTitles("async")).toEqual(expect.arrayContaining(messaging));
   });
 });
+
+describe("the palette's ranking of a product equal to the search", () => {
+  const rankedIds = (query: string): string[] =>
+    registeredComponents
+      .map((component) => ({
+        id: component.id,
+        score: paletteFilter(rowValue(component), query, component.products ?? []),
+      }))
+      .filter((row) => row.score > 0)
+      .sort((left, right) => right.score - left.score)
+      .map((row) => row.id);
+
+  it("lists a component with that product above one with it as a whole word", () => {
+    const kafka = rankedIds("kafka");
+    expect(kafka.indexOf("event-stream")).toBeLessThan(kafka.indexOf("worker"));
+
+    const s3 = rankedIds("s3");
+    expect(s3[0]).toBe("object-store");
+    expect(s3).toContain("cold-storage");
+  });
+
+  it.each([
+    ["redis", ["cache", "keyvalue-store"]],
+    ["envoy", ["load-balancer", "sidecar"]],
+  ])("keeps the components that are both equal to %j in registry order", (query, ids) => {
+    expect(topRankedComponents(query).map((component) => component.id)).toEqual(ids);
+  });
+
+  it("does not find the Object store by its vendor's name", () => {
+    expect(rankedIds("amazon")).not.toContain("object-store");
+  });
+});
