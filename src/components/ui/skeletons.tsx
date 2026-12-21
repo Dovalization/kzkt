@@ -265,7 +265,7 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
           reserved and left grey, which is all the layout needs, since every
           mark is the same size.
         */}
-          <h1 className="flex min-w-0 items-center gap-2 font-mono text-2xl font-medium">
+          <h1 className="flex min-w-0 items-center gap-2 font-mono text-2xl font-semibold">
             <Skeleton className="size-6 shrink-0 rounded" />
             <span className="truncate">{host}</span>
           </h1>
