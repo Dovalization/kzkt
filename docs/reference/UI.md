@@ -1434,8 +1434,9 @@ The inspector shows three groups, in this order:
    - The Headroom figure is the first factor where the node gives way. It takes a colour only when
      the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
      traffic strip's panel follows the same rule. The pins on the track of the strip keep the tone
-     of their status, because a pin marks the point of the failure. The caption gives the limit that it reaches, cause first:
-     "concurrency limit", "rate limit reached", "capacity reached" or "shed threshold". A node with no replicas gives "no replicas running". The caption is the same when
+     of their status, because a pin marks the point of the failure. The caption names the limit that it reaches, and only the
+     cause: "concurrency limit", "rate limit", "capacity" or "shed threshold". A node with no
+     replicas gives "no replicas running". The caption is the same when
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
      screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency
      limit". Each caption fits on one line beside the widest status, "Pool exhausted". No line
