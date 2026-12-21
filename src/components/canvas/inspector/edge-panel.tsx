@@ -25,19 +25,23 @@ import { ArrowLeftRight, Hourglass, RotateCwFadingClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
-import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
-import { EdgeBreakerField, EdgeNetworkField, RequestClassFields } from "./edge-fields";
+import { CallerWaitReading } from "./caller-wait-reading";
+import {
+  EdgeBreakerField,
+  EdgeFallbackField,
+  EdgeNetworkField,
+  RequestClassFields,
+} from "./edge-fields";
 import { FieldSelect } from "./field-select";
 import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
@@ -70,13 +74,6 @@ const EDGE_KIND_ICON = {
 } as const satisfies Record<EdgeKind, ReactNode>;
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
-const FALLBACK_OPTIONS = [
-  { value: "none", label: "None" },
-  { value: "stale-cache", label: "Stale cache" },
-  { value: "default-value", label: "Default value" },
-  { value: "fail", label: "Fail fast" },
-] as const;
-
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
 
@@ -537,7 +534,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           */}
             {callerWaitP99Text !== undefined && callerWaitP50Text !== undefined && (
               <>
-                <Reading label="Caller wait p99" value={callerWaitP99Text} />
+                <CallerWaitReading p99Text={callerWaitP99Text} p50Text={callerWaitP50Text} />
                 {state.setsCallerWait?.p99 === true && (
                   <p className="text-xs text-muted-foreground-subtle">
                     This is the call {getNodeDisplayName(edge.from.nodeId, design, components)} is
@@ -545,7 +542,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                     {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
                   </p>
                 )}
-                <Reading label="Caller wait p50" value={callerWaitP50Text} />
               </>
             )}
           </PinnedReadings>
@@ -701,47 +697,6 @@ const describeDefaultCarries = (
   const carried = arriving.length === 2 ? "both" : `all ${arriving.length.toString()}`;
   return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
 };
-
-function FieldHelp({ text }: { text: string }) {
-  const { first } = splitFirstSentence(text);
-
-  return <span className="text-xs text-muted-foreground-subtle">{first}</span>;
-}
-
-const FALLBACK_HELP =
-  "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
-
-function EdgeFallbackField({ edge }: { edge: Edge }) {
-  const store = useDesignStore();
-  const fallbackValue = edge.fallback ?? "none";
-
-  const setFallback = (value: string) => {
-    const chosen = FALLBACK_OPTIONS.find((option) => option.value === value)?.value;
-    const fallback = chosen === undefined || chosen === "none" ? undefined : chosen;
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { fallback } },
-        fallback === undefined ? "cleared fallback" : `set fallback ${fallback}`,
-      );
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
-        Fallback
-        <InfoHint subject="Fallback" text={FALLBACK_HELP} />
-      </span>
-      <FieldSelect
-        value={fallbackValue}
-        options={FALLBACK_OPTIONS}
-        onValueChange={setFallback}
-        ariaLabel="Fallback"
-      />
-      <FieldHelp text={FALLBACK_HELP} />
-    </div>
-  );
-}
 
 /**
  * The text that the board draws beside this edge. An edge is named by its ends, so this is a

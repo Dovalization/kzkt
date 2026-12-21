@@ -168,6 +168,16 @@ describe("an edge's numeric field says what its figure rests on", () => {
     });
   });
 
+  it("marks the fallback, and returns it to none with Default", () => {
+    open({ fallback: "stale-cache" });
+
+    choose(openMenu("Options for Fallback: stated"), /^Measured/);
+    expect(readEdge().provenance).toEqual({ fallback: { source: "measured" } });
+
+    choose(openMenu("Options for Fallback: measured"), /^Default/);
+    expect(readEdge().fallback).toBeUndefined();
+  });
+
   it("returns the network to the same rack with Default", () => {
     open({ networkMs: 40 });
 
