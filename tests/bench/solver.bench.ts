@@ -5,7 +5,7 @@ import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { bench, describe } from "vitest";
 
-import { benchWorkload, fullPoolTree, retriedTree, tree } from "./designs";
+import { benchWorkload, fullPoolTree, layeredWithCycle, retriedTree, tree } from "./designs";
 
 /**
  * Everything the board recomputes when the traffic slider moves.
@@ -100,3 +100,16 @@ for (const size of [50, 250]) {
     );
   });
 }
+
+describe("a layered design with a cycle, 2 wide and 8 deep", () => {
+  const design = layeredWithCycle(2, 8);
+  const input = { design, workload: benchWorkload, registryVersion: "bench", trafficFactor: 1 };
+
+  bench(
+    "solve",
+    () => {
+      solve(input, { components });
+    },
+    { iterations: 5 },
+  );
+});
