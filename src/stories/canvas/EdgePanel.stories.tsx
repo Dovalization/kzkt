@@ -148,7 +148,9 @@ export const CallerWaitOnFocus: Story = {
 
     await waitFor(() => {
       expect(openPanels()).toHaveLength(1);
-      expect(openPanels()[0]).toHaveTextContent(/^Caller wait p99 [\d.]+ms.*p50[\d.]+ms.*p99[\d.]+ms$/);
+      expect(openPanels()[0]).toHaveTextContent(
+        /^Caller wait p99 [\d.]+ms.*p50[\d.]+ms.*p99[\d.]+ms$/,
+      );
     });
     await expect(target).toHaveAccessibleDescription(/^p50 [\d.]+ms$/);
     await expect(within(canvasElement).queryByText("Caller wait p50")).toBeNull();
