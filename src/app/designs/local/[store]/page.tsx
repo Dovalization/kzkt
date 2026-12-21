@@ -8,6 +8,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { LocalStoreDesigns } from "@/components/workspace/local-store-designs";
+import { StoreName } from "@/components/workspace/store-icon";
 import { currentUser } from "@/shared/infra/auth";
 import { SHARED_STORE, toStoreTitle } from "@/workspace/local-store";
 
@@ -38,7 +39,7 @@ export default async function LocalStorePage({ params }: LocalStorePageProps) {
   const back = isSignedIn
     ? { href: sceneHref.designs(), label: "All designs" }
     : { href: sceneHref.menu(), label: "Home" };
-  const title = toStoreTitle(store);
+  const title = <StoreName store={store} iconClassName="size-5" />;
   const lede = isShared
     ? "Anybody who uses this browser profile can open these designs."
     : "Only your account opens these designs, and only in this browser.";

@@ -1,7 +1,7 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { StoreIcon } from "@/components/workspace/store-icon";
+import { StoreIcon, StoreName } from "@/components/workspace/store-icon";
 import { SHARED_STORE, toAccountStore } from "@/workspace/local-store";
 
 /**
@@ -26,5 +26,12 @@ describe("the store icon", () => {
     const { container } = render(<StoreIcon store={SHARED_STORE} />);
 
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("stands before the store's name", () => {
+    render(<StoreName store={SHARED_STORE} iconClassName="size-4" />);
+
+    const name = screen.getByText("Shared in this browser");
+    expect(name.querySelector("svg")).toHaveClass("lucide-folder");
   });
 });
