@@ -24,13 +24,20 @@ function TooltipContent({
   alignOffset = 0,
   anchor,
   arrowClassName,
+  collisionAvoidance,
   disableAnchorTracking,
   children,
   ...props
 }: TooltipPrimitive.Popup.Props &
   Pick<
     TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "anchor" | "disableAnchorTracking" | "side" | "sideOffset"
+    | "align"
+    | "alignOffset"
+    | "anchor"
+    | "collisionAvoidance"
+    | "disableAnchorTracking"
+    | "side"
+    | "sideOffset"
   > & {
     /**
      * Restyles the arrow, which defaults to the popup's own inverted surface.
@@ -48,6 +55,7 @@ function TooltipContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
+        collisionAvoidance={collisionAvoidance}
         disableAnchorTracking={disableAnchorTracking}
         side={side}
         sideOffset={sideOffset}

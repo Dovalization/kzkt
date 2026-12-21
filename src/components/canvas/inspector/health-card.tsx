@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, type RefObject, useId, useRef } from "react";
 
 import { Activity, Gauge, Unplug } from "lucide-react";
 
@@ -59,8 +59,15 @@ interface CellIconProps {
 
 interface CellTriggerProps {
   cell: HealthCellWords;
+  /** The card, which every panel opens beside, whichever row raised it. */
+  cardRef: RefObject<HTMLDivElement | null>;
   className: string;
   children: ReactNode;
+}
+
+interface CellPanelProps {
+  cell: HealthCellWords;
+  cardRef: RefObject<HTMLDivElement | null>;
 }
 
 const CELL_ICON = { now: Activity, headroom: Gauge, dies: Unplug } as const;
@@ -94,9 +101,24 @@ function CellIcon({ cell, className }: CellIconProps) {
 // The impact rows are a table of a name and its change, and at the default width each row wraps.
 const PANEL_CLASS: Partial<Record<HealthCellKind, string>> = { dies: "w-md" };
 
-function CellPanel({ cell }: { cell: HealthCellWords }) {
+/**
+ * A panel never opens over a row, or the pointer could not move down to the next row. Without room
+ * on the board side it stays there and overflows, rather than moving above or under the card.
+ */
+const BESIDE_THE_CARD = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
+
+/** Every panel opens beside the card, on the board side, level with the top of the card. */
+function CellPanel({ cell, cardRef }: CellPanelProps) {
   return (
-    <HoverPanel tone={cell.tone} side="bottom" align="start" className={PANEL_CLASS[cell.kind]}>
+    <HoverPanel
+      tone={cell.tone}
+      anchor={cardRef}
+      side="left"
+      sideOffset={8}
+      align="start"
+      collisionAvoidance={BESIDE_THE_CARD}
+      className={PANEL_CLASS[cell.kind]}
+    >
       <div className="flex flex-col gap-1.5 p-3 text-xs">
         <p className="font-medium text-foreground">{cell.name}</p>
         {cell.detail}
@@ -109,7 +131,7 @@ function CellPanel({ cell }: { cell: HealthCellWords }) {
  * A cell is a button so that a keyboard reaches it, and its panel opens on a focus as on a hover.
  * It does nothing when pressed: everything it has to say is in the panel.
  */
-function CellTrigger({ cell, className, children }: CellTriggerProps) {
+function CellTrigger({ cell, cardRef, className, children }: CellTriggerProps) {
   const descriptionId = useId();
   const describedBy = cell.detail ? descriptionId : undefined;
 
@@ -129,7 +151,7 @@ function CellTrigger({ cell, className, children }: CellTriggerProps) {
         >
           {children}
         </TooltipTrigger>
-        <CellPanel cell={cell} />
+        <CellPanel cell={cell} cardRef={cardRef} />
       </Tooltip>
       {/*
         The panel exists only while it is open, which can be after a focus is announced. A hidden
@@ -160,9 +182,12 @@ function Announcements({ cells }: { cells: readonly HealthCellWords[] }) {
  * The card is set in the figure's font, so the figure column's `5ch` is the width of "4.25×".
  */
 export function HealthCard({ cells, info }: HealthCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
   return (
-    <TooltipProvider>
+    <TooltipProvider closeDelay={0}>
       <div
+        ref={cardRef}
         data-slot="health-card"
         data-flip="health-card"
         className="grid grid-cols-[14px_max-content_minmax(calc(5ch+4px),max-content)_1fr_12px] gap-x-[7px] rounded-md bg-muted px-2.5 font-mono text-sm"
@@ -182,6 +207,7 @@ export function HealthCard({ cells, info }: HealthCardProps) {
             >
               <CellTrigger
                 cell={cell}
+                cardRef={cardRef}
                 className={cn(
                   "grid h-full grid-cols-subgrid items-center",
                   hasInfo ? "col-span-4" : "col-span-full",
@@ -221,13 +247,16 @@ export function HealthCard({ cells, info }: HealthCardProps) {
 
 /** The card in the compact header: an icon and a figure in each cell. The status is its icon. */
 export function CompactHealthCard({ cells }: CompactHealthCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
   return (
-    <TooltipProvider>
-      <div data-slot="health-card" data-flip="health-card" className="flex gap-1.5">
+    <TooltipProvider closeDelay={0}>
+      <div ref={cardRef} data-slot="health-card" data-flip="health-card" className="flex gap-1.5">
         {cells.map((cell, index) => (
           <CellTrigger
             key={cell.kind}
             cell={cell}
+            cardRef={cardRef}
             className="flex h-7 min-w-0 flex-auto items-center gap-1.5 rounded-md bg-muted px-2 whitespace-nowrap"
           >
             <CellIcon cell={cell} className="size-3" />
