@@ -86,6 +86,7 @@ export const formatPastCeilingFooter = (ceilingFactor: number): string =>
   `Tested up to ${formatFactor(ceilingFactor)} with no failures.`;
 
 export const DOWN_LINE = "It answers no requests, so there is no utilisation to show.";
+export const DOWN_HEADROOM_LINE = "It answers no requests, so there is no headroom to measure.";
 
 /** The count of the If this dies heading, with its noun, and the verb after it. */
 export const formatTakenHeading = (count: number): { counted: string; verb: string } => ({

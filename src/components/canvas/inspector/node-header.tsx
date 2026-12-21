@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Separator } from "@/components/ui/separator";
 
-import { Reading } from "./reading";
+import { NoValue, Reading } from "./reading";
 
 import type { HeaderReading } from "./node-readings";
 import type { ReactNode } from "react";
@@ -25,6 +25,7 @@ interface NodeHeaderProps {
 
 interface CompactFigureProps {
   value: string;
+  noValueReason: string | undefined;
 }
 
 /** Past this scroll the header is compact. */
@@ -194,7 +195,7 @@ export function NodeHeader({
                   {reading.mark}
                 </dt>
                 <dd>
-                  <CompactFigure value={reading.value} />
+                  <CompactFigure value={reading.value} noValueReason={reading.noValueReason} />
                 </dd>
               </div>
             ))}
@@ -217,6 +218,7 @@ export function NodeHeader({
                   <Reading
                     label={reading.label}
                     value={reading.value}
+                    noValueReason={reading.noValueReason}
                     mark={reading.mark}
                     info={reading.info}
                   />
@@ -234,8 +236,15 @@ export function NodeHeader({
   );
 }
 
-function CompactFigure({ value }: CompactFigureProps) {
+function CompactFigure({ value, noValueReason }: CompactFigureProps) {
   const { figure, unit } = splitFigure(value);
+  if (noValueReason) {
+    return (
+      <span className="font-mono text-sm">
+        <NoValue reason={noValueReason} />
+      </span>
+    );
+  }
 
   return (
     <span className="whitespace-nowrap">

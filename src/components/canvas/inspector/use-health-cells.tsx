@@ -33,6 +33,7 @@ import { findTakenWithIt } from "./blast-radius";
 import { WorkingSweep } from "./health-card";
 import {
   describeImpactOutcome,
+  DOWN_HEADROOM_LINE,
   DOWN_LINE,
   formatHeadroomCause,
   formatHeadroomFooter,
@@ -67,6 +68,8 @@ export interface HealthCellsInput {
   compactStatusValue: string;
   /** Where the node's states start, which the Now panel draws and lists. */
   limits: StatusLimits;
+  /** Offered traffic and none of it answered, so its utilisation has no basis. */
+  hasNoAnswers: boolean;
   blastRadius: BlastRadiusWork;
 }
 
@@ -109,6 +112,9 @@ const WORKING_DELAY_MS = 150;
 
 /** The If this dies panel names this many nodes, and counts the rest. */
 const IMPACT_ROWS_SHOWN = 5;
+
+/** The words of a Now figure that has no basis, for a screen reader. */
+const NO_UTILISATION_WORDS = "no utilisation to show";
 
 const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
 
@@ -155,16 +161,27 @@ const buildStatusDetail = (status: NodeStatus, limits: StatusLimits): ReactNode 
 const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
   const tone = STATUS_COLOUR[input.status];
   const figureTone = getStatusTone(input.status);
+  const figure = input.hasNoAnswers ? (
+    renderMuted("—")
+  ) : (
+    <span className={figureTone}>{input.statusValue.split(" ")[0]}</span>
+  );
+  const compactFigure = input.hasNoAnswers ? (
+    renderMuted("—")
+  ) : (
+    <span className={figureTone}>{input.compactStatusValue}</span>
+  );
+  const value = input.hasNoAnswers ? NO_UTILISATION_WORDS : input.statusValue;
 
   return {
     kind: "now",
     label: input.statusLabel,
     status: input.status,
     tone,
-    figure: <span className={figureTone}>{input.statusValue.split(" ")[0]}</span>,
-    compactFigure: <span className={figureTone}>{input.compactStatusValue}</span>,
-    caption: input.statusValue.split(" ").slice(1).join(" "),
-    name: `${input.statusLabel}, ${input.statusValue}`,
+    figure,
+    compactFigure,
+    caption: input.hasNoAnswers ? "utilisation" : input.statusValue.split(" ").slice(1).join(" "),
+    name: `${input.statusLabel}, ${value}`,
     heading: <span className={figureTone}>{input.statusLabel}</span>,
     detail: buildStatusDetail(input.status, input.limits),
   };
@@ -212,12 +229,15 @@ const buildNoHeadroomCell = (
   const tone = STATUS_COLOUR[status];
   const figureTone = getStatusTone(status);
   const name = `Headroom ${spokenFigure}`;
-  const { detail, detailKey } = buildHeadroomDetail({
-    holdsAt: range.lowerFactor,
-    cause: caption,
-    trafficRps: undefined,
-    footer: formatHeadroomFooter(point),
-  });
+  const { detail, detailKey } =
+    status === "down"
+      ? { detail: <PanelLine>{DOWN_HEADROOM_LINE}</PanelLine>, detailKey: DOWN_HEADROOM_LINE }
+      : buildHeadroomDetail({
+          holdsAt: range.lowerFactor,
+          cause: caption,
+          trafficRps: undefined,
+          footer: formatHeadroomFooter(point),
+        });
   return {
     cell: {
       kind: "headroom",

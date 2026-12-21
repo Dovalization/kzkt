@@ -7,6 +7,7 @@ import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
+import { hasNoAnswers } from "@/board/node-figures";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -148,6 +149,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       })
     : undefined;
 
+  const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
   const { cells: healthCells } = useHealthCells({
     nodeId: node.id,
     status: state?.status ?? "idle",
@@ -160,6 +162,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       hasCeiling,
       rateLimitNote: rateLimitCaption || undefined,
     },
+    hasNoAnswers: isAnsweringNothing,
     blastRadius: blastRadiusWork,
   });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.

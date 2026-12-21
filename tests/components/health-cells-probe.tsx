@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { screen, within } from "@testing-library/react";
 
+import { hasNoAnswers } from "@/board/node-figures";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { CompactHealthCard, HealthCard } from "@/components/canvas/inspector/health-card";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
@@ -28,7 +29,8 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
 
   const node = useDesign((state) => state.design.nodes.find((each) => each.id === nodeId));
   const solution = useSolution();
-  const status = solution.nodes[nodeId]?.status ?? "idle";
+  const nodeState = solution.nodes[nodeId];
+  const status = nodeState?.status ?? "idle";
   const component = node && components.get(node.componentId);
   const hasCapacityToLose = (component?.baseline.replicaCapacityRps ?? 0) > 0;
   const blastRadius = useBlastRadius(hasCapacityToLose ? nodeId : undefined);
@@ -44,6 +46,7 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
       hasCeiling: true,
       rateLimitNote: undefined,
     },
+    hasNoAnswers: nodeState !== undefined && hasNoAnswers(nodeState),
     blastRadius,
   });
 
