@@ -8,7 +8,7 @@ import { pow } from "./correctly-rounded";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried, type QuantileFunction } from "./retry-wait";
 
-import type { DesignIndex, RetriedWaits } from "./design-index";
+import type { DesignIndex, RetriedWaits, SolveWork } from "./design-index";
 import type { Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
 import type { Edge, RetryPolicy } from "kzkt/design/design";
@@ -181,7 +181,7 @@ export const getEdgeWaitMsByQuantile = (
     /** How many of these the caller makes at once and waits for all of. */
     parallelCalls: number;
   },
-  retriedWaits: RetriedWaits,
+  caches: { retriedWaits: RetriedWaits; work?: SolveWork },
 ): QuantileFunction => {
   const { target, errorRate, parallelCalls } = call;
   const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
@@ -204,7 +204,7 @@ export const getEdgeWaitMsByQuantile = (
   // mixture ONCE, here, and reads it at each level below.
   const retried =
     isRetried(attempts, errorRate) || hasShedFallback
-      ? getCachedFit(retriedWaits, { edgeId: edge.id, requestClassId, target, errorRate }, () =>
+      ? getCachedFit(caches, { edgeId: edge.id, requestClassId, target, errorRate }, () =>
           fitRetriedWait({
             target,
             networkMs,
@@ -254,10 +254,14 @@ const memoiseByLevel = (read: (level: number) => number): QuantileFunction => {
  * they are, so a hit needs the same double, and a −0 is fitted fresh.
  */
 const getCachedFit = (
-  retriedWaits: RetriedWaits,
+  { retriedWaits, work }: { retriedWaits: RetriedWaits; work?: SolveWork },
   call: { edgeId: string; requestClassId: string; target: LatencyPair; errorRate: number },
-  fit: () => (level: number) => number,
+  fitOnce: () => (level: number) => number,
 ): QuantileFunction => {
+  const fit = () => {
+    if (work) work.fitCount += 1;
+    return fitOnce();
+  };
   const { target, errorRate } = call;
   const hasNegativeZero = [target.p50Ms, target.p99Ms, errorRate].some((value) =>
     Object.is(value, -0),
@@ -283,7 +287,8 @@ export const getEdgeWaitMs = (
     quantile: number;
     parallelCalls: number;
   },
-): number => getEdgeWaitMsByQuantile(edge, requestClassId, call, new Map())(call.quantile);
+): number =>
+  getEdgeWaitMsByQuantile(edge, requestClassId, call, { retriedWaits: new Map() })(call.quantile);
 
 interface EdgeRequestClassLoad {
   requestClassId: string;
@@ -340,7 +345,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
           errorRate,
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
-        designIndex.retriedWaits,
+        designIndex,
       );
 
       return {

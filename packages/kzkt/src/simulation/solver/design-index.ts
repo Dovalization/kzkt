@@ -95,11 +95,25 @@ export interface DesignIndex {
   poolWaits: PoolWaits;
   /** The nodes that wait on themselves through a synchronous cycle. */
   waitCycleNodeIds: ReadonlySet<string>;
+  /** Added to only when the caller of `solve` passed one. */
+  work?: SolveWork;
   /**
    * The nodes that are plainly the only source of load for every node they wait
    * on: each of those nodes, at any depth, has one edge into it.
    */
   subtreeOwnerNodeIds: ReadonlySet<string>;
+}
+
+/**
+ * What one solve did, counted where the caller asks for it: a node walked (a miss of the walk
+ * memo), a retried call fitted (a miss of the fit cache), and a trial of a ceiling search. It is
+ * instrumentation for tests and the bench. A machine cannot move a count, so a test can bound it
+ * exactly where a bound on a time would fail on a slow runner.
+ */
+export interface SolveWork {
+  nodeWalkCount: number;
+  fitCount: number;
+  trialCount: number;
 }
 
 type Graph = Pick<DesignIndex, "nodes" | "awaitedEdges" | "incomingEdges">;
@@ -167,6 +181,7 @@ export function buildDesignIndex(
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   writeRequestClassIds: ReadonlySet<string>,
+  work?: SolveWork,
 ): DesignIndex {
   const nodes = new Map<string, DesignIndexEntry>(
     design.nodes.map((node) => {
@@ -215,6 +230,7 @@ export function buildDesignIndex(
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
     retriedWaits: new Map(),
     poolWaits: new Map(),
+    ...(work && { work }),
     shouldKeepSearchCeilingAtFullNode: false,
   };
 }

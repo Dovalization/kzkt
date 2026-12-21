@@ -183,7 +183,7 @@ function walkDownstream(
           errorRate: edgeErrorRate,
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
-        designIndex.retriedWaits,
+        designIndex,
       ),
     }));
 
@@ -531,6 +531,7 @@ export function walkNode(
   const memoKey = `${nodeId} ${requestClassId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
+  if (designIndex.work) designIndex.work.nodeWalkCount += 1;
 
   const terms = getNodeIterationTerms(round, nodeId);
   const { entry, stretchFactor, drainMs, bufferDrainMs, isFull } = terms;

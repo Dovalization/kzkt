@@ -9,6 +9,7 @@ import {
   getConformingRates,
   getEntryRates,
   type KeyedField,
+  type SolveWork,
   toRequestClassIds,
   type UnknownRequestClassValue,
 } from "./design-index";
@@ -34,17 +35,20 @@ export interface SolveOptions {
   components: ReadonlyMap<string, ComponentDefinition>;
   /** Not part of `SolveInput`, so a cache keyed on the input holds calm solves only. */
   from?: SolveStart;
+  /** Counts of what the solve did, added to in place. For tests and the bench. */
+  work?: SolveWork;
 }
 
 export function solve(
   declaredInput: SolveInput,
-  { components, from = "calm" }: SolveOptions,
+  { components, from = "calm", work }: SolveOptions,
 ): SolveResult {
   const { input, boundedValues } = clampSolveInput(declaredInput, components);
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
     toWriteRequestClassIds(input.workload),
+    work,
   );
   const entries = getEntryRates(input, declaredIndex);
   const unreached = findUnreachedRequestClassIds(input, declaredIndex);

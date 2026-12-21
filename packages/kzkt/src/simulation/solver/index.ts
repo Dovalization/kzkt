@@ -6,6 +6,7 @@ export {
   listDeclaredValues,
   mergeByRequestClass,
 } from "./by-request-class";
+export { type SolveWork } from "./design-index";
 export { type ModelLimit, toModelLimits } from "./edge";
 export {
   type Capacity,
