@@ -1420,7 +1420,9 @@ The inspector shows three groups, in this order:
        has a lightbulb icon, and only this panel has a footer. Past the top rung, the heading is
        "Headroom ≥16×". The traffic is the traffic at the top rung, and the footer is "Tested up
        to 16× with no failures." A node that fails at today's traffic has the heading "No
-       headroom", in the tone of its status, and no traffic row.
+       headroom", in the tone of its status, and no traffic row. A node that is down has the
+       heading "No headroom" and one line: "It answers no requests, so there is no headroom to
+       measure."
      - The "If this dies" panel has the heading "If this dies, 3 nodes go down". The count and
        "nodes" are red together. The rows give the worst five nodes first, with where each one
        ends: a status, or "100% errors". A status that was not healthy before also gives the
@@ -1511,3 +1513,12 @@ components in one sentence and skips the discs.
 
 A figure with no value, or with no room for its words, shows a muted "—". Its full words are its
 name for a screen reader and its hover text. A "0" that means "nothing" never shows.
+
+A node that gets traffic and answers none of it has no answered requests. Its utilisation, p99,
+queue time and shed share then have no value. The card on the board, the Now row of the health
+card and the inspector show a muted "—" for each. The name of the Now row is "Down, no utilisation
+to show". Offered, Backlog and Cost keep their figures.
+
+A node that gets no traffic keeps its
+figures too. A fleet with a scaler at zero replicas keeps its figures, because the scaler runs a
+replica that answers.

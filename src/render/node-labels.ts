@@ -274,7 +274,8 @@ export const renderLabels = (
        * neutral.
        */
       const statusColour = row && getRowStatusColour(row);
-      value.style.fill = statusColour ?? PALETTE.label;
+      const plainColour = row?.isMuted ? PALETTE.labelDim : PALETTE.label;
+      value.style.fill = statusColour ?? plainColour;
       // The label of a taken row is the status word, and it wears the colour with the figure.
       label.style.fill = statusColour ?? (isCountRow ? PALETTE.label : PALETTE.labelDim);
     });

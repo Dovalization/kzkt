@@ -102,6 +102,36 @@ describe("the panels past the ends of the ladder", () => {
     expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
     expect(document.querySelector("[data-slot=utilisation-meter]")).toBeNull();
   });
+
+  it("show a dash for the utilisation of a node that answers nothing, and name why", () => {
+    selectNode("records");
+    act(() => {
+      probeTap.store
+        ?.getState()
+        .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
+    });
+
+    expect(within(cellOf("now")).getByText("—")).toBeInTheDocument();
+    expect(cellOf("now")).toHaveAccessibleName("Down, no utilisation to show");
+    expect(within(cellOf("now", "compact")).getByText("—")).toBeInTheDocument();
+  });
+
+  it("say in one line that a node that is down has no headroom to measure", async () => {
+    selectNode("records");
+    act(() => {
+      probeTap.store
+        ?.getState()
+        .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
+    });
+    const panel = await openPanel(cellOf("headroom"));
+
+    expect(await findPanel()).toHaveTextContent(/^No headroom/);
+    expect(
+      panel.getByText("It answers no requests, so there is no headroom to measure."),
+    ).toBeInTheDocument();
+    expect(panel.queryByText("What happens")).not.toBeInTheDocument();
+    expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
+  });
 });
 
 describe("what breaks if this dies", () => {

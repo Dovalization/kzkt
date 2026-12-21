@@ -1,3 +1,4 @@
+import { hasNoAnswers } from "@/board/node-figures";
 import {
   capitaliseLabel,
   formatCostUnits,
@@ -22,6 +23,8 @@ export interface HeaderReading {
   info?: ReactNode;
   /** A line under the reading that qualifies it. */
   note?: string;
+  /** Why the model has no figure here, which the reading shows as a muted "—". */
+  noValueReason?: string;
 }
 
 interface NodeReadings {
@@ -64,6 +67,19 @@ const READING_ORDER: readonly ReadingKey[] = [
   "servesUp",
   "cost",
 ];
+
+/** A node offered traffic that it answers none of has no served requests for these to describe. */
+const NO_ANSWERS_REASON = {
+  p99: "It answers no requests, so there is no p99 to show.",
+  inQueue: "It answers no requests, so there is no queue time to show.",
+  shed: "It answers no requests, so there is no shed share to show.",
+} as const;
+
+const withNoValue = (reading: HeaderReading, reason: string): HeaderReading => ({
+  ...reading,
+  value: "—",
+  noValueReason: reason,
+});
 
 export const SOURCE_FOOTNOTE = "The traffic control in the toolbar sets the rate it sends.";
 
@@ -111,6 +127,12 @@ export const buildNodeReadings = (
         hitRate: { label: capitaliseLabel("hit rate"), value: formatUtilisation(state.hitRate) },
       }),
   };
+  if (hasNoAnswers(state)) {
+    for (const key of ["p99", "inQueue", "shed"] as const) {
+      const reading = byKey[key];
+      if (reading) byKey[key] = withNoValue(reading, NO_ANSWERS_REASON[key]);
+    }
+  }
   const pick = (keys: readonly ReadingKey[]) =>
     keys.flatMap((key) => {
       const reading = byKey[key];

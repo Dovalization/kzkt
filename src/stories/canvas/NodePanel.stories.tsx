@@ -151,6 +151,22 @@ export const StatusPanelOfANodeThatIsDown: Story = {
   },
 };
 
+/** It answers nothing, so the figures of answered requests are a muted dash with their reason. */
+export const ReadingsOfANodeThatAnswersNothing: Story = {
+  args: StatusPanelOfANodeThatIsDown.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nowCell = healthCell(canvasElement, /^Down/);
+    await expect(nowCell).toHaveAccessibleName("Down, no utilisation to show");
+    for (const figure of ["p99", "queue time", "shed share"]) {
+      const reason = `It answers no requests, so there is no ${figure} to show.`;
+      await expect(canvas.getByText(reason)).toBeInTheDocument();
+      await expect(canvas.getByTitle(reason)).toHaveTextContent("—");
+    }
+    await expect(canvas.getByText("Offered").nextSibling).not.toHaveTextContent("—");
+  },
+};
+
 /** The concurrency limit gives way first, so the footer says it, with the utilisation there. */
 export const HeadroomPanelSaysWhatHappens: Story = {
   args: argsFor(NODE.orders, 1),

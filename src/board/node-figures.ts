@@ -94,6 +94,23 @@ const P99: Figure = {
   read: (state) => (state.inFlight ? undefined : formatLatency(state.latencyP99Ms)),
 };
 
+/**
+ * Offered traffic, and none of it answered. A figure of the requests a node serves, such as
+ * utilisation or a p99, then describes no request at all.
+ */
+export const hasNoAnswers = (state: NodeState): boolean =>
+  state.offeredRps > 0 && state.throughputRps <= 0;
+
+/**
+ * Not `P99`, which hides the figure where `in flight` speaks. A store's p99 is a wait its caller
+ * pays even where its ceiling is slots: a Cold Storage restore takes minutes, and a synchronous
+ * caller waits all of it (A17).
+ */
+const STORE_P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
+
+/** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
+const FIGURES_OF_ANSWERS: ReadonlySet<Figure> = new Set([UTILISATION, P99, STORE_P99]);
+
 /** A client does no work, so with nothing below it there is no wait to state. */
 const CLIENT_P99: Figure = {
   label: "p99",
@@ -255,10 +272,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
     },
     UTILISATION,
     IN_FLIGHT,
-    // Not `P99`, which hides the figure where `in flight` speaks. A store's p99 is a
-    // wait its caller pays even where its ceiling is slots: a Cold Storage restore
-    // takes minutes, and a synchronous caller waits all of it (A17).
-    { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) },
+    STORE_P99,
   ],
   /**
    * Hit rate leads, because it is the number a cache is FOR — and the one that makes
@@ -300,6 +314,8 @@ export interface CardRow {
   limit?: string;
   /** Absent on `replicas`, whose value is the stepper's pill rather than text. */
   value?: string;
+  /** A value with no basis, drawn as a dim "—" (UI.md §8.12). */
+  isMuted?: boolean;
   /**
    * Set on a row the status has taken; every other row resolves its mark from `label`.
    *
@@ -431,10 +447,15 @@ export const buildBodyRows = (
   if (!state) return replicaRows;
 
   const taken = STATUS_ROWS[state.status];
+  const isAnsweringNothing = hasNoAnswers(state);
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     if (figure === CALL_WAIT && waitedOnLabel !== undefined)
       return [{ label: "waits on", value: formatWaitedOnLabel(waitedOnLabel) }];
+
+    if (isAnsweringNothing && FIGURES_OF_ANSWERS.has(figure)) {
+      return [{ label: figure.label, value: "—", isMuted: true }];
+    }
 
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
