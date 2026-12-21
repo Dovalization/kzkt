@@ -1,3 +1,5 @@
+import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
+
 import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
@@ -87,37 +89,9 @@ const matchesParams = (
     return typeof actual === "number" && matchesPredicate(actual, want);
   });
 
-const findNearestGroup = (
-  nodeId: string,
-  groups: Group[],
-  isWanted: (group: Group) => boolean,
-): Group | undefined => {
-  const visited = new Set<string>();
-  const toHolders = (memberId: string): Group[] => {
-    const parentId = groups.find((group) => group.id === memberId)?.parentId;
-    return groups.filter((group) => group.childIds.includes(memberId) || group.id === parentId);
-  };
-  const findAmong = (memberIds: readonly string[]): Group | undefined => {
-    const holders = memberIds.flatMap(toHolders).filter((group) => !visited.has(group.id));
-    if (holders.length === 0) return undefined;
-
-    holders.forEach((group) => visited.add(group.id));
-    return holders.find(isWanted) ?? findAmong(holders.map((group) => group.id));
-  };
-
-  return findAmong([nodeId]);
-};
-
 const toOwners = (nodeId: string, context: RuleContext): ReadonlySet<string> => {
   const ownOwners = context.nodesById.get(nodeId)?.owners ?? [];
-  if (ownOwners.length > 0) return new Set(ownOwners);
-
-  const owningGroup = findNearestGroup(
-    nodeId,
-    context.design.groups ?? [],
-    (group) => (group.owners ?? []).length > 0,
-  );
-  return new Set(owningGroup?.owners);
+  return new Set(getEffectiveOwners(nodeId, ownOwners, context.design.groups ?? []).owners);
 };
 
 const isCrossingOwnership = (from: ReadonlySet<string>, to: ReadonlySet<string>): boolean =>
