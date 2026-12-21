@@ -53,7 +53,7 @@ describe("the three cells", () => {
     selectNode("orders");
 
     expect(cellOf("now")).toHaveAccessibleName("Healthy, 10% utilisation");
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit reached");
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit");
     expect(cellOf("dies")).toHaveAccessibleName(/^If this dies, \d+ nodes? go(es)? down with it$/);
   });
 
@@ -215,15 +215,15 @@ describe("the hover panels", () => {
 
     const panel = await findPanel();
     expect(panel).toHaveTextContent(/^Headroom 4\.25×/);
-    expect(within(panel).getByText("concurrency limit reached")).toBeInTheDocument();
+    expect(within(panel).getByText("concurrency limit")).toBeInTheDocument();
   });
 
   it("are each cell's description, so a focus reads the name and then the detail", () => {
     selectNode("orders");
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit reached");
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit");
     expect(cellOf("headroom")).toHaveAccessibleDescription(
-      /Holds at\s*4×\s*What happens\s*concurrency limit reached/,
+      /Holds at\s*4×\s*What happens\s*concurrency limit/,
     );
     expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*Whole design/);
   });
@@ -244,7 +244,7 @@ describe("the hover panels", () => {
 
     expect(panel.getByText("Holds at").nextSibling).toHaveTextContent("4×");
     expect(panel.getByText("What happens").nextSibling).toHaveTextContent(
-      "concurrency limit reached",
+      "concurrency limit",
     );
     expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/ rps$/);
     expect(

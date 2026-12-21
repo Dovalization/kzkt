@@ -32,7 +32,7 @@ type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
  * node reaches it at a higher traffic or reaches it already.
  */
 const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
-  queueing: "concurrency limit reached",
+  queueing: "concurrency limit",
   limited: "rate limit reached",
   saturated: "capacity reached",
   shedding: "shed threshold reached",

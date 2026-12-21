@@ -16,7 +16,7 @@ import type { NodeImpact } from "kzkt/simulation/solve-diff";
 
 describe("the Headroom captions", () => {
   it("name the limit a node reaches, cause first", () => {
-    expect(formatHeadroomCause("queueing")).toBe("concurrency limit reached");
+    expect(formatHeadroomCause("queueing")).toBe("concurrency limit");
     expect(formatHeadroomCause("limited")).toBe("rate limit reached");
     expect(formatHeadroomCause("saturated")).toBe("capacity reached");
     expect(formatHeadroomCause("shedding")).toBe("shed threshold reached");

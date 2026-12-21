@@ -130,7 +130,7 @@ describe("the Headroom cell while the ladder runs", () => {
     const cell = within(cellOf("headroom"));
     // A failure at a higher traffic is not here yet, so the figure takes no colour.
     expect(cell.getByText("4.25×").className).not.toMatch(/\btext-status-/);
-    expect(cell.getByText("concurrency limit reached")).toBeInTheDocument();
+    expect(cell.getByText("concurrency limit")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
   });
 

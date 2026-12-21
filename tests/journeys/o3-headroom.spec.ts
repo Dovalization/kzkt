@@ -73,7 +73,7 @@ test("O3.4: the compact header keeps the factor after the status figure", async 
   await expect(header.getByRole("button", { name: /^Headroom 2\.5×/ })).toContainText("2.5×");
   // The compact card keeps the figure and leaves the caption to the full card.
   const shownCaptions = header
-    .getByText("concurrency limit reached", { exact: true })
+    .getByText("concurrency limit", { exact: true })
     .filter({ visible: true });
   await expect(shownCaptions).toHaveCount(0);
 });
