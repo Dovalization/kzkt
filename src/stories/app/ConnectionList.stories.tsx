@@ -51,11 +51,11 @@ const SIGNED_IN_WITH: PublicConnection = {
   credentialStatus: "active",
 };
 
-/** A second, added for its repositories, on a GitHub server that a team runs. */
+/** A second, added for its repositories. GitLab grants those by OAuth scope. */
 const SECOND: PublicConnection = {
-  connectionKey: "github:git.example.com",
-  gitProvider: "github",
-  host: "git.example.com",
+  connectionKey: "gitlab:gitlab.com",
+  gitProvider: "gitlab",
+  host: "gitlab.com",
   capability: "repositories",
   source: "connect",
   credentialStatus: "active",
@@ -82,7 +82,7 @@ export const SelfHosted: Story = {
   args: {
     connections: [
       SIGNED_IN_WITH,
-      { ...SECOND, connectionKey: "github:git.acme.test", host: "git.acme.test" },
+      { ...SECOND, connectionKey: "gitlab:git.acme.test", host: "git.acme.test" },
       {
         connectionKey: "github:ghe.acme.test",
         gitProvider: "github",
@@ -135,39 +135,6 @@ export const Unavailable: Story = {
     await expect(canvas.getByText(/not available on this deployment/i)).toBeVisible();
     expect(canvas.queryByRole("link", { name: /reconnect/i })).toBeNull();
     await expect(canvas.getByRole("button", { name: /disconnect/i })).toBeVisible();
-  },
-};
-
-const ON_HOLD: PublicConnection = {
-  connectionKey: "gitlab:gitlab.com",
-  gitProvider: "gitlab",
-  host: "gitlab.com",
-  capability: "repositories",
-  source: "connect",
-  credentialStatus: "active",
-};
-
-/**
- * A provider that KZKT does not offer now. The connection from before stays in the list, and a
- * dead credential offers Disconnect too, because a reconnect is refused.
- */
-export const OnHold: Story = {
-  args: {
-    connections: [
-      SIGNED_IN_WITH,
-      ON_HOLD,
-      {
-        ...ON_HOLD,
-        connectionKey: "gitlab:git.acme.test",
-        host: "git.acme.test",
-        credentialStatus: "expired",
-      },
-    ],
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getAllByText(/does not offer GitLab now/i)).toHaveLength(2);
-    await expect(canvas.getAllByRole("button", { name: /disconnect/i })).toHaveLength(2);
-    expect(canvas.queryByRole("link", { name: /reconnect/i })).toBeNull();
   },
 };
 

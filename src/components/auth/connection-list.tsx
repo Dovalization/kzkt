@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { List, ListRow } from "@/components/ui/list-row";
 import { toast } from "@/components/ui/toast";
-import { GIT_PROVIDER_NAME, isGitProviderOffered } from "@/git-provider/config";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
@@ -61,10 +61,8 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
 
   const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
   const isSignInConnection = connection.source === "sign-in";
-  const isCredentialDead =
+  const isReconnectable =
     connection.credentialStatus === "expired" || connection.credentialStatus === "revoked";
-  // A provider on hold refuses a reconnect, so its row offers to disconnect whatever its state.
-  const isReconnectable = isCredentialDead && isGitProviderOffered(connection.gitProvider);
   const isRepositoryChoiceOffered =
     connection.credentialStatus === "active" &&
     connection.capability === "identity" &&
@@ -166,9 +164,6 @@ const connectHref = (connection: PublicConnection): string =>
  * would mean rather than offering a button that half-works.
  */
 const describe = (connection: PublicConnection, isSignInConnection: boolean): string => {
-  if (!isGitProviderOffered(connection.gitProvider)) {
-    return `KZKT does not offer ${GIT_PROVIDER_NAME[connection.gitProvider]} now. You can disconnect it.`;
-  }
   if (connection.credentialStatus === "expired") {
     return "The credential expired. Reconnect to use it again.";
   }

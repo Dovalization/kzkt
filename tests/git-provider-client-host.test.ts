@@ -37,7 +37,7 @@ const dueConnection = (host: string): GitProviderConnection => ({
 });
 
 const activeConnection = (host: string): GitProviderConnection => ({
-  gitProvider: "gitlab",
+  gitProvider: "github",
   host,
   capability: "repositories",
   source: "connect",
@@ -122,9 +122,9 @@ const readConnectionsFrom = async (connection: GitProviderConnection) => {
 
 describe("a session that already holds a connection to another host", () => {
   it("still gives the proxy and the port a connection on the client's own host", async () => {
-    const { findConnectionByHost } = await readConnectionsFrom(activeConnection("gitlab.com"));
+    const { findConnectionByHost } = await readConnectionsFrom(activeConnection("github.com"));
 
-    expect((await findConnectionByHost("gitlab.com"))?.credential.kind).toBe("active");
+    expect((await findConnectionByHost("github.com"))?.credential.kind).toBe("active");
   });
 
   it("gives the proxy and the port no credential for the other host", async () => {
