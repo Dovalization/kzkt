@@ -71,7 +71,7 @@ describe("Carries with one request class (A71)", () => {
         <PanelOf edgeId="write-path" />
       </CanvasProviders>,
     );
-    const carries = screen.getByRole("group", { name: "Carries" });
+    const carries = screen.getByRole("group", { name: "Request classes" });
 
     expect(screen.getByRole("checkbox", { name: "Reads" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Writes" })).toBeChecked();

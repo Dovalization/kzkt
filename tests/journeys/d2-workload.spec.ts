@@ -66,7 +66,7 @@ test("D2.1: the peak rate and the share of writes, and the board follows in the 
 
 test("D2.2: one request type takes a path that another does not", async ({ page }) => {
   await selectEdge(page, "checkout-payments");
-  const carries = page.getByRole("group", { name: "Carries" });
+  const carries = page.getByRole("group", { name: "Request classes" });
 
   await expect(carries.getByRole("checkbox", { name: "Checkout" })).toBeChecked();
   await expect(carries.getByRole("checkbox", { name: "Order status" })).not.toBeChecked();
@@ -86,7 +86,7 @@ test("D2.2: a new request type takes a share of the same traffic", async ({ page
   // It starts on the paths of the first class, Checkout, which alone calls the payments service.
   await expect(page.getByText("Its edge settings start as a copy of Checkout.")).toBeVisible();
   await selectEdge(page, "checkout-payments");
-  const carries = page.getByRole("group", { name: "Carries" });
+  const carries = page.getByRole("group", { name: "Request classes" });
   await expect(carries.getByRole("checkbox", { name: "New request class" })).toBeChecked();
 });
 

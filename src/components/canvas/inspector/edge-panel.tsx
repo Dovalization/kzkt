@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   type EdgeKind,
@@ -37,18 +37,13 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
-import {
-  EdgeBreakerField,
-  EdgeNetworkField,
-  ModelLimitNotes,
-  RequestClassFieldGroup,
-} from "./edge-fields";
+import { EdgeBreakerField, EdgeNetworkField, RequestClassFields } from "./edge-fields";
 import { FieldSelect } from "./field-select";
 import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 
-import type { RequestClassFieldGroupProps } from "./edge-fields";
+import type { RequestClassFieldsProps } from "./edge-fields";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { RequestClass } from "kzkt/simulation/workload";
@@ -339,6 +334,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const modelLimits = toModelLimits(edge);
+  const isRequestClassNamed = requestClasses.length > 1;
 
   const clearByRequestClass = <Value,>(
     key: "trafficShare" | "timeoutMs" | "retry",
@@ -373,7 +369,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: RequestClassFieldGroupProps["field"][] = [
+  const numericFields: RequestClassFieldsProps["fields"] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -431,7 +427,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
-      modelLimitIds: ["retry-backoff"],
       read: (requestClassId) =>
         getRequestClassValueOr<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }).attempts,
       onValueChange: (requestClassId, raw) => {
@@ -557,47 +552,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </>
       )}
 
-      {/*
-        The same readings, per request class — where the headline above is a collapse.
-
-        This is what the vector is FOR. Behind a cache, reads are absorbed and
-        writes go through untouched, so one edge can be quiet for one request class
-        and timing out on another, and the blended figure above describes
-        neither. The solver has always computed these and thrown them away at
-        the collapse; there was nowhere to put them until here.
-
-        Only past one request class, because with one the headline IS the request class and
-        a second copy of it would read as a second measurement.
-      */}
-      {state?.byRequestClass && requestClasses.length > 1 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            {requestClasses.map((requestClass) => {
-              const reading = state.byRequestClass?.[requestClass.id];
-              if (!reading) return null;
-              const classTimeoutRateText = formatErrorRate(reading.timeoutRate);
-              const classWaitP99Text = reading.waitMs && formatLatency(reading.waitMs.p99);
-
-              return (
-                <div key={requestClass.id} className="flex flex-col gap-1">
-                  <h3 className="text-sm text-foreground">{requestClass.label}</h3>
-                  <Reading label="Carries" value={`${formatRps(reading.baseRps)} rps`} />
-                  <Reading label="Timeout rate" value={classTimeoutRateText} />
-                  {classWaitP99Text !== undefined && (
-                    <Reading
-                      label="Caller wait p99"
-                      value={classWaitP99Text}
-                      isWorse={reading.setsCallerWait?.p99 === true}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        </>
-      )}
-
       <Separator />
       <section className="flex flex-col gap-3 p-4">
         <EdgeLabelField edge={edge} />
@@ -637,64 +591,90 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             onValueChange={setMode}
             ariaLabel="Call"
           />
-          <ModelLimitNotes limits={modelLimits} ids={["async-latency"]} />
         </div>
 
         <EdgeNetworkField edge={edge} />
+      </section>
 
-        {/*
+      {/*
           With one class that is not a plain read/write mix, there is no choice
           to make: "carries: [x] User traffic" can only stop all traffic.
         */}
-        {carriesOptions.length > 0 && (
-          <fieldset className="flex flex-col gap-1">
-            <SectionHeading as="legend">Carries</SectionHeading>
-            {carriesOptions.map((requestClass) => (
-              <label key={requestClass.id} className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
-                  onCheckedChange={(checked) => {
-                    setCarries(requestClass.id, checked);
-                  }}
-                />
-                <span className="text-foreground">{requestClass.label}</span>
-              </label>
-            ))}
-            {defaultCarriesHint && (
-              <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
-            )}
-            <span className="text-xs text-muted-foreground-subtle">
-              Untick to route a request class around this edge — writes past a cache, say.
-            </span>
-          </fieldset>
-        )}
+      {carriesOptions.length > 0 && (
+        <>
+          <Separator />
+          <section className="p-4">
+            <fieldset className="flex flex-col gap-1">
+              <SectionHeading as="legend">Request classes</SectionHeading>
+              {carriesOptions.map((requestClass) => (
+                <label key={requestClass.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
+                    onCheckedChange={(checked) => {
+                      setCarries(requestClass.id, checked);
+                    }}
+                  />
+                  <span className="text-foreground">{requestClass.label}</span>
+                </label>
+              ))}
+              {defaultCarriesHint && (
+                <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
+              )}
+              <span className="text-xs text-muted-foreground-subtle">
+                Untick to route a request class around this edge — writes past a cache, say.
+              </span>
+            </fieldset>
+          </section>
+        </>
+      )}
 
-        {numericFields.map((field) => (
-          <RequestClassFieldGroup
-            key={field.label}
+      {carriedRequestClasses.map((requestClass, index) => (
+        <Fragment key={requestClass.id}>
+          <Separator />
+          <RequestClassFields
             edge={edge}
-            field={field}
-            requestClasses={carriedRequestClasses}
-            isRequestClassNamed={requestClasses.length > 1}
-            modelLimits={modelLimits}
+            fields={numericFields}
+            requestClass={requestClass}
+            heading={isRequestClassNamed ? toClassHeading(requestClass, state) : undefined}
+            showsHelp={index === 0}
           />
-        ))}
+        </Fragment>
+      ))}
 
-        <div className="flex flex-col gap-1">
-          <EdgeBreakerField edge={edge} />
-          <ModelLimitNotes limits={modelLimits} ids={["circuit-breaker"]} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <EdgeFallbackField edge={edge} />
-          <ModelLimitNotes
-            limits={modelLimits}
-            ids={["fallback-stale-cache", "fallback-default-value", "fallback-shed"]}
-          />
-        </div>
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <EdgeBreakerField edge={edge} />
+        <EdgeFallbackField edge={edge} />
       </section>
+
+      {modelLimits.length > 0 && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-1 p-4">
+            <SectionHeading>Limits</SectionHeading>
+            {modelLimits.map((limit) => (
+              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground">
+                {limit.caption}
+              </p>
+            ))}
+          </section>
+        </>
+      )}
     </div>
   );
 }
+
+/** "Orders · write · 420 rps": the class, its kind, and what this edge carries of it. */
+const toClassHeading = (requestClass: RequestClass, state: EdgeState | undefined): string => {
+  const kind = requestClass.kind ?? "read";
+  const baseRps = state?.byRequestClass?.[requestClass.id]?.baseRps;
+  const parts = [
+    requestClass.label,
+    kind,
+    ...(baseRps === undefined ? [] : [`${formatRps(baseRps)} rps`]),
+  ];
+  return parts.join(" · ");
+};
 
 /**
  * Says that this edge carries every class by default, where another edge out of its source

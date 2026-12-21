@@ -21,7 +21,7 @@ const TWO_CLASSES: WorkloadInput = {
   rps: 100,
   requestClasses: [
     { id: "read", label: "Reads", entryNodeId: "client", traffic: { share: 0.8 } },
-    { id: "write", label: "Writes", entryNodeId: "client", traffic: { share: 0.2 } },
+    { id: "write", label: "Writes", entryNodeId: "client", kind: "write", traffic: { share: 0.2 } },
   ],
 };
 
@@ -143,7 +143,9 @@ describe("an edge's numeric field says what its figure rests on", () => {
   it("says that a mark covers every class when the edge carries several", () => {
     open({ timeoutMs: { byRequestClass: { read: 300, write: 300 } } }, TWO_CLASSES);
 
-    const menu = openMenu("Options for Timeout · Reads: stated");
+    const reads = screen.getByRole("region", { name: /^Reads · / });
+    fireEvent.click(within(reads).getByRole("button", { name: "Options for Timeout: stated" }));
+    const menu = screen.getByRole("dialog");
 
     expect(within(menu).getByText("Marks the timeout for every class.")).toBeInTheDocument();
   });
@@ -172,5 +174,27 @@ describe("an edge's numeric field says what its figure rests on", () => {
     choose(openMenu("Options for Network: stated"), /^Default/);
 
     expect(readEdge().networkMs).toBeUndefined();
+  });
+});
+
+describe("an edge that carries several classes", () => {
+  it("heads each class's fields with the class, its kind and what the edge carries of it", () => {
+    open({}, TWO_CLASSES);
+
+    expect(screen.getByRole("heading", { name: "Reads · read · 80 rps" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Writes · write · 20 rps" })).toBeVisible();
+  });
+
+  it("reads each class's rate in its heading, not in a second block of readings", () => {
+    open({}, TWO_CLASSES);
+
+    expect(screen.getAllByText("Carries")).toHaveLength(1);
+  });
+
+  it("lists what the model does not cover under Limits", () => {
+    open({ circuitBreaker: { openShare: 0.2 } }, TWO_CLASSES);
+
+    const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
+    expect(limits).toHaveTextContent(/A circuit breaker is declared here/);
   });
 });
