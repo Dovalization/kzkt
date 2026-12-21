@@ -8,6 +8,7 @@ import { ComponentPanel } from "./inspector/component-panel";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
+import { toSelectionSubject } from "./inspector-subject";
 import { useInteraction } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution } from "./solution-provider";
@@ -33,17 +34,19 @@ export function Inspector() {
   );
   const solution = useSolution();
 
+  const subject = toSelectionSubject(selection);
+
   // Narrower than the whole design: each only re-renders when the selected
   // node or edge itself changes, not on every edit anywhere in the document.
   // Both selectors run unconditionally, ahead of the early returns below —
   // hooks cannot be called conditionally.
-  const [edgeId] = [...selection.edges];
+  const edgeId = subject?.kind === "edge" ? subject.id : undefined;
   const edge = useDesign((state) => (edgeId ? getEdge(state.design, edgeId) : undefined));
 
-  const [nodeId] = [...selection.nodes];
+  const nodeId = subject?.kind === "node" ? subject.id : undefined;
   const node = useDesign((state) => (nodeId ? getNode(state.design, nodeId) : undefined));
 
-  const [groupId] = [...selection.groups];
+  const groupId = subject?.kind === "group" ? subject.id : undefined;
   const group = useDesign((state) =>
     groupId ? state.design.groups?.find((each) => each.id === groupId) : undefined,
   );
@@ -57,9 +60,8 @@ export function Inspector() {
   if (previewed) return <ComponentPanel key={previewed.id} component={previewed} />;
 
   // Several nodes have no shared numbers to report, so the panel answers the
-  // one question a SET can answer — where they sit. Ahead of the node case
-  // below, which would otherwise pick the first of them and answer about that.
-  if (selection.nodes.size > 1) return <ArrangePanel />;
+  // one question a SET can answer — where they sit.
+  if (subject?.kind === "nodes") return <ArrangePanel />;
 
   if (edge) return <EdgePanel edge={edge} state={solution.edges[edge.id]} />;
 
