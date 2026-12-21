@@ -9,6 +9,7 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
+  formatSloTarget,
   formatSloValue,
   formatUtilisation,
   isFailing,
@@ -329,6 +330,17 @@ describe("roundedErrorPercent", () => {
     expect(formatErrorRate(before)).toBe("0.1%");
     expect(formatErrorRate(after)).toBe("0.0%");
     expect(roundedErrorPercent(after) - roundedErrorPercent(before)).not.toBe(0);
+  });
+});
+
+describe("formatSloTarget", () => {
+  it("shows the sign and says the words, for each comparison", () => {
+    expect(
+      formatSloTarget({ metric: "latencyP99Ms", comparison: "<=", threshold: 300, unit: "ms" }),
+    ).toEqual({ figure: "≤ 300ms", spokenFigure: "at most 300ms" });
+    expect(
+      formatSloTarget({ metric: "availability", comparison: ">=", threshold: 0.95, unit: "share" }),
+    ).toEqual({ figure: "≥ 95%", spokenFigure: "at least 95%" });
   });
 });
 
