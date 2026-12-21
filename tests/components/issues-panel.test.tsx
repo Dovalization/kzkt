@@ -102,17 +102,15 @@ describe("the issues panel", () => {
     expect(screen.getAllByRole("button", { name: /^Why / })).toHaveLength(1);
   });
 
-  it("lists a finding once, under every subject it names", () => {
+  it("lists a finding once, under a link to every subject it names", () => {
     mount(asDraftScene());
 
-    // The heading holds an endpoint per node rather than the joined string, so
-    // each end is its own element — and each resolves through `nodeLabel`, so
-    // these are the nodes' OWN labels rather than their ids or the registry's
-    // names for their components.
-    expect(screen.getAllByText("Checkout API")).toHaveLength(2);
-    expect(screen.getByText("Order records")).toBeInTheDocument();
-    expect(screen.getByText("Order ledger")).toBeInTheDocument();
-    expect(screen.getAllByText(/→/)).toHaveLength(2);
+    // Each subject is a link named by its display name, so an edge is its two ends, and the
+    // ends are the nodes' OWN labels rather than their ids or their components' names.
+    expect(
+      screen.getByRole("button", { name: "Checkout API → Order records" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Checkout API → Order ledger" })).toBeInTheDocument();
     expect(screen.getAllByText(",")).toHaveLength(1);
   });
 
@@ -127,6 +125,9 @@ describe("the issues panel", () => {
     };
     mount(asDraftScene({ edges: [...starter.edges, sameEnds] }));
 
+    expect(
+      screen.getByRole("button", { name: "Checkout API → Order ledger · Orders" }),
+    ).toBeInTheDocument();
     const qualifier = screen.getByText("· Orders");
     expect(qualifier).toHaveClass("text-muted-foreground", "whitespace-nowrap");
     expect(screen.queryByText(/record the sale/)).toBeNull();

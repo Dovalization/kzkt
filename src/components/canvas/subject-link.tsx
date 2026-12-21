@@ -1,0 +1,155 @@
+"use client";
+
+import { createElement, Fragment, type ReactNode, useEffect } from "react";
+
+import { getEdgeDisplayNameParts, getNodeDisplayName } from "kzkt/design/display-name";
+import { getEdge, getNode } from "kzkt/design/lookup";
+
+import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
+import { type LinkedSubject } from "@/board/subject-links";
+import { TYPE_ICON } from "@/components/ui/icons";
+import { typeIconName } from "@/shared/lib/component-icons";
+import { cn } from "@/shared/utils/cn";
+
+import { useDesign } from "./design-provider";
+import { useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
+
+import type { Design } from "kzkt/design/design";
+
+interface SubjectLinkProps {
+  subject: LinkedSubject;
+  /** Runs after the click has selected the subject, for a panel that closes on it. */
+  onSelect?: () => void;
+  className?: string;
+}
+
+interface NodeNameProps {
+  nodeId: string;
+  design: Pick<Design, "nodes">;
+}
+
+interface EdgeNameProps {
+  edgeId: string;
+  design: Pick<Design, "nodes" | "edges">;
+}
+
+/**
+ * A node or an edge that the frame names. A hover or a focus lights it on the board, or points to
+ * it with a marker when it is not in view. A click selects it and brings it into view. It never
+ * moves the camera on a hover.
+ *
+ * A button, because it selects and does not go to an address. Its name is the visible text. The
+ * marker and the card by it are `aria-hidden`: a screen reader gets the figures from the
+ * inspector after the click.
+ */
+export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) {
+  const interaction = useInteractionStore();
+  const nodes = useDesign((state) => state.design.nodes);
+  const edges = useDesign((state) => state.design.edges);
+  const design = { nodes, edges };
+
+  const subjectId = subject.kind === "node" ? subject.nodeId : subject.edgeId;
+  const subjectKind = subject.kind;
+  useEffect(() => {
+    const unmounted: LinkedSubject =
+      subjectKind === "node"
+        ? { kind: "node", nodeId: subjectId }
+        : { kind: "edge", edgeId: subjectId };
+    return () => {
+      interaction.getState().clearLinked(unmounted);
+    };
+  }, [interaction, subjectKind, subjectId]);
+
+  const handleEnter = (): void => {
+    interaction.getState().setLinked(subject);
+  };
+  const handleLeave = (): void => {
+    interaction.getState().clearLinked(subject);
+  };
+  const select = (): void => {
+    const selection =
+      subject.kind === "node"
+        ? buildNodeSelection([subject.nodeId])
+        : buildEdgeSelection(subject.edgeId);
+    interaction.getState().setSelection(selection);
+    interaction.getState().requestReveal(subject);
+    onSelect?.();
+  };
+
+  const content: ReactNode =
+    subject.kind === "node" ? (
+      <NodeName nodeId={subject.nodeId} design={design} />
+    ) : (
+      <EdgeName edgeId={subject.edgeId} design={design} />
+    );
+
+  return (
+    <button
+      type="button"
+      data-slot="subject-link"
+      onPointerEnter={handleEnter}
+      onPointerLeave={handleLeave}
+      onFocus={handleEnter}
+      onBlur={handleLeave}
+      onClick={select}
+      className={cn(
+        "inline rounded-sm text-left font-medium text-foreground underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 outline-none hover:decoration-canvas-node-selected hover:decoration-solid focus-visible:decoration-canvas-node-selected focus-visible:decoration-solid focus-ring",
+        className,
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+function NodeName({ nodeId, design }: NodeNameProps) {
+  const component = components.get(getNode(design, nodeId)?.componentId ?? "");
+  const icon =
+    component &&
+    createElement(TYPE_ICON[typeIconName(component)], {
+      "aria-hidden": true,
+      className: "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge",
+    });
+  const name = getNodeDisplayName(nodeId, design, components);
+
+  return (
+    <>
+      {icon}
+      {name}
+    </>
+  );
+}
+
+/** The two ends, each with its icon, the arrow between them, and what tells it from another edge. */
+function EdgeName({ edgeId, design }: EdgeNameProps) {
+  const requestClasses = useDesign((state) => state.workload.requestClasses);
+  const edge = getEdge(design, edgeId);
+  const displayName = getEdgeDisplayNameParts(edgeId, design, components, requestClasses);
+  if (!edge || !displayName) return edgeId.slice(0, 8);
+
+  const ends = [edge.from.nodeId, edge.to.nodeId];
+  return (
+    <>
+      {ends.map((nodeId, index) => (
+        <Fragment key={`${String(index)}:${nodeId}`}>
+          {index > 0 && (
+            <>
+              {" "}
+              <span className="font-normal text-muted-foreground">→</span>{" "}
+            </>
+          )}
+          <NodeName nodeId={nodeId} design={design} />
+        </Fragment>
+      ))}
+      {displayName.qualifier && (
+        <>
+          {" "}
+          <span className="font-normal whitespace-nowrap text-muted-foreground">
+            · {displayName.qualifier.text}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
