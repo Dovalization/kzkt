@@ -207,9 +207,7 @@ export function IssuesPanel() {
         <div className="m-3 flex w-fit max-w-prose items-start gap-3 rounded-sm border border-border/60 px-4 py-3">
           <EyeOff aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col gap-1">
-            <p className="text-base font-semibold text-foreground">
-              Issues are hidden in a scenario
-            </p>
+            <p className="text-sm font-semibold text-foreground">Issues are hidden in a scenario</p>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Working out what is wrong is the exercise. Submit to reveal them.
             </p>
