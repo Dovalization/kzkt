@@ -5,8 +5,8 @@ import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row"
 import { PageSection } from "@/components/ui/page-shell";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
+import { StoreName } from "@/components/workspace/store-icon";
 import { useRecentDesigns } from "@/components/workspace/use-recent-designs";
-import { toStoreTitle } from "@/workspace/local-store";
 
 import type { OpenedDesign } from "@/components/workspace/use-recent-designs";
 import type { LocalStore } from "@/workspace/local-store";
@@ -55,7 +55,9 @@ export function RecentDesigns({ stores, count = 5 }: RecentDesignsProps) {
  */
 function RecentRow({ opened }: RecentRowProps) {
   const href = useDesignHref(opened.repository, opened.design, opened.store);
-  const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(opened.store);
+  const keptIn = opened.repository.origin?.projectPath ?? (
+    <StoreName store={opened.store} iconClassName="size-3.5" />
+  );
 
   return (
     <ListRow

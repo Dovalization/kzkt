@@ -17,13 +17,12 @@ import { PageSection } from "@/components/ui/page-shell";
 import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { toStoreTitle } from "@/workspace/local-store";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
-import { StoreIcon } from "./store-icon";
+import { StoreName } from "./store-icon";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -70,12 +69,7 @@ interface DesignLinkProps {
 
 export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
   const { workspaceId } = store;
-  const title = (
-    <span className="inline-flex items-center gap-2">
-      <StoreIcon store={store} className="size-4" />
-      {toStoreTitle(store)}
-    </span>
-  );
+  const title = <StoreName store={store} iconClassName="size-4" />;
   const storeHref = sceneHref.localStore(store.addressSegment);
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
