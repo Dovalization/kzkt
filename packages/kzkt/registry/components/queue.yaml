@@ -125,6 +125,11 @@ baseline:
         A managed broker partition accepting small messages. Brokers are
         usually not the bottleneck; the consumer behind them is, which is the
         lesson this component exists to make visible.
+
+        Managed per-queue limits differ widely, so no one figure is the managed
+        one. Cloud Tasks states 500 tasks a second for each queue. Azure Queue
+        Storage states 2,000 messages a second. SQS standard states no cap, and
+        SQS FIFO states 300 transactions a second for each API action.
     serviceTimeMs:
       tier: estimate
       note: >-
