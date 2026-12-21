@@ -82,6 +82,7 @@
   "docs/evidence/scope-prs.md: src/components/canvas/design-diff.tsx",
   "docs/evidence/scope-prs.md: src/components/canvas/history-timeline.tsx",
   "docs/evidence/scope-prs.md: src/components/canvas/inspector/blast-radius.tsx",
+  "docs/evidence/scope-prs.md: src/components/canvas/node-label.ts",
   "docs/evidence/scope-prs.md: src/design/canonical-form.ts",
   "docs/evidence/scope-prs.md: src/design/diff.ts",
   "docs/evidence/scope-prs.md: src/design/fix.ts",
