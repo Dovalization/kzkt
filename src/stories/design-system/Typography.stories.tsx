@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * The two families, the sizes they are set at, and the one rule that decides
  * which of them a given string belongs to.
  *
- * **Schibsted Grotesk carries what a person wrote. Martian Mono carries
+ * **IBM Plex Sans carries what a person wrote. JetBrains Mono carries
  * everything the system produced.** That is the whole allocation, and it is
  * narrower than "figures are mono": a node's name is mono because the board
  * produced the card it sits on, and a rule's explanatory sentence is sans
@@ -58,14 +58,14 @@ export const Scale: Story = {
     <div className="flex flex-col">
       <Section
         title="The two families"
-        hint="Schibsted Grotesk for what a person wrote, Martian Mono for what the system produced. Not `figures are mono` — a node's NAME is mono too, because the board produced the card it sits on."
+        hint="IBM Plex Sans for what a person wrote, JetBrains Mono at 110% for what the system produced. Not `figures are mono` — a node's NAME is mono too, because the board produced the card it sits on."
         stacked
       >
         <p className="font-sans text-base text-foreground">
-          Schibsted Grotesk · {SPECIMEN} · 0123456789
+          IBM Plex Sans · {SPECIMEN} · 0123456789
         </p>
         <p className="font-mono text-base text-foreground">
-          Martian Mono · {SPECIMEN} · 0123456789
+          JetBrains Mono · {SPECIMEN} · 0123456789 ≤ ≥
         </p>
       </Section>
 

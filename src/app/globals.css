@@ -1,25 +1,18 @@
 @import "tailwindcss";
 
 /*
- * The fallback faces of `fonts.ts`, with the metrics Google Fonts gave them. Next works out its own
- * from the vendored subset, which sizes the glyphs a face lacks (the arrows) about 2% differently.
+ * The fallback face of the mono in `fonts.ts`, with the metrics Next gives its Google Fonts family,
+ * times 1000 / 909, the scale the face is set at. Next works out its own from the vendored file,
+ * which sizes the glyphs a face lacks about 2% differently. The sans is a Google font, and Next
+ * writes its fallback.
  */
 @font-face {
-  font-family: "Schibsted Grotesk Fallback";
+  font-family: "JetBrains Mono Fallback";
   src: local(Arial);
-  ascent-override: 93.46%;
-  descent-override: 24.67%;
+  ascent-override: 75.79%;
+  descent-override: 22.29%;
   line-gap-override: 0%;
-  size-adjust: 104.49%;
-}
-
-@font-face {
-  font-family: "Martian Mono Fallback";
-  src: local(Arial);
-  ascent-override: 63.69%;
-  descent-override: 12.74%;
-  line-gap-override: 0%;
-  size-adjust: 157.02%;
+  size-adjust: 148.06%;
 }
 
 /*

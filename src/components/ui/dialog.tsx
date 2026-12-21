@@ -252,7 +252,7 @@ function DestructiveDialog({
             <span className="text-sm text-muted-foreground">
               {/* Weight, not mono. The phrase is a NAME somebody wrote, and the
                   standard gives mono to what the SYSTEM produced — a title set
-                  in Martian Mono reads as an identifier the app generated
+                  in the mono reads as an identifier the app generated
                   rather than as the words on the row above. */}
               To confirm, type <span className="font-medium text-foreground">{confirmPhrase}</span>{" "}
               in the box below
