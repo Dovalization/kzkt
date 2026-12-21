@@ -208,3 +208,75 @@ describe("every derivation of a starter gives its own result", () => {
     },
   );
 });
+
+/**
+ * An edge's equation names request classes by their ids, which the reader above does not take.
+ * Each label is read as a name of letters first.
+ */
+const evaluateWithPlainLabels = (derivation: Derivation): number => {
+  const longestFirst = [...derivation.terms].sort(
+    (left, right) => right.label.length - left.label.length,
+  );
+  const plainLabel = (index: number) => `term${String.fromCharCode(65 + index)}`;
+  const equation = longestFirst.reduce(
+    (text, term, index) =>
+      text.replace(
+        new RegExp(`(?<![\\w.-])${term.label.replace(/[.-]/g, "\\$&")}(?![\\w.-])`, "g"),
+        plainLabel(index),
+      ),
+    derivation.equation,
+  );
+  const worked = evaluateEquation({
+    ...derivation,
+    equation,
+    terms: longestFirst.map((term, index) => ({ ...term, label: plainLabel(index) })),
+  });
+  // A term in milliseconds is read in seconds above, and a wait is a result in milliseconds.
+  return derivation.terms.some((term) => term.unit === "ms") ? worked * 1000 : worked;
+};
+
+const isWorkedNumerically = (derivation: Derivation) => derivation.equation.includes("numerically");
+
+describe("every edge derivation of a starter gives its own figure", () => {
+  it.each(
+    STARTERS.flatMap((scenario) => [1, 8].map((trafficFactor) => [scenario.id, trafficFactor])),
+  )("in %s at %f×", (scenarioId, trafficFactor) => {
+    const scenario = STARTERS.find((each) => each.id === scenarioId);
+    if (!scenario) throw new Error(`no starter ${String(scenarioId)}`);
+    const solution = solve(
+      {
+        design: buildScenarioStarterDesign(scenario),
+        workload: scenario.workload,
+        registryVersion: "test",
+        trafficFactor: Number(trafficFactor),
+      },
+      { components: REGISTRY },
+    );
+
+    const figures = Object.entries(solution.edges).flatMap(([edgeId, edge]) => [
+      { edgeId, figure: edge.baseRps, derivation: edge.derivations.baseRps },
+      { edgeId, figure: edge.amplification, derivation: edge.derivations.amplification },
+      { edgeId, figure: edge.errorRate, derivation: edge.derivations.errorRate },
+      ...(edge.derivations.callerWaitP99
+        ? [{ edgeId, figure: edge.callerWaitMs?.p99, derivation: edge.derivations.callerWaitP99 }]
+        : []),
+    ]);
+    const unequal = figures.filter(({ figure, derivation }) => derivation.result !== figure);
+    const drifts = figures
+      .filter(({ derivation }) => !isWorkedNumerically(derivation))
+      .map(({ edgeId, derivation }) => ({
+        edgeId,
+        equation: derivation.equation,
+        result: derivation.result,
+        worked: evaluateWithPlainLabels(derivation),
+      }))
+      .filter(
+        ({ result, worked }) =>
+          Math.abs(worked - result) > UTILISATION_TOLERANCE * Math.max(1, Math.abs(result)),
+      );
+
+    expect(figures.length).toBeGreaterThan(0);
+    expect(unequal).toEqual([]);
+    expect(drifts).toEqual([]);
+  });
+});

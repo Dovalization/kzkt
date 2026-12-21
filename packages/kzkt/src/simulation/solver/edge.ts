@@ -5,6 +5,7 @@ import {
   listDeclaredValues,
 } from "./by-request-class";
 import { pow } from "./correctly-rounded";
+import { type CallerWaitFacts, type DerivedLoad, deriveEdgeFigures } from "./edge-derivation";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried, type QuantileFunction } from "./retry-wait";
 
@@ -13,9 +14,13 @@ import type { Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
 import type { Edge, RetryPolicy } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { EdgeState } from "kzkt/simulation/output";
+import type { EdgeErrorBreakdown, EdgeState } from "kzkt/simulation/output";
 
 export const isAwaited = (edge: Edge): boolean => edge.mode === "sync" || edge.awaited === true;
+
+/** Whether a call's wait is the retry mixture, rather than the target's own quantile. */
+const usesRetriedWait = (edge: Edge, attempts: number, errorRate: number): boolean =>
+  isRetried(attempts, errorRate) || edge.fallback === "fail";
 
 export const combineErrorRates = (...rates: number[]): number =>
   1 - rates.reduce((surviving, rate) => surviving * (1 - clampRate(rate)), 1);
@@ -165,6 +170,111 @@ export const getEdgeTimeoutRate = (
   return exceedance(target.p50Ms, target.p99Ms, forTheTarget);
 };
 
+const hasTimeout = (edge: Edge, requestClassId: string): boolean => {
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  return timeoutMs !== undefined && timeoutMs > 0;
+};
+
+/** At most one attempt: the edge declares none, or its budget lets no call retry. */
+const isTriedOnce = (edge: Edge, requestClassId: string): boolean => {
+  const budgetShare = getEdgeRetryBudgetShare(edge, requestClassId);
+  return (
+    Math.floor(getEdgeAttempts(edge, requestClassId)) <= 1 ||
+    (budgetShare !== undefined && Number.isFinite(budgetShare) && budgetShare <= 0)
+  );
+};
+
+interface CallErrors {
+  errorRate: number;
+  errorBreakdown: EdgeErrorBreakdown;
+  /** Nothing on the edge changes a failure, so `errorRate` is the target's rate as it is. */
+  isPassThrough: boolean;
+}
+
+/**
+ * The share of the calls that fail, from the residual the walk charges to the caller. A last
+ * attempt fails with the same chance as the first, so a failed call splits as one failed attempt
+ * does.
+ */
+const getCallErrors = (
+  edge: Edge,
+  requestClassId: string,
+  rates: { timeoutRate: number; targetErrorRate: number; attemptErrorRate: number },
+): CallErrors => {
+  const { timeoutRate, targetErrorRate, attemptErrorRate } = rates;
+  const breakerOpenShare = clampRate(getBreakerOpenShare(edge));
+
+  const isPassThrough =
+    breakerOpenShare <= 0 && !hasTimeout(edge, requestClassId) && isTriedOnce(edge, requestClassId);
+  if (isPassThrough) {
+    return {
+      errorRate: targetErrorRate,
+      errorBreakdown: {
+        breakerRejectedRate: 0,
+        targetFailedRate: targetErrorRate,
+        timedOutRate: 0,
+      },
+      isPassThrough: true,
+    };
+  }
+
+  const residual = getResidualErrorRate(
+    attemptErrorRate,
+    getEdgeAttempts(edge, requestClassId),
+    getEdgeRetryBudgetShare(edge, requestClassId),
+  );
+  const failedPerFailedAttempt =
+    attemptErrorRate > 0 ? ((1 - breakerOpenShare) * residual) / attemptErrorRate : 0;
+  const targetShare = clampRate(targetErrorRate);
+
+  return {
+    errorRate: combineErrorRates(breakerOpenShare, residual),
+    errorBreakdown: {
+      breakerRejectedRate: breakerOpenShare,
+      targetFailedRate: failedPerFailedAttempt * targetShare,
+      timedOutRate: failedPerFailedAttempt * (1 - targetShare) * clampRate(timeoutRate),
+    },
+    isPassThrough: false,
+  };
+};
+
+const getCallerWaitP99Facts = (
+  edge: Edge,
+  requestClassId: string,
+  call: { target: LatencyPair; attemptErrorRate: number; fanout: number },
+): CallerWaitFacts => {
+  const { target, attemptErrorRate, fanout } = call;
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  const attempts = getEdgeAttempts(edge, requestClassId);
+  const networkMs = getEdgeNetworkMs(edge);
+  const rejected = getBreakerOpenShare(edge);
+
+  if (!usesRetriedWait(edge, attempts, attemptErrorRate) && TRACKS.p99 > rejected) {
+    return {
+      form: "closed",
+      networkMs,
+      targetWaitMs: maxOfN(target.p50Ms, target.p99Ms, {
+        quantile: (TRACKS.p99 - rejected) / (1 - rejected),
+        parallelCalls: Math.max(1, fanout),
+      }),
+      timeoutMs,
+    };
+  }
+
+  return {
+    form: "inputs",
+    targetP50Ms: target.p50Ms,
+    targetP99Ms: target.p99Ms,
+    errorRate: attemptErrorRate,
+    attempts,
+    retryBudgetShare: getEdgeRetryBudgetShare(edge, requestClassId),
+    timeoutMs,
+    networkMs,
+    fanout,
+    breakerOpenShare: rejected,
+  };
+};
+
 export const getEdgeErrorRate = (
   edge: Edge,
   requestClassId: string,
@@ -202,20 +312,19 @@ export const getEdgeWaitMsByQuantile = (
   // without a live retry identical to the bit, breaker or no breaker, since
   // `quantileAt` returns a stated level as stated. Everything else fits the
   // mixture ONCE, here, and reads it at each level below.
-  const retried =
-    isRetried(attempts, errorRate) || hasShedFallback
-      ? getCachedFit(caches, { edgeId: edge.id, requestClassId, target, errorRate }, () =>
-          fitRetriedWait({
-            target,
-            networkMs,
-            timeoutMs,
-            errorRate,
-            attempts,
-            permitted,
-            hasShedFallback,
-          }),
-        )
-      : undefined;
+  const retried = usesRetriedWait(edge, attempts, errorRate)
+    ? getCachedFit(caches, { edgeId: edge.id, requestClassId, target, errorRate }, () =>
+        fitRetriedWait({
+          target,
+          networkMs,
+          timeoutMs,
+          errorRate,
+          attempts,
+          permitted,
+          hasShedFallback,
+        }),
+      )
+    : undefined;
 
   return (quantile) => {
     if (quantile <= rejected) return 0;
@@ -290,11 +399,11 @@ export const getEdgeWaitMs = (
 ): number =>
   getEdgeWaitMsByQuantile(edge, requestClassId, call, { retriedWaits: new Map() })(call.quantile);
 
-interface EdgeRequestClassLoad {
-  requestClassId: string;
-  baseRps: number;
+interface EdgeRequestClassLoad extends DerivedLoad, CallErrors {
   attemptedRps: number;
   timeoutRate: number;
+  /** The calls this request class offers the edge, before the breaker refuses any. */
+  offeredCallsRps: number;
   /**
    * What the caller waits on this edge for this request class, per track.
    *
@@ -316,14 +425,26 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
   return [...getRatesAt(edge.from.nodeId, flow.served)]
     .filter(([requestClassId]) => !edge.carries || edge.carries.includes(requestClassId))
     .map(([requestClassId, servedFromSource]) => {
+      const isWriteRequestClass = designIndex.writeRequestClassIds.has(requestClassId);
       const baseRps = getEdgeBaseRps(
         edge,
         requestClassId,
         servedFromSource,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        designIndex.writeRequestClassIds.has(requestClassId),
+        isWriteRequestClass,
       );
+      const carries = {
+        servedRps: servedFromSource,
+        forwardedShare: getForwardedShare(
+          sourceEntry?.component,
+          sourceEntry?.resolved,
+          isWriteRequestClass,
+        ),
+        fanout: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
+        trafficShare: getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1),
+        breakerOpenShare: getBreakerOpenShare(edge),
+      };
       const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
         p50Ms:
@@ -336,6 +457,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
       const targetErrorRate =
         getRatesAt(edge.to.nodeId, flow.errorRateByNodeRequestClass).get(requestClassId) ?? 0;
       const errorRate = getEdgeErrorRate(edge, requestClassId, target, targetErrorRate);
+      const timeoutRate = getEdgeTimeoutRate(edge, requestClassId, target);
 
       const waitAt = getEdgeWaitMsByQuantile(
         edge,
@@ -343,7 +465,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
         {
           target,
           errorRate,
-          parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
+          parallelCalls: carries.fanout,
         },
         designIndex,
       );
@@ -351,6 +473,19 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
       return {
         requestClassId,
         baseRps,
+        carries,
+        offeredCallsRps:
+          carries.servedRps * carries.forwardedShare * carries.fanout * carries.trafficShare,
+        ...getCallErrors(edge, requestClassId, {
+          timeoutRate,
+          targetErrorRate,
+          attemptErrorRate: errorRate,
+        }),
+        callerWaitP99: getCallerWaitP99Facts(edge, requestClassId, {
+          target,
+          attemptErrorRate: errorRate,
+          fanout: carries.fanout,
+        }),
         attemptedRps:
           baseRps *
           getAmplification(
@@ -358,7 +493,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
             getEdgeAttempts(edge, requestClassId),
             getEdgeRetryBudgetShare(edge, requestClassId),
           ),
-        timeoutRate: getEdgeTimeoutRate(edge, requestClassId, target),
+        timeoutRate,
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
         reach: getEdgeReach(
           edge,
@@ -393,6 +528,20 @@ const getWeightedTimeoutRate = (
   attemptedRps > 0
     ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
     : 0;
+
+/**
+ * Weighted by the calls each request class offers, because the figure is a share of calls. With no
+ * calls at all, nothing fails.
+ */
+const getCallWeightedMean = (
+  loads: readonly EdgeRequestClassLoad[],
+  read: (load: EdgeRequestClassLoad) => number,
+): number => {
+  const calls = loads.reduce((sum, load) => sum + load.offeredCallsRps, 0);
+  return calls > 0
+    ? loads.reduce((sum, load) => sum + read(load) * load.offeredCallsRps, 0) / calls
+    : 0;
+};
 
 const buildCriticalKey = (edgeId: string, requestClassId: string, track: Track): string =>
   `${edgeId} ${requestClassId} ${track}`;
@@ -476,6 +625,17 @@ const toEdgeState = (
         }
       : {};
 
+  const amplification = baseRps > 0 ? attemptedRps / baseRps : 1;
+  const errorRate = getCallWeightedMean(loads, (load) => load.errorRate);
+  const errorBreakdown = {
+    breakerRejectedRate: getCallWeightedMean(
+      loads,
+      (load) => load.errorBreakdown.breakerRejectedRate,
+    ),
+    targetFailedRate: getCallWeightedMean(loads, (load) => load.errorBreakdown.targetFailedRate),
+    timedOutRate: getCallWeightedMean(loads, (load) => load.errorBreakdown.timedOutRate),
+  };
+
   return {
     attemptedRps,
     baseRps,
@@ -486,6 +646,8 @@ const toEdgeState = (
           attemptedRps: load.attemptedRps,
           baseRps: load.baseRps,
           timeoutRate: load.timeoutRate,
+          errorRate: load.errorRate,
+          errorBreakdown: load.errorBreakdown,
           ...(isAwaited(edge)
             ? {
                 waitMs: load.waitMs,
@@ -498,8 +660,23 @@ const toEdgeState = (
         },
       ]),
     ),
-    amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
+    amplification,
     timeoutRate: getWeightedTimeoutRate(loads, attemptedRps),
+    errorRate,
+    errorBreakdown,
+    derivations: deriveEdgeFigures({
+      loads,
+      baseRps,
+      attemptedRps,
+      amplification,
+      errorRate,
+      errorBreakdown,
+      declares: {
+        breaker: getBreakerOpenShare(edge) > 0,
+        timeout: loads.some((load) => hasTimeout(edge, load.requestClassId)),
+      },
+      callerWaitP99: worstP99 && { load: worstP99, waitMs: worstP99.waitMs.p99 },
+    }),
     ...wait,
     holdsCallerPool:
       isCallerPoolBound && (wait.setsCallerWait?.p50 === true || wait.setsCallerWait?.p99 === true),

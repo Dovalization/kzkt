@@ -11,6 +11,11 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A retried call with the `fail` fallback keeps its wait under a very long timeout.** A timeout
   of 10⁸ ms or more made the wait of such a call read 0, so a latency figure and a rule that reads
   it could be too low. They now read what the call reads with no timeout.
+- **An edge in a solve reports the share of its calls that fail.** `EdgeState.errorRate` is that
+  share after retries and before the fallback. `errorBreakdown` splits it into refused by the
+  breaker, failed at the target and timed out. Each request class has the two fields too. The
+  edge also has `derivations`, the working of its rate, amplification, failure share and caller
+  wait p99. No figure that a solve gave before changes.
 
 ## 0.3.0 (2026-12-16)
 
