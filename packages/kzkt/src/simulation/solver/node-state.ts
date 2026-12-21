@@ -312,8 +312,8 @@ const derivePoolCeiling = ({
 
   return {
     equation: hasPoolWait
-      ? "ceiling = threads ÷ (ownWork + callWait + poolWait)"
-      : "ceiling = threads ÷ (ownWork + callWait)",
+      ? "ceiling = threads / (ownWork + callWait + poolWait)"
+      : "ceiling = threads / (ownWork + callWait)",
     terms: [
       { label: "threads", value: terms.threads, unit: "count" },
       { label: "ownWork", value: terms.ownWorkMs, unit: "ms" },

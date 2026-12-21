@@ -19,8 +19,8 @@ describe("toTermTitle", () => {
 
 describe("toTitledEquation", () => {
   it("writes the labels of an equation in words and keeps its symbols", () => {
-    expect(toTitledEquation("ceiling = threads ÷ (ownWork + callWait + poolWait)")).toBe(
-      "ceiling = threads ÷ (own work + call wait + pool wait)",
+    expect(toTitledEquation("ceiling = threads / (ownWork + callWait + poolWait)")).toBe(
+      "ceiling = threads / (own work + call wait + pool wait)",
     );
   });
 
