@@ -55,6 +55,14 @@ describe("the Objectives panel", () => {
     expect(screen.getByText("117ms")).toBeInTheDocument();
   });
 
+  it("says each target in words to a screen reader, and hides the sign from it", () => {
+    mount();
+
+    expect(screen.getByText("≤ 300ms")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("at most 300ms")).toHaveClass("sr-only");
+    expect(screen.getByText("at most 0.1%")).toHaveClass("sr-only");
+  });
+
   it("gives requirements no tick, because nothing can check prose", () => {
     mount();
 

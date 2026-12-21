@@ -43,6 +43,8 @@ export const Registry: Story = {
       "href",
       "/scenarios/checkout.fan-out",
     );
+    await expect(checkout.getByText("≤ 300ms")).toHaveAttribute("aria-hidden", "true");
+    await expect(checkout.getByText("at most 300ms")).toHaveClass("sr-only");
   },
 };
 
