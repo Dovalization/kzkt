@@ -460,7 +460,7 @@ export const findUnknownRequestClassValues = (
 
   const edgeValues = input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
     const subject: FindingSubject = { kind: "edge", id: edge.id };
-    const name = getEdgeDisplayName(edge.id, input.design, components);
+    const name = getEdgeDisplayName(edge.id, input.design, components, input.workload.requestClasses);
     const carried = edge.carries ?? [];
     const unknownCarried = carried.filter(isUnknown);
     const keyedValues: (readonly [KeyedField, string, number])[] = [

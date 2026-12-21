@@ -2,7 +2,11 @@
 
 import { Fragment } from "react";
 
-import { getEdgeDisplayNameParts, getNodeDisplayName } from "kzkt/design/display-name";
+import {
+  getEdgeDisplayNameParts,
+  getNodeDisplayName,
+  type RequestClassTitle,
+} from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
@@ -18,6 +22,7 @@ import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
 import { components, rules } from "./registry";
+import { useSolveInput } from "./solution-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -83,6 +88,7 @@ const toSubjectPath = (
   subject: FindingSubject,
   design: Pick<Design, "nodes" | "edges">,
   registry: ReadonlyMap<string, ComponentDefinition>,
+  requestClasses: readonly RequestClassTitle[],
 ): SubjectPath => {
   if (subject.kind === "node") return { endpoints: [nodeEndpoint(subject.id, design, registry)] };
 
@@ -96,7 +102,8 @@ const toSubjectPath = (
       nodeEndpoint(edge.from.nodeId, design, registry),
       nodeEndpoint(edge.to.nodeId, design, registry),
     ],
-    qualifier: getEdgeDisplayNameParts(subject.id, design, registry)?.qualifier,
+    qualifier: getEdgeDisplayNameParts(subject.id, design, registry, requestClasses)?.qualifier
+      ?.text,
   };
 };
 
@@ -150,9 +157,10 @@ export function IssuesPanel() {
   const findings = useFindings();
   const isWithheld = useFindingsWithheld();
   const interaction = useInteractionStore();
+  const { workload } = useSolveInput();
 
   const groups = buildIssueGroups(findings, (subject) =>
-    toSubjectPath(subject, { nodes, edges }, components),
+    toSubjectPath(subject, { nodes, edges }, components, workload.requestClasses),
   );
 
   const show = (finding: Finding) => {
@@ -244,7 +252,9 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
                 </Fragment>
               ))}
               {path.qualifier && (
-                <span className="font-normal text-muted-foreground">{path.qualifier}</span>
+                <span className="font-normal whitespace-nowrap text-muted-foreground">
+                  · {path.qualifier}
+                </span>
               )}
               {pathIndex < group.paths.length - 1 && (
                 <span className="-ml-1.5 text-muted-foreground-subtle">,</span>

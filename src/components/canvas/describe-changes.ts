@@ -1,4 +1,8 @@
-import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
+import {
+  getEdgeDisplayName,
+  getNodeDisplayName,
+  type RequestClassTitle,
+} from "kzkt/design/display-name";
 
 import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
@@ -30,6 +34,7 @@ export const describeChanges = (
   beforeDesign: Design,
   afterDesign: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
+  requestClasses: readonly RequestClassTitle[],
 ): string[] => {
   const labelBefore = (id: string) => getNodeDisplayName(id, beforeDesign, components);
   const labelAfter = (id: string) => getNodeDisplayName(id, afterDesign, components);
@@ -81,13 +86,13 @@ export const describeChanges = (
         ? `${labelAfter(nodeId)} ${field} — no longer ${String(before)}`
         : `${labelAfter(nodeId)} ${field} — ${after}`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${getEdgeDisplayName(id, afterDesign, components)}`),
+    ...diff.edgesAdded.map((id) => `connected ${getEdgeDisplayName(id, afterDesign, components, requestClasses)}`),
     ...diff.edgesRemoved.map(
-      (id) => `disconnected ${getEdgeDisplayName(id, beforeDesign, components)}`,
+      (id) => `disconnected ${getEdgeDisplayName(id, beforeDesign, components, requestClasses)}`,
     ),
     ...diff.edgesChanged.map(
       ({ edgeId, patch }) =>
-        `${getEdgeDisplayName(edgeId, afterDesign, components)} — ${Object.keys(patch).join(", ")}`,
+        `${getEdgeDisplayName(edgeId, afterDesign, components, requestClasses)} — ${Object.keys(patch).join(", ")}`,
     ),
     ...diff.groupsAdded.map((id) => `grouped ${id}`),
     ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),
