@@ -6,6 +6,7 @@ import {
   sumRpsAt,
 } from "./by-request-class";
 import {
+  getAllAttemptLoads,
   getEdgeAttemptedRps,
   getFirstAttemptLoads,
   getNextLoads,
@@ -735,6 +736,7 @@ const settleInPasses = (
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };
 
+/** The storm start where a wait cycle leaves no order of the callers to sweep in. */
 const STORM_FACTOR = 20;
 
 /**
@@ -759,14 +761,15 @@ export function propagate(
   const start =
     from === "calm"
       ? calm
-      : new Map(
+      : (getAllAttemptLoads(declaredIndex, entries) ??
+        new Map(
           [...calm].map(([nodeId, rates]): [string, RequestClassRates] => [
             nodeId,
             new Map(
               [...rates].map(([requestClassId, rate]) => [requestClassId, rate * STORM_FACTOR]),
             ),
           ]),
-        );
+        ));
 
   const {
     settled: result,

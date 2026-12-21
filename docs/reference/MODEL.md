@@ -806,9 +806,11 @@ start, where a caller that the full node holds back keeps the ceiling of its sea
 stays only if it settles. Item 32 of §8.
 
 **The recovery figure** _(Phase 56, step 6)_. Each rung below the first break gets a second
-solve, from a storm: each node starts at 20 times its load from the calm start. A rung recovers
-where both solves settle and the storm offers each node its calm load within 1%. At the first
-rung that does not recover, the ladder searches the steps of the slider below it, as for a break.
+solve, from a storm: each node starts at the load where each retried call spends each attempt that
+its budget allows. In a design with a wait cycle, it starts at 20 times its calm load. A rung
+recovers where both solves settle and the storm offers each node its calm load within 1%. At the
+first rung that does not recover, the ladder searches the steps of the slider below it, as for a
+break.
 
 The headroom panel then says "Recovers from a storm up to 3×", and a mark on the slider shows the
 level. Where no level recovers, it says "Does not recover from a storm at any traffic." The
@@ -1349,22 +1351,18 @@ Items 42 to 64 come from a review of the solver on 2026-12-21. It used probes by
 the numeric kernels, 120,006 solves of random designs, and runs against the event simulation. The
 probes and the prototypes are kept outside the repository.
 
-42. The storm start is below a real stall where the retries multiply by more than 20 — §4. The
-    recovery figure starts each node at 20 times its calm load. The attempts multiply along a
-    path: three retried edges with 3 attempts each give 27. Take client → a → b → c → d, with 3
-    attempts and a timeout of 100 ms on each edge. `d` holds 23,000 rps, and the client sends
-    1,000 rps. From 20 times the calm load, the load returns to the calm load. From 26 times, it
-    holds at 1,000, 3,000, 9,000 and 27,000 rps. So the storm solve reports `d` healthy with
-    0.05% errors. The panel then says "Recovers from a storm", but a storm keeps itself alive.
-    The defect affects a node whose rate is above 20 times its calm load. Its rate must also be
-    below its calm load times the product of the attempts on its path. The direction is not safe.
+42. ~~The storm start is below a real stall where the retries multiply by more than 20.~~ **Fixed**
+    — §4, on 2026-12-21. The storm started each node at 20 times its calm load. The attempts
+    multiply along a path: three retried edges with 3 attempts each give 27. Take client → a → b →
+    c → d, with 3 attempts and a timeout of 100 ms on each of the last three edges. `d` holds
+    23,000 rps, and no thread pool is full. In the event simulation, a stall of `d` for 2 s starts
+    a storm that does not end: `a` answers 0 at 900, 1,000 and 1,100 rps, in 5 of 5 seeds. The
+    storm solve gave `d` healthy, and the panel said "Recovers from a storm".
 
-    A prototype starts the storm from the load where each retried call uses each attempt that its
-    budget allows. That load is one sweep, and it is above each fixed point. The prototype reports
-    the stall in the two cases above. It also ran 24 other cases: plain, retried and full-pool
-    trees from 0.5× to 4×. On each, it gives the recovery reading of today, in the same count of
-    rounds or fewer. A design with no live retry then needs no storm solve. Found on 2026-12-21,
-    with a probe by hand. Open.
+    Now a storm starts where each retried call spends each attempt that its budget allows. The
+    solve gives `a` 0 rps at the three rates, with the load offered to `d` within 0.4% of the
+    event simulation. With 2 attempts the chain recovers in both. A design with a wait cycle keeps
+    the start at 20 times, because the one sweep needs an order of the callers.
 
 43. The order of the nodes in the file decides which of two callers gets the room in a full shared
     pool — §1.7. A client sends half of its traffic to `a` and half to `b`, with 16 threads each. Both

@@ -393,6 +393,24 @@ export const getFirstAttemptLoads = (
     getBaseRps(edge, requestClassId, sourceRate, designIndex),
   );
 
+/** The load each node is offered when every retried call spends all the attempts its budget allows. */
+export const getAllAttemptLoads = (
+  designIndex: DesignIndex,
+  entries: ReadonlyMap<string, RequestClassRates>,
+): Map<string, RequestClassRates> | undefined =>
+  getOfferedLoads(
+    designIndex,
+    entries,
+    EMPTY_POOL_CEILINGS,
+    (edge, requestClassId, sourceRate) =>
+      getBaseRps(edge, requestClassId, sourceRate, designIndex) *
+      getAmplification(
+        1,
+        getEdgeAttempts(edge, requestClassId),
+        getEdgeRetryBudgetShare(edge, requestClassId),
+      ),
+  );
+
 /** The load each node is offered next, from the ceilings and the attempts a round found. */
 export const getNextLoads = (
   designIndex: DesignIndex,

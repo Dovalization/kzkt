@@ -775,6 +775,59 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * timeout.
  *
  * The product owner's words: "Sign off, land it." Signed off on 2026-12-21.
+ *
+ * ── A storm starts where every retried call spends all its attempts (signed off 2026-12-21) ──
+ *
+ * A solve from a storm started each node at 20 times its calm load. Attempts
+ * multiply along a path, so three retried edges with 3 attempts each give 27,
+ * and a storm started below the load that keeps it alive. It now starts at the
+ * load where each retried call spends each attempt that its budget allows. A
+ * design with a wait cycle keeps the start at 20 times. MODEL.md §8 item 42.
+ *
+ * Only solves from a storm move. What the change repairs: a → b → c → d, with 3
+ * attempts and a timeout of 100 ms on each edge, and `d` at 23,000 rps. After a
+ * stall of 2 s, the event simulation answers 0 at `a`, in 5 of 5 seeds.
+ *
+ *   entry rps   d offered: simulation   before           after
+ *       900                 24,255      939, healthy     24,300, saturated
+ *     1,000                 26,961      1,044, healthy   27,000, saturated
+ *     1,100                 29,603      1,148, healthy   29,700, saturated
+ *
+ * What else moved: the 13-node retried bench tree from a storm, at 4, 8 and 16
+ * times its traffic. Each of these solves ends `oscillating`, before and after.
+ * No status moved.
+ *
+ *   n0 served          5,869.8 → 5,575.2 rps    n1 errors    6.55% → 7.02%
+ *   n0 p50             1,090.2 → 1,311.6 ms     n3 served    5,747.0 → 5,765.7 rps
+ *   n0 errors at 4×    94.62% → 97.28%          n4 offered   11,980.6 → 11,988.0 rps
+ *   n0 errors at 8×    97.31% → 98.64%          n4 errors    4.89% → 4.95%
+ *   n0 errors at 16×   98.65% → 99.32%
+ *   n1 offered         12,190.2 → 12,246.8 rps
+ *   n1 served          11,400.0 → 11,395.6 rps
+ *   n1 p50             208.1 → 219.5 ms
+ *
+ * Neither n0 figure is right. The event simulation answers 11,779 rps at n0
+ * where its calls run in parallel, and 7,609 rps in sequence. That defect was
+ * there before.
+ *
+ * The wider checks, before against after:
+ * - 23,660 solves (the starters, the one-edit designs, the bench trees and the
+ *   designs with a cycle): 76 differ, all from a storm. 41 of them change only
+ *   their rounds. 83 do not settle, before and after, and no status moved.
+ * - Past the 13-node tree, the 251-node tree at 16× moves by up to 3.2 × 10⁻⁶ on
+ *   a figure of a node, and by 2.2 × 10⁻⁵ on one term, the errors that n0
+ *   inherits. `checkout.fan-out` at 8, 16 and 24× moves by up to 1.1 × 10⁻⁵ on a
+ *   figure (the errors of `ledger`), and by 1.1 × 10⁻⁴ on one term, a queueing
+ *   time of 0.0009 ms. The other moves are 1.4 × 10⁻⁷ or less, or at the limit
+ *   of a double.
+ * - 854 solves of derived-rate components, of wait cycles with a timeout and of
+ *   retried pools: 39 figures move by up to 3.7 × 10⁻⁵, all from a storm. 122 do
+ *   not settle, before and after.
+ * - `one-edit-sweep.ts`: 0 of 23,520 differ, and 75 do not settle on each side.
+ *   `one-edit-fleets.mts`: 0 of 20,448 differ. `signoff.ts`, `starter-levels.ts`
+ *   and the ten board testbeds: the same.
+ *
+ * Nothing in this file moved. The product owner signed off on 2026-12-21.
  */
 
 const REGISTRY = buildComponentRegistry();
