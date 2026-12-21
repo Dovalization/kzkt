@@ -1,12 +1,12 @@
 "use client";
 
+import { getEdgeDisplayName } from "kzkt/design/display-name";
 import { getEdge } from "kzkt/design/lookup";
 
 import { buildEdgeSelection } from "@/board/store";
 import { formatRps } from "@/shared/lib/format";
 
 import { useInteractionStore } from "../interaction-provider";
-import { edgeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign, useSolveInput } from "../solution-provider";
 import { ConfidenceLabel, toTermSoftTier } from "./confidence-mark";
@@ -104,7 +104,7 @@ export function Formula({
     workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
   const getEdgeName = (edgeId: string): string =>
-    getEdge(design, edgeId)?.label ?? edgeLabel(edgeId, design, components);
+    getEdge(design, edgeId)?.label ?? getEdgeDisplayName(edgeId, design, components);
   const selectEdge = (edgeId: string): void => {
     interaction.getState().setSelection(buildEdgeSelection(edgeId));
     onSelectEdge?.();

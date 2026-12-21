@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { SUGGESTED_GROUP_TAGS } from "kzkt/design/design";
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,6 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { FieldSelect } from "./field-select";
 import { OwnersField } from "./owners-field";
@@ -180,7 +180,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
           </p>
         )}
         {memberNodeIds.map((nodeId) => {
-          const label = nodeLabel(nodeId, { nodes }, components);
+          const label = getNodeDisplayName(nodeId, { nodes }, components);
           return (
             <div key={nodeId} className="flex items-center justify-between gap-2">
               <span className="text-sm">{label}</span>
@@ -224,7 +224,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
               value={chosenChild}
               options={candidates.map((node) => ({
                 value: node.id,
-                label: nodeLabel(node.id, { nodes }, components),
+                label: getNodeDisplayName(node.id, { nodes }, components),
               }))}
               onValueChange={setChildDraft}
             />

@@ -3,6 +3,7 @@
 import { cloneElement, useMemo, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
+import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
 import { getNode } from "kzkt/design/lookup";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -23,7 +24,6 @@ import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/sh
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { Reading } from "./inspector/reading";
-import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { runWithUndoToast } from "./undo-toast";
@@ -246,16 +246,16 @@ const describeMutation = (
 ): string => {
   switch (command.op) {
     case "setReplicas": {
-      const target = nodeLabel(command.nodeId, design, components);
+      const target = getNodeDisplayName(command.nodeId, design, components);
       return `sets replicas on ${target} to ${command.replicas}`;
     }
     case "setParam": {
-      const target = nodeLabel(command.nodeId, design, components);
+      const target = getNodeDisplayName(command.nodeId, design, components);
       const field = paramLabel(command.nodeId, command.key, design, components);
       return `sets ${field} on ${target} to ${String(command.value)}`;
     }
     case "patchEdge": {
-      const target = edgeLabel(command.edgeId, design, components);
+      const target = getEdgeDisplayName(command.edgeId, design, components);
       return describeEdgePatch(command.patch, target);
     }
     // The three cases above are the only ops a fix ever builds — everything
@@ -285,15 +285,15 @@ const subjectLabel = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string =>
   subject.kind === "node"
-    ? nodeLabel(subject.id, design, components)
-    : edgeLabel(subject.id, design, components);
+    ? getNodeDisplayName(subject.id, design, components)
+    : getEdgeDisplayName(subject.id, design, components);
 
 /**
  * `FixUnreachable`'s own message names its subject by raw id — accurate for
  * a stack trace, unreadable in a dialog. Each reason has one "why", so this
  * rebuilds the sentence from the finding's own subjects (already in hand —
  * `resolveFixForFinding` was called with the same `finding`) resolved through
- * the same `nodeLabel`/`edgeLabel` chain every other label in this file goes
+ * the same `getNodeDisplayName`/`getEdgeDisplayName` chain every other label in this file goes
  * through, rather than parsing the thrown string.
  */
 const describeUnreachable = (

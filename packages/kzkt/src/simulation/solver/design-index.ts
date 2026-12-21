@@ -1,3 +1,4 @@
+import { getNodeDisplayName } from "../../design/display-name";
 import { toRequestClassEntryRates } from "../workload";
 import {
   addRequestClassRate,
@@ -438,22 +439,13 @@ export type UnknownRequestClassValue =
 const listKeyedValues = <T>(value: ByRequestClass<T> | undefined): (readonly [string, T])[] =>
   value !== undefined && isByRequestClassWrapped(value) ? Object.entries(value.byRequestClass) : [];
 
-const toNodeName = (
-  nodeId: string,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  const node = design.nodes.find((each) => each.id === nodeId);
-  return node?.label ?? components.get(node?.componentId ?? "")?.title ?? nodeId.slice(0, 8);
-};
-
 const toEdgeName = (
   edge: Edge,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string =>
   edge.label ??
-  `${toNodeName(edge.from.nodeId, design, components)} → ${toNodeName(edge.to.nodeId, design, components)}`;
+  `${getNodeDisplayName(edge.from.nodeId, design, components)} → ${getNodeDisplayName(edge.to.nodeId, design, components)}`;
 
 export const findUnknownRequestClassValues = (
   input: SolveInput,
@@ -467,7 +459,7 @@ export const findUnknownRequestClassValues = (
       .filter(([requestClassId]) => isUnknown(requestClassId))
       .map(([requestClassId, value]) => ({
         subject: { kind: "node", id: node.id },
-        name: toNodeName(node.id, input.design, components),
+        name: getNodeDisplayName(node.id, input.design, components),
         field: "rateLimitRps",
         requestClassId,
         value,

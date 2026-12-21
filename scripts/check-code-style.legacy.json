@@ -274,10 +274,6 @@
       "endpoints": 1,
       "nodeEndpoint": 1
     },
-    "src/components/canvas/node-label.ts": {
-      "edgeLabel": 1,
-      "nodeLabel": 1
-    },
     "src/components/canvas/repository-actions.ts": {
       "draftMessage": 1,
       "dropBranch": 1

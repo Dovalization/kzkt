@@ -2,13 +2,13 @@
 
 import { type RefObject } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge } from "kzkt/design/lookup";
 
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction } from "./interaction-provider";
-import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolution, useSolvedDesign } from "./solution-provider";
 
@@ -29,7 +29,7 @@ export function WaitsOnTooltip({ hostRef }: WaitsOnTooltipProps) {
   if (!waitedOnEdge) return null;
 
   const waitedOnNodeId = waitedOnEdge.to.nodeId;
-  const name = nodeLabel(waitedOnNodeId, design, components);
+  const name = getNodeDisplayName(waitedOnNodeId, design, components);
   const waitedOnStatus = solution.nodes[waitedOnNodeId]?.status ?? "idle";
 
   return (

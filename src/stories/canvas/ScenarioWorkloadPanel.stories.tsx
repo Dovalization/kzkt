@@ -1,8 +1,8 @@
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 
 import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
-import { nodeLabel } from "@/components/canvas/node-label";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Scenario } from "kzkt/scenario/scenario";
@@ -52,7 +52,7 @@ const sourceOptionsFor = (scenario: Scenario) => {
 
   return design.nodes.map((node) => ({
     id: node.id,
-    label: nodeLabel(node.id, design, components),
+    label: getNodeDisplayName(node.id, design, components),
   }));
 };
 
