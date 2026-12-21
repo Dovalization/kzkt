@@ -141,6 +141,12 @@ baseline:
       note: >-
         One broker accepting batched appends. Streams are built to outrun their
         consumers, and the interesting failure is lag rather than saturation.
+
+        A managed shard holds far less. Kinesis states 1,000 records a second
+        for each shard. Event Hubs states 1,000 events a second for each
+        throughput unit. To model one, set this figure to 1,000 and set the
+        replica count to the number of shards or units. That is a figure for a
+        design, not for the default.
     serviceTimeMs:
       tier: estimate
       note: >-
