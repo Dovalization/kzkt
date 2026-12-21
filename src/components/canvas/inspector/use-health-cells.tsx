@@ -530,7 +530,7 @@ function useBlastRadiusCell(
           <PanelRow key={nodeId} label={label} value={<OutcomeValue outcome={outcome} />} />
         ))}
         {hiddenCount > 0 && (
-          <p className="text-[13px] leading-[22px] text-muted-foreground-subtle">
+          <p className="text-xs leading-[22px] text-muted-foreground-subtle">
             and {String(hiddenCount)} more
           </p>
         )}
