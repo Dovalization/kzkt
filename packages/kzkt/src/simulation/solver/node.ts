@@ -404,9 +404,11 @@ const getContendedShare = (capacity: ResolvedCapacity): number => {
  * The share of the mean service time that a request spends on a server, where `getContendedShare`
  * takes the share of the median. At this share the servers of a replica serve `replicaCapacityRps`.
  */
-export const getContendedShareOfMean = (capacity: ResolvedCapacity): number => {
-  const { p50, p99 } = capacity.serviceTimeMs;
-  const inFlightAtCapacity = (capacity.replicaCapacityRps * toMean(p50, p99)) / 1000;
+export const getContendedShareOfMean = (
+  capacity: ResolvedCapacity,
+  serviceMeanMs: number,
+): number => {
+  const inFlightAtCapacity = (capacity.replicaCapacityRps * serviceMeanMs) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
   return Math.min(1, capacity.parallelServers / inFlightAtCapacity);

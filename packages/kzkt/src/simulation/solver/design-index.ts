@@ -26,6 +26,7 @@ import {
 } from "./node";
 
 import type { PoolWaits } from "./closed-network";
+import type { Means } from "./lognormal";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
@@ -93,6 +94,8 @@ export interface DesignIndex {
    * ceiling searches ask again for most of the same pools at the same load.
    */
   poolWaits: PoolWaits;
+  /** The mean of each (p50, p99) pair. The holding time asks for the same few pairs in each walk. */
+  means: Means;
   /** The nodes that wait on themselves through a synchronous cycle. */
   waitCycleNodeIds: ReadonlySet<string>;
   /** Added to only when the caller of `solve` passed one. */
@@ -263,6 +266,7 @@ export function buildDesignIndex(
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
     retriedWaits: new Map(),
     poolWaits: new Map(),
+    means: new Map(),
     ...(work && { work }),
     shouldKeepSearchCeilingAtFullNode: false,
   };

@@ -30,7 +30,7 @@ import {
   getShedRateFor,
   type NodeIterationTerms,
 } from "./iteration-terms";
-import { toMean, TRACKS } from "./lognormal";
+import { getCachedMean, type Means, toMean, TRACKS } from "./lognormal";
 import { getContendedShareOfMean, getNodeLatencyMs, type ServiceTimeMs } from "./node";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
@@ -298,14 +298,19 @@ const listRequestClassHolds = (
 };
 
 const toHoldingTimeMeanMs = (
+  means: Means,
   hold: RequestClassHold,
   ownP50Ms: number,
   ownP99Ms: number,
 ): number => {
-  const admittedMs = toMean(ownP50Ms + hold.callWaitP50Ms, ownP99Ms + hold.callWaitP99Ms);
+  const admittedMs = getCachedMean(
+    means,
+    ownP50Ms + hold.callWaitP50Ms,
+    ownP99Ms + hold.callWaitP99Ms,
+  );
   if (hold.refused === undefined) return admittedMs;
   const { share, othersP50Ms, othersP99Ms } = hold.refused;
-  const refusedMs = toMean(ownP50Ms + othersP50Ms, ownP99Ms + othersP99Ms);
+  const refusedMs = getCachedMean(means, ownP50Ms + othersP50Ms, ownP99Ms + othersP99Ms);
   return (1 - share) * admittedMs + share * refusedMs;
 };
 
@@ -327,10 +332,11 @@ export const getHoldingTime = (
   nodeId: string,
   terms: NodeIterationTerms,
 ): HoldingTime => {
+  const { means } = round.designIndex;
   const resolved = terms.entry?.resolved;
   const holds = listRequestClassHolds(round, nodeId, terms);
   const serviceTime = resolved?.serviceTimeMs;
-  const idleMeanMs = toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
+  const idleMeanMs = getCachedMean(means, serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
   const { holdingTimeMeanMs, bareHoldingTimeMeanMs, ownWorkMeanMs } =
     holds.length === 0
       ? {
@@ -342,12 +348,13 @@ export const getHoldingTime = (
           (sum, hold) => ({
             holdingTimeMeanMs:
               sum.holdingTimeMeanMs +
-              hold.share * toHoldingTimeMeanMs(hold, hold.ownWorkP50Ms, hold.ownWorkP99Ms),
+              hold.share * toHoldingTimeMeanMs(means, hold, hold.ownWorkP50Ms, hold.ownWorkP99Ms),
             bareHoldingTimeMeanMs:
               sum.bareHoldingTimeMeanMs +
-              hold.share * toHoldingTimeMeanMs(hold, hold.serviceP50Ms, hold.serviceP99Ms),
+              hold.share * toHoldingTimeMeanMs(means, hold, hold.serviceP50Ms, hold.serviceP99Ms),
             ownWorkMeanMs:
-              sum.ownWorkMeanMs + hold.share * toMean(hold.serviceP50Ms, hold.serviceP99Ms),
+              sum.ownWorkMeanMs +
+              hold.share * getCachedMean(means, hold.serviceP50Ms, hold.serviceP99Ms),
           }),
           { holdingTimeMeanMs: 0, bareHoldingTimeMeanMs: 0, ownWorkMeanMs: 0 },
         );
@@ -360,7 +367,7 @@ export const getHoldingTime = (
     return { holdingTimeMeanMs, effectiveHoldingTimeMeanMs: holdingTimeMeanMs };
   }
 
-  const serviceDemandMeanMs = ownWorkMeanMs * getContendedShareOfMean(resolved);
+  const serviceDemandMeanMs = ownWorkMeanMs * getContendedShareOfMean(resolved, idleMeanMs);
   const network: ClosedNetwork = {
     threadCount: resolved.concurrency,
     serverCount: Math.max(1, resolved.parallelServers),
@@ -403,7 +410,12 @@ export const getHoldingTimeSplit = (
           (sum, hold) =>
             sum +
             hold.share *
-              toHoldingTimeMeanMs(hold, hold.ownWorkP50Ms, hold.ownWorkP99Ms) *
+              toHoldingTimeMeanMs(
+                iteration.designIndex.means,
+                hold,
+                hold.ownWorkP50Ms,
+                hold.ownWorkP99Ms,
+              ) *
               getOwnWorkShare(hold),
           0,
         );
