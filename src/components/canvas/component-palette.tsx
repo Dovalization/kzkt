@@ -613,27 +613,39 @@ function MatchCount() {
 }
 
 /**
- * `cmdk` 1.1.1 chooses the highlighted row after a search, and after the rows first mount, from
- * inside the layout pass that is about to mark that row. It reads the highlighted row from the
- * DOM too early, so `aria-activedescendant` is empty when the palette opens, and after a search
- * it names the row that was highlighted before. 1.1.1 is the latest release. This copies the id
- * of the row marked `aria-selected` once the rows are marked, in the same commit.
+ * `cmdk` 1.1.1 marks the highlighted row from inside the layout pass, after the rows first mount,
+ * after a search, and after the scope replaces every row. It reads the highlighted row from the DOM
+ * too early, so `aria-activedescendant` is empty when the palette opens and names a row that is
+ * gone after a change of rows. 1.1.1 is the latest release. This follows the rows in the DOM, and
+ * copies the id of the row marked `aria-selected` as soon as the mark moves, before the next paint.
  */
 function KeepActiveDescendantCurrent() {
   const anchor = useRef<HTMLSpanElement>(null);
-  const highlightedValue = useCommandState((state) => state.value);
-  const search = useCommandState((state) => state.search);
 
   useLayoutEffect(() => {
     const root = anchor.current?.closest("[cmdk-root]");
     if (!root) return;
 
-    const highlightedRow = root.querySelector('[cmdk-item][aria-selected="true"]');
-    for (const element of root.querySelectorAll("[cmdk-input], [cmdk-list]")) {
-      if (highlightedRow) element.setAttribute("aria-activedescendant", highlightedRow.id);
-      else element.removeAttribute("aria-activedescendant");
-    }
-  }, [highlightedValue, search]);
+    const copyHighlightedRowId = () => {
+      const highlightedRow = root.querySelector('[cmdk-item][aria-selected="true"]');
+      for (const element of root.querySelectorAll("[cmdk-input], [cmdk-list]")) {
+        if (highlightedRow) element.setAttribute("aria-activedescendant", highlightedRow.id);
+        else element.removeAttribute("aria-activedescendant");
+      }
+    };
+
+    copyHighlightedRowId();
+    const observer = new MutationObserver(copyHighlightedRowId);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-selected"],
+    });
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   return <span ref={anchor} hidden />;
 }
