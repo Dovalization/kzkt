@@ -57,6 +57,9 @@ export const RING_TONE: Record<Tone, string> = {
  * "on the way" — this is a ramp along a two-point line, not a gradient anyone
  * will sample.
  */
+/** A place a design cannot go yet: a Git provider that is not connected, or has nowhere to write. */
+export const UNAVAILABLE_PLACE_TEXT = "text-place-unavailable";
+
 export const mixColour = (from: number, to: number, amount: number): number => {
   const t = Math.min(1, Math.max(0, amount));
   const channel = (shift: number) => {

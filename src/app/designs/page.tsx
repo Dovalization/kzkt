@@ -16,6 +16,7 @@ import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { findClientHost, findConnectableGitProviders } from "@/git-provider/config";
 import { buildConnectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
+import { buildInstallUrl } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { env } from "@/shared/infra/env";
 import { hasOwnAddress, SHARED_STORE } from "@/workspace/local-store";
@@ -39,11 +40,15 @@ export default async function DesignsPage() {
   const connectionsByKey = await readCurrentConnections();
   const connections = Object.values(connectionsByKey);
   const isAddressed = hasOwnAddress(store);
-  const gitProviders = findConnectableGitProviders(env).map((gitProvider) => ({
-    gitProvider,
-    isConnected:
-      buildConnectionKey(gitProvider, findClientHost(env, gitProvider)) in connectionsByKey,
-  }));
+  const gitProviders = findConnectableGitProviders(env).map((gitProvider) => {
+    const host = findClientHost(env, gitProvider);
+    return {
+      gitProvider,
+      isConnected: buildConnectionKey(gitProvider, host) in connectionsByKey,
+      repositoryChoiceUrl:
+        gitProvider === "github" ? buildInstallUrl(env, host) : `https://${host}/projects/new`,
+    };
+  });
   const newDesign = isAddressed ? (
     <NewDesign store={store} author={author} gitProviders={gitProviders} />
   ) : undefined;

@@ -249,6 +249,44 @@ export const GitHubConnected: Story = {
   },
 };
 
+/**
+ * A provider that is connected but has nowhere to write is a dim row too, with the step that
+ * gives it somewhere.
+ */
+export const NothingToWrite: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-nothing-to-write", addressSegment: "ada" },
+    gitProviders: [
+      {
+        gitProvider: "github",
+        isConnected: true,
+        repositoryChoiceUrl: "https://github.com/apps/kzkt/installations/new",
+      },
+      {
+        gitProvider: "gitlab",
+        isConnected: true,
+        repositoryChoiceUrl: "https://gitlab.com/projects/new",
+      },
+    ],
+    fetchTargets: async () => ({ success: true, data: { kind: "listed", targets: [] } }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(await within(homes).findByText("No repository to write to yet")).toBeVisible();
+    await expect(
+      within(homes).getByRole("link", { name: "Choose repositories on GitHub" }),
+    ).toHaveAttribute("href", "https://github.com/apps/kzkt/installations/new");
+    await expect(within(homes).getByText("No project to write to yet")).toBeVisible();
+    await expect(
+      within(homes).getByRole("link", { name: "Create a project on GitLab" }),
+    ).toHaveAttribute("href", "https://gitlab.com/projects/new");
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+  },
+};
+
 /** With both connected, every home is a row of one radio group, and this browser is chosen first. */
 export const SeveralHomes: Story = {
   args: {
