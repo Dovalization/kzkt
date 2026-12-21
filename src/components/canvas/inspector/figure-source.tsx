@@ -27,6 +27,8 @@ interface FigureInfoProps {
   onChoose: (source: ChosenSource) => void;
   /** The whole help text of the figure, shown when it says more than its first sentence. */
   help?: string | undefined;
+  /** What else a source marks, where the design keeps one source for more than this figure. */
+  scopeNote?: string | undefined;
 }
 
 export const toFigureSource = (
@@ -87,6 +89,7 @@ export function FigureInfo({
   offered,
   defaultText,
   onChoose,
+  scopeNote,
 }: FigureInfoProps) {
   const [isOpen, setOpen] = useState(false);
   const groupName = useId();
@@ -151,6 +154,7 @@ export function FigureInfo({
               );
             })}
           </fieldset>
+          {scopeNote && <p className="text-xs text-muted-foreground">{scopeNote}</p>}
         </PopoverContent>
       </Popover>
     </span>

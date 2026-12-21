@@ -126,13 +126,13 @@ export const BreakerAndFallback: Story = {
     );
     await expect(panel.getByText(/the tripping itself/)).toBeVisible();
 
-    // The breaker's help shows its first sentence, and the button beside the label holds the rest.
+    // The breaker's help shows its first sentence, and the ⋯ beside the label holds the rest.
     await expect(
       panel.getByText("Your estimate of how often it is open, as a percent."),
     ).toBeVisible();
     await expect(panel.queryByText(/The model cannot trip or close a breaker/)).toBeNull();
     await expect(
-      panel.getByRole("button", { name: "More about Circuit breaker, open share" }),
+      panel.getByRole("button", { name: "Options for Circuit breaker, open share: stated" }),
     ).toBeVisible();
   },
 };
