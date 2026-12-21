@@ -4,7 +4,7 @@ import { type KeyboardEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Check, HardDrive, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -27,6 +27,8 @@ import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
+
+import { StoreIcon } from "./store-icon";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { LocalStore } from "@/workspace/local-store";
@@ -228,7 +230,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
               onSelect={() => {
                 setDestination(THIS_BROWSER);
               }}
-              icon={<HardDrive aria-hidden className="size-4" />}
+              icon={<StoreIcon store={store} className="size-4" />}
               title={storeTitle}
               detail={browserDetail}
             />

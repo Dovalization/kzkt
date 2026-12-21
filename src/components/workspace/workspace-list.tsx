@@ -23,6 +23,8 @@ import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
+import { StoreIcon } from "./store-icon";
+
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
@@ -68,7 +70,12 @@ interface DesignLinkProps {
 
 export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
   const { workspaceId } = store;
-  const title = toStoreTitle(store);
+  const title = (
+    <span className="inline-flex items-center gap-2">
+      <StoreIcon store={store} className="size-4" />
+      {toStoreTitle(store)}
+    </span>
+  );
   const storeHref = sceneHref.localStore(store.addressSegment);
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
