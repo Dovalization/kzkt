@@ -1627,7 +1627,7 @@ describe("the derivation of a ceiling", () => {
     );
     const trace = result.nodes.api?.ceilingDerivation;
 
-    expect(trace?.equation).toBe("ceiling = threads ÷ (ownWork + callWait + poolWait)");
+    expect(trace?.equation).toBe("ceiling = threads / (ownWork + callWait + poolWait)");
     expect(trace?.terms.map((term) => term.label)).toEqual([
       "threads",
       "ownWork",
@@ -1656,7 +1656,7 @@ describe("the derivation of a ceiling", () => {
     );
     const trace = result.nodes.api?.ceilingDerivation;
 
-    expect(trace?.equation).toBe("ceiling = threads ÷ (ownWork + callWait)");
+    expect(trace?.equation).toBe("ceiling = threads / (ownWork + callWait)");
     expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "ownWork", "callWait"]);
     expect(rebuilt(result.nodes.api) / (trace?.result ?? 1)).toBeCloseTo(1, 2);
   });
