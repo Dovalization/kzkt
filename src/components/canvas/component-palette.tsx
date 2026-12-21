@@ -152,6 +152,16 @@ export const paletteFilter = (value: string, search: string, keywords?: string[]
   return Math.max(defaultFilter(value, search), productScore);
 };
 
+/** Highest score first. The sort is stable, so equal scores keep the order they came in. */
+const rankBySearch = (list: ComponentDefinition[], search: string): ComponentDefinition[] =>
+  list
+    .map((component) => ({
+      component,
+      score: paletteFilter(rowValue(component), search, component.products ?? []),
+    }))
+    .sort((left, right) => right.score - left.score)
+    .map((row) => row.component);
+
 /** Registry order within a category, categories in the order of `CATEGORY_ORDER`. */
 const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] =>
   CATEGORY_ORDER.map((category): [string, ComponentDefinition[]] => [
@@ -354,13 +364,22 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       : byCategory(all);
 
   /*
-   * A search is one list. `cmdk` ranks the rows of a group and leaves the groups where they
-   * are, so with the headings kept, a CDN that matched exactly sat under "Everything else"
-   * and Return took the first row of "Suggested" instead.
+   * A search is one list, in score order. `cmdk` ranks the rows of a group and leaves the groups
+   * where they are, so with the headings kept, a CDN that matched exactly sat under "Everything
+   * else" and Return took the first row of "Suggested" instead. It also sorts only the rows already
+   * in the DOM: a row that a pasted search makes visible keeps React's order.
    */
   const isSearching = search.trim() !== "";
   const groups: [string, ComponentDefinition[]][] = isSearching
-    ? [["", listedGroups.flatMap(([, list]) => list)]]
+    ? [
+        [
+          "",
+          rankBySearch(
+            listedGroups.flatMap(([, list]) => list),
+            search,
+          ),
+        ],
+      ]
     : listedGroups;
 
   /**
