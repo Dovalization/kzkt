@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   describeImpactOutcome,
-  formatAlreadyCaption,
+  formatHeadroomCause,
   formatReachingTraffic,
   formatTakenCaption,
   formatTakenName,
@@ -13,13 +13,17 @@ import type { NodeImpact } from "kzkt/simulation/solve-diff";
 /** The words of the health card (ADR-052), each one as the product owner approved it. */
 
 describe("the Headroom captions", () => {
-  it("say what a node that fails today already does", () => {
-    expect(formatAlreadyCaption("shedding")).toBe("already shedding");
-    expect(formatAlreadyCaption("saturated")).toBe("already saturated");
+  it("name the limit a node reaches, cause first", () => {
+    expect(formatHeadroomCause("queueing")).toBe("concurrency limit reached");
+    expect(formatHeadroomCause("limited")).toBe("rate limit reached");
+    expect(formatHeadroomCause("saturated")).toBe("capacity reached");
+    expect(formatHeadroomCause("shedding")).toBe("shed threshold reached");
+    expect(formatHeadroomCause("down")).toBe("no replicas running");
   });
 
-  it("say a pool is already exhausted, rather than repeat the status word", () => {
-    expect(formatAlreadyCaption("queueing")).toBe("pool already exhausted");
+  it("name no limit for a node that still copes", () => {
+    expect(formatHeadroomCause("healthy")).toBeUndefined();
+    expect(formatHeadroomCause("idle")).toBeUndefined();
   });
 
   it("say the traffic that reaches the node at its figure", () => {
@@ -37,12 +41,13 @@ describe("the Headroom captions", () => {
 
 describe("the If this dies caption", () => {
   it("leaves the count to the figure, so it is said once", () => {
-    expect(formatTakenCaption(3)).toBe("go down with it");
-    expect(formatTakenCaption(1)).toBe("goes down with it");
+    expect(formatTakenCaption(3)).toBe("nodes go down with it");
+    expect(formatTakenCaption(1)).toBe("node goes down with it");
   });
 
   it("keeps the count in the name for a screen reader", () => {
-    expect(formatTakenName(3)).toBe("If this dies, takes 3 with it");
+    expect(formatTakenName(3)).toBe("If this dies, 3 nodes go down with it");
+    expect(formatTakenName(1)).toBe("If this dies, 1 node goes down with it");
   });
 });
 

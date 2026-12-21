@@ -53,10 +53,8 @@ describe("the three cells", () => {
     selectNode("orders");
 
     expect(cellOf("now")).toHaveAccessibleName("Healthy, 10% utilisation");
-    expect(cellOf("headroom")).toHaveAccessibleName(
-      "Headroom 4.25×, then exhausts its thread pool",
-    );
-    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies, takes \d+ with it$/);
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit reached");
+    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies, \d+ nodes? go(es)? down with it$/);
   });
 
   it("show the status, the headroom and the count in the compact card", () => {
@@ -84,7 +82,7 @@ describe("what breaks if this dies", () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("dies"));
 
-    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
     expect(panel.getByText("Receipt mailer")).toBeInTheDocument();
@@ -104,7 +102,11 @@ describe("what breaks if this dies", () => {
   it("says nothing else goes down in words, and never shows a 0", () => {
     selectNode("mailer");
 
-    expect(within(cellOf("dies")).getByText("Nothing else goes down")).toBeInTheDocument();
+    // The calmest answer is no louder than a caption.
+    expect(within(cellOf("dies")).getByText("Nothing else goes down")).toHaveClass(
+      "text-xs",
+      "text-muted-foreground-subtle",
+    );
     expect(cellOf("dies")).toHaveAccessibleName("If this dies, nothing else goes down");
     expect(within(cellOf("dies", "compact")).getByText("—")).toBeInTheDocument();
     expect(cellOf("dies", "compact")).toHaveAccessibleName("If this dies, nothing else goes down");
@@ -149,15 +151,13 @@ describe("the hover panels", () => {
 
     while (document.activeElement !== cellOf("headroom")) await user.tab();
 
-    expect(await findPanel()).toHaveTextContent("Headroom 4.25×, then exhausts its thread pool");
+    expect(await findPanel()).toHaveTextContent("Headroom 4.25×, concurrency limit reached");
   });
 
   it("are each cell's description, so a focus reads the name and then the detail", () => {
     selectNode("orders");
 
-    expect(cellOf("headroom")).toHaveAccessibleName(
-      "Headroom 4.25×, then exhausts its thread pool",
-    );
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit reached");
     expect(cellOf("headroom")).toHaveAccessibleDescription(/Holds at 4×, not at 4\.25×/);
     expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*p99 of the answered/);
   });

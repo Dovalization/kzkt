@@ -69,7 +69,7 @@ const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
 const waitForSettledHeadroom = (canvasElement: HTMLElement) =>
   waitFor(
     () => {
-      expect(healthCell(canvasElement, /^Headroom \d+(\.\d+)?×, then /)).toBeVisible();
+      expect(healthCell(canvasElement, /^Headroom \d+(\.\d+)?×, /)).toBeVisible();
     },
     { timeout: HEADROOM_TIMEOUT_MS },
   );
@@ -102,7 +102,7 @@ export const HeadroomNamesTheThreadPool: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(healthCell(canvasElement, /^Headroom /)).getByText("exhausts its thread pool"),
+      within(healthCell(canvasElement, /^Headroom /)).getByText("concurrency limit reached"),
     ).toBeVisible();
   },
 };

@@ -18,12 +18,11 @@ import { useSolveInput } from "../solution-provider";
 import { BlastRadiusChanges, findTakenWithIt, ImpactRow } from "./blast-radius";
 import { WorkingSweep } from "./health-card";
 import {
-  formatAlreadyCaption,
+  formatHeadroomCause,
   formatReachingTraffic,
   formatTakenCaption,
   formatTakenName,
 } from "./health-card-words";
-import { STATUS_VERB } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { BlastRadiusWork } from "./use-blast-radius";
@@ -109,7 +108,7 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
 
 /** A node that gives way at today's traffic: no figure, and the status it is already in. */
 const buildNoHeadroomCell = (status: NodeStatus, detail?: ReactNode): HealthCellWords => {
-  const caption = formatAlreadyCaption(status);
+  const caption = formatHeadroomCause(status);
   return {
     kind: "headroom",
     label: "Headroom",
@@ -117,7 +116,7 @@ const buildNoHeadroomCell = (status: NodeStatus, detail?: ReactNode): HealthCell
     figure: renderMuted("—"),
     compactFigure: renderMuted("—"),
     caption,
-    name: `No headroom: ${caption}`,
+    name: caption ? `No headroom, ${caption}` : "No headroom",
     detail,
   };
 };
@@ -173,7 +172,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
     }
 
     const figure = formatFactor(point.atTrafficFactor);
-    const caption = STATUS_VERB[point.status];
+    const caption = formatHeadroomCause(point.status);
     const holds =
       range.lowerFactor > 0 && `Holds at ${formatFactor(range.lowerFactor)}, not at ${figure}`;
 
@@ -184,7 +183,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         figure: <span className={TEXT_TONE[tone]}>{figure}</span>,
         compactFigure: <span className={TEXT_TONE[tone]}>{figure}</span>,
         caption,
-        name: `Headroom ${figure}, then ${caption}`,
+        name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
         detail: (
           <>
             {reading && <p className="text-muted-foreground">{reading.detail}</p>}
@@ -290,7 +289,9 @@ function useBlastRadiusCell(
       ...base,
       tone: STATUS_COLOUR.idle,
       figure: (
-        <span className="truncate text-xs text-muted-foreground">Nothing else goes down</span>
+        <span className="truncate text-xs text-muted-foreground-subtle">
+          Nothing else goes down
+        </span>
       ),
       isFigureWide: true,
       compactFigure: renderMuted("—"),

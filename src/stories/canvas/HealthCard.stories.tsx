@@ -46,8 +46,8 @@ const SETTLED_HEADROOM: HealthCellWords = {
   tone: "status-shedding",
   figure: toned("4.25×"),
   compactFigure: toned("4.25×"),
-  caption: "starts shedding",
-  name: "Headroom 4.25×, then starts shedding",
+  caption: "shed threshold reached",
+  name: "Headroom 4.25×, shed threshold reached",
   detail: (
     <>
       <p className="text-muted-foreground">Holds at 4×, not at 4.25×</p>
@@ -62,8 +62,8 @@ const TAKES_THREE: HealthCellWords = {
   tone: "status-saturated",
   figure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
   compactFigure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
-  caption: "go down with it",
-  name: "If this dies, takes 3 with it",
+  caption: "nodes go down with it",
+  name: "If this dies, 3 nodes go down with it",
   detail: <p className="text-muted-foreground">Checkout API, Load balancer, Shoppers</p>,
 };
 
@@ -128,8 +128,10 @@ const visibleText = (canvasElement: HTMLElement, text: string) =>
 /** The run ended: the first factor where it gives way, and the nodes a stop takes with it. */
 export const Settled: Story = {
   play: async ({ canvasElement }) => {
-    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("4.25×starts shedding");
-    await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3go down with it");
+    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent(
+      "4.25×shed threshold reached",
+    );
+    await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3nodes go down with it");
 
     // Three rows of 32 px, and the figures end on one line while the captions start on one line.
     const rows = rowsOf(canvasElement);
@@ -142,7 +144,7 @@ export const Settled: Story = {
       return text.getBoundingClientRect().right;
     });
     await expect(new Set(figureRights.map(Math.round)).size).toBe(1);
-    const captionLefts = ["utilisation", "starts shedding", "go down with it"].map(
+    const captionLefts = ["utilisation", "shed threshold reached", "nodes go down with it"].map(
       (caption) => within(canvasElement).getByText(caption).getBoundingClientRect().left,
     );
     await expect(new Set(captionLefts.map(Math.round)).size).toBe(1);
@@ -150,8 +152,8 @@ export const Settled: Story = {
 };
 
 /**
- * The longest caption, "exhausts its thread pool", fits at 360 px. Beside "Pool exhausted", the
- * widest status word, Chromium on Linux cuts it with "…", and the row's name keeps the words.
+ * The longest caption, "concurrency limit reached", fits at 360 px beside "Healthy". Beside a wider
+ * status word, Chromium on Linux can cut it with "…", and the row's name keeps the words.
  */
 export const LongestCaption: Story = {
   args: {
@@ -159,14 +161,14 @@ export const LongestCaption: Story = {
       NOW,
       {
         ...SETTLED_HEADROOM,
-        caption: "exhausts its thread pool",
-        name: "Headroom 4.25×, then exhausts its thread pool",
+        caption: "concurrency limit reached",
+        name: "Headroom 4.25×, concurrency limit reached",
       },
       TAKES_THREE,
     ],
   },
   play: async ({ canvasElement }) => {
-    const caption = within(canvasElement).getByText("exhausts its thread pool");
+    const caption = within(canvasElement).getByText("concurrency limit reached");
     await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };
@@ -244,7 +246,9 @@ export const NothingBreaks: Story = {
         label: "If this dies",
         tone: "status-idle",
         figure: (
-          <span className="truncate text-xs text-muted-foreground">Nothing else goes down</span>
+          <span className="truncate text-xs text-muted-foreground-subtle">
+            Nothing else goes down
+          </span>
         ),
         isFigureWide: true,
         compactFigure: muted("—"),
@@ -255,6 +259,11 @@ export const NothingBreaks: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(cell(canvasElement, /^If this dies/).textContent).not.toMatch(/\b0\b/);
+
+    const nothingElse = getComputedStyle(within(canvasElement).getByText("Nothing else goes down"));
+    const caption = getComputedStyle(within(canvasElement).getByText("utilisation"));
+    await expect(nothingElse.fontSize).toBe(caption.fontSize);
+    await expect(nothingElse.color).toBe(caption.color);
 
     const figure = within(cell(canvasElement, /^Headroom/)).getByText("≥16×");
     await expect(figure.scrollWidth).toBeLessThanOrEqual(figure.clientWidth);
@@ -280,8 +289,8 @@ export const FailsToday: Story = {
         tone: "status-shedding",
         figure: muted("—"),
         compactFigure: muted("—"),
-        caption: "already shedding",
-        name: "No headroom: already shedding",
+        caption: "shed threshold reached",
+        name: "No headroom, shed threshold reached",
       },
       TAKES_THREE,
     ],

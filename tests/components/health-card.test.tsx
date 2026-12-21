@@ -30,8 +30,8 @@ const CELLS: HealthCellWords[] = [
     tone: "status-shedding",
     figure: "4.25×",
     compactFigure: "4.25×",
-    caption: "starts shedding",
-    name: "Headroom 4.25×, then starts shedding",
+    caption: "shed threshold reached",
+    name: "Headroom 4.25×, shed threshold reached",
   },
   {
     kind: "dies",
@@ -39,9 +39,9 @@ const CELLS: HealthCellWords[] = [
     tone: "status-saturated",
     figure: "3",
     compactFigure: "3",
-    caption: "go down with it",
-    name: "If this dies, takes 3 with it",
-    announcement: "If this dies, takes 3 with it",
+    caption: "nodes go down with it",
+    name: "If this dies, 3 nodes go down with it",
+    announcement: "If this dies, 3 nodes go down with it",
   },
 ];
 
@@ -70,8 +70,8 @@ describe("the full card", () => {
 
     expect(screen.getAllByRole("button").map((cell) => cell.getAttribute("aria-label"))).toEqual([
       "Healthy, 22% utilisation",
-      "Headroom 4.25×, then starts shedding",
-      "If this dies, takes 3 with it",
+      "Headroom 4.25×, shed threshold reached",
+      "If this dies, 3 nodes go down with it",
     ]);
   });
 
@@ -81,7 +81,7 @@ describe("the full card", () => {
 
     expect(headroom.getByText("Headroom")).toBeInTheDocument();
     expect(headroom.getByText("4.25×")).toBeInTheDocument();
-    expect(headroom.getByText("starts shedding")).toBeInTheDocument();
+    expect(headroom.getByText("shed threshold reached")).toBeInTheDocument();
   });
 
   it("is three rows one line high, so the card is one height in every state", () => {
@@ -143,7 +143,7 @@ describe("the full card", () => {
     render(<HealthCard cells={CELLS} />);
 
     expect(screen.getAllByRole("status").map((region) => region.textContent)).toContain(
-      "If this dies, takes 3 with it",
+      "If this dies, 3 nodes go down with it",
     );
   });
 });
@@ -160,8 +160,8 @@ describe("the compact card", () => {
   it("keeps the full words as each cell's name", () => {
     render(<CompactHealthCard cells={CELLS} />);
 
-    expect(screen.getByRole("button", { name: "If this dies, takes 3 with it" })).toHaveTextContent(
-      "3",
-    );
+    expect(
+      screen.getByRole("button", { name: "If this dies, 3 nodes go down with it" }),
+    ).toHaveTextContent("3");
   });
 });
