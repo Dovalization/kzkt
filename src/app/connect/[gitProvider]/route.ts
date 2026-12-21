@@ -3,8 +3,14 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
 import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
-import { buildEndpoints, CONNECT_SCOPES, toGitProviderClient } from "@/git-provider/config";
-import { DEFAULT_GIT_PROVIDER_HOST, GitProvider, GitProviderHost } from "@/git-provider/identity";
+import {
+  buildEndpoints,
+  CONNECT_SCOPES,
+  findClientHost,
+  findConnectableGitProviders,
+  toGitProviderClient,
+} from "@/git-provider/config";
+import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
   buildConnectState,
   CONNECT_COOKIE,
@@ -39,15 +45,19 @@ export async function GET(
   const gitProvider = GitProvider.safeParse((await params).gitProvider);
   if (!gitProvider.success) return connectionsWith(request, "unknown-provider");
 
-  const host = GitProviderHost.safeParse(
-    request.nextUrl.searchParams.get("host") ?? DEFAULT_GIT_PROVIDER_HOST[gitProvider.data],
-  );
-  if (!host.success) return connectionsWith(request, "bad-host");
-
-  const client = toGitProviderClient(env, gitProvider.data);
   // Not configured on this deployment. The surface offers no button for it, so
   // arriving here means a hand-typed URL rather than a user going wrong.
-  if (!client) return connectionsWith(request, "unknown-provider");
+  if (!findConnectableGitProviders(env).includes(gitProvider.data)) {
+    return connectionsWith(request, "unknown-provider");
+  }
+
+  // A client is registered at one host, so a host other than its own is refused before anything
+  // leaves for it.
+  const host = GitProviderHost.safeParse(
+    request.nextUrl.searchParams.get("host") ?? findClientHost(env, gitProvider.data),
+  );
+  const client = host.success ? toGitProviderClient(env, gitProvider.data, host.data) : undefined;
+  if (!host.success || !client) return connectionsWith(request, "bad-host");
 
   const { nonce, cookie } = buildConnectState(
     { gitProvider: gitProvider.data, host: host.data },

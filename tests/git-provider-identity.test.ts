@@ -223,7 +223,7 @@ describe("the connection a sign-in establishes", () => {
   it("is the gitProvider you signed in with, already connected", () => {
     // You do not "connect GitHub" after signing in with GitHub. That is asking
     // somebody to say the same thing twice.
-    expect(buildSignInConnection("github", { access_token: "gho_first" })).toEqual({
+    expect(buildSignInConnection("github", { access_token: "gho_first" }, "github.com")).toEqual({
       gitProvider: "github",
       host: "github.com",
       capability: "identity",
@@ -236,9 +236,9 @@ describe("the connection a sign-in establishes", () => {
     // OAuth authorises and installation grants; only the first happened here.
     // Claiming `repos` would send somebody to push a design that cannot be
     // pushed.
-    expect(buildSignInConnection("github", { access_token: "gho_first" })?.capability).toBe(
-      "identity",
-    );
+    expect(
+      buildSignInConnection("github", { access_token: "gho_first" }, "github.com")?.capability,
+    ).toBe("identity");
   });
 
   it("is nothing for a way in that is not a Git gitProvider", () => {
@@ -246,12 +246,22 @@ describe("the connection a sign-in establishes", () => {
     // behind them. Auth.js's provider id doubles as ours where they overlap, so
     // this is one question
     // rather than a list of names to keep in step.
-    expect(buildSignInConnection("sso", { access_token: "oidc_token" })).toBeUndefined();
-    expect(buildSignInConnection("dev", { access_token: "whatever" })).toBeUndefined();
+    expect(
+      buildSignInConnection("sso", { access_token: "oidc_token" }, "github.com"),
+    ).toBeUndefined();
+    expect(
+      buildSignInConnection("dev", { access_token: "whatever" }, "github.com"),
+    ).toBeUndefined();
+  });
+
+  it("is at the host of the deployment's client, which an Enterprise Server names", () => {
+    expect(
+      buildSignInConnection("github", { access_token: "ghe_first" }, "ghe.acme.test")?.host,
+    ).toBe("ghe.acme.test");
   });
 
   it("is nothing when the gitProvider issued no token", () => {
-    expect(buildSignInConnection("github", {})).toBeUndefined();
+    expect(buildSignInConnection("github", {}, "github.com")).toBeUndefined();
   });
 });
 

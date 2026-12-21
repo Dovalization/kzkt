@@ -1,19 +1,28 @@
 import "server-only";
 
+import { findClientHost, toServedConnections } from "@/git-provider/config";
 import {
   applyConnectionUpdate,
   buildSignInConnection,
+  GitProvider,
   parseConnections,
   SignedInAccount,
   withConnection,
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/credential-exchange";
 import { toAccountLogin, toGitHubLogin } from "@/shared/infra/account-login";
+import { env } from "@/shared/infra/env";
 
 import type { GitProviderConnections } from "@/git-provider/identity";
 import type { NextAuthConfig } from "next-auth";
 
 type JwtCallback = NonNullable<NonNullable<NextAuthConfig["callbacks"]>["jwt"]>;
+
+/** A sign-in through a Git provider happens at the host of its client. */
+const toSignInHost = (authProviderId: string): string => {
+  const gitProvider = GitProvider.safeParse(authProviderId);
+  return gitProvider.success ? findClientHost(env, gitProvider.data) : "";
+};
 
 type ConnectionUpdate = (connections: GitProviderConnections) => Promise<GitProviderConnections>;
 
@@ -53,7 +62,7 @@ const buildJwtCallback =
       token["gitHubLogin"] = toGitHubLogin(accountSignIn);
       const parsed = SignedInAccount.safeParse(account);
       const connection = parsed.success
-        ? buildSignInConnection(account.provider, parsed.data)
+        ? buildSignInConnection(account.provider, parsed.data, toSignInHost(account.provider))
         : undefined;
       // Absent for SSO and for the developer sign-in, neither of which is a
       // provider. Left absent rather than marked expired: there was never a
@@ -62,7 +71,7 @@ const buildJwtCallback =
       return token;
     }
 
-    const connections = parseConnections(token["connections"]);
+    const connections = toServedConnections(parseConnections(token["connections"]), env);
     if (Object.keys(connections).length === 0) return token;
 
     token["connections"] = await updateConnections(connections);

@@ -6,13 +6,16 @@ import { z } from "zod";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ConnectionList } from "@/components/auth/connection-list";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import { Input } from "@/components/ui/input";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { ConnectionListSkeleton } from "@/components/ui/skeletons";
-import { findConnectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { buildConnectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
+import {
+  findClientHost,
+  findConnectableGitProviders,
+  GIT_PROVIDER_NAME,
+} from "@/git-provider/config";
+import { buildConnectionKey } from "@/git-provider/identity";
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
@@ -21,7 +24,7 @@ import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
-import type { GitProvider, PublicConnection } from "@/git-provider/identity";
+import type { PublicConnection } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -33,12 +36,6 @@ export const metadata: Metadata = {
  * Parsed rather than read, and an unrecognised reason renders nothing at all.
  */
 const ConnectionsSearchParams = z.object({ error: z.string().optional() });
-
-/** What a person runs, for each provider that takes a host. */
-const HOSTED_PROVIDER_NAME: Record<GitProvider, string> = {
-  github: "GitHub Enterprise Server",
-  gitlab: "self-managed GitLab",
-};
 
 interface ConnectionsPageProps {
   searchParams: Promise<z.input<typeof ConnectionsSearchParams>>;
@@ -71,7 +68,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   const gitProviders = findConnectableGitProviders(env);
   const addable = gitProviders.filter(
     (gitProvider) =>
-      !connected.has(buildConnectionKey(gitProvider, DEFAULT_GIT_PROVIDER_HOST[gitProvider])),
+      !connected.has(buildConnectionKey(gitProvider, findClientHost(env, gitProvider))),
   );
 
   /*
@@ -85,10 +82,6 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
       .map((connection) => [connection.connectionKey, buildInstallUrl(env, connection.host)])
       .filter(([, url]) => url !== undefined),
   ) as Record<string, string>;
-
-  const hostedProviderNames: string[] = [];
-  for (const gitProvider of gitProviders)
-    hostedProviderNames.push(HOSTED_PROVIDER_NAME[gitProvider]);
 
   const parsedParams = ConnectionsSearchParams.safeParse(await searchParams);
   const failure = parsedParams.success ? toFailure(parsedParams.data.error) : undefined;
@@ -144,42 +137,6 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
             ))}
           </div>
         </div>
-      )}
-
-      {gitProviders.length > 0 && (
-        <form method="get" className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">A host you run</h2>
-          <p className="text-sm leading-snug text-muted-foreground">
-            Give the host of your {hostedProviderNames.join(" or ")}. Write no scheme and no path.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="text"
-              name="host"
-              required
-              placeholder="git.acme.com"
-              aria-label="Git provider host"
-              className="w-56"
-            />
-            {/*
-              One form, one button per gitProvider, each with its own `formAction`.
-              A native GET submit builds `?host=…` on the button's URL, so the
-              whole control needs no client state and no select.
-            */}
-            {gitProviders.map((gitProvider) => (
-              <Button
-                key={gitProvider}
-                type="submit"
-                variant="outline"
-                size="sm"
-                formAction={`/connect/${gitProvider}`}
-              >
-                <GitProviderMark gitProvider={gitProvider} data-icon="inline-start" />
-                {GIT_PROVIDER_NAME[gitProvider]}
-              </Button>
-            ))}
-          </div>
-        </form>
       )}
     </PageShell>
   );
@@ -255,7 +212,7 @@ const FAILURES: Record<ConnectFailure, string> = {
   declined: "Access was not granted. Nothing changed.",
   exchange: "That Git provider would not complete the connection. Try again.",
   "unknown-provider": "That Git provider is not available on this deployment.",
-  "bad-host": "That is not a hostname. Give the host on its own, with no scheme and no path.",
+  "bad-host": "This deployment does not connect to that host.",
 };
 
 /** Anything else in `?error=` is somebody editing the URL, and says nothing. */

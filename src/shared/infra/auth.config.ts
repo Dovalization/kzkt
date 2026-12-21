@@ -1,6 +1,7 @@
 import GitHub from "next-auth/providers/github";
 
-import { CONNECT_SCOPES, toGitProviderClient } from "@/git-provider/config";
+import { CONNECT_SCOPES, findClientHost, toGitProviderClient } from "@/git-provider/config";
+import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
@@ -22,7 +23,8 @@ if (!env.AUTH_SECRET) {
   throw new Error("Auth is required: set AUTH_SECRET. See .env.example.");
 }
 
-const githubClient = toGitProviderClient(env, "github");
+const githubHost = findClientHost(env, "github");
+const githubClient = toGitProviderClient(env, "github", githubHost);
 
 if (!githubClient && !devSignInEnabled(env)) {
   throw new Error(
@@ -42,6 +44,10 @@ const githubProviders = githubClient
         clientId: githubClient.clientId,
         clientSecret: githubClient.clientSecret,
         authorization: { params: { scope: CONNECT_SCOPES.github } },
+        // A GitHub Enterprise Server signs in at its own host, where its client is registered.
+        ...(githubHost === DEFAULT_GIT_PROVIDER_HOST.github
+          ? {}
+          : { enterprise: { baseUrl: `https://${githubHost}` } }),
       }),
     ]
   : [];

@@ -261,6 +261,7 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
 export const buildSignInConnection = (
   authProviderId: string,
   account: SignedInAccount,
+  host: string,
 ): GitProviderConnection | undefined => {
   const gitProvider = GitProvider.safeParse(authProviderId);
   if (!gitProvider.success) return undefined;
@@ -270,7 +271,7 @@ export const buildSignInConnection = (
 
   return {
     gitProvider: gitProvider.data,
-    host: DEFAULT_GIT_PROVIDER_HOST[gitProvider.data],
+    host,
     capability: "identity",
     source: "sign-in",
     credential,

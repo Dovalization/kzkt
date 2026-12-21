@@ -6,7 +6,10 @@ import {
   findConnectableGitProviders,
   GRANTED_CAPABILITY,
   toGitProviderClient,
+  toServedConnections,
 } from "@/git-provider/config";
+
+import type { GitProviderConnection } from "@/git-provider/identity";
 
 /**
  * Where each Git provider answers, and what the app asks it for.
@@ -16,8 +19,10 @@ import {
  * guards it belongs beside it.
  */
 
-const GITHUB = { AUTH_GITHUB_ID: "id", AUTH_GITHUB_SECRET: "secret" };
-const GITLAB = { AUTH_GITLAB_ID: "id", AUTH_GITLAB_SECRET: "secret" };
+/** The hosts a deployment has when it names none. */
+const HOSTS = { AUTH_GITHUB_HOST: "github.com", AUTH_GITLAB_HOST: "gitlab.com" };
+const GITHUB = { ...HOSTS, AUTH_GITHUB_ID: "id", AUTH_GITHUB_SECRET: "secret" };
+const GITLAB = { ...HOSTS, AUTH_GITLAB_ID: "id", AUTH_GITLAB_SECRET: "secret" };
 
 describe("what the app asks a user for", () => {
   it("asks GitHub for identity and nothing that touches a repository", () => {
@@ -94,25 +99,65 @@ describe("which providers a deployment can offer", () => {
     // invisible to anybody who does not have one.
     expect(findConnectableGitProviders(GITHUB)).toEqual(["github"]);
     expect(findConnectableGitProviders({ ...GITHUB, ...GITLAB })).toEqual(["github", "gitlab"]);
-    expect(findConnectableGitProviders({})).toEqual([]);
+    expect(findConnectableGitProviders(HOSTS)).toEqual([]);
   });
 
   it("counts a half-configured provider as absent", () => {
     // Not one that mostly works — one that fails at the token exchange, after
     // the user has already granted access on the provider's own screen.
-    expect(toGitProviderClient({ AUTH_GITLAB_ID: "id" }, "gitlab")).toBeUndefined();
-    expect(toGitProviderClient({ AUTH_GITLAB_SECRET: "secret" }, "gitlab")).toBeUndefined();
+    expect(
+      toGitProviderClient({ ...HOSTS, AUTH_GITLAB_ID: "id" }, "gitlab", "gitlab.com"),
+    ).toBeUndefined();
+    expect(
+      toGitProviderClient({ ...HOSTS, AUTH_GITLAB_SECRET: "secret" }, "gitlab", "gitlab.com"),
+    ).toBeUndefined();
     expect(findConnectableGitProviders({ ...GITHUB, AUTH_GITLAB_ID: "id" })).toEqual(["github"]);
   });
 
   it("reads each provider's own pair, never the other's", () => {
     // The mistake this would hide: GitLab connecting with GitHub's client id,
     // which fails at the provider with a message nobody here can improve.
-    expect(toGitProviderClient({ ...GITHUB, ...GITLAB }, "github")).toEqual({
+    expect(toGitProviderClient({ ...GITHUB, ...GITLAB }, "github", "github.com")).toEqual({
       clientId: "id",
       clientSecret: "secret",
     });
-    expect(toGitProviderClient(GITHUB, "gitlab")).toBeUndefined();
-    expect(toGitProviderClient(GITLAB, "github")).toBeUndefined();
+    expect(toGitProviderClient(GITHUB, "gitlab", "gitlab.com")).toBeUndefined();
+    expect(toGitProviderClient(GITLAB, "github", "github.com")).toBeUndefined();
+  });
+});
+
+describe("the host of a client", () => {
+  it("is the only host its client is offered for", () => {
+    expect(toGitProviderClient(GITHUB, "github", "github.com")).toBeDefined();
+    expect(toGitProviderClient(GITHUB, "github", "GitHub.com")).toBeDefined();
+    expect(toGitProviderClient(GITHUB, "github", "ghe.acme.test")).toBeUndefined();
+    expect(toGitProviderClient(GITLAB, "gitlab", "localhost:4010")).toBeUndefined();
+  });
+
+  it("is the one a deployment names, and then the default host has no client", () => {
+    const selfManaged = { ...GITLAB, AUTH_GITLAB_HOST: "git.acme.test" };
+
+    expect(toGitProviderClient(selfManaged, "gitlab", "git.acme.test")).toBeDefined();
+    expect(toGitProviderClient(selfManaged, "gitlab", "gitlab.com")).toBeUndefined();
+    expect(findConnectableGitProviders(selfManaged)).toEqual(["gitlab"]);
+  });
+
+  it("marks a held connection away from it unavailable, and leaves the rest", () => {
+    const at = (host: string): GitProviderConnection => ({
+      gitProvider: "gitlab",
+      host,
+      capability: "repositories",
+      source: "connect",
+      credential: { kind: "active", accessToken: "token" },
+    });
+    const revoked: GitProviderConnection = { ...at("gitlab.com"), credential: { kind: "revoked" } };
+
+    expect(
+      toServedConnections({ own: at("gitlab.com"), other: at("git.example.test") }, GITLAB),
+    ).toEqual({
+      own: at("gitlab.com"),
+      other: { ...at("git.example.test"), credential: { kind: "unavailable" } },
+    });
+    expect(toServedConnections({ revoked }, GITLAB)).toEqual({ revoked });
   });
 });
