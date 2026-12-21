@@ -131,6 +131,15 @@ describe("the panels past the ends of the ladder", () => {
     ).toBeInTheDocument();
     expect(panel.queryByText("What happens")).not.toBeInTheDocument();
     expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
+
+    // The row gives no factor, as the Now row gives no utilisation, and keeps the cause.
+    expect(within(cellOf("headroom")).getByText("—")).toBeInTheDocument();
+    expect(within(cellOf("headroom")).queryByText("≤1×")).not.toBeInTheDocument();
+    expect(within(cellOf("headroom")).getByText("no replicas running")).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveAccessibleName(
+      "Headroom, nothing to measure, no replicas running",
+    );
+    expect(within(cellOf("headroom", "compact")).getByText("—")).toBeInTheDocument();
   });
 });
 
@@ -243,9 +252,7 @@ describe("the hover panels", () => {
     const panel = await openPanel(cellOf("headroom"));
 
     expect(panel.getByText("Holds at").nextSibling).toHaveTextContent("4×");
-    expect(panel.getByText("What happens").nextSibling).toHaveTextContent(
-      "concurrency limit",
-    );
+    expect(panel.getByText("What happens").nextSibling).toHaveTextContent("concurrency limit");
     expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/ rps$/);
     expect(
       panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),

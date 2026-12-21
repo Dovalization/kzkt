@@ -1450,6 +1450,9 @@ The inspector shows three groups, in this order:
      node gives way at 1× or below. The caption is the same limit as above, for example "shed
      threshold reached". The name for a screen reader says the sign in words: "Headroom at most 1×,
      shed threshold reached". The compact card also shows "≤1×". A figure below 1× never shows.
+   - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as the Now
+     figure is, and the caption stays "no replicas running". The name for a screen reader is
+     "Headroom, nothing to measure, no replicas running".
    - The "If this dies" figure is the number of nodes that go down. Its caption is "nodes go down
      with it", or "node goes down with it" for one node, so the number shows once. The name for a
      screen reader keeps the full sentence, for example "If this dies, 3 nodes go down with it".

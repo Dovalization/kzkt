@@ -115,6 +115,8 @@ const IMPACT_ROWS_SHOWN = 5;
 
 /** The words of a Now figure that has no basis, for a screen reader. */
 const NO_UTILISATION_WORDS = "no utilisation to show";
+/** The words of a Headroom figure for a node that is down, for a screen reader. */
+const NO_HEADROOM_WORDS = "nothing to measure";
 
 const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
 
@@ -228,23 +230,24 @@ const buildNoHeadroomCell = (
   const { figure, spokenFigure } = formatAtMostBase(BASE_FACTOR);
   const tone = STATUS_COLOUR[status];
   const figureTone = getStatusTone(status);
-  const name = `Headroom ${spokenFigure}`;
-  const { detail, detailKey } =
-    status === "down"
-      ? { detail: <PanelLine>{DOWN_HEADROOM_LINE}</PanelLine>, detailKey: DOWN_HEADROOM_LINE }
-      : buildHeadroomDetail({
-          holdsAt: range.lowerFactor,
-          cause: caption,
-          trafficRps: undefined,
-          footer: formatHeadroomFooter(point),
-        });
+  const isDown = status === "down";
+  const shownFigure = isDown ? renderMuted("—") : <span className={figureTone}>{figure}</span>;
+  const name = isDown ? `Headroom, ${NO_HEADROOM_WORDS}` : `Headroom ${spokenFigure}`;
+  const { detail, detailKey } = isDown
+    ? { detail: <PanelLine>{DOWN_HEADROOM_LINE}</PanelLine>, detailKey: DOWN_HEADROOM_LINE }
+    : buildHeadroomDetail({
+        holdsAt: range.lowerFactor,
+        cause: caption,
+        trafficRps: undefined,
+        footer: formatHeadroomFooter(point),
+      });
   return {
     cell: {
       kind: "headroom",
       label: "Headroom",
       tone,
-      figure: <span className={figureTone}>{figure}</span>,
-      compactFigure: <span className={figureTone}>{figure}</span>,
+      figure: shownFigure,
+      compactFigure: shownFigure,
       caption,
       name: caption ? `${name}, ${caption}` : name,
       heading: <span className={figureTone}>No headroom</span>,
