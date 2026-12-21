@@ -23,7 +23,12 @@ import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/compo
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
+import {
+  buildRepositoryUrl,
+  decodeAddressSegments,
+  type DesignAddress,
+  parseDesignAddress,
+} from "@/git-provider/repository";
 import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { toRepositoryId } from "@/workspace/repository";
 
@@ -45,9 +50,16 @@ interface DesignAddressPageProps {
   params: Promise<z.input<typeof Params>>;
 }
 
-export async function generateMetadata({ params }: DesignAddressPageProps): Promise<Metadata> {
+const readAddress = async (
+  params: DesignAddressPageProps["params"],
+): Promise<DesignAddress | undefined> => {
   const parsed = Params.safeParse(await params);
-  const address = parsed.success ? parseDesignAddress(parsed.data.address) : undefined;
+  const segments = parsed.success ? decodeAddressSegments(parsed.data.address) : undefined;
+  return segments === undefined ? undefined : parseDesignAddress(segments);
+};
+
+export async function generateMetadata({ params }: DesignAddressPageProps): Promise<Metadata> {
+  const address = await readAddress(params);
   if (!address) return { title: "Designs" };
   if (address.kind === "design") return { title: address.designName };
   if (address.kind === "repository") return { title: address.projectPath };
@@ -58,10 +70,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
   const { store, author } = await requireAccountStore();
   const { workspaceId } = store;
 
-  const parsed = Params.safeParse(await params);
-  if (!parsed.success) notFound();
-
-  const address = parseDesignAddress(parsed.data.address);
+  const address = await readAddress(params);
   if (!address) notFound();
 
   if (address.kind === "host") {

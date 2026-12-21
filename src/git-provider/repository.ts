@@ -93,6 +93,18 @@ export const buildDesignAddressSegments = (address: DesignAddress): string[] => 
 };
 
 /**
+ * Next 16 hands a page its catch-all segments still percent-encoded (`localhost%3A4010`) and
+ * hands `generateMetadata` the same segments decoded. A `%` that starts no escape is refused.
+ */
+export const decodeAddressSegments = (segments: readonly string[]): string[] | undefined => {
+  try {
+    return segments.map((segment) => decodeURIComponent(segment));
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Path segments back into an address, or nothing.
  *
  * **Nothing rather than a guess**, which is the whole point of it being a

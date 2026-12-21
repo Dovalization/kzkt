@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildDesignAddressSegments,
+  decodeAddressSegments,
   type DesignAddress,
   parseDesignAddress,
 } from "@/git-provider/repository";
@@ -164,5 +165,50 @@ describe("the host is normalised the way a connection key is", () => {
     const parsed = parseDesignAddress(["GitHub.COM", "owner", "repo"]);
 
     expect(parsed?.host).toBe("github.com");
+  });
+});
+
+/** An address read the way the address page reads its segments: decoded, then parsed. */
+const readsAs = (segments: string[]) => {
+  const decoded = decodeAddressSegments(segments);
+  return decoded === undefined ? undefined : parseDesignAddress(decoded);
+};
+
+describe("an address read from escaped segments", () => {
+  const address = {
+    kind: "design",
+    host: "git.acme.test:8443",
+    projectPath: "acme/designs",
+    designName: "checkout",
+  } as const;
+
+  it("reads the same whether its segments arrive encoded or decoded", () => {
+    expect(readsAs(["git.acme.test%3A8443", "acme", "designs", "-", "checkout"])).toEqual(address);
+    expect(readsAs(["git.acme.test:8443", "acme", "designs", "-", "checkout"])).toEqual(address);
+  });
+
+  it("reads as nothing when a segment holds an escape that is not valid", () => {
+    expect(readsAs(["git.acme.test%3", "acme", "designs"])).toBeUndefined();
+    expect(readsAs(["git.acme.test%ZZ8443", "acme", "designs"])).toBeUndefined();
+  });
+
+  it("reads as nothing when a segment holds a % that starts no escape", () => {
+    expect(decodeAddressSegments(["github.com", "acme", "50%-off"])).toBeUndefined();
+    expect(readsAs(["github.com", "acme", "designs", "-", "100%"])).toBeUndefined();
+  });
+
+  it("decodes an escaped % once, so it stays a % rather than becoming the character after it", () => {
+    expect(readsAs(["github.com", "acme", "designs", "-", "%2541"])).toMatchObject({
+      designName: "%41",
+    });
+    expect(readsAs(["github.com", "acme", "%2541"])).toMatchObject({ projectPath: "acme/%41" });
+    expect(readsAs(["github.com%2541"])).toBeUndefined();
+  });
+});
+
+describe("a design whose file name holds a character that a URL escapes", () => {
+  it("opens under the name of its file", () => {
+    const segments = ["github.com", "acme", "designs", "-", "payments%20v2"];
+    expect(readsAs(segments)).toMatchObject({ designName: "payments v2" });
   });
 });
