@@ -15,8 +15,11 @@ interface HeadroomLineProps {
   isRunning: boolean;
   /** Why it gives way there, under a settled figure. Absent where nothing gives way. */
   settledReason: string | undefined;
-  /** The tone of the settled figure: the status the node has where it gives way. */
-  tone: Tone;
+  /**
+   * The tone of the settled figure. Only a failure that is already here gives one, the tone of the
+   * status now. A failure at a higher traffic leaves the figure neutral.
+   */
+  tone?: Tone | undefined;
   className?: string | undefined;
 }
 
@@ -62,7 +65,7 @@ export function HeadroomLine({
             {HEADROOM_WORD}
             <span
               aria-hidden={isFigureSpokenOtherwise}
-              className={cn("font-mono", TEXT_TONE[tone])}
+              className={cn("font-mono", tone && TEXT_TONE[tone])}
             >
               {settled.figure}
             </span>

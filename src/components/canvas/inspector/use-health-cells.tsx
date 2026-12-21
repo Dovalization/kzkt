@@ -11,7 +11,12 @@ import { cn } from "@/shared/utils/cn";
 
 import { useBreakingPointReader } from "../headroom";
 import { useHeadroom } from "../headroom-provider";
-import { formatAtMostBase, formatPastCeiling } from "../headroom-range-words";
+import {
+  BASE_FACTOR,
+  failsAtBaseTraffic,
+  formatAtMostBase,
+  formatPastCeiling,
+} from "../headroom-range-words";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
@@ -59,7 +64,6 @@ interface SettledHeadroomCell {
 const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
 
 /** The traffic of today, the first rung of the ladder. */
-const BASE_FACTOR = TRAFFIC_LADDER[0] ?? 1;
 
 const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 const CEILING = formatFactor(CEILING_FACTOR);
@@ -79,9 +83,6 @@ const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
 const renderMuted = (text: string): ReactNode => (
   <span className="text-muted-foreground-subtle">{text}</span>
 );
-
-const failsAtBaseTraffic = (range: HeadroomRange): boolean =>
-  range.upperFactor !== undefined && range.upperFactor <= BASE_FACTOR;
 
 const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
   const tone = STATUS_COLOUR[input.status];

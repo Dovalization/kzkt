@@ -1,4 +1,4 @@
-import { type HeadroomRange, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
+import { type HeadroomRange, TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 
 import { formatFactor } from "@/shared/lib/format";
 
@@ -28,6 +28,13 @@ export const formatPastCeiling = (
   figure: `≥${formatFactor(ceilingFactor)}`,
   spokenFigure: `at least ${formatFactor(ceilingFactor)}`,
 });
+
+/** Today's traffic: the first rung of the ladder. */
+export const BASE_FACTOR = TRAFFIC_LADDER[0] ?? 1;
+
+/** The ladder fails at today's traffic, so the failure is already here and not at a higher one. */
+export const failsAtBaseTraffic = (range: HeadroomRange): boolean =>
+  range.upperFactor !== undefined && range.upperFactor <= BASE_FACTOR;
 
 /**
  * The headroom of a node that already gives way at today's traffic. The ladder fails at today's

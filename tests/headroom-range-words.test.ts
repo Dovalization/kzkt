@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAtMostBase, formatHeadroomRange } from "@/components/canvas/headroom-range-words";
+import {
+  failsAtBaseTraffic,
+  formatAtMostBase,
+  formatHeadroomRange,
+} from "@/components/canvas/headroom-range-words";
 
 const CEILING_FACTOR = 16;
 
@@ -94,5 +98,16 @@ describe("the words of a settled headroom", () => {
 describe("the words of a node that gives way at today's traffic", () => {
   it("say at most today's factor, and say the sign in words", () => {
     expect(formatAtMostBase(1)).toEqual({ figure: "≤1×", spokenFigure: "at most 1×" });
+  });
+});
+
+describe("whether the failure is already here", () => {
+  it("is when the ladder fails at today's traffic", () => {
+    expect(failsAtBaseTraffic({ lowerFactor: 0, upperFactor: 1 })).toBe(true);
+  });
+
+  it("is not when the ladder fails at a higher traffic, or holds to the top", () => {
+    expect(failsAtBaseTraffic({ lowerFactor: 2, upperFactor: 2.5 })).toBe(false);
+    expect(failsAtBaseTraffic({ lowerFactor: 16, upperFactor: undefined })).toBe(false);
   });
 });

@@ -1407,7 +1407,9 @@ The inspector shows three groups, in this order:
      the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way. It takes a colour only when
-     the failure is already here, so "2.5×" and "≥16×" are neutral. The caption gives the limit that it reaches, cause first:
+     the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
+     traffic strip's panel follows the same rule. The pins on the track of the strip keep the tone
+     of their status, because a pin marks the point of the failure. The caption gives the limit that it reaches, cause first:
      "concurrency limit reached", "rate limit reached", "capacity reached" or "shed threshold
      reached". A node with no replicas gives "no replicas running". The caption is the same when
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
