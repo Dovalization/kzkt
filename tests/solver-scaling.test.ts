@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { benchWorkload, retriedTree, tree } from "./bench/designs";
 
 import type { Design } from "kzkt/design/design";
+import type { SolveWork } from "kzkt/simulation/solver";
 
 /**
  * That the solver stays roughly linear in the size of the design.
@@ -48,7 +49,24 @@ const costOf = (nodeCount: number): number => {
   return (performance.now() - started) / iterations;
 };
 
+const countWorkAt = (design: Design, trafficFactor: number) => {
+  const work: SolveWork = { nodeWalkCount: 0, fitCount: 0, trialCount: 0 };
+  const { iterations } = solve(
+    { design, workload: benchWorkload, registryVersion: "scaling", trafficFactor },
+    { components, work },
+  );
+  return { ...work, rounds: iterations };
+};
+
 describe("the solver's cost against the size of the design", () => {
+  it("walks each node a fixed number of times, whatever the size", () => {
+    const small = countWorkAt(tree(50), 1);
+    const large = countWorkAt(tree(250), 1);
+    const growth = large.nodeWalkCount / small.nodeWalkCount;
+
+    expect(growth, `250 nodes took ${growth.toFixed(2)}x the walks of 50`).toBeLessThan(5.5);
+  });
+
   it("grows about linearly, not quadratically", () => {
     const small = costOf(50);
     const large = costOf(250);
@@ -80,18 +98,6 @@ const solveAt = (design: Design, trafficFactor: number) =>
     { components },
   );
 
-/** The faster of `runs` timed solves, after one to warm the JIT. */
-const fastestSolveMs = (design: Design, trafficFactor: number, runs: number) => {
-  solveAt(design, trafficFactor);
-  return Math.min(
-    ...Array.from({ length: runs }, () => {
-      const started = performance.now();
-      solveAt(design, trafficFactor);
-      return performance.now() - started;
-    }),
-  );
-};
-
 /**
  * That a retried design does not grow dearer to solve without anybody noticing.
  *
@@ -100,9 +106,10 @@ const fastestSolveMs = (design: Design, trafficFactor: number, runs: number) => 
  * thread, and nothing failed, because the bench reports and asserts nothing.
  * `docs/evidence/scope-solver-speed.md` has the measurements.
  *
- * The round count is pure, so its bound is exact. The ratio guards the cost of a round, against
- * the plain tree of the same size timed in the same process. Measured 2026-12-19 in this test: 14.3,
- * the same in five runs. The bound leaves room for noise and fails on a round that costs 40% more.
+ * Each bound here is on a count, and a count is pure. A time ratio against the plain tree stood in
+ * for the cost of a round until 2026-12-21: it read 14.3 on one machine and 20.09 on a CI runner,
+ * against a bound of 20. Measured 2026-12-21 at 2x: 8,250 node walks and 5,185 fits a round. Each
+ * bound is 15% above.
  */
 describe("the cost of a retried design", () => {
   const retried = retriedTree(251);
@@ -116,11 +123,12 @@ describe("the cost of a retried design", () => {
     ).toBe(true);
   });
 
-  it("costs less than 20 times the plain tree of the same size", () => {
-    const plainMs = fastestSolveMs(tree(251), 2, 5);
-    const retriedMs = fastestSolveMs(retried, 2, 2);
-    const ratio = retriedMs / plainMs;
+  it("walks and fits no more a round than it did", () => {
+    const { nodeWalkCount, fitCount, rounds } = countWorkAt(retried, 2);
+    const walksPerRound = nodeWalkCount / rounds;
+    const fitsPerRound = fitCount / rounds;
 
-    expect(ratio, `the retried tree cost ${ratio.toFixed(1)}x the plain tree`).toBeLessThan(20);
-  }, 30_000);
+    expect(walksPerRound, "node walks a round").toBeLessThanOrEqual(9_500);
+    expect(fitsPerRound, "fits a round").toBeLessThanOrEqual(6_000);
+  });
 });

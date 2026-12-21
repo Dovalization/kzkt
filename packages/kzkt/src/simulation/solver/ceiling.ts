@@ -533,6 +533,7 @@ function solveCeilings(
       switches.some(({ load, at }) => at > load && at * (1 - 2 * STEP_MARGIN) < load);
 
     return (throughputRps) => {
+      if (designIndex.work) designIndex.work.trialCount += 1;
       waits.on ??= listWaitedOnNodeIds(designIndex, nodeId);
       const request = {
         served: servedInTrial,

@@ -53,6 +53,12 @@ registry lookup of its own (invariant 1). In order:
 
 Rules run afterwards, against the design and this output, and are not part of the model.
 
+`solve` also takes an optional counter, `work`, and adds to it in place. `nodeWalkCount` counts each
+node that a walk computes and does not read from its memo. `fitCount` counts each retried call that the
+solve fits. `trialCount` counts each trial of a ceiling search. It is test instrumentation: only the
+tests and the bench give it, and it does not change a figure.
+`tests/solver-scaling.test.ts` sets bounds on these counts, because a machine cannot change a count.
+
 Load is a vector per request class from the first line (invariant 2). Everything below is stated per
 node per request class unless it says otherwise.
 
