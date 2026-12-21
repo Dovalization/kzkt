@@ -355,3 +355,21 @@ export const withClientWriteShare = (
     }),
   };
 };
+
+/**
+ * The workload with a read class and a write class added that enter at one client, after every
+ * other request class. Their shares add up to one, so the client sends the base rate. The ids are
+ * `<client>-read` and `<client>-write`, or the next free ones.
+ */
+export const withClientReadWritePair = (
+  workload: WorkloadInput,
+  clientId: string,
+  writeShare: number,
+): WorkloadInput => {
+  const takenIds = new Set(workload.requestClasses.map((requestClass) => requestClass.id));
+  const pair = readWriteRequestClassesFrom(clientId, writeShare).map((requestClass) => ({
+    ...requestClass,
+    id: toFreeId(`${clientId}-${requestClass.id}`, takenIds),
+  }));
+  return { ...workload, requestClasses: [...workload.requestClasses, ...pair] };
+};
