@@ -4,10 +4,11 @@ title: CDN
 archetype: cache
 category: networking
 summary: >-
-  Caches responses at the network edge, close to the client, before a request
-  ever reaches the origin. Same absorption mechanism as an application cache
-  — hits are served locally, misses continue on — positioned at the front of
-  the whole system rather than in front of a single datastore.
+  Caches responses at the edge, in front of the whole system. Helps only what is
+  cacheable.
+
+  Same absorption mechanism as an application cache: hits are served locally,
+  misses continue on.
 
 products:
   - CloudFront

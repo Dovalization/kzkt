@@ -5,10 +5,12 @@ archetype: proxy
 category: networking
 canStateRateLimit: true
 summary: >-
-  Spreads requests across replicas and adds a hop. Cheap per request and hard to
-  saturate, which is exactly why it is rarely the thing that breaks — but every
-  call behind it now waits on one more machine, and its own failure takes
-  everything behind it with it.
+  Spreads requests over replicas. Pick it for fan-out, not for policy or
+  caching.
+
+  It adds a hop. Cheap per request and hard to saturate, which is exactly why it
+  is rarely the thing that breaks — but every call behind it now waits on one
+  more machine, and its own failure takes everything behind it with it.
 
 products:
   - Elastic Load Balancing

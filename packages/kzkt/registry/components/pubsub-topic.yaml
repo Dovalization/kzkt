@@ -4,11 +4,13 @@ title: Pub/Sub topic
 archetype: stream
 category: messaging
 summary: >-
-  One publish, one delivery per subscriber. A topic keeps nothing: there is no
-  cursor to rewind and no backlog to replay, so a subscriber that was not
-  listening missed it. What it does have is MULTIPLICATION — wiring a fifth
-  subscriber onto a publisher makes a fifth copy of its whole load, and the
-  publisher's own numbers never move.
+  Every subscriber gets its own copy, now. It keeps nothing for late
+  subscribers.
+
+  There is no cursor to rewind and no backlog to replay, so a subscriber that
+  was not listening missed it. What it does have is MULTIPLICATION — wiring a
+  fifth subscriber onto a publisher makes a fifth copy of its whole load, and
+  the publisher's own numbers never move.
 
 products:
   - Amazon SNS

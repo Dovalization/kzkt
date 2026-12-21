@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { splitFirstSentence } from "@/shared/lib/sentences";
+
 /**
  * The registry files are the test corpus, so they have to stay valid.
  *
@@ -163,6 +165,27 @@ describe("registry/components", () => {
 
   it("keys every component by its own id", () => {
     [...registry.entries()].forEach(([id, component]) => expect(component.id).toBe(id));
+  });
+
+  describe("the line that opens each summary", () => {
+    const countSentences = (text: string): number =>
+      text === "" ? 0 : 1 + countSentences(splitFirstSentence(text).rest);
+    const components = [...registry.values()];
+
+    it.each(components.map((component) => [component.id, component.summary]))(
+      "%s ends its line with a blank line, at most two sentences and 90 characters",
+      (_id, summary) => {
+        expect(summary).toContain("\n");
+        const { first } = splitFirstSentence(summary);
+        expect(first.length).toBeLessThanOrEqual(90);
+        expect(countSentences(first)).toBeLessThanOrEqual(2);
+      },
+    );
+
+    it("gives no two components the same line", () => {
+      const lines = components.map((component) => splitFirstSentence(component.summary).first);
+      expect(new Set(lines).size).toBe(lines.length);
+    });
   });
 });
 

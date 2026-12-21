@@ -4,10 +4,11 @@ title: Search index
 archetype: datastore
 category: storage
 summary: >-
-  A sharded inverted index built for full-text and faceted queries, kept in
-  sync with a source of truth elsewhere rather than being one. Query cost
-  scales with what the query actually does — a term match is cheap, scoring
-  and aggregation are not.
+  Full-text and faceted search. A copy kept beside the database that owns the
+  data.
+
+  It is a sharded inverted index. Query cost scales with what the query actually
+  does — a term match is cheap, scoring and aggregation are not.
 
 products:
   - Elasticsearch
