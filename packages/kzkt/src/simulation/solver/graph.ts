@@ -5,17 +5,16 @@ import {
   sumRps,
   sumRpsAt,
 } from "./by-request-class";
+import { type ServedIteration, serveIteration } from "./ceiling";
+import { getCapacityAt, sumConformingRpsAt } from "./design-index";
+import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
+import { getScaledReplicas } from "./node";
 import {
   getAllAttemptLoads,
   getEdgeAttemptedRps,
   getFirstAttemptLoads,
   getNextLoads,
-  type ServedIteration,
-  serveIteration,
-} from "./ceiling";
-import { getCapacityAt, sumConformingRpsAt } from "./design-index";
-import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
-import { getScaledReplicas } from "./node";
+} from "./offered-loads";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
