@@ -565,9 +565,6 @@
     "src/components/canvas/conflict-dialog.tsx": {
       "ConflictDialog": 2
     },
-    "src/components/canvas/edge-panel-overlay.tsx": {
-      "EdgeOverlayPanel": 1
-    },
     "src/components/canvas/fix-preview.tsx": {
       "PreviewReadings": 1
     },

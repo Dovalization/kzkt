@@ -385,6 +385,8 @@ export const renderEdges = (
   criticalEdges: ReadonlySet<string>,
   /** The edges a selected or hovered card waits on, which brighten to say so. */
   waitedOnEdgeIds: ReadonlySet<string>,
+  /** The edge whose name in the frame has the pointer or the focus. */
+  linkedEdgeId: string | undefined,
   /**
    * The edge whose end is being held, if any. Its own line is not drawn — the
    * pending one has taken its place, and drawing both would show the old
@@ -441,6 +443,27 @@ export const renderEdges = (
     const width = Math.max(1, getWidth(state) * projector.getScaleAt(apexPoint));
     const colour = getColour(isSelected, state);
     const alpha = getAlpha(state);
+
+    // Under everything else this edge draws, so its line, flow and arrowhead stay on top.
+    if (edge.id === linkedEdgeId) {
+      const linkedWidth = width + Math.max(6, 10 * projector.getScaleAt(apexPoint));
+      strokePath(graphics, screenPath);
+      graphics.stroke({
+        color: PALETTE.nodeSelected,
+        width: linkedWidth + 8,
+        alpha: 0.18,
+        cap: "round",
+        join: "round",
+      });
+      strokePath(graphics, screenPath);
+      graphics.stroke({
+        color: PALETTE.nodeSelected,
+        width: linkedWidth,
+        alpha: 0.55,
+        cap: "round",
+        join: "round",
+      });
+    }
 
     /*
      * A HALO for the critical path, for selection, and for the edge a selected or
