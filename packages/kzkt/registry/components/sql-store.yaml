@@ -139,13 +139,19 @@ baseline:
         100` with a socket queue behind it. 512 is that backlog rather than the
         connection limit, which the concurrency states separately.
     concurrency:
-      tier: vendor-claim
+      tier: rule-of-thumb
       note: >-
-        Postgres ships `max_connections: 100`, and the practitioner
-        answer to raising it is a connection pooler rather than a bigger number.
-        128 is that default rounded to the model's own grid. A relational store
-        is the clearest case of the field's meaning: a connection is held for
-        the whole transaction, so slots run out long before capacity does.
+        The size of a connection pool, not a vendor limit. Postgres ships
+        `max_connections: 100`, and the practitioner answer to raising it is a
+        connection pooler rather than a bigger number. 128 is that default
+        rounded to the model's own grid. A relational store is the clearest case
+        of the field's meaning: a connection is held for the whole transaction,
+        so slots run out long before capacity does.
+
+        A pool stays far under the ceiling that a managed service sets. At
+        2 vCPU and 8 GiB, Azure states 859 maximum connections. For RDS, the AWS
+        formula gives about 900, computed and not stated. Cloud SQL states no
+        figure.
     costUnits:
       tier: vendor-claim
       url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json
