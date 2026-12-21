@@ -98,8 +98,14 @@ describe("which providers a deployment can offer", () => {
     // application offers no GitLab button, which is how a second provider stays
     // invisible to anybody who does not have one.
     expect(findConnectableGitProviders(GITHUB)).toEqual(["github"]);
-    expect(findConnectableGitProviders({ ...GITHUB, ...GITLAB })).toEqual(["github", "gitlab"]);
     expect(findConnectableGitProviders(HOSTS)).toEqual([]);
+  });
+
+  it("does not offer GitLab while it is on hold, and still serves a connection from before", () => {
+    const both = { ...GITHUB, ...GITLAB };
+    expect(findConnectableGitProviders(both)).toEqual(["github"]);
+    expect(findConnectableGitProviders(GITLAB)).toEqual([]);
+    expect(toGitProviderClient(both, "gitlab", "gitlab.com")).toBeDefined();
   });
 
   it("counts a half-configured provider as absent", () => {
@@ -139,7 +145,9 @@ describe("the host of a client", () => {
 
     expect(toGitProviderClient(selfManaged, "gitlab", "git.acme.test")).toBeDefined();
     expect(toGitProviderClient(selfManaged, "gitlab", "gitlab.com")).toBeUndefined();
-    expect(findConnectableGitProviders(selfManaged)).toEqual(["gitlab"]);
+
+    const enterprise = { ...GITHUB, AUTH_GITHUB_HOST: "ghe.acme.test" };
+    expect(findConnectableGitProviders(enterprise)).toEqual(["github"]);
   });
 
   it("marks a held connection away from it unavailable, and leaves the rest", () => {

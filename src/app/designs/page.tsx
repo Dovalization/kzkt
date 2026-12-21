@@ -14,6 +14,7 @@ import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-design
 import { NewDesign } from "@/components/workspace/new-design";
 import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
+import { isGitProviderOffered } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { hasOwnAddress, SHARED_STORE } from "@/workspace/local-store";
@@ -34,7 +35,9 @@ export default async function DesignsPage() {
 
   // The redacted summary would do here, but the full set is already what
   // `readCurrentConnections` returns and nothing below it leaves the server.
-  const connections = Object.values(await readCurrentConnections());
+  const connections = Object.values(await readCurrentConnections()).filter((connection) =>
+    isGitProviderOffered(connection.gitProvider),
+  );
   const isAddressed = hasOwnAddress(store);
   const newDesign = isAddressed ? <NewDesign store={store} author={author} /> : undefined;
   const recentStores = [store, SHARED_STORE];

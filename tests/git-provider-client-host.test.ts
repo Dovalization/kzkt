@@ -178,11 +178,19 @@ describe("the start of a connection", () => {
   });
 
   it("goes to the host of the client when the address names none", async () => {
-    const destination = await startConnect("gitlab", "");
+    vi.stubEnv("AUTH_GITHUB_HOST", "ghe.acme.test");
+    const destination = await startConnect("github", "");
 
     expect(`${destination.origin}${destination.pathname}`).toBe(
-      "https://gitlab.com/oauth/authorize",
+      "https://ghe.acme.test/login/oauth/authorize",
     );
+  });
+
+  it("refuses GitLab while it is on hold, where a deployment has a client for it", async () => {
+    const destination = await startConnect("gitlab", "");
+
+    expect(destination.origin).toBe("http://localhost:3000");
+    expect(destination.searchParams.get("error")).toBe("unknown-provider");
   });
 
   it("refuses any other host before it goes anywhere", async () => {

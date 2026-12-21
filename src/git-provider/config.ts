@@ -113,11 +113,25 @@ export const toGitProviderClient = (
   return { clientId, clientSecret };
 };
 
+/**
+ * The providers that no screen offers now, whatever a deployment registers.
+ *
+ * GitLab: the scopes that the app asks for do not cover the list of projects, so a new connection
+ * would find no repository. A connection from before stays in the session, and Connections shows it
+ * and disconnects it. Take GitLab out of this list to offer it again.
+ */
+const GIT_PROVIDERS_ON_HOLD: readonly GitProvider[] = ["gitlab"];
+
+export const isGitProviderOffered = (gitProvider: GitProvider): boolean =>
+  !GIT_PROVIDERS_ON_HOLD.includes(gitProvider);
+
 /** Which providers this deployment can offer at all. */
 export const findConnectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
-  (["github", "gitlab"] as const).filter((gitProvider) =>
-    toGitProviderClient(environment, gitProvider, findClientHost(environment, gitProvider)),
-  );
+  (["github", "gitlab"] as const)
+    .filter(isGitProviderOffered)
+    .filter((gitProvider) =>
+      toGitProviderClient(environment, gitProvider, findClientHost(environment, gitProvider)),
+    );
 
 /**
  * The connections with each one away from its provider's client marked `unavailable`.

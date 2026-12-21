@@ -1,5 +1,6 @@
 "use server";
 
+import { isGitProviderOffered } from "@/git-provider/config";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth } from "@/shared/infra/auth";
@@ -34,7 +35,9 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
   const session = await auth();
   if (!session?.user?.id) return unauthorized();
 
-  const connections = Object.values(await readCurrentConnections());
+  const connections = Object.values(await readCurrentConnections()).filter((connection) =>
+    isGitProviderOffered(connection.gitProvider),
+  );
   if (connections.length === 0) return fail("No Git provider is connected.", 400);
 
   const listings = await Promise.all(
