@@ -70,6 +70,23 @@ describe("the inspector with nothing to show", () => {
     expect(screen.getByText("Inspector closed")).toBeInTheDocument();
   });
 
+  it("stays closed for a selection with no single subject, such as a node and an edge", () => {
+    renderSidebar();
+
+    act(() => {
+      window.interactionStore?.getState().setSelection({
+        nodes: new Set(["orders"]),
+        edges: new Set(["orders->records"]),
+        groups: new Set(),
+      });
+    });
+    expect(screen.getByText("Inspector closed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show the inspector" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it("remembers a hidden inspector for the next selection, and a shown one too", async () => {
     renderSidebar();
 
