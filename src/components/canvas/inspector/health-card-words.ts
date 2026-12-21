@@ -33,8 +33,8 @@ type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
  */
 const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
   queueing: "concurrency limit",
-  limited: "rate limit reached",
-  saturated: "capacity reached",
+  limited: "rate limit",
+  saturated: "capacity",
   shedding: "shed threshold",
   down: "no replicas running",
 };
