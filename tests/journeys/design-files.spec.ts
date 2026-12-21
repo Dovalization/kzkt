@@ -283,7 +283,7 @@ test.describe("local designs kept before they were encrypted", () => {
 
     await expect(offer).toBeHidden();
     await designs.reload();
-    await expect(designs.getByRole("heading", { name: "Recent" })).toBeVisible();
+    await expect(designs.getByRole("link", { name: "Kept before" })).toBeVisible();
     await expect(offer).toBeHidden();
     await designs.goto(opened.address);
     await waitForBoard(designs);
