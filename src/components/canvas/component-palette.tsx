@@ -199,7 +199,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   // `cmdk` keeps a highlight whose row is gone and chooses the first row only when the highlight
   // is empty, so a change of scope clears it. Otherwise the new list opens with nothing highlighted.
   const [highlightedValue, setHighlightedValue] = useState("");
-  const changeScope = (scoped: boolean) => {
+  const handleScopeChange = (scoped: boolean) => {
     setScoped(scoped);
     setHighlightedValue("");
   };
@@ -400,13 +400,13 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     // the trap `keyboard-controls.ts` records for Cmd+Shift+P.
     if (event.code === "KeyS" && event.altKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
-      changeScope(!isScoped);
+      handleScopeChange(!isScoped);
       return;
     }
 
     if (event.key !== "Backspace" || search !== "" || !isScoped) return;
     event.preventDefault();
-    changeScope(false);
+    handleScopeChange(false);
   };
 
   /**
@@ -510,7 +510,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           aria-pressed={isScoped}
           aria-label="Show favourites only"
           onClick={() => {
-            changeScope(!isScoped);
+            handleScopeChange(!isScoped);
           }}
           className="shrink-0"
         >
