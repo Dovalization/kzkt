@@ -1,13 +1,9 @@
 "use client";
 
-import { getEdgeDisplayName } from "kzkt/design/display-name";
-
-import { buildEdgeSelection } from "@/board/store";
 import { formatRps } from "@/shared/lib/format";
 
-import { useInteractionStore } from "../interaction-provider";
-import { components } from "../registry";
-import { useSolution, useSolvedDesign, useSolveInput } from "../solution-provider";
+import { useSolution, useSolveInput } from "../solution-provider";
+import { SubjectLink } from "../subject-link";
 import { ConfidenceLabel, toTermSoftTier } from "./confidence-mark";
 import { toTermTitle, toTitledEquation, toWrappableEquation } from "./term-titles";
 
@@ -115,18 +111,10 @@ export function Formula({
   statedParams,
   onSelectEdge,
 }: FormulaProps) {
-  const interaction = useInteractionStore();
-  const design = useSolvedDesign();
   const { workload } = useSolveInput();
   const requestClassLabels = new Map(
     workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
-  const getEdgeName = (edgeId: string): string =>
-    getEdgeDisplayName(edgeId, design, components, workload.requestClasses);
-  const selectEdge = (edgeId: string): void => {
-    interaction.getState().setSelection(buildEdgeSelection(edgeId));
-    onSelectEdge?.();
-  };
   const { edges } = useSolution();
   const edgeContributions = buildEdgeContributions(derivation.contributors ?? [], edges);
 
@@ -149,16 +137,13 @@ export function Formula({
                 {fromEdge === undefined ? (
                   toTermTitle(term.label)
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      selectEdge(fromEdge);
-                    }}
-                    className="-mx-1 flex items-baseline gap-1 rounded-sm px-1 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
-                  >
-                    {toTermTitle(term.label)} · {getEdgeName(fromEdge)}
-                    <span aria-hidden="true">›</span>
-                  </button>
+                  <span>
+                    {toTermTitle(term.label)} ·{" "}
+                    <SubjectLink
+                      subject={{ kind: "edge", edgeId: fromEdge }}
+                      {...(onSelectEdge && { onSelect: onSelectEdge })}
+                    />
+                  </span>
                 )}
                 {soft && <ConfidenceLabel label={soft.label} />}
               </dt>
@@ -179,17 +164,13 @@ export function Formula({
         <div className="flex flex-col gap-1">
           <h4 className="text-sm font-medium text-muted-foreground">Where it came from</h4>
           {edgeContributions.map((edge) => (
-            <button
-              type="button"
-              key={edge.edgeId}
-              onClick={() => {
-                selectEdge(edge.edgeId);
-              }}
-              className="-mx-1 flex flex-col gap-0.5 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
-            >
+            <div key={edge.edgeId} className="flex flex-col gap-0.5 py-0.5">
               <span className="flex items-baseline justify-between gap-3">
-                <span className="truncate text-sm text-muted-foreground">
-                  {getEdgeName(edge.edgeId)}
+                <span className="min-w-0 text-sm">
+                  <SubjectLink
+                    subject={{ kind: "edge", edgeId: edge.edgeId }}
+                    {...(onSelectEdge && { onSelect: onSelectEdge })}
+                  />
                 </span>
                 <span className="font-mono text-sm">
                   {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
@@ -210,7 +191,7 @@ export function Formula({
                   {formatRps(edge.retriesRps)} rps are retries
                 </span>
               )}
-            </button>
+            </div>
           ))}
         </div>
       )}

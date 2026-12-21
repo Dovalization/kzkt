@@ -141,7 +141,7 @@ export const ARowMovesTheSlider: Story = {
     );
     const firstRow = rows[0];
     if (!firstRow) throw new Error("a node should give way on the starter");
-    const factor = /([\d.]+)×$/.exec(firstRow.textContent)?.[1];
+    const factor = /([\d.]+)×$/.exec(firstRow.getAttribute("aria-label") ?? "")?.[1];
 
     await userEvent.click(firstRow);
     await expect(canvas.getByLabelText("traffic")).toHaveTextContent(factor ?? "");

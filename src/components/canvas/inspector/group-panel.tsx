@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
+import { SubjectLink } from "../subject-link";
 import { FieldSelect } from "./field-select";
 import { OwnersField } from "./owners-field";
 
@@ -176,7 +177,9 @@ export function GroupPanel({ group }: GroupPanelProps) {
           const label = getNodeDisplayName(nodeId, { nodes }, components);
           return (
             <div key={nodeId} className="flex items-center justify-between gap-2">
-              <span className="text-sm">{label}</span>
+              <span className="min-w-0 text-sm">
+                <SubjectLink subject={{ kind: "node", nodeId }} />
+              </span>
               <Button
                 variant="ghost"
                 size="icon-xs"
