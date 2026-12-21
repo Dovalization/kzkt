@@ -382,10 +382,10 @@ export const getCardHeaderBounds = (position: Point): WorldRect => {
 export const LABEL_WIDTH = CARD_SIZE.width - BODY.inset * 2;
 
 /**
- * The pitch of the name's two lines, which is the strip below the crest's dip divided by two
- * less a unit of air above and below. The strip does not grow for a long name.
+ * The pitch of the name's two lines: the strip below the crest's dip divided by two, plus a unit,
+ * so the two lines of the mono at 110% do not touch. The strip does not grow for a long name.
  */
-export const NAME_LINE_HEIGHT = (BODY.labelPad * 2 + BODY.labelHeight) / 2 - 1;
+export const NAME_LINE_HEIGHT = (BODY.labelPad * 2 + BODY.labelHeight) / 2 + 1;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent
