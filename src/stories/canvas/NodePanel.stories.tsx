@@ -1,3 +1,4 @@
+import { buildDesignWithNodeDown } from "kzkt/simulation/blast-radius";
 import { solve } from "kzkt/simulation/solver";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
@@ -5,7 +6,7 @@ import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 import { components, registryVersion } from "@/components/canvas/registry";
 
-import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
+import { canvasHarness, designScene, NODE, seededDesign, solveSeeded } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -113,7 +114,100 @@ export const StatusPanelSaysTheThresholds: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     const panel = await openCellPanel(healthCell(canvasElement, /^Healthy/));
-    await expect(panel.getByText(/^Sheds above/)).toBeVisible();
+    await expect(panel.getByText("Sheds above")).toBeVisible();
+    await expect(panel.getByText("Saturates at")).toBeVisible();
+    const openPanel = document.querySelector("[data-slot=tooltip-content]");
+    await expect(openPanel?.querySelector("[data-slot=utilisation-meter]")).toBeVisible();
+    await expect(openPanel?.querySelector("[data-slot=shed-tick]")).toBeVisible();
+  },
+};
+
+const solveWithNodeDown = (nodeId: string) => {
+  const scene = designScene();
+  if (scene.name !== "design" || !scene.design.workload) throw new Error("a design scene");
+  return solve(
+    {
+      design: buildDesignWithNodeDown(scene.design.design, nodeId),
+      workload: scene.design.workload,
+      trafficFactor: 1,
+      registryVersion,
+    },
+    { components },
+  );
+};
+
+/** A node with no replicas answers nothing, so its panel has one line and no meter. */
+export const StatusPanelOfANodeThatIsDown: Story = {
+  args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },
+  play: async ({ canvasElement }) => {
+    const panel = await openCellPanel(healthCell(canvasElement, /^Down/));
+    await expect(
+      panel.getByText("It answers no requests, so there is no utilisation to show."),
+    ).toBeVisible();
+    await expect(panel.queryByText("Utilisation")).toBeNull();
+    await expect(
+      document.querySelector("[data-slot=tooltip-content] [data-slot=utilisation-meter]"),
+    ).toBeNull();
+  },
+};
+
+/** The concurrency limit gives way first, so the footer says it, with the utilisation there. */
+export const HeadroomPanelSaysWhatHappens: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    await waitForSettledHeadroom(canvasElement);
+    const panel = await openCellPanel(healthCell(canvasElement, /^Headroom /));
+    await expect(panel.getByText("Holds at")).toBeVisible();
+    await expect(panel.getByText("concurrency limit reached")).toBeVisible();
+    await expect(panel.getByText("Traffic")).toBeVisible();
+    await expect(
+      panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
+    ).toBeVisible();
+  },
+};
+
+/** Nothing gives way on the ladder, so the panel gives the traffic at the top and how far it went. */
+export const HeadroomPanelPastTheTop: Story = {
+  args: argsFor(NODE.records, 1),
+  play: async ({ canvasElement }) => {
+    const cell = await waitFor(() => healthCell(canvasElement, /^Headroom at least 16×/), {
+      timeout: HEADROOM_TIMEOUT_MS,
+    });
+    const panel = await openCellPanel(cell);
+    await expect(panel.getByText("Traffic")).toBeVisible();
+    await expect(panel.queryByText("Holds at")).toBeNull();
+    await expect(panel.getByText("Tested up to 16× with no failures.")).toBeVisible();
+  },
+};
+
+/** Seven go down: the worst five are named with where they end, then the rest are counted. */
+export const IfThisDiesPanel: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    const cell = await waitFor(() => healthCell(canvasElement, /^If this dies, \d+ nodes/), {
+      timeout: HEADROOM_TIMEOUT_MS,
+    });
+    const panel = await openCellPanel(cell);
+    const counted = panel.getByText("nodes", { exact: false, selector: "span" });
+    await expect(getComputedStyle(counted).color).toBe(
+      getComputedStyle(panel.getAllByText("100% errors")[0] ?? counted).color,
+    );
+    await expect(panel.getByText("and 2 more")).toBeVisible();
+    await expect(panel.getByText("Whole design")).toBeVisible();
+    await expect(panel.getByText("Errors")).toBeVisible();
+  },
+};
+
+/** Nothing else stops with it, so the heading says so and only the whole design is left. */
+export const IfThisDiesPanelNothingElse: Story = {
+  args: argsFor(NODE.mailer, 1),
+  play: async ({ canvasElement }) => {
+    const cell = await waitFor(
+      () => healthCell(canvasElement, /^If this dies, nothing else goes down$/),
+      { timeout: HEADROOM_TIMEOUT_MS },
+    );
+    const panel = await openCellPanel(cell);
+    await expect(panel.getByText("Nothing else goes down")).toBeVisible();
   },
 };
 
@@ -414,7 +508,9 @@ export const HeaderCompact: Story = {
     await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
-    await expect(header().getByText("10%")).toBeVisible();
+    await expect(
+      within(header().getByRole("button", { name: "Healthy, 10% utilisation" })).getByText("10%"),
+    ).toBeVisible();
     for (const label of ["Offered", "p99", "Shed"]) {
       await expect(header().getByText(label)).toBeVisible();
     }

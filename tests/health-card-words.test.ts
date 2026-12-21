@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   describeImpactOutcome,
   formatHeadroomCause,
-  formatReachingTraffic,
+  formatHeadroomFooter,
+  formatPastCeilingFooter,
   formatTakenCaption,
+  formatTakenHeading,
   formatTakenName,
 } from "@/components/canvas/inspector/health-card-words";
 
@@ -25,17 +27,40 @@ describe("the Headroom captions", () => {
     expect(formatHeadroomCause("healthy")).toBeUndefined();
     expect(formatHeadroomCause("idle")).toBeUndefined();
   });
+});
 
-  it("say the traffic that reaches the node at its figure", () => {
-    const point = {
-      nodeId: "orders",
-      atTrafficFactor: 4.25,
-      status: "queueing" as const,
-      utilisation: 0.43,
-      offeredRps: 2300,
-    };
+describe("the Headroom panel footer", () => {
+  const pointAt = (status: "queueing" | "limited" | "shedding" | "saturated") => ({
+    nodeId: "orders",
+    atTrafficFactor: 4.25,
+    status,
+    utilisation: 0.43,
+    offeredRps: 2300,
+  });
 
-    expect(formatReachingTraffic(point)).toBe("2.3k rps reach it at 4.25×");
+  it("says why, when the limit is reached before utilisation runs out", () => {
+    expect(formatHeadroomFooter(pointAt("queueing"))).toBe(
+      "The concurrency limit is reached first, at 43% utilisation.",
+    );
+    expect(formatHeadroomFooter(pointAt("limited"))).toBe(
+      "The rate limit is reached first, at 43% utilisation.",
+    );
+  });
+
+  it("says nothing when the utilisation is the limit", () => {
+    expect(formatHeadroomFooter(pointAt("shedding"))).toBeUndefined();
+    expect(formatHeadroomFooter(pointAt("saturated"))).toBeUndefined();
+  });
+
+  it("says how far the ladder went past its top rung", () => {
+    expect(formatPastCeilingFooter(16)).toBe("Tested up to 16× with no failures.");
+  });
+});
+
+describe("the If this dies panel heading", () => {
+  it("counts nodes, and the verb agrees with the count", () => {
+    expect(formatTakenHeading(1)).toEqual({ counted: "node", verb: "goes down" });
+    expect(formatTakenHeading(5)).toEqual({ counted: "nodes", verb: "go down" });
   });
 });
 

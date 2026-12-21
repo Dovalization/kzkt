@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  describeRateLimit,
-  formatUtilisationReading,
-  stateLimits,
-} from "@/components/canvas/inspector/status";
+import { describeRateLimit, formatUtilisationReading } from "@/components/canvas/inspector/status";
 
 /**
  * A79: a state word sat beside a figure of load, and nothing said where each state starts.
@@ -18,16 +14,6 @@ describe("formatUtilisationReading", () => {
   it("keeps the figure on its own side of the component's shed limit", () => {
     // 94.9% utilisation on a component that sheds above 95% is not shedding yet.
     expect(formatUtilisationReading(0.949, 0.95)).toBe("94% utilisation");
-  });
-});
-
-describe("stateLimits", () => {
-  it("names the component's own shed limit, and saturation", () => {
-    expect(stateLimits(0.95)).toBe("Sheds above 95% utilisation, and saturates at 100%.");
-  });
-
-  it("names saturation alone where a component sheds nothing before it", () => {
-    expect(stateLimits(1)).toBe("Saturates at 100% utilisation.");
   });
 });
 

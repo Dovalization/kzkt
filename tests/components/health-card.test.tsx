@@ -23,6 +23,7 @@ const CELLS: HealthCellWords[] = [
     compactFigure: "22%",
     caption: "utilisation",
     name: "Healthy, 22% utilisation",
+    heading: "Healthy",
   },
   {
     kind: "headroom",
@@ -32,6 +33,7 @@ const CELLS: HealthCellWords[] = [
     compactFigure: "4.25×",
     caption: "shed threshold reached",
     name: "Headroom 4.25×, shed threshold reached",
+    heading: "Headroom 4.25×",
   },
   {
     kind: "dies",
@@ -41,6 +43,7 @@ const CELLS: HealthCellWords[] = [
     compactFigure: "3",
     caption: "nodes go down with it",
     name: "If this dies, 3 nodes go down with it",
+    heading: "If this dies, 3 nodes go down",
     announcement: "If this dies, 3 nodes go down with it",
   },
 ];
@@ -54,6 +57,7 @@ const SHEDDING_NOW: HealthCellWords = {
   compactFigure: "93%",
   caption: "utilisation",
   name: "Shedding, 93% utilisation",
+  heading: "Shedding",
 };
 
 const WITH_SHEDDING: HealthCellWords[] = [SHEDDING_NOW, ...CELLS.slice(1)];
@@ -120,6 +124,7 @@ describe("the full card", () => {
       tone: "status-idle",
       compactFigure: "—",
       name: "If this dies, nothing else goes down",
+      heading: "Nothing else goes down",
       figure: "Nothing else goes down",
       isFigureWide: true,
       caption: undefined,
