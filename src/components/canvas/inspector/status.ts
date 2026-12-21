@@ -42,15 +42,6 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
 export const formatUtilisationReading = (utilisation: number, shedAbove?: number): string =>
   `${formatUtilisation(utilisation, shedAbove)} utilisation`;
 
-/**
- * Where each state starts for one component: the limits `node-state.ts` reads
- * (A79). A component with no shed band sheds nothing before it saturates.
- */
-export const stateLimits = (shedAbove: number): string =>
-  shedAbove < 1
-    ? `Sheds above ${formatUtilisation(shedAbove)} utilisation, and saturates at 100%.`
-    : "Saturates at 100% utilisation.";
-
 /** Where a node with a stated rate limit starts to refuse. */
 export const describeRateLimit = (
   rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]>,

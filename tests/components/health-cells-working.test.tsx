@@ -172,6 +172,10 @@ describe("a node that gives way at today's traffic", () => {
     expect(within(cellOf("headroom")).getByText("≤1×").className).toMatch(/\btext-status-/);
     expect(within(cellOf("headroom", "compact")).getByText("≤1×")).toBeInTheDocument();
     expect(cellOf("headroom")).toHaveAccessibleName(/^Headroom at most 1×, \w/);
+
+    // Its panel says what happens, and has no traffic to give: the failure is at today's.
+    expect(cellOf("headroom")).toHaveAccessibleDescription(/What happens/);
+    expect(cellOf("headroom")).not.toHaveAccessibleDescription(/Traffic/);
   });
 });
 

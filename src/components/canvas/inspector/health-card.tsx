@@ -10,6 +10,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { HoverPanel } from "../hover-panel";
 import { StatusIcon } from "../status-icon";
+import { PanelHeading } from "./health-panel";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { NodeStatus } from "kzkt/primitives";
@@ -30,9 +31,11 @@ export interface HealthCellWords {
   /** The figure in a compact cell, where words do not fit. */
   compactFigure: ReactNode;
   caption: ReactNode;
-  /** The full words: the name for a screen reader, and the first line of the hover panel. */
+  /** The full words, for a screen reader. */
   name: string;
-  /** What the hover panel says under the name. */
+  /** The answer at the top of the hover panel, after the icon of the cell. */
+  heading: ReactNode;
+  /** What the hover panel says under its heading. */
   detail?: ReactNode;
   /** Announced once when it changes: the start of a run, and its answer. */
   announcement?: string | undefined;
@@ -98,9 +101,6 @@ function CellIcon({ cell, className }: CellIconProps) {
   return <Icon aria-hidden className={cn("shrink-0 text-muted-foreground", className)} />;
 }
 
-// The impact rows are a table of a name and its change, and at the default width each row wraps.
-const PANEL_CLASS: Partial<Record<HealthCellKind, string>> = { dies: "w-md" };
-
 /**
  * A panel never opens over a row, or the pointer could not move down to the next row. Without room
  * on the board side it stays there and overflows, rather than moving above or under the card.
@@ -117,11 +117,14 @@ function CellPanel({ cell, cardRef }: CellPanelProps) {
       sideOffset={8}
       align="start"
       collisionAvoidance={BESIDE_THE_CARD}
-      className={PANEL_CLASS[cell.kind]}
+      className="w-96"
     >
-      <div className="flex flex-col gap-1.5 p-3 text-xs">
-        <p className="font-medium text-foreground">{cell.name}</p>
-        {cell.detail}
+      <div data-slot="health-panel" className="flex flex-col gap-2 p-3">
+        <PanelHeading>
+          <CellIcon cell={cell} className="text-foreground" />
+          <span className="min-w-0">{cell.heading}</span>
+        </PanelHeading>
+        {cell.detail && <div className="flex flex-col">{cell.detail}</div>}
       </div>
     </HoverPanel>
   );

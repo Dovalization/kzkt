@@ -1,7 +1,7 @@
 import {
   formatErrorRate,
   formatFactor,
-  formatRps,
+  formatUtilisation,
   isVisibleChange,
   signedFixed,
 } from "@/shared/lib/format";
@@ -42,10 +42,6 @@ const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
 export const formatHeadroomCause = (status: NodeStatus): string | undefined =>
   status === "idle" || status === "healthy" ? undefined : HEADROOM_CAUSE[status];
 
-/** The traffic that reaches the node in the solve at its headroom figure. */
-export const formatReachingTraffic = (point: BreakingPoint): string =>
-  `${formatRps(point.offeredRps)} rps reach it at ${formatFactor(point.atTrafficFactor)}`;
-
 export const formatTakenCaption = (count: number): string =>
   count === 1 ? "node goes down with it" : "nodes go down with it";
 
@@ -72,3 +68,27 @@ export const describeImpactOutcome = (label: string, impact: NodeImpact): Impact
     name: formatImpactName(label, impact),
   };
 };
+
+const FIRST_LIMIT: Partial<Record<NodeStatus, string>> = {
+  queueing: "The concurrency limit",
+  limited: "The rate limit",
+};
+
+/** Why the node gives way where it does, when the limit is not its utilisation. */
+export const formatHeadroomFooter = (point: BreakingPoint): string | undefined => {
+  const limit = FIRST_LIMIT[point.status];
+  return (
+    limit && `${limit} is reached first, at ${formatUtilisation(point.utilisation)} utilisation.`
+  );
+};
+
+export const formatPastCeilingFooter = (ceilingFactor: number): string =>
+  `Tested up to ${formatFactor(ceilingFactor)} with no failures.`;
+
+export const DOWN_LINE = "It answers no requests, so there is no utilisation to show.";
+
+/** The count of the If this dies heading, with its noun, and the verb after it. */
+export const formatTakenHeading = (count: number): { counted: string; verb: string } => ({
+  counted: count === 1 ? "node" : "nodes",
+  verb: count === 1 ? "goes down" : "go down",
+});

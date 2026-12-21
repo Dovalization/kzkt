@@ -28,7 +28,7 @@ import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
-import { describeRateLimit, formatUtilisationReading, stateLimits, STATUS_LABEL } from "./status";
+import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
 
@@ -94,10 +94,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const hasCeiling =
     component.baseline.replicaCapacityRps !== undefined ||
     component.baseline.concurrency !== undefined;
-  const capacityCaption = hasCeiling ? stateLimits(shedAbove) : "";
   const rateLimitCaption =
     node.rateLimitRps === undefined ? "" : describeRateLimit(node.rateLimitRps);
-  const limitsCaption = `${rateLimitCaption} ${capacityCaption}`.trim();
   const isSource = component.archetype === "client";
   // A node with no capacity has none to lose, and asks nothing.
   const hasCapacityToLose = (component.baseline.replicaCapacityRps ?? 0) > 0;
@@ -156,7 +154,12 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     statusLabel: state ? STATUS_LABEL[state.status] : "",
     statusValue: statusReading,
     compactStatusValue: compactStatusReading,
-    notes: limitsCaption ? [limitsCaption] : [],
+    limits: {
+      utilisation: state?.utilisation ?? 0,
+      shedAbove: shedAbove < 1 ? shedAbove : undefined,
+      hasCeiling,
+      rateLimitNote: rateLimitCaption || undefined,
+    },
     blastRadius: blastRadiusWork,
   });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.

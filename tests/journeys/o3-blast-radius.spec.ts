@@ -34,7 +34,7 @@ test("O3.3: the inspector says what breaks if a service stops, with no click", a
   await expect(cell).toContainText(/\d+nodes? go(es)? down with it/);
   const panel = await openDiesPanel(page);
   await expect(panel).toContainText("Checkout API");
-  await expect(panel).toContainText("p99 of the answered");
+  await expect(panel).toContainText("Whole design");
   await expect(page.getByRole("button", { name: /what breaks/i })).toHaveCount(0);
 });
 

@@ -13,6 +13,7 @@ import {
   type LadderReading,
   readLadder,
   type RungSummary,
+  TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
 
 import { components } from "./registry";
@@ -32,6 +33,8 @@ export interface Headroom {
   nodeRanges: ReadonlyMap<string, HeadroomRange>;
   /** The smallest bounds of the nodes. */
   designRange: HeadroomRange;
+  /** The solve at the top of the ladder, once the run has reached it. */
+  ceilingRung: RungSummary | undefined;
 }
 
 interface HeadroomProviderProps {
@@ -41,6 +44,11 @@ interface HeadroomProviderProps {
 const HeadroomContext = createContext<Headroom | undefined>(undefined);
 
 const NO_SOLVES: ReadonlyMap<string, RungSummary> = new Map();
+
+const CEILING_KEY = buildLadderKey({
+  trafficFactor: TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1,
+  from: "calm",
+});
 
 interface InlineLadder {
   asked: LadderInput;
@@ -95,6 +103,7 @@ export function HeadroomProvider({ children }: HeadroomProviderProps) {
       inputKey: held.key,
       nodeRanges,
       designRange: getDesignHeadroomRange(nodeRanges),
+      ceilingRung: known.get(CEILING_KEY),
     };
   }, [reading, known, held.key]);
 

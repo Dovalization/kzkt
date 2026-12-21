@@ -1406,9 +1406,29 @@ The inspector shows three groups, in this order:
      keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
      the side of the board, level with the top of the card. Each row opens it there. A move from
      one row to the next changes the panel at once. No panel covers a row. With no room on the side
-     of the board, the panel stays there and goes past the edge of the window. The Now panel gives
-     the thresholds. The Headroom panel gives the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
-     that the node takes with it, the worst first, and then the two changes of the whole system.
+     of the board, the panel stays there and goes past the edge of the window.
+   - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
+     heading, each row has a label on the left and a figure on the right, in the mono face.
+     - The Now panel has the status as its heading, in the tone of the status. A meter shows the
+       utilisation, with a tick where the node starts to shed and a tick at 100%. The rows under
+       the meter are its legend: "Utilisation", "Sheds above" and "Saturates at", each in its
+       tone. A component with no ceiling has no meter and no thresholds. A node that is down has
+       one line: "It answers no requests, so there is no utilisation to show."
+     - The Headroom panel has the heading "Headroom 2.5×". Its rows are "Holds at", "What
+       happens" and "Traffic". When a limit stops the node before its utilisation is full, the
+       footer says so: "The concurrency limit is reached first, at 43% utilisation." The footer
+       has a lightbulb icon, and only this panel has a footer. Past the top rung, the heading is
+       "Headroom ≥16×". The traffic is the traffic at the top rung, and the footer is "Tested up
+       to 16× with no failures." A node that fails at today's traffic has the heading "No
+       headroom", in the tone of its status, and no traffic row.
+     - The "If this dies" panel has the heading "If this dies, 3 nodes go down". The count and
+       "nodes" are red together. The rows give the worst five nodes first, with where each one
+       ends: a status, or "100% errors". A status that was not healthy before also gives the
+       status that it had. After five rows, "and 2 more" counts the rest. Under the "Whole
+       design" heading, "Errors" and "p99 of answered requests" give the values where the design
+       ends, each only when it changed. When no node goes down, the heading is "Nothing else goes
+       down".
+     - While an answer is at work, a panel has its heading and no loading words.
    - The Headroom figure is the first factor where the node gives way. It takes a colour only when
      the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
      traffic strip's panel follows the same rule. The pins on the track of the strip keep the tone

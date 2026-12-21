@@ -1,4 +1,4 @@
-import { render, waitFor, within } from "@testing-library/react";
+import { act, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
@@ -75,6 +75,35 @@ describe("the three cells", () => {
   });
 });
 
+describe("the panels past the ends of the ladder", () => {
+  it("give the traffic at the top rung, and say how far it was tested", async () => {
+    selectNode("records");
+    const panel = await openPanel(cellOf("headroom"));
+
+    expect(await findPanel()).toHaveTextContent(/^Headroom ≥16×/);
+    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/^[\d.]+k? rps$/);
+    expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
+    expect(panel.getByText("Tested up to 16× with no failures.")).toBeInTheDocument();
+  });
+
+  it("say in one line that a node with no replicas has no utilisation to show", async () => {
+    selectNode("records");
+    act(() => {
+      probeTap.store
+        ?.getState()
+        .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
+    });
+    const panel = await openPanel(cellOf("now"));
+
+    expect(await findPanel()).toHaveTextContent(/^Down/);
+    expect(
+      panel.getByText("It answers no requests, so there is no utilisation to show."),
+    ).toBeInTheDocument();
+    expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-slot=utilisation-meter]")).toBeNull();
+  });
+});
+
 describe("what breaks if this dies", () => {
   it("takes the callers of an autoscaled node with it, because its scaler stops too", async () => {
     expect(starter.nodes.find((node) => node.id === "orders")?.autoscale).toBeDefined();
@@ -85,9 +114,12 @@ describe("what breaks if this dies", () => {
     expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
-    expect(panel.getByText("Receipt mailer")).toBeInTheDocument();
-    expect(panel.queryByText(/more$/)).not.toBeInTheDocument();
-    expect(panel.getByText("p99 of the answered")).toBeInTheDocument();
+    // Seven go down. The worst five are named, and the rest are counted.
+    expect(await findPanel()).toHaveTextContent(/^If this dies, 7 nodes go down/);
+    expect(panel.getByText("and 2 more")).toBeInTheDocument();
+    expect(panel.queryByText("Receipt mailer")).not.toBeInTheDocument();
+    expect(panel.getByText("Whole design")).toBeInTheDocument();
+    expect(panel.getByText("Errors")).toBeInTheDocument();
   });
 
   it("still takes the callers of a fixed fleet with it", async () => {
@@ -151,31 +183,43 @@ describe("the hover panels", () => {
 
     while (document.activeElement !== cellOf("headroom")) await user.tab();
 
-    expect(await findPanel()).toHaveTextContent("Headroom 4.25×, concurrency limit reached");
+    const panel = await findPanel();
+    expect(panel).toHaveTextContent(/^Headroom 4\.25×/);
+    expect(within(panel).getByText("concurrency limit reached")).toBeInTheDocument();
   });
 
   it("are each cell's description, so a focus reads the name and then the detail", () => {
     selectNode("orders");
 
     expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit reached");
-    expect(cellOf("headroom")).toHaveAccessibleDescription(/Holds at 4×, not at 4\.25×/);
-    expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*p99 of the answered/);
+    expect(cellOf("headroom")).toHaveAccessibleDescription(
+      /Holds at\s*4×\s*What happens\s*concurrency limit reached/,
+    );
+    expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*Whole design/);
   });
 
-  it("say the threshold note in the Now panel", async () => {
+  it("draw the meter in the Now panel, with its legend of where the node sheds and saturates", async () => {
     selectNode("orders");
+    const panel = await openPanel(cellOf("now"));
 
-    expect(
-      (await openPanel(cellOf("now"))).getByText("Sheds above 95% utilisation."),
-    ).toBeInTheDocument();
+    expect(await findPanel()).toHaveTextContent(/^Healthy/);
+    expect(panel.getByText("Sheds above").nextSibling).toHaveTextContent("95%");
+    expect(panel.getByText("Saturates at").nextSibling).toHaveTextContent("100%");
+    expect(document.querySelector("[data-slot=shed-tick]")).toHaveStyle({ left: "95%" });
   });
 
   it("say what the finished rungs prove and the traffic that reaches the limit", async () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("headroom"));
 
-    expect(panel.getByText("Holds at 4×, not at 4.25×")).toBeInTheDocument();
-    expect(panel.getByText(/ rps reach it at 4\.25×$/)).toBeInTheDocument();
+    expect(panel.getByText("Holds at").nextSibling).toHaveTextContent("4×");
+    expect(panel.getByText("What happens").nextSibling).toHaveTextContent(
+      "concurrency limit reached",
+    );
+    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/ rps$/);
+    expect(
+      panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
+    ).toBeInTheDocument();
   });
 
   it("give the traffic the solve at the figure offers, which retries make more than today's times it", async () => {
@@ -190,6 +234,6 @@ describe("the hover panels", () => {
     selectNode("ledger");
     const panel = await openPanel(cellOf("headroom"));
 
-    expect(panel.getByText(`${reaching} rps reach it at 4.25×`)).toBeInTheDocument();
+    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(`${reaching} rps`);
   });
 });

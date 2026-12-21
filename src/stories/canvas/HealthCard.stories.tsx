@@ -6,6 +6,7 @@ import {
   type HealthCellWords,
   WorkingSweep,
 } from "@/components/canvas/inspector/health-card";
+import { PanelRow, UtilisationMeter } from "@/components/canvas/inspector/health-panel";
 import { NodeHeader } from "@/components/canvas/inspector/node-header";
 import { TEXT_TONE } from "@/shared/lib/colours";
 
@@ -25,6 +26,8 @@ const readings: HeaderReading[] = [
   { label: "Shed", value: "0.0%" },
 ];
 
+const toned = (text: string) => <span className={TEXT_TONE["status-shedding"]}>{text}</span>;
+
 const NOW: HealthCellWords = {
   kind: "now",
   label: "Healthy",
@@ -34,11 +37,21 @@ const NOW: HealthCellWords = {
   compactFigure: "22%",
   caption: "utilisation",
   name: "Healthy, 22% utilisation",
-  detail: <p className="text-muted-foreground">Sheds above 90% utilisation.</p>,
+  heading: "Healthy",
+  detail: (
+    <>
+      <UtilisationMeter utilisation={0.22} shedAbove={0.9} />
+      <PanelRow label="Utilisation" value="22%" />
+      <PanelRow label="Sheds above" value={toned("90%")} />
+      <PanelRow
+        label="Saturates at"
+        value={<span className={TEXT_TONE["status-saturated"]}>100%</span>}
+      />
+    </>
+  ),
 };
 
 const muted = (text: string) => <span className="text-muted-foreground-subtle">{text}</span>;
-const toned = (text: string) => <span className={TEXT_TONE["status-shedding"]}>{text}</span>;
 
 const SETTLED_HEADROOM: HealthCellWords = {
   kind: "headroom",
@@ -48,10 +61,16 @@ const SETTLED_HEADROOM: HealthCellWords = {
   compactFigure: "4.25×",
   caption: "shed threshold reached",
   name: "Headroom 4.25×, shed threshold reached",
+  heading: (
+    <>
+      Headroom <span className="font-mono font-semibold">4.25×</span>
+    </>
+  ),
   detail: (
     <>
-      <p className="text-muted-foreground">Holds at 4×, not at 4.25×</p>
-      <p className="text-muted-foreground">2.3k rps reach it at 4.25×</p>
+      <PanelRow label="Holds at" value="4×" />
+      <PanelRow label="What happens" value="shed threshold reached" isWords />
+      <PanelRow label="Traffic" value="2.3k rps" />
     </>
   ),
 };
@@ -64,7 +83,28 @@ const TAKES_THREE: HealthCellWords = {
   compactFigure: <span className={TEXT_TONE["status-saturated"]}>3</span>,
   caption: "nodes go down with it",
   name: "If this dies, 3 nodes go down with it",
-  detail: <p className="text-muted-foreground">Checkout API, Load balancer, Shoppers</p>,
+  heading: (
+    <>
+      If this dies,{" "}
+      <span className={TEXT_TONE["status-saturated"]}>
+        <span className="font-mono">3</span> nodes
+      </span>{" "}
+      go down
+    </>
+  ),
+  detail: (
+    <>
+      <PanelRow
+        label="Checkout API"
+        value={<span className={TEXT_TONE["status-saturated"]}>100% errors</span>}
+      />
+      <PanelRow
+        label="Load balancer"
+        value={<span className={TEXT_TONE["status-saturated"]}>100% errors</span>}
+      />
+      <PanelRow label="Shoppers" value="No traffic" />
+    </>
+  ),
 };
 
 const BLAST_WORKING: HealthCellWords = {
@@ -76,6 +116,7 @@ const BLAST_WORKING: HealthCellWords = {
   compactFigure: <WorkingSweep size="compact" />,
   caption: undefined,
   name: "If this dies: checking what breaks",
+  heading: "If this dies",
 };
 
 const HEADROOM_WORKING: HealthCellWords = {
@@ -87,6 +128,7 @@ const HEADROOM_WORKING: HealthCellWords = {
   compactFigure: <WorkingSweep size="compact" />,
   caption: undefined,
   name: "Headroom: Trying traffic up to 16×",
+  heading: "Headroom",
   announcement: "Updating headroom",
 };
 
@@ -114,6 +156,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** Text on screen, not the hidden copy of a panel that a screen reader reads as a description. */
+const shownText = (root: HTMLElement, text: string | RegExp): HTMLElement => {
+  const found = within(root)
+    .getAllByText(text)
+    .find((element) => !element.closest("[hidden]"));
+  if (!found) throw new Error(`no text on screen matches ${String(text)}`);
+  return found;
+};
+
 const cell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
 
@@ -140,18 +191,16 @@ export const Settled: Story = {
     const figureRights = ["22%", "4.25×", "3"].map((figure) => {
       // The box of a figure fills its column, so the text itself is what has to end on the line.
       const text = document.createRange();
-      text.selectNodeContents(within(canvasElement).getByText(figure));
+      text.selectNodeContents(shownText(canvasElement, figure));
       return text.getBoundingClientRect().right;
     });
     await expect(new Set(figureRights.map(Math.round)).size).toBe(1);
 
     // A failure at a higher traffic is not here yet: the figure is as neutral as a quiet status's.
-    const headroomColour = getComputedStyle(within(canvasElement).getByText("4.25×")).color;
-    await expect(headroomColour).toBe(
-      getComputedStyle(within(canvasElement).getByText("22%")).color,
-    );
+    const headroomColour = getComputedStyle(shownText(canvasElement, "4.25×")).color;
+    await expect(headroomColour).toBe(getComputedStyle(shownText(canvasElement, "22%")).color);
     const captionLefts = ["utilisation", "shed threshold reached", "nodes go down with it"].map(
-      (caption) => within(canvasElement).getByText(caption).getBoundingClientRect().left,
+      (caption) => shownText(canvasElement, caption).getBoundingClientRect().left,
     );
     await expect(new Set(captionLefts.map(Math.round)).size).toBe(1);
   },
@@ -169,12 +218,13 @@ export const LongestCaption: Story = {
         ...SETTLED_HEADROOM,
         caption: "concurrency limit reached",
         name: "Headroom 4.25×, concurrency limit reached",
+        heading: "Headroom 4.25×",
       },
       TAKES_THREE,
     ],
   },
   play: async ({ canvasElement }) => {
-    const caption = within(canvasElement).getByText("concurrency limit reached");
+    const caption = shownText(canvasElement, "concurrency limit reached");
     await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };
@@ -246,6 +296,7 @@ export const NothingBreaks: Story = {
         compactFigure: "≥16×",
         caption: "no failures",
         name: "Headroom at least 16×, no failures",
+        heading: "Headroom ≥16×",
       },
       {
         kind: "dies",
@@ -260,14 +311,15 @@ export const NothingBreaks: Story = {
         compactFigure: muted("—"),
         caption: undefined,
         name: "If this dies, nothing else goes down",
+        heading: "Nothing else goes down",
       },
     ],
   },
   play: async ({ canvasElement }) => {
     await expect(cell(canvasElement, /^If this dies/).textContent).not.toMatch(/\b0\b/);
 
-    const nothingElse = getComputedStyle(within(canvasElement).getByText("Nothing else goes down"));
-    const caption = getComputedStyle(within(canvasElement).getByText("utilisation"));
+    const nothingElse = getComputedStyle(shownText(canvasElement, "Nothing else goes down"));
+    const caption = getComputedStyle(shownText(canvasElement, "utilisation"));
     await expect(nothingElse.fontSize).toBe(caption.fontSize);
     await expect(nothingElse.color).toBe(caption.color);
 
@@ -291,6 +343,7 @@ export const FailsToday: Story = {
         figure: toned("93%"),
         compactFigure: toned("93%"),
         name: "Shedding, 93% utilisation",
+        heading: "Shedding",
       },
       {
         kind: "headroom",
@@ -300,6 +353,13 @@ export const FailsToday: Story = {
         compactFigure: toned("≤1×"),
         caption: "shed threshold reached",
         name: "Headroom at most 1×, shed threshold reached",
+        heading: toned("No headroom"),
+        detail: (
+          <>
+            <PanelRow label="Holds at" value="0.75×" />
+            <PanelRow label="What happens" value="shed threshold reached" isWords />
+          </>
+        ),
       },
       TAKES_THREE,
     ],
@@ -309,6 +369,17 @@ export const FailsToday: Story = {
     const nowFigure = within(cell(canvasElement, /^Shedding/)).getByText("93%");
     await expect(getComputedStyle(figure).color).toBe(getComputedStyle(nowFigure).color);
     await expect(figure.scrollWidth).toBeLessThanOrEqual(figure.clientWidth);
+
+    // Its panel says there is no headroom, in the same tone, and has no traffic to give.
+    await userEvent.hover(cell(canvasElement, /^Headroom at most 1×/));
+    const panel = await waitFor(() => {
+      const found = openPanels()[0];
+      if (!found) throw new Error("no panel");
+      return found;
+    });
+    const heading = within(panel).getByText("No headroom");
+    await expect(getComputedStyle(heading).color).toBe(getComputedStyle(nowFigure).color);
+    await expect(within(panel).queryByText("Traffic")).toBeNull();
   },
 };
 
@@ -326,6 +397,7 @@ export const NoCapacityToLose: Story = {
         compactFigure: muted("—"),
         caption: undefined,
         name: "If this dies: not checked, it has no capacity of its own",
+        heading: "If this dies",
       },
     ],
   },
@@ -392,14 +464,14 @@ export const PanelsOpenBesideTheCard: Story = {
     };
 
     await userEvent.hover(cell(canvasElement, /^Healthy/));
-    await waitFor(() => expect(openPanels()[0]).toHaveTextContent("Sheds above 90% utilisation."));
+    await waitFor(() => expect(openPanels()[0]).toHaveTextContent(/^Healthy.*Sheds above90%/));
     await expectBesideTheCard(openPanels()[0] ?? card);
 
     await userEvent.hover(cell(canvasElement, /^Headroom 4\.25×/));
     await waitFor(() => {
       const panels = openPanels();
       expect(panels).toHaveLength(1);
-      expect(panels[0]).toHaveTextContent("2.3k rps reach it at 4.25×");
+      expect(panels[0]).toHaveTextContent(/^Headroom 4\.25×.*Traffic2\.3k rps$/);
     });
     await expectBesideTheCard(openPanels()[0] ?? card);
   },
@@ -413,7 +485,7 @@ export const PanelOnFocus: Story = {
 
     await waitFor(() =>
       expect(document.querySelector("[data-slot=tooltip-content]")).toHaveTextContent(
-        "2.3k rps reach it at 4.25×",
+        /^Headroom 4\.25×.*Traffic2\.3k rps$/,
       ),
     );
 
