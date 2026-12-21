@@ -281,6 +281,7 @@ export const matchesEdge = (
           toOwners(edge.to.nodeId, context),
         ) === want,
     ) &&
+    isClauseMet(where.repeatsCall, (want) => context.repeatedCallEdgeIds.has(edge.id) === want) &&
     matchesEndpoint(edge.from.nodeId, where.from, context) &&
     matchesEndpoint(edge.to.nodeId, where.to, context)
   );

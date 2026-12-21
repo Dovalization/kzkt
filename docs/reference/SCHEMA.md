@@ -142,10 +142,11 @@ archetype of the target: a producer that does not wait loses a write to a satura
 broker. `queue.consumer-cannot-keep-up` fires on `saturated` only, because a consumer that sheds is
 protecting itself, and a buffer holds its work as backlog.
 
-**A rule predicate asks about one node or one edge.** Three predicates ask about a relationship:
+**A rule predicate asks about one node or one edge.** Four predicates ask about a relationship:
 
 - `crossesGroup` compares the groups of the two ends of an edge.
 - `crossesOwnership` asks if the two ends share an owner (ADR-048).
+- `repeatsCall` asks if another edge makes the same call.
 - `hasDownstream` asks if a node has an outgoing edge. It is the one question about shape, so it
   is a boolean and not a count. Make it a number when a rule needs the number.
 

@@ -5,6 +5,10 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A new rule, `traffic.same-call-twice`, warns where two edges make the same call.** The two
+  edges join the same nodes in the same direction, for the same request classes and with the same
+  settings, so the target gets the call twice. `kzkt check` reports the rule in this version and
+  does not fail on it.
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.

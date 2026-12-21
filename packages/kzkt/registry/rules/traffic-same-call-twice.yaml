@@ -1,0 +1,28 @@
+schema: kzkt/rule@1
+id: traffic.same-call-twice
+severity: warn
+introducedIn: "0.4.0"
+title: The same call, drawn twice
+
+message: >-
+  Two edges make the same call, so the target gets it twice.
+
+explain: >-
+  Each edge is a call of its own. These edges join the same two nodes, in the
+  same direction, for the same request classes and with the same settings. So
+  the target gets the load of each of them.
+
+  If one edge is a copy, remove it. If a request does make this call twice, keep
+  one edge and set its fan-out to 2. The load is the same, and the design says
+  that you mean it.
+
+  If they are two different calls, give one of them a label. The rule reads a
+  different label, timeout, retry, circuit breaker, fallback or network time as
+  a different call. It does not fire on edges whose traffic shares add up to
+  100% or less, which split one call.
+
+match:
+  kind: edge
+  where:
+    edge:
+      repeatsCall: true

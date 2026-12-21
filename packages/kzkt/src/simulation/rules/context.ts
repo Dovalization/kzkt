@@ -1,5 +1,6 @@
 import { toActiveRequestClassKinds } from "../workload";
 import { buildOutgoingEdgesByNode, buildRequestClassReach } from "./reach";
+import { findRepeatedCallEdgeIds } from "./same-call";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -50,6 +51,8 @@ export interface RuleContext {
   requestClassesReaching: ReadonlyMap<string, ReadonlySet<string>>;
   /** The same walk, read at the nodes: which types arrive at each one. */
   requestClassesArriving: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The edges that make the same call as another one, for `repeatsCall`. */
+  repeatedCallEdgeIds: ReadonlySet<string>;
   /** Every edge, grouped by the node it leaves, for `declaredOutboundShare`. */
   outgoingEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
@@ -82,6 +85,7 @@ export const buildRuleContext = (
     requestClassKinds: toActiveRequestClassKinds(workload),
     requestClassesReaching: reach.byEdge,
     requestClassesArriving: reach.byNode,
+    repeatedCallEdgeIds: findRepeatedCallEdgeIds(design, reach.byEdge),
     outgoingEdges: buildOutgoingEdgesByNode(design),
     nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.nodeId)),
   };

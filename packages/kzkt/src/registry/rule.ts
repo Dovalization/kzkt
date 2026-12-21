@@ -180,6 +180,11 @@ export const EdgePredicate = z.object({
      * end that has some, and two ends with none do not cross (ADR-048).
      */
     crossesOwnership: z.boolean().optional(),
+    /**
+     * Whether another edge makes the same call: the same two nodes in the same direction, the
+     * same kind of call, the same request classes, and the same settings. `rules/same-call.ts`.
+     */
+    repeatsCall: z.boolean().optional(),
 
     /**
      * Solver output — `EdgeState.amplification`, attempted over base. `1` is a
