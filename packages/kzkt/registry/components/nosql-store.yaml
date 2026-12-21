@@ -162,7 +162,14 @@ baseline:
         orderings. To size with it, enter your measured figure in its place.
     serviceTimeMs:
       tier: rule-of-thumb
-      note: Point-read latency on a warm cache. Range scans are not modelled.
+      note: >-
+        Point-read latency on a warm cache. Range scans are not modelled.
+
+        Cosmos DB is the one vendor that states a p99. It states under 10 ms for
+        reads in one region. It measures at the client, so the network is in
+        that figure. DynamoDB states single-digit milliseconds with no
+        percentile. A generic p99 of 18 ms is the pessimistic side of that one
+        figure.
     queueCapacity:
       tier: estimate
       note: >-
