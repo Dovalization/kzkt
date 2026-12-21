@@ -11,6 +11,10 @@ export function InspectorSheetButton() {
   const { setOpenMobile } = useSidebar();
   const hasSubject = useHasInspectorSubject();
 
+  const openSheet = () => {
+    if (hasSubject) setOpenMobile(true);
+  };
+
   return (
     <Button
       variant="outline"
@@ -19,9 +23,7 @@ export function InspectorSheetButton() {
       aria-disabled={!hasSubject}
       title={hasSubject ? undefined : NO_SUBJECT_HINT}
       className="bg-card/80 backdrop-blur-sm aria-disabled:opacity-50"
-      onClick={() => {
-        if (hasSubject) setOpenMobile(true);
-      }}
+      onClick={openSheet}
     >
       <PanelRight aria-hidden />
     </Button>
