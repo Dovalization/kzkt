@@ -6,15 +6,28 @@ import { formatFactor } from "@/shared/lib/format";
 export type HeadroomBand = { [Bound in keyof HeadroomRange]: number };
 
 export interface HeadroomRangeWords {
-  /** The figure or the range: "4.25×", "between 4× and 6×", "past 16×". */
+  /** The figure or the range: "4.25×", "between 4× and 6×", "≥16×". */
   figure: string;
-  /** The figure after the word "Headroom". */
+  /** The figure as a screen reader says it: "at least 16×" for "≥16×", and otherwise the figure. */
+  spokenFigure: string;
+  /** The spoken figure after the word "Headroom". */
   line: string;
   /** What the finished solves prove. Absent when the range is settled, where the reason is the node's own. */
   reason: string | undefined;
   /** The part of the track that the range still covers. Absent when the range is settled. */
   band: HeadroomBand | undefined;
 }
+
+/**
+ * The headroom of a node that holds at the top of the ladder. Nothing above the top was tried, so
+ * the figure says "at least" and never "more than".
+ */
+export const formatPastCeiling = (
+  ceilingFactor: number,
+): { figure: string; spokenFigure: string } => ({
+  figure: `≥${formatFactor(ceilingFactor)}`,
+  spokenFigure: `at least ${formatFactor(ceilingFactor)}`,
+});
 
 interface HeadroomRangeWordsInput {
   range: HeadroomRange;
@@ -28,18 +41,16 @@ const readRangeWords = ({
   range,
   isSettled,
   ceilingFactor,
-}: HeadroomRangeWordsInput): Omit<HeadroomRangeWords, "line"> => {
+}: HeadroomRangeWordsInput): Omit<HeadroomRangeWords, "line" | "spokenFigure"> & {
+  spokenFigure?: string;
+} => {
   const { lowerFactor, upperFactor } = range;
 
   if (isSettled) {
-    return {
-      figure:
-        upperFactor === undefined
-          ? `past ${formatFactor(ceilingFactor)}`
-          : formatFactor(upperFactor),
-      reason: undefined,
-      band: undefined,
-    };
+    if (upperFactor === undefined) {
+      return { ...formatPastCeiling(ceilingFactor), reason: undefined, band: undefined };
+    }
+    return { figure: formatFactor(upperFactor), reason: undefined, band: undefined };
   }
 
   if (upperFactor === undefined) {
@@ -51,10 +62,9 @@ const readRangeWords = ({
       };
     }
     return {
-      figure:
-        lowerFactor >= ceilingFactor
-          ? `past ${formatFactor(ceilingFactor)}`
-          : `above ${formatFactor(lowerFactor)}`,
+      ...(lowerFactor >= ceilingFactor
+        ? formatPastCeiling(ceilingFactor)
+        : { figure: `above ${formatFactor(lowerFactor)}` }),
       reason: `Holds at ${formatFactor(lowerFactor)}, still trying higher`,
       band: { lowerFactor: lowerFactor, upperFactor: ceilingFactor },
     };
@@ -85,6 +95,6 @@ const readRangeWords = ({
  * The figure of a settled range is the first factor where it fails, as the breaking point is.
  */
 export const formatHeadroomRange = (input: HeadroomRangeWordsInput): HeadroomRangeWords => {
-  const { figure, reason, band } = readRangeWords(input);
-  return { figure, line: `Headroom ${figure}`, reason, band };
+  const { figure, spokenFigure = figure, reason, band } = readRangeWords(input);
+  return { figure, spokenFigure, line: `Headroom ${spokenFigure}`, reason, band };
 };
