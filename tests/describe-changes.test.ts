@@ -61,9 +61,9 @@ describe("describeChanges, on the source of a figure", () => {
       observed: {},
     }).design;
 
-    expect(describeChanges(diffDesigns(observed, cleared), observed, cleared, COMPONENTS, [])).toEqual([
-      "Orders — observed figures removed",
-    ]);
+    expect(
+      describeChanges(diffDesigns(observed, cleared), observed, cleared, COMPONENTS, []),
+    ).toEqual(["Orders — observed figures removed"]);
   });
 
   it("names both components when a node becomes a different one", () => {
