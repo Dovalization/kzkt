@@ -1288,6 +1288,23 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
     consequence of assumption 5. The next step, after the opening, is a shed threshold in the
     event simulation, so that these rows test the board against its own declaration. Open.
 
+41. Two figures of a node at zero replicas do not agree with what it does — §1.5.
+
+    A fixed fleet at zero replicas answers no requests, but it still gives a p99 and a queue time.
+    The walk reads the wait of the requests that the node answers. There are none, so the figures
+    are the times of a request with no wait. Take `records` in `checkout.fan-out` at zero
+    replicas. It gets 10,800 rps and answers none. Its p99 is 18.0 ms, the same as with 2
+    replicas.
+
+    The UI shows a muted "—" for these figures (UI.md §8.12). A repair stops the solver output of
+    them. That moves a solver number, so it needs a sign-off and a parity record.
+
+    A fleet with a scaler at zero replicas reads `down`, but it answers. The scaler runs 1
+    replica, and the status reads the replicas of the design. At zero replicas, `orders` in
+    `checkout.fan-out` runs 1 replica and answers all of its 1,200 rps at 40% utilisation, but it
+    reads `down`. With 1 replica, the same figures read `healthy`. Found on 2026-12-21, in a
+    look at the health card. Open.
+
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
     `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
@@ -1300,7 +1317,7 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
     `shared-store-step.ts`, beside them. Item 33 comes from `retried-pool.ts` in
     `docs/evidence/testbeds/concurrency-ceiling/`. Item 34 comes from the record of Phase 56,
     under "A derived rate divides by the median". Item 39 comes from a probe by hand. Item 40
-    has the rows `pool-on-a-full-store-10` to `-12` in §9.2.
+    has the rows `pool-on-a-full-store-10` to `-12` in §9.2. Item 41 comes from a probe by hand.
 
 Items 42 to 64 come from a review of the solver on 2026-12-21. It used probes by hand, probes of
 the numeric kernels, 120,006 solves of random designs, and runs against the event simulation. The
