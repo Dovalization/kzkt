@@ -207,24 +207,25 @@ export const Settled: Story = {
 };
 
 /**
- * The longest caption, "concurrency limit reached", fits at 360 px beside "Healthy". Beside a wider
- * status word, Chromium on Linux can cut it with "…", and the row's name keeps the words.
+ * The widest caption, "shed threshold reached", fits beside the widest status, "Pool exhausted",
+ * because the status sets the width of the label column. The row's name keeps the words anyway.
  */
 export const LongestCaption: Story = {
   args: {
     cells: [
-      NOW,
+      { ...NOW, label: "Pool exhausted", name: "Pool exhausted, 22% utilisation" },
       {
         ...SETTLED_HEADROOM,
-        caption: "concurrency limit reached",
-        name: "Headroom 4.25×, concurrency limit reached",
+        caption: "shed threshold reached",
+        name: "Headroom 4.25×, shed threshold reached",
         heading: "Headroom 4.25×",
       },
       TAKES_THREE,
     ],
   },
   play: async ({ canvasElement }) => {
-    const caption = shownText(canvasElement, "concurrency limit reached");
+    await expect(shownText(canvasElement, "Pool exhausted")).toBeVisible();
+    const caption = shownText(canvasElement, "shed threshold reached");
     await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };

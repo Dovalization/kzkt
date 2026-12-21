@@ -103,7 +103,7 @@ export const HeadroomNamesTheThreadPool: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(healthCell(canvasElement, /^Headroom /)).getByText("concurrency limit reached"),
+      within(healthCell(canvasElement, /^Headroom /)).getByText("concurrency limit"),
     ).toBeVisible();
   },
 };
@@ -174,7 +174,7 @@ export const HeadroomPanelSaysWhatHappens: Story = {
     await waitForSettledHeadroom(canvasElement);
     const panel = await openCellPanel(healthCell(canvasElement, /^Headroom /));
     await expect(panel.getByText("Holds at")).toBeVisible();
-    await expect(panel.getByText("concurrency limit reached")).toBeVisible();
+    await expect(panel.getByText("concurrency limit")).toBeVisible();
     await expect(panel.getByText("Traffic")).toBeVisible();
     await expect(
       panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
