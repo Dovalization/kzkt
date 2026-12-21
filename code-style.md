@@ -1600,6 +1600,7 @@ Do not imply a rule is automated when it is only a review preference.
 | A unit or a kind on each number             | Test/script-enforced | `CS017`                            |
 | No boolean that switches a formula          | Test/script-enforced | `CS019`                            |
 | No function that only wraps a lookup        | Test/script-enforced | `CS020`                            |
+| Text sizes from the type scale              | Test/script-enforced | `CS021`                            |
 
 ### Code-Style Rule Catalog
 

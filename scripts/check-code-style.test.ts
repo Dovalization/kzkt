@@ -46,6 +46,28 @@ function csFindings(repoRoot: string, ruleId: string) {
 }
 
 describe("check-code-style", () => {
+  it("reports an arbitrary text size in the frame as CS021", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example.tsx",
+      `
+// A comment that names text-[13px] is not a class.
+export function Example() {
+  return <p className="text-[13px] text-[var(--size)] text-[#fff]">Words</p>;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["CS"]) }).filter(
+      (finding) => finding.ruleId === "CS021",
+    );
+
+    expect(findings).toEqual([
+      expect.objectContaining({ ruleId: "CS021", path: "src/components/example.tsx", line: 3 }),
+    ]);
+  });
+
   it("reports exported arrow components as RC001", () => {
     const repoRoot = createRepo();
     writeRepoFile(
