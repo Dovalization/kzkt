@@ -601,3 +601,45 @@ export const PlacementStartsFromAPointWithNoRoom: Story = {
     await expect(args.onPlace).not.toHaveBeenCalled();
   },
 };
+
+/** The id the search field names as the active row, which must be the highlighted row or nothing. */
+const expectFieldNamesTheHighlightedRow = async (field: HTMLElement) => {
+  await waitFor(() => {
+    const active = field.getAttribute("aria-activedescendant");
+    const highlighted = screen.queryAllByRole("option", { selected: true });
+    if (highlighted.length === 0) {
+      expect(active).toBeNull();
+      return;
+    }
+    expect(active).toBe(highlighted[0]?.id);
+    expect(document.getElementById(active ?? "")).not.toBeNull();
+  });
+};
+
+/**
+ * Turning the favourites scope on or off swaps every row for a new element with a new id. The search field
+ * must name the row that is highlighted now, or nothing when no row is. A stale id fails axe
+ * (`aria-valid-attr-value`) and a screen reader announces a row that is not on screen.
+ */
+export const ScopeKeepsTheFieldNamingTheHighlightedRow: Story = {
+  play: async ({ step, userEvent }) => {
+    clearStarred();
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+
+    await step("the palette opens with the first row highlighted", async () => {
+      await expectFieldNamesTheHighlightedRow(field);
+    });
+
+    await step("scope on with nothing starred: no row, and no active row", async () => {
+      await userEvent.keyboard("{Alt>}s{/Alt}");
+      await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
+      await expectFieldNamesTheHighlightedRow(field);
+    });
+
+    await step("scope off again: the field names the new first row", async () => {
+      await userEvent.keyboard("{Backspace}");
+      await waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
+      await expectFieldNamesTheHighlightedRow(field);
+    });
+  },
+};
