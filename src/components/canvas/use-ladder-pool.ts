@@ -113,7 +113,7 @@ const advance = (pool: Pool): void => {
 };
 
 /** End and replace each worker whose superseded solve is still running when its limit is up. */
-const retireStaleSolves = (pool: Pool): void => {
+const requestStaleWorkerReplacements = (pool: Pool): void => {
   pool.inFlight.forEach((entry, id) => {
     if (entry.generation === pool.generation || entry.isRetiring) return;
     entry.isRetiring = true;
@@ -206,7 +206,7 @@ export function useLadderPool(enabled: boolean): LadderPool {
     pool.known = new Map();
     pool.queue = [];
     pool.onSolve(input, new Map());
-    retireStaleSolves(pool);
+    requestStaleWorkerReplacements(pool);
     advance(pool);
   }, []);
 
