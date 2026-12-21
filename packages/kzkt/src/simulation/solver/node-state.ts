@@ -40,7 +40,7 @@ function deriveUtilisation(
   const offeredTerm = isReplicationBound ? "(reads + writeCost × writes)" : loadLabel;
   // `toCapacity`'s own form, so the terms below give the result above them.
   const capacityTerm = isSkewed
-    ? "min(replicas × replicaCapacityRps, max(1, replicas ÷ shards) × replicaCapacityRps ÷ hottestShardShare)"
+    ? "min(replicas × replicaCapacityRps, max(1, replicas / shards) × replicaCapacityRps / hottestShardShare)"
     : "(replicas × replicaCapacityRps)";
 
   return {
