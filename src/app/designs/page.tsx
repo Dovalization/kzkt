@@ -43,7 +43,7 @@ export default async function DesignsPage() {
     <PageShell account={<AccountPanel />}>
       <PageHeading
         title="Designs"
-        lede="A design lives in a git repository — one in this browser, one on a host you have connected, or the same one in both places."
+        lede="Designs live in this browser or in a remote git repository."
         actions={newDesign}
       />
 
