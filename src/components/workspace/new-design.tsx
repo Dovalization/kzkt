@@ -1,7 +1,6 @@
 "use client";
 
 import { type KeyboardEvent, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Plus } from "lucide-react";
@@ -23,6 +22,8 @@ import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
+import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
+import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
@@ -54,6 +55,8 @@ import type { ReactNode } from "react";
 interface GitProviderOffer {
   gitProvider: GitProvider;
   isConnected: boolean;
+  /** Where to get a repository this account can write to, once it is connected. */
+  repositoryChoiceUrl?: string | undefined;
 }
 
 interface NewDesignProps {
@@ -76,12 +79,22 @@ interface DestinationOptionProps {
   detail: string;
 }
 
-interface UnconnectedGitProviderProps {
+interface UnavailablePlaceProps {
   gitProvider: GitProvider;
+  detail?: string;
+  action?: { label: string; accessibleName: string; href: string } | undefined;
 }
 
 type RepositoryRow =
-  { kind: "target"; target: PublishTarget } | { kind: "unconnected"; gitProvider: GitProvider };
+  | { kind: "target"; target: PublishTarget; value: string }
+  | { kind: "unconnected"; gitProvider: GitProvider }
+  | { kind: "nothing-to-write"; gitProvider: GitProvider; action: UnavailablePlaceProps["action"] };
+
+/** GitHub grants repositories through its app; GitLab grants what a project role allows. */
+const NOTHING_TO_WRITE: Record<GitProvider, { detail: string; action: string }> = {
+  github: { detail: "No repository to write to yet", action: "Choose repositories" },
+  gitlab: { detail: "No project to write to yet", action: "Create a project" },
+};
 
 /**
  * The one destination that needs no provider.
@@ -133,19 +146,27 @@ export function NewDesign({
   const isNothingConnected = gitProviders.every((offer) => !offer.isConnected);
   const offeredGitProviders = new Set<string>(gitProviders.map((offer) => offer.gitProvider));
   const repositoryRows: RepositoryRow[] = [
-    ...gitProviders.flatMap((offer): RepositoryRow[] =>
-      offer.isConnected
-        ? listed
-            .filter((target) => target.gitProvider === offer.gitProvider)
-            .map((target) => ({ kind: "target", target }))
-        : [{ kind: "unconnected", gitProvider: offer.gitProvider }],
-    ),
+    ...gitProviders.flatMap((offer): RepositoryRow[] => {
+      if (!offer.isConnected) return [{ kind: "unconnected", gitProvider: offer.gitProvider }];
+
+      const offerTargets = listed.filter((target) => target.gitProvider === offer.gitProvider);
+      if (targets?.kind === "listed" && offerTargets.length === 0) {
+        return [
+          {
+            kind: "nothing-to-write",
+            gitProvider: offer.gitProvider,
+            action: toRepositoryChoice(offer),
+          },
+        ];
+      }
+      return offerTargets.map((target) => ({ kind: "target", target, value: toValue(target) }));
+    }),
     ...listed
       .filter((target) => !offeredGitProviders.has(target.gitProvider))
-      .map((target): RepositoryRow => ({ kind: "target", target })),
+      .map((target): RepositoryRow => ({ kind: "target", target, value: toValue(target) })),
   ];
-  const listedInOrder = repositoryRows.flatMap((row) =>
-    row.kind === "target" ? [row.target] : [],
+  const repositoryValues = repositoryRows.flatMap((row) =>
+    row.kind === "target" ? [row.value] : [],
   );
   const browserDetail =
     persistentStorage !== "denied"
@@ -209,7 +230,7 @@ export function NewDesign({
 
     event.preventDefault();
 
-    const values = [THIS_BROWSER, ...listedInOrder.map(toValue)];
+    const values = [THIS_BROWSER, ...repositoryValues];
     const destinationIndex = values.indexOf(destination);
     const next = values[(destinationIndex + step + values.length) % values.length];
     if (next === undefined) return;
@@ -278,16 +299,29 @@ export function NewDesign({
                 <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border">
                   {repositoryRows.map((row) =>
                     row.kind === "unconnected" ? (
-                      <UnconnectedGitProvider key={row.gitProvider} gitProvider={row.gitProvider} />
+                      <UnavailablePlace
+                        key={row.gitProvider}
+                        gitProvider={row.gitProvider}
+                        action={{
+                          label: "Connect",
+                          accessibleName: `Connect ${GIT_PROVIDER_NAME[row.gitProvider]}`,
+                          href: sceneHref.connect(row.gitProvider),
+                        }}
+                      />
+                    ) : row.kind === "nothing-to-write" ? (
+                      <UnavailablePlace
+                        key={row.gitProvider}
+                        gitProvider={row.gitProvider}
+                        detail={NOTHING_TO_WRITE[row.gitProvider].detail}
+                        action={row.action}
+                      />
                     ) : (
                       <DestinationOption
-                        key={toValue(row.target)}
-                        isSelected={chosen !== undefined && toValue(chosen) === toValue(row.target)}
-                        tabIndex={
-                          chosen !== undefined && toValue(chosen) === toValue(row.target) ? 0 : -1
-                        }
+                        key={row.value}
+                        isSelected={row.value === destination}
+                        tabIndex={row.value === destination ? 0 : -1}
                         onSelect={() => {
-                          setDestination(toValue(row.target));
+                          setDestination(row.value);
                         }}
                         icon={
                           <GitProviderMark
@@ -364,23 +398,45 @@ function DestinationOption({
   );
 }
 
-/** A provider that could hold the design once it is connected, which is the one thing it offers. */
-function UnconnectedGitProvider({ gitProvider }: UnconnectedGitProviderProps) {
+const toRepositoryChoice = (offer: GitProviderOffer): UnavailablePlaceProps["action"] => {
+  if (offer.repositoryChoiceUrl === undefined) return undefined;
+
+  const label = NOTHING_TO_WRITE[offer.gitProvider].action;
+  return {
+    label,
+    accessibleName: `${label} on ${GIT_PROVIDER_NAME[offer.gitProvider]}`,
+    href: offer.repositoryChoiceUrl,
+  };
+};
+
+/**
+ * A place that cannot hold the design yet, and the one step that would let it.
+ *
+ * A plain `<a>`, because both steps leave the app: Connect is a Route Handler that redirects to
+ * the provider, and the other is the provider's own page.
+ */
+function UnavailablePlace({ gitProvider, detail, action }: UnavailablePlaceProps) {
   const name = GIT_PROVIDER_NAME[gitProvider];
-  const connectHref = sceneHref.connect(gitProvider);
-  const connectClassName = buttonVariants({
+  const actionClassName = buttonVariants({
     variant: "outline",
     size: "sm",
     className: "text-foreground",
   });
 
   return (
-    <div className="flex items-center gap-3 bg-background px-3.5 py-2 text-muted-foreground-subtle">
+    <div
+      className={cn("flex items-center gap-3 bg-background px-3.5 py-2", UNAVAILABLE_PLACE_TEXT)}
+    >
       <GitProviderMark gitProvider={gitProvider} className="size-4 shrink-0" />
-      <span className="flex-1 text-sm">{name}</span>
-      <Link href={connectHref} aria-label={`Connect ${name}`} className={connectClassName}>
-        Connect
-      </Link>
+      <span className="flex min-w-0 flex-1 flex-col text-sm">
+        {name}
+        {detail !== undefined && <span className="text-xs text-pretty">{detail}</span>}
+      </span>
+      {action !== undefined && (
+        <a href={action.href} aria-label={action.accessibleName} className={actionClassName}>
+          {action.label}
+        </a>
+      )}
     </div>
   );
 }

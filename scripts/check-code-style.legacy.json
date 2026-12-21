@@ -622,9 +622,6 @@
     },
     "src/components/ui/app-header.tsx": {
       "AppHeader": 1
-    },
-    "src/components/workspace/new-design.tsx": {
-      "NewDesign": 1
     }
   }
 }
