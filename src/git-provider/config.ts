@@ -1,6 +1,10 @@
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 
-import type { GitProvider, GitProviderCapability } from "@/git-provider/identity";
+import type {
+  GitProvider,
+  GitProviderCapability,
+  GitProviderConnections,
+} from "@/git-provider/identity";
 
 /**
  * Where each Git provider answers, and what the app asks it for.
@@ -72,21 +76,34 @@ export interface GitProviderClient {
 export interface GitProviderEnvironment {
   AUTH_GITHUB_ID?: string | undefined;
   AUTH_GITHUB_SECRET?: string | undefined;
+  AUTH_GITHUB_HOST: string;
   AUTH_GITLAB_ID?: string | undefined;
   AUTH_GITLAB_SECRET?: string | undefined;
+  AUTH_GITLAB_HOST: string;
 }
 
+/** The one host where this deployment's client for a provider is registered. */
+export const findClientHost = (
+  environment: GitProviderEnvironment,
+  gitProvider: GitProvider,
+): string =>
+  gitProvider === "github" ? environment.AUTH_GITHUB_HOST : environment.AUTH_GITLAB_HOST;
+
 /**
- * The client credentials for a provider, or nothing when this deployment has not
- * registered one.
+ * The client credentials for a provider at a host, or nothing when this deployment registered no
+ * client there.
  *
- * All-or-nothing, because a half-configured provider fails at the token exchange
- * after somebody has already granted access.
+ * A Git provider issues a client for one host, so the host is part of the lookup: a client is
+ * never offered for a host other than its own. All-or-nothing too, because a half-configured
+ * provider fails at the token exchange after somebody has already granted access.
  */
 export const toGitProviderClient = (
   environment: GitProviderEnvironment,
   gitProvider: GitProvider,
+  host: string,
 ): GitProviderClient | undefined => {
+  if (host.trim().toLowerCase() !== findClientHost(environment, gitProvider)) return undefined;
+
   const clientId =
     gitProvider === "github" ? environment.AUTH_GITHUB_ID : environment.AUTH_GITLAB_ID;
   const clientSecret =
@@ -99,5 +116,26 @@ export const toGitProviderClient = (
 /** Which providers this deployment can offer at all. */
 export const findConnectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
   (["github", "gitlab"] as const).filter((gitProvider) =>
-    toGitProviderClient(environment, gitProvider),
+    toGitProviderClient(environment, gitProvider, findClientHost(environment, gitProvider)),
+  );
+
+/**
+ * The connections with each one away from its provider's client marked `unavailable`.
+ *
+ * A session can hold a connection that this deployment has no client for: it was made before the
+ * client was bound to its host, or the host of the client changed. Its token goes nowhere, so the
+ * git proxy and the port refuse it, and the user sees that the Git provider is not available here.
+ */
+export const toServedConnections = (
+  connections: GitProviderConnections,
+  environment: GitProviderEnvironment,
+): GitProviderConnections =>
+  Object.fromEntries(
+    Object.entries(connections).map(([connectionKey, connection]) => [
+      connectionKey,
+      connection.credential.kind === "active" &&
+      !toGitProviderClient(environment, connection.gitProvider, connection.host)
+        ? { ...connection, credential: { kind: "unavailable" } }
+        : connection,
+    ]),
   );

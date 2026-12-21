@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { DEFAULT_GIT_PROVIDER_HOST, GitProviderHost } from "@/git-provider/identity";
+
 /**
  * Environment, parsed once at import and exported as a const.
  *
@@ -72,6 +74,13 @@ const schema = z.object({
   AUTH_GITLAB_ID: z.string().min(1).optional(),
   AUTH_GITLAB_SECRET: z.string().min(1).optional(),
   /**
+   * The host where each client is registered. A Git provider issues a client for one host, so the
+   * app connects to that host and to no other. A deployment for GitHub Enterprise Server or for
+   * self-managed GitLab sets its own. `git-provider/config.ts` has the rest.
+   */
+  AUTH_GITHUB_HOST: GitProviderHost.default(DEFAULT_GIT_PROVIDER_HOST.github),
+  AUTH_GITLAB_HOST: GitProviderHost.default(DEFAULT_GIT_PROVIDER_HOST.gitlab),
+  /**
    * The GitHub App's slug — the last segment of its public URL, never its
    * client id.
    *
@@ -110,6 +119,8 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     AUTH_GITLAB_ID: process.env.AUTH_GITLAB_ID,
     AUTH_GITLAB_SECRET: process.env.AUTH_GITLAB_SECRET,
+    AUTH_GITHUB_HOST: process.env.AUTH_GITHUB_HOST,
+    AUTH_GITLAB_HOST: process.env.AUTH_GITLAB_HOST,
     AUTH_GITHUB_APP_SLUG: process.env.AUTH_GITHUB_APP_SLUG,
     WORKSPACE_KEY_SECRET: process.env.WORKSPACE_KEY_SECRET,
     VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,

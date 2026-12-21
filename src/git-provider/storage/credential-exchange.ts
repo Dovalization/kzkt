@@ -50,7 +50,7 @@ export async function refreshCredential(
   if (!shouldRefresh(credential, nowMs)) return credential;
   if (credential.refreshToken === undefined) return { kind: "expired" };
 
-  const client = toGitProviderClient(env, connection.gitProvider);
+  const client = toGitProviderClient(env, connection.gitProvider, connection.host);
   if (!client) return { kind: "unavailable" };
 
   const { refreshToken } = credential;
@@ -157,7 +157,7 @@ export async function exchangeCode(
   redirectUri: string,
   nowMs: number,
 ): Promise<GitProviderCredential | undefined> {
-  const client = toGitProviderClient(env, intent.gitProvider);
+  const client = toGitProviderClient(env, intent.gitProvider, intent.host);
   if (!client) return undefined;
 
   const parsed = await postForToken(buildEndpoints(intent.gitProvider, intent.host).tokenUrl, {

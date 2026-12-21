@@ -7,7 +7,7 @@ import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { AppHeader } from "@/components/ui/app-header";
 import { Button } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import { toGitProviderClient } from "@/git-provider/config";
+import { findClientHost, toGitProviderClient } from "@/git-provider/config";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
@@ -40,7 +40,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
   const callbackUrl = parsed.success ? parsed.data.callbackUrl : undefined;
   const sso = toSsoConfig(env);
-  const isGitHubConfigured = toGitProviderClient(env, "github") !== undefined;
+  const isGitHubConfigured =
+    toGitProviderClient(env, "github", findClientHost(env, "github")) !== undefined;
 
   // The header every page has. Its account slot is empty: a sign-in button there would repeat
   // the page.

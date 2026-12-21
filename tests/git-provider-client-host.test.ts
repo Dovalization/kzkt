@@ -77,7 +77,7 @@ describe("the code exchange", () => {
     expect(requestedUrls(tokenEndpoint)).toEqual(["https://github.com/login/oauth/access_token"]);
   });
 
-  it.fails("reaches no token endpoint for any other host", async () => {
+  it("reaches no token endpoint for any other host", async () => {
     const tokenEndpoint = stubTokenEndpoint();
 
     expect(await exchange("github", OTHER_HOST)).toBeUndefined();
@@ -85,17 +85,14 @@ describe("the code exchange", () => {
     expect(tokenEndpoint).not.toHaveBeenCalled();
   });
 
-  it.fails(
-    "follows the host a deployment names for its client, and leaves the default",
-    async () => {
-      vi.stubEnv("AUTH_GITLAB_HOST", "git.acme.test");
-      const tokenEndpoint = stubTokenEndpoint();
+  it("follows the host a deployment names for its client, and leaves the default", async () => {
+    vi.stubEnv("AUTH_GITLAB_HOST", "git.acme.test");
+    const tokenEndpoint = stubTokenEndpoint();
 
-      expect(await exchange("gitlab", "gitlab.com")).toBeUndefined();
-      expect(await exchange("gitlab", "git.acme.test")).toMatchObject({ kind: "active" });
-      expect(requestedUrls(tokenEndpoint)).toEqual(["https://git.acme.test/oauth/token"]);
-    },
-  );
+    expect(await exchange("gitlab", "gitlab.com")).toBeUndefined();
+    expect(await exchange("gitlab", "git.acme.test")).toMatchObject({ kind: "active" });
+    expect(requestedUrls(tokenEndpoint)).toEqual(["https://git.acme.test/oauth/token"]);
+  });
 });
 
 describe("the refresh", () => {
@@ -106,15 +103,12 @@ describe("the refresh", () => {
     expect(requestedUrls(tokenEndpoint)).toEqual(["https://gitlab.com/oauth/token"]);
   });
 
-  it.fails(
-    "reaches no token endpoint for any other host, and marks the credential unavailable",
-    async () => {
-      const tokenEndpoint = stubTokenEndpoint();
+  it("reaches no token endpoint for any other host, and marks the credential unavailable", async () => {
+    const tokenEndpoint = stubTokenEndpoint();
 
-      expect(await refresh(OTHER_HOST)).toEqual({ kind: "unavailable" });
-      expect(tokenEndpoint).not.toHaveBeenCalled();
-    },
-  );
+    expect(await refresh(OTHER_HOST)).toEqual({ kind: "unavailable" });
+    expect(tokenEndpoint).not.toHaveBeenCalled();
+  });
 });
 
 /** A session token that holds one connection, read the way the git proxy and the port read it. */
@@ -133,7 +127,7 @@ describe("a session that already holds a connection to another host", () => {
     expect((await findConnectionByHost("gitlab.com"))?.credential.kind).toBe("active");
   });
 
-  it.fails("gives the proxy and the port no credential for the other host", async () => {
+  it("gives the proxy and the port no credential for the other host", async () => {
     const { findConnectionByHost, readCurrentConnections } = await readConnectionsFrom(
       activeConnection(OTHER_HOST),
     );
@@ -145,7 +139,7 @@ describe("a session that already holds a connection to another host", () => {
     ]);
   });
 
-  it.fails("shows the connection as unavailable on this deployment", async () => {
+  it("shows the connection as unavailable on this deployment", async () => {
     const { withConnection, parseConnections } = await import("@/git-provider/identity");
     const { readingJwtCallback } = await import("@/shared/infra/session-jwt");
     const token: JWT = {
@@ -159,5 +153,72 @@ describe("a session that already holds a connection to another host", () => {
       ({ credential }) => credential,
     );
     expect(credentials).toEqual([{ kind: "unavailable" }]);
+  });
+});
+
+/** A request to the connect route from a signed-in user, answered without a network. */
+const startConnect = async (gitProvider: string, query: string) => {
+  vi.doMock("@/shared/infra/auth", () => ({
+    auth: () => Promise.resolve({ user: { id: "ada" }, expires: "" }),
+  }));
+  const { NextRequest } = await import("next/server");
+  const { GET } = await import("@/app/connect/[gitProvider]/route");
+  const answer = await GET(
+    new NextRequest(`http://localhost:3000/connect/${gitProvider}${query}`),
+    {
+      params: Promise.resolve({ gitProvider }),
+    },
+  );
+  return new URL(answer.headers.get("location") ?? "");
+};
+
+describe("the start of a connection", () => {
+  afterEach(() => {
+    vi.doUnmock("@/shared/infra/auth");
+  });
+
+  it("goes to the host of the client when the address names none", async () => {
+    const destination = await startConnect("gitlab", "");
+
+    expect(`${destination.origin}${destination.pathname}`).toBe(
+      "https://gitlab.com/oauth/authorize",
+    );
+  });
+
+  it("refuses any other host before it goes anywhere", async () => {
+    for (const host of [OTHER_HOST, "localhost:4010", "10.0.0.5", "not a host"]) {
+      const destination = await startConnect("github", `?host=${encodeURIComponent(host)}`);
+
+      expect(destination.origin).toBe("http://localhost:3000");
+      expect(destination.searchParams.get("error")).toBe("bad-host");
+    }
+  });
+});
+
+describe("the GitHub sign-in", () => {
+  /** The GitHub provider that the auth config builds for this environment. */
+  const gitHubSignIn = async () => {
+    vi.stubEnv("AUTH_SECRET", "a".repeat(32));
+    vi.stubEnv("WORKSPACE_KEY_SECRET", "b".repeat(32));
+    const { default: authConfig } = await import("@/shared/infra/auth.config");
+    const provider = authConfig.providers.find(
+      (each) => typeof each === "object" && "id" in each && each.id === "github",
+    );
+    return provider as { token?: unknown; options?: { enterprise?: unknown } } | undefined;
+  };
+
+  it("uses github.com and names no Enterprise Server on the default host", async () => {
+    const provider = await gitHubSignIn();
+
+    expect(provider?.token).toBe("https://github.com/login/oauth/access_token");
+    expect(provider?.options?.enterprise).toBeUndefined();
+  });
+
+  it("signs in at the Enterprise Server that the deployment names", async () => {
+    vi.stubEnv("AUTH_GITHUB_HOST", "ghe.acme.test");
+    const provider = await gitHubSignIn();
+
+    expect(provider?.token).toBe("https://ghe.acme.test/login/oauth/access_token");
+    expect(provider?.options?.enterprise).toEqual({ baseUrl: "https://ghe.acme.test" });
   });
 });

@@ -22,6 +22,7 @@ them:
 
 - The request must have a session.
 - The host must be one that the user connected.
+- The host must be the host of this deployment's client (`AUTH_GITHUB_HOST`, `AUTH_GITLAB_HOST`). `/connect` refuses all other hosts.
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
 
