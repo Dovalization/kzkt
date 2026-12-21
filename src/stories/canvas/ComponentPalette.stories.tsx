@@ -230,6 +230,24 @@ export const SearchedByProduct: Story = {
   },
 };
 
+/** A product equal to the search lists before a product that only holds it as a word. */
+export const SearchedByAnEqualProduct: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "kafka",
+    );
+    const options = await screen.findAllByRole("option");
+    const names = options.map((option) => option.getAttribute("aria-label") ?? option.textContent);
+    const eventStream = names.findIndex((name) => name?.startsWith("Event stream"));
+    const worker = names.findIndex((name) => name?.startsWith("Worker"));
+    await expect(eventStream).toBe(0);
+    await expect(worker).toBeGreaterThan(eventStream);
+  },
+};
+
 /**
  * Enter ARMS placement. Nothing is written to the document yet.
  *

@@ -119,10 +119,13 @@ const matchedProduct = (component: ComponentDefinition, search: string): string 
 const PRODUCT_MATCH_SCORE = 0.5;
 
 /**
- * Above every loose letter match on a name, and below an exact name. "SQS" is the whole of
+ * Above every loose letter match on a name, and below an exact name. "SQS" is a whole word of
  * "Amazon SQS", and it scored under "SQL store", whose letters it also spells in order.
  */
-const EXACT_PRODUCT_MATCH_SCORE = 0.95;
+const WHOLE_WORD_PRODUCT_MATCH_SCORE = 0.95;
+
+/** Equal to an exact name, so "Kafka" lists the Event stream above the Worker's "Kafka consumer". */
+const EQUAL_PRODUCT_MATCH_SCORE = 1;
 
 const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
 
@@ -135,15 +138,17 @@ const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
 export const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
   const query = search.trim().toLowerCase();
   const products = (keywords ?? []).map((keyword) => keyword.toLowerCase());
-  const isExactProductMatch =
-    query !== "" &&
-    products.some((product) => product === query || splitIntoWords(product).includes(query));
+  const isEqualProductMatch = query !== "" && products.includes(query);
+  const isWholeWordProductMatch =
+    query !== "" && products.some((product) => splitIntoWords(product).includes(query));
   const isProductMatch = query !== "" && products.some((product) => product.includes(query));
-  const productScore = isExactProductMatch
-    ? EXACT_PRODUCT_MATCH_SCORE
-    : isProductMatch
-      ? PRODUCT_MATCH_SCORE
-      : 0;
+  const productScore = isEqualProductMatch
+    ? EQUAL_PRODUCT_MATCH_SCORE
+    : isWholeWordProductMatch
+      ? WHOLE_WORD_PRODUCT_MATCH_SCORE
+      : isProductMatch
+        ? PRODUCT_MATCH_SCORE
+        : 0;
   return Math.max(defaultFilter(value, search), productScore);
 };
 
