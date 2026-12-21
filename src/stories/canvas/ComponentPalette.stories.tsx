@@ -643,3 +643,44 @@ export const ScopeKeepsTheFieldNamingTheHighlightedRow: Story = {
     });
   },
 };
+
+/**
+ * With one favourite and the highlight on a row outside it, turning the scope on must highlight the favourite,
+ * so Enter places it. Before, no row was highlighted and Enter did nothing.
+ */
+export const ScopeWithOneFavouriteHighlightsItAndEnterPlacesIt: Story = {
+  render: () => (
+    <>
+      <ComponentPalette onPlace={() => undefined} />
+      <BoardGesture />
+    </>
+  ),
+  play: async ({ canvas, step, userEvent }) => {
+    clearStarred();
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+
+    await step("star Cache, then move the highlight to the first row", async () => {
+      await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
+      await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+      await screen.findByRole("option", { name: "Cache, favourite" });
+      await userEvent.keyboard("{Home}");
+      await waitFor(() =>
+        expect(screen.getByRole("option", { selected: true })).not.toHaveAccessibleName(/^Cache/),
+      );
+    });
+
+    await step("scope on: the one favourite is highlighted and named", async () => {
+      await userEvent.keyboard("{Alt>}s{/Alt}");
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));
+      await waitFor(() =>
+        expect(screen.getByRole("option", { selected: true })).toHaveAccessibleName(/^Cache/),
+      );
+      await expectFieldNamesTheHighlightedRow(field);
+    });
+
+    await step("Enter arms the placement", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(canvas.getByTestId("gesture")).toHaveTextContent("placement"));
+    });
+  },
+};

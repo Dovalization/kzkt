@@ -196,6 +196,13 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const keys = useKeyNames();
   const [isScoped, setScoped] = useState(false);
+  // `cmdk` keeps a highlight whose row is gone and chooses the first row only when the highlight
+  // is empty, so a change of scope clears it. Otherwise the new list opens with nothing highlighted.
+  const [highlightedValue, setHighlightedValue] = useState("");
+  const changeScope = (scoped: boolean) => {
+    setScoped(scoped);
+    setHighlightedValue("");
+  };
   // Controlled only so Backspace can tell an empty field from a typed one.
   // `cmdk` filters on this value either way.
   const [search, setSearch] = useState("");
@@ -393,13 +400,13 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     // the trap `keyboard-controls.ts` records for Cmd+Shift+P.
     if (event.code === "KeyS" && event.altKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
-      setScoped(!isScoped);
+      changeScope(!isScoped);
       return;
     }
 
     if (event.key !== "Backspace" || search !== "" || !isScoped) return;
     event.preventDefault();
-    setScoped(false);
+    changeScope(false);
   };
 
   /**
@@ -447,6 +454,8 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       // `loop` so the arrow keys wrap rather than stopping dead at either end
       // of a short filtered list.
       loop
+      value={highlightedValue}
+      onValueChange={setHighlightedValue}
       filter={paletteFilter}
       // The field's accessible name, and it has to come from here: `cmdk`
       // points the input's `aria-labelledby` at a hidden label it renders from
@@ -501,7 +510,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           aria-pressed={isScoped}
           aria-label="Show favourites only"
           onClick={() => {
-            setScoped(!isScoped);
+            changeScope(!isScoped);
           }}
           className="shrink-0"
         >
