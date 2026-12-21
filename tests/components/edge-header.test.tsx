@@ -137,7 +137,9 @@ describe("the edge inspector's readings", () => {
   it("say which call the caller waits on directly under the caller wait p99", () => {
     open("entry");
 
-    const sentence = screen.getByText(/This is the call Shoppers is waiting on/);
-    expect(sentence.previousElementSibling).toHaveTextContent(/^Caller wait p99/);
+    const caller = screen.getByRole("button", { name: "Shoppers" });
+    const sentence = caller.closest("p");
+    expect(sentence).toHaveTextContent(/^This is the call Shoppers is waiting on/);
+    expect(sentence?.previousElementSibling).toHaveTextContent(/^Caller wait p99/);
   });
 });

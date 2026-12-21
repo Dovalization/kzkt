@@ -30,6 +30,7 @@ import { formatErrorRate, formatLatency, formatRps, plural, toPercent } from "@/
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
+import { SubjectLink } from "../subject-link";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { CallerWaitReading } from "./caller-wait-reading";
@@ -59,6 +60,7 @@ import {
 import type { LinkKey } from "./edge-fields";
 import type { ChosenSource } from "./figure-source";
 import type { RequestClassLink, RequestClassSectionProps } from "./request-class-section";
+import type { LinkedSubject } from "@/board/subject-links";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { ByRequestClass } from "kzkt/simulation/solver/by-request-class";
@@ -178,6 +180,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriedRequestClasses = arrivingRequestClasses.filter(
     (requestClass) => edge.carries === undefined || edge.carries.includes(requestClass.id),
   );
+  const source: LinkedSubject = { kind: "node", nodeId: edge.from.nodeId };
   const sourceName = getNodeDisplayName(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,
@@ -645,8 +648,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                 <CallerWaitReading p99Text={callerWaitP99Text} p50Text={callerWaitP50Text} />
                 {state.setsCallerWait?.p99 === true && (
                   <p className="text-xs text-muted-foreground-subtle">
-                    This is the call {getNodeDisplayName(edge.from.nodeId, design, components)} is
-                    waiting on. Of everything it calls synchronously, this one sets its p99
+                    This is the call <SubjectLink subject={source} /> is waiting on. Of everything
+                    it calls synchronously, this one sets its p99
                     {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
                   </p>
                 )}

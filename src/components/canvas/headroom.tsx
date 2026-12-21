@@ -19,6 +19,7 @@ import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
+import { SubjectLink } from "./subject-link";
 import { findWriteLimitNote } from "./write-limit";
 
 import type { WriteLimitLine, WriteLimitNote } from "./write-limit";
@@ -84,6 +85,8 @@ interface HeadroomPanelProps {
 }
 
 interface HeadroomBarProps {
+  nodeId: string;
+  /** The node's display name, which the row's button reads out with the detail and the value. */
   label: string;
   detail: string;
   /** Where on the ladder it gives way, as a share of the ladder's top rung. */
@@ -332,6 +335,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
           return (
             <HeadroomBar
               key={point.nodeId}
+              nodeId={point.nodeId}
               label={label}
               detail={detail}
               fraction={point.atTrafficFactor / ceiling}
@@ -348,6 +352,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
         {holding.map((node) => (
           <HeadroomBar
             key={node.id}
+            nodeId={node.id}
             label={getNodeDisplayName(node.id, design, components)}
             detail="holds"
             fraction={1}
@@ -368,6 +373,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
 }
 
 function HeadroomBar({
+  nodeId,
   label,
   detail,
   fraction,
@@ -386,7 +392,10 @@ function HeadroomBar({
             isQuiet ? "text-muted-foreground" : "text-foreground",
           )}
         >
-          <span className="shrink-0">{label}</span>
+          <SubjectLink
+            subject={{ kind: "node", nodeId }}
+            className="pointer-events-auto shrink-0"
+          />
           <span className="min-w-0 text-muted-foreground-subtle">{detail}</span>
         </span>
         <span
@@ -408,17 +417,21 @@ function HeadroomBar({
     </>
   );
 
+  // The name is a link, and a link cannot be inside a button, so the row's button lies under the
+  // row with the row's words as its name. The content lets a click through, except on the link.
   const row =
     onSelect === undefined ? (
       <div className="flex flex-col gap-1">{content}</div>
     ) : (
-      <button
-        type="button"
-        onClick={onSelect}
-        className="-mx-1 flex flex-col gap-1 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
-      >
-        {content}
-      </button>
+      <div className="relative -mx-1 px-1 py-0.5">
+        <button
+          type="button"
+          aria-label={`${label} ${detail} ${value}`}
+          onClick={onSelect}
+          className="absolute inset-0 rounded-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
+        />
+        <div className="pointer-events-none relative flex flex-col gap-1">{content}</div>
+      </div>
     );
 
   // Outside the row's button, because the shards help holds a button of its own.

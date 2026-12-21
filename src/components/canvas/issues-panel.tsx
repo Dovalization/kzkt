@@ -1,34 +1,20 @@
 "use client";
 
-import { Fragment } from "react";
-
-import {
-  getEdgeDisplayNameParts,
-  getNodeDisplayName,
-  type RequestClassTitle,
-} from "kzkt/design/display-name";
-import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleExclamationPoint, Wrench } from "lucide-react";
 
-import { TYPE_ICON } from "@/components/ui/icons";
 import { InfoPopover } from "@/components/ui/info-hint";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
-import { useDesign } from "./design-provider";
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
-import { components, rules } from "./registry";
-import { useSolveInput } from "./solution-provider";
+import { rules } from "./registry";
+import { SubjectLink } from "./subject-link";
 
-import type { Design } from "kzkt/design/design";
-import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
-import type { LucideIcon } from "lucide-react";
 
 /**
  * What the rules noticed, filed under the thing they noticed it about.
@@ -38,74 +24,13 @@ import type { LucideIcon } from "lucide-react";
  * them, so the panel lists as many rows as the tab counts.
  */
 
-/**
- * A node as this panel names it: what to call it, and the mark it wears.
- *
- * A subject is one of these for a node and two for an edge, which is why the
- * heading holds parts rather than the joined string `getEdgeDisplayName` returns. The
- * type is an icon here the way it is on the card face, and for the same reason
- * a second dim string beside the name would be worse — `getNodeDisplayName` already
- * falls back from a node's own label to the registry's name for it, so the path
- * would be the same data one rung down.
- */
-interface SubjectEndpoint {
-  nodeId: string;
-  label: string;
-  icon: LucideIcon | undefined;
-}
-
-/** A node, or the two ends of an edge, and what tells the edge from another with the same ends. */
-interface SubjectPath {
-  endpoints: SubjectEndpoint[];
-  qualifier?: string | undefined;
-}
-
 /** A subject, and everything filed under it. */
 interface IssueGroup {
   key: string;
-  /** One path per subject: a node, or the two ends of an edge. */
-  paths: SubjectPath[];
+  /** A node, or an edge, which the heading names by its ends. */
+  subjects: FindingSubject[];
   findings: Finding[];
 }
-
-/** The board's mark for a node, resolved through the shared decision. */
-const nodeEndpoint = (
-  nodeId: string,
-  design: Pick<Design, "nodes">,
-  registry: ReadonlyMap<string, ComponentDefinition>,
-): SubjectEndpoint => {
-  const component = registry.get(getNode(design, nodeId)?.componentId ?? "");
-
-  return {
-    nodeId,
-    label: getNodeDisplayName(nodeId, design, registry),
-    icon: component && TYPE_ICON[typeIconName(component)],
-  };
-};
-
-/** One part for a node, two for an edge, and a truncated id for neither. */
-const toSubjectPath = (
-  subject: FindingSubject,
-  design: Pick<Design, "nodes" | "edges">,
-  registry: ReadonlyMap<string, ComponentDefinition>,
-  requestClasses: readonly RequestClassTitle[],
-): SubjectPath => {
-  if (subject.kind === "node") return { endpoints: [nodeEndpoint(subject.id, design, registry)] };
-
-  const edge = getEdge(design, subject.id);
-  if (!edge) {
-    return { endpoints: [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }] };
-  }
-
-  return {
-    endpoints: [
-      nodeEndpoint(edge.from.nodeId, design, registry),
-      nodeEndpoint(edge.to.nodeId, design, registry),
-    ],
-    qualifier: getEdgeDisplayNameParts(subject.id, design, registry, requestClasses)?.qualifier
-      ?.text,
-  };
-};
 
 /**
  * One group per set of subjects, in the order the sets are first mentioned.
@@ -114,10 +39,7 @@ const toSubjectPath = (
  * worst finding at the top without sorting the groups themselves — which would
  * need a second opinion about what makes one subject worse than another.
  */
-const buildIssueGroups = (
-  findings: readonly Finding[],
-  toPath: (subject: FindingSubject) => SubjectPath,
-): IssueGroup[] => {
+const buildIssueGroups = (findings: readonly Finding[]): IssueGroup[] => {
   const groups = new Map<string, IssueGroup>();
 
   findings.forEach((finding) => {
@@ -128,7 +50,7 @@ const buildIssueGroups = (
     const existing = groups.get(key);
 
     if (existing) existing.findings.push(finding);
-    else groups.set(key, { key, paths: finding.subjects.map(toPath), findings: [finding] });
+    else groups.set(key, { key, subjects: finding.subjects, findings: [finding] });
   });
 
   return [...groups.values()];
@@ -139,29 +61,17 @@ interface SubjectGroupProps {
   onShow: (finding: Finding) => void;
 }
 
-interface EndpointMarkProps {
-  endpoint: SubjectEndpoint;
-}
-
 interface IssueRowProps {
   finding: Finding;
   onShow: () => void;
 }
 
 export function IssuesPanel() {
-  // The two slices the labels read, rather than the document. Subscribing to
-  // the whole design would re-render this list on every command — `node-label`
-  // makes the same argument, and it is why it takes `Pick<Design, "nodes">`.
-  const nodes = useDesign((state) => state.design.nodes);
-  const edges = useDesign((state) => state.design.edges);
   const findings = useFindings();
   const isWithheld = useFindingsWithheld();
   const interaction = useInteractionStore();
-  const { workload } = useSolveInput();
 
-  const groups = buildIssueGroups(findings, (subject) =>
-    toSubjectPath(subject, { nodes, edges }, components, workload.requestClasses),
-  );
+  const groups = buildIssueGroups(findings);
 
   const show = (finding: Finding) => {
     interaction.getState().setSelection({
@@ -241,21 +151,17 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
       */}
       <div className="flex items-center gap-2 px-3 py-1.5">
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground">
-          {group.paths.map((path, pathIndex) => (
-            <span key={pathIndex} className="flex items-center gap-1.5">
-              {path.endpoints.map((endpoint, index) => (
-                <Fragment key={endpoint.nodeId}>
-                  {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
-                  <EndpointMark endpoint={endpoint} />
-                </Fragment>
-              ))}
-              {path.qualifier && (
-                <span className="font-normal whitespace-nowrap text-muted-foreground">
-                  · {path.qualifier}
-                </span>
-              )}
-              {pathIndex < group.paths.length - 1 && (
-                <span className="-ml-1.5 text-muted-foreground-subtle">,</span>
+          {group.subjects.map((subject, index) => (
+            <span key={`${subject.kind}:${subject.id}`} className="min-w-0">
+              <SubjectLink
+                subject={
+                  subject.kind === "node"
+                    ? { kind: "node", nodeId: subject.id }
+                    : { kind: "edge", edgeId: subject.id }
+                }
+              />
+              {index < group.subjects.length - 1 && (
+                <span className="text-muted-foreground-subtle">,</span>
               )}
             </span>
           ))}
@@ -380,24 +286,5 @@ function RuleReference({ finding }: { finding: Finding }) {
         ))}
       </div>
     </InfoPopover>
-  );
-}
-
-/**
- * A node's mark and its name.
- *
- * The icon is `size-3.5` to sit with the severity icons a row below rather than
- * with the text it labels — the heading and the rows read as one column of
- * marks down the left, which is what makes a long list scannable without being
- * read.
- */
-function EndpointMark({ endpoint }: EndpointMarkProps) {
-  const Icon = endpoint.icon;
-
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {Icon && <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
-      <span className="truncate">{endpoint.label}</span>
-    </span>
   );
 }

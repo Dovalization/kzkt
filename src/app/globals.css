@@ -357,6 +357,8 @@
      frame is ever painted the ground's colour. */
   --color-canvas-label: var(--canvas-label);
   --color-canvas-label-dim: var(--canvas-label-dim);
+  --color-canvas-edge: var(--canvas-edge);
+  --color-canvas-node-selected: var(--canvas-node-selected);
 
   /*
    * The ramp, as utilities. `text-status-saturated` is what lets a panel name a

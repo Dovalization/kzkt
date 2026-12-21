@@ -30,6 +30,7 @@ import {
 } from "../headroom-range-words";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
+import { SubjectLink } from "../subject-link";
 import { findTakenWithIt } from "./blast-radius";
 import { WorkingSweep } from "./health-card";
 import {
@@ -493,18 +494,10 @@ function useBlastRadiusCell(
   const tone = STATUS_COLOUR.saturated;
   const name = formatTakenName(taken.length);
   const { counted, verb } = formatTakenHeading(taken.length);
-  const shownOutcomes = taken
-    .slice(0, IMPACT_ROWS_SHOWN)
-    .map((impact) => ({
-      nodeId: impact.nodeId,
-      label: getNodeDisplayName(impact.nodeId, design, components),
-      impact,
-    }))
-    .map(({ nodeId, label, impact }) => ({
-      nodeId,
-      label,
-      outcome: describeImpactOutcome(label, impact),
-    }));
+  const shownOutcomes = taken.slice(0, IMPACT_ROWS_SHOWN).map((impact) => ({
+    nodeId: impact.nodeId,
+    outcome: describeImpactOutcome(getNodeDisplayName(impact.nodeId, design, components), impact),
+  }));
   const hiddenCount = taken.length - shownOutcomes.length;
 
   return {
@@ -526,8 +519,12 @@ function useBlastRadiusCell(
     ),
     detail: (
       <>
-        {shownOutcomes.map(({ nodeId, label, outcome }) => (
-          <PanelRow key={nodeId} label={label} value={<OutcomeValue outcome={outcome} />} />
+        {shownOutcomes.map(({ nodeId, outcome }) => (
+          <PanelRow
+            key={nodeId}
+            label={<SubjectLink subject={{ kind: "node", nodeId }} />}
+            value={<OutcomeValue outcome={outcome} />}
+          />
         ))}
         {hiddenCount > 0 && (
           <p className="text-xs leading-[22px] text-muted-foreground-subtle">
