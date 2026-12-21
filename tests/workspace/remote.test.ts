@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
-import { readFile, writeFile } from "@/workspace/storage/working-tree";
+import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { ensureClone } from "@/workspace/storage/workspace";
 
 import { asCloned, ORIGIN } from "./as-cloned";
@@ -49,6 +49,9 @@ describe("opening a working copy of a remote design", () => {
   it("clones, because there is nothing here yet", async () => {
     const workspace = freshWorkspace();
     cloneRepository.mockReset();
+    cloneRepository.mockImplementation(async () => {
+      await initRepository(workspace, "designs");
+    });
 
     const { isCloned } = await ensureClone(workspace, "designs", ORIGIN, BRANCH);
 
