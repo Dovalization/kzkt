@@ -153,7 +153,7 @@ export const paletteFilter = (value: string, search: string, keywords?: string[]
 };
 
 /** Highest score first. The sort is stable, so equal scores keep the order they came in. */
-const rankBySearch = (list: ComponentDefinition[], search: string): ComponentDefinition[] =>
+const buildSearchRanking = (list: ComponentDefinition[], search: string): ComponentDefinition[] =>
   list
     .map((component) => ({
       component,
@@ -374,7 +374,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     ? [
         [
           "",
-          rankBySearch(
+          buildSearchRanking(
             listedGroups.flatMap(([, list]) => list),
             search,
           ),
