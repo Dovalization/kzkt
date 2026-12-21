@@ -8,6 +8,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.
+- **A retried call with the `fail` fallback keeps its wait under a very long timeout.** A timeout
+  of 10⁸ ms or more made the wait of such a call read 0, so a latency figure and a rule that reads
+  it could be too low. They now read what the call reads with no timeout.
 
 ## 0.3.0 (2026-12-16)
 

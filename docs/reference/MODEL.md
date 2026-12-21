@@ -638,7 +638,8 @@ standard convention — half the callers waited nothing, so the median did.
 **The mixture is inverted by a safeguarded Newton search inside a fixed bracket, to a tolerance
 set by what sits underneath it.** The bracket is `attempts × T` with a timeout, or four times the
 summed per-attempt reach without one; the tolerance is that bracket over 2²⁰, a few microseconds
-on a bracket of seconds. The mixture is a sum of `normalCdf` evaluations whose own error is
+on a bracket of seconds, and at most the upper end of the current bracket over 2²⁰, so a timeout far
+above the wait does not make the stop coarser than the wait. The mixture is a sum of `normalCdf` evaluations whose own error is
 7.5 × 10⁻⁸, and latency is read at a tenth of a millisecond, so a finer answer is precision the
 model never had. A Newton step is taken wherever it lands inside the bracket and at least halves the
 previous step, and the bracket is bisected otherwise — so on a staircase, where every component is
@@ -950,8 +951,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 24 have a repair, and the repair of item 12 was
-declined. The other 39 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 64 items, 25 have a repair, and the repair of item 12 was
+declined. The other 38 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one of their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
@@ -1409,13 +1410,14 @@ probes and the prototypes are kept outside the repository.
     node gets 0 rps. The status says `diverging`, which does not describe it. The direction is not
     safe. Found on 2026-12-21, with a probe by hand. Open.
 
-48. A very long timeout makes a retried wait 0 — §3.4. A client calls a vector store on one edge,
-    with a timeout of 10⁹ ms and the `fail` fallback. The p50 and the p99 read 0. With no timeout,
-    or with 10⁷ ms, they read 10.0 ms and 60.0 ms. The search stops at a tolerance of the attempts
-    times the timeout over 2²⁰, which is 954 ms here (`retry-wait.ts`). The direction is not
-    safe. A prototype of a repair of one line restores the case and moves no starter figure. In
-    300 solves of random designs it moves no system figure by more than 1.4 × 10⁻⁵, and it
-    changes no status. Found on 2026-12-21, with random designs. Open.
+48. ~~A very long timeout makes a retried wait 0.~~ **Fixed** — §3.4, on 2026-12-21. A client
+    called a vector store on one edge, with a timeout of 10⁹ ms and the `fail` fallback, and the
+    p50 and the p99 read 0. The search stopped at a tolerance of the attempts times the timeout
+    over 2²⁰, which was 954 ms there. Now the tolerance is also at most the upper end of the
+    bracket over 2²⁰. In the event simulation, a timeout that cannot fire changes nothing: a front
+    end in front of the vector store reads a p50 near 11.0 ms and a p99 near 61.1 ms at each
+    timeout. The system figures of that design now read 10.998 ms and 60.997 ms at 10⁸ and
+    10⁹ ms. Before, they read 1.0 ms, the front end's own time. No starter figure moved.
 
 49. A cycle with no timeout can show Infinity and NaN, under the wrong finding — §4. In a random
     design with a cycle, the system p99 is not finite (`null` in JSON). Four nodes have a queueing

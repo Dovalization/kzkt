@@ -752,6 +752,29 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * settles in 5 rounds where it took 8. No status changed.
  *
  * The product owner signed off on 2026-12-16.
+ *
+ * ── A timeout far above a retried wait leaves the wait as it was (signed off 2026-12-21) ──
+ *
+ * The search that inverts a retried wait stopped at a tolerance of its bracket
+ * over 2²⁰. With a timeout, the bracket is the attempts times the timeout. So a
+ * timeout of 10⁹ ms made the tolerance about a second, and a wait near 10 ms
+ * read 0. Now the tolerance is also at most the upper end of the current
+ * bracket over 2²⁰. MODEL.md §8 item 48.
+ *
+ * What moved: a call with the `fail` fallback and a timeout far above its wait.
+ * A front end of 1 ms in front of a vector store, at 78 rps, read a system p50
+ * and p99 of 1.0 ms at timeouts of 10⁸ and 10⁹ ms. It now reads 10.998 ms and
+ * 60.997 ms, the figures with no timeout. The event simulation gives a p50 near
+ * 11.0 ms and a p99 near 61.1 ms at each timeout, identical seed for seed.
+ *
+ * Nothing in this file moved. These did not move: 23,660 solves of the
+ * starters, the one-edit designs, the bench trees and the designs with a cycle,
+ * from a calm start and from a storm; `one-edit-sweep.ts` (23,520 solves);
+ * `signoff.ts`; `one-edit-fleets.mts`; `starter-levels.ts`; the ten board
+ * testbeds; and probes of derived-rate components and of wait cycles with a
+ * timeout.
+ *
+ * The product owner's words: "Sign off, land it." Signed off on 2026-12-21.
  */
 
 const REGISTRY = buildComponentRegistry();
