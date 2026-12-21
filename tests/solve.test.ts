@@ -2564,7 +2564,7 @@ describe("writes do not scale with read replicas", () => {
     ).nodes["db"]?.derivation;
 
     expect(trace?.equation).toBe(
-      "utilisation = (reads + writes × writeCost) / (replicas × replicaCapacityRps)",
+      "utilisation = (reads + writeCost × writes) / (replicas × replicaCapacityRps)",
     );
     // The trace has to arrive at the figure printed beside it. A derivation
     // that explains a different number than the one shown is worse than none.
