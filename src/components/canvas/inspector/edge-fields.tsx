@@ -5,6 +5,7 @@ import { useId } from "react";
 import { withoutEntries } from "kzkt/design/provenance";
 
 import { Input } from "@/components/ui/input";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { toPercent, toShare } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
@@ -16,7 +17,6 @@ import { SourcedField } from "./sourced-field";
 import type { ChosenSource } from "./figure-source";
 import type { DesignStore } from "@/design/store";
 import type { Edge } from "kzkt/design/design";
-import type { ModelLimit } from "kzkt/simulation/solver";
 import type { RequestClass } from "kzkt/simulation/workload";
 
 /**
@@ -40,7 +40,6 @@ interface RequestClassField {
   placeholder?: string;
   read: (requestClassId: string) => number | "";
   onValueChange: (requestClassId: string, raw: string) => void;
-  modelLimitIds?: readonly string[];
   /** The edge field that holds this number, and so the key of its source. */
   sourceKey: "fanout" | "trafficShare" | "retry" | "timeoutMs";
   /** What the ⋯ menu's Default returns to. */
@@ -59,21 +58,20 @@ interface RequestClassFieldProps {
   edge: Edge;
   field: RequestClassField;
   requestClass: RequestClass;
-  /** Named in the label only with several classes. Pointless, and noisy, with only one. */
-  requestClassName: string | undefined;
+  /** What the ⋯ says that a mark covers. */
+  scopeNote: string | undefined;
+  /** Absent where an earlier block already showed this field's help line. */
+  helpLine: string | undefined;
 }
 
-export interface RequestClassFieldGroupProps {
+export interface RequestClassFieldsProps {
   edge: Edge;
-  field: RequestClassField;
-  requestClasses: readonly RequestClass[];
-  isRequestClassNamed: boolean;
-  modelLimits: readonly ModelLimit[];
-}
-
-export interface ModelLimitNotesProps {
-  limits: readonly ModelLimit[];
-  ids: readonly string[];
+  fields: readonly RequestClassField[];
+  requestClass: RequestClass;
+  /** The class, its kind and its rate. Absent with one class, which the readings already describe. */
+  heading: string | undefined;
+  /** The help lines show in the first block only, so each shows once. */
+  showsHelp: boolean;
 }
 
 export interface EdgeBreakerFieldProps {
@@ -84,44 +82,31 @@ export interface EdgeNetworkFieldProps {
   edge: Edge;
 }
 
-/**
- * What the model does not cover about this edge, under the field it is about. The findings
- * list would rank it, and count it in a total that means "things wrong with your design".
- */
-export function ModelLimitNotes({ limits, ids }: ModelLimitNotesProps) {
-  const shown = limits.filter((limit) => ids.includes(limit.id));
-
-  return shown.map((limit) => (
-    <p key={limit.id} className="text-xs leading-relaxed text-muted-foreground-subtle">
-      {limit.caption}
-    </p>
-  ));
-}
-
-/** One field for each class the edge carries, under one helper. */
-export function RequestClassFieldGroup({
+/** One class's fields, under a heading that names the class when the edge carries several. */
+export function RequestClassFields({
   edge,
-  field,
-  requestClasses,
-  isRequestClassNamed,
-  modelLimits,
-}: RequestClassFieldGroupProps) {
-  if (requestClasses.length === 0) return null;
+  fields,
+  requestClass,
+  heading,
+  showsHelp,
+}: RequestClassFieldsProps) {
+  const headingId = useId();
+  const sectionLabel = heading === undefined ? {} : { "aria-labelledby": headingId };
 
   return (
-    <div className="flex flex-col gap-2">
-      {requestClasses.map((requestClass) => (
+    <section className="flex flex-col gap-3 p-4" {...sectionLabel}>
+      {heading !== undefined && <SectionHeading id={headingId}>{heading}</SectionHeading>}
+      {fields.map((field) => (
         <RequestClassField
-          key={requestClass.id}
+          key={field.label}
           edge={edge}
           field={field}
           requestClass={requestClass}
-          requestClassName={isRequestClassNamed ? requestClass.label : undefined}
+          scopeNote={heading === undefined ? field.oneClassNote : field.everyClassNote}
+          helpLine={showsHelp ? field.hint : undefined}
         />
       ))}
-      <span className="text-xs text-muted-foreground-subtle">{field.hint}</span>
-      <ModelLimitNotes limits={modelLimits} ids={field.modelLimitIds ?? []} />
-    </div>
+    </section>
   );
 }
 
@@ -129,14 +114,12 @@ function RequestClassField({
   edge,
   field,
   requestClass,
-  requestClassName,
+  scopeNote,
+  helpLine,
 }: RequestClassFieldProps) {
   const store = useDesignStore();
   const inputId = useId();
   const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
-  const label =
-    requestClassName === undefined ? field.label : `${field.label} · ${requestClassName}`;
-  const scopeNote = requestClassName === undefined ? field.oneClassNote : field.everyClassNote;
   const isStated = field.isStated(requestClass.id);
   const source = toFigureSource(
     isStated ? true : undefined,
@@ -147,7 +130,7 @@ function RequestClassField({
     store,
     edge,
     sourceKey: field.sourceKey,
-    label,
+    label: field.label,
     clear: () => {
       field.clear(requestClass.id);
     },
@@ -161,8 +144,9 @@ function RequestClassField({
   return (
     <SourcedField
       id={inputId}
-      label={label}
+      label={field.label}
       help={field.hint}
+      helpLine={helpLine}
       source={source}
       offered={offered}
       defaultText={field.defaultText}

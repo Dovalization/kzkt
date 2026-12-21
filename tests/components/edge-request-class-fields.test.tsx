@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -87,19 +87,26 @@ const open = (edgeId: string) =>
     </CanvasProviders>,
   );
 
+/** A class's block of fields, which its heading names: "Reads · read · 800 rps". */
+const toClassFieldsName = (label: string) => new RegExp(`^${label} · `);
+const getClassFields = (label: string) =>
+  screen.getByRole("region", { name: toClassFieldsName(label) });
+const queryClassFields = (label: string) =>
+  screen.queryByRole("region", { name: toClassFieldsName(label) });
+
 describe("the per-class fields of an edge", () => {
   it("offer only the classes that can reach its source", () => {
     open("cache-store");
 
-    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Fan-out · Writes/)).not.toBeInTheDocument();
+    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
+    expect(queryClassFields("Writes")).not.toBeInTheDocument();
   });
 
   it("offer only the classes the edge carries", () => {
     open("client-cache");
 
-    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Fan-out · Writes/)).not.toBeInTheDocument();
+    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
+    expect(queryClassFields("Writes")).not.toBeInTheDocument();
   });
 
   it("give each field its helper once, whatever the number of classes", () => {
@@ -113,17 +120,18 @@ describe("the per-class fields of an edge", () => {
   it("offer every class where no class reaches the source yet", () => {
     open("unwired-store");
 
-    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
+    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
+    expect(within(getClassFields("Writes")).getByLabelText("Fan-out")).toBeInTheDocument();
   });
 });
 
 describe("what the model does not cover about an edge", () => {
-  it("sits under the field it is about", () => {
+  it("is listed under Limits, as a node's caveats are", () => {
     open("unwired-cache");
 
+    const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
+    expect(limits).toHaveTextContent(/Async, so the caller does not wait on this/);
     const callField = screen.getByRole("combobox", { name: "Call" }).parentElement;
-    expect(callField).toHaveTextContent(/Async, so the caller does not wait on this/);
-    expect(screen.queryByRole("heading", { name: "Not modelled" })).not.toBeInTheDocument();
+    expect(callField).not.toHaveTextContent(/Async, so the caller does not wait on this/);
   });
 });
