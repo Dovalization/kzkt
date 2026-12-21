@@ -443,7 +443,7 @@ function GitPanel({
       */}
       <PopoverHeader className="flex-row items-center gap-2 border-b border-border px-3 py-2">
         {remote ? (
-          <PopoverTitle className="min-w-0">
+          <PopoverTitle className="min-w-0 text-base font-semibold">
             <a
               href={`https://${remote.host}/${remote.projectPath}`}
               target="_blank"
@@ -457,7 +457,7 @@ function GitPanel({
           </PopoverTitle>
         ) : (
           <>
-            <PopoverTitle>Repository</PopoverTitle>
+            <PopoverTitle className="text-base font-semibold">Repository</PopoverTitle>
             <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
               <HardDrive aria-hidden className="size-3.5" />
               Local only
