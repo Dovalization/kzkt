@@ -125,42 +125,46 @@ export const benchWorkload: WorkloadInput = {
 
 /**
  * `width` nodes in each of `depth` layers, each node calling every node of the
- * layer below, and one back edge from the last layer to the first that 1% of
- * the requests take. Paths through the shared layers double with each layer at
- * a width of two, which is what makes the cost of a walk through a cycle show.
+ * layer below, and a pair of calls between the first two nodes of the last
+ * layer that 5% of the requests make. That pair is the only cycle, so each node
+ * above it is on no cycle. Paths through the shared layers double with each
+ * layer at a width of two, so a walk that walks the same node once per path
+ * shows here as the depth grows.
  */
 export const layeredWithCycle = (width: number, depth: number): Design => {
   const client: NodeInstance = { id: "client", componentId: "client", replicas: 1 };
   const layerIds = Array.from({ length: depth }, (_, layer) =>
     Array.from({ length: width }, (_, position) => `l${layer.toString()}n${position.toString()}`),
   );
-  const firstNodeOfFirstLayer = layerIds[0]?.[0];
-  const lastNodeOfLastLayer = layerIds[depth - 1]?.[0];
-  if (!firstNodeOfFirstLayer || !lastNodeOfLastLayer) {
+  const lastLayer = layerIds[depth - 1] ?? [];
+  const [loopStart, loopEnd] = lastLayer;
+  if (!loopStart || !loopEnd) {
     throw new Error(
-      `a layered design needs a width and a depth of one or more, got ${width.toString()} × ${depth.toString()}`,
+      `a layered design with a cycle needs a width of two or more, got ${width.toString()} × ${depth.toString()}`,
     );
   }
 
-  const callEdge = (from: string, to: string): Edge => ({
+  const callEdge = (from: string, to: string, trafficShare: number): Edge => ({
     id: `${from}-${to}`,
     from: { nodeId: from },
     to: { nodeId: to },
     mode: "sync",
     fanout: 1,
+    trafficShare,
+  });
+  const loopEdge = (from: string, to: string): Edge => ({
+    ...callEdge(from, to, 0.05),
+    timeoutMs: 400,
   });
 
-  const entryEdges = (layerIds[0] ?? []).map((id) => callEdge("client", id));
+  const entryEdges = (layerIds[0] ?? []).map((id) => callEdge("client", id, 1 / width));
   const layerEdges = layerIds
     .slice(0, -1)
     .flatMap((layer, layerIndex) =>
-      layer.flatMap((from) => (layerIds[layerIndex + 1] ?? []).map((to) => callEdge(from, to))),
+      layer.flatMap((from) =>
+        (layerIds[layerIndex + 1] ?? []).map((to) => callEdge(from, to, 1 / width)),
+      ),
     );
-  const backEdge: Edge = {
-    ...callEdge(lastNodeOfLastLayer, firstNodeOfFirstLayer),
-    trafficShare: 0.01,
-    timeoutMs: 500,
-  };
 
   return {
     title: "Layered with a cycle",
@@ -168,8 +172,13 @@ export const layeredWithCycle = (width: number, depth: number): Design => {
       client,
       ...layerIds
         .flat()
-        .map((id): NodeInstance => ({ id, componentId: "app-server", replicas: 4 })),
+        .map((id): NodeInstance => ({ id, componentId: "app-server", replicas: 400 })),
     ],
-    edges: [...entryEdges, ...layerEdges, backEdge],
+    edges: [
+      ...entryEdges,
+      ...layerEdges,
+      loopEdge(loopStart, loopEnd),
+      loopEdge(loopEnd, loopStart),
+    ],
   };
 };
