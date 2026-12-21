@@ -19,8 +19,6 @@ interface NodeHeaderProps {
   readings: readonly HeaderReading[];
   /** The three readings that stay when the header is compact. */
   compactReadings: readonly HeaderReading[];
-  /** A line under the readings. */
-  footnote?: string | undefined;
 }
 
 interface CompactFigureProps {
@@ -66,7 +64,6 @@ export function NodeHeader({
   compactCard,
   readings,
   compactReadings,
-  footnote,
 }: NodeHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const firstRects = useRef<Map<string, DOMRect> | null>(null);
@@ -227,7 +224,6 @@ export function NodeHeader({
                   )}
                 </div>
               ))}
-              {footnote && <p className="text-xs text-muted-foreground-subtle">{footnote}</p>}
             </div>
           )}
         </>

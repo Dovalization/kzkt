@@ -81,8 +81,6 @@ const withNoValue = (reading: HeaderReading, reason: string): HeaderReading => (
   noValueReason: reason,
 });
 
-export const SOURCE_FOOTNOTE = "The traffic control in the toolbar sets the rate it sends.";
-
 /** A source has no capacity, so no usage, queue or shed: what it sends and what comes back. */
 const buildSourceReadings = (state: NodeState): NodeReadings => {
   const sends = { label: "Sends", value: `${formatRps(state.offeredRps)} rps` };
