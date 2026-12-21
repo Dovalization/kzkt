@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { benchWorkload, fullPoolTree, retriedTree, tree } from "./bench/designs";
 
-import type { Design, NodeInstance } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -563,5 +563,90 @@ describe("a pool behind a caller, just below a step of its scaler (MODEL.md §10
     });
 
     expect(falls).toEqual([]);
+  });
+});
+
+const sharedNarrowPoolNodes: NodeInstance[] = [
+  { id: "client", componentId: "client", replicas: 1 },
+  { id: "a", componentId: "app-server", replicas: 1, params: { concurrency: 16 } },
+  { id: "b", componentId: "app-server", replicas: 1, params: { concurrency: 16 } },
+  { id: "c", componentId: "app-server", replicas: 1, params: { concurrency: 8 } },
+  {
+    id: "d",
+    componentId: "app-server",
+    replicas: 1,
+    params: {
+      concurrency: 4096,
+      replicaCapacityRps: 1e6,
+      serviceTimeP50Ms: 20,
+      serviceTimeP99Ms: 20,
+    },
+  },
+];
+
+const halfOfTheRequests = { byRequestClass: { default: 0.5 } };
+
+const sharedNarrowPoolEdges: Edge[] = [
+  {
+    id: "in-a",
+    from: { nodeId: "client" },
+    to: { nodeId: "a" },
+    mode: "sync",
+    fanout: 1,
+    trafficShare: halfOfTheRequests,
+  },
+  {
+    id: "in-b",
+    from: { nodeId: "client" },
+    to: { nodeId: "b" },
+    mode: "sync",
+    fanout: 1,
+    trafficShare: halfOfTheRequests,
+  },
+  { id: "a-c", from: { nodeId: "a" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
+  { id: "b-c", from: { nodeId: "b" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
+  { id: "c-d", from: { nodeId: "c" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
+];
+
+const solveSharedNarrowPool = (nodeIdsInOrder: readonly string[]): SolveResult => {
+  const nodes = nodeIdsInOrder.flatMap((nodeId) =>
+    sharedNarrowPoolNodes.filter((node) => node.id === nodeId),
+  );
+  return solve(
+    {
+      design: { title: "Two callers of one narrow pool", nodes, edges: sharedNarrowPoolEdges },
+      workload: { ...buildDefaultWorkload("client"), rps: 400 },
+      registryVersion: "relations",
+    },
+    { components },
+  );
+};
+
+describe("two identical callers of a full shared pool", () => {
+  it.fails("give the same figures in either order of the nodes (MODEL.md §8 item 43)", () => {
+    const aFirst = solveSharedNarrowPool(["client", "a", "b", "c", "d"]);
+    const bFirst = solveSharedNarrowPool(["client", "b", "a", "c", "d"]);
+
+    Object.entries(aFirst.nodes).forEach(([nodeId, state]) => {
+      const other = bFirst.nodes[nodeId];
+      expectClose(
+        [state.throughputRps, state.latencyP50Ms, state.latencyP99Ms],
+        [
+          other?.throughputRps ?? Number.NaN,
+          other?.latencyP50Ms ?? Number.NaN,
+          other?.latencyP99Ms ?? Number.NaN,
+        ],
+      );
+    });
+  });
+
+  it.fails("are served the same rate, within 1% (MODEL.md §8 item 43)", () => {
+    const { a, b } = solveSharedNarrowPool(["client", "a", "b", "c", "d"]).nodes;
+    const servedByA = a?.throughputRps ?? Number.NaN;
+    const servedByB = b?.throughputRps ?? Number.NaN;
+
+    expect(Math.abs(servedByA - servedByB)).toBeLessThanOrEqual(
+      0.01 * Math.max(servedByA, servedByB),
+    );
   });
 });

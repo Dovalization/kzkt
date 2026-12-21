@@ -122,3 +122,54 @@ export const benchWorkload: WorkloadInput = {
     },
   ],
 };
+
+/**
+ * `width` nodes in each of `depth` layers, each node calling every node of the
+ * layer below, and one back edge from the last layer to the first that 1% of
+ * the requests take. Paths through the shared layers double with each layer at
+ * a width of two, which is what makes the cost of a walk through a cycle show.
+ */
+export const layeredWithCycle = (width: number, depth: number): Design => {
+  const client: NodeInstance = { id: "client", componentId: "client", replicas: 1 };
+  const layerIds = Array.from({ length: depth }, (_, layer) =>
+    Array.from({ length: width }, (_, position) => `l${layer.toString()}n${position.toString()}`),
+  );
+  const firstNodeOfFirstLayer = layerIds[0]?.[0];
+  const lastNodeOfLastLayer = layerIds[depth - 1]?.[0];
+  if (!firstNodeOfFirstLayer || !lastNodeOfLastLayer) {
+    throw new Error(
+      `a layered design needs a width and a depth of one or more, got ${width.toString()} × ${depth.toString()}`,
+    );
+  }
+
+  const callEdge = (from: string, to: string): Edge => ({
+    id: `${from}-${to}`,
+    from: { nodeId: from },
+    to: { nodeId: to },
+    mode: "sync",
+    fanout: 1,
+  });
+
+  const entryEdges = (layerIds[0] ?? []).map((id) => callEdge("client", id));
+  const layerEdges = layerIds
+    .slice(0, -1)
+    .flatMap((layer, layerIndex) =>
+      layer.flatMap((from) => (layerIds[layerIndex + 1] ?? []).map((to) => callEdge(from, to))),
+    );
+  const backEdge: Edge = {
+    ...callEdge(lastNodeOfLastLayer, firstNodeOfFirstLayer),
+    trafficShare: 0.01,
+    timeoutMs: 500,
+  };
+
+  return {
+    title: "Layered with a cycle",
+    nodes: [
+      client,
+      ...layerIds
+        .flat()
+        .map((id): NodeInstance => ({ id, componentId: "app-server", replicas: 4 })),
+    ],
+    edges: [...entryEdges, ...layerEdges, backEdge],
+  };
+};
