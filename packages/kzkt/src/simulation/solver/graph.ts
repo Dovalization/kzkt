@@ -5,7 +5,13 @@ import {
   sumRps,
   sumRpsAt,
 } from "./by-request-class";
-import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveIteration } from "./ceiling";
+import {
+  getEdgeAttemptedRps,
+  getFirstAttemptLoads,
+  getNextLoads,
+  type ServedIteration,
+  serveIteration,
+} from "./ceiling";
 import { getCapacityAt, sumConformingRpsAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
@@ -21,6 +27,7 @@ export interface IterationResult {
   facts: IterationFacts;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   hasCallerHeldAtFullNode: boolean;
+  served: ServedIteration;
 }
 
 /**
@@ -42,6 +49,14 @@ export function advanceIteration(
   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
   startAt?: ReadonlyMap<string, CeilingSearchRoot>,
 ): IterationResult {
+  const servedIteration = serveIteration(
+    designIndex,
+    offered,
+    entries,
+    requestClassIds,
+    previousSeeds,
+    startAt,
+  );
   const {
     served,
     ceilings,
@@ -49,10 +64,11 @@ export function advanceIteration(
     ceilingSearchRoots,
     hasCallerHeldAtFullNode,
     next: known,
-  } = serveIteration(designIndex, offered, entries, requestClassIds, previousSeeds, startAt);
+  } = servedIteration;
+  const iteration = { facts, ceilingSearchRoots, hasCallerHeldAtFullNode, served: servedIteration };
 
   const swept = known ?? getNextLoads(designIndex, entries, ceilings, facts);
-  if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
+  if (swept) return { ...iteration, offered: swept };
 
   const next = new Map<string, RequestClassRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
@@ -69,7 +85,7 @@ export function advanceIteration(
     });
   });
 
-  return { offered: next, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
+  return { ...iteration, offered: next };
 }
 
 const MAX_ITERATIONS = 64;
@@ -498,7 +514,46 @@ interface SettleResult {
   hasCallerHeldAtFullNode: boolean;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+  /** The last round's serve, where a serve of the converged loads would give the same doubles. */
+  lastServed?: ServedIteration;
 }
+
+const hasSameKeyOrder = (
+  before: ReadonlyMap<string, unknown>,
+  after: ReadonlyMap<string, unknown>,
+): boolean => {
+  const beforeKeys = [...before.keys()];
+  return (
+    before.size === after.size && [...after.keys()].every((key, index) => beforeKeys[index] === key)
+  );
+};
+
+const hasSameRates = (
+  before: ReadonlyMap<string, number>,
+  after: ReadonlyMap<string, number>,
+): boolean =>
+  hasSameKeyOrder(before, after) &&
+  [...after].every(([key, rate]) => Object.is(before.get(key), rate));
+
+/**
+ * Whether a serve of `convergedOffered` would repeat the serve of `lastOffered` to the bit. The loads
+ * must be the same doubles in the same order, because a sum over request classes follows that order.
+ * The seeds are read only on a wait cycle, and the search roots only where a search starts.
+ */
+const canReuseLastServe = (
+  designIndex: DesignIndex,
+  lastOffered: ReadonlyMap<string, RequestClassRates>,
+  convergedOffered: ReadonlyMap<string, RequestClassRates>,
+  startedAt: ReadonlyMap<string, CeilingSearchRoot>,
+  nextStart: ReadonlyMap<string, CeilingSearchRoot>,
+): boolean =>
+  designIndex.waitCycleNodeIds.size === 0 &&
+  startedAt.size === 0 &&
+  nextStart.size === 0 &&
+  hasSameKeyOrder(lastOffered, convergedOffered) &&
+  [...convergedOffered].every(([nodeId, rates]) =>
+    hasSameRates(lastOffered.get(nodeId) ?? new Map(), rates),
+  );
 
 const settle = (
   designIndex: DesignIndex,
@@ -546,6 +601,7 @@ const settle = (
     facts,
     ceilingSearchRoots,
     hasCallerHeldAtFullNode,
+    served: servedIteration,
   } = advanceIteration(
     offered,
     designIndex,
@@ -594,6 +650,13 @@ const settle = (
         hasCallerHeldAtFullNode: false,
         seeds: facts.cycleSeeds,
         ceilingSearchRoots,
+        ...(canReuseLastServe(
+          designIndex,
+          offered,
+          next,
+          state.previousCeilingSearchRoots,
+          ceilingSearchRoots,
+        ) && { lastServed: servedIteration }),
       }
     : settle(designIndex, entries, requestClassIds, next, iteration + 1, {
         alphaByNode,
@@ -710,6 +773,7 @@ export function propagate(
     designIndex,
     seeds,
     ceilingSearchRoots,
+    lastServed,
   } = settleInPasses(declaredIndex, entries, requestClassIds, start);
   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const {
@@ -731,7 +795,8 @@ export function propagate(
     // never converged, in which case the seeds are a multiple of the iteration
     // cap rather than an answer, and one trip iteration the loop is the honest
     // floor to report beside a finding that says the wait is unbounded.
-  } = serveIteration(
+  } = lastServed ??
+  serveIteration(
     designIndex,
     result.offered,
     entries,
