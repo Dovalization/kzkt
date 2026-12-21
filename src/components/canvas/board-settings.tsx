@@ -70,7 +70,7 @@ export function BoardSettings() {
 
       <PopoverContent align="start" className="w-auto">
         <PopoverHeader>
-          <PopoverTitle>{LABEL}</PopoverTitle>
+          <PopoverTitle className="text-base font-semibold">{LABEL}</PopoverTitle>
         </PopoverHeader>
         <span className="text-muted-foreground" id="snap-step-label">
           Snap to grid, in units
