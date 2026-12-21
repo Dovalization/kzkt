@@ -54,6 +54,8 @@ export const traceRect = (graphics: Graphics, projector: Projector, rect: WorldR
 /** What a card wears beyond its own figures, decided once per node per frame. */
 interface CardContext {
   selected: boolean;
+  /** A name in the frame for this node has the pointer or the focus. */
+  isLinked?: boolean;
   /**
    * Addressed AND running a fixed fleet, which is when the count on the card is
    * the number a stepper would move. `picking.ts` gates on the same condition —
@@ -72,6 +74,33 @@ interface CardContext {
   footerOpening: number;
 }
 
+/** How far outside the card the ring of a linked node stands, in screen pixels. */
+const LINKED_RING_GAP_PX = 6;
+
+/**
+ * A ring outside the card in the canvas cyan, over a soft glow. It is drawn first, so the crest
+ * and a card in front of this one go over it, as they go over the outline.
+ */
+const renderLinkedRing = (
+  graphics: Graphics,
+  projector: Projector,
+  card: WorldRect,
+  scale: number,
+): void => {
+  const gap = LINKED_RING_GAP_PX / Math.max(scale, Number.EPSILON);
+  const ring = {
+    minX: card.minX - gap,
+    maxX: card.maxX + gap,
+    minY: card.minY - gap,
+    maxY: card.maxY + gap,
+  };
+  if (!traceRect(graphics, projector, ring)) return;
+
+  graphics.stroke({ color: PALETTE.nodeSelected, width: 8, alpha: 0.18 });
+  traceRect(graphics, projector, ring);
+  graphics.stroke({ color: PALETTE.nodeSelected, width: 2 });
+};
+
 /**
  * A stage per node, pooled by id and ordered back to front.
  */
@@ -79,13 +108,15 @@ export const renderCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, nominalRps }: RenderableNode,
-  { selected, isStepperShown, finding, tier, footerDrop, footerOpening }: CardContext,
+  { selected, isLinked, isStepperShown, finding, tier, footerDrop, footerOpening }: CardContext,
 ): void => {
   graphics.clear();
 
   const scale = projector.getScaleAt(position);
 
   const card = getDrawnCardBounds(position, footerDrop);
+
+  if (isLinked) renderLinkedRing(graphics, projector, card, scale);
 
   // The replica stack is NOT drawn here. It belongs behind the edges — see
   // `renderReplicaStacks` — so a line entering a busy node passes over the

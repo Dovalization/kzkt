@@ -29,6 +29,7 @@ import {
 } from "./graph-layer";
 import { renderGroupLabels, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
+import { renderLinkedMarker } from "./linked-marker";
 import { type NodeLabels, renderLabels } from "./node-labels";
 import { buildPortCandidates } from "./port-candidates";
 import { readRendererName } from "./software-renderer";
@@ -140,6 +141,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const edgeIcons = new Container();
 
   const overlay = new Graphics();
+  const linkedMarker = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
   const annotationPool = new Map<string, EdgeAnnotationView>();
@@ -189,7 +191,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     revealedAnnotations,
     overlay,
   );
-  app.stage.addChild(world);
+  app.stage.addChild(world, linkedMarker);
 
   /**
    * Where a node's icons and labels are drawn — its own stage, so a mark on one
@@ -225,6 +227,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     criticalEdges: new Set(),
     writeRequestClassIds: new Set(),
     hovered: undefined,
+    linked: undefined,
+    linkedMarker: undefined,
     marquee: undefined,
     isAnimating: () => false,
     elapsedSeconds: 0,
@@ -407,6 +411,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.edgeFindings,
         loop.criticalEdges,
         waitedOnEdgeIds,
+        loop.linked?.kind === "edge" ? loop.linked.edgeId : undefined,
         loop.heldEdgeId,
         getPortDrop,
         loop.solvedReplicaCounts,
@@ -421,6 +426,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       renderables,
       highlighted,
       hoveredNodeId,
+      loop.linked?.kind === "node" ? loop.linked.nodeId : undefined,
       loop.nodeFindings,
       tier,
       footer,
@@ -585,6 +591,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.pending,
       loop.design ? getSelectionBounds(loop.design, loop.selectedNodeIds) : null,
     );
+    renderLinkedMarker(linkedMarker, loop.linkedMarker);
     app.render();
 
     // Any clock can want the next frame. The hover and footer eases are the ones that

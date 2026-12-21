@@ -55,14 +55,14 @@ import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { LinkedSubjectOverlay } from "./linked-subject-overlay";
 import { PlacementHint } from "./placement-hint";
-import { readInspectorCoverPx } from "./read-inspector-cover";
+import { getCoveredTopPx, readInspectorCoverPx } from "./read-board-cover";
 import { components } from "./registry";
 import { requestClassLatencies } from "./request-class-latency";
 import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
-import { TRAFFIC_STRIP_HEIGHT_PROPERTY } from "./traffic-strip";
 import { useInspectorClearance } from "./use-inspector-clearance";
 import { useReframeOnPanelChoice } from "./use-reframe-on-panel-choice";
 import { useReframeOnStripToggle } from "./use-reframe-on-strip-toggle";
@@ -415,14 +415,6 @@ const aimingState = (
     phantom: "phantom" in from ? from.phantom : undefined,
   };
 };
-
-/**
- * What the traffic strip covers at the top of the board, in screen pixels. It reports its height
- * as a custom property on the canvas grid, which the board's host inherits, and it is zero while
- * the strip is shut.
- */
-const getCoveredTopPx = (host: HTMLElement): number =>
-  Number.parseFloat(getComputedStyle(host).getPropertyValue(TRAFFIC_STRIP_HEIGHT_PROPERTY)) || 0;
 
 const fitToDesign = (
   camera: Camera,
@@ -995,6 +987,7 @@ export function Board() {
       <StatusBadgeTooltip hostRef={hostRef} />
       <WaitsOnTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
+      <LinkedSubjectOverlay hostRef={hostRef} viewRef={viewRef} />
       <ScenarioPanel />
       <PlacementHint />
       <ComponentPalette onPlace={placeHeld} />

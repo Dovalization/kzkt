@@ -7,7 +7,12 @@ import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipel
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { Hourglass, MessageSquareText, RotateCwFadingClock } from "lucide-react";
 
-import { buildEdgeAnnotations, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
+import {
+  buildEdgeAnnotations,
+  type EdgeBadgeKind,
+  type FlowTrack,
+  getFlowTracks,
+} from "@/board/edge-badges";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
 import { getTrackLevel } from "@/render/edge-layer";
 import {
@@ -63,6 +68,62 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // The declaration follows the selection, which is the signal for "this is the edge I am working on".
   // The panel lives only while hovering, so the screen anchor it was measured against is never stale.
   const selectedEdges = useInteraction((state) => state.selection.edges);
+  const isEdgeHovered = hovered?.kind === "edge" || hovered?.kind === "edgeBadge";
+  const hoveredEdgeId = isEdgeHovered ? hovered.edgeId : undefined;
+  const isSelected = hoveredEdgeId !== undefined && selectedEdges.has(hoveredEdgeId);
+  const content = useEdgePanelContent(hoveredEdgeId, {
+    hoveredBadge: hovered?.kind === "edgeBadge" ? hovered.badge : undefined,
+    isSelected,
+  });
+
+  // A disc and a line raise the same panel: one component, one ring, one subject.
+  if (!isEdgeHovered || !content) return null;
+
+  return (
+    <MarkTooltip
+      hostRef={hostRef}
+      screen={hovered.screen}
+      tone={content.tone}
+      // The declaration is a label/value table, which needs the wider shell —
+      // `timeout` beside `none` wraps at `narrow`.
+      width={isSelected ? "wide" : "narrow"}
+      /*
+       * From the edge's own geometry, not fixed.
+       *
+       * `top` was right while this was one or two rows and buried a whole card
+       * once it grew to seven. The two nodes an edge connects sit at its ENDS,
+       * so `getEdgePanelSide` opens the panel ACROSS the chord — beside a steep
+       * edge, above a flat one — which is where the cards are not.
+       */
+      side={hovered.panelSide}
+      align="center"
+    >
+      {content.body}
+    </MarkTooltip>
+  );
+}
+
+/** What the board's panel for an edge says, and the tone of its ring. */
+export interface EdgePanelContent {
+  tone: Tone;
+  body: ReactNode;
+}
+
+interface EdgePanelOptions {
+  /** The disc that raised the panel, which decides whether the panel explains a mode or a label. */
+  hoveredBadge?: EdgeBadgeKind | "label" | undefined;
+  /** A selected edge also lists its declaration. */
+  isSelected: boolean;
+}
+
+/**
+ * The body of the board's panel for an edge, for the board's own panel and for the card by a
+ * link's marker. `undefined` for an edge that the design does not hold, or that carries nothing.
+ */
+export function useEdgePanelContent(
+  edgeId: string | undefined,
+  { hoveredBadge, isSelected }: EdgePanelOptions,
+): EdgePanelContent | undefined {
   const design = useSolvedDesign();
   const solution = useSolution();
   // The workload paired with `solution`, not a fresh subscription — the same
@@ -80,32 +141,24 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * toward it would be unreadable. A hover on the fixed edge itself collapses
    * into the same panel rather than raising a second one.
    */
-  // A disc and a line raise the same panel: one component, one ring, one subject.
-  if (hovered?.kind !== "edge" && hovered?.kind !== "edgeBadge") return null;
-  const subject = { edgeId: hovered.edgeId, screen: hovered.screen, side: hovered.panelSide };
-  const isSelected = selectedEdges.has(subject.edgeId);
-  /*
-   * The async explainer is PULL and the finding is PUSH, so they appear on different terms. A finding
-   * shows however you reached the edge. Asynchrony shows only when you point at the disc that means
-   * it, because the line already draws it broken (ADR-033).
-   */
-  const hoveredBadge = hovered.kind === "edgeBadge" ? hovered.badge : undefined;
+  if (edgeId === undefined) return undefined;
+
   const modeMark =
     hoveredBadge === "async" || hoveredBadge === "awaited" ? hoveredBadge : undefined;
   // The icon of a label that did not fit beside its edge says that label in full.
   const isLabelIcon = hoveredBadge === "label";
 
   // Gone between the hover and this render — a delete, most often.
-  const edge = getEdge(design, subject.edgeId);
-  const state = solution.edges[subject.edgeId];
-  if (!edge || !state) return null;
+  const edge = getEdge(design, edgeId);
+  const state = solution.edges[edgeId];
+  if (!edge || !state) return undefined;
 
   // The same gate `renderEdges` checks before it draws a single dash: the
   // single-request-class branch of `getFlowTracks` reports one track unconditionally,
   // since it has no `byRequestClass` breakdown to find zero traffic in. Without
   // this, an idle single-request-class edge would raise a panel for a track nothing
   // drew.
-  if (state.attemptedRps <= 0 && !isLabelIcon) return null;
+  if (state.attemptedRps <= 0 && !isLabelIcon) return undefined;
 
   // `attemptedRps > 0` here guarantees at least one kind's sum is positive —
   // every request class is either a read or a write, so the two kinds partition the
@@ -127,32 +180,19 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * the finding's severity for exactly that reason, so the merge had to keep
    * both halves rather than only the one this side already had.
    */
-  const finding = buildWorstFindingBySubject(findings, "edge").get(subject.edgeId);
+  const finding = buildWorstFindingBySubject(findings, "edge").get(edgeId);
   const tone =
     finding === undefined
       ? TRACK_COLOUR[worst]
       : worseTone(TRACK_COLOUR[worst], SEVERITY_COLOUR[finding.severity]);
 
-  const { screen } = subject;
-  return (
-    <MarkTooltip
-      hostRef={hostRef}
-      screen={screen}
-      tone={tone}
-      // The declaration is a label/value table, which needs the wider shell —
-      // `timeout` beside `none` wraps at `narrow`.
-      width={isSelected ? "wide" : "narrow"}
-      /*
-       * From the edge's own geometry, not fixed.
-       *
-       * `top` was right while this was one or two rows and buried a whole card
-       * once it grew to seven. The two nodes an edge connects sit at its ENDS,
-       * so `getEdgePanelSide` opens the panel ACROSS the chord — beside a steep
-       * edge, above a flat one — which is where the cards are not.
-       */
-      side={subject.side}
-      align="center"
-    >
+  const declarationRows = buildEdgeDeclarationRows(
+    edge,
+    design.routes?.[edge.id],
+    requestClassLabels,
+  );
+  const body = (
+    <>
       {finding !== undefined && (
         <Verdict
           tone={SEVERITY_COLOUR[finding.severity]}
@@ -199,13 +239,10 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
         <TrackRow key={track.kind} track={track} />
       ))}
 
-      {isSelected && (
-        <Declaration
-          rows={buildEdgeDeclarationRows(edge, design.routes?.[edge.id], requestClassLabels)}
-        />
-      )}
-    </MarkTooltip>
+      {isSelected && <Declaration rows={declarationRows} />}
+    </>
   );
+  return { tone, body };
 }
 
 /** Failing beats degraded beats healthy — the same ranking `trackColour` draws with. */

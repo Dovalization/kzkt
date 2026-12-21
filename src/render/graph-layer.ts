@@ -147,6 +147,8 @@ export const renderNodes = (
   selectedNodeIds: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
   hoveredNodeId: string | undefined,
+  /** The node whose name in the frame has the pointer or the focus. */
+  linkedNodeId: string | undefined,
   nodeFindings: ReadonlyMap<string, Finding>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
@@ -184,6 +186,7 @@ export const renderNodes = (
 
     renderCard(stage.card, projector, renderable, {
       selected,
+      isLinked: linkedNodeId === renderable.id,
       // Selection counts as well as hover, because a touch pointer has no hover
       // at all and the plates would be unreachable on a tablet without it.
       isStepperShown:

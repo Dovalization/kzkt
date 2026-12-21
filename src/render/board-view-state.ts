@@ -5,6 +5,7 @@ import type { GroupKind } from "@/board/group-kinds";
 import type { Hovered } from "@/board/hovered";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
+import type { LinkedSubject, MarkerPlacement } from "@/board/subject-links";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -92,6 +93,13 @@ export interface BoardViewState {
   writeRequestClassIds: ReadonlySet<string>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
+  /**
+   * The subject whose name in the frame has the pointer or the focus. It is lit on the board.
+   * It is not `hovered`: it brings up no ports or plates, and opens no panel on the board.
+   */
+  linked: LinkedSubject | undefined;
+  /** Where the marker stands, for a linked subject that is not in view. Resolved upstream. */
+  linkedMarker: MarkerPlacement | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
   marquee: ScreenRect | undefined;
   /** The rubber-band line while an edge is being pulled from a port. */
