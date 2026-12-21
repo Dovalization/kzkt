@@ -32,6 +32,10 @@ const meta = {
   args: {
     store: { workspaceId: "story-new-design", addressSegment: "ada" },
     author: { name: "Ada Lovelace", email: "ada@example.com" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: false },
+      { gitProvider: "gitlab", isConnected: false },
+    ],
     /*
       A granted browser by default, so a story shows the warning only when it
       is about the warning. Omitting it falls through to the real Chromium
@@ -159,26 +163,100 @@ const twoRepositories: NonNullable<Parameters<typeof NewDesign>[0]["fetchTargets
 });
 
 /**
- * With no repository listed there is one home, and the dialog states it rather than offering a
- * choice of one.
+ * With nothing connected, this browser is chosen and each provider offers to connect.
+ *
+ * A provider is a row that cannot be chosen until it is connected, so where a design could go is
+ * visible before anything is set up.
  */
-export const OneHome: Story = {
-  args: { store: { workspaceId: "story-new-design-one-home", addressSegment: "ada" } },
+export const NothingConnected: Story = {
+  args: { store: { workspaceId: "story-new-design-nothing-connected", addressSegment: "ada" } },
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 
     const owner = within(canvasElement.ownerDocument.body);
-    const dialog = await owner.findByRole("dialog");
-    await expect(within(dialog).getByText("Kept in")).toBeVisible();
-    await expect(within(dialog).getByText("My local designs")).toBeVisible();
-    await expect(within(dialog).queryByRole("radiogroup")).toBeNull();
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+    await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(
+      within(homes).getByText("Connect one to keep designs outside this browser."),
+    ).toBeVisible();
+    await expect(within(homes).getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github",
+    );
+    await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
   },
 };
 
-/** With repositories listed, each home is a plain radio row, and this browser is chosen first. */
+/** A provider this deployment does not configure is not offered. */
+export const OneProviderConfigured: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-one-provider", addressSegment: "ada" },
+    gitProviders: [{ gitProvider: "github", isConnected: false }],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(within(homes).getByRole("link", { name: "Connect GitHub" })).toBeVisible();
+    await expect(within(homes).queryByText("GitLab")).toBeNull();
+  },
+};
+
+const githubRepository: NonNullable<
+  Parameters<typeof NewDesign>[0]["fetchTargets"]
+> = async () => ({
+  success: true,
+  data: {
+    kind: "listed",
+    targets: [
+      {
+        gitProvider: "github",
+        host: "github.com",
+        projectPath: "ada/designs",
+        defaultBranch: "main",
+        isPrivate: true,
+      },
+    ],
+  },
+});
+
+/** One provider connected: its repositories can be chosen, and the other still offers to connect. */
+export const GitHubConnected: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-github-connected", addressSegment: "ada" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: true },
+      { gitProvider: "gitlab", isConnected: false },
+    ],
+    fetchTargets: githubRepository,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(
+      await within(homes).findByRole("radio", { name: /github\.com\/ada\/designs/ }),
+    ).toBeVisible();
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(2);
+    await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
+    await expect(within(homes).queryByText(/connect one to keep/i)).toBeNull();
+  },
+};
+
+/** With both connected, every home is a row of one radio group, and this browser is chosen first. */
 export const SeveralHomes: Story = {
   args: {
     store: { workspaceId: "story-new-design-several-homes", addressSegment: "ada" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: true },
+      { gitProvider: "gitlab", isConnected: true },
+    ],
     fetchTargets: twoRepositories,
   },
   play: async ({ canvas, canvasElement }) => {
@@ -186,15 +264,22 @@ export const SeveralHomes: Story = {
 
     const owner = within(canvasElement.ownerDocument.body);
     const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
-    const radios = within(homes).getAllByRole("radio");
-    await expect(radios).toHaveLength(3);
+    const repository = await within(homes).findByRole("radio", {
+      name: /github\.com\/ada\/designs/,
+    });
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(3);
+    await expect(within(homes).queryByRole("link", { name: /^Connect/ })).toBeNull();
     await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
       "aria-checked",
       "true",
     );
 
-    const repository = within(homes).getByRole("radio", { name: /github\.com\/ada\/designs/ });
     await userEvent.click(repository);
     await expect(repository).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(
+      within(homes).getByRole("radio", { name: /gitlab\.com\/ada\/platform/ }),
+    ).toHaveFocus();
   },
 };

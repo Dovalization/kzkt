@@ -8,7 +8,7 @@ import { Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,15 +21,17 @@ import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
-import { StoreIcon, StoreName } from "./store-icon";
+import { StoreIcon } from "./store-icon";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { GitProvider } from "@/git-provider/identity";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
@@ -48,9 +50,16 @@ import type { ReactNode } from "react";
  * for the reason that one gives: what you can WRITE to is not what you can read.
  */
 
+/** A Git provider this deployment can connect, and whether this account has. */
+interface GitProviderOffer {
+  gitProvider: GitProvider;
+  isConnected: boolean;
+}
+
 interface NewDesignProps {
   store: LocalStore;
   author: { name: string; email: string };
+  gitProviders: readonly GitProviderOffer[];
   /** Injected in tests and stories. `usePersistentStorage` has the reasoning. */
   storage?: Pick<StorageManager, "persist" | "persisted">;
   /** Injected in stories, which have no server to list repositories. */
@@ -66,6 +75,13 @@ interface DestinationOptionProps {
   /** What choosing this one means, said on the option rather than under it. */
   detail: string;
 }
+
+interface UnconnectedGitProviderProps {
+  gitProvider: GitProvider;
+}
+
+type RepositoryRow =
+  { kind: "target"; target: PublishTarget } | { kind: "unconnected"; gitProvider: GitProvider };
 
 /**
  * The one destination that needs no provider.
@@ -87,6 +103,7 @@ const toValue = (target: PublishTarget): string => `${target.host} ${target.proj
 export function NewDesign({
   store,
   author,
+  gitProviders,
   storage,
   fetchTargets = fetchPublishTargets,
 }: NewDesignProps) {
@@ -113,9 +130,23 @@ export function NewDesign({
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
   const chosen = listed.find((target) => toValue(target) === destination);
-  // With no connection the listing fails, so "unavailable" is the usual answer for nothing listed.
-  const shouldOfferConnection =
-    targets !== undefined && targets.kind !== "unauthorized" && listed.length === 0;
+  const isNothingConnected = gitProviders.every((offer) => !offer.isConnected);
+  const offeredGitProviders = new Set<string>(gitProviders.map((offer) => offer.gitProvider));
+  const repositoryRows: RepositoryRow[] = [
+    ...gitProviders.flatMap((offer): RepositoryRow[] =>
+      offer.isConnected
+        ? listed
+            .filter((target) => target.gitProvider === offer.gitProvider)
+            .map((target) => ({ kind: "target", target }))
+        : [{ kind: "unconnected", gitProvider: offer.gitProvider }],
+    ),
+    ...listed
+      .filter((target) => !offeredGitProviders.has(target.gitProvider))
+      .map((target): RepositoryRow => ({ kind: "target", target })),
+  ];
+  const listedInOrder = repositoryRows.flatMap((row) =>
+    row.kind === "target" ? [row.target] : [],
+  );
   const browserDetail =
     persistentStorage !== "denied"
       ? "No repository behind it. Nothing else has a copy until you publish it."
@@ -178,7 +209,7 @@ export function NewDesign({
 
     event.preventDefault();
 
-    const values = [THIS_BROWSER, ...listed.map(toValue)];
+    const values = [THIS_BROWSER, ...listedInOrder.map(toValue)];
     const destinationIndex = values.indexOf(destination);
     const next = values[(destinationIndex + step + values.length) % values.length];
     if (next === undefined) return;
@@ -214,67 +245,72 @@ export function NewDesign({
             />
           </label>
 
-          {listed.length === 0 ? (
-            <div className="flex flex-col gap-1 text-sm">
-              <p className="flex items-center gap-2">
-                <span className="text-muted-foreground">Kept in</span>
-                <StoreName store={store} iconClassName="size-4" />
-              </p>
-              <p className="leading-snug text-muted-foreground">{browserDetail}</p>
-            </div>
-          ) : (
-            // A row per destination, each with its consequence under it, so the trade is visible
-            // while choosing. Rows rather than pills, because the list is as long as somebody's
-            // repositories.
-            <div
-              role="radiogroup"
-              aria-label="Where it goes"
-              onKeyDown={onDestinationKeyDown}
-              className="flex max-h-64 flex-col gap-1 overflow-y-auto"
-            >
-              <DestinationOption
-                isSelected={chosen === undefined}
-                tabIndex={chosen === undefined ? 0 : -1}
-                onSelect={() => {
-                  setDestination(THIS_BROWSER);
-                }}
-                icon={<StoreIcon store={store} className="size-4" />}
-                title={storeTitle}
-                detail={browserDetail}
-              />
-
-              {listed.map((target) => (
+          <div
+            role="radiogroup"
+            aria-label="Where it goes"
+            onKeyDown={onDestinationKeyDown}
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span>In this browser</span>
+              <div className="overflow-hidden rounded-lg border border-border">
                 <DestinationOption
-                  key={toValue(target)}
-                  isSelected={chosen !== undefined && toValue(chosen) === toValue(target)}
-                  tabIndex={chosen !== undefined && toValue(chosen) === toValue(target) ? 0 : -1}
+                  isSelected={chosen === undefined}
+                  tabIndex={chosen === undefined ? 0 : -1}
                   onSelect={() => {
-                    setDestination(toValue(target));
+                    setDestination(THIS_BROWSER);
                   }}
-                  icon={<GitProviderMark gitProvider={target.gitProvider} className="size-4" />}
-                  title={`${target.host}/${target.projectPath}`}
-                  // The path only once there is a name to derive it from. An
-                  // empty title slugifies to the placeholder word twice over,
-                  // which is a filename nothing will actually land under.
-                  detail={
-                    title.trim() === ""
-                      ? `Committed to ${target.defaultBranch}, and pushed.`
-                      : `Committed to ${target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
-                  }
+                  icon={<StoreIcon store={store} className="size-4" />}
+                  title={storeTitle}
+                  detail={browserDetail}
                 />
-              ))}
+              </div>
             </div>
-          )}
 
-          {shouldOfferConnection && (
-            <p className="text-sm leading-snug text-muted-foreground">
-              No repository is listed.{" "}
-              <Link href={sceneHref.connections()} className="text-foreground underline">
-                Connect one
-              </Link>{" "}
-              to keep the design outside this browser.
-            </p>
-          )}
+            {repositoryRows.length > 0 && (
+              <div className="flex flex-col gap-1.5 text-sm">
+                <span>In a repository</span>
+                {isNothingConnected && (
+                  <p className="text-xs text-muted-foreground">
+                    Connect one to keep designs outside this browser.
+                  </p>
+                )}
+                <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                  {repositoryRows.map((row) =>
+                    row.kind === "unconnected" ? (
+                      <UnconnectedGitProvider key={row.gitProvider} gitProvider={row.gitProvider} />
+                    ) : (
+                      <DestinationOption
+                        key={toValue(row.target)}
+                        isSelected={chosen !== undefined && toValue(chosen) === toValue(row.target)}
+                        tabIndex={
+                          chosen !== undefined && toValue(chosen) === toValue(row.target) ? 0 : -1
+                        }
+                        onSelect={() => {
+                          setDestination(toValue(row.target));
+                        }}
+                        icon={
+                          <GitProviderMark
+                            gitProvider={row.target.gitProvider}
+                            className="size-4"
+                          />
+                        }
+                        title={`${row.target.host}/${row.target.projectPath}`}
+                        // The path only once there is a name to derive it from. An
+                        // empty title slugifies to the placeholder word twice over,
+                        // which is a filename nothing will actually land under.
+                        detail={
+                          title.trim() === ""
+                            ? `Committed to ${row.target.defaultBranch}, and pushed.`
+                            : `Committed to ${row.target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
+                        }
+                      />
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {targets?.kind === "unauthorized" && (
             <p className="text-sm leading-snug text-muted-foreground">
@@ -316,14 +352,8 @@ function DestinationOption({
       aria-checked={isSelected}
       tabIndex={tabIndex}
       onClick={onSelect}
-      className="focus-ring flex items-start gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent/30"
+      className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset aria-checked:bg-primary/30"
     >
-      <span
-        aria-hidden
-        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground"
-      >
-        {isSelected && <span className="size-2 rounded-full bg-foreground" />}
-      </span>
       <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -331,5 +361,26 @@ function DestinationOption({
         <span className="text-sm leading-snug text-muted-foreground">{detail}</span>
       </span>
     </button>
+  );
+}
+
+/** A provider that could hold the design once it is connected, which is the one thing it offers. */
+function UnconnectedGitProvider({ gitProvider }: UnconnectedGitProviderProps) {
+  const name = GIT_PROVIDER_NAME[gitProvider];
+  const connectHref = sceneHref.connect(gitProvider);
+  const connectClassName = buttonVariants({
+    variant: "outline",
+    size: "sm",
+    className: "text-foreground",
+  });
+
+  return (
+    <div className="flex items-center gap-3 bg-background px-3.5 py-2 text-muted-foreground-subtle">
+      <GitProviderMark gitProvider={gitProvider} className="size-4 shrink-0" />
+      <span className="flex-1 text-sm">{name}</span>
+      <Link href={connectHref} aria-label={`Connect ${name}`} className={connectClassName}>
+        Connect
+      </Link>
+    </div>
   );
 }
