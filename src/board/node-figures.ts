@@ -108,9 +108,6 @@ export const hasNoAnswers = (state: NodeState): boolean =>
  */
 const STORE_P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
 
-/** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
-const FIGURES_OF_ANSWERS: ReadonlySet<Figure> = new Set([UTILISATION, P99, STORE_P99]);
-
 /** A client does no work, so with nothing below it there is no wait to state. */
 const CLIENT_P99: Figure = {
   label: "p99",
@@ -169,6 +166,9 @@ const CALL_WAIT: Figure = {
   label: "call wait",
   read: (state) => formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
 };
+
+/** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
+const FIGURES_OF_ANSWERS: ReadonlySet<Figure> = new Set([UTILISATION, P99, STORE_P99, CALL_WAIT]);
 
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
 const MAX_WAITED_ON_CHARACTER_COUNT = 10;
