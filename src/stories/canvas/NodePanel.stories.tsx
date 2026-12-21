@@ -304,6 +304,37 @@ export const WithOwners: Story = {
   },
 };
 
+/**
+ * A node with no owners of its own, inside a group that names some. The panel shows the group's
+ * owners as dashed chips, with the group's name, and says that typing one replaces them (ADR-048).
+ */
+export const InheritsOwners: Story = {
+  args: argsFor(NODE.orders, 1),
+  decorators: [
+    canvasHarness({
+      scene: designScene({
+        groups: [
+          {
+            id: "checkout-zone",
+            label: "Checkout zone",
+            tags: [],
+            childIds: [NODE.orders],
+            owners: ["payments"],
+          },
+        ],
+      }),
+      className: "w-(--inspector-width) border border-border bg-card",
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await expect(panel.getByText("payments")).toBeVisible();
+    await expect(panel.getByText("from Checkout zone")).toBeVisible();
+    await expect(panel.getByText("Inherited. Type an owner here to replace it.")).toBeVisible();
+    await expect(panel.queryByRole("button", { name: "Remove payments as owner" })).toBeNull();
+  },
+};
+
 const observedRate = imported.state?.offeredRps ?? 0;
 
 /**

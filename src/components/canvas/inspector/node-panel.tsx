@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
@@ -15,7 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
-import { useDesignStore } from "../design-provider";
+import { useDesign, useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ComponentField } from "./component-field";
@@ -247,6 +248,12 @@ const NODE_OWNERS_EMPTY_TEXT =
 
 function NodeOwnersField({ node }: { node: NodeInstance }) {
   const store = useDesignStore();
+  const groups = useDesign((state) => state.design.groups);
+  const effective = getEffectiveOwners(node.id, node.owners ?? [], groups ?? []);
+  const inherited =
+    effective.inheritedFrom === undefined
+      ? undefined
+      : { owners: effective.owners, groupLabel: effective.inheritedFrom.label };
 
   const writeOwners = (owners: string[], label: string) => {
     const command =
@@ -260,6 +267,7 @@ function NodeOwnersField({ node }: { node: NodeInstance }) {
     <OwnersField
       owners={node.owners ?? []}
       emptyText={NODE_OWNERS_EMPTY_TEXT}
+      {...(inherited === undefined ? {} : { inherited })}
       onChange={writeOwners}
     />
   );
