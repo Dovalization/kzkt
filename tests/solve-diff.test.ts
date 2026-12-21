@@ -62,6 +62,15 @@ describe("compareSolves", () => {
     expect(delta.availability).toBeLessThan(0);
   });
 
+  it("keeps where the whole design ends, so a reader never adds a delta to a newer solution", () => {
+    const alive = run(at(1));
+    const killed = run(at(1, stopped(CHAIN, "db")));
+    const delta = compareSolves(alive, killed);
+
+    expect(delta.after).toEqual({ p99Ms: killed.system.p99, errorRate: killed.system.errorRate });
+    expect(delta.after.errorRate).not.toBe(alive.system.errorRate);
+  });
+
   it("measures the blast in errors, because a dead dependency fails fast", () => {
     // The finding that reshaped this comparison. Killing the store does NOT
     // change the app server's status: a down node answers immediately, so the
@@ -92,6 +101,7 @@ describe("compareSolves", () => {
       errorRate: 0,
       availability: 0,
       totalRps: 0,
+      after: { p99Ms: alive.system.p99, errorRate: alive.system.errorRate },
       affected: [],
       appeared: [],
       disappeared: [],

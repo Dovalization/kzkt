@@ -35,13 +35,15 @@ const MATERIAL_ERROR_RATE_CHANGE = 0.001;
  * Signed `after − before`, so a positive `p99Ms` or `errorRate` reads as worse
  * and a positive `availability` reads as better. Not absolute values: the
  * question is what changed, and a delta that hides its direction answers a
- * different one.
+ * different one. `after` is the one exception, and holds the end values.
  */
 export interface SolveComparison {
   p99Ms: number;
   errorRate: number;
   availability: number;
   totalRps: number;
+  /** Where the whole design ends: its p99 and its error rate in `after`. */
+  after: { p99Ms: number; errorRate: number };
   /** Every node present in BOTH that moved, in `before`'s node order. */
   affected: NodeImpact[];
   /**
@@ -66,6 +68,7 @@ export const compareSolves = (before: SolveResult, after: SolveResult): SolveCom
   errorRate: after.system.errorRate - before.system.errorRate,
   availability: after.system.availability - before.system.availability,
   totalRps: after.system.totalRps - before.system.totalRps,
+  after: { p99Ms: after.system.p99, errorRate: after.system.errorRate },
 
   // Nodes on one side only are reported as such rather than dropped by a map
   // lookup that returns nothing.
