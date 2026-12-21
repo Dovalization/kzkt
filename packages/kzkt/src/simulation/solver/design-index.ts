@@ -165,16 +165,49 @@ const toSubtreeOwnerNodeIds = (
   return owners;
 };
 
+/**
+ * Tarjan's strongly connected components, in one pass over the awaited edges. A node waits on
+ * itself when its component holds another node, or when it calls itself.
+ */
 const toWaitCycleNodeIds = ({ nodes, awaitedEdges }: Graph): Set<string> => {
-  const reaches = (fromId: string, targetId: string, visited: Set<string>): boolean =>
-    (awaitedEdges.get(fromId) ?? []).some((edge) => {
-      if (edge.to.nodeId === targetId) return true;
-      if (visited.has(edge.to.nodeId)) return false;
-      visited.add(edge.to.nodeId);
-      return reaches(edge.to.nodeId, targetId, visited);
-    });
+  const indexById = new Map<string, number>();
+  const lowestReachable = new Map<string, number>();
+  const open: string[] = [];
+  const onOpen = new Set<string>();
+  const cycling = new Set<string>();
 
-  return new Set([...nodes.keys()].filter((nodeId) => reaches(nodeId, nodeId, new Set())));
+  const visit = (nodeId: string): void => {
+    const index = indexById.size;
+    indexById.set(nodeId, index);
+    lowestReachable.set(nodeId, index);
+    open.push(nodeId);
+    onOpen.add(nodeId);
+
+    for (const edge of awaitedEdges.get(nodeId) ?? []) {
+      const targetId = edge.to.nodeId;
+      if (targetId === nodeId) cycling.add(nodeId);
+      if (!indexById.has(targetId)) {
+        visit(targetId);
+        lowestReachable.set(
+          nodeId,
+          Math.min(lowestReachable.get(nodeId) ?? index, lowestReachable.get(targetId) ?? index),
+        );
+      } else if (onOpen.has(targetId)) {
+        lowestReachable.set(
+          nodeId,
+          Math.min(lowestReachable.get(nodeId) ?? index, indexById.get(targetId) ?? index),
+        );
+      }
+    }
+
+    if (lowestReachable.get(nodeId) !== index) return;
+    const component = open.splice(open.lastIndexOf(nodeId));
+    component.forEach((member) => onOpen.delete(member));
+    if (component.length > 1) component.forEach((member) => cycling.add(member));
+  };
+
+  for (const nodeId of nodes.keys()) if (!indexById.has(nodeId)) visit(nodeId);
+  return new Set([...cycling].filter((nodeId) => nodes.has(nodeId)));
 };
 
 export function buildDesignIndex(
