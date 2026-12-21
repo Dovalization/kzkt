@@ -122,7 +122,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
         aria-labelledby="sealed-with-earlier-key"
         className="my-6 rounded-md border border-border p-4 text-sm leading-relaxed"
       >
-        <h2 id="sealed-with-earlier-key" className="font-medium">
+        <h2 id="sealed-with-earlier-key" className="text-base font-semibold">
           Your local designs are sealed with an earlier key
         </h2>
         <p className="mt-2 text-muted-foreground">
@@ -166,7 +166,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
       aria-labelledby="encrypt-local-designs"
       className="my-6 rounded-md border border-border p-4 text-sm leading-relaxed"
     >
-      <h2 id="encrypt-local-designs" className="font-medium">
+      <h2 id="encrypt-local-designs" className="text-base font-semibold">
         Encrypt your local designs
       </h2>
       <p className="mt-2 text-muted-foreground">
