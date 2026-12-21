@@ -60,7 +60,6 @@
       "RATE_AGREEMENT": 1
     },
     "packages/kzkt/src/simulation/output.ts": {
-      "breakerRejectedRate": 1,
       "evenlyDistributedUtilisation": 1,
       "limit": 1,
       "p50": 2,
@@ -96,9 +95,6 @@
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "callsPerRequest": 1
-    },
-    "packages/kzkt/src/simulation/solver/walk.ts": {
-      "breakerRejectedRate": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "TRAFFIC_STEP": 1

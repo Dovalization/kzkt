@@ -271,11 +271,36 @@ export interface Derivation {
   contributors?: { edgeId: string; requestClassId?: string; rps: number; sharePct: number }[];
 }
 
+/**
+ * Why the calls on an edge fail, as shares of the calls. The three add up to the edge's `errorRate`.
+ *
+ * An attempt that the target fails and that also reaches its timeout counts at the target: a target
+ * that sheds answers at once, so the timer does not fire.
+ */
+export interface EdgeErrorBreakdown {
+  /** The circuit breaker refused the call before an attempt was made. */
+  breakerRejectedRate: number;
+  /** The last attempt failed at the target: its own errors, its shedding and what it inherits. */
+  targetFailedRate: number;
+  /** The last attempt reached its timeout. */
+  timedOutRate: number;
+}
+
+/** The working of each figure on an edge, keyed by the figure's field. */
+export interface EdgeDerivations {
+  baseRps: Derivation;
+  amplification: Derivation;
+  errorRate: Derivation;
+  /** Absent with `callerWaitMs`, on an unawaited async edge. */
+  callerWaitP99?: Derivation;
+}
+
 export interface EdgeState {
   attemptedRps: number; // includes retries
   baseRps: number; // excludes retries
   /**
-   * Per request class; the edge's own fields are the attempt-weighted blend.
+   * Per request class. `attemptedRps` and `baseRps` sum to the edge's, `timeoutRate` blends by
+   * attempts and `errorRate` by calls.
    */
   byRequestClass?: Record<
     string,
@@ -283,6 +308,8 @@ export interface EdgeState {
       attemptedRps: number;
       baseRps: number;
       timeoutRate: number;
+      errorRate: number;
+      errorBreakdown: EdgeErrorBreakdown;
       /**
        * What the caller waits on this edge FOR THIS REQUEST CLASS, and whether this
        * edge is the one it waits on.
@@ -297,6 +324,14 @@ export interface EdgeState {
   >;
   amplification: number; // attempted / base — the retry-storm number
   timeoutRate: number;
+  /**
+   * The share of the calls on this edge that fail after their retries, with the share that the
+   * breaker refuses. It is measured before the fallback: a fallback answers in place of a failed
+   * call, and the call still failed. Blended over the request classes by calls.
+   */
+  errorRate: number;
+  errorBreakdown: EdgeErrorBreakdown;
+  derivations: EdgeDerivations;
   /**
    * How long the CALLER waits on this edge, per quantile track.
    *
