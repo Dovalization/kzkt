@@ -11,6 +11,7 @@ const comparisonWith = (errorRates: Record<string, number>): SolveComparison => 
   errorRate: 0.5,
   availability: -0.5,
   totalRps: 0,
+  after: { p99Ms: 120, errorRate: 0.5 },
   affected: Object.entries(errorRates).map(([nodeId, errorRate]) => ({
     nodeId,
     errorRate,
