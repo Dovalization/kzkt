@@ -155,7 +155,9 @@ export const newDesign = async (page: Page, title: string): Promise<OpenedDesign
   await page.goto("/designs");
   await page.getByRole("button", { name: "New design" }).click();
   await page.getByRole("textbox", { name: "Title" }).fill(title);
-  await page.getByRole("radio", { name: /My local designs/ }).click();
+  // With no repository listed, the one home is stated rather than offered as a choice.
+  const thisBrowser = page.getByRole("radio", { name: /My local designs/ });
+  if (await thisBrowser.isVisible()) await thisBrowser.click();
   await page.getByRole("button", { name: "Create" }).click();
   return openedDesign(page);
 };

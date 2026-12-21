@@ -243,9 +243,7 @@ function DestructiveDialog({
           </p>
         )}
 
-        <DialogDescription className="border-l-2 border-border pl-3 leading-relaxed">
-          {consequences}
-        </DialogDescription>
+        <DialogDescription className="leading-relaxed">{consequences}</DialogDescription>
 
         {confirmPhrase !== undefined && (
           <label className="flex flex-col gap-1.5">

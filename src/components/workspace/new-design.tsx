@@ -4,7 +4,7 @@ import { type KeyboardEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -22,13 +22,12 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
-import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
-import { StoreIcon } from "./store-icon";
+import { StoreIcon, StoreName } from "./store-icon";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { LocalStore } from "@/workspace/local-store";
@@ -54,6 +53,8 @@ interface NewDesignProps {
   author: { name: string; email: string };
   /** Injected in tests and stories. `usePersistentStorage` has the reasoning. */
   storage?: Pick<StorageManager, "persist" | "persisted">;
+  /** Injected in stories, which have no server to list repositories. */
+  fetchTargets?: typeof fetchPublishTargets;
 }
 
 interface DestinationOptionProps {
@@ -83,7 +84,12 @@ const THIS_BROWSER = "";
  */
 const toValue = (target: PublishTarget): string => `${target.host} ${target.projectPath}`;
 
-export function NewDesign({ store, author, storage }: NewDesignProps) {
+export function NewDesign({
+  store,
+  author,
+  storage,
+  fetchTargets = fetchPublishTargets,
+}: NewDesignProps) {
   const { workspaceId } = store;
   const storeTitle = toStoreTitle(store);
   const router = useRouter();
@@ -99,7 +105,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
     setIsOpen(open);
     if (!open || targets !== undefined) return;
 
-    void fetchPublishTargets().then((answer) => {
+    void fetchTargets().then((answer) => {
       if (!answer.success) announceIfUnauthorized(answer.statusCode);
       setTargets(answer.success ? answer.data : { kind: "unavailable" });
     });
@@ -208,54 +214,57 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
             />
           </label>
 
-          {/*
-            A row per destination, each carrying its own consequence, rather
-            than a `select` with one sentence underneath it. The sentence under
-            a select describes the option you have ALREADY chosen; here the
-            trade is visible while you are choosing between them, which is when
-            it is worth reading.
-
-            Rows rather than the pills `import-form.tsx` uses for two fixed
-            sources: this list is as long as somebody's repositories.
-          */}
-          <div
-            role="radiogroup"
-            aria-label="Where it goes"
-            onKeyDown={onDestinationKeyDown}
-            className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border"
-          >
-            <DestinationOption
-              isSelected={chosen === undefined}
-              tabIndex={chosen === undefined ? 0 : -1}
-              onSelect={() => {
-                setDestination(THIS_BROWSER);
-              }}
-              icon={<StoreIcon store={store} className="size-4" />}
-              title={storeTitle}
-              detail={browserDetail}
-            />
-
-            {listed.map((target) => (
+          {listed.length === 0 ? (
+            <div className="flex flex-col gap-1 text-sm">
+              <p className="flex items-center gap-2">
+                <span className="text-muted-foreground">Kept in</span>
+                <StoreName store={store} iconClassName="size-4" />
+              </p>
+              <p className="leading-snug text-muted-foreground">{browserDetail}</p>
+            </div>
+          ) : (
+            // A row per destination, each with its consequence under it, so the trade is visible
+            // while choosing. Rows rather than pills, because the list is as long as somebody's
+            // repositories.
+            <div
+              role="radiogroup"
+              aria-label="Where it goes"
+              onKeyDown={onDestinationKeyDown}
+              className="flex max-h-64 flex-col gap-1 overflow-y-auto"
+            >
               <DestinationOption
-                key={toValue(target)}
-                isSelected={chosen !== undefined && toValue(chosen) === toValue(target)}
-                tabIndex={chosen !== undefined && toValue(chosen) === toValue(target) ? 0 : -1}
+                isSelected={chosen === undefined}
+                tabIndex={chosen === undefined ? 0 : -1}
                 onSelect={() => {
-                  setDestination(toValue(target));
+                  setDestination(THIS_BROWSER);
                 }}
-                icon={<GitProviderMark gitProvider={target.gitProvider} className="size-4" />}
-                title={`${target.host}/${target.projectPath}`}
-                // The path only once there is a name to derive it from. An
-                // empty title slugifies to the placeholder word twice over,
-                // which is a filename nothing will actually land under.
-                detail={
-                  title.trim() === ""
-                    ? `Committed to ${target.defaultBranch}, and pushed.`
-                    : `Committed to ${target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
-                }
+                icon={<StoreIcon store={store} className="size-4" />}
+                title={storeTitle}
+                detail={browserDetail}
               />
-            ))}
-          </div>
+
+              {listed.map((target) => (
+                <DestinationOption
+                  key={toValue(target)}
+                  isSelected={chosen !== undefined && toValue(chosen) === toValue(target)}
+                  tabIndex={chosen !== undefined && toValue(chosen) === toValue(target) ? 0 : -1}
+                  onSelect={() => {
+                    setDestination(toValue(target));
+                  }}
+                  icon={<GitProviderMark gitProvider={target.gitProvider} className="size-4" />}
+                  title={`${target.host}/${target.projectPath}`}
+                  // The path only once there is a name to derive it from. An
+                  // empty title slugifies to the placeholder word twice over,
+                  // which is a filename nothing will actually land under.
+                  detail={
+                    title.trim() === ""
+                      ? `Committed to ${target.defaultBranch}, and pushed.`
+                      : `Committed to ${target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
+                  }
+                />
+              ))}
+            </div>
+          )}
 
           {shouldOfferConnection && (
             <p className="text-sm leading-snug text-muted-foreground">
@@ -307,23 +316,20 @@ function DestinationOption({
       aria-checked={isSelected}
       tabIndex={tabIndex}
       onClick={onSelect}
-      className={cn(
-        "focus-ring flex items-start gap-3 border-l-2 px-3 py-3 text-left transition-colors",
-        isSelected ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent/40",
-      )}
+      className="focus-ring flex items-start gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent/30"
     >
       <span
-        className={cn("mt-0.5 shrink-0", isSelected ? "text-primary" : "text-muted-foreground")}
+        aria-hidden
+        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground"
       >
-        {icon}
+        {isSelected && <span className="size-2 rounded-full bg-foreground" />}
       </span>
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm">{title}</span>
         <span className="text-sm leading-snug text-muted-foreground">{detail}</span>
       </span>
-
-      {isSelected && <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />}
     </button>
   );
 }
