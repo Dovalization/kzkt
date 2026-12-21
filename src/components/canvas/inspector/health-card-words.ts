@@ -24,21 +24,33 @@ export interface ImpactOutcome {
   name: string;
 }
 
-/** What a node that fails at today's traffic already does: "already shedding". */
-export const formatAlreadyCaption = (status: NodeStatus): string =>
-  status === "queueing"
-    ? "pool already exhausted"
-    : `already ${STATUS_LABEL[status].toLowerCase()}`;
+/** A status that a node gives way into. A node in the other two still copes. */
+type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
+
+/**
+ * The limit that a node reaches where it gives way, cause first. The phrase is the same whether the
+ * node reaches it at a higher traffic or reaches it already.
+ */
+const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
+  queueing: "concurrency limit reached",
+  limited: "rate limit reached",
+  saturated: "capacity reached",
+  shedding: "shed threshold reached",
+  down: "no replicas running",
+};
+
+export const formatHeadroomCause = (status: NodeStatus): string | undefined =>
+  status === "idle" || status === "healthy" ? undefined : HEADROOM_CAUSE[status];
 
 /** The traffic that reaches the node in the solve at its headroom figure. */
 export const formatReachingTraffic = (point: BreakingPoint): string =>
   `${formatRps(point.offeredRps)} rps reach it at ${formatFactor(point.atTrafficFactor)}`;
 
 export const formatTakenCaption = (count: number): string =>
-  count === 1 ? "goes down with it" : "go down with it";
+  count === 1 ? "node goes down with it" : "nodes go down with it";
 
 export const formatTakenName = (count: number): string =>
-  `If this dies, takes ${String(count)} with it`;
+  `If this dies, ${String(count)} ${formatTakenCaption(count)}`;
 
 /** The full change of a node, as a screen reader says it: "Orders: Healthy to Down, +100.0% errors". */
 const formatImpactName = (label: string, impact: NodeImpact): string => {

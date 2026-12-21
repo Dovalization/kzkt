@@ -1407,19 +1407,24 @@ The inspector shows three groups, in this order:
      the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way, in the tone of the status
-     that it reaches there. The caption gives the limit that it reaches, with no "then", for
-     example "exhausts its thread pool". The name for a screen reader keeps "then". No line under
-     the card repeats the reason, and the Now panel gives the utilisation.
+     that it reaches there. The caption gives the limit that it reaches, cause first:
+     "concurrency limit reached", "rate limit reached", "capacity reached" or "shed threshold
+     reached". A node with no replicas gives "no replicas running". The caption is the same when
+     the node reaches the limit at a higher traffic and when it reaches it today. The name for a
+     screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency limit
+     reached". No line under the card repeats the reason, and the Now panel gives the utilisation.
    - A node that holds at the top rung has the figure "≥16×" and the caption "no failures". The
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
      reader says the sign in words: "Headroom at least 16×, no failures". The compact card and the
      traffic strip also show "≥16×".
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "—", and its
-     caption is "already" with the status. A figure below 1× never shows.
-   - The "If this dies" figure is the number of nodes that go down. Its caption is "go down with
-     it", or "goes down with it" for one node, so the number shows once. The name for a screen
-     reader keeps the full sentence, for example "If this dies, takes 3 with it". When no other
-     node goes down, the row says "Nothing else goes down" across the figure and the caption.
+     caption is the same limit as above, for example "shed threshold reached". A figure below 1×
+     never shows.
+   - The "If this dies" figure is the number of nodes that go down. Its caption is "nodes go down
+     with it", or "node goes down with it" for one node, so the number shows once. The name for a
+     screen reader keeps the full sentence, for example "If this dies, 3 nodes go down with it".
+     When no other node goes down, the row says "Nothing else goes down" across the figure and the
+     caption, in the size and colour of a caption.
    - A working row shows no loading words. The sweep goes across the figure and the caption. The
      loading words are its name and its hover text. In the sweep, a short bar crosses a thin
      track and then rests. The bar is a quarter of the track. It shows after a delay of 150 ms,

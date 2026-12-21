@@ -129,7 +129,7 @@ describe("the Headroom cell while the ladder runs", () => {
 
     const cell = within(cellOf("headroom"));
     expect(cell.getByText("4.25×")).toBeInTheDocument();
-    expect(cell.getByText("exhausts its thread pool")).toBeInTheDocument();
+    expect(cell.getByText("concurrency limit reached")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
   });
 
@@ -168,7 +168,7 @@ describe("a node that gives way at today's traffic", () => {
     });
 
     expect(within(cellOf("headroom")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom: /);
+    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom, /);
   });
 });
 
@@ -178,7 +178,7 @@ describe("a node that recovers", () => {
     answerBoth();
     edit("serviceTimeP50Ms", 5000);
     answerBoth();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom: /);
+    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom, /);
 
     edit("serviceTimeP50Ms", 12);
 
@@ -207,7 +207,7 @@ describe("the If this dies cell while the blast radius runs", () => {
     answerBoth();
 
     const cell = within(cellOf("dies"));
-    expect(cell.getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+    expect(cell.getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
     expect(workingSweepsIn(cellOf("dies"))).toBe(0);
   });
 
@@ -237,7 +237,7 @@ describe("the two answers of an edit", () => {
 
     answerEveryRung();
     expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
-    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
   });
 
   it("holds a settled headroom until the blast radius answers, then shows both", () => {
@@ -251,7 +251,7 @@ describe("the two answers of an edit", () => {
 
     replyTo("impact");
     expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
-    expect(within(cellOf("dies")).getByText(/^go(es)? down with it$/)).toBeInTheDocument();
+    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
   });
 
   it("leaves the Headroom figure alone on a selection, and shows the sweep in If this dies only", () => {
@@ -261,7 +261,7 @@ describe("the two answers of an edit", () => {
     rerender(probeFor("ledger"));
     waitForTheDelay();
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, then starts shedding");
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, shed threshold reached");
     expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });
