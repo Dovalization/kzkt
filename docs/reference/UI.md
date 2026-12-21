@@ -1406,8 +1406,8 @@ The inspector shows three groups, in this order:
      keyboard focus opens its panel. The Now panel gives the thresholds. The Headroom panel gives
      the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
-   - The Headroom figure is the first factor where the node gives way, in the tone of the status
-     that it reaches there. The caption gives the limit that it reaches, cause first:
+   - The Headroom figure is the first factor where the node gives way. It takes a colour only when
+     the failure is already here, so "2.5×" and "≥16×" are neutral. The caption gives the limit that it reaches, cause first:
      "concurrency limit reached", "rate limit reached", "capacity reached" or "shed threshold
      reached". A node with no replicas gives "no replicas running". The caption is the same when
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
@@ -1417,9 +1417,11 @@ The inspector shows three groups, in this order:
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
      reader says the sign in words: "Headroom at least 16×, no failures". The compact card and the
      traffic strip also show "≥16×".
-   - A node that gives way at today's traffic keeps the Headroom row. Its figure is "—", and its
-     caption is the same limit as above, for example "shed threshold reached". A figure below 1×
-     never shows.
+   - A node that gives way at today's traffic keeps the Headroom row. Its figure is "≤1×", in the
+     tone of the status that the node is in now. The ladder fails at its first rung, 1×, so the
+     node gives way at 1× or below. The caption is the same limit as above, for example "shed
+     threshold reached". The name for a screen reader says the sign in words: "Headroom at most 1×,
+     shed threshold reached". The compact card also shows "≤1×". A figure below 1× never shows.
    - The "If this dies" figure is the number of nodes that go down. Its caption is "nodes go down
      with it", or "node goes down with it" for one node, so the number shows once. The name for a
      screen reader keeps the full sentence, for example "If this dies, 3 nodes go down with it".

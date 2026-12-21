@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatHeadroomRange } from "@/components/canvas/headroom-range-words";
+import { formatAtMostBase, formatHeadroomRange } from "@/components/canvas/headroom-range-words";
 
 const CEILING_FACTOR = 16;
 
@@ -88,5 +88,11 @@ describe("the words of a settled headroom", () => {
 
   it("speaks a figure with no sign as it shows it", () => {
     expect(words(4, 4.25, true).spokenFigure).toBe("4.25×");
+  });
+});
+
+describe("the words of a node that gives way at today's traffic", () => {
+  it("say at most today's factor, and say the sign in words", () => {
+    expect(formatAtMostBase(1)).toEqual({ figure: "≤1×", spokenFigure: "at most 1×" });
   });
 });

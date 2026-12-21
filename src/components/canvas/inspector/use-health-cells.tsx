@@ -11,7 +11,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useBreakingPointReader } from "../headroom";
 import { useHeadroom } from "../headroom-provider";
-import { formatPastCeiling } from "../headroom-range-words";
+import { formatAtMostBase, formatPastCeiling } from "../headroom-range-words";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
@@ -107,16 +107,28 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
 };
 
 /** A node that gives way at today's traffic: no figure, and the status it is already in. */
-const buildNoHeadroomCell = (status: NodeStatus, detail?: ReactNode): HealthCellWords => {
-  const caption = formatHeadroomCause(status);
+/**
+ * A node that gives way at today's traffic. Its figure is the one figure in the row that takes a
+ * colour, the tone of the status that the node is in now, because the failure is already here.
+ */
+const buildNoHeadroomCell = (
+  status: NodeStatus,
+  causeStatus: NodeStatus,
+  detail?: ReactNode,
+): HealthCellWords => {
+  const caption = formatHeadroomCause(causeStatus);
+  const { figure, spokenFigure } = formatAtMostBase(BASE_FACTOR);
+  const tone = STATUS_COLOUR[status];
+  const figureTone = QUIET_STATUSES.includes(status) ? undefined : TEXT_TONE[tone];
+  const name = `Headroom ${spokenFigure}`;
   return {
     kind: "headroom",
     label: "Headroom",
-    tone: STATUS_COLOUR[status],
-    figure: renderMuted("—"),
-    compactFigure: renderMuted("—"),
+    tone,
+    figure: <span className={figureTone}>{figure}</span>,
+    compactFigure: <span className={figureTone}>{figure}</span>,
     caption,
-    name: caption ? `No headroom, ${caption}` : "No headroom",
+    name: caption ? `${name}, ${caption}` : name,
     detail,
   };
 };
@@ -165,7 +177,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         </>
       );
       return {
-        cell: buildNoHeadroomCell(point.status, detail),
+        cell: buildNoHeadroomCell(status, point.status, detail),
         limit: reading?.detail,
         failsToday: true,
       };
@@ -180,8 +192,8 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       cell: {
         ...base,
         tone,
-        figure: <span className={TEXT_TONE[tone]}>{figure}</span>,
-        compactFigure: <span className={TEXT_TONE[tone]}>{figure}</span>,
+        figure,
+        compactFigure: figure,
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
         detail: (

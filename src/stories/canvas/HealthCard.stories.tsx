@@ -44,8 +44,8 @@ const SETTLED_HEADROOM: HealthCellWords = {
   kind: "headroom",
   label: "Headroom",
   tone: "status-shedding",
-  figure: toned("4.25×"),
-  compactFigure: toned("4.25×"),
+  figure: "4.25×",
+  compactFigure: "4.25×",
   caption: "shed threshold reached",
   name: "Headroom 4.25×, shed threshold reached",
   detail: (
@@ -144,6 +144,12 @@ export const Settled: Story = {
       return text.getBoundingClientRect().right;
     });
     await expect(new Set(figureRights.map(Math.round)).size).toBe(1);
+
+    // A failure at a higher traffic is not here yet: the figure is as neutral as a quiet status's.
+    const headroomColour = getComputedStyle(within(canvasElement).getByText("4.25×")).color;
+    await expect(headroomColour).toBe(
+      getComputedStyle(within(canvasElement).getByText("22%")).color,
+    );
     const captionLefts = ["utilisation", "shed threshold reached", "nodes go down with it"].map(
       (caption) => within(canvasElement).getByText(caption).getBoundingClientRect().left,
     );
@@ -270,7 +276,10 @@ export const NothingBreaks: Story = {
   },
 };
 
-/** A node that gives way at today's traffic keeps the Headroom cell, with a dash. */
+/**
+ * A node that gives way at today's traffic keeps the Headroom cell, with "≤1×" in the tone of its
+ * status now. It is the one Headroom figure that takes a colour, because the failure is here.
+ */
 export const FailsToday: Story = {
   args: {
     cells: [
@@ -287,13 +296,19 @@ export const FailsToday: Story = {
         kind: "headroom",
         label: "Headroom",
         tone: "status-shedding",
-        figure: muted("—"),
-        compactFigure: muted("—"),
+        figure: toned("≤1×"),
+        compactFigure: toned("≤1×"),
         caption: "shed threshold reached",
-        name: "No headroom, shed threshold reached",
+        name: "Headroom at most 1×, shed threshold reached",
       },
       TAKES_THREE,
     ],
+  },
+  play: async ({ canvasElement }) => {
+    const figure = within(cell(canvasElement, /^Headroom at most 1×/)).getByText("≤1×");
+    const nowFigure = within(cell(canvasElement, /^Shedding/)).getByText("93%");
+    await expect(getComputedStyle(figure).color).toBe(getComputedStyle(nowFigure).color);
+    await expect(figure.scrollWidth).toBeLessThanOrEqual(figure.clientWidth);
   },
 };
 
