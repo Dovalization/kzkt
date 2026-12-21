@@ -1435,8 +1435,7 @@ The inspector shows three groups, in this order:
      the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
      traffic strip's panel follows the same rule. The pins on the track of the strip keep the tone
      of their status, because a pin marks the point of the failure. The caption gives the limit that it reaches, cause first:
-     "concurrency limit", "rate limit reached", "capacity reached" or "shed threshold
-     reached". A node with no replicas gives "no replicas running". The caption is the same when
+     "concurrency limit", "rate limit reached", "capacity reached" or "shed threshold". A node with no replicas gives "no replicas running". The caption is the same when
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
      screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency
      limit". Each caption fits on one line beside the widest status, "Pool exhausted". No line
@@ -1448,8 +1447,8 @@ The inspector shows three groups, in this order:
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "≤1×", in the
      tone of the status that the node is in now. The ladder fails at its first rung, 1×, so the
      node gives way at 1× or below. The caption is the same limit as above, for example "shed
-     threshold reached". The name for a screen reader says the sign in words: "Headroom at most 1×,
-     shed threshold reached". The compact card also shows "≤1×". A figure below 1× never shows.
+     threshold". The name for a screen reader says the sign in words: "Headroom at most 1×, shed
+     threshold". The compact card also shows "≤1×". A figure below 1× never shows.
    - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as the Now
      figure is, and the caption stays "no replicas running". The name for a screen reader is
      "Headroom, nothing to measure, no replicas running".

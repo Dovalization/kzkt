@@ -31,8 +31,8 @@ const CELLS: HealthCellWords[] = [
     tone: "status-shedding",
     figure: "4.25×",
     compactFigure: "4.25×",
-    caption: "shed threshold reached",
-    name: "Headroom 4.25×, shed threshold reached",
+    caption: "shed threshold",
+    name: "Headroom 4.25×, shed threshold",
     heading: "Headroom 4.25×",
   },
   {
@@ -74,7 +74,7 @@ describe("the full card", () => {
 
     expect(screen.getAllByRole("button").map((cell) => cell.getAttribute("aria-label"))).toEqual([
       "Healthy, 22% utilisation",
-      "Headroom 4.25×, shed threshold reached",
+      "Headroom 4.25×, shed threshold",
       "If this dies, 3 nodes go down with it",
     ]);
   });
@@ -85,7 +85,7 @@ describe("the full card", () => {
 
     expect(headroom.getByText("Headroom")).toBeInTheDocument();
     expect(headroom.getByText("4.25×")).toBeInTheDocument();
-    expect(headroom.getByText("shed threshold reached")).toBeInTheDocument();
+    expect(headroom.getByText("shed threshold")).toBeInTheDocument();
   });
 
   it("is three rows one line high, so the card is one height in every state", () => {

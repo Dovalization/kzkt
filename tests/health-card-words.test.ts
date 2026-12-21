@@ -19,7 +19,7 @@ describe("the Headroom captions", () => {
     expect(formatHeadroomCause("queueing")).toBe("concurrency limit");
     expect(formatHeadroomCause("limited")).toBe("rate limit reached");
     expect(formatHeadroomCause("saturated")).toBe("capacity reached");
-    expect(formatHeadroomCause("shedding")).toBe("shed threshold reached");
+    expect(formatHeadroomCause("shedding")).toBe("shed threshold");
     expect(formatHeadroomCause("down")).toBe("no replicas running");
   });
 
