@@ -794,6 +794,28 @@ describe("getEdgeWaitMs", () => {
     expect(waitAt(0.2)).toBeCloseTo(0, 4);
   });
 
+  it("reads a shed fallback's wait the same under a timeout that cannot fire", () => {
+    // MODEL.md §8 item 48: a 10⁹ ms timeout made the search stop at a bracket of
+    // about a second, and the wait read 0.
+    const waitAt = (timeoutMs: number | undefined, quantile: number) =>
+      getEdgeWaitMs(
+        edge({ fallback: "fail", ...(timeoutMs === undefined ? {} : { timeoutMs }) }),
+        "default",
+        {
+          target: { p50Ms: 10, p99Ms: 60 },
+          errorRate: 0.0002,
+          quantile,
+          parallelCalls: 1,
+        },
+      );
+
+    for (const timeoutMs of [1e8, 1e9]) {
+      expect(waitAt(timeoutMs, 0.5)).toBeCloseTo(waitAt(undefined, 0.5), 3);
+      expect(waitAt(timeoutMs, P99)).toBeCloseTo(waitAt(undefined, P99), 3);
+    }
+    expect(waitAt(undefined, P99)).toBeCloseTo(60, 0);
+  });
+
   it("splits a retry budget into two populations rather than averaging them", () => {
     /*
      * A budget stops retrying once the ratio is spent, so some requests follow

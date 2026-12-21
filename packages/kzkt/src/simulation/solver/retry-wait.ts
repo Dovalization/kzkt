@@ -210,7 +210,7 @@ const solveLevel = (
     const residual = below - quantile;
     const low = residual < 0 ? search.at : search.low;
     const high = residual < 0 ? search.high : search.at;
-    if (high - low <= tolerance) return low;
+    if (high - low <= Math.min(tolerance, high / pow(2, BISECTION_STEPS))) return low;
 
     const newtonStep = density > 0 ? residual / density : Infinity;
     const newtonAt = search.at - newtonStep;
