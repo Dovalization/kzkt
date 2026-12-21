@@ -72,7 +72,9 @@ export const getEdgeKindTitle = (edge: Pick<Edge, "mode" | "awaited">): string =
 
 /** The ids that an edge carries, sorted, where an absent `carries` is every class. */
 const toCarriedKey = (edge: Edge, requestClasses: readonly RequestClassTitle[]): string =>
-  JSON.stringify([...(edge.carries ?? requestClasses.map((requestClass) => requestClass.id))].sort());
+  JSON.stringify(
+    [...(edge.carries ?? requestClasses.map((requestClass) => requestClass.id))].sort(),
+  );
 
 const describeCarried = (edge: Edge, requestClasses: readonly RequestClassTitle[]): string => {
   if (edge.carries === undefined && requestClasses.length === 0) return "every class";

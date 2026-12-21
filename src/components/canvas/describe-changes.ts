@@ -86,7 +86,9 @@ export const describeChanges = (
         ? `${labelAfter(nodeId)} ${field} — no longer ${String(before)}`
         : `${labelAfter(nodeId)} ${field} — ${after}`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${getEdgeDisplayName(id, afterDesign, components, requestClasses)}`),
+    ...diff.edgesAdded.map(
+      (id) => `connected ${getEdgeDisplayName(id, afterDesign, components, requestClasses)}`,
+    ),
     ...diff.edgesRemoved.map(
       (id) => `disconnected ${getEdgeDisplayName(id, beforeDesign, components, requestClasses)}`,
     ),
