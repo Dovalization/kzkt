@@ -552,8 +552,9 @@ the two faces and no other face. The product owner chose the two faces on 2026-1
 - The mono is set at 110%: its em is 909 units, not 1000, so each glyph is 1.1 times larger. At
   110% its x-height is 0.605 em, which is the x-height of the mono before it. The scale is in the
   file and not in a `size-adjust`, because Storybook cannot load a font call that has a "%" in it.
-- The mono keeps its ligatures for code. The `calt` feature changes some pairs of characters, for
-  example `!=`, into one sign. The product owner chose to keep them on 2026-12-21.
+- The mono keeps its ligatures in all text that it sets, on the board too. The `calt` feature
+  changes some pairs of characters, for example `!=`, into one sign. The product owner chose to
+  keep them on 2026-12-21.
 - Next writes the fallback face of the sans. The fallback face of the mono in `globals.css` uses
   the metrics that Next gives to its Google Fonts family, times 1000 / 909.
 
