@@ -41,7 +41,7 @@ import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
+import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactElement } from "react";
@@ -239,23 +239,31 @@ const describeEdgePatch = (patch: EdgePatch, target: string): string => {
  * no "from" to show). A fix's own `Command` already carries the exact new
  * value, so describing it directly says more than re-deriving a diff would.
  */
+/** What a sentence about a fix names its subjects from: the design, and the workload's classes. */
+type NamedInput = Pick<SolveInput, "design" | "workload">;
+
 const describeMutation = (
   command: Command,
-  design: Design,
+  input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   switch (command.op) {
     case "setReplicas": {
-      const target = getNodeDisplayName(command.nodeId, design, components);
+      const target = getNodeDisplayName(command.nodeId, input.design, components);
       return `sets replicas on ${target} to ${command.replicas}`;
     }
     case "setParam": {
-      const target = getNodeDisplayName(command.nodeId, design, components);
-      const field = paramLabel(command.nodeId, command.key, design, components);
+      const target = getNodeDisplayName(command.nodeId, input.design, components);
+      const field = paramLabel(command.nodeId, command.key, input.design, components);
       return `sets ${field} on ${target} to ${String(command.value)}`;
     }
     case "patchEdge": {
-      const target = getEdgeDisplayName(command.edgeId, design, components);
+      const target = getEdgeDisplayName(
+        command.edgeId,
+        input.design,
+        components,
+        input.workload.requestClasses,
+      );
       return describeEdgePatch(command.patch, target);
     }
     // The three cases above are the only ops a fix ever builds — everything
@@ -268,25 +276,25 @@ const describeMutation = (
 
 const describeCommand = (
   command: Command,
-  design: Design,
+  input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const clauses =
     command.op === "batch"
-      ? command.commands.map((sub) => describeMutation(sub, design, components))
-      : [describeMutation(command, design, components)];
+      ? command.commands.map((sub) => describeMutation(sub, input, components))
+      : [describeMutation(command, input, components)];
   const sentence = clauses.join(", and ");
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 };
 
 const subjectLabel = (
   subject: FindingSubject,
-  design: Design,
+  input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string =>
   subject.kind === "node"
-    ? getNodeDisplayName(subject.id, design, components)
-    : getEdgeDisplayName(subject.id, design, components);
+    ? getNodeDisplayName(subject.id, input.design, components)
+    : getEdgeDisplayName(subject.id, input.design, components, input.workload.requestClasses);
 
 /**
  * `FixUnreachable`'s own message names its subject by raw id — accurate for
@@ -299,11 +307,11 @@ const subjectLabel = (
 const describeUnreachable = (
   finding: Pick<Finding, "subjects">,
   reason: FixUnreachableReason,
-  design: Design,
+  input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const labels = finding.subjects
-    .map((subject) => subjectLabel(subject, design, components))
+    .map((subject) => subjectLabel(subject, input, components))
     .join(", ");
   return reason === "statedRateLimit"
     ? `No fix can be worked out for ${labels} — the node it would size states a rate limit, so the rate it is offered is not the rate it serves.`
@@ -320,7 +328,7 @@ const buildOutcome = (
   if (work.kind === "working") return { kind: "working" };
   const { input, solution } = pending.ask;
   if (work.resolution.kind === "unreachable") {
-    const message = describeUnreachable(finding, work.resolution.reason, input.design, components);
+    const message = describeUnreachable(finding, work.resolution.reason, input, components);
     return { kind: "unreachable", message };
   }
 
@@ -369,7 +377,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     if (outcome?.kind !== "preview") return;
     const { command } = outcome.preview;
     const message = {
-      title: `Applied: ${describeCommand(command, input.design, components)}.`,
+      title: `Applied: ${describeCommand(command, input, components)}.`,
       description: describeFixMoves(outcome.preview),
     };
     runWithUndoToast(
@@ -422,7 +430,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
             </DialogHeader>
 
             <p className="text-sm text-foreground">
-              {describeCommand(outcome.preview.command, input.design, components)}
+              {describeCommand(outcome.preview.command, input, components)}
             </p>
 
             <PreviewReadings preview={outcome.preview} />

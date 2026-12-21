@@ -1,10 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import {
+  type EdgeKind,
   getEdgeDisplayName,
   getEdgeDisplayNameParts,
+  getEdgeKind,
+  getEdgeKindTitle,
   getNodeDisplayName,
 } from "kzkt/design/display-name";
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
@@ -17,8 +20,9 @@ import {
   toModelLimits,
 } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Hourglass, RotateCwFadingClock } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -92,12 +96,12 @@ const MODE_OPTIONS = [
   { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
 ] as const;
 
-/** What kind of call an edge is, under its title. */
-const EDGE_KIND_LABEL = {
-  sync: "Sync call",
-  async: "Async",
-  awaited: "Awaited",
-} as const satisfies Record<(typeof MODE_OPTIONS)[number]["value"], string>;
+/** The mark the board draws on an async or an awaited edge, in the tag that names its kind. */
+const EDGE_KIND_ICON = {
+  sync: null,
+  async: <RotateCwFadingClock aria-hidden />,
+  awaited: <Hourglass aria-hidden />,
+} as const satisfies Record<EdgeKind, ReactNode>;
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
 const FALLBACK_OPTIONS = [
@@ -195,9 +199,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
-  const displayName = getEdgeDisplayNameParts(edge.id, design, components);
-  const title = getEdgeDisplayName(edge.id, design, components);
-  const kind = EDGE_KIND_LABEL[modeValue];
+  const displayName = getEdgeDisplayNameParts(edge.id, design, components, requestClasses);
+  const title = getEdgeDisplayName(edge.id, design, components, requestClasses);
+  const kindTitle = getEdgeKindTitle(edge);
+  const kindIcon = EDGE_KIND_ICON[getEdgeKind(edge)];
+  // The tag names the kind, so a qualifier that is the kind would say it twice.
+  const headerQualifier =
+    displayName?.qualifier?.basis === "kind" ? undefined : displayName?.qualifier?.text;
   const timeoutRateText = state && formatErrorRate(state.timeoutRate);
   const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
   const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
@@ -349,7 +357,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     }
     const requestClassLabel =
       carriesOptions.find((each) => each.id === requestClassId)?.label ?? requestClassId;
-    const edgeName = getEdgeDisplayName(edge.id, design, components);
+    const edgeName = getEdgeDisplayName(edge.id, design, components, requestClasses);
     runWithUndoToast(
       store,
       () => {
@@ -457,16 +465,21 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">
-          {displayName?.ends ?? title}
-          {displayName?.qualifier && (
-            <>
-              {" "}
-              <span className="font-normal text-muted-foreground">{displayName.qualifier}</span>
-            </>
+        <h2 className="text-base font-semibold">{displayName?.ends ?? title}</h2>
+        <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
+          <Badge variant="outline">
+            {kindIcon}
+            {kindTitle}
+          </Badge>
+          {headerQualifier !== undefined && (
+            <span
+              title={headerQualifier}
+              className="min-w-0 truncate text-sm text-muted-foreground"
+            >
+              {headerQualifier}
+            </span>
           )}
-        </h2>
-        <p className="text-sm text-muted-foreground">{kind}</p>
+        </div>
       </header>
 
       {state && (

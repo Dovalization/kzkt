@@ -291,6 +291,7 @@ export function CommitLog() {
  * that buries the one thing worth saying — where the numbers started.
  */
 function CommitReading({ reading, solved }: CommitReadingProps) {
+  const { workload } = useSolveInput();
   if (reading?.kind === "absent") {
     return (
       <p className="py-2 text-sm leading-relaxed text-muted-foreground">
@@ -318,6 +319,7 @@ function CommitReading({ reading, solved }: CommitReadingProps) {
         reading.before.design,
         reading.after.design,
         components,
+        (reading.after.workload ?? workload).requestClasses,
       )
     : [];
 

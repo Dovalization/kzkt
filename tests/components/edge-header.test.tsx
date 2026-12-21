@@ -60,33 +60,48 @@ const open = (edgeId: string, entry: Partial<Edge> = {}, extraEdges: Edge[] = []
   );
 };
 
-const subtitleOf = (title: string): string | null | undefined =>
-  screen.getByRole("heading", { level: 2, name: title }).nextElementSibling?.textContent;
+/** The line under the title: the kind's tag, and what tells this edge from another with the same ends. */
+const kindLineOf = (title: string): HTMLElement => {
+  const line = screen.getByRole("heading", { level: 2, name: title }).nextElementSibling;
+  if (!(line instanceof HTMLElement)) throw new Error("the title should have a line under it");
+  return line;
+};
+
+const tagOf = (title: string): string | null =>
+  kindLineOf(title).querySelector('[data-slot="badge"]')?.textContent ?? null;
 
 describe("the edge inspector's header", () => {
-  it("titles an edge with no label by its ends, with its kind under it", () => {
+  it("titles an edge with no label by its ends, with its kind in a tag under it", () => {
     open("entry");
 
-    expect(subtitleOf("Shoppers → Checkout API")).toBe("Sync call");
+    expect(tagOf("Shoppers → Checkout API")).toBe("Sync");
+    expect(kindLineOf("Shoppers → Checkout API")).toHaveTextContent(/^Sync$/);
   });
 
-  it("titles an edge by its ends even when it has a label", () => {
+  it("never shows the label in the header", () => {
     open("entry", { label: "place an order" });
 
-    expect(subtitleOf("Shoppers → Checkout API")).toBe("Sync call");
+    expect(kindLineOf("Shoppers → Checkout API")).toHaveTextContent(/^Sync$/);
+    expect(screen.queryByText("place an order", { selector: "header *" })).toBeNull();
   });
 
-  it("adds the label, muted, when another edge joins the same ends", () => {
-    open("query-reads", {}, [call("query-reads", "orders", { label: "reads" })]);
+  it("names what this edge carries, muted beside the tag, when another edge joins the same ends", () => {
+    open("query", {}, [call("query-again", "orders", { carries: ["missing"] })]);
 
-    const title = screen.getByRole("heading", { level: 2, name: "Checkout API → Orders · reads" });
-    expect(within(title).getByText("· reads")).toHaveClass("text-muted-foreground");
+    const qualifier = within(kindLineOf("Checkout API → Orders")).getByText("User traffic");
+    expect(qualifier).toHaveClass("text-muted-foreground", "truncate");
   });
 
-  it("counts the edges in document order when another edge joins the same ends with no label", () => {
-    open("query", {}, [call("query-again", "orders")]);
+  it("leaves the qualifier out where the kind tells two edges apart, since the tag says it", () => {
+    open("query", {}, [call("query-sent", "orders", { mode: "async" })]);
 
-    expect(subtitleOf("Checkout API → Orders (1 of 2)")).toBe("Sync call");
+    expect(kindLineOf("Checkout API → Orders")).toHaveTextContent(/^Sync$/);
+  });
+
+  it("counts the edges in document order where nothing else tells them apart", () => {
+    open("query", {}, [call("query-again", "orders", { label: "again" })]);
+
+    expect(kindLineOf("Checkout API → Orders")).toHaveTextContent(/^Sync1 of 2$/);
   });
 
   it.each([
@@ -95,7 +110,7 @@ describe("the edge inspector's header", () => {
   ])("names the kind of the %s edge", (edgeId, title, kind) => {
     open(edgeId);
 
-    expect(subtitleOf(title)).toBe(kind);
+    expect(tagOf(title)).toBe(kind);
   });
 });
 

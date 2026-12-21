@@ -330,10 +330,22 @@ export function ConflictDialog() {
       ? undefined
       : {
           mine: summarise(
-            describeChanges(diffDesigns(base, input.design), base, input.design, components),
+            describeChanges(
+              diffDesigns(base, input.design),
+              base,
+              input.design,
+              components,
+              input.workload.requestClasses,
+            ),
           ),
           theirs: summarise(
-            describeChanges(diffDesigns(base, theirs.design), base, theirs.design, components),
+            describeChanges(
+              diffDesigns(base, theirs.design),
+              base,
+              theirs.design,
+              components,
+              input.workload.requestClasses,
+            ),
           ),
         };
 

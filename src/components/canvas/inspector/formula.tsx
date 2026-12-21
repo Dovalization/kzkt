@@ -102,7 +102,7 @@ export function Formula({
   const requestClassLabels = new Map(
     workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
-  const getEdgeName = (edgeId: string): string => getEdgeDisplayName(edgeId, design, components);
+  const getEdgeName = (edgeId: string): string => getEdgeDisplayName(edgeId, design, components, workload.requestClasses);
   const selectEdge = (edgeId: string): void => {
     interaction.getState().setSelection(buildEdgeSelection(edgeId));
     onSelectEdge?.();
