@@ -80,7 +80,10 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
   );
 }
 
-/** Labels in sans, and each comparison with its figure in mono, as `UI.md` §8.1 sets them. */
+/**
+ * Labels in sans, and each comparison with its figure in mono, as `UI.md` §8.1 sets them. The space
+ * before the sign is a mono space, so it matches the one after it.
+ */
 function ObjectivesLine({ objectives }: ObjectivesLineProps) {
   return (
     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground-subtle">
@@ -90,7 +93,8 @@ function ObjectivesLine({ objectives }: ObjectivesLineProps) {
         return (
           <span key={`${objective.metric}-${objective.comparison}`}>
             {index > 0 && <span aria-hidden>· </span>}
-            {SLO_LABEL[objective.metric]}{" "}
+            {SLO_LABEL[objective.metric]}
+            <span className="font-mono"> </span>
             <SpokenFigure figure={target.figure} spokenFigure={target.spokenFigure} />
           </span>
         );
