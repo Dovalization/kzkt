@@ -8,6 +8,7 @@ import {
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
 
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import {
@@ -196,11 +197,6 @@ interface HeadroomPanelWords {
   footer: string | undefined;
 }
 
-/** The figure in the heading of the Headroom panel, beside its word. */
-const renderHeadingFigure = (figure: ReactNode): ReactNode => (
-  <span className="font-mono font-semibold">{figure}</span>
-);
-
 const buildHeadroomDetail = ({ holdsAt, cause, trafficRps, footer }: HeadroomPanelWords) => {
   const holdsAtText = formatFactor(holdsAt);
   const trafficText = trafficRps === undefined ? undefined : `${formatRps(trafficRps)} rps`;
@@ -288,7 +284,12 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           compactFigure: figure,
           caption: NO_FAILURES,
           name: `Headroom ${spokenFigure}, ${NO_FAILURES}`,
-          heading: <>Headroom {renderHeadingFigure(figure)}</>,
+          heading: (
+            <>
+              Headroom{" "}
+              <SpokenFigure figure={figure} spokenFigure={spokenFigure} className="font-semibold" />
+            </>
+          ),
           detail,
         },
         detailKey,
@@ -315,7 +316,12 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         compactFigure: figure,
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
-        heading: <>Headroom {renderHeadingFigure(figure)}</>,
+        heading: (
+          <>
+            Headroom{" "}
+            <SpokenFigure figure={figure} spokenFigure={figure} className="font-semibold" />
+          </>
+        ),
         detail,
       },
       detailKey,

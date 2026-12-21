@@ -28,11 +28,19 @@ type Story = StoryObj<typeof meta>;
 
 const UPDATE_TIMEOUT_MS = 2000;
 
+/** The updating line, whose figure is a mono span inside the words. */
+const isUpdatingLine =
+  (text: string) =>
+  (_content: string, element: Element | null): boolean =>
+    element?.tagName === "P" && element.textContent === text;
+
 /** No solve has finished, so the line claims nothing and the whole track is open. */
 export const NoSolveDone: Story = {
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("Headroom …", undefined, { timeout: UPDATE_TIMEOUT_MS }),
+      await canvas.findByText(isUpdatingLine("Headroom …"), undefined, {
+        timeout: UPDATE_TIMEOUT_MS,
+      }),
     ).toBeVisible();
     await expect(canvas.getByText("Trying traffic up to 16×")).toBeVisible();
   },
@@ -43,7 +51,9 @@ export const HeldUpTo3: Story = {
   args: { range: { lowerFactor: 3, upperFactor: undefined } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("Headroom above 3×", undefined, { timeout: UPDATE_TIMEOUT_MS }),
+      await canvas.findByText(isUpdatingLine("Headroom above 3×"), undefined, {
+        timeout: UPDATE_TIMEOUT_MS,
+      }),
     ).toBeVisible();
     await expect(canvas.getByText("Holds at 3×, still trying higher")).toBeVisible();
   },
@@ -54,7 +64,7 @@ export const BetweenHeldAndFailed: Story = {
   args: { range: { lowerFactor: 4, upperFactor: 6 } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("Headroom between 4× and 6×", undefined, {
+      await canvas.findByText(isUpdatingLine("Headroom between 4× and 6×"), undefined, {
         timeout: UPDATE_TIMEOUT_MS,
       }),
     ).toBeVisible();
@@ -67,7 +77,9 @@ export const OneStepApart: Story = {
   args: { range: { lowerFactor: 5.25, upperFactor: 5.5 } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("Headroom 5.5×", undefined, { timeout: UPDATE_TIMEOUT_MS }),
+      await canvas.findByText(isUpdatingLine("Headroom 5.5×"), undefined, {
+        timeout: UPDATE_TIMEOUT_MS,
+      }),
     ).toBeVisible();
     await expect(canvas.getByText("Holds at 5.25×, not at 5.5×")).toBeVisible();
   },

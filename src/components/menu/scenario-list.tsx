@@ -4,7 +4,8 @@ import { Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { buttonVariants } from "@/components/ui/button";
-import { formatSloValue, SLO_LABEL } from "@/shared/lib/format";
+import { SpokenFigure } from "@/components/ui/spoken-figure";
+import { formatSloTarget, SLO_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ScenarioCrests } from "./scenario-crests";
@@ -79,20 +80,21 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
   );
 }
 
-/**
- * Labels and the comparison in sans, figures in mono, as `UI.md` §8.1 sets them. The mono face
- * draws "≤" large and high, so only the figure is set in it.
- */
+/** Labels in sans, and each comparison with its figure in mono, as `UI.md` §8.1 sets them. */
 function ObjectivesLine({ objectives }: ObjectivesLineProps) {
   return (
     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground-subtle">
-      {objectives.map((objective, index) => (
-        <span key={`${objective.metric}-${objective.comparison}`}>
-          {index > 0 && <span aria-hidden>· </span>}
-          {SLO_LABEL[objective.metric]} {objective.comparison === "<=" ? "≤" : "≥"}{" "}
-          <span className="font-mono">{formatSloValue(objective.metric, objective.threshold)}</span>
-        </span>
-      ))}
+      {objectives.map((objective, index) => {
+        const target = formatSloTarget(objective);
+
+        return (
+          <span key={`${objective.metric}-${objective.comparison}`}>
+            {index > 0 && <span aria-hidden>· </span>}
+            {SLO_LABEL[objective.metric]}{" "}
+            <SpokenFigure figure={target.figure} spokenFigure={target.spokenFigure} />
+          </span>
+        );
+      })}
     </span>
   );
 }

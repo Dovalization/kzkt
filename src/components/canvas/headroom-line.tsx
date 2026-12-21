@@ -1,5 +1,6 @@
 "use client";
 
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -43,8 +44,6 @@ export function HeadroomLine({
     settledReason,
   });
 
-  const isFigureSpokenOtherwise = settled !== undefined && settled.spokenFigure !== settled.figure;
-
   return (
     <div aria-live="polite" className={cn("flex min-h-10 flex-col", className)}>
       {isUpdateShown && <span className="sr-only">Updating headroom</span>}
@@ -52,7 +51,7 @@ export function HeadroomLine({
         <>
           <p aria-hidden="true" className="working-line text-sm leading-5">
             {HEADROOM_WORD}
-            {updating.figure}
+            <span className="font-mono">{updating.figure}</span>
           </p>
           <p aria-hidden="true" className="working-line text-xs leading-4">
             {updating.reason}
@@ -63,13 +62,11 @@ export function HeadroomLine({
         <>
           <p className="text-sm leading-5 text-muted-foreground">
             {HEADROOM_WORD}
-            <span
-              aria-hidden={isFigureSpokenOtherwise}
-              className={cn("font-mono", tone && TEXT_TONE[tone])}
-            >
-              {settled.figure}
-            </span>
-            {isFigureSpokenOtherwise && <span className="sr-only">{settled.spokenFigure}</span>}
+            <SpokenFigure
+              figure={settled.figure}
+              spokenFigure={settled.spokenFigure}
+              className={tone && TEXT_TONE[tone]}
+            />
           </p>
           {settled.reason && (
             <p className="text-xs leading-4 text-muted-foreground-subtle">{settled.reason}</p>
