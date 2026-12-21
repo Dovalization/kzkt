@@ -4,10 +4,11 @@ title: Vector store
 archetype: datastore
 category: storage
 summary: >-
-  Approximate nearest-neighbour search over high-dimensional embeddings.
-  Capacity scales with shard count the way any sharded datastore's does, but
-  the query itself is a graph or cluster walk, not a key lookup — heavier
-  and more variable per call than either existing datastore component pays.
+  Nearest-neighbour search over embeddings. Approximate, not exact.
+
+  Capacity scales with shard count the way any sharded datastore's does, but the
+  query itself is a graph or cluster walk, not a key lookup — heavier and more
+  variable per call than a SQL store or a NoSQL store pays.
 
 products:
   - Pinecone

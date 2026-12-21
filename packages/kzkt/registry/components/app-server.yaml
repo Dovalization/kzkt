@@ -4,9 +4,11 @@ title: App server
 archetype: service
 category: compute
 summary: >-
-  Stateless request handler. Does work per request, holds bounded concurrency,
-  and queues behind whatever it calls. Most of what saturates in a first design
-  saturates here or behind here.
+  Answers each request, then lets go. Use it on the request path.
+
+  It holds no state between requests, does work per request, holds bounded
+  concurrency, and queues behind whatever it calls. Most of what saturates in a
+  first design saturates here or behind here.
 
 products:
   - Kubernetes Deployment

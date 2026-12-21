@@ -6,11 +6,12 @@ category: external
 canStateRateLimit: true
 fixedReplicas: true
 summary: >-
-  A service that somebody else runs and you call: a payment provider, an email
-  or SMS API, a maps or identity API. You cannot add replicas to it. What you
-  can state is how long it takes and the rate limit that its provider
-  documents, and the board shows what that limit does to everything that calls
-  it.
+  Someone else's service that you call, with a rate limit you do not control.
+
+  Examples are a payment provider, an email or SMS API, and a maps or identity
+  API. You cannot add replicas to it. What you can state is how long it takes
+  and the rate limit that its provider documents, and the board shows what that
+  limit does to everything that calls it.
 
 products:
   - Stripe

@@ -4,10 +4,10 @@ title: Cold storage
 archetype: datastore
 category: storage
 summary: >-
-  Archive tier: the cheapest bytes you can keep, and the slowest you can get
-  back. A retrieval is a JOB rather than a read — minutes at the expedited tier
-  and hours at the standard one — so the only place this belongs on a path is
-  behind something that can wait. Put it in front of a person and the page never
+  Archive: a restore takes minutes or hours. Only for data nobody is waiting on.
+
+  A retrieval is a JOB rather than a read: minutes at the expedited tier and
+  hours at the standard one. Put it in front of a person and the page never
   finishes loading.
 
 products:

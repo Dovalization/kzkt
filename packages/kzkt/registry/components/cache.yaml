@@ -4,8 +4,11 @@ title: Cache
 archetype: cache
 category: storage
 summary: >-
-  In-memory key-value cache in front of a datastore. Absorbs reads at the hit
-  rate; only misses reach whatever sits behind it.
+  A read cache in front of a datastore. Use it when the data lives somewhere
+  else.
+
+  It keeps data in memory and absorbs reads at the hit rate; only misses reach
+  whatever sits behind it.
 
 products:
   - Redis

@@ -5,10 +5,12 @@ archetype: proxy
 category: networking
 canStateRateLimit: true
 summary: >-
-  Routes and enforces policy per request — authentication, rate limiting,
-  request transformation — at a real per-request cost a plain load balancer
-  never pays. Still a proxy: it forwards, it adds a hop, and its own failure
-  takes everything behind it with it.
+  Authenticates and rate-limits each request. Does more work than a load
+  balancer.
+
+  It also transforms requests, at a real per-request cost. Still a proxy: it
+  forwards, it adds a hop, and its own failure takes everything behind it with
+  it.
 
 products:
   - Amazon API Gateway

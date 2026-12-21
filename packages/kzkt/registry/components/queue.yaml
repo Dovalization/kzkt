@@ -4,10 +4,11 @@ title: Message queue
 archetype: queue
 category: messaging
 summary: >-
-  Takes work now and hands it over later. A spike the consumer cannot serve
-  becomes a backlog rather than a wall of errors — the requests survive, and the
-  wait is what grows. Put one in front of anything whose load arrives faster than
-  it can be done.
+  Work waits here for one consumer. A spike becomes a wait, not errors.
+
+  It takes work now and hands it over later. The requests survive, and the wait
+  is what grows. Put one in front of anything whose load arrives faster than it
+  can be done.
 
 products:
   - Amazon SQS

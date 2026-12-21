@@ -4,10 +4,12 @@ title: Realtime server
 archetype: service
 category: compute
 summary: >-
-  Holds connections open rather than answering and letting go — sockets, long
-  polls, streamed responses. Its limit is how many it can hold at once, not
-  how many it can answer per second, and the two are related by how long each
-  one stays.
+  Holds connections open: sockets, long polls. Its limit is how many it holds at
+  once.
+
+  Unlike an app server it does not answer and let go, and its limit is a count
+  held at once, not a rate answered per second: the two are related by how long
+  each one stays.
 
 products:
   - Socket.IO

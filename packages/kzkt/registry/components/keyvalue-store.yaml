@@ -4,9 +4,11 @@ title: Key-value store
 archetype: datastore
 category: storage
 summary: >-
-  In-memory key-value store holding data that lives nowhere else — sessions,
-  carts, counters, locks, rate limits. Same engine as the cache; a different
-  job, because nothing sits behind it to be authoritative.
+  In-memory data that lives nowhere else: sessions, carts, counters. No store
+  behind it.
+
+  It also holds counters, locks and rate limits. Same engine as the cache, a
+  different job: nothing sits behind it to be authoritative.
 
 products:
   - Redis

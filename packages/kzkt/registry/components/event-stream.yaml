@@ -4,9 +4,10 @@ title: Event stream
 archetype: stream
 category: messaging
 summary: >-
-  An append-only log that many readers consume at their own pace. Unlike a queue,
-  reading does not remove — so a slow consumer falls behind rather than holding
-  anyone else up, and adding a second reader costs the writers nothing.
+  A log that many readers replay at their own pace. Reading removes nothing.
+
+  Unlike a queue, a slow consumer falls behind rather than holding anyone else
+  up, and adding a second reader costs the writers nothing.
 
 products:
   - Kafka
@@ -16,9 +17,9 @@ products:
   - Azure Event Hubs
 
 caveats:
+  - Does not replace a queue for work that must be done exactly once by exactly one worker
   - Does not remove on read — a slow consumer builds lag, it does not block the others
   - Does not reorder across partitions; ordering is per key, and only per key
-  - Does not replace a queue for work that must be done exactly once by exactly one worker
   - Does not limit consumers to the partition count yet; the partitions only spread skewed keys
 
 icon: stream
