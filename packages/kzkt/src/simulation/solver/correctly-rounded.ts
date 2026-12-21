@@ -142,6 +142,12 @@ const EXP_FAST_HIGH = 709;
 
 const INVERSE_FACTORIALS = [1 / 6, 1 / 24, 1 / 120, 1 / 720, 1 / 5040, 1 / 40320] as const;
 
+/** 2^n for each exponent the fast paths scale by, read with an index of `n + 1022`. */
+const EXP_SCALES = Float64Array.from({ length: 2046 }, (_, index) => getPowerOfTwo(index - 1022));
+
+/** `EXP2_STEP` as one array: the high half of step `k` at `2k`, the low half at `2k + 1`. */
+const EXP2_STEP_HALVES = Float64Array.from(EXP2_STEP.flat());
+
 /**
  * `exp(x) = 2^(k/128) · exp(r)`, with `|r| ≤ ln 2 / 256`. `r` comes from `x − k · ln 2 / 128`
  * in three parts, so its error is near 2^-94. `1 + r + r²/2` is a pair, and the terms from `r³`
@@ -173,14 +179,48 @@ const expPairFast = (high: number, low: number, error: number): number | undefin
   const lowTerms = onePlusRError + pair.low + rLow + (squareError + 2 * r * rLow) / 2 + higherTerms;
   fastTwoSum(sum, lowTerms);
 
-  const step = EXP2_STEP[steps & 127];
-  if (step === undefined) return undefined;
-  multiplyIntoPair(step[0], step[1]);
+  const stepIndex = 2 * (steps & 127);
+  multiplyIntoPair(EXP2_STEP_HALVES[stepIndex] ?? Number.NaN, EXP2_STEP_HALVES[stepIndex + 1] ?? 0);
   const rounded = getHighPartIfCertain(pair.high, pair.low, error);
-  return rounded === undefined ? undefined : rounded * getPowerOfTwo(steps >> 7);
+  return rounded === undefined
+    ? undefined
+    : rounded * (EXP_SCALES[(steps >> 7) + 1022] ?? Number.NaN);
 };
 
 const expFast = (x: number): number | undefined => expPairFast(x, 0, FAST_PATH_ERROR);
+
+/**
+ * The relative error the first stage of `exp` claims. `x − k · ln 2 / 128` and `T + T · s` are
+ * exact pairs, and the one product that rounds, `T · s`, errs by at most 2^-61.5 of the result.
+ * Where the claim cannot decide, about one input in forty-five, the 2^-70 fast path runs.
+ */
+const EXP_FIRST_STAGE_ERROR = getPowerOfTwo(-59);
+
+/**
+ * `exp(x) = T · (1 + s)`, with `T = 2^(k/128)` from the table and `s = exp(r) − 1`. `steps` times
+ * the first part of `ln 2 / 128` is exact, because that part has 32 bits and `|steps| < 2^17`.
+ */
+const expFirstStage = (x: number): number | undefined => {
+  const steps = Math.round(x * STEPS_PER_LN2);
+  twoSum(x - steps * STEP_LN2[0], -(steps * STEP_LN2[1]));
+  const r = pair.high;
+  const rLow = pair.low - steps * STEP_LN2[2];
+
+  const [f3, f4, f5, f6] = INVERSE_FACTORIALS;
+  fastTwoSum(r, r * r * (0.5 + r * (f3 + r * (f4 + r * (f5 + r * f6)))));
+  const sHigh = pair.high;
+  const sLow = pair.low + rLow + r * rLow;
+
+  const stepIndex = 2 * (steps & 127);
+  const tableHigh = EXP2_STEP_HALVES[stepIndex] ?? Number.NaN;
+  const tableLow = EXP2_STEP_HALVES[stepIndex + 1] ?? 0;
+  fastTwoSum(tableHigh, tableHigh * sHigh);
+  fastTwoSum(pair.high, pair.low + (tableLow + (tableHigh * sLow + tableLow * sHigh)));
+  const rounded = getHighPartIfCertain(pair.high, pair.low, EXP_FIRST_STAGE_ERROR);
+  return rounded === undefined
+    ? undefined
+    : rounded * (EXP_SCALES[(steps >> 7) + 1022] ?? Number.NaN);
+};
 
 /** e to the power of `x`, correctly rounded. */
 export const exp = (x: number): number => {
@@ -188,7 +228,7 @@ export const exp = (x: number): number => {
   if (x > EXP_OVERFLOWS_ABOVE) return Infinity;
   if (x < EXP_UNDERFLOWS_BELOW) return 0;
   if (x < EXP_FAST_LOW || x > EXP_FAST_HIGH) return getExactExp(x);
-  return expFast(x) ?? getExactExp(x);
+  return expFirstStage(x) ?? expFast(x) ?? getExactExp(x);
 };
 
 // ── log ─────────────────────────────────────────────────────────────
@@ -708,7 +748,7 @@ const getExactOrMidpointPower = (base: number, y: number): number | undefined =>
 export const exactPathForTests = { exp: getExactExp, log: getExactLog, pow: getExactPow };
 
 /** The fast path alone: a number, or `undefined` where its rounding test failed. */
-export const fastPathForTests = { exp: expFast, log: logFast, logFirstStage };
+export const fastPathForTests = { exp: expFast, expFirstStage, log: logFast, logFirstStage };
 
 /** The test for exact and midpoint powers alone. */
 export const exactPowerForTests = getExactOrMidpointPower;
