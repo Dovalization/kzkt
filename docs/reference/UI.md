@@ -1515,7 +1515,7 @@ A figure with no value, or with no room for its words, shows a muted "—". Its 
 name for a screen reader and its hover text. A "0" that means "nothing" never shows.
 
 A node that gets traffic and answers none of it has no answered requests. Its utilisation, p99,
-queue time and shed share then have no value. The card on the board, the Now row of the health
+call wait, queue time and shed share then have no value. The card on the board, the Now row of the health
 card and the inspector show a muted "—" for each. The name of the Now row is "Down, no utilisation
 to show". Offered, Backlog and Cost keep their figures.
 

@@ -66,6 +66,17 @@ describe("the figures of a node that answers nothing", () => {
     expect(p99).toEqual({ label: "p99", value: "—", isMuted: true });
   });
 
+  it("gives the card a muted dash for the wait on its calls", () => {
+    const stoppedService = solveNode(buildDesignWithNodeDown(input.design, "orders"), "orders");
+    const callWait = buildBodyRows(stoppedService, "service").find(
+      (row) => row.label === "call wait",
+    );
+
+    expect(hasNoAnswers(stoppedService)).toBe(true);
+    expect(stoppedService.latencyP99BreakdownMs?.callWaitMs).toBeGreaterThan(0.05);
+    expect(callWait).toEqual({ label: "call wait", value: "—", isMuted: true });
+  });
+
   it("gives the inspector a dash with its reason for p99, queue time and shed", () => {
     const { all } = buildNodeReadings("datastore", fixedFleetAtZero, { shedByTheFleet: 0 });
     const byLabel = new Map(all.map((reading) => [reading.label, reading]));
