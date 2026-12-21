@@ -1356,14 +1356,17 @@ rule names the board, it says so.
 
 ### 8.1 The type scale
 
-The frame uses four sizes:
+The frame uses five sizes:
 
 | Size  | Weight | Role                            |
 | ----- | ------ | ------------------------------- |
 | 12 px | 400    | Meta text and helper text       |
 | 14 px | 400    | Body text, labels and readings  |
 | 16 px | 600    | Section titles and panel titles |
-| 20 px | 600    | Page titles                     |
+| 20 px | 600    | Dialog titles                   |
+| 24 px | 600    | Page titles                     |
+
+A page title is one step above a dialog title, so a dialog never reads as a page.
 
 The frame uses the weights 400, 500 and 600, and no other weight. The board keeps mono 700 for a
 node's name. Figures, units, comparison signs, maths symbols, formulas and code are mono, and words

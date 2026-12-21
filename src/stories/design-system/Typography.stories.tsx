@@ -71,10 +71,13 @@ export const Scale: Story = {
 
       <Section
         title="Size"
-        hint="Four steps in the frame, each with a role (UI.md §8.1). Form fields keep 16px on a narrow screen, where a smaller field makes the phone zoom the page; text-2xs is for an avatar's initials only."
+        hint="Five steps in the frame, each with a role (UI.md §8.1). Form fields keep 16px on a narrow screen, where a smaller field makes the phone zoom the page; text-2xs is for an avatar's initials only."
         stacked
       >
-        <Row className="text-xl font-semibold text-foreground" note="20px · page titles">
+        <Row className="text-2xl font-semibold text-foreground" note="24px · page titles">
+          {SPECIMEN}
+        </Row>
+        <Row className="text-xl font-semibold text-foreground" note="20px · dialog titles">
           {SPECIMEN}
         </Row>
         <Row
@@ -104,7 +107,7 @@ export const Scale: Story = {
         </Row>
         <Row
           className="text-base font-semibold text-foreground"
-          note="section, panel and page titles"
+          note="section, panel, dialog and page titles"
         >
           {SPECIMEN}
         </Row>

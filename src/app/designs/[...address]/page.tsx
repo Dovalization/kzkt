@@ -197,9 +197,11 @@ async function HostView({ host, store }: HostViewProps) {
           <>
             <GitProviderMark
               gitProvider={connection.gitProvider}
-              className="size-5 shrink-0 text-muted-foreground"
+              className="size-6 shrink-0 text-muted-foreground"
             />
-            {connection.host}
+            <span title={connection.host} className="truncate">
+              {connection.host}
+            </span>
           </>
         }
         lede={`${gitProviderName} — designs that live in a repository, read from it and committed back to it.`}
@@ -271,7 +273,7 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
           <>
             <GitProviderMark
               gitProvider={repository.gitProvider}
-              className="size-5 shrink-0 text-muted-foreground"
+              className="size-6 shrink-0 text-muted-foreground"
             />
             <a
               href={buildRepositoryUrl(repository)}
