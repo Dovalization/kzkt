@@ -1,9 +1,10 @@
+import { IBM_Plex_Sans } from "next/font/google";
 import localFont from "next/font/local";
 
 /**
  * The two families, declared once.
  *
- * Schibsted Grotesk carries the words a person wrote; Martian Mono carries
+ * IBM Plex Sans carries the words a person wrote; JetBrains Mono carries
  * everything the system produced -- every figure and the whole canvas. Two
  * families, which is the cap.
  *
@@ -13,9 +14,12 @@ import localFont from "next/font/local";
  * font, with its own name, and `--font-mono-loaded` would then mean something
  * different depending on which entry point rendered. One module, two consumers.
  *
- * The faces are files in `typefaces/`, each family's latin subset as Google Fonts serves it, with
- * its OFL.txt beside it. A build fetches nothing: the Google loader failed a build whenever the
- * runner could not reach fonts.googleapis.com. The family name is the exported constant's name.
+ * The sans is Google's own file, fetched at build time, because the licence reserves the name
+ * "Plex" for files nobody changed. So a build needs fonts.googleapis.com: a runner that cannot
+ * reach it fails `next build`, and the Storybook build in `prebuild` too. The mono is a file in
+ * `typefaces/jetbrains-mono/`, whose README says how it was made. Its 110% is in the file rather
+ * than a `size-adjust` here: Storybook's font plugin puts these arguments in a URL without
+ * encoding them, and the "%" makes that URL malformed.
  *
  * `display: "block"` rather than the usual `swap`, because the canvas is not a
  * DOM text node it can re-flow. Pixi measures a string once and caches the
@@ -29,38 +33,29 @@ import localFont from "next/font/local";
  * `document.fonts.ready` will happily resolve without. The sans declares 600 for
  * the frame's titles (UI.md §8.1).
  */
-export const schibstedGrotesk = localFont({
+export const ibmPlexSans = IBM_Plex_Sans({
+  weight: ["400", "500", "600"],
+  subsets: ["latin"],
+  display: "block",
+  variable: "--font-sans-loaded",
+});
+
+export const jetbrainsMono = localFont({
   src: [
     {
-      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
+      path: "./typefaces/jetbrains-mono/JetBrainsMono-latin.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
-      weight: "600",
+      path: "./typefaces/jetbrains-mono/JetBrainsMono-latin.woff2",
+      weight: "700",
       style: "normal",
     },
   ],
   display: "block",
   adjustFontFallback: false,
-  fallback: ["Schibsted Grotesk Fallback"],
-  variable: "--font-sans-loaded",
-});
-
-export const martianMono = localFont({
-  src: [
-    { path: "./typefaces/martian-mono/MartianMono-latin.woff2", weight: "400", style: "normal" },
-    { path: "./typefaces/martian-mono/MartianMono-latin.woff2", weight: "700", style: "normal" },
-  ],
-  display: "block",
-  adjustFontFallback: false,
-  fallback: ["Martian Mono Fallback"],
+  fallback: ["JetBrains Mono Fallback"],
   variable: "--font-mono-loaded",
 });
 
@@ -74,4 +69,4 @@ export const martianMono = localFont({
  * which is why the tail is a safety net for a face that fails to LOAD rather
  * than for one that was never declared.
  */
-export const fontVariables = `${schibstedGrotesk.variable} ${martianMono.variable}`;
+export const fontVariables = `${ibmPlexSans.variable} ${jetbrainsMono.variable}`;
