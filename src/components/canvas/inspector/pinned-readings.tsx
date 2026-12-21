@@ -5,6 +5,8 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 interface PinnedReadingsProps {
+  /** The section's name for a screen reader, as "<title>, now". */
+  label: string;
   children: ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface PinnedReadingsProps {
  * scrolled away. The scroller's top padding follows the block's height, so a field that takes focus
  * stops below the block rather than under it.
  */
-export function PinnedReadings({ children }: PinnedReadingsProps) {
+export function PinnedReadings({ label, children }: PinnedReadingsProps) {
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -37,6 +39,7 @@ export function PinnedReadings({ children }: PinnedReadingsProps) {
   return (
     <section
       ref={sectionRef}
+      aria-label={label}
       className="sticky top-0 z-10 flex flex-col gap-1 bg-sidebar p-4 shadow-[0_1px_0_var(--color-border)]"
     >
       {children}

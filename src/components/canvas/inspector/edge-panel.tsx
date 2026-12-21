@@ -20,7 +20,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { formatRps, toPercent, toShare } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency, formatRps, toPercent, toShare } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -87,6 +87,13 @@ const MODE_OPTIONS = [
   { value: "async", label: "Asynchronous — the caller does not wait" },
   { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
 ] as const;
+
+/** What kind of call an edge is, under its title. */
+const EDGE_KIND_LABEL = {
+  sync: "Sync call",
+  async: "Async",
+  awaited: "Awaited",
+} as const satisfies Record<(typeof MODE_OPTIONS)[number]["value"], string>;
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
 const FALLBACK_OPTIONS = [
@@ -184,6 +191,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
+  const ends = edgeLabel(edge.id, design, components);
+  const kind = EDGE_KIND_LABEL[modeValue];
+  const title = edge.label ?? ends;
+  const subtitle = edge.label === undefined ? kind : `${ends} · ${kind}`;
+  const timeoutRateText = state && formatErrorRate(state.timeoutRate);
+  const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
+  const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
 
   const setMode = (value: string) => {
     const isAwaited = value === "awaited";
@@ -440,19 +454,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{edge.label ?? "Edge"}</h2>
-        {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
-        <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, components)}</p>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
       </header>
 
       {state && (
         <>
           <Separator />
-          <PinnedReadings>
+          <PinnedReadings label={`${title}, now`}>
             <Reading label="Carries" value={`${formatRps(state.baseRps)} rps`} />
-            <Reading label="Attempted" value={`${formatRps(state.attemptedRps)} rps`} />
             <Reading label="Amplification" value={`${state.amplification.toFixed(2)}×`} />
-            <Reading label="Timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+            <Reading label="Timeout rate" value={timeoutRateText ?? ""} />
             {/*
             What the CALLER waits here, which is not what the target takes: an
             edge widens its target's tail for fan-out, truncates it at the
@@ -463,16 +475,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             is a max over siblings rather than a sum, so no such share exists
             and printing one would invent it. `EdgeState` says so at length.
           */}
-            {state.callerWaitMs && (
+            {callerWaitP99Text !== undefined && callerWaitP50Text !== undefined && (
               <>
-                <Reading
-                  label="Caller waits"
-                  value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`}
-                />
-                <Reading
-                  label="Caller waits"
-                  value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`}
-                />
+                <Reading label="Caller wait p99" value={callerWaitP99Text} />
+                {state.setsCallerWait?.p99 === true && (
+                  <p className="text-xs text-muted-foreground-subtle">
+                    This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting
+                    on. Of everything it calls synchronously, this one sets its p99
+                    {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
+                  </p>
+                )}
+                <Reading label="Caller wait p50" value={callerWaitP50Text} />
               </>
             )}
           </PinnedReadings>
@@ -498,44 +511,24 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             {requestClasses.map((requestClass) => {
               const reading = state.byRequestClass?.[requestClass.id];
               if (!reading) return null;
+              const classTimeoutRateText = formatErrorRate(reading.timeoutRate);
+              const classWaitP99Text = reading.waitMs && formatLatency(reading.waitMs.p99);
 
               return (
                 <div key={requestClass.id} className="flex flex-col gap-1">
                   <h3 className="text-sm text-foreground">{requestClass.label}</h3>
                   <Reading label="Carries" value={`${formatRps(reading.baseRps)} rps`} />
-                  <Reading label="Attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
-                  <Reading
-                    label="Timeout rate"
-                    value={`${(reading.timeoutRate * 100).toFixed(1)}%`}
-                  />
-                  {reading.waitMs && (
+                  <Reading label="Timeout rate" value={classTimeoutRateText} />
+                  {classWaitP99Text !== undefined && (
                     <Reading
-                      label="Caller waits"
-                      value={`${reading.waitMs.p99.toFixed(1)}ms p99`}
+                      label="Caller wait p99"
+                      value={classWaitP99Text}
                       isWorse={reading.setsCallerWait?.p99 === true}
                     />
                   )}
                 </div>
               );
             })}
-          </section>
-        </>
-      )}
-
-      {/*
-        The critical path, stated in words rather than as a number, because it
-        is a claim about which SIBLING the caller is actually blocked on — and a
-        boolean printed as `true` beside four figures reads as a fifth figure.
-      */}
-      {state?.setsCallerWait?.p99 === true && (
-        <>
-          <Separator />
-          <section className="p-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting on. Of
-              everything it calls synchronously, this one sets its p99
-              {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
-            </p>
           </section>
         </>
       )}
