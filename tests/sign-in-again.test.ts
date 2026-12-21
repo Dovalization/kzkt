@@ -94,18 +94,19 @@ describe("signing in again", () => {
       source: "sign-in",
       accessToken: "new-sign-in",
     });
+    // This deployment has no client at that host, so the kept connection is there and not usable.
     expect(connections).toContainEqual({
       host: "ghe.acme.test",
       source: "connect",
-      accessToken: "added",
+      accessToken: undefined,
     });
   });
 
   it("keeps the connections of a company sign-in, which brings none of its own", async () => {
-    const before = await sessionOf("1", "sso", ADDED);
+    const before = await sessionOf("1", "sso", connection("github.com", "connect", "added"));
 
     expect(await signIn({ before, authProviderId: "sso", accountId: "1" })).toEqual([
-      { host: "ghe.acme.test", source: "connect", accessToken: "added" },
+      { host: "github.com", source: "connect", accessToken: "added" },
     ]);
   });
 
@@ -119,6 +120,15 @@ describe("signing in again", () => {
     expect(await signIn({ before, authProviderId: "github", accountId: "1" })).toEqual([
       { host: "github.com", source: "sign-in", accessToken: "new-sign-in" },
     ]);
+  });
+
+  it("does not bring back a connection to a provider on hold", async () => {
+    const onHold: GitProviderConnection = { ...ADDED, gitProvider: "gitlab", host: "gitlab.com" };
+    const before = await sessionOf("1", "github", ADDED, onHold);
+
+    const connections = await signIn({ before, authProviderId: "github", accountId: "1" });
+
+    expect(connections.map(({ host }) => host).sort()).toEqual(["ghe.acme.test", "github.com"]);
   });
 
   it("works with no session before it", async () => {

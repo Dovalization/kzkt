@@ -43,7 +43,8 @@ const readKeptConnections = async (
     accountId !== undefined &&
     before?.sub === accountId &&
     before["authProviderId"] === authProviderId;
-  return isSameAccount ? toKeptConnections(parseConnections(before["connections"])) : {};
+  if (!isSameAccount) return {};
+  return toKeptConnections(toServedConnections(parseConnections(before["connections"]), env));
 };
 
 type ConnectionUpdate = (connections: GitProviderConnections) => Promise<GitProviderConnections>;
