@@ -13,6 +13,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { HeadroomLine } from "./headroom-line";
 import { type Headroom } from "./headroom-provider";
+import { failsAtBaseTraffic } from "./headroom-range-words";
 import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
@@ -291,13 +292,15 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  */
 export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
   const { design } = useSolveInput();
+  const solution = useSolution();
   const readBreakingPoint = useBreakingPointReader();
   const interaction = useInteractionStore();
   const { points, recoversUpTo, isRunning, designRange } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
   const firstPoint = points?.[0];
   const recovery = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
-  const tone = firstPoint ? STATUS_COLOUR[firstPoint.status] : STATUS_COLOUR.healthy;
+  const statusNow = firstPoint && solution.nodes[firstPoint.nodeId]?.status;
+  const tone = failsAtBaseTraffic(designRange) && statusNow ? STATUS_COLOUR[statusNow] : undefined;
   const headroomLine = (
     <HeadroomLine range={designRange} isRunning={isRunning} settledReason={recovery} tone={tone} />
   );

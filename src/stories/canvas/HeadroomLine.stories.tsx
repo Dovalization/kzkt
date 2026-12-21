@@ -73,17 +73,32 @@ export const OneStepApart: Story = {
   },
 };
 
-/** The run ended: the figure in the tone of the status it reaches, and why it stops there. */
+/** The run ended: a neutral figure for a failure that is not here yet, and why it stops there. */
 export const Settled: Story = {
   args: {
     range: { lowerFactor: 4, upperFactor: 4.25 },
     isRunning: false,
     settledReason: "starts shedding above 90% utilisation, at 99%",
+    tone: undefined,
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByText("4.25×");
+    await expect(figure).toBeVisible();
+    await expect(figure.className).not.toMatch(/\btext-status-/);
+    await expect(canvas.getByText("starts shedding above 90% utilisation, at 99%")).toBeVisible();
+  },
+};
+
+/** The failure is already here: the figure takes the tone of the status now. */
+export const FailsToday: Story = {
+  args: {
+    range: { lowerFactor: 0, upperFactor: 1 },
+    isRunning: false,
+    settledReason: undefined,
     tone: "status-shedding",
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("4.25×")).toBeVisible();
-    await expect(canvas.getByText("starts shedding above 90% utilisation, at 99%")).toBeVisible();
+    await expect(canvas.getByText("1×")).toHaveClass("text-status-shedding");
   },
 };
 
