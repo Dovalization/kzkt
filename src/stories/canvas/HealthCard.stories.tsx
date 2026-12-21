@@ -366,7 +366,46 @@ export const CompactAtWork: Story = {
   },
 };
 
-/** A keyboard reaches each cell, and its panel opens on the focus. */
+const openPanels = (): HTMLElement[] =>
+  Array.from(document.querySelectorAll<HTMLElement>("[data-slot=tooltip-content]"));
+
+/**
+ * Every panel opens beside the card, on the board side, level with the top of the card. A move
+ * from one row down to the next swaps the panel at once, and no panel covers a row.
+ */
+export const PanelsOpenBesideTheCard: Story = {
+  render: ({ cells }) => (
+    <div className="flex h-[30rem] justify-end">
+      <div className="w-(--inspector-width)">
+        <HealthCard cells={cells} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector<HTMLElement>("[data-slot=health-card]");
+    if (!card) throw new Error("the card should be on screen");
+    const cardBox = card.getBoundingClientRect();
+    const expectBesideTheCard = async (panel: HTMLElement) => {
+      const panelBox = panel.getBoundingClientRect();
+      await expect(panelBox.right).toBeLessThanOrEqual(cardBox.left);
+      await expect(Math.abs(panelBox.top - cardBox.top)).toBeLessThan(1);
+    };
+
+    await userEvent.hover(cell(canvasElement, /^Healthy/));
+    await waitFor(() => expect(openPanels()[0]).toHaveTextContent("Sheds above 90% utilisation."));
+    await expectBesideTheCard(openPanels()[0] ?? card);
+
+    await userEvent.hover(cell(canvasElement, /^Headroom 4\.25×/));
+    await waitFor(() => {
+      const panels = openPanels();
+      expect(panels).toHaveLength(1);
+      expect(panels[0]).toHaveTextContent("2.3k rps reach it at 4.25×");
+    });
+    await expectBesideTheCard(openPanels()[0] ?? card);
+  },
+};
+
+/** A keyboard reaches each cell, and its panel opens on the focus. Escape closes it. */
 export const PanelOnFocus: Story = {
   play: async ({ canvasElement }) => {
     const target = cell(canvasElement, /^Headroom 4\.25×/);
@@ -377,5 +416,8 @@ export const PanelOnFocus: Story = {
         "2.3k rps reach it at 4.25×",
       ),
     );
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(openPanels()).toHaveLength(0));
   },
 };

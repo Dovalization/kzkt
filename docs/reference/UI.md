@@ -1403,8 +1403,11 @@ The inspector shows three groups, in this order:
    - The ⓘ of utilisation is at the end of the status row. On the other rows, the caption also
      uses that column.
    - Each row is a button. Its name for a screen reader gives the full words. A hover or a
-     keyboard focus opens its panel. The Now panel gives the thresholds. The Headroom panel gives
-     the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
+     keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
+     the side of the board, level with the top of the card. Each row opens it there. A move from
+     one row to the next changes the panel at once. No panel covers a row. With no room on the side
+     of the board, the panel stays there and goes past the edge of the window. The Now panel gives
+     the thresholds. The Headroom panel gives the reason and the traffic that reaches the limit. The "If this dies" panel lists each node
      that the node takes with it, the worst first, and then the two changes of the whole system.
    - The Headroom figure is the first factor where the node gives way. It takes a colour only when
      the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
