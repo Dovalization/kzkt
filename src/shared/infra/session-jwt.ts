@@ -7,11 +7,13 @@ import {
   GitProvider,
   parseConnections,
   SignedInAccount,
+  toKeptConnections,
   withConnection,
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/credential-exchange";
 import { toAccountLogin, toGitHubLogin } from "@/shared/infra/account-login";
 import { env } from "@/shared/infra/env";
+import { readSessionToken } from "@/shared/infra/session-token";
 
 import type { GitProviderConnections } from "@/git-provider/identity";
 import type { NextAuthConfig } from "next-auth";
@@ -22,6 +24,26 @@ type JwtCallback = NonNullable<NonNullable<NextAuthConfig["callbacks"]>["jwt"]>;
 const toSignInHost = (authProviderId: string): string => {
   const gitProvider = GitProvider.safeParse(authProviderId);
   return gitProvider.success ? findClientHost(env, gitProvider.data) : "";
+};
+
+/**
+ * The connections that a new sign-in keeps. Auth.js starts it with an empty token, so they come from
+ * the session that the browser still sends.
+ *
+ * **Only for the account that added them.** Another person can sign in on the same browser, and a
+ * kept connection would give them the first person's repositories. The account id is unique to one
+ * way of signing in, so both must match. A session that does not say how it began keeps nothing.
+ */
+const readKeptConnections = async (
+  authProviderId: string,
+  accountId: string | undefined,
+): Promise<GitProviderConnections> => {
+  const before = await readSessionToken().catch(() => null);
+  const isSameAccount =
+    accountId !== undefined &&
+    before?.sub === accountId &&
+    before["authProviderId"] === authProviderId;
+  return isSameAccount ? toKeptConnections(parseConnections(before["connections"])) : {};
 };
 
 type ConnectionUpdate = (connections: GitProviderConnections) => Promise<GitProviderConnections>;
@@ -65,10 +87,10 @@ const buildJwtCallback =
       const connection = parsed.success
         ? buildSignInConnection(account.provider, parsed.data, toSignInHost(account.provider))
         : undefined;
-      // Absent for SSO and for the developer sign-in, neither of which is a
-      // provider. Left absent rather than marked expired: there was never a
-      // credential to expire.
-      if (connection) token["connections"] = withConnection({}, connection);
+      const kept = await readKeptConnections(account.provider, token.sub);
+      token["authProviderId"] = account.provider;
+      // SSO and the developer sign-in bring no connection, because neither is a Git provider.
+      token["connections"] = connection ? withConnection(kept, connection) : kept;
       return token;
     }
 

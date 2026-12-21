@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasSecureSessionCookie } from "@/git-provider/storage/connections";
+import { hasSecureSessionCookie } from "@/shared/infra/session-token";
 
 /**
  * A81: the session cookie's name follows the address the app answers at, the

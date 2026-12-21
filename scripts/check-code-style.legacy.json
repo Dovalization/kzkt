@@ -412,9 +412,6 @@
     "src/components/auth/connection-list.tsx": {
       "describe(isSignInConnection)": 1
     },
-    "src/git-provider/storage/connections.ts": {
-      "getCookieName(isSecure)": 1
-    },
     "src/render/edge-layer.ts": {
       "buildDrawnTracks(isSelected)": 1,
       "getColour(isSelected)": 1
