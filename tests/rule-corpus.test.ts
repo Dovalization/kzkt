@@ -756,11 +756,34 @@ const CASES: RuleCase[] = [
       trafficFactor: 1,
     },
   },
+  {
+    // UI-137. A copied edge doubled the load of the ledger, and no finding said so.
+    ruleId: "traffic.same-call-twice",
+    repair: "keep one edge and set its fan-out to 2",
+    trips: {
+      design: design(
+        [CLIENT, api(6), { ...sqlStore(2), id: "ledger" }],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-ledger", "api", "ledger"),
+          edge("api-ledger-copy", "api", "ledger"),
+        ],
+      ),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: design(
+        [CLIENT, api(6), { ...sqlStore(2), id: "ledger" }],
+        [edge("client-api", "client", "api"), edge("api-ledger", "api", "ledger", { fanout: 2 })],
+      ),
+      trafficFactor: 1,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-four rules, not sixty", () => {
-    expect(RULES).toHaveLength(24);
+  it("ships twenty-five rules, not sixty", () => {
+    expect(RULES).toHaveLength(25);
   });
 
   it("tests every rule it ships", () => {

@@ -462,6 +462,32 @@ const R_PROBES: RuleProbe[] = [
     },
     nearMissLabel: "a split of 80% and 20%",
   },
+  {
+    ruleId: "traffic.same-call-twice",
+    fires: {
+      design: design(
+        [node("client", "client"), node("app", "app-server", 4), node("ledger", "sql-store", 2)],
+        [
+          edge("client", "app"),
+          { ...edge("app", "ledger"), id: "first" },
+          { ...edge("app", "ledger"), id: "second" },
+        ],
+      ),
+      workload: reads(1000),
+    },
+    nearMiss: {
+      design: design(
+        [node("client", "client"), node("app", "app-server", 4), node("ledger", "sql-store", 2)],
+        [
+          edge("client", "app"),
+          { ...edge("app", "ledger", { trafficShare: 0.5 }), id: "first" },
+          { ...edge("app", "ledger", { trafficShare: 0.5 }), id: "second" },
+        ],
+      ),
+      workload: reads(1000),
+    },
+    nearMissLabel: "one call split into two halves",
+  },
 ];
 
 describe("probe R: each rule fires where it should, and stays silent in its near miss", () => {
