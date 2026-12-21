@@ -134,3 +134,67 @@ export const Creates: Story = {
     );
   },
 };
+
+const twoRepositories: NonNullable<Parameters<typeof NewDesign>[0]["fetchTargets"]> = async () => ({
+  success: true,
+  data: {
+    kind: "listed",
+    targets: [
+      {
+        gitProvider: "github",
+        host: "github.com",
+        projectPath: "ada/designs",
+        defaultBranch: "main",
+        isPrivate: true,
+      },
+      {
+        gitProvider: "gitlab",
+        host: "gitlab.com",
+        projectPath: "ada/platform",
+        defaultBranch: "main",
+        isPrivate: false,
+      },
+    ],
+  },
+});
+
+/**
+ * With no repository listed there is one home, and the dialog states it rather than offering a
+ * choice of one.
+ */
+export const OneHome: Story = {
+  args: { store: { workspaceId: "story-new-design-one-home", addressSegment: "ada" } },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const dialog = await owner.findByRole("dialog");
+    await expect(within(dialog).getByText("Kept in")).toBeVisible();
+    await expect(within(dialog).getByText("My local designs")).toBeVisible();
+    await expect(within(dialog).queryByRole("radiogroup")).toBeNull();
+  },
+};
+
+/** With repositories listed, each home is a plain radio row, and this browser is chosen first. */
+export const SeveralHomes: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-several-homes", addressSegment: "ada" },
+    fetchTargets: twoRepositories,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    const radios = within(homes).getAllByRole("radio");
+    await expect(radios).toHaveLength(3);
+    await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    const repository = within(homes).getByRole("radio", { name: /github\.com\/ada\/designs/ });
+    await userEvent.click(repository);
+    await expect(repository).toHaveAttribute("aria-checked", "true");
+  },
+};
