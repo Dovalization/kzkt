@@ -23,6 +23,13 @@ const isWorkerAvailable = typeof Worker !== "undefined";
 /** Above four, the slowest rung sets the time. One core stays free for the board, one for the live answer. */
 const poolSize = (): number => Math.min(4, Math.max(1, navigator.hardwareConcurrency - 2));
 
+/**
+ * How long a solve of a superseded ladder may run on before its worker is ended and replaced. A
+ * solve cannot be stopped from outside its worker, and one solve can take seconds, so without a
+ * limit a new ladder waits behind work nobody reads. A new worker costs less than that wait.
+ */
+const STALE_SOLVE_LIMIT_MS = 250;
+
 export interface LadderPool {
   /** Answers come from the main thread instead: no Worker here, or one that failed. */
   isInline: boolean;
@@ -40,15 +47,25 @@ export interface LadderPool {
  * genuine mutation to sit behind.
  */
 interface Pool {
+  workers: Set<Worker>;
   idle: Worker[];
   queue: LadderSolve[];
-  inFlight: Map<number, { generation: number; solve: LadderSolve }>;
+  inFlight: Map<number, InFlightSolve>;
+  retirements: Set<ReturnType<typeof setTimeout>>;
+  startWorker: () => Worker;
   generation: number;
   input: LadderInput | undefined;
   known: Map<string, RungSummary>;
   nextId: number;
   onReading: (asked: LadderInput, reading: LadderReading) => void;
   onSolve: (asked: LadderInput, known: ReadonlyMap<string, RungSummary>) => void;
+}
+
+interface InFlightSolve {
+  generation: number;
+  solve: LadderSolve;
+  worker: Worker;
+  isRetiring: boolean;
 }
 
 const dispatch = (pool: Pool): void => {
@@ -62,7 +79,7 @@ const dispatch = (pool: Pool): void => {
 
     const id = pool.nextId;
     pool.nextId += 1;
-    pool.inFlight.set(id, { generation: pool.generation, solve });
+    pool.inFlight.set(id, { generation: pool.generation, solve, worker, isRetiring: false });
     worker.postMessage({
       id,
       kind: "rung",
@@ -95,6 +112,24 @@ const advance = (pool: Pool): void => {
   dispatch(pool);
 };
 
+/** End and replace each worker whose superseded solve is still running when its limit is up. */
+const retireStaleSolves = (pool: Pool): void => {
+  pool.inFlight.forEach((entry, id) => {
+    if (entry.generation === pool.generation || entry.isRetiring) return;
+    entry.isRetiring = true;
+    const retirement = setTimeout(() => {
+      pool.retirements.delete(retirement);
+      if (pool.inFlight.get(id) !== entry) return;
+      pool.inFlight.delete(id);
+      entry.worker.terminate();
+      pool.workers.delete(entry.worker);
+      pool.idle.push(pool.startWorker());
+      advance(pool);
+    }, STALE_SOLVE_LIMIT_MS);
+    pool.retirements.add(retirement);
+  });
+};
+
 export function useLadderPool(enabled: boolean): LadderPool {
   const [isInline, setIsInline] = useState(!isWorkerAvailable);
   const [latest, setLatest] = useState<LadderPool["latest"]>(undefined);
@@ -104,12 +139,12 @@ export function useLadderPool(enabled: boolean): LadderPool {
   useEffect(() => {
     if (isInline || !enabled) return;
 
-    const workers = [...Array(poolSize()).keys()].map(
-      () => new Worker(new URL("./solve.worker.ts", import.meta.url), { type: "module" }),
-    );
     const pool: Pool = {
-      idle: [...workers],
+      workers: new Set(),
+      idle: [],
       queue: [],
+      retirements: new Set(),
+      startWorker: () => startWorker(),
       inFlight: new Map(),
       generation: 0,
       input: undefined,
@@ -124,7 +159,9 @@ export function useLadderPool(enabled: boolean): LadderPool {
     };
     poolRef.current = pool;
 
-    workers.forEach((worker) => {
+    const startWorker = (): Worker => {
+      const worker = new Worker(new URL("./solve.worker.ts", import.meta.url), { type: "module" });
+      pool.workers.add(worker);
       worker.onmessage = (event: MessageEvent<SolveReply>) => {
         const answered = pool.inFlight.get(event.data.id);
         pool.inFlight.delete(event.data.id);
@@ -145,10 +182,15 @@ export function useLadderPool(enabled: boolean): LadderPool {
         );
         setIsInline(true);
       };
-    });
+      return worker;
+    };
+    pool.idle = [...Array(poolSize()).keys()].map(() => startWorker());
 
     return () => {
-      workers.forEach((worker) => {
+      pool.retirements.forEach((retirement) => {
+        clearTimeout(retirement);
+      });
+      pool.workers.forEach((worker) => {
         worker.terminate();
       });
       poolRef.current = undefined;
@@ -164,6 +206,7 @@ export function useLadderPool(enabled: boolean): LadderPool {
     pool.known = new Map();
     pool.queue = [];
     pool.onSolve(input, new Map());
+    retireStaleSolves(pool);
     advance(pool);
   }, []);
 

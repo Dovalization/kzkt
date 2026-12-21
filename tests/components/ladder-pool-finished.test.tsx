@@ -69,6 +69,7 @@ const answerAll = (): void => {
 afterEach(() => {
   StandInWorker.created.length = 0;
   Reflect.deleteProperty(navigator, "hardwareConcurrency");
+  vi.useRealTimers();
 });
 
 /** A test that solves whole ladders takes seconds on a busy machine, more than the default allows. */
@@ -107,5 +108,43 @@ describe("the solves the ladder pool has finished", { timeout: LADDER_TIMEOUT_MS
 
     expect([...known.keys()].sort()).toEqual([...onOneThread.keys()].sort());
     expect(findHeadroomRanges(known)).toEqual(findHeadroomRanges(onOneThread));
+  });
+});
+
+describe("a solve of a superseded ladder", { timeout: LADDER_TIMEOUT_MS }, () => {
+  const startOneWorkerPool = () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 3, configurable: true });
+    render(<PoolProbe />);
+    askFor(before);
+    const [old] = onlyWorker().unanswered();
+    if (!old) throw new Error("asking should send a solve");
+    askFor(after);
+    return old;
+  };
+
+  it("ends its worker, and a new worker solves the new ladder, when it runs past the limit", () => {
+    startOneWorkerPool();
+
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    const [stale, replacement] = StandInWorker.created;
+
+    expect(stale?.isTerminated).toBe(true);
+    expect(replacement?.unanswered()).toHaveLength(1);
+  });
+
+  it("keeps its worker when it answers inside the limit", () => {
+    const old = startOneWorkerPool();
+
+    act(() => {
+      onlyWorker().reply(old.id);
+      vi.advanceTimersByTime(250);
+    });
+
+    expect(onlyWorker().isTerminated).toBe(false);
+    expect(StandInWorker.created).toHaveLength(1);
+    expect(onlyWorker().unanswered()).toHaveLength(1);
   });
 });
