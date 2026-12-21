@@ -23,7 +23,7 @@ export function HistoryPanel() {
   if (state === "absent") {
     return (
       <div className="flex flex-col gap-2 px-3 py-3">
-        <p className="text-sm font-medium">Not on this branch</p>
+        <p className="text-sm font-semibold">Not on this branch</p>
         <p className="max-w-prose text-sm leading-snug text-muted-foreground">
           <span className="font-mono">{branch}</span> does not hold this design. A repository holds
           many designs, and a branch is a different set of them.
