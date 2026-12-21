@@ -172,7 +172,8 @@ export const ActiveDescendantNamesTheHighlightedRow: Story = {
 
     await userEvent.clear(search);
     await userEvent.type(search, "zzzz");
-    await expect(screen.queryByRole("option")).toBeNull();
+    await screen.findByRole("option", { name: "No component matches." });
+    await expect(document.querySelector("[cmdk-item]")).toBeNull();
     await waitFor(() => {
       expect(search.getAttribute("aria-activedescendant")).toBeNull();
     });
@@ -632,7 +633,7 @@ export const ScopeKeepsTheFieldNamingTheHighlightedRow: Story = {
 
     await step("scope on with nothing starred: no row, and no active row", async () => {
       await userEvent.keyboard("{Alt>}s{/Alt}");
-      await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
+      await screen.findByText(/Nothing in favourites yet/);
       await expectFieldNamesTheHighlightedRow(field);
     });
 
@@ -681,6 +682,32 @@ export const ScopeWithOneFavouriteHighlightsItAndEnterPlacesIt: Story = {
     await step("Enter arms the placement", async () => {
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(canvas.getByTestId("gesture")).toHaveTextContent("placement"));
+    });
+  },
+};
+
+/**
+ * A list with no row still holds one option, which says why, so a screen reader finds the listbox it
+ * was promised. The search field names no row, and axe (run after this play function) has no
+ * `aria-required-children` violation to report.
+ */
+export const EmptyListHoldsOneDisabledOption: Story = {
+  play: async ({ step, userEvent }) => {
+    clearStarred();
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+
+    await step("a search that matches nothing", async () => {
+      await userEvent.type(field, "zzzz");
+      const message = await screen.findByRole("option", { name: "No component matches." });
+      await expect(message).toHaveAttribute("aria-disabled", "true");
+      await expect(field).not.toHaveAttribute("aria-activedescendant");
+    });
+
+    await step("the scope on with nothing starred", async () => {
+      await userEvent.clear(field);
+      await userEvent.keyboard("{Alt>}s{/Alt}");
+      const message = await screen.findByRole("option", { name: /^Nothing in favourites yet/ });
+      await expect(message).toHaveAttribute("aria-disabled", "true");
     });
   },
 };

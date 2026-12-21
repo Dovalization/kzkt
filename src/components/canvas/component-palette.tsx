@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -62,7 +61,7 @@ export interface ComponentPaletteProps {
    */
   onPlace: PlaceComponent;
 }
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 /**
  * The catalogue, over the middle of the board, on Cmd/Ctrl+Shift+P.
@@ -529,11 +528,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           thing it is for. */}
       <div className="flex min-h-0 flex-1">
         <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
-          <CommandEmpty>
+          <EmptyListOption>
             {isScoped && favouriteComponents.length === 0
               ? `Nothing in favourites yet. ${keys.shift}${keys.enter} on a component adds it.`
               : "No component matches."}
-          </CommandEmpty>
+          </EmptyListOption>
 
           {groups.map(([heading, list]) => (
             <CommandGroup key={heading} heading={heading === "" ? undefined : heading}>
@@ -619,6 +618,27 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
  */
 function MatchCount() {
   return <>{useCommandState((state) => state.filtered.count)}</>;
+}
+
+/**
+ * `cmdk` 1.1.1 draws its empty message as `role="presentation"` inside the `role="listbox"`, and a
+ * listbox with no option fails axe (`aria-required-children`). A disabled option holds the message
+ * instead, so the list is never empty and the search field still names no row.
+ */
+function EmptyListOption({ children }: { children: ReactNode }) {
+  const isEmpty = useCommandState((state) => state.filtered.count === 0);
+  if (!isEmpty) return null;
+
+  return (
+    <div
+      role="option"
+      aria-disabled="true"
+      aria-selected="false"
+      className="py-6 text-center text-sm"
+    >
+      {children}
+    </div>
+  );
 }
 
 /**
