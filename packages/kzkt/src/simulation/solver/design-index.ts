@@ -1,4 +1,4 @@
-import { getNodeDisplayName } from "../../design/display-name";
+import { getEdgeDisplayName, getNodeDisplayName } from "../../design/display-name";
 import { toRequestClassEntryRates } from "../workload";
 import {
   addRequestClassRate,
@@ -439,14 +439,6 @@ export type UnknownRequestClassValue =
 const listKeyedValues = <T>(value: ByRequestClass<T> | undefined): (readonly [string, T])[] =>
   value !== undefined && isByRequestClassWrapped(value) ? Object.entries(value.byRequestClass) : [];
 
-const toEdgeName = (
-  edge: Edge,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string =>
-  edge.label ??
-  `${getNodeDisplayName(edge.from.nodeId, design, components)} → ${getNodeDisplayName(edge.to.nodeId, design, components)}`;
-
 export const findUnknownRequestClassValues = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -468,7 +460,7 @@ export const findUnknownRequestClassValues = (
 
   const edgeValues = input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
     const subject: FindingSubject = { kind: "edge", id: edge.id };
-    const name = toEdgeName(edge, input.design, components);
+    const name = getEdgeDisplayName(edge.id, input.design, components);
     const carried = edge.carries ?? [];
     const unknownCarried = carried.filter(isUnknown);
     const keyedValues: (readonly [KeyedField, string, number])[] = [

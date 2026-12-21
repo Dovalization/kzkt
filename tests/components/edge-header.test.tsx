@@ -19,7 +19,7 @@ const call = (id: string, to: string, overrides: Partial<Edge> = {}): Edge => ({
   ...overrides,
 });
 
-const design = (entry: Partial<Edge> = {}): Design => ({
+const design = (entry: Partial<Edge>, extraEdges: Edge[]): Design => ({
   title: "Checkout",
   nodes: [
     { id: "client", componentId: "client", replicas: 1, label: "Shoppers" },
@@ -33,6 +33,7 @@ const design = (entry: Partial<Edge> = {}): Design => ({
     call("query", "orders"),
     call("queue", "receipts", { mode: "async" }),
     call("reply", "mailer", { mode: "async", awaited: true }),
+    ...extraEdges,
   ],
 });
 
@@ -43,12 +44,12 @@ function Panel({ edgeId }: { edgeId: string }) {
   return <EdgePanel edge={edge} state={solution.edges[edgeId]} />;
 }
 
-const open = (edgeId: string, entry: Partial<Edge> = {}) => {
+const open = (edgeId: string, entry: Partial<Edge> = {}, extraEdges: Edge[] = []) => {
   const scene: CanvasScene = {
     name: "design",
     design: {
       id: "design-id",
-      design: design(entry),
+      design: design(entry, extraEdges),
       workload: { ...buildDefaultWorkload("client"), rps: 100 },
     },
   };
@@ -63,16 +64,29 @@ const subtitleOf = (title: string): string | null | undefined =>
   screen.getByRole("heading", { level: 2, name: title }).nextElementSibling?.textContent;
 
 describe("the edge inspector's header", () => {
-  it("titles an unnamed edge by its ends, with its kind under it", () => {
+  it("titles an edge with no label by its ends, with its kind under it", () => {
     open("entry");
 
     expect(subtitleOf("Shoppers → Checkout API")).toBe("Sync call");
   });
 
-  it("titles a named edge by its name, with its ends and kind under it", () => {
+  it("titles an edge by its ends even when it has a label", () => {
     open("entry", { label: "place an order" });
 
-    expect(subtitleOf("place an order")).toBe("Shoppers → Checkout API · Sync call");
+    expect(subtitleOf("Shoppers → Checkout API")).toBe("Sync call");
+  });
+
+  it("adds the label, muted, when another edge joins the same ends", () => {
+    open("query-reads", {}, [call("query-reads", "orders", { label: "reads" })]);
+
+    const title = screen.getByRole("heading", { level: 2, name: "Checkout API → Orders · reads" });
+    expect(within(title).getByText("· reads")).toHaveClass("text-muted-foreground");
+  });
+
+  it("counts the edges in document order when another edge joins the same ends with no label", () => {
+    open("query", {}, [call("query-again", "orders")]);
+
+    expect(subtitleOf("Checkout API → Orders (1 of 2)")).toBe("Sync call");
   });
 
   it.each([

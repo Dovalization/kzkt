@@ -1,4 +1,5 @@
 import { diffDesigns } from "./diff";
+import { buildEdgeDisplayName, formatEdgeDisplayName } from "./display-name";
 import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design } from "./design";
@@ -45,7 +46,10 @@ export const toChangeset = (
   const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = getEdge(design, edgeId);
     if (!edge) return edgeId;
-    return `${nodeLabel(edge.from.nodeId, design)} → ${nodeLabel(edge.to.nodeId, design)}`;
+    const displayName = buildEdgeDisplayName(edge, design.edges, (nodeId) =>
+      nodeLabel(nodeId, design),
+    );
+    return formatEdgeDisplayName(displayName);
   };
 
   const removals: LabelledCommand[] = [

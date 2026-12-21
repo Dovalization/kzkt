@@ -1,7 +1,6 @@
 "use client";
 
 import { getEdgeDisplayName } from "kzkt/design/display-name";
-import { getEdge } from "kzkt/design/lookup";
 
 import { buildEdgeSelection } from "@/board/store";
 import { formatRps } from "@/shared/lib/format";
@@ -103,8 +102,7 @@ export function Formula({
   const requestClassLabels = new Map(
     workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
-  const getEdgeName = (edgeId: string): string =>
-    getEdge(design, edgeId)?.label ?? getEdgeDisplayName(edgeId, design, components);
+  const getEdgeName = (edgeId: string): string => getEdgeDisplayName(edgeId, design, components);
   const selectEdge = (edgeId: string): void => {
     interaction.getState().setSelection(buildEdgeSelection(edgeId));
     onSelectEdge?.();
