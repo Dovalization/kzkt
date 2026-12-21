@@ -269,5 +269,41 @@ beside the script, or the extension `.mts`, removes the difference. The product 
 the app, Vitest and the bundled CLI are ES modules. Each figure in this section comes from an ES
 module, and a timing of one call is the same in both formats.
 
+**A first stage for `exp`.** Most of the cost of `exp` was not in its arithmetic. The scale by
+`2^(k/128)` came from a table of tuples, and the scale by `2^n` came from a `DataView` write and
+read. Both are now flat `Float64Array` tables. Each holds the same values, so the fast path gives
+the same bits and costs about 10% less.
+
+The first stage then keeps `r` as an exact pair and computes `e^r − 1` in plain doubles, to `r⁶/720`.
+The scale by the table value `T` is `T + T · s`, as an exact pair. Only the product `T · s` rounds,
+and it errs by at most 2^-61.5 of the result. The stage claims 2^-59. It cannot decide about 2.2% of
+inputs, and those go to the fast path.
+
+| Check of the first stage                                       |         Result |
+| -------------------------------------------------------------- | -------------: |
+| Inputs, in five ranges, subnormal and the largest `r` included |     10,000,000 |
+| Decided results that differ from the paths behind it           |              0 |
+| The same, with the claim tightened to 2^-62 (2,000,000 inputs) |              0 |
+| The same, with the claim tightened to 2^-64                    |    differences |
+| Mutation: the low half of the table value removed              | the tests fail |
+| Mutation: the polynomial cut after `r⁴/24`                     | the tests fail |
+| Mutation: the low half of `r` removed                          | the tests pass |
+
+The third mutation changes the result by at most 2^-62.5, which is below the claim. The term stays,
+because it is correct and costs one addition. The tightened claims show the real margin: no error
+above 2^-62 was found, and some above 2^-64 were.
+
+On one core of the Linux test machine, `exp` costs 28.8 ns where it cost 41.5 ns. The tables alone
+give 37 ns. The solves change as follows, each the median of nine, in three runs:
+
+| Design                    |       `main` |       Branch |
+| ------------------------- | -----------: | -----------: |
+| Six starters at 7 levels  |     71–73 ms |     69–71 ms |
+| Plain tree, 251 nodes     | 10.7–10.9 ms | 10.6–10.8 ms |
+| Retried tree, 251 nodes   |     29–33 ms |     27–29 ms |
+| Full-pool tree, 251 nodes |     80–82 ms |        77 ms |
+
+The snapshot of §6.1 does not change, and `pnpm check:engines` finds no difference.
+
 **What is not done.** A `pow` with an exponent that is not whole still costs 182 ns. The solver
 calls it rarely. A first stage of the same kind is the remedy, if a design makes it frequent.
