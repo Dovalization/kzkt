@@ -29,6 +29,15 @@ export const formatPastCeiling = (
   spokenFigure: `at least ${formatFactor(ceilingFactor)}`,
 });
 
+/**
+ * The headroom of a node that already gives way at today's traffic. The ladder fails at today's
+ * traffic, so the figure says "at most" today's factor and never a figure below it.
+ */
+export const formatAtMostBase = (baseFactor: number): { figure: string; spokenFigure: string } => ({
+  figure: `≤${formatFactor(baseFactor)}`,
+  spokenFigure: `at most ${formatFactor(baseFactor)}`,
+});
+
 interface HeadroomRangeWordsInput {
   range: HeadroomRange;
   /** `false` while the ladder still runs, where the range is what the finished solves prove. */

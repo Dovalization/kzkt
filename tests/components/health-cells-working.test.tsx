@@ -128,7 +128,8 @@ describe("the Headroom cell while the ladder runs", () => {
     answerBoth();
 
     const cell = within(cellOf("headroom"));
-    expect(cell.getByText("4.25×")).toBeInTheDocument();
+    // A failure at a higher traffic is not here yet, so the figure takes no colour.
+    expect(cell.getByText("4.25×").className).not.toMatch(/\btext-status-/);
     expect(cell.getByText("concurrency limit reached")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
   });
@@ -167,8 +168,10 @@ describe("a node that gives way at today's traffic", () => {
       expect(cellOf("headroom", "compact").textContent).not.toMatch(underOne);
     });
 
-    expect(within(cellOf("headroom")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom, /);
+    // The failure is already here, so this figure alone wears the tone of the status now.
+    expect(within(cellOf("headroom")).getByText("≤1×").className).toMatch(/\btext-status-/);
+    expect(within(cellOf("headroom", "compact")).getByText("≤1×")).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveAccessibleName(/^Headroom at most 1×, \w/);
   });
 });
 
@@ -178,12 +181,12 @@ describe("a node that recovers", () => {
     answerBoth();
     edit("serviceTimeP50Ms", 5000);
     answerBoth();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^No headroom, /);
+    expect(cellOf("headroom")).toHaveAccessibleName(/^Headroom at most 1×/);
 
     edit("serviceTimeP50Ms", 12);
 
-    expect(cellOf("headroom")).not.toHaveAccessibleName(/^No headroom/);
-    expect(within(cellOf("headroom")).queryByText("—")).not.toBeInTheDocument();
+    expect(cellOf("headroom")).not.toHaveAccessibleName(/^Headroom at most 1×/);
+    expect(within(cellOf("headroom")).queryByText("≤1×")).not.toBeInTheDocument();
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
   });
 });
