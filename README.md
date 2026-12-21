@@ -141,3 +141,5 @@ to standard output before the result.
 ## Licence
 
 Apache-2.0, for every file. See [`LICENSE`](./LICENSE).
+
+Product names are trademarks of their owners and are used only to identify the products.
