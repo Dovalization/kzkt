@@ -59,8 +59,8 @@ const SETTLED_HEADROOM: HealthCellWords = {
   tone: "status-shedding",
   figure: "4.25×",
   compactFigure: "4.25×",
-  caption: "shed threshold reached",
-  name: "Headroom 4.25×, shed threshold reached",
+  caption: "shed threshold",
+  name: "Headroom 4.25×, shed threshold",
   heading: (
     <>
       Headroom <span className="font-mono font-semibold">4.25×</span>
@@ -69,7 +69,7 @@ const SETTLED_HEADROOM: HealthCellWords = {
   detail: (
     <>
       <PanelRow label="Holds at" value="4×" />
-      <PanelRow label="What happens" value="shed threshold reached" isWords />
+      <PanelRow label="What happens" value="shed threshold" isWords />
       <PanelRow label="Traffic" value="2.3k rps" />
     </>
   ),
@@ -179,9 +179,7 @@ const visibleText = (canvasElement: HTMLElement, text: string) =>
 /** The run ended: the first factor where it gives way, and the nodes a stop takes with it. */
 export const Settled: Story = {
   play: async ({ canvasElement }) => {
-    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent(
-      "4.25×shed threshold reached",
-    );
+    await expect(cell(canvasElement, /^Headroom 4\.25×/)).toHaveTextContent("4.25×shed threshold");
     await expect(cell(canvasElement, /^If this dies/)).toHaveTextContent("3nodes go down with it");
 
     // Three rows of 32 px, and the figures end on one line while the captions start on one line.
@@ -199,7 +197,7 @@ export const Settled: Story = {
     // A failure at a higher traffic is not here yet: the figure is as neutral as a quiet status's.
     const headroomColour = getComputedStyle(shownText(canvasElement, "4.25×")).color;
     await expect(headroomColour).toBe(getComputedStyle(shownText(canvasElement, "22%")).color);
-    const captionLefts = ["utilisation", "shed threshold reached", "nodes go down with it"].map(
+    const captionLefts = ["utilisation", "shed threshold", "nodes go down with it"].map(
       (caption) => shownText(canvasElement, caption).getBoundingClientRect().left,
     );
     await expect(new Set(captionLefts.map(Math.round)).size).toBe(1);
@@ -207,7 +205,7 @@ export const Settled: Story = {
 };
 
 /**
- * The widest caption, "shed threshold reached", fits beside the widest status, "Pool exhausted",
+ * The widest caption, "no replicas running", fits beside the widest status, "Pool exhausted",
  * because the status sets the width of the label column. The row's name keeps the words anyway.
  */
 export const LongestCaption: Story = {
@@ -216,8 +214,8 @@ export const LongestCaption: Story = {
       { ...NOW, label: "Pool exhausted", name: "Pool exhausted, 22% utilisation" },
       {
         ...SETTLED_HEADROOM,
-        caption: "shed threshold reached",
-        name: "Headroom 4.25×, shed threshold reached",
+        caption: "no replicas running",
+        name: "Headroom 4.25×, no replicas running",
         heading: "Headroom 4.25×",
       },
       TAKES_THREE,
@@ -225,7 +223,7 @@ export const LongestCaption: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(shownText(canvasElement, "Pool exhausted")).toBeVisible();
-    const caption = shownText(canvasElement, "shed threshold reached");
+    const caption = shownText(canvasElement, "no replicas running");
     await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth);
   },
 };
@@ -352,13 +350,13 @@ export const FailsToday: Story = {
         tone: "status-shedding",
         figure: toned("≤1×"),
         compactFigure: toned("≤1×"),
-        caption: "shed threshold reached",
-        name: "Headroom at most 1×, shed threshold reached",
+        caption: "shed threshold",
+        name: "Headroom at most 1×, shed threshold",
         heading: toned("No headroom"),
         detail: (
           <>
             <PanelRow label="Holds at" value="0.75×" />
-            <PanelRow label="What happens" value="shed threshold reached" isWords />
+            <PanelRow label="What happens" value="shed threshold" isWords />
           </>
         ),
       },

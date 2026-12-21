@@ -268,7 +268,7 @@ describe("the two answers of an edit", () => {
     rerender(probeFor("ledger"));
     waitForTheDelay();
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, shed threshold reached");
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, shed threshold");
     expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });

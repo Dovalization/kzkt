@@ -35,7 +35,7 @@ const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
   queueing: "concurrency limit",
   limited: "rate limit reached",
   saturated: "capacity reached",
-  shedding: "shed threshold reached",
+  shedding: "shed threshold",
   down: "no replicas running",
 };
 
