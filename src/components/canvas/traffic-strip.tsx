@@ -204,7 +204,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
         <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
-            <span className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
               <label htmlFor={baseRateId}>Base rate</label>
               {isRateAssumed && (
                 <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
@@ -217,7 +217,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="flex w-56 flex-col gap-1">
-            <span className="flex h-4 items-center text-xs text-muted-foreground">
+            <span className="flex h-5 items-center text-sm text-muted-foreground">
               Request classes
             </span>
             <Popover>
@@ -260,7 +260,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
           {simple && (
             <label className="flex w-56 flex-col gap-1">
-              <span className="flex h-4 items-center text-xs text-muted-foreground">Enters at</span>
+              <span className="flex h-5 items-center text-sm text-muted-foreground">Enters at</span>
               <FieldSelect
                 value={simple.source}
                 options={sourceOptions}
