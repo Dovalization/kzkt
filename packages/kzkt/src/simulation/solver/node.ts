@@ -353,8 +353,12 @@ const MAX_UTILISATION_FOR_LATENCY = 0.985;
 const erlangBlockingProbability = (servers: number, offeredLoad: number): number => {
   // A loop over one object, not a reduce over an array of `servers` entries: the array was most of
   // the cost of this function, and each walk calls it for each node.
-  const recursion = { occupied: 0, blocking: 1 };
-  while (recursion.occupied < servers) {
+  //
+  // Well below the load the blocking is near 1 and each step shrinks an error by about n / a, so a
+  // start at 1 there reaches the same double by n = a. A blocking of 0 stays 0, so the loop stops.
+  const warmStart = Math.max(0, Math.floor(offeredLoad - 9 * Math.sqrt(offeredLoad) - 50));
+  const recursion = { occupied: Math.min(warmStart, servers), blocking: 1 };
+  while (recursion.occupied < servers && recursion.blocking !== 0) {
     recursion.occupied += 1;
     recursion.blocking =
       (offeredLoad * recursion.blocking) / (recursion.occupied + offeredLoad * recursion.blocking);
