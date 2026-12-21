@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { NO_SUBJECT_HINT, useHasInspectorSubject } from "./inspector-subject";
+
 /**
  * Open and close the inspector, from a tab on the panel's own top-left corner.
  *
@@ -18,8 +20,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
  */
 export function InspectorToggle() {
   const { open, toggleSidebar } = useSidebar();
+  const hasSubject = useHasInspectorSubject();
 
   const label = open ? "Hide the inspector" : "Show the inspector";
+  const hint = hasSubject ? label : NO_SUBJECT_HINT;
 
   return (
     <TooltipProvider>
@@ -30,14 +34,15 @@ export function InspectorToggle() {
               variant="outline"
               size="icon-sm"
               aria-label={label}
-              className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9"
-              onClick={toggleSidebar}
+              aria-disabled={!hasSubject}
+              className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9 aria-disabled:opacity-50"
+              onClick={hasSubject ? toggleSidebar : undefined}
             />
           }
         >
           <PanelRight aria-hidden />
         </TooltipTrigger>
-        <TooltipContent side="left">{label}</TooltipContent>
+        <TooltipContent side="left">{hint}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

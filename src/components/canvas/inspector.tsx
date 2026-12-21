@@ -75,9 +75,5 @@ export function Inspector() {
     );
   }
 
-  return (
-    <p className="p-4 text-sm leading-relaxed text-muted-foreground">
-      Select a node or an edge to see what it is doing.
-    </p>
-  );
+  return null;
 }

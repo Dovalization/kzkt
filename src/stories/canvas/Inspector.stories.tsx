@@ -8,11 +8,10 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * The panel on the right, and the routing it does.
  *
  * `Inspector` has no props and one job: read the selection and pick a panel.
- * Precedence is edges, then groups, then nodes, then — with nothing selected —
- * the traffic sweep, which is why an empty board still has something useful in
- * the sidebar rather than a "select something" placeholder.
+ * Precedence is edges, then groups, then nodes. With nothing selected it
+ * renders nothing, and the sidebar around it stays closed.
  *
- * These stories are the four branches, one each. The selection is written into
+ * These stories are the branches, one each. The selection is written into
  * the interaction store by the harness because it is not a prop anywhere: the
  * board sets it from a pointer event and the inspector reads it, and a story
  * has no pointer.
@@ -49,9 +48,4 @@ export const NodeUnderLoad: Story = {
  */
 export const EdgeSelected: Story = {
   decorators: [canvasHarness({ edgeId: EDGE.ordersToRecords, className: PANEL })],
-};
-
-/** Nothing selected, so the sweep answers the question a blank panel would not. */
-export const NothingSelected: Story = {
-  decorators: [canvasHarness({ className: PANEL })],
 };

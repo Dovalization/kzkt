@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-import { selectEdge } from "./board";
+import { selectEdge, selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -274,7 +274,9 @@ test.describe("a visitor", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(notice).toBeVisible();
     await expect(inspectorButton).toBeVisible();
+    await expect(inspectorButton).toHaveAttribute("aria-disabled", "true");
 
+    await selectNode(page, "Checkout API");
     await inspectorButton.click();
     await expect(sheet).toBeVisible();
     await page.keyboard.press("Escape");
