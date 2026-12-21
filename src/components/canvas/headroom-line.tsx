@@ -40,6 +40,8 @@ export function HeadroomLine({
     settledReason,
   });
 
+  const isFigureSpokenOtherwise = settled !== undefined && settled.spokenFigure !== settled.figure;
+
   return (
     <div aria-live="polite" className={cn("flex min-h-10 flex-col", className)}>
       {isUpdateShown && <span className="sr-only">Updating headroom</span>}
@@ -58,7 +60,13 @@ export function HeadroomLine({
         <>
           <p className="text-sm leading-5 text-muted-foreground">
             {HEADROOM_WORD}
-            <span className={cn("font-mono", TEXT_TONE[tone])}>{settled.figure}</span>
+            <span
+              aria-hidden={isFigureSpokenOtherwise}
+              className={cn("font-mono", TEXT_TONE[tone])}
+            >
+              {settled.figure}
+            </span>
+            {isFigureSpokenOtherwise && <span className="sr-only">{settled.spokenFigure}</span>}
           </p>
           {settled.reason && (
             <p className="text-xs leading-4 text-muted-foreground-subtle">{settled.reason}</p>

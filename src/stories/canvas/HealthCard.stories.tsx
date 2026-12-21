@@ -222,7 +222,10 @@ export const BothAtWork: Story = {
   },
 };
 
-/** Nothing gives way on the ladder, and a stop takes nothing else with it. No "0" shows. */
+/**
+ * Nothing gives way on the ladder, and a stop takes nothing else with it. No "0" shows, and the
+ * figure "≥16×" fits its column.
+ */
 export const NothingBreaks: Story = {
   args: {
     cells: [
@@ -231,10 +234,10 @@ export const NothingBreaks: Story = {
         kind: "headroom",
         label: "Headroom",
         tone: "status-idle",
-        figure: ">16×",
-        compactFigure: ">16×",
-        caption: undefined,
-        name: "Headroom past 16×",
+        figure: "≥16×",
+        compactFigure: "≥16×",
+        caption: "no failures",
+        name: "Headroom at least 16×, no failures",
       },
       {
         kind: "dies",
@@ -252,6 +255,9 @@ export const NothingBreaks: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(cell(canvasElement, /^If this dies/).textContent).not.toMatch(/\b0\b/);
+
+    const figure = within(cell(canvasElement, /^Headroom/)).getByText("≥16×");
+    await expect(figure.scrollWidth).toBeLessThanOrEqual(figure.clientWidth);
   },
 };
 

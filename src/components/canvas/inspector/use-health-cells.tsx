@@ -11,6 +11,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useBreakingPointReader } from "../headroom";
 import { useHeadroom } from "../headroom-provider";
+import { formatPastCeiling } from "../headroom-range-words";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
@@ -61,7 +62,9 @@ const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
 /** The traffic of today, the first rung of the ladder. */
 const BASE_FACTOR = TRAFFIC_LADDER[0] ?? 1;
 
-const CEILING = formatFactor(TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1);
+const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
+const CEILING = formatFactor(CEILING_FACTOR);
+const NO_FAILURES = "no failures";
 
 /** The name and hover text of a Headroom cell at work. */
 const TRYING_WORDS = `Trying traffic up to ${CEILING}`;
@@ -136,15 +139,15 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
     const base = { kind: "headroom" as const, label: "Headroom" };
 
     if (!point) {
-      const figure = `>${CEILING}`;
+      const { figure, spokenFigure } = formatPastCeiling(CEILING_FACTOR);
       return {
         cell: {
           ...base,
           tone: STATUS_COLOUR.healthy,
           figure,
           compactFigure: figure,
-          caption: undefined,
-          name: `Headroom past ${CEILING}`,
+          caption: NO_FAILURES,
+          name: `Headroom ${spokenFigure}, ${NO_FAILURES}`,
           detail: <p className="text-muted-foreground">{`Holds at ${CEILING}`}</p>,
         },
         limit: undefined,

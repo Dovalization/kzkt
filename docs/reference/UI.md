@@ -1410,8 +1410,10 @@ The inspector shows three groups, in this order:
      that it reaches there. The caption gives the limit that it reaches, with no "then", for
      example "exhausts its thread pool". The name for a screen reader keeps "then". No line under
      the card repeats the reason, and the Now panel gives the utilisation.
-   - A node that holds past the top rung has the figure ">16×" and no caption. Its name for a
-     screen reader is "Headroom past 16×".
+   - A node that holds at the top rung has the figure "≥16×" and the caption "no failures". The
+     ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
+     reader says the sign in words: "Headroom at least 16×, no failures". The compact card and the
+     traffic strip also show "≥16×".
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "—", and its
      caption is "already" with the status. A figure below 1× never shows.
    - The "If this dies" figure is the number of nodes that go down. Its caption is "go down with

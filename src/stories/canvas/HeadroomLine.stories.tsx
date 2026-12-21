@@ -94,6 +94,7 @@ export const PastSixteen: Story = {
     isRunning: false,
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("past 16×")).toBeVisible();
+    await expect(canvas.getByText("≥16×")).toBeVisible();
+    await expect(canvas.getByText("at least 16×")).toHaveClass("sr-only");
   },
 };

@@ -21,6 +21,8 @@ interface HeadroomReadingInput {
 
 export interface SettledHeadroomWords {
   figure: string;
+  /** The figure as a screen reader says it. */
+  spokenFigure: string;
   reason: string | undefined;
 }
 
@@ -46,7 +48,11 @@ export const useHeadroomReading = ({
   });
   const isUpdateShown = useDelayedFlag(isRunning, UPDATE_DELAY_MS);
 
-  const current: SettledHeadroomWords = { figure: words.figure, reason: settledReason };
+  const current: SettledHeadroomWords = {
+    figure: words.figure,
+    spokenFigure: words.spokenFigure,
+    reason: settledReason,
+  };
   const [lastSettled, setLastSettled] = useState<SettledHeadroomWords | undefined>(undefined);
   const isSettledChanged =
     !isRunning && (lastSettled?.figure !== current.figure || lastSettled.reason !== current.reason);

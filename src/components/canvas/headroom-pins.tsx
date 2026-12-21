@@ -12,11 +12,11 @@ import { cn } from "@/shared/utils/cn";
 
 import { recoverySentence, useBreakingPointReader, WriteLimitLever } from "./headroom";
 import { buildPinGroups, buildPinTag } from "./headroom-pin-groups";
+import { formatPastCeiling, type HeadroomBand } from "./headroom-range-words";
 import { HoverPanel } from "./hover-panel";
 import { STATUS_VERB } from "./inspector/status";
 import { useInteractionStore } from "./interaction-provider";
 
-import type { HeadroomBand } from "./headroom-range-words";
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
 interface HeadroomPinsProps {
@@ -126,7 +126,7 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
  */
 function CapMark({ max }: { max: number }) {
   const interaction = useInteractionStore();
-  const holdsLabel = `Headroom past ${formatFactor(max)}`;
+  const { figure, spokenFigure } = formatPastCeiling(max);
 
   return (
     <Tooltip>
@@ -134,7 +134,7 @@ function CapMark({ max }: { max: number }) {
         render={
           <button
             type="button"
-            aria-label={holdsLabel}
+            aria-label={`Headroom ${spokenFigure}`}
             style={{ left: toTrackPosition(max, max) }}
             onClick={() => {
               interaction.getState().setTrafficFactor(max);
@@ -155,7 +155,7 @@ function CapMark({ max }: { max: number }) {
         align="end"
         className="text-xs"
       >
-        {holdsLabel}
+        <span aria-hidden>{`Headroom ${figure}`}</span>
       </HoverPanel>
     </Tooltip>
   );

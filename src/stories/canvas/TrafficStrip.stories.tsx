@@ -211,7 +211,7 @@ export const PinsAtOneFactorShareAPin: Story = {
   },
 };
 
-/** Nothing gives way up to the top of the track: a cap that says "Headroom past 16×", and no pin. */
+/** Nothing gives way up to the top of the track: a cap that says "Headroom at least 16×", and no pin. */
 export const NothingBreaksHeadroomPast16: Story = {
   decorators: [canvasHarness({ scene: quietScene() })],
   play: async ({ canvas, userEvent }) => {
@@ -221,7 +221,7 @@ export const NothingBreaksHeadroomPast16: Story = {
     await expect(
       await within(strip).findByRole(
         "button",
-        { name: "Headroom past 16×" },
+        { name: "Headroom at least 16×" },
         { timeout: LADDER_TIMEOUT_MS },
       ),
     ).toBeVisible();
