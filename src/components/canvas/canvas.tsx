@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import dynamic from "next/dynamic";
 
-import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent } from "@/components/ui/sidebar";
 import { useIsNarrowScreen } from "@/hooks/use-narrow-screen";
 
-import { setOpensInspectorOnSelect, useOpensInspectorOnSelect } from "./board-preferences";
 import { BottomPanel, BottomPanelProvider, useBottomPanel } from "./bottom-panel";
 import { CanvasHeader } from "./canvas-header";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
 import { InspectorSheetButton } from "./inspector-sheet-button";
+import { InspectorSidebar } from "./inspector-sidebar";
 import { InspectorToggle } from "./inspector-toggle";
 import { useInteraction } from "./interaction-provider";
 import { NarrowScreenNotice } from "./narrow-screen-notice";
@@ -20,7 +19,7 @@ import { TrafficBar } from "./traffic-bar";
 import { TrafficStrip } from "./traffic-strip";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 /**
  * The client boundary.
@@ -52,23 +51,6 @@ interface CanvasProps {
    * puts facts about the thing you are looking at.
    */
   provenance?: ReactNode;
-}
-
-/**
- * The slot the inspector occupies, which is wider than the inspector.
- *
- * `--inspector-width` is the app's own token and stays the source of truth for
- * the panel; the extra `1rem` is the `p-2` the floating variant puts around it,
- * counted once for each side. Sizing the slot rather than the panel is what
- * keeps the margin from eating into the fields — 360px is the width the
- * inspector was laid out at, with or without a gap around it.
- */
-const SIDEBAR_STYLE = {
-  "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
-} as CSSProperties;
-
-interface InspectorSidebarProps {
-  children: ReactNode;
 }
 
 export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
@@ -132,74 +114,6 @@ function InspectorScroll() {
     >
       <Inspector />
     </SidebarContent>
-  );
-}
-
-/**
- * The inspector follows the selection — open when there is something to
- * inspect, closed when there is not.
- *
- * **This is what lets the board's opening camera ignore the panel.** A design
- * nobody has clicked has the whole width, so `fitToDesign` frames against what
- * is actually visible rather than budgeting for a quarter of the board that is
- * usually empty.
- *
- * Adjusted during render rather than in an effect, which is React's own
- * "adjust state when something changes" pattern and the one `useTextBuffer`
- * already uses here: an effect would paint the panel once at the old width and
- * then correct it, and mirroring derived state in `useEffect` is what
- * `check-code-style`'s ST002 exists to refuse.
- *
- * Keyed on WHETHER anything is selected rather than on what, so moving between
- * two nodes does not reopen a panel somebody closed on purpose — and
- * `onOpenChange` keeps the toggle in `InspectorToggle` working between changes.
- */
-function InspectorSidebar({ children }: InspectorSidebarProps) {
-  /*
-   * Two things give the panel something to say, and the palette is the second.
-   * A highlighted catalogue entry is not a selection — nothing is placed — but
-   * it is the one thing the user is looking at while the palette is open, and
-   * a panel that stayed shut through it would put a component's caveats behind
-   * a control nobody opens mid-flow.
-   *
-   * A card in hand is NOT a subject. The panel is 360 px over the right of the
-   * board, so a carry that opened it would cover the place the card is aimed
-   * at (A77). The placed node becomes the selection, and that opens it.
-   */
-  const hasSubject = useInteraction(
-    (state) =>
-      state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0 ||
-      state.previewedComponent !== undefined,
-  );
-  // Closed on arrival: nothing is selected, so there is nothing to show, and an
-  // empty panel over a quarter of the board is worse than no panel.
-  const [isOpen, setIsOpen] = useState(false);
-  const [lastSubject, setLastSubject] = useState(hasSubject);
-  // Whether a selection should bring it BACK, which the session already honoured
-  // between selections and lost on every reload. See `board-preferences.ts`.
-  const opensOnSelect = useOpensInspectorOnSelect();
-
-  if (lastSubject !== hasSubject) {
-    setLastSubject(hasSubject);
-    setIsOpen(hasSubject && opensOnSelect);
-  }
-
-  const onOpenChange = (open: boolean) => {
-    setIsOpen(open);
-    // Only while there is something to show. Closing on a bare board is the
-    // panel getting out of the way, not an instruction about future selections.
-    if (hasSubject) setOpensInspectorOnSelect(open);
-  };
-
-  return (
-    <SidebarProvider
-      open={isOpen}
-      onOpenChange={onOpenChange}
-      style={SIDEBAR_STYLE}
-      className="h-full min-h-0 flex-col"
-    >
-      {children}
-    </SidebarProvider>
   );
 }
 
