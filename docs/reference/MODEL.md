@@ -1362,7 +1362,7 @@ probes and the prototypes are kept outside the repository.
     Now a storm starts where each retried call spends each attempt that its budget allows. The
     solve gives `a` 0 rps at the three rates, with the load offered to `d` within 0.4% of the
     event simulation. With 2 attempts the chain recovers in both. A design with a wait cycle keeps
-    the start at 20 times, because the one sweep needs an order of the callers.
+    the start at 20 times, because the one sweep needs an order of the callers. Item 65 is open.
 
 43. The order of the nodes in the file decides which of two callers gets the room in a full shared
     pool — §1.7. A client sends half of its traffic to `a` and half to `b`, with 16 threads each. Both
@@ -1570,6 +1570,16 @@ probes and the prototypes are kept outside the repository.
 64. A hot partition can share its machine with another partition — §1.2. With fewer replicas than
     shards and a skewed key, the hot partition shares a machine, and `toCapacity` (`node.ts`)
     gives it a whole machine. Found on 2026-12-21 by reading the code, and not measured. Open.
+
+65. On an overloaded tree with retries, the storm solve stops at about half the rate that the
+    system holds — §4. Take the 13-node retried bench tree at 4 times its traffic. Each solve ends
+    `oscillating` at 64 rounds, from a calm start and from a storm. The first node serves
+    11,390.8 rps from the calm start and 5,575.2 rps from the storm. The event simulation holds
+    one state, with a stall of 2 s or with no stall. In 5 seeds that node answers 11,779 rps where
+    its calls run in parallel, and 7,609 rps where they run one after the other. So the storm
+    figure is 52.7% or 26.7% low. At 8 and 16 times the traffic the solve gives the same rates.
+    The headroom panel reads the storm solve, so it can show a worse state than the system holds.
+    The direction is safe. Found on 2026-12-21, against the event simulation. Open.
 
 ---
 

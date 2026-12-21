@@ -808,7 +808,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * Neither n0 figure is right. The event simulation answers 11,779 rps at n0
  * where its calls run in parallel, and 7,609 rps in sequence. That defect was
- * there before.
+ * there before, and it is MODEL.md §8 item 65.
  *
  * The wider checks, before against after:
  * - 23,660 solves (the starters, the one-edit designs, the bench trees and the
