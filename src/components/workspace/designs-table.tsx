@@ -165,7 +165,7 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
           {row.title}
         </Link>
       </td>
-      <td className="py-3 font-mono text-muted-foreground">{editedAt}</td>
+      <td className="py-3 text-muted-foreground tabular-nums">{editedAt}</td>
       <td className="py-3 font-mono">{nodeCount}</td>
       <td className="py-3 pr-2">
         <span className="flex justify-end gap-0.5">
