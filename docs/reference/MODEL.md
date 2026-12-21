@@ -927,7 +927,7 @@ each keystroke.
 | A rate limit has no burst: the board refuses each request above the rate                 |                      | this document (§1.8)                                         | §9, `rate-limit`. The board admits within 0.1%                                                                                                                                                          |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each  |                      | `scope-model-trust.md` T6, kept 2026-12-06                   | §9, `chain`, `chain-correlated`                                                                                                                                                                         |
 | Parallel calls to different targets wait for the slowest call, not the longest of them   |                      | this document (§3.4), found 2026-12-07                       | §9, `parallel-3`, `held-slots-parallel`                                                                                                                                                                 |
-| A fleet is N independent queues, never a pooled one                                      |                      | this document                                                | The event simulation pools a fleet. Against it, App Server × 16 at 95% reads 31% high, and 4-server replicas × 16 read 373% to 417% high. Safe                                                          |
+| A fleet is N independent queues, never a pooled one                                      |                      | this document                                                | The event simulation pools a fleet. Against it, App Server × 16 at 95% reads 31% high, and 4-server replicas × 16 read 373% to 417% high. Safe. One set of runs, not reproduced                         |
 | The congestion factor is a mean ratio applied to two quantiles                           |                      | `walk.ts`, this document (§2.3)                              | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                                                                                                               |
 | Requests come from clients that do not wait for an answer                                |                      | this document (§4)                                           | §9.6, `held-slots`, `held-slots-parallel`, `back-pressure`, `over-rate`, `stall`. The answered rate agrees within 1%. The error share agrees only past what the entry holds                             |
 | A node's own time does not grow with its count of calls                                  |                      | `docs/evidence/scope-alibaba-traces.md` §9, found 2026-12-08 | `testbeds/alibaba/own-time.py`. In 92% of 66 production endpoints, a second call adds own time: a median of 0.5 ms on 2 ms                                                                              |
@@ -1063,7 +1063,7 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
       cause on 2026-12-21. A CDN at its capacity flips between healthy and the full-queue plateau
       of §2.4 (`iteration-terms.ts`), inside a retry loop. That design has four nodes, no cycle
       and no scaler, and it oscillates at each level from 0.75× to 16×. The same CDN with no queue
-      settles at each level.
+      settles at each level. That trace comes from one run, and it is not reproduced.
     - **Two stated limits.** `feed.read-path` with `posts` at a tenth of its rate has two steady
       states. Up to 13.25× the board finds the state where `feed` has 11 replicas and the CDN is
       healthy. From 13.5× it finds the state that it found before the repair, where `feed` has 8
@@ -1138,7 +1138,8 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
     or 3 of 5. At 90% the board answers 2,678 rps, and the event simulation 156 to 236 rps. With a
     timeout of 90 ms the board goes into the storm first, which is safe. The storm solve of the headroom
     panel agrees with the event simulation on where a stall recovers. So from 86% to 92% the panel
-    says that the design does not recover, and the card reads healthy at the same levels.
+    says that the design does not recover, and the card reads healthy at the same levels. These
+    figures come from one set of runs of the event simulation, and they are not reproduced.
 
     The repair of the first form has a side effect. A node can read `queueing` with a backlog
     while it serves each request that it gets. In 120,006 solves of random designs, 6,039 node
@@ -1450,11 +1451,11 @@ probes and the prototypes are kept outside the repository.
     |              0.999 | −37.8% | −74.7% |
 
     From 1,000 to 1,024 threads the figures are continuous. The direction is not safe. Found on
-    2026-12-21, with a probe by hand. Open.
+    2026-12-21, with one probe by hand. Not reproduced. Open.
 
 53. The p99 falls by 1.3% where a pool reaches its limit — §1.7. One node reads a p99 of 5,778.9 ms
     at 90 rps, healthy at 99.5% of its limit of 90.48 rps. At 92 rps it reads `queueing` and a p99
-    of 5,703.2 ms. Found on 2026-12-21, with a probe by hand. Open.
+    of 5,703.2 ms. Found on 2026-12-21, with one probe by hand. Not reproduced. Open.
 
 54. The figures step between 64 and 65 places above the servers — §2.1. A node with 64 places or
     fewer above its servers is an M/M/c/K queue, and a node with more uses Erlang-C. The drain
@@ -1468,14 +1469,14 @@ probes and the prototypes are kept outside the repository.
 
     With threads equal to servers the figures are continuous. No shipped component can reach the
     step. It is a consequence of the row "`queueCapacity` is read as two different queues" of
-    §7. Found on 2026-12-21, with a probe by hand. Open.
+    §7. Found on 2026-12-21, with one probe by hand. Not reproduced. Open.
 
 55. Two defects that no design reaches today — §2.1 and §0. Above the rate, the bracket of the
     search for a shallow buffer is too narrow (`finite-queue.ts`). The wait ratio there reads 4%
     to 10% low. The full-queue branch takes that case today. A load near 10¹⁰⁰ times the capacity
     gives a drop share that is not a number. `input-bounds.ts` puts no bound on the rate of a
-    workload. Found on 2026-12-21, by reading the code and with a probe of the
-    kernel. Open.
+    workload. Found on 2026-12-21, by reading the code and with one probe of the
+    kernel. Not reproduced. Open.
 
 56. A circuit breaker's open share does not move the wait at one attempt — §3.4. With no live
     retry and a fan-out of 1, `maxOfN` (`lognormal.ts`) returns the value of the track. It does
@@ -1487,19 +1488,19 @@ probes and the prototypes are kept outside the repository.
     attempts times the timeout is not a bound on each component of the mixture
     (`getMixtureAt` in `retry-wait.ts`). In 40 of 341 cases the wait reads above it. The worst
     reads 106 ms where each request ends by 30 ms. The direction is safe. Found on 2026-12-21,
-    with a probe of the kernel. Open.
+    with one probe of the kernel. Not reproduced. Open.
 
 58. A wide pair breaks the fit of a retried wait — §3.4. One log-normal through the sum of wide
     components fails as the pair widens. At a p99 of 100 times the p50, the p99 of the fit is
     −42% to +254% of the true p99. A target behind a cache has such a pair. The direction is
-    both. Found on 2026-12-21, with a probe of the kernel. Open.
+    both. Found on 2026-12-21, with one probe of the kernel. Not reproduced. Open.
 
 59. A pair that is almost constant breaks the Newton search — §3.4. The search accepts a small step
     on a narrow component where the residual is large. Of 35,280 levels against an exact inverse,
     1,490 are off by more than 1%. Each of them has a p99 of 1.00001 times the p50 or less. One reads 10.0
     where the true value is 50.0. At a ratio of 1.05 or more the worst error is 0.15%.
-    `docs/evidence/scope-correctly-rounded.md` names it as open. Found again on 2026-12-21, with a
-    probe of the kernel. Open.
+    `docs/evidence/scope-correctly-rounded.md` names it as open. Found again on 2026-12-21, with one
+    probe of the kernel. Not reproduced. Open.
 
 60. A client's backlog depends on the replicas of the client — §1.6. A client with 1 replica shows a
     backlog of 214.79, and the same client with 0 replicas shows 0. The bound is the queue times
@@ -1509,7 +1510,7 @@ probes and the prototypes are kept outside the repository.
 61. The finding for a solve that does not settle can name a node that is still — §4. It named the
     client at "0% per iteration", where the store behind it was at 358% of its rate with the write
     charge. `getDivergence` (`graph.ts`) leaves the write charge out. Text only. Found on
-    2026-12-21, with random designs. Open.
+    2026-12-21, in one run of random designs. Not reproduced. Open.
 
 62. The log-normal shape reads the timeouts of a narrow target low, and the floor on `Cs²` hides it
     — §3.2. With one timeout and no retry, the timeout share of the board is right on a target of
@@ -1517,7 +1518,7 @@ probes and the prototypes are kept outside the repository.
     the pair of the board is high. The same shape through the pair of the event simulation reads
     up to 3.9 points low: 21.7% against 25.6%. So the board is safe today because two errors
     cancel. A measured pair lifts the floor, and then the low reading shows. Found on 2026-12-21,
-    against the event simulation. Open.
+    in one set of runs against the event simulation. Not reproduced. Open.
 
 63. A cycle's latency has no fixed point — §4. Take a sync back edge that more than 1% of the
     requests take, with no timeout. Each round adds one lap, so the solve runs 64 rounds, reports
