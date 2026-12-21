@@ -251,8 +251,8 @@ export const buildStepperLayout = (position: Point): StepperLayout => {
  */
 const BODY = {
   inset: 12,
-  padTop: 7,
-  padBottom: 5,
+  padTop: 6,
+  padBottom: 4,
   rowHeight: 18,
   /**
    * Four: `replicas` in slot zero, then the three figures an archetype has to show.
@@ -277,15 +277,17 @@ const BODY = {
    */
   labelHeight: LABEL_HEIGHT,
   /**
-   * Air above and below the name, INSIDE the title strip.
-   *
-   * The strip is the boundary between identity and mechanism now, so the gap that used
-   * to sit under the name went inside it: a band whose text touches both its edges reads
-   * as a bar with a word wedged in it, and the crest's own dip lands directly on the
-   * name's top. Six each side against `padTop`'s seven below the strip, so the two sides
-   * of that boundary carry about the same air.
+   * Air above the name, INSIDE the title strip, so the crest's dip does not land on the
+   * name's top. A band whose text touches both its edges reads as a bar with a word wedged
+   * in it.
    */
-  labelPad: 6,
+  labelPadTop: 6,
+  /**
+   * Air below the name, INSIDE the title strip. Two more than above, so a name on two lines
+   * at `NAME_LINE_HEIGHT` keeps its descenders off the rows below. Its ink is 29 of the
+   * strip's 32 units, and a one-line name sits where it did when the strip was 30.
+   */
+  labelPadBottom: 8,
   /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
@@ -310,8 +312,9 @@ const BODY = {
     // them, because the gap that would have followed row zero is the divider's.
     return (
       this.crestClearance +
-      this.labelPad * 2 +
+      this.labelPadTop +
       this.labelHeight +
+      this.labelPadBottom +
       this.padTop +
       this.rowHeight * this.rows +
       this.dividerGap * 2 +
@@ -320,6 +323,9 @@ const BODY = {
     );
   },
 };
+
+/** The title strip below the crest's dip: the name and the air above and below it. */
+const TITLE_STRIP_HEIGHT = BODY.labelPadTop + BODY.labelHeight + BODY.labelPadBottom;
 
 if (METER.height + BODY.height !== CARD_SIZE.height) {
   throw new Error(
@@ -357,7 +363,7 @@ export const getLabelPoint = (position: Point): Point => {
 
   return {
     x: getRectCentre(card).x,
-    y: card.maxY - (BODY.crestClearance + BODY.labelPad + BODY.labelHeight / 2),
+    y: card.maxY - (BODY.crestClearance + BODY.labelPadTop + BODY.labelHeight / 2),
   };
 };
 
@@ -374,7 +380,7 @@ export const getCardHeaderBounds = (position: Point): WorldRect => {
 
   return {
     ...card,
-    minY: card.maxY - (BODY.crestClearance + BODY.labelPad * 2 + BODY.labelHeight),
+    minY: card.maxY - (BODY.crestClearance + TITLE_STRIP_HEIGHT),
   };
 };
 
@@ -382,10 +388,10 @@ export const getCardHeaderBounds = (position: Point): WorldRect => {
 export const LABEL_WIDTH = CARD_SIZE.width - BODY.inset * 2;
 
 /**
- * The pitch of the name's two lines: the strip below the crest's dip divided by two, plus a unit,
- * so the two lines of the mono at 110% do not touch. The strip does not grow for a long name.
+ * The pitch of the name's two lines: half the strip below the crest's dip, so the two lines of
+ * the mono at 110% do not touch. The strip does not grow for a long name.
  */
-export const NAME_LINE_HEIGHT = (BODY.labelPad * 2 + BODY.labelHeight) / 2 + 1;
+export const NAME_LINE_HEIGHT = TITLE_STRIP_HEIGHT / 2;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent
@@ -459,8 +465,7 @@ export const buildCardBodyLayout = (position: Point): CardBodyLayout => {
   // Downward from the card's own head, because the meter is at the foot now. Every y
   // falls as its index rises, and `padBottom` is what clears the bar below.
   const firstY =
-    card.maxY -
-    (BODY.crestClearance + BODY.labelPad * 2 + BODY.labelHeight + BODY.padTop + BODY.rowHeight / 2);
+    card.maxY - (BODY.crestClearance + TITLE_STRIP_HEIGHT + BODY.padTop + BODY.rowHeight / 2);
 
   const rows = Array.from({ length: BODY.rows }, (_, index) => {
     // Row zero sits above the rule; everything after it is pushed down by the two gaps
