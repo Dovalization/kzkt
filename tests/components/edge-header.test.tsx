@@ -119,17 +119,15 @@ describe("the edge inspector's readings", () => {
     open("entry");
 
     const readings = screen.getByRole("region", { name: "Shoppers → Checkout API, now" });
-    const labels = [
-      "Carries",
-      "Amplification",
-      "Timeout rate",
-      "Caller wait p99",
-      "Caller wait p50",
-    ];
+    const labels = ["Carries", "Amplification", "Timeout rate", "Caller wait p99"];
     labels.forEach((label) => {
       expect(within(readings).getByText(label)).toBeInTheDocument();
     });
     expect(within(readings).queryByText("Attempted")).not.toBeInTheDocument();
+    expect(within(readings).queryByText("Caller wait p50")).not.toBeInTheDocument();
+    expect(
+      within(readings).getByRole("button", { name: /^Caller wait p99/ }),
+    ).toHaveAccessibleDescription(/^p50 [\d.]+ms$/);
     expect(within(readings).getByText("0.0%")).toBeInTheDocument();
     expect(within(readings).queryByText(/ms p\d\d$/)).not.toBeInTheDocument();
   });

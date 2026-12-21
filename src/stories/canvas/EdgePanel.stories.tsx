@@ -1,4 +1,4 @@
-import { expect, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 
@@ -134,5 +134,28 @@ export const BreakerAndFallback: Story = {
     await expect(
       panel.getByRole("button", { name: "Options for Circuit breaker, open share: stated" }),
     ).toBeVisible();
+  },
+};
+
+const openPanels = () => document.querySelectorAll("[data-slot=caller-wait-panel]");
+
+/** A keyboard reaches the caller wait p99, and its panel opens on the focus with the p50. Escape closes it. */
+export const CallerWaitOnFocus: Story = {
+  args: argsFor(EDGE.ordersToRecords, 1),
+  play: async ({ canvasElement }) => {
+    const target = within(canvasElement).getByRole("button", { name: /^Caller wait p99/ });
+    while (document.activeElement !== target) await userEvent.tab();
+
+    await waitFor(() => {
+      expect(openPanels()).toHaveLength(1);
+      expect(openPanels()[0]).toHaveTextContent(/^Caller wait p99 [\d.]+ms.*p50[\d.]+ms.*p99[\d.]+ms$/);
+    });
+    await expect(target).toHaveAccessibleDescription(/^p50 [\d.]+ms$/);
+    await expect(within(canvasElement).queryByText("Caller wait p50")).toBeNull();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(openPanels()).toHaveLength(0);
+    });
   },
 };

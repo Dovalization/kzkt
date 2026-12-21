@@ -11,6 +11,7 @@ import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { FieldSelect } from "./field-select";
 import { toFigureSource } from "./figure-source";
 import { SourcedField } from "./sourced-field";
 
@@ -79,6 +80,10 @@ export interface EdgeBreakerFieldProps {
 }
 
 export interface EdgeNetworkFieldProps {
+  edge: Edge;
+}
+
+export interface EdgeFallbackFieldProps {
   edge: Edge;
 }
 
@@ -365,6 +370,68 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
           commit(event.target.value);
         }}
         onBlur={resetText}
+      />
+    </SourcedField>
+  );
+}
+
+const FALLBACK_OPTIONS = [
+  { value: "none", label: "None" },
+  { value: "stale-cache", label: "Stale cache" },
+  { value: "default-value", label: "Default value" },
+  { value: "fail", label: "Fail fast" },
+] as const;
+
+const FALLBACK_HELP =
+  "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
+const FALLBACK_HELP_LINE = splitFirstSentence(FALLBACK_HELP).first;
+
+export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
+  const store = useDesignStore();
+  const selectId = useId();
+  const fallbackValue = edge.fallback ?? "none";
+
+  const setFallback = (value: string) => {
+    const chosen = FALLBACK_OPTIONS.find((option) => option.value === value)?.value;
+    const fallback = chosen === undefined || chosen === "none" ? undefined : chosen;
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { fallback } },
+        fallback === undefined ? "cleared fallback" : `set fallback ${fallback}`,
+      );
+  };
+
+  const isStated = edge.fallback !== undefined;
+  const source = toFigureSource(edge.fallback, edge.provenance?.fallback?.source);
+  const offered = isStated ? OFFERED_FOR_STATED : OFFERED_FOR_DEFAULT;
+  const changeSource = buildSourceChange({
+    store,
+    edge,
+    sourceKey: "fallback",
+    label: "Fallback",
+    clear: () => {
+      setFallback("none");
+    },
+  });
+
+  // A select is not labelable, so the field takes its name from `ariaLabel` and not the label.
+  return (
+    <SourcedField
+      id={selectId}
+      label="Fallback"
+      help={FALLBACK_HELP}
+      helpLine={FALLBACK_HELP_LINE}
+      source={source}
+      offered={offered}
+      defaultText="None"
+      onSourceChange={changeSource}
+    >
+      <FieldSelect
+        value={fallbackValue}
+        options={FALLBACK_OPTIONS}
+        onValueChange={setFallback}
+        ariaLabel="Fallback"
       />
     </SourcedField>
   );
