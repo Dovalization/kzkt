@@ -299,9 +299,12 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
         </span>
       )}
 
-      <span className="text-foreground">{SLO_LABEL[objective.metric]}</span>
-      <span className="text-muted-foreground">
-        <SpokenFigure figure={target.figure} spokenFigure={target.spokenFigure} />
+      <span>
+        <span className="text-foreground">{SLO_LABEL[objective.metric]}</span>
+        <span className="font-mono"> </span>
+        <span className="text-muted-foreground">
+          <SpokenFigure figure={target.figure} spokenFigure={target.spokenFigure} />
+        </span>
       </span>
 
       <span className={cn("ml-auto font-mono", colour)}>
