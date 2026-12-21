@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode } from "react";
 
 import {
   type EdgeKind,
@@ -29,7 +29,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { formatErrorRate, formatLatency, formatRps, toPercent, toShare } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -37,14 +37,20 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
+import {
+  EdgeBreakerField,
+  EdgeNetworkField,
+  ModelLimitNotes,
+  RequestClassFieldGroup,
+} from "./edge-fields";
 import { FieldSelect } from "./field-select";
 import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 
+import type { RequestClassFieldGroupProps } from "./edge-fields";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
-import type { ModelLimit } from "kzkt/simulation/solver";
 import type { RequestClass } from "kzkt/simulation/workload";
 
 interface EdgePanelProps {
@@ -52,43 +58,8 @@ interface EdgePanelProps {
   state: EdgeState | undefined;
 }
 
-/**
- * One per request class number on an edge: what to call it, how to read it off the
- * edge, and what to do when it changes.
- *
- * `read` returning `""` renders the placeholder — which is how "no timeout"
- * stays reachable from the UI rather than only from the initial state.
- */
-interface RequestClassField {
-  label: string;
-  unit?: string;
-  min: number;
-  max?: number;
-  /** Whole numbers everywhere except a field whose own domain is fractional
-   *  — `Share`, kept to two decimal places below. Chrome's native
-   *  `<input type="number">` rejects a typed "." outright when `step` is a
-   *  whole number, so this is a real input constraint, not a display nicety. */
-  step?: number;
-  hint: string;
-  placeholder?: string;
-  read: (requestClassId: string) => number | "";
-  onValueChange: (requestClassId: string, raw: string) => void;
-  modelLimitIds?: readonly string[];
-}
-
-interface RequestClassFieldProps {
-  field: RequestClassField;
-  requestClass: RequestClass;
-  /** Names the request class in the label. Pointless, and noisy, with only one. */
-  isRequestClassNamed: boolean;
-}
-
-interface RequestClassFieldGroupProps {
-  field: RequestClassField;
-  requestClasses: readonly RequestClass[];
-  isRequestClassNamed: boolean;
-  modelLimits: readonly ModelLimit[];
-}
+const RETRY_NOTE = "Marks the attempts and the retry budget together.";
+const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
 
 const MODE_OPTIONS = [
   { value: "sync", label: "Synchronous — the caller waits" },
@@ -369,6 +340,31 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const modelLimits = toModelLimits(edge);
 
+  const clearByRequestClass = <Value,>(
+    key: "trafficShare" | "timeoutMs" | "retry",
+    current: Parameters<typeof mergeByRequestClass<Value>>[0],
+    requestClassId: string,
+    label: string,
+  ) => {
+    const cleared = mergeByRequestClass<Value>(current, requestClassId, undefined, requestClassIds);
+    patchEdge({ [key]: cleared }, label);
+  };
+
+  // The attempts go back to 1. A policy with no budget left then says nothing, so it goes.
+  const clearAttempts = (requestClassId: string) => {
+    const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
+    if (current?.budgetShare === undefined) {
+      clearByRequestClass<RetryPolicy>(
+        "retry",
+        edge.retry,
+        requestClassId,
+        "cleared retry attempts",
+      );
+      return;
+    }
+    setAttempts(requestClassId, 1);
+  };
+
   /**
    * The three per request class numbers, as data.
    *
@@ -377,7 +373,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: RequestClassField[] = [
+  const numericFields: RequestClassFieldGroupProps["field"][] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -388,6 +384,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         const fanout = clampToBounds(Number(raw), EDGE_BOUNDS.fanout);
         if (fanout !== undefined) setFanout(requestClassId, fanout);
       },
+      sourceKey: "fanout",
+      defaultText: "1",
+      isStated: (requestClassId) =>
+        getRequestClassValueOr<number>(edge.fanout, requestClassId, 1) !== 1,
+      clear: (requestClassId) => {
+        setFanout(requestClassId, 1);
+      },
+      everyClassNote: "Marks the fan-out for every class.",
     },
     {
       /*
@@ -408,6 +412,19 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       onValueChange: (requestClassId, raw) => {
         setShare(requestClassId, Number(raw));
       },
+      sourceKey: "trafficShare",
+      defaultText: "100%",
+      isStated: (requestClassId) =>
+        getRequestClassValue<number>(edge.trafficShare, requestClassId) !== undefined,
+      clear: (requestClassId) => {
+        clearByRequestClass<number>(
+          "trafficShare",
+          edge.trafficShare,
+          requestClassId,
+          "cleared share",
+        );
+      },
+      everyClassNote: "Marks the share for every class.",
     },
     {
       label: "Attempts",
@@ -421,6 +438,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         const attempts = clampToBounds(Number(raw), EDGE_BOUNDS.attempts);
         if (attempts !== undefined) setAttempts(requestClassId, attempts);
       },
+      sourceKey: "retry",
+      defaultText: "1",
+      isStated: (requestClassId) =>
+        (getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.attempts ?? 1) !== 1,
+      clear: clearAttempts,
+      oneClassNote: RETRY_NOTE,
+      everyClassNote: RETRY_EVERY_CLASS_NOTE,
     },
     {
       // The industry term, because `retry.storm`'s explain tells the
@@ -448,6 +472,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       onValueChange: (requestClassId, raw) => {
         setRetryBudget(requestClassId, raw === "" ? undefined : Number(raw));
       },
+      sourceKey: "retry",
+      defaultText: "none",
+      isStated: (requestClassId) =>
+        getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare !== undefined,
+      clear: (requestClassId) => {
+        setRetryBudget(requestClassId, undefined);
+      },
+      oneClassNote: RETRY_NOTE,
+      everyClassNote: RETRY_EVERY_CLASS_NOTE,
     },
     {
       label: "Timeout",
@@ -459,6 +492,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       onValueChange: (requestClassId, raw) => {
         setTimeoutMs(requestClassId, parseTimeoutMs(raw));
       },
+      sourceKey: "timeoutMs",
+      defaultText: "none",
+      isStated: (requestClassId) =>
+        getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
+      clear: (requestClassId) => {
+        setTimeoutMs(requestClassId, undefined);
+      },
+      everyClassNote: "Marks the timeout for every class.",
     },
   ];
 
@@ -631,6 +672,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         {numericFields.map((field) => (
           <RequestClassFieldGroup
             key={field.label}
+            edge={edge}
             field={field}
             requestClasses={carriedRequestClasses}
             isRequestClassNamed={requestClasses.length > 1}
@@ -651,83 +693,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </div>
       </section>
     </div>
-  );
-}
-
-/**
- * What the model does not cover about this edge, under the field it is about. The findings
- * list would rank it, and count it in a total that means "things wrong with your design".
- */
-function ModelLimitNotes({
-  limits,
-  ids,
-}: {
-  limits: readonly ModelLimit[];
-  ids: readonly string[];
-}) {
-  const shown = limits.filter((limit) => ids.includes(limit.id));
-
-  return shown.map((limit) => (
-    <p key={limit.id} className="text-xs leading-relaxed text-muted-foreground-subtle">
-      {limit.caption}
-    </p>
-  ));
-}
-
-/** One field for each class the edge carries, under one helper. */
-function RequestClassFieldGroup({
-  field,
-  requestClasses,
-  isRequestClassNamed,
-  modelLimits,
-}: RequestClassFieldGroupProps) {
-  if (requestClasses.length === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {requestClasses.map((requestClass) => (
-        <RequestClassField
-          key={requestClass.id}
-          field={field}
-          requestClass={requestClass}
-          isRequestClassNamed={isRequestClassNamed}
-        />
-      ))}
-      <span className="text-xs text-muted-foreground-subtle">{field.hint}</span>
-      <ModelLimitNotes limits={modelLimits} ids={field.modelLimitIds ?? []} />
-    </div>
-  );
-}
-
-function RequestClassField({ field, requestClass, isRequestClassNamed }: RequestClassFieldProps) {
-  const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
-
-  const handleChange = (raw: string): void => {
-    setText(raw);
-    field.onValueChange(requestClass.id, raw);
-  };
-
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">
-        {field.label}
-        {isRequestClassNamed ? ` · ${requestClass.label}` : ""}
-      </span>
-      <Input
-        type="number"
-        className="font-mono"
-        min={field.min}
-        max={field.max}
-        step={field.step ?? 1}
-        unit={field.unit}
-        placeholder={field.placeholder ?? ""}
-        value={text}
-        onChange={(event) => {
-          handleChange(event.target.value);
-        }}
-        onBlur={resetText}
-      />
-    </label>
   );
 }
 
@@ -757,92 +722,10 @@ const describeDefaultCarries = (
   return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
 };
 
-/** A field's label, with the button for the rest of its help beside it and outside the label. */
-function FieldHeading({ label, inputId, help }: { label: string; inputId: string; help: string }) {
-  return (
-    <span className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
-      <label htmlFor={inputId}>{label}</label>
-      <InfoHint subject={label} text={help} />
-    </span>
-  );
-}
-
 function FieldHelp({ text }: { text: string }) {
   const { first } = splitFirstSentence(text);
 
   return <span className="text-xs text-muted-foreground-subtle">{first}</span>;
-}
-
-/**
- * What crossing this link costs, before the far end has done anything.
- *
- * **Beside `Mode` rather than in `numericFields`, because it is not per
- * request class.** Every other number on an edge is rendered once per traffic
- * request class; this one is a property of the link, and a "Network · Reads" box
- * next to a "Network · Writes" box would be inviting somebody to state that
- * their writes take a longer route than their reads to the same replica.
- *
- * `EdgeLabelField`'s shape and its sparseness for the same reason: an empty box
- * REMOVES the key rather than storing a zero, so a design that has not been
- * told where its services sit says nothing rather than claiming one rack.
- */
-/**
- * The open share is the one figure of a breaker that the model reads. A breaker
- * that a file declares with a timing keeps it when the share is cleared.
- */
-const BREAKER_HELP =
-  "Your estimate of how often it is open, as a percent. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
-
-function EdgeBreakerField({ edge }: { edge: Edge }) {
-  const store = useDesignStore();
-  const inputId = useId();
-  const breaker = edge.circuitBreaker;
-  const shownPercent = breaker?.openShare === undefined ? "" : String(toPercent(breaker.openShare));
-  const { text, setText, resetText } = useTextBuffer(shownPercent);
-
-  const commit = (raw: string): void => {
-    setText(raw);
-
-    const openShare = raw === "" ? undefined : toShare(Number(raw));
-    if (openShare !== undefined && !(openShare >= 0 && openShare <= 1)) return;
-
-    const { openShare: _cleared, ...timing } = breaker ?? {};
-    const hasTiming = Object.keys(timing).length > 0;
-    const next =
-      openShare !== undefined ? { ...timing, openShare } : hasTiming ? timing : undefined;
-
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { circuitBreaker: next } },
-        openShare === undefined
-          ? "cleared breaker open share"
-          : `set breaker open share ${String(toPercent(openShare))}%`,
-        { coalesceKey: `breaker:${edge.id}` },
-      );
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <FieldHeading label="Circuit breaker, open share" inputId={inputId} help={BREAKER_HELP} />
-      <Input
-        id={inputId}
-        type="number"
-        className="font-mono"
-        unit="%"
-        min={0}
-        max={100}
-        step={1}
-        placeholder="no breaker"
-        value={text}
-        onChange={(event) => {
-          commit(event.target.value);
-        }}
-        onBlur={resetText}
-      />
-      <FieldHelp text={BREAKER_HELP} />
-    </div>
-  );
 }
 
 const FALLBACK_HELP =
@@ -876,53 +759,6 @@ function EdgeFallbackField({ edge }: { edge: Edge }) {
         ariaLabel="Fallback"
       />
       <FieldHelp text={FALLBACK_HELP} />
-    </div>
-  );
-}
-
-const NETWORK_HELP =
-  "Round trip to the far end, before it does any work. Spent inside the timeout, not added to it.";
-
-function EdgeNetworkField({ edge }: { edge: Edge }) {
-  const inputId = useId();
-  const store = useDesignStore();
-  const { text, setText, resetText } = useTextBuffer(
-    edge.networkMs === undefined ? "" : String(edge.networkMs),
-  );
-
-  const commit = (raw: string): void => {
-    setText(raw);
-
-    const declared = raw === "" ? undefined : Number(raw);
-    if (declared !== undefined && (!Number.isFinite(declared) || declared < 0)) return;
-
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { networkMs: declared } },
-        declared === undefined ? "cleared network latency" : `set network latency ${declared}ms`,
-        { coalesceKey: `networkMs:${edge.id}` },
-      );
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <FieldHeading label="Network" inputId={inputId} help={NETWORK_HELP} />
-      <Input
-        id={inputId}
-        type="number"
-        className="font-mono"
-        min={0}
-        step={1}
-        placeholder="none (same rack)"
-        unit="ms"
-        value={text}
-        onChange={(event) => {
-          commit(event.target.value);
-        }}
-        onBlur={resetText}
-      />
-      <FieldHelp text={NETWORK_HELP} />
     </div>
   );
 }

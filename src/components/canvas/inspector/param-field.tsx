@@ -11,7 +11,8 @@ import { splitFirstSentence } from "@/shared/lib/sentences";
 import { useTextBuffer } from "../use-text-buffer";
 import { ConfidenceMark } from "./confidence-mark";
 import { FieldSelect } from "./field-select";
-import { FigureInfo, toFigureSource } from "./figure-source";
+import { toFigureSource } from "./figure-source";
+import { SourcedField } from "./sourced-field";
 
 import type { ChosenSource } from "./figure-source";
 import type { ProvenanceSource } from "kzkt/primitives";
@@ -68,35 +69,41 @@ export function ParamField({
   // here rather than repeated as a cast in each arm above.
   const Field = FIELDS[spec.kind] as (props: FieldProps<Param>) => ReactNode;
 
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-        <span className="flex items-baseline gap-2">
+  const field = (
+    <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
+  );
+
+  // Free text never reaches the solver, so it is not a figure and has no source.
+  if (spec.kind === "text") {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
           <label htmlFor={fieldId}>{spec.label}</label>
-          {/* Free text never reaches the solver, so it is not a figure. */}
-          {spec.kind === "text" ? (
-            spec.help && <InfoHint subject={spec.label} text={spec.help} />
-          ) : (
-            <FigureInfo
-              figure={spec.label}
-              help={spec.help}
-              source={toFigureSource(value, provenance)}
-              // `Stated` has no meaning for a figure that the design does not state.
-              offered={
-                value === undefined ? ["measured", "default"] : ["measured", "stated", "default"]
-              }
-              defaultText={defaultText(spec)}
-              onChoose={onSourceChange}
-            />
-          )}
-          {confidence && <ConfidenceMark {...confidence} />}
+          {spec.help && <InfoHint subject={spec.label} text={spec.help} />}
         </span>
+        {field}
+        {spec.help && (
+          <span className="text-xs text-muted-foreground-subtle">{helpFirstSentence}</span>
+        )}
       </div>
-      <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
-      {spec.help && (
-        <span className="text-xs text-muted-foreground-subtle">{helpFirstSentence}</span>
-      )}
-    </div>
+    );
+  }
+
+  return (
+    <SourcedField
+      id={fieldId}
+      label={spec.label}
+      help={spec.help}
+      helpLine={helpFirstSentence}
+      source={toFigureSource(value, provenance)}
+      // `Stated` has no meaning for a figure that the design does not state.
+      offered={value === undefined ? ["measured", "default"] : ["measured", "stated", "default"]}
+      defaultText={defaultText(spec)}
+      onSourceChange={onSourceChange}
+      mark={confidence && <ConfidenceMark {...confidence} />}
+    >
+      {field}
+    </SourcedField>
   );
 }
 

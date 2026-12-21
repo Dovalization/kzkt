@@ -508,9 +508,6 @@
     "src/components/canvas/component-palette.tsx": {
       "onFieldKeyDown": 2
     },
-    "src/components/canvas/inspector/edge-panel.tsx": {
-      "commit": 1
-    },
     "src/components/canvas/inspector/node-panel.tsx": {
       "commitHold": 1,
       "commitReplicas": 1
