@@ -160,6 +160,11 @@ baseline:
         Single-digit-millisecond point reads on a warm working set. Generic
         across engines on purpose. A rule-of-thumb figure is for ratios and
         orderings. To size with it, enter your measured figure in its place.
+
+        A replica is one machine. One vendor figure has the same scope: Bigtable
+        on SSD states about 17,000 reads or 14,000 writes of rows a second for
+        each node. DynamoDB and Cosmos DB state theirs for each partition. Their
+        units depend on request size, so those figures do not compare.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-
