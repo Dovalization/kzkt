@@ -1,5 +1,6 @@
 import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments } from "@/board/edge-attachments";
+import { buildEdgeEndPatch } from "@/board/edge-end";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { getOpenFooterDrop } from "@/board/node-frame";
 import { getHitNodeId, pickAt } from "@/board/picking";
@@ -101,7 +102,7 @@ export const withPendingEnd = (
     : undefined;
 
   const edge: Edge = moved
-    ? { ...moved, [end]: { nodeId: onto.node } }
+    ? { ...moved, ...buildEdgeEndPatch(end, { nodeId: onto.node }) }
     : {
         id: PENDING_EDGE,
         from: { nodeId: pinnedEnd.node, ...(pinnedEnd.port ? { port: pinnedEnd.port } : {}) },

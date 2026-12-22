@@ -1,6 +1,7 @@
 import { applyCommands } from "kzkt/design/commands";
 
 import { withSpliceRoom } from "@/board/clearance";
+import { buildEdgeEndPatch } from "@/board/edge-end";
 import { getNewEdgeMode, handsOver } from "@/board/interaction/connect-edge";
 import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
 import { resolvePositions } from "@/board/layout";
@@ -101,7 +102,7 @@ export function planPlaceNode({
       {
         op: "patchEdge",
         edgeId: held,
-        patch: { [end]: { nodeId, ...(port ? { port } : {}) } },
+        patch: buildEdgeEndPatch(end, { nodeId, ...(port ? { port } : {}) }),
       },
     ];
   }
