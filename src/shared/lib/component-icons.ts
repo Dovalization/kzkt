@@ -24,11 +24,11 @@ const TYPE_ICON_NAMES = [
   "layers",
   "radio",
   "monitor-smartphone",
-  "building-2",
+  "building-complex",
   "door-open",
   "earth",
-  "scale",
-  "cable",
+  "graph-hub",
+  "graph-ring",
   "messages-square",
   "hard-hat",
   "snowflake",
@@ -38,6 +38,7 @@ const TYPE_ICON_NAMES = [
   "text-search",
   "chart-scatter",
   "logs",
+  "megaphone",
 ] as const;
 
 export type TypeIconName = (typeof TYPE_ICON_NAMES)[number];

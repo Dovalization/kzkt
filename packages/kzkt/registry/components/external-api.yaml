@@ -27,7 +27,7 @@ caveats:
   - "Retrying a refused call spends the same limit: each 429 retried is one
     more request against it."
 
-icon: building-2
+icon: building-complex
 
 ports:
   in:
