@@ -293,8 +293,8 @@ export const NothingBreaks: Story = {
         tone: "status-idle",
         figure: "≥16×",
         compactFigure: "≥16×",
-        caption: "no failures",
-        name: "Headroom at least 16×, no failures",
+        caption: "no limit reached",
+        name: "Headroom at least 16×, no limit reached",
         heading: "Headroom ≥16×",
       },
       {

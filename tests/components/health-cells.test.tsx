@@ -68,10 +68,35 @@ describe("the three cells", () => {
   it("show ≥16× past the top rung, and say it in words to a screen reader", () => {
     selectNode("records");
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom at least 16×, no failures");
+    expect(cellOf("headroom")).toHaveAccessibleName("Headroom at least 16×, no limit reached");
     expect(within(cellOf("headroom")).getByText("≥16×")).toBeInTheDocument();
-    expect(within(cellOf("headroom")).getByText("no failures")).toBeInTheDocument();
+    expect(within(cellOf("headroom")).getByText("no limit reached")).toBeInTheDocument();
     expect(within(cellOf("headroom", "compact")).getByText("≥16×")).toBeInTheDocument();
+  });
+
+  it("say that no limit was reached, not that nothing failed, on a node that fails because of another", () => {
+    const withLedgerDown = starter.nodes.map((node) =>
+      node.id === "ledger" ? { ...node, replicas: 0 } : node,
+    );
+    const ledgerDown: CanvasScene = {
+      name: "design",
+      design: { ...scene.design, design: { ...starter, nodes: withLedgerDown } },
+    };
+    render(
+      <CanvasProviders scene={ledgerDown}>
+        <NodePanelProbe nodeId="history" />
+      </CanvasProviders>,
+    );
+    const card = within(
+      document.querySelector<HTMLElement>("[data-slot=health-card]") ?? document.body,
+    );
+    const [now, headroom] = ["now", "headroom"].map((kind) =>
+      card.getAllByRole("button").find((each) => each.dataset.cell === kind),
+    );
+
+    expect(now).toHaveAccessibleName(/^Failing, /);
+    expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");
+    expect(headroom).not.toHaveTextContent(/fail/i);
   });
 });
 
@@ -83,7 +108,7 @@ describe("the panels past the ends of the ladder", () => {
     expect(await findPanel()).toHaveTextContent(/^Headroom ≥16×/);
     expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/^[\d.]+k? rps$/);
     expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
-    expect(panel.getByText("Tested up to 16× with no failures.")).toBeInTheDocument();
+    expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeInTheDocument();
   });
 
   it("say in one line that a node with no replicas has no utilisation to show", async () => {

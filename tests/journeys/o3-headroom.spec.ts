@@ -57,7 +57,7 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   });
 
   await expect(headroom).toContainText("≥16×");
-  await expect(headroom).toHaveAccessibleName("Headroom at least 16×, no failures");
+  await expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");
   await expect(headroom).not.toContainText("2.5×");
 });
 

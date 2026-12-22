@@ -1487,7 +1487,7 @@ The inspector shows three groups, in this order:
        footer says so: "The concurrency limit is reached first, at 43% utilisation." The footer
        has a lightbulb icon, and only this panel has a footer. Past the top rung, the heading is
        "Headroom ≥16×". The traffic is the traffic at the top rung, and the footer is "Tested up
-       to 16× with no failures." A node that fails at today's traffic has the heading "No
+       to 16× and it reached no limit." A node that fails at today's traffic has the heading "No
        headroom", in the tone of its status, and no traffic row. A node that is down has the
        heading "No headroom" and one line: "It answers no requests, so there is no headroom to
        measure."
@@ -1509,10 +1509,11 @@ The inspector shows three groups, in this order:
      screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency
      limit". Each caption fits on one line beside the widest status, "Pool exhausted". No line
      under the card repeats the reason, and the Now panel gives the utilisation.
-   - A node that holds at the top rung has the figure "≥16×" and the caption "no failures". The
+   - A node that holds at the top rung has the figure "≥16×" and the caption "no limit reached". The
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
-     reader says the sign in words: "Headroom at least 16×, no failures". The compact card and the
-     traffic strip also show "≥16×".
+     reader says the sign in words: "Headroom at least 16×, no limit reached". The compact card and the
+     traffic strip also show "≥16×". The caption is the same when the node fails because of
+     another node: the ladder reached none of its own limits.
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "≤1×", in the
      tone of the status that the node is in now. The ladder fails at its first rung, 1×, so the
      node gives way at 1× or below. The caption is the same limit as above, for example "shed
