@@ -83,7 +83,7 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
 
   const writePercent = Math.round((split?.writeShare ?? 0) * 100);
   const openStripButton = (
-    <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={openTrafficStrip}>
+    <Button variant="outline" size="sm" onClick={openTrafficStrip}>
       <Activity aria-hidden data-icon="inline-start" />
       Open the traffic strip
     </Button>
