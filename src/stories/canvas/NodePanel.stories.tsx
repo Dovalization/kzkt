@@ -271,7 +271,7 @@ export const HeadroomPanelPastTheTop: Story = {
     const panel = await openCellPanel(cell);
     await expect(panel.getByText("Traffic")).toBeVisible();
     await expect(panel.queryByText("Holds at")).toBeNull();
-    await expect(panel.getByText("Tested up to 16× with no failures.")).toBeVisible();
+    await expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeVisible();
   },
 };
 

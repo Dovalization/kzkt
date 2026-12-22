@@ -83,7 +83,7 @@ export const formatHeadroomFooter = (point: BreakingPoint): string | undefined =
 };
 
 export const formatPastCeilingFooter = (ceilingFactor: number): string =>
-  `Tested up to ${formatFactor(ceilingFactor)} with no failures.`;
+  `Tested up to ${formatFactor(ceilingFactor)} and it reached no limit.`;
 
 export const DOWN_LINE = "It answers no requests, so there is no utilisation to show.";
 export const DOWN_HEADROOM_LINE = "It answers no requests, so there is no headroom to measure.";

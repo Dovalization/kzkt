@@ -111,7 +111,7 @@ const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
 
 const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 const CEILING = formatFactor(CEILING_FACTOR);
-const NO_FAILURES = "no failures";
+const NO_LIMIT_REACHED = "no limit reached";
 
 /** The name and hover text of a Headroom cell at work. */
 const TRYING_WORDS = `Trying traffic up to ${CEILING}`;
@@ -325,8 +325,8 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           tone: STATUS_COLOUR.healthy,
           figure,
           compactFigure: figure,
-          caption: NO_FAILURES,
-          name: `Headroom ${spokenFigure}, ${NO_FAILURES}`,
+          caption: NO_LIMIT_REACHED,
+          name: `Headroom ${spokenFigure}, ${NO_LIMIT_REACHED}`,
           heading: (
             <>
               Headroom{" "}
