@@ -174,7 +174,7 @@ export function NodeName({ editing, title, placeholder, size }: NodeNameProps) {
         aria-describedby={hintId}
         onClick={editing.start}
         className={cn(
-          "group focus-ring -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left font-semibold hover:bg-accent/50",
+          "group -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left font-semibold outline-none",
           textSize,
         )}
       >
