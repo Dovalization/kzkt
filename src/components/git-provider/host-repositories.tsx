@@ -1,8 +1,6 @@
 import "server-only";
 
-import { sceneHref } from "@/app/scenes";
 import { RepositoryList } from "@/components/git-provider/repository-list";
-import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { fetchConnectionRepositories } from "@/git-provider/storage/connection-repositories";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
@@ -16,10 +14,6 @@ interface HostRepositoriesProps {
 
 export async function HostRepositories({ store, connection }: HostRepositoriesProps) {
   const entry = await fetchConnectionRepositories(connection);
-  const reconnectHref =
-    connection.credential.kind === "unavailable"
-      ? undefined
-      : sceneHref.connect(connection.gitProvider, connection.host);
 
   return (
     <RepositoryList
@@ -27,9 +21,10 @@ export async function HostRepositories({ store, connection }: HostRepositoriesPr
       repositories={entry.repositories}
       capability={entry.capability}
       listing={entry.listing}
-      installUrl={entry.installUrl}
-      reconnectHref={reconnectHref}
-      gitProviderName={GIT_PROVIDER_NAME[connection.gitProvider]}
+      gitProvider={connection.gitProvider}
+      host={connection.host}
+      canChooseRepositories={entry.installUrl !== undefined}
+      canReconnect={connection.credential.kind !== "unavailable"}
     />
   );
 }

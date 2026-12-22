@@ -1,14 +1,17 @@
-import Link from "next/link";
-
 import { sceneHref } from "@/app/scenes";
+import { ConnectionLink } from "@/components/git-provider/connection-link";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeading } from "@/components/ui/page-shell";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
+
+import type { GitProvider } from "@/git-provider/identity";
 
 export type UnreachableReason = "unauthorized" | "unavailable";
 
 interface UnreachableProps {
   reason: UnreachableReason;
+  gitProvider: GitProvider;
   host: string;
 }
 
@@ -26,7 +29,7 @@ const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = 
   },
 };
 
-export function Unreachable({ reason, host }: UnreachableProps) {
+export function Unreachable({ reason, gitProvider, host }: UnreachableProps) {
   const { title, lede } = EXPLANATION[reason];
 
   return (
@@ -38,15 +41,12 @@ export function Unreachable({ reason, host }: UnreachableProps) {
       />
 
       {reason === "unauthorized" && (
-        // An anchor wearing `buttonVariants`, for the reason `not-found.tsx`
-        // spells out: this navigates, and a `Button` rendering a `Link` either
-        // warns or lies about what pressing it does.
-        <Link
-          href={sceneHref.connections()}
+        <ConnectionLink
+          action={{ kind: "connect", gitProvider, host }}
           className={cn(buttonVariants({ size: "sm" }), "self-start")}
         >
-          Open connections
-        </Link>
+          Reconnect {GIT_PROVIDER_NAME[gitProvider]}
+        </ConnectionLink>
       )}
     </>
   );

@@ -1,6 +1,6 @@
 "use server";
 
-import { findConnectableGitProviders } from "@/git-provider/config";
+import { findClientHost, findConnectableGitProviders } from "@/git-provider/config";
 import { buildInstallUrl } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
@@ -28,15 +28,11 @@ export interface ConnectionPlace {
   host: string;
 }
 
-/** Where a person chooses the repositories that KZKT may use. */
-export interface RepositoryChoice extends ConnectionPlace {
-  url: string;
-}
-
 export type PublishTargets =
-  | { kind: "listed"; targets: PublishTarget[]; repositoryChoices: RepositoryChoice[] }
-  /** No Git provider is connected. `connectable` are the ones that this deployment offers. */
-  | { kind: "unconnected"; connectable: GitProvider[] }
+  /** `choosable` are the connections with a page where a person chooses repositories. */
+  | { kind: "listed"; targets: PublishTarget[]; choosable: ConnectionPlace[] }
+  /** No Git provider is connected. `connectable` are the places that this deployment offers. */
+  | { kind: "unconnected"; connectable: ConnectionPlace[] }
   /** Every connection was refused. Reconnecting is the only thing that helps. */
   | { kind: "unauthorized"; refused: ConnectionPlace[] }
   /** Nothing could answer — a rate limit, an outage, a provider with no adapter. */
@@ -72,7 +68,11 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
 
   const connections = Object.values(await readCurrentConnections());
   if (connections.length === 0) {
-    return succeed({ kind: "unconnected", connectable: findConnectableGitProviders(env) });
+    const connectable = findConnectableGitProviders(env).map((gitProvider) => ({
+      gitProvider,
+      host: findClientHost(env, gitProvider),
+    }));
+    return succeed({ kind: "unconnected", connectable });
   }
 
   const listings = await Promise.all(connections.map(listRepositoriesOf));
@@ -98,10 +98,11 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
         isPrivate: each.isPrivate,
       })),
     ),
-    repositoryChoices: listed.flatMap(({ connection }) => {
-      const url =
-        connection.gitProvider === "github" ? buildInstallUrl(env, connection.host) : undefined;
-      return url === undefined ? [] : [{ ...toPlace(connection), url }];
-    }),
+    choosable: listed
+      .map(({ connection }) => toPlace(connection))
+      .filter(
+        ({ gitProvider, host }) =>
+          gitProvider === "github" && buildInstallUrl(env, host) !== undefined,
+      ),
   });
 }

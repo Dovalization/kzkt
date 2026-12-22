@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { toDesignName } from "kzkt/design/format/discover";
 import { toDesignDocument } from "kzkt/design/format/document";
@@ -32,6 +32,7 @@ import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { StatusItem } from "@/components/canvas/status-bar";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { saveAsFile } from "@/components/designs/save-as-file";
+import { useReturnAddress } from "@/components/git-provider/connection-link";
 import { Badge } from "@/components/ui/badge";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import {
@@ -44,6 +45,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
+import { usePublishReturn } from "@/components/workspace/publish-return";
 import { toBranchName } from "@/git-provider/commit-message";
 import { toProposal } from "@/git-provider/propose";
 import { TEXT_TONE } from "@/shared/lib/colours";
@@ -119,6 +121,11 @@ const toneClass = (state: LocalRepositoryState): string | undefined => {
   const tone = TONE[state];
   return tone === undefined ? undefined : TEXT_TONE[tone];
 };
+
+interface RemoteActionsProps {
+  repository: BoundRepository;
+  isPublishReturn: boolean;
+}
 
 interface GitPanelProps {
   /**
@@ -214,9 +221,23 @@ export function GitControls() {
    */
   const [isListOpen, setIsListOpen] = useState(false);
 
+  /*
+   * Publish was open here before a trip to connect, so this panel and the dialog in it open again.
+   * Closing the panel forgets it, or the dialog would open each time that the panel does.
+   */
+  const address = useReturnAddress();
+  const [isPublishReturn, setIsPublishReturn] = useState(false);
+  const openPublish = useCallback(() => {
+    setIsOpen(true);
+    setIsPublishReturn(true);
+  }, []);
+  usePublishReturn({ address, isReady: repository !== null, open: openPublish });
+
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
-    if (!open) setIsListOpen(false);
+    if (open) return;
+    setIsListOpen(false);
+    setIsPublishReturn(false);
   };
 
   const toAddress = useBranchAddress();
@@ -364,7 +385,9 @@ export function GitControls() {
           isListOpen={isListOpen}
           onToggleBranches={onToggleBranches}
           branchActions={<BranchActions repository={repository} />}
-          remoteActions={<RemoteActions repository={repository} />}
+          remoteActions={
+            <RemoteActions repository={repository} isPublishReturn={isPublishReturn} />
+          }
         />
 
         {/*
@@ -569,7 +592,7 @@ function GitPanel({
         {/* The provider's own words. "Cannot reach the repository" sends people
             to a server log; "Resource not accessible by integration" sends them
             to the App's permissions, which is where the answer is. */}
-        {state === "not-connected" && <PushNotConnected />}
+        {state === "not-connected" && remote && <PushNotConnected remote={remote} />}
         {failure && (
           <p className={cn("text-xs", needsAttention(state) && TEXT_TONE["status-saturated"])}>
             {failure}
@@ -631,7 +654,7 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
  * the difference — so publishing takes a cloud, which says "somewhere else",
  * and the bundle takes a package, which says "a file you keep".
  */
-function RemoteActions({ repository }: { repository: BoundRepository }) {
+function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   const designStore = useDesignStore();
   const { branch, hasRemote, remoteBranches, commitsAhead } = repository.snapshot;
   const { remote, designPath } = repository.home;
@@ -689,6 +712,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
           workspaceId={repository.home.workspaceId}
           repositoryId={repository.home.repositoryId}
           design={toDesignName(repository.home.designPath)}
+          isInitiallyOpen={isPublishReturn}
           trigger={
             <ActionRow
               icon={<CloudUpload className="size-3.5" />}

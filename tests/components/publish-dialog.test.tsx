@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { PublishTargets } from "@/app/designs/actions";
+import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { Result } from "@/shared/utils/result";
 
 /** Each reason that a design cannot be published now, and the link that clears it. */
@@ -14,23 +14,34 @@ const fetchPublishTargets = vi.fn<() => Promise<Result<PublishTargets>>>();
 vi.mock("@/app/designs/actions", () => ({ fetchPublishTargets: () => fetchPublishTargets() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/designs/local/public/checkout",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-const openWith = async (answer: Result<PublishTargets>) => {
+const open = async (answer: Result<PublishTargets>) => {
   fetchPublishTargets.mockResolvedValue(answer);
-  const user = userEvent.setup();
-  render(<PublishDialog workspaceId="store" repositoryId="local-1" design="checkout" />);
-  await user.click(screen.getByRole("button", { name: "Publish to a repository" }));
+  const view = render(
+    <PublishDialog workspaceId="store" repositoryId="local-1" design="checkout" />,
+  );
+  await userEvent.setup().click(screen.getByRole("button", { name: "Publish to a repository" }));
+  return view;
+};
+
+const openWith = async (answer: Result<PublishTargets>) => {
+  await open(answer);
   return within(await screen.findByRole("dialog"));
 };
+
+const openWithTargets = (targets: PublishTarget[]) =>
+  open(succeed({ kind: "listed", targets, choosable: [GITHUB] }));
 
 beforeEach(() => {
   fetchPublishTargets.mockReset();
 });
 
 const GITHUB = { gitProvider: "github", host: "github.com" } as const;
-const INSTALL_URL = "https://github.com/apps/kzkt/installations/new";
+const RETURN_TO = "returnTo=%2Fdesigns%2Flocal%2Fpublic%2Fcheckout";
+const FIXED = "Every commit here is sent, in order, under the message it was written with.";
 
 describe("publishing with nowhere to go yet", () => {
   it.each<[string, Result<PublishTargets>, string, string, string]>([
@@ -43,34 +54,61 @@ describe("publishing with nowhere to go yet", () => {
     ],
     [
       "nothing is connected",
-      succeed({ kind: "unconnected", connectable: ["github"] }),
+      succeed({ kind: "unconnected", connectable: [GITHUB] }),
       "Connect a Git provider to publish this design. It stays in this browser until then.",
       "Connect GitHub",
-      "/connect/github",
+      `/connect/github?host=github.com&${RETURN_TO}`,
     ],
     [
       "the connection is refused",
       succeed({ kind: "unauthorized", refused: [GITHUB] }),
       "GitHub refused this connection, so KZKT cannot list your repositories. Reconnect to use it again. Your design stays in this browser.",
       "Reconnect GitHub",
-      "/connect/github?host=github.com",
+      `/connect/github?host=github.com&${RETURN_TO}`,
     ],
     [
       "no repository is chosen",
       succeed({
         kind: "listed",
         targets: [],
-        repositoryChoices: [{ ...GITHUB, url: INSTALL_URL }],
+        choosable: [GITHUB],
       }),
       "KZKT has no repository to write to yet. Choose which ones it may use on GitHub.",
       "Choose repositories",
-      INSTALL_URL,
+      `/connect/github/repositories?host=github.com&${RETURN_TO}`,
     ],
   ])("says what to do where %s", async (_case, answer, text, label, href) => {
     const dialog = await openWith(answer);
 
     expect(await dialog.findByText(text)).toBeDefined();
     expect(dialog.getByRole("link", { name: label }).getAttribute("href")).toBe(href);
+  });
+
+  it("remembers that it was open, when a person leaves by one of its links", async () => {
+    const dialog = await openWith(succeed({ kind: "unconnected", connectable: [GITHUB] }));
+    const link = await dialog.findByRole("link", { name: "Connect GitHub" });
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+    });
+
+    await userEvent.setup().click(link);
+
+    expect(sessionStorage.getItem("kzkt.publish-return")).toBe("/designs/local/public/checkout");
+  });
+
+  it("says that the list is of installed repositories only where it lists some", async () => {
+    const target = {
+      ...GITHUB,
+      projectPath: "acme/designs",
+      defaultBranch: "main",
+      isPrivate: true,
+    };
+    const { unmount } = await openWithTargets([]);
+    expect(await screen.findByText(FIXED)).toBeDefined();
+    unmount();
+
+    await openWithTargets([target]);
+    expect(await screen.findByText(/repositories KZKT was installed on/)).toBeDefined();
   });
 
   it("gives any other failure in its own words, and no link", async () => {

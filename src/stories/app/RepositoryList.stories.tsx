@@ -40,8 +40,6 @@ const repository = (projectPath: string, over: Partial<ProviderRepository> = {})
     ...over,
   }) satisfies ProviderRepository;
 
-const INSTALL_URL = "https://github.com/apps/kzkt/installations/new";
-
 export const Default: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
@@ -52,15 +50,19 @@ export const Default: Story = {
       repository("octocat/hello-world", { defaultBranch: "master" }),
     ],
     capability: "repositories",
-    installUrl: INSTALL_URL,
-    reconnectHref: "/connect/github?host=github.com",
-    gitProviderName: "GitHub",
+    canChooseRepositories: true,
+    canReconnect: true,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     // Also where some repositories are chosen: it is the way to add one.
     await expect(
       canvas.getByRole("link", { name: "Choose repositories on GitHub" }),
-    ).toHaveAttribute("href", INSTALL_URL);
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/connect\/github\/repositories\?host=github\.com&returnTo=/),
+    );
   },
 };
 
@@ -71,9 +73,10 @@ export const NotOnThisDeployment: Story = {
     listing: "unauthorized",
     repositories: [],
     capability: "repositories",
-    installUrl: undefined,
-    reconnectHref: undefined,
-    gitProviderName: "GitHub",
+    canChooseRepositories: false,
+    canReconnect: false,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/not available on this deployment/i)).toBeVisible();
@@ -102,8 +105,9 @@ export const NestedProjectPath: Story = {
         isPrivate: true,
       },
     ],
-    gitProviderName: "GitLab",
-    installUrl: undefined,
+    gitProvider: "gitlab",
+    host: "git.acme.test",
+    canChooseRepositories: false,
   },
   play: async ({ canvas }) => {
     expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
@@ -123,9 +127,10 @@ export const NeedsInstall: Story = {
     listing: "listed",
     repositories: [],
     capability: "identity",
-    installUrl: INSTALL_URL,
-    reconnectHref: "/connect/github?host=github.com",
-    gitProviderName: "GitHub",
+    canChooseRepositories: true,
+    canReconnect: true,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("link", { name: /choose repositories/i })).toBeVisible();
@@ -146,9 +151,10 @@ export const InstalledOnNothing: Story = {
     listing: "listed",
     repositories: [],
     capability: "repositories",
-    installUrl: INSTALL_URL,
-    reconnectHref: "/connect/github?host=github.com",
-    gitProviderName: "GitHub",
+    canChooseRepositories: true,
+    canReconnect: true,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/no repositories came back/i)).toBeVisible();
@@ -161,9 +167,10 @@ export const CredentialRejected: Story = {
     listing: "unauthorized",
     repositories: [],
     capability: "repositories",
-    installUrl: "https://github.com/apps/kzkt-dev/installations/new",
-    reconnectHref: "/connect/github?host=github.com",
-    gitProviderName: "GitHub",
+    canChooseRepositories: true,
+    canReconnect: true,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/refused this connection/i)).toBeVisible();
@@ -186,9 +193,10 @@ export const ProviderUnavailable: Story = {
     listing: "unavailable",
     repositories: [],
     capability: "repositories",
-    installUrl: "https://github.com/apps/kzkt-dev/installations/new",
-    reconnectHref: "/connect/github?host=github.com",
-    gitProviderName: "GitHub",
+    canChooseRepositories: true,
+    canReconnect: true,
+    gitProvider: "github",
+    host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/could not be reached/i)).toBeVisible();

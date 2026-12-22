@@ -614,9 +614,6 @@
     "src/components/git-provider/designs-in-repository.tsx": {
       "DesignsInRepository": 1
     },
-    "src/components/git-provider/unreachable.tsx": {
-      "Unreachable": 1
-    },
     "src/components/ui/app-header.tsx": {
       "AppHeader": 1
     }

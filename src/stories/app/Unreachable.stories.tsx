@@ -41,17 +41,20 @@ type Story = StoryObj<typeof meta>;
  * whole reason this case is told apart from the one below.
  */
 export const Unauthorized: Story = {
-  args: { reason: "unauthorized", host: "github.com" },
+  args: { reason: "unauthorized", gitProvider: "github", host: "github.com" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     // A LINK, not a button. Both look identical and only one is honest about
     // what pressing it does — `eslint.config.ts` holds the rule now.
-    const control = canvas.getByRole("link", { name: /open connections/i });
+    const control = canvas.getByRole("link", { name: "Reconnect GitHub" });
 
     await expect(control).toBeVisible();
-    await expect(control).toHaveAttribute("href", "/connections");
-    await expect(canvas.queryByRole("button", { name: /open connections/i })).toBeNull();
+    await expect(control).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/connect\/github\?host=github\.com&returnTo=/),
+    );
+    await expect(canvas.queryByRole("button", { name: /reconnect/i })).toBeNull();
   },
 };
 
@@ -61,11 +64,11 @@ export const Unauthorized: Story = {
  * that does not help.
  */
 export const Unavailable: Story = {
-  args: { reason: "unavailable", host: "gitlab.example.com" },
+  args: { reason: "unavailable", gitProvider: "github", host: "github.com" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.queryByRole("link", { name: /open connections/i })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: /reconnect/i })).toBeNull();
     await expect(canvas.getByText(/could not answer/i)).toBeVisible();
   },
 };

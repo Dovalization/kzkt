@@ -149,7 +149,7 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
     // this inside the way the host and repository views already are.
     return (
       <PageShell account={<AccountPanel />}>
-        <Unreachable reason={reached} host={host} />
+        <Unreachable reason={reached.reason} gitProvider={reached.gitProvider} host={host} />
       </PageShell>
     );
   }
@@ -251,7 +251,9 @@ interface RepositoryViewProps {
 
 async function RepositoryView({ host, projectPath, workspaceId, author }: RepositoryViewProps) {
   const reached = await findReachedRepository(host, projectPath);
-  if (isUnreachable(reached)) return <Unreachable reason={reached} host={host} />;
+  if (isUnreachable(reached)) {
+    return <Unreachable reason={reached.reason} gitProvider={reached.gitProvider} host={host} />;
+  }
   if (!reached) notFound();
 
   const { repository, branch } = reached;
