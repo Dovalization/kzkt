@@ -5,9 +5,10 @@ import { PageHeading } from "@/components/ui/page-shell";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
 
+import type { ConnectionStanding } from "@/git-provider/connection-standing";
 import type { GitProvider } from "@/git-provider/identity";
 
-export type UnreachableReason = "unauthorized" | "unavailable";
+export type UnreachableReason = Extract<ConnectionStanding["kind"], "refused" | "no-answer">;
 
 interface UnreachableProps {
   reason: UnreachableReason;
@@ -16,14 +17,14 @@ interface UnreachableProps {
 }
 
 const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = {
-  unauthorized: {
+  refused: {
     title: "That connection needs reconnecting",
     // The same sentence `connection-list.tsx` shows, deliberately: a user who
     // arrives here and then opens Connections should meet one explanation, not
     // two that have to be reconciled.
     lede: "The credential expired or was revoked. Reconnect to use it again — the design is still there, and nothing has been lost.",
   },
-  unavailable: {
+  "no-answer": {
     title: "That host could not answer",
     lede: "The Git provider did not respond — a rate limit, an outage, or a bad gateway. Nothing is wrong with the design, and trying again shortly is usually enough.",
   },
@@ -40,7 +41,7 @@ export function Unreachable({ reason, gitProvider, host }: UnreachableProps) {
         lede={`${lede} (${host})`}
       />
 
-      {reason === "unauthorized" && (
+      {reason === "refused" && (
         <ConnectionLink
           action={{ kind: "connect", gitProvider, host }}
           className={cn(buttonVariants({ size: "sm" }), "self-start")}

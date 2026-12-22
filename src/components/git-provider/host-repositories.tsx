@@ -1,7 +1,10 @@
 import "server-only";
 
 import { RepositoryList } from "@/components/git-provider/repository-list";
-import { fetchConnectionRepositories } from "@/git-provider/storage/connection-repositories";
+import {
+  canChooseRepositories,
+  fetchConnectionStanding,
+} from "@/git-provider/storage/read-connection-standing";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type { LocalStore } from "@/workspace/local-store";
@@ -13,18 +16,16 @@ interface HostRepositoriesProps {
 }
 
 export async function HostRepositories({ store, connection }: HostRepositoriesProps) {
-  const entry = await fetchConnectionRepositories(connection);
+  const standing = await fetchConnectionStanding(connection);
+  const hasChoicePage = canChooseRepositories(connection);
 
   return (
     <RepositoryList
       store={store}
-      repositories={entry.repositories}
-      capability={entry.capability}
-      listing={entry.listing}
+      standing={standing}
       gitProvider={connection.gitProvider}
       host={connection.host}
-      canChooseRepositories={entry.installUrl !== undefined}
-      canReconnect={connection.credential.kind !== "unavailable"}
+      canChooseRepositories={hasChoicePage}
     />
   );
 }

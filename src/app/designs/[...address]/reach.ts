@@ -1,16 +1,14 @@
 import "server-only";
 
 import { findConnectionByHost } from "@/git-provider/storage/connections";
-import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
+import { fetchConnectionStanding } from "@/git-provider/storage/read-connection-standing";
 
 import type { UnreachableReason } from "@/components/git-provider/unreachable";
 import type { GitProvider } from "@/git-provider/identity";
-import type { GitProviderPort } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
 
-/** The connection a host names, the port it opens, and nothing more. */
+/** A repository that the person's connection lists, and its default branch. */
 export interface Reached {
-  port: GitProviderPort;
   repository: Repository;
   branch: string;
 }
@@ -55,29 +53,20 @@ export const findReachedRepository = async (
   const connection = await findConnectionByHost(host);
   if (!connection) return undefined;
 
-  const { kind } = connection.credential;
-  if (kind === "expired" || kind === "revoked") {
-    return { reason: "unauthorized", gitProvider: connection.gitProvider };
+  const { gitProvider } = connection;
+  const standing = await fetchConnectionStanding(connection);
+  // Apart from a repository that is not in the list: a refused token and a repository that is not
+  // there are two answers, and `notFound` for both put a bare 404 in front of a refused token.
+  if (standing.kind === "refused" || standing.kind === "no-answer") {
+    return { reason: standing.kind, gitProvider };
   }
+  if (standing.kind !== "ready") return undefined;
 
-  const port = createGitProviderPort(connection);
-  if (!port) return undefined;
-
-  const listing = await port.listRepositories();
-  // Not folded into the `find` below: an active credential that the Git
-  // provider refuses with a 401 and a listing that simply does not contain this
-  // repository are different answers, and giving both to `notFound` put a bare
-  // 404 in front of a refused token.
-  if (listing.kind !== "listed") {
-    return { reason: listing.kind, gitProvider: connection.gitProvider };
-  }
-
-  const summary = listing.repositories.find((each) => each.repository.projectPath === projectPath);
+  const summary = standing.repositories.find((each) => each.repository.projectPath === projectPath);
   if (!summary) return undefined;
 
   return {
-    port,
-    repository: { gitProvider: connection.gitProvider, host: connection.host, projectPath },
+    repository: { gitProvider, host: connection.host, projectPath },
     branch: summary.defaultBranch,
   };
 };

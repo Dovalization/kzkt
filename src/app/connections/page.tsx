@@ -16,14 +16,15 @@ import {
   GIT_PROVIDER_NAME,
 } from "@/git-provider/config";
 import { buildConnectionKey } from "@/git-provider/identity";
-import { buildInstallUrl, toCapability } from "@/git-provider/install";
+import { buildInstallUrl } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
+import { fetchConnectionStanding } from "@/git-provider/storage/read-connection-standing";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
+import type { ConnectionStanding } from "@/git-provider/connection-standing";
 import type { PublicConnection } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
@@ -142,24 +143,29 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   );
 }
 
-/**
- * Every connection's summary, with `capability` re-derived from the provider.
- *
- * Only for connections there is a port for — a GitLab connection keeps what it
- * was given, because nothing here can check it and overwriting a true value
- * with a guess is worse than leaving it.
- */
-async function derivedCapabilities(summaries: PublicConnection[]): Promise<PublicConnection[]> {
+/** A connection's summary, as the Git provider sees it now and not as the session last did. */
+const toCurrentSummary = (
+  summary: PublicConnection,
+  standing: ConnectionStanding,
+): PublicConnection => {
+  if (standing.kind === "ready") return { ...summary, capability: "repositories" };
+  if (standing.kind === "nothing-chosen") return { ...summary, capability: "identity" };
+  // A credential that looks good here and that the provider refuses. The row offers the reconnect.
+  if (standing.kind === "refused" && summary.credentialStatus === "active") {
+    return { ...summary, credentialStatus: "revoked" };
+  }
+  return summary;
+};
+
+async function fetchCurrentSummaries(summaries: PublicConnection[]): Promise<PublicConnection[]> {
   const connections = await readCurrentConnections();
 
   return Promise.all(
     summaries.map(async (summary) => {
-      const port = createGitProviderPort(connections[summary.connectionKey] ?? EMPTY_CONNECTION);
-      if (!port) return summary;
-
-      const listing = await port.listRepositories();
-      const capability = toCapability(listing, summary.capability);
-      return { ...summary, capability };
+      const connection = connections[summary.connectionKey];
+      return connection === undefined
+        ? summary
+        : toCurrentSummary(summary, await fetchConnectionStanding(connection));
     }),
   );
 }
@@ -181,24 +187,9 @@ interface ConnectionsProps {
  * ourselves wrote earlier.
  */
 async function Connections({ summaries, installUrls }: ConnectionsProps) {
-  const connections = await derivedCapabilities(summaries);
+  const connections = await fetchCurrentSummaries(summaries);
   return <ConnectionList connections={connections} installUrls={installUrls} />;
 }
-
-/**
- * A connection that cannot produce a port, for the key that names nothing.
- *
- * A summary with no matching credential should not happen — both come off the
- * same token — and if it ever does, the honest answer is "not readable" rather
- * than a crash on a page whose job is to show what is connected.
- */
-const EMPTY_CONNECTION = {
-  gitProvider: "github",
-  host: "github.com",
-  capability: "identity",
-  source: "connect",
-  credential: { kind: "expired" },
-} as const;
 
 /**
  * The copy lives here rather than in the redirect, because a reason travels in

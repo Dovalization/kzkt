@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>;
  * whole reason this case is told apart from the one below.
  */
 export const Unauthorized: Story = {
-  args: { reason: "unauthorized", gitProvider: "github", host: "github.com" },
+  args: { reason: "refused", gitProvider: "github", host: "github.com" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -64,7 +64,7 @@ export const Unauthorized: Story = {
  * that does not help.
  */
 export const Unavailable: Story = {
-  args: { reason: "unavailable", gitProvider: "github", host: "github.com" },
+  args: { reason: "no-answer", gitProvider: "github", host: "github.com" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 

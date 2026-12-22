@@ -151,9 +151,6 @@
       "callbackUrl": 1,
       "connectionsWith": 1
     },
-    "src/app/connections/page.tsx": {
-      "derivedCapabilities": 1
-    },
     "src/app/error.tsx": {
       "whatAReloadDoes": 1
     },
