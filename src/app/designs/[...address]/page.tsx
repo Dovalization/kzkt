@@ -13,6 +13,7 @@ import { findReachedRepository, isUnreachable } from "@/app/designs/[...address]
 import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { AccessStep } from "@/components/git-provider/access-step";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
@@ -22,6 +23,7 @@ import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
+import { UnpushedCommits } from "@/components/workspace/unpushed-commits";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import {
   buildRepositoryUrl,
@@ -32,6 +34,7 @@ import {
 import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { toRepositoryId } from "@/workspace/repository";
 
+import type { Unreached } from "@/app/designs/[...address]/reach";
 import type { LocalStore } from "@/workspace/local-store";
 import type { Metadata } from "next";
 
@@ -149,7 +152,13 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
     // this inside the way the host and repository views already are.
     return (
       <PageShell account={<AccountPanel />}>
-        <Unreachable reason={reached.reason} gitProvider={reached.gitProvider} host={host} />
+        <UnreachedView
+          unreached={reached}
+          subject="design"
+          host={host}
+          projectPath={projectPath}
+          workspaceId={workspaceId}
+        />
       </PageShell>
     );
   }
@@ -173,6 +182,50 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
       account={<AccountPanel />}
     />
   );
+}
+
+interface UnreachedViewProps {
+  unreached: Unreached;
+  /** What the address names, for the title. */
+  subject: "design" | "repository";
+  host: string;
+  projectPath: string;
+  workspaceId: string;
+}
+
+/** An address that this person cannot open now, and what they can do about it. */
+function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: UnreachedViewProps) {
+  const { gitProvider } = unreached;
+
+  if (unreached.reason === "not-connected") {
+    const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
+    const repositoryId = toRepositoryId({ gitProvider, host, projectPath });
+    return (
+      <AccessStep
+        title={`${connectLabel} to open this ${subject}`}
+        step={{ kind: "connect", gitProvider, host, label: connectLabel }}
+      >
+        <UnpushedCommits workspaceId={workspaceId} repositoryId={repositoryId} />
+      </AccessStep>
+    );
+  }
+
+  if (unreached.reason === "not-listed") {
+    const choice = {
+      kind: "choose-repositories",
+      gitProvider,
+      host,
+      label: "Choose repositories",
+    } as const;
+    return (
+      <AccessStep
+        title="No access to this repository"
+        step={unreached.canChooseRepositories ? choice : undefined}
+      />
+    );
+  }
+
+  return <Unreachable reason={unreached.reason} gitProvider={gitProvider} host={host} />;
 }
 
 /** Every repository KZKT can read on one server. */
@@ -252,7 +305,15 @@ interface RepositoryViewProps {
 async function RepositoryView({ host, projectPath, workspaceId, author }: RepositoryViewProps) {
   const reached = await findReachedRepository(host, projectPath);
   if (isUnreachable(reached)) {
-    return <Unreachable reason={reached.reason} gitProvider={reached.gitProvider} host={host} />;
+    return (
+      <UnreachedView
+        unreached={reached}
+        subject="repository"
+        host={host}
+        projectPath={projectPath}
+        workspaceId={workspaceId}
+      />
+    );
   }
   if (!reached) notFound();
 

@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 
 /**
  * What the page of a design at a Git provider does with the credential of the connection.
  *
- * A credential that is dead tells the owner to reconnect. A missing connection and a repository that
- * the listing does not hold are 404, so that a path of somebody else's repository says nothing.
+ * Each answer but one has a step that may help the person. None of them says whether somebody else's
+ * repository exists, so a repository that is hidden and one that is not there read the same.
  */
 
 const findConnectionByHost = vi.fn<(host: string) => Promise<GitProviderConnection | undefined>>();
@@ -29,12 +29,21 @@ const stubFetchWith = (response: Response) => {
   return fetchStub;
 };
 
-const reachAcmeDesigns = async () => {
+const reach = async (host: string, projectPath: string) => {
   const { findReachedRepository } = await import("@/app/designs/[...address]/reach");
-  return findReachedRepository("github.com", "acme/designs");
+  return findReachedRepository(host, projectPath);
 };
+const reachAcmeDesigns = () => reach("github.com", "acme/designs");
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubEnv("AUTH_GITHUB_ID", "client");
+  vi.stubEnv("AUTH_GITHUB_SECRET", "client-value");
+  vi.stubEnv("AUTH_GITHUB_APP_SLUG", "kzkt");
+});
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   findConnectionByHost.mockReset();
 });
@@ -66,20 +75,40 @@ describe("reaching a repository through a connection", () => {
     expect(await reachAcmeDesigns()).toBeUndefined();
   });
 
-  it("is not found when no connection names the host", async () => {
+  it("asks for a connection to a host that this deployment serves, whatever the path says", async () => {
     findConnectionByHost.mockResolvedValue(undefined);
+    const fetchStub = stubFetchWith(new Response("", { status: 200 }));
 
-    expect(await reachAcmeDesigns()).toBeUndefined();
+    const answer = await reachAcmeDesigns();
+    expect(answer).toEqual({ reason: "not-connected", gitProvider: "github" });
+    expect(await reach("github.com", "nobody/no-such-repository")).toEqual(answer);
+    expect(fetchStub).not.toHaveBeenCalled();
   });
 
-  it("is not found when the listing does not hold the repository", async () => {
+  it("is not found when the host is not one that this deployment serves", async () => {
+    findConnectionByHost.mockResolvedValue(undefined);
+
+    expect(await reach("git.evil.test", "acme/designs")).toBeUndefined();
+  });
+
+  it("gives one answer for a repository that is hidden and one that does not exist", async () => {
     findConnectionByHost.mockResolvedValue(
       connectionWith({ kind: "active", accessToken: "token" }),
     );
-    stubFetchWith(
-      new Response(JSON.stringify({ total_count: 0, installations: [] }), { status: 200 }),
+    const fetchStub = vi.fn(async () =>
+      Promise.resolve(Response.json({ total_count: 0, installations: [] })),
     );
+    vi.stubGlobal("fetch", fetchStub);
 
-    expect(await reachAcmeDesigns()).toBeUndefined();
+    const hidden = await reachAcmeDesigns();
+    const missing = await reach("github.com", "nobody/no-such-repository");
+    expect(hidden).toEqual({
+      reason: "not-listed",
+      gitProvider: "github",
+      canChooseRepositories: true,
+    });
+    expect(missing).toEqual(hidden);
+    // The path never reaches the Git provider, so nothing it says can depend on it.
+    expect(JSON.stringify(fetchStub.mock.calls)).not.toContain("no-such-repository");
   });
 });
