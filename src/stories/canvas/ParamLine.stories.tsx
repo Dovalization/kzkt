@@ -148,9 +148,13 @@ export const FromTheCorpus: Story = {
       {[...components.values()]
         .filter((component) => component.params.length > 0)
         .slice(0, 3)
-        .flatMap((component) => component.params)
-        .map((spec) => (
-          <ParamLine key={spec.key} columnClassName={ONE_COLUMN} figure={figure(spec, undefined)} />
+        .flatMap((component) => component.params.map((spec) => ({ id: component.id, spec })))
+        .map(({ id, spec }) => (
+          <ParamLine
+            key={`${id}:${spec.key}`}
+            columnClassName={ONE_COLUMN}
+            figure={figure(spec, undefined)}
+          />
         ))}
     </>
   ),
