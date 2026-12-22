@@ -76,6 +76,18 @@ describe("the readings of a node: how much, how long, how it fails, what it cost
     ).not.toContain("Backlog");
   });
 
+  it("keep three when the header is compact, with the errors of all that answers a call", () => {
+    const compactOf = (nodeId: string) =>
+      readingsOf({ scenarioId: "checkout.fan-out", nodeId }).compact.map((each) => each.label);
+
+    expect(compactOf("orders")).toEqual(["Offered", "p99", "Errors"]);
+    expect(compactOf("edge")).toEqual(["Offered", "p99", "Errors"]);
+    expect(compactOf("ledger")).toEqual(["Offered", "p99", "Errors"]);
+    expect(compactOf("history")).toEqual(["Hit rate", "p99", "Errors"]);
+    expect(compactOf("notify")).toEqual(["Backlog", "In queue", "Offered"]);
+    expect(compactOf("client")).toEqual(["Sends", "p99", "Errors"]);
+  });
+
   it("have no cost and no capacity on a client", () => {
     expect(labelsOf({ scenarioId: "checkout.fan-out", nodeId: "client" })).toEqual([
       "Sends",

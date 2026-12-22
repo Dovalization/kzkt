@@ -162,7 +162,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     });
   const failedShare =
     state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;
-  const { cells: healthCells, compactCells } = useHealthCells({
+  const { cells: healthCells } = useHealthCells({
     nodeId: node.id,
     status: state?.status ?? "idle",
     statusLabel: state ? STATUS_LABEL[state.status] : "",
@@ -195,7 +195,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         subtitleTag={componentGuess}
         subtitle={subtitle}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
-        compactCard={hasCard && <CompactHealthCard cells={compactCells} />}
+        compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
       />
