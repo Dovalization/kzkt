@@ -52,6 +52,7 @@ export default async function DesignsPage() {
     <NewDesign store={store} author={author} gitProviders={gitProviders} />
   ) : undefined;
   const localStores = isAddressed ? [store, SHARED_STORE] : [SHARED_STORE];
+  const isGitProviderServed = gitProviders.length > 0;
 
   return (
     <PageShell account={<AccountPanel />}>
@@ -67,11 +68,17 @@ export default async function DesignsPage() {
       {connections.length === 0 ? (
         <PageSection title="Hosts">
           <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-            Nothing connected.{" "}
-            <Link href={sceneHref.connections()} className="underline underline-offset-4">
-              Connect a Git provider
-            </Link>{" "}
-            to read designs out of a repository.
+            {isGitProviderServed ? (
+              <>
+                Nothing connected.{" "}
+                <Link href={sceneHref.connections()} className="underline underline-offset-4">
+                  Connect a Git provider
+                </Link>{" "}
+                to read designs out of a repository.
+              </>
+            ) : (
+              "This deployment has no Git provider. Designs stay in this browser."
+            )}
           </p>
         </PageSection>
       ) : (
@@ -93,7 +100,9 @@ export default async function DesignsPage() {
         ))
       )}
 
-      <TemplateOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
+      {isGitProviderServed && (
+        <TemplateOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
+      )}
     </PageShell>
   );
 }

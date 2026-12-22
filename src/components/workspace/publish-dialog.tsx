@@ -210,6 +210,13 @@ function TargetList({ targets, publishing, onPublish, onLeave }: TargetListProps
   }
 
   if (targets.listing.kind === "unconnected") {
+    if (targets.listing.connectable.length === 0) {
+      return (
+        <p className="py-6 text-sm leading-relaxed text-muted-foreground">
+          This deployment has no Git provider. Designs stay in this browser.
+        </p>
+      );
+    }
     const connectSteps = targets.listing.connectable.map((place) => ({
       ...place,
       kind: "connect" as const,

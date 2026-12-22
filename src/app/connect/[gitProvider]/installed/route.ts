@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { buildRedirect, connectionsWith, forgetReturn } from "@/app/connect/redirects";
+import {
+  buildRedirect,
+  connectionsWith,
+  forgetReturn,
+  withRequestNotice,
+} from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
 import { findClientHost } from "@/git-provider/config";
 import { buildConnectionKey, GitProvider } from "@/git-provider/identity";
@@ -16,8 +21,9 @@ import type { NextRequest } from "next/server";
 /**
  * Where a GitHub App installation lands — the App's Setup URL.
  *
- * Nothing in the query string is believed: this route ignores it and asks the
- * API what is true.
+ * The query string does not say what a connection can read: this route asks the
+ * API. It says one thing that the API cannot, that the choice waits for an owner
+ * of the organisation, and that is shown only on a trip that started here.
  */
 export async function GET(
   request: NextRequest,
@@ -52,5 +58,7 @@ export async function GET(
     request.cookies.get(CONNECT_RETURN_COOKIE)?.value,
     env.AUTH_SECRET ?? "",
   );
-  return forgetReturn(buildRedirect(request, returnTo ?? sceneHref.host(connection.host)));
+  const answer = forgetReturn(buildRedirect(request, returnTo ?? sceneHref.host(connection.host)));
+  const isRequest = request.nextUrl.searchParams.get("setup_action") === "request";
+  return returnTo !== undefined && isRequest ? withRequestNotice(answer) : answer;
 }
