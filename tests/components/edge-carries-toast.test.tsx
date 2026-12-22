@@ -87,7 +87,7 @@ describe("unticking a request class in Carries", () => {
   it("names the class and the edge by its two nodes", async () => {
     const add = open("to-posts");
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Writes" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^(Carries )?Writes$/ }));
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -99,7 +99,7 @@ describe("unticking a request class in Carries", () => {
   it("names the edge by its ends even when it has a label", async () => {
     const add = open("to-audit");
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Reads" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^(Carries )?Reads$/ }));
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -110,17 +110,17 @@ describe("unticking a request class in Carries", () => {
 
   it("says nothing when a class is ticked back on", async () => {
     const add = open("to-posts");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Writes" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^(Carries )?Writes$/ }));
     add.mockClear();
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Writes" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^(Carries )?Writes$/ }));
 
     expect(add).not.toHaveBeenCalled();
   });
 
   it("undoes the untick and keeps the split into Reads and Writes, which is not undoable", async () => {
     const add = open("to-posts");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Writes" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^(Carries )?Writes$/ }));
     expect(written().classCount).toBe(2);
 
     const onClick = add.mock.calls[0]?.[0].actionProps?.onClick;

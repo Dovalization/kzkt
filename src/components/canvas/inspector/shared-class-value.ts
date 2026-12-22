@@ -1,4 +1,7 @@
-import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
+import {
+  getRequestClassValue,
+  isByRequestClassWrapped,
+} from "kzkt/simulation/solver/by-request-class";
 
 import type { ByRequestClass } from "kzkt/simulation/solver/by-request-class";
 
@@ -11,11 +14,11 @@ export const hasOwnValue = <T>(value: ByRequestClass<T> | undefined, requestClas
   isByRequestClassWrapped(value) &&
   Object.hasOwn(value.byRequestClass, requestClassId);
 
-export const readSharedValue = <T>(value: ByRequestClass<T> | undefined): T | undefined =>
+export const getSharedValue = <T>(value: ByRequestClass<T> | undefined): T | undefined =>
   value !== undefined && isByRequestClassWrapped(value) ? value.default : value;
 
 /** A mapping with no entries says no more than its `default`, so it becomes the bare value. */
-const collapse = <T>(
+const buildByRequestClass = <T>(
   entries: Record<string, T>,
   shared: T | undefined,
 ): ByRequestClass<T> | undefined => {
@@ -29,39 +32,52 @@ const readEntries = <T>(value: ByRequestClass<T> | undefined): Record<string, T>
   value !== undefined && isByRequestClassWrapped(value) ? { ...value.byRequestClass } : {};
 
 /** The shared value changed. Every class without its own value follows it. */
-export const writeSharedValue = <T>(
+export const withSharedValue = <T>(
   value: ByRequestClass<T> | undefined,
   shared: T | undefined,
-): ByRequestClass<T> | undefined => collapse(readEntries(value), shared);
+): ByRequestClass<T> | undefined => buildByRequestClass(readEntries(value), shared);
 
 /** One class's own value changed. No other class changes. */
-export const writeOwnValue = <T>(
+export const withOwnValue = <T>(
   value: ByRequestClass<T> | undefined,
   requestClassId: string,
   own: T,
 ): ByRequestClass<T> | undefined =>
-  collapse({ ...readEntries(value), [requestClassId]: own }, readSharedValue(value));
+  buildByRequestClass({ ...readEntries(value), [requestClassId]: own }, getSharedValue(value));
 
 /**
  * The class takes the shared value again. Where there is no shared value yet, the value that the
  * class shows becomes the shared one, so the link changes nothing on screen.
  */
-export const linkClass = <T>(
+export const withLinkedClass = <T>(
   value: ByRequestClass<T> | undefined,
   requestClassId: string,
 ): ByRequestClass<T> | undefined => {
   const entries = readEntries(value);
   const own = entries[requestClassId];
   delete entries[requestClassId];
-  return collapse(entries, readSharedValue(value) ?? own);
+  return buildByRequestClass(entries, getSharedValue(value) ?? own);
 };
 
 /** The class's own value goes, and the class takes the shared value as it is. */
-export const dropOwnValue = <T>(
+export const withoutOwnValue = <T>(
   value: ByRequestClass<T> | undefined,
   requestClassId: string,
 ): ByRequestClass<T> | undefined => {
   const entries = readEntries(value);
   delete entries[requestClassId];
-  return collapse(entries, readSharedValue(value));
+  return buildByRequestClass(entries, getSharedValue(value));
+};
+
+/**
+ * The class takes the value that it shows as its own. Absent where it shows nothing a class can
+ * keep, so the value is unchanged.
+ */
+export const withUnlinkedClass = <T>(
+  value: ByRequestClass<T> | undefined,
+  requestClassId: string,
+  fallback: T | undefined,
+): ByRequestClass<T> | undefined => {
+  const shown = getRequestClassValue(value, requestClassId) ?? fallback;
+  return shown === undefined ? value : withOwnValue(value, requestClassId, shown);
 };

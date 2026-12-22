@@ -47,17 +47,18 @@ import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import { LineInput, SettingGroup, SettingLine } from "./setting-line";
 import {
-  dropOwnValue,
+  getSharedValue,
   hasOwnValue,
-  linkClass,
-  readSharedValue,
-  writeOwnValue,
-  writeSharedValue,
+  withLinkedClass,
+  withoutOwnValue,
+  withOwnValue,
+  withSharedValue,
+  withUnlinkedClass,
 } from "./shared-class-value";
 
-import type { LinkKey, RequestClassField } from "./edge-fields";
+import type { LinkKey } from "./edge-fields";
 import type { ChosenSource } from "./figure-source";
-import type { RequestClassLink } from "./request-class-section";
+import type { RequestClassLink, RequestClassSectionProps } from "./request-class-section";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { ByRequestClass } from "kzkt/simulation/solver/by-request-class";
@@ -225,15 +226,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const directionSource = edge.provenance?.from?.source ?? edge.provenance?.to?.source;
 
   /** An edit changes the class's own value where it has one, and the shared value where not. */
-  const writeForClass = <Value,>(
+  const withClassValue = <Value,>(
     current: ByRequestClass<Value> | undefined,
     requestClassId: string,
     value: Value | undefined,
   ): ByRequestClass<Value> | undefined => {
-    if (!hasOwnValue(current, requestClassId)) return writeSharedValue(current, value);
-    if (value !== undefined) return writeOwnValue(current, requestClassId, value);
+    if (!hasOwnValue(current, requestClassId)) return withSharedValue(current, value);
+    if (value !== undefined) return withOwnValue(current, requestClassId, value);
     // An own value cannot be "none" yet, so clearing it gives the class the shared value again.
-    return dropOwnValue(current, requestClassId);
+    return withoutOwnValue(current, requestClassId);
   };
 
   /**
@@ -246,7 +247,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * survives here as `33.33` and comes back as `0.3333`.
    */
   const setShare = (requestClassId: string, percentOfCallerTraffic: number) => {
-    const share = writeForClass<number>(
+    const share = withClassValue<number>(
       edge.trafficShare,
       requestClassId,
       percentOfCallerTraffic / 100,
@@ -256,13 +257,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const setFanout = (requestClassId: string, value: number) => {
     // `fanout` is required on `Edge`, and a write of a number never clears it.
-    const nextFanout = writeForClass<number>(edge.fanout, requestClassId, value) ?? value;
+    const nextFanout = withClassValue<number>(edge.fanout, requestClassId, value) ?? value;
     patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${requestClassId}`);
   };
 
   const setAttempts = (requestClassId: string, attempts: number) => {
     const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
-    const retry = writeForClass<RetryPolicy>(edge.retry, requestClassId, { ...current, attempts });
+    const retry = withClassValue<RetryPolicy>(edge.retry, requestClassId, { ...current, attempts });
     patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${requestClassId}`);
   };
 
@@ -286,12 +287,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     // budget of zero is a policy that never retries.
     if (percentOfBaseLoad === undefined) delete policy.budgetShare;
 
-    const retry = writeForClass<RetryPolicy>(edge.retry, requestClassId, policy);
+    const retry = withClassValue<RetryPolicy>(edge.retry, requestClassId, policy);
     patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${requestClassId}`);
   };
 
   const setTimeoutMs = (requestClassId: string, value: number | undefined) => {
-    const timeoutMs = writeForClass<number>(edge.timeoutMs, requestClassId, value);
+    const timeoutMs = withClassValue<number>(edge.timeoutMs, requestClassId, value);
     patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${requestClassId}`);
   };
 
@@ -385,7 +386,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     requestClassId: string,
     label: string,
   ) => {
-    patchEdge({ [key]: writeForClass<Value>(current, requestClassId, undefined) }, label);
+    patchEdge({ [key]: withClassValue<Value>(current, requestClassId, undefined) }, label);
   };
 
   // The attempts go back to 1. A policy with no budget left then says nothing, so it goes.
@@ -411,7 +412,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: readonly RequestClassField[] = [
+  const numericFields: RequestClassSectionProps["fields"] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -540,43 +541,40 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     },
   ];
 
-  /** Unlinking keeps the value that shows. Linking takes the shared value. */
-  const relink = <Value,>(
-    current: ByRequestClass<Value> | undefined,
-    requestClassId: string,
-    isLinked: boolean,
-    fallback: Value | undefined,
-  ): ByRequestClass<Value> | undefined => {
-    if (isLinked) return linkClass(current, requestClassId);
-    const shown = getRequestClassValue(current, requestClassId) ?? fallback;
-    return shown === undefined ? current : writeOwnValue(current, requestClassId, shown);
+  const buildLinkedPatch: Record<LinkKey, (requestClassId: string) => EdgePatch> = {
+    fanout: (requestClassId) => ({ fanout: withLinkedClass(edge.fanout, requestClassId) ?? 1 }),
+    trafficShare: (requestClassId) => ({
+      trafficShare: withLinkedClass(edge.trafficShare, requestClassId),
+    }),
+    retry: (requestClassId) => ({ retry: withLinkedClass(edge.retry, requestClassId) }),
+    timeoutMs: (requestClassId) => ({ timeoutMs: withLinkedClass(edge.timeoutMs, requestClassId) }),
   };
 
-  const buildLinkPatch: Record<LinkKey, (requestClassId: string, isLinked: boolean) => EdgePatch> =
-    {
-      fanout: (requestClassId, isLinked) => ({
-        fanout: relink(edge.fanout, requestClassId, isLinked, 1) ?? 1,
-      }),
-      trafficShare: (requestClassId, isLinked) => ({
-        trafficShare: relink(edge.trafficShare, requestClassId, isLinked, 1),
-      }),
-      retry: (requestClassId, isLinked) => ({
-        retry: relink<RetryPolicy>(edge.retry, requestClassId, isLinked, { attempts: 1 }),
-      }),
-      timeoutMs: (requestClassId, isLinked) => ({
-        timeoutMs: relink(edge.timeoutMs, requestClassId, isLinked, undefined),
-      }),
-    };
+  // Unlinking keeps the value that shows, so an absent one becomes what it means.
+  const buildUnlinkedPatch: Record<LinkKey, (requestClassId: string) => EdgePatch> = {
+    fanout: (requestClassId) => ({
+      fanout: withUnlinkedClass(edge.fanout, requestClassId, 1) ?? 1,
+    }),
+    trafficShare: (requestClassId) => ({
+      trafficShare: withUnlinkedClass(edge.trafficShare, requestClassId, 1),
+    }),
+    retry: (requestClassId) => ({
+      retry: withUnlinkedClass<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }),
+    }),
+    timeoutMs: (requestClassId) => ({
+      timeoutMs: withUnlinkedClass(edge.timeoutMs, requestClassId, undefined),
+    }),
+  };
 
-  const sharedRetry = readSharedValue(edge.retry) ?? { attempts: 1 };
-  const sharedTimeoutMs = readSharedValue(edge.timeoutMs);
+  const sharedRetry = getSharedValue(edge.retry) ?? { attempts: 1 };
+  const sharedTimeoutMs = getSharedValue(edge.timeoutMs);
   const sharedRetryBudget =
     sharedRetry.budgetShare === undefined
       ? ""
       : `, a budget of ${String(toPercent(sharedRetry.budgetShare))}%`;
   const sharedText: Record<LinkKey, string> = {
-    fanout: `fan-out of ${String(readSharedValue(edge.fanout) ?? 1)}`,
-    trafficShare: `share of ${String(toPercent(readSharedValue(edge.trafficShare) ?? 1))}%`,
+    fanout: `fan-out of ${String(getSharedValue(edge.fanout) ?? 1)}`,
+    trafficShare: `share of ${String(toPercent(getSharedValue(edge.trafficShare) ?? 1))}%`,
     retry: `${plural(sharedRetry.attempts, "attempt", "attempts")}${sharedRetryBudget}`,
     timeoutMs:
       sharedTimeoutMs === undefined ? "value, no timeout" : `${String(sharedTimeoutMs)} ms`,
@@ -592,7 +590,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       const label = isLinked
         ? `linked the ${LINK_NAME[key]} of ${requestClassLabel}`
         : `gave ${requestClassLabel} its own ${LINK_NAME[key]}`;
-      patchEdge(buildLinkPatch[key](requestClassId, isLinked), label);
+      const patch = isLinked
+        ? buildLinkedPatch[key](requestClassId)
+        : buildUnlinkedPatch[key](requestClassId);
+      patchEdge(patch, label);
     },
     describeShared: (key) => sharedText[key],
   };
@@ -689,6 +690,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           sourceName={sourceName}
           isCarried={isCarried}
           onCarriedChange={setCarries}
+          carriesHelp={carriesHelp}
           link={link}
         />
       ) : (
