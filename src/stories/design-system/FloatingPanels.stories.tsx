@@ -1,5 +1,6 @@
 import { Gauge } from "lucide-react";
 
+import { StatusIcon } from "@/components/canvas/status-icon";
 import {
   PanelCard,
   PanelCardBody,
@@ -19,6 +20,7 @@ import { Section } from "./scaffold";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ReactElement } from "react";
 
 /**
  * The three shapes of everything that floats (UI.md §8): a card with a title bar, a note and a tag.
@@ -35,22 +37,41 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A figure in the bar is the figure of the title. */
-const TONES: readonly { tone: Tone; title: string; figure: string }[] = [
-  { tone: "status-idle", title: "Headroom", figure: "≥16×" },
-  { tone: "warning", title: "p99", figure: "2.8s" },
-  { tone: "status-shedding", title: "Offered", figure: "3.0k rps" },
-  { tone: "status-saturated", title: "Errors", figure: "28%" },
-  { tone: "status-down", title: "Errors", figure: "100%" },
+/** A figure in the bar is the figure of the title. A toned bar has the icon of its status. */
+const TONES: readonly { tone: Tone; icon: ReactElement; title: string; figure: string }[] = [
+  { tone: "status-idle", icon: <Gauge aria-hidden />, title: "Headroom", figure: "≥16×" },
+  {
+    tone: "warning",
+    icon: <StatusIcon aria-hidden severity="warn" />,
+    title: "Retries",
+    figure: "2.1×",
+  },
+  {
+    tone: "status-shedding",
+    icon: <StatusIcon aria-hidden status="queueing" />,
+    title: "Offered",
+    figure: "3.0k rps",
+  },
+  {
+    tone: "status-saturated",
+    icon: <StatusIcon aria-hidden label="errors" />,
+    title: "Errors",
+    figure: "28%",
+  },
+  {
+    tone: "status-down",
+    icon: <StatusIcon aria-hidden status="down" />,
+    title: "Errors",
+    figure: "100%",
+  },
 ];
 
 export const Cards: Story = {
   render: () => (
     <Section title="Card" hint="A title bar, rows or text, sections, and a foot that says why">
-      {TONES.map(({ tone, title, figure }) => (
-        <PanelCard key={tone} tone={tone} width="narrow">
-          <PanelCardHeader>
-            <Gauge aria-hidden />
+      {TONES.map(({ tone, icon, title, figure }) => (
+        <PanelCard key={tone} width="narrow">
+          <PanelCardHeader tone={tone} icon={icon}>
             <PanelCardTitle>{title}</PanelCardTitle>
             <PanelCardFigure>{figure}</PanelCardFigure>
           </PanelCardHeader>

@@ -3,7 +3,7 @@ import { Lightbulb } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 
 import type { Tone } from "@/shared/lib/colours";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 /**
  * The surfaces of everything that floats: a card, a note and a tag. How one opens is a separate
@@ -15,9 +15,14 @@ export type PanelWidth = "narrow" | "wide";
 
 interface PanelCardProps extends ComponentProps<"div"> {
   width?: PanelWidth;
-  /** Colours the bar, its icon and its figure. A quiet status colours nothing. */
-  tone?: Tone;
 }
+
+/**
+ * A tone never comes without the icon of its status, so that colour is not the only sign. A bar
+ * with no tone has an icon only where the thing has one of its own.
+ */
+type PanelCardHeaderProps = ComponentProps<"div"> &
+  ({ tone?: never; icon?: ReactElement } | { tone: Tone; icon: ReactElement });
 
 interface PanelCardRowProps {
   label: ReactNode;
@@ -32,25 +37,30 @@ const SURFACE = "rounded-lg bg-popover text-popover-foreground shadow-md ring-1"
 
 const PANEL_WIDTH: Record<PanelWidth, string> = { narrow: "w-72", wide: "w-96" };
 
-const PANEL_TONE: Record<Tone, string> = {
-  "status-idle": "ring-foreground/10 [--panel-bar:var(--muted)] [--panel-tone:var(--foreground)]",
+/** A quiet status colours nothing. */
+const BAR_TONE: Record<Tone, string> = {
+  "status-idle": "[--panel-bar:var(--muted)] [--panel-tone:var(--foreground)]",
   warning:
-    "ring-warning/50 [--panel-bar:color-mix(in_oklab,var(--warning)_12%,transparent)] [--panel-tone:var(--warning)]",
+    "[--panel-bar:color-mix(in_oklab,var(--warning)_12%,transparent)] [--panel-tone:var(--warning)]",
   "status-shedding":
-    "ring-status-shedding/50 [--panel-bar:color-mix(in_oklab,var(--status-shedding)_12%,transparent)] [--panel-tone:var(--status-shedding)]",
+    "[--panel-bar:color-mix(in_oklab,var(--status-shedding)_12%,transparent)] [--panel-tone:var(--status-shedding)]",
   "status-saturated":
-    "ring-status-saturated/50 [--panel-bar:color-mix(in_oklab,var(--status-saturated)_12%,transparent)] [--panel-tone:var(--status-saturated)]",
+    "[--panel-bar:color-mix(in_oklab,var(--status-saturated)_12%,transparent)] [--panel-tone:var(--status-saturated)]",
   "status-down":
-    "ring-status-down/50 [--panel-bar:color-mix(in_oklab,var(--status-down)_12%,transparent)] [--panel-figure:color-mix(in_oklab,var(--status-down)_70%,white)] [--panel-tone:var(--status-down)]",
+    "[--panel-bar:color-mix(in_oklab,var(--status-down)_12%,transparent)] [--panel-figure:color-mix(in_oklab,var(--status-down)_70%,white)] [--panel-tone:var(--status-down)]",
 };
 
+/** The ring of a card takes the tone of its first bar. */
+const RING_OF_FIRST_BAR = [
+  "ring-foreground/10",
+  "has-[>[data-tone=warning]:first-child]:ring-warning/50",
+  "has-[>[data-tone=status-shedding]:first-child]:ring-status-shedding/50",
+  "has-[>[data-tone=status-saturated]:first-child]:ring-status-saturated/50",
+  "has-[>[data-tone=status-down]:first-child]:ring-status-down/50",
+];
+
 /** A title bar, a body, and a foot when there is a reason to give. */
-export function PanelCard({
-  width = "wide",
-  tone = "status-idle",
-  className,
-  ...props
-}: PanelCardProps) {
+export function PanelCard({ width = "wide", className, ...props }: PanelCardProps) {
   return (
     <div
       data-slot="panel-card"
@@ -58,7 +68,7 @@ export function PanelCard({
         "flex flex-col overflow-hidden text-sm",
         SURFACE,
         PANEL_WIDTH[width],
-        PANEL_TONE[tone],
+        RING_OF_FIRST_BAR,
         className,
       )}
       {...props}
@@ -66,17 +76,28 @@ export function PanelCard({
   );
 }
 
-/** The bar: an icon where there is a status, the title, and the main figure at the right. */
-export function PanelCardHeader({ className, ...props }: ComponentProps<"div">) {
+/** The bar: an icon, the title, and the main figure at the right. */
+export function PanelCardHeader({
+  tone,
+  icon,
+  className,
+  children,
+  ...props
+}: PanelCardHeaderProps) {
   return (
     <div
       data-slot="panel-card-header"
+      data-tone={tone}
       className={cn(
         "flex min-h-10 items-center gap-2 border-b border-border bg-(--panel-bar) px-3 py-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-(--panel-tone)",
+        BAR_TONE[tone ?? "status-idle"],
         className,
       )}
       {...props}
-    />
+    >
+      {icon}
+      {children}
+    </div>
   );
 }
 
