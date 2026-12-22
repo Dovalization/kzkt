@@ -1,23 +1,20 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef } from "react";
+import { Fragment, useId } from "react";
 
 import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
-import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { hasNoAnswers } from "@/board/node-figures";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentField } from "./component-field";
@@ -25,6 +22,7 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
+import { NodeName, useNameEditing } from "./node-name";
 import { buildNodeReadings } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
@@ -46,11 +44,6 @@ interface NodePanelProps {
   node: NodeInstance;
   component: ComponentDefinition;
   state: NodeState | undefined;
-}
-
-interface NodeNameFieldProps {
-  node: NodeInstance;
-  component: ComponentDefinition;
 }
 
 interface FleetGroupProps {
@@ -112,6 +105,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const hasCapacityToLose = (component.baseline.replicaCapacityRps ?? 0) > 0;
   const blastRadiusWork = useBlastRadius(hasCapacityToLose ? node.id : undefined);
   const title = node.label ?? component.title;
+  const nameEditing = useNameEditing(node);
+  const nameProps = { editing: nameEditing, title, placeholder: component.title };
+  const wholeName = <NodeName {...nameProps} size="whole" />;
+  const compactName = <NodeName {...nameProps} size="compact" />;
   const category = CATEGORY_LABELS[component.category];
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
   const subtitle = title === component.title ? category : `${component.title} · ${category}`;
@@ -185,6 +182,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     <div className="flex flex-col">
       <NodeHeader
         title={title}
+        name={wholeName}
+        compactName={compactName}
         subtitle={subtitle}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
@@ -201,7 +200,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
       <Separator />
       <SettingGroup>
-        <NodeNameField node={node} component={component} />
         <ComponentField node={node} component={component} />
       </SettingGroup>
       {/* A client is a crowd with no capacity, so its count of replicas moves no figure. */}
@@ -457,73 +455,6 @@ const buildParamFigure = (
     onSourceChange: changeSource,
   };
 };
-
-function NodeNameField({ node, component }: NodeNameFieldProps) {
-  const store = useDesignStore();
-  const interaction = useInteractionStore();
-  const { text, setText } = useTextBuffer(node.label ?? "");
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const nameInputId = useId();
-  const isNameFocusRequested = useInteraction((state) => state.nameFocusNodeId === node.id);
-  const sidebar = useSidebarIfProvided();
-  // A closed inspector stays mounted off screen, and a field there would take the keys unseen.
-  const isInspectorShown =
-    sidebar === null || (sidebar.isMobile ? sidebar.openMobile : sidebar.open);
-
-  useEffect(() => {
-    if (!isNameFocusRequested) return;
-
-    interaction.getState().clearNameFocus();
-    const input = nameInputRef.current;
-    if (!isInspectorShown || !input) return;
-
-    input.focus();
-    input.setAttribute(PLACEMENT_FOCUS_ATTRIBUTE, "");
-  }, [isNameFocusRequested, isInspectorShown, interaction]);
-
-  const releasePlacementFocus = (): void => {
-    nameInputRef.current?.removeAttribute(PLACEMENT_FOCUS_ATTRIBUTE);
-  };
-
-  const commit = (raw: string): void => {
-    releasePlacementFocus();
-    setText(raw);
-
-    const named = raw.trim();
-    const command =
-      named === ""
-        ? ({ op: "unsetNodeLabel", nodeId: node.id } as const)
-        : ({ op: "setNodeLabel", nodeId: node.id, label: named } as const);
-
-    // Coalesced per node, so typing a name is one undo step rather than one per
-    // keystroke — `ParamField`'s bargain, for the same reason.
-    store.getState().dispatch(command, named === "" ? "cleared name" : `named ${named}`, {
-      coalesceKey: `label:${node.id}`,
-    });
-  };
-
-  const about = [
-    {
-      name: "Name",
-      help: `What this node is called on the board. Empty falls back to ${component.title}.`,
-    },
-  ];
-
-  return (
-    <SettingLine label="Name" htmlFor={nameInputId} about={about}>
-      <LineInput
-        ref={nameInputRef}
-        id={nameInputId}
-        value={text}
-        placeholder={component.title}
-        onChange={(event) => {
-          commit(event.target.value);
-        }}
-        onBlur={releasePlacementFocus}
-      />
-    </SettingLine>
-  );
-}
 
 function FleetGroup({ node, canScale }: FleetGroupProps) {
   const store = useDesignStore();
