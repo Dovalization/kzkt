@@ -10,20 +10,40 @@ import {
 
 import { buildEdgeAttachments, buildEndpointLookup } from "./edge-attachments";
 import { EDGE_BADGE_RADIUS, getEdgeBadgeCentre } from "./edge-geometry";
+import { getGroupBounds } from "./layout";
 import { getCardBounds, getRectCentre } from "./node-geometry";
 
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * A node or an edge that the frame names and the user can point at.
+ * A node, an edge or a group that the frame names and the user can point at.
  */
-export type LinkedSubject = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
+export type LinkedSubject =
+  | { kind: "node"; nodeId: string }
+  | { kind: "edge"; edgeId: string }
+  | { kind: "group"; groupId: string };
+
+/** The id of the node, the edge or the group, which is unique within its kind. */
+export const getSubjectId = (subject: LinkedSubject): string => {
+  if (subject.kind === "node") return subject.nodeId;
+  return subject.kind === "edge" ? subject.edgeId : subject.groupId;
+};
+
+/** The subject of a kind with an id, the inverse of `getSubjectId`. */
+export const toLinkedSubject = (kind: LinkedSubject["kind"], id: string): LinkedSubject => {
+  if (kind === "node") return { kind, nodeId: id };
+  return kind === "edge" ? { kind, edgeId: id } : { kind, groupId: id };
+};
 
 export const isSameSubject = (left: LinkedSubject, right: LinkedSubject): boolean =>
-  left.kind === "node"
-    ? right.kind === "node" && left.nodeId === right.nodeId
-    : right.kind === "edge" && left.edgeId === right.edgeId;
+  left.kind === right.kind && getSubjectId(left) === getSubjectId(right);
+
+/**
+ * The corner of a group's panel that holds its name, in world units. A group can be larger than
+ * the view, and its name is what identifies it on the board.
+ */
+const GROUP_NAME_CORNER = { width: 240, height: 48 };
 
 /** What must be in view for a subject to count as on screen, and the point that a marker aims at. */
 export interface SubjectAnchor {
@@ -68,7 +88,8 @@ export const getVisibleRect = (screen: ScreenSize, covered: SubjectCover): Scree
  * For a node, the middle of the card and the whole card. For an edge, the point that its badges
  * start from and a square of the badge radius around it: the middle of an edge is where its discs
  * and its own panel are, and a long edge is often in part off screen, so its path is the wrong
- * thing to test. `undefined` for a subject the design does not hold.
+ * thing to test. For a group, the corner that holds its name. `undefined` for a subject the design
+ * does not hold.
  */
 export const getSubjectAnchor = (
   subject: LinkedSubject,
@@ -80,6 +101,20 @@ export const getSubjectAnchor = (
     if (!position) return undefined;
 
     const rect = getCardBounds(position);
+    return { point: getRectCentre(rect), rect };
+  }
+
+  if (subject.kind === "group") {
+    const group = design.groups?.find((candidate) => candidate.id === subject.groupId);
+    const bounds = group && getGroupBounds(design, group);
+    if (!bounds) return undefined;
+
+    const rect = {
+      minX: bounds.minX,
+      maxX: Math.min(bounds.maxX, bounds.minX + GROUP_NAME_CORNER.width),
+      minY: Math.max(bounds.minY, bounds.maxY - GROUP_NAME_CORNER.height),
+      maxY: bounds.maxY,
+    };
     return { point: getRectCentre(rect), rect };
   }
 
