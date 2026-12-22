@@ -76,18 +76,18 @@ export const RETRYING_AMPLIFICATION_RATIO = 1.05;
  *
  * The health is the track's OWN, aggregated over the segments of that kind,
  * which is the whole point of drawing two. An edge has one headline
- * `timeoutRate` and one `amplification`, and both average across every
- * segment it carries — so a cache edge whose writes are timing out while its
+ * `errorRate` and one `amplification`, and both average across every
+ * segment it carries — so a cache edge whose writes are failing while its
  * reads sail through reports a single blended number and cannot say which
  * half is which.
  */
 export interface FlowTrack {
   kind: "read" | "write";
-  /** Fraction of this kind's attempts that time out, 0 to 1. */
-  timeoutRate: number;
+  /** The share of this kind's calls that fail after their retries, 0 to 1. */
+  errorRate: number;
   /** Attempted over base for this kind. 1 is a call tried once. */
   amplification: number;
-  /** This kind's own attempted rate, retries included — matches `timeoutRate`'s weighting. */
+  /** This kind's own attempted rate, retries included. */
   attemptedRps: number;
 }
 
@@ -114,7 +114,7 @@ export const getFlowTracks = (
     return [
       {
         kind: "read",
-        timeoutRate: state.timeoutRate,
+        errorRate: state.errorRate,
         amplification: state.amplification,
         attemptedRps: state.attemptedRps,
       },
@@ -136,9 +136,10 @@ export const getFlowTracks = (
     return [
       {
         kind,
-        timeoutRate:
-          ofKind.reduce((sum, [, rates]) => sum + rates.timeoutRate * rates.attemptedRps, 0) /
-          attempted,
+        errorRate:
+          base > 0
+            ? ofKind.reduce((sum, [, rates]) => sum + rates.errorRate * rates.baseRps, 0) / base
+            : 0,
         amplification: base > 0 ? attempted / base : 1,
         attemptedRps: attempted,
       },

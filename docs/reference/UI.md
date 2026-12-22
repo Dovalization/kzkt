@@ -578,6 +578,16 @@ decoration:
   backwards.
 - **Edge width is the rate**, on a log ramp. Width has no aliasing cliff, which is why the
   rate lives there and not in speed.
+- **The colour of the dashes is how the calls fare.** The line and the arrowhead keep their colour.
+  - The dashes are red when 1% or more of the calls on the edge fail. This is the figure that the
+    inspector shows as "Errors", after the retries, and the 1% that makes a node "Failing".
+  - The dashes are amber when the caller retries and fewer than 1% of the calls fail.
+  - One line of dashes has one colour, for all request classes together. The hover panel has one row
+    for reads and one for writes, so it shows which of them fails.
+  - An asynchronous edge follows the same rule. An edge that carries nothing has no dashes.
+  - The colour is never the only sign. The hover panel gives the share in words, and a node that
+    loses 1% of its requests has "Failing" and a × on its card. A fallback or an asynchronous call can
+    hide the failure from the caller. Then only the hover panel and the inspector say it in words.
 - **The node face is the instrument** — meter, status in words, the replicas and up to three
   figures, no click to reveal them.
 

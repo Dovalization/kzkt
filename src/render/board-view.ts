@@ -225,7 +225,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     openFooterNodeIds: new Set(),
     solvedReplicaCounts: new Map(),
     criticalEdges: new Set(),
-    writeRequestClassIds: new Set(),
     hovered: undefined,
     linked: undefined,
     linkedMarker: undefined,
@@ -410,7 +409,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.provisional ?? loop.design,
         byId,
         loop.selectedEdgeIds,
-        loop.writeRequestClassIds,
         // An empty row rather than a gated painter: `renderEdges` places the
         // discs from this map, so emptying it is how "no marks" is said without
         // the layer needing to know a tier exists.

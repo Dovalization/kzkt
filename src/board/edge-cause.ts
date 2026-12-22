@@ -1,4 +1,4 @@
-import { ERROR_FLOOR } from "@/shared/lib/format";
+import { isFailing } from "@/shared/lib/format";
 
 import { RETRYING_AMPLIFICATION_RATIO } from "./edge-badges";
 
@@ -9,10 +9,18 @@ export type EdgeStatus = "failing" | "retrying" | "healthy";
 /** Why the calls on an edge fail: the largest of the three parts that make up its error rate. */
 export type CallFailure = "target" | "timeout" | "breaker";
 
-/** What the calls on an edge do. A lost call outranks a retried one, as on the board. */
-export const getEdgeStatus = (state: EdgeState): EdgeStatus => {
-  if (state.errorRate >= ERROR_FLOOR) return "failing";
-  return state.amplification >= RETRYING_AMPLIFICATION_RATIO ? "retrying" : "healthy";
+/**
+ * What the calls on an edge do, or its reads or its writes alone. The dashes of the board, the hover
+ * panel and the inspector all ask here, so they agree.
+ *
+ * It fails from the share that makes a node failing. A lost call outranks a retried one, because a
+ * retry that succeeds costs time only.
+ */
+export const getEdgeStatus = (
+  calls: Pick<EdgeState, "errorRate" | "amplification">,
+): EdgeStatus => {
+  if (isFailing(calls)) return "failing";
+  return calls.amplification >= RETRYING_AMPLIFICATION_RATIO ? "retrying" : "healthy";
 };
 
 export const findCallFailure = ({ errorBreakdown }: EdgeState): CallFailure => {

@@ -1,8 +1,12 @@
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 import { RETRYING_AMPLIFICATION_RATIO } from "@/board/edge-badges";
 import { findCallFailure, getEdgeStatus } from "@/board/edge-cause";
 
+import type { FlowTrack } from "@/board/edge-badges";
 import type { EdgeState } from "kzkt/simulation/output";
 
 const edgeWith = (state: Partial<EdgeState>): EdgeState =>
@@ -31,6 +35,13 @@ describe("the status of an edge", () => {
     expect(getEdgeStatus(edgeWith({ amplification }))).toBe("retrying");
   });
 
+  it("reads the errors of the whole edge, and leaves those of its writes to their row", () => {
+    const writes: FlowTrack = { kind: "write", errorRate: 1, amplification: 1, attemptedRps: 5 };
+
+    expect(getEdgeStatus(edgeWith({ errorRate: 0.005 }))).toBe("healthy");
+    expect(getEdgeStatus(writes)).toBe("failing");
+  });
+
   it("is failing when calls are lost and retried", () => {
     expect(getEdgeStatus(edgeWith({ errorRate: 0.02, amplification: 1.4 }))).toBe("failing");
   });
@@ -45,5 +56,37 @@ describe("why the calls of an edge fail", () => {
     expect(findCallFailure(failingBy({ breakerRejectedRate: 0.3, targetFailedRate: 0.2 }))).toBe(
       "breaker",
     );
+  });
+});
+
+describe("a store that refuses half of its writes", () => {
+  const statusesAt = (trafficFactor: number) => {
+    const scenario = buildScenarioRegistry().get("ingest.write-path");
+    if (!scenario) throw new Error("the corpus should carry the ingest path");
+    const design = buildScenarioStarterDesign(scenario);
+    const { workload } = scenario;
+    const { edges } = solve(
+      { design, workload, trafficFactor, registryVersion: "test" },
+      { components: buildComponentRegistry() },
+    );
+    return Object.fromEntries(
+      design.edges.map((edge) => {
+        const state = edges[edge.id];
+        if (!state) throw new Error(`the solve should have ${edge.id}`);
+        return [`${edge.from.nodeId}-${edge.to.nodeId}`, getEdgeStatus(state)];
+      }),
+    );
+  };
+
+  it("fails each call on the way to it, and no call beside it", () => {
+    const statuses = statusesAt(4);
+    const failing = Object.keys(statuses).filter((ends) => statuses[ends] === "failing");
+
+    expect(failing).toHaveLength(3);
+    expect(failing).toContain("ingest-events");
+  });
+
+  it("fails nothing at the traffic of the scenario", () => {
+    expect(Object.values(statusesAt(1))).not.toContain("failing");
   });
 });

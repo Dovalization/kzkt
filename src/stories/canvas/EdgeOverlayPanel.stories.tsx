@@ -61,15 +61,25 @@ export const Healthy: Story = {
   render: onBoard,
 };
 
-/** The same edge at twelve times the traffic, where the track is failing. */
+/** At twelve times the traffic the ledger refuses some writes, and the row of the writes says how many. */
 export const Failing: Story = {
+  play: async () => {
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+          /Writes6\.7% errors/,
+        );
+      },
+      { timeout: 20_000 },
+    );
+  },
   decorators: [
     canvasHarness({
       scene: designScene(),
       trafficFactor: 12,
       hovered: {
         kind: "edge",
-        edgeId: EDGE.ordersToRecords,
+        edgeId: EDGE.ordersToLedger,
         screen: markAt(320, 190),
         panelSide: "top",
       },

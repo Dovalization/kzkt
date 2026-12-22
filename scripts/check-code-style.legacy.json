@@ -223,8 +223,7 @@
       "namedBriefly": 1
     },
     "src/components/canvas/edge-panel-overlay.tsx": {
-      "worseTone": 1,
-      "worseTrack": 1
+      "worseTone": 1
     },
     "src/components/canvas/fix-preview.tsx": {
       "discardOutcomeIfClosed": 1,

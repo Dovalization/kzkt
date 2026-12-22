@@ -13,8 +13,8 @@ import {
   type FlowTrack,
   getFlowTracks,
 } from "@/board/edge-badges";
+import { type EdgeStatus, getEdgeStatus } from "@/board/edge-cause";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
-import { getTrackLevel } from "@/render/edge-layer";
 import {
   MODE_COLOUR,
   SEVERITY_COLOUR,
@@ -38,23 +38,21 @@ interface EdgeOverlayPanelProps {
 }
 
 /**
- * What a degraded or failing track adds beyond its colour, in the order it
+ * What a retrying or failing track adds beyond its colour, in the order it
  * gets worse. Healthy has no entry — the same absence-is-the-encoding rule the
  * marks use, and the reason this stays one line: the plain rate already says
  * "fine," and a "keeping up" sentence under every healthy track was the whole
  * complaint the first version of this panel drew.
  */
-const LEVEL_DETAIL: Partial<
-  Record<ReturnType<typeof getTrackLevel>, (track: FlowTrack) => string>
-> = {
-  degraded: (track) => `retrying, ${track.amplification.toFixed(2)}×`,
-  failing: (track) => `${formatErrorRate(track.timeoutRate)} lost`,
+const STATUS_DETAIL: Partial<Record<EdgeStatus, (track: FlowTrack) => string>> = {
+  retrying: (track) => `retrying, ${track.amplification.toFixed(2)}×`,
+  failing: (track) => `${formatErrorRate(track.errorRate)} errors`,
 };
 
 /**
  * What an edge is doing, and what it was told to do.
  *
- * Worst track wins the border, the same precedence the node badge row and the headline p99 use.
+ * The border has the colour of the edge's dashes, or of a finding that is worse.
  *
  * One panel carries the declaration of the edge too, because two panels about one edge end up
  * disagreeing, and HTML and canvas cannot be layered against each other.
@@ -166,10 +164,7 @@ export function useEdgePanelContent(
   const tracks =
     state.attemptedRps > 0 ? getFlowTracks(state, toWriteRequestClassIds(workload)) : [];
 
-  const worst = tracks.reduce<ReturnType<typeof getTrackLevel>>(
-    (level, track) => worseTrack(level, getTrackLevel(track)),
-    "healthy",
-  );
+  const status = getEdgeStatus(state);
 
   /*
    * The ring answers for the WHOLE edge, findings included.
@@ -183,8 +178,8 @@ export function useEdgePanelContent(
   const finding = buildWorstFindingBySubject(findings, "edge").get(edgeId);
   const tone =
     finding === undefined
-      ? TRACK_COLOUR[worst]
-      : worseTone(TRACK_COLOUR[worst], SEVERITY_COLOUR[finding.severity]);
+      ? TRACK_COLOUR[status]
+      : worseTone(TRACK_COLOUR[status], SEVERITY_COLOUR[finding.severity]);
 
   const declarationRows = buildEdgeDeclarationRows(
     edge,
@@ -244,19 +239,6 @@ export function useEdgePanelContent(
   );
   return { tone, body };
 }
-
-/** Failing beats degraded beats healthy — the same ranking `trackColour` draws with. */
-const worseTrack = (
-  left: ReturnType<typeof getTrackLevel>,
-  right: ReturnType<typeof getTrackLevel>,
-): ReturnType<typeof getTrackLevel> => {
-  const rank: Record<ReturnType<typeof getTrackLevel>, number> = {
-    healthy: 0,
-    degraded: 1,
-    failing: 2,
-  };
-  return rank[right] > rank[left] ? right : left;
-};
 
 /**
  * Every field the edge declares, including the ones it does not set.
@@ -352,9 +334,9 @@ const worseTone = (left: Tone, right: Tone): Tone =>
   TONE_RANK[right] > TONE_RANK[left] ? right : left;
 
 function TrackRow({ track }: { track: FlowTrack }) {
-  const level = getTrackLevel(track);
-  const colour = TEXT_TONE[TRACK_COLOUR[level]];
-  const detail = LEVEL_DETAIL[level]?.(track);
+  const status = getEdgeStatus(track);
+  const colour = TEXT_TONE[TRACK_COLOUR[status]];
+  const detail = STATUS_DETAIL[status]?.(track);
 
   // R for a read, W for a write: faster to place than the weave the curve
   // itself draws. The word right next to it is what disambiguates on the

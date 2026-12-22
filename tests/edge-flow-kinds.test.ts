@@ -111,10 +111,9 @@ describe("the kinds flowing on an edge", () => {
 /**
  * The tracks an edge draws, and the health each one carries.
  *
- * This is the reason the per request class `timeoutRate` was published. An edge
- * has ONE headline `timeoutRate` and ONE `amplification`, both averaged
- * across every request class it carries — so a cache edge whose writes are timing
- * out while its reads sail through reports a single blended number. Two
+ * An edge has ONE headline `errorRate` and ONE `amplification`, both averaged
+ * across every request class it carries — so a cache edge whose writes are
+ * failing while its reads sail through reports a single blended number. Two
  * tracks, each with its own health, is the only shape that can say which
  * half is which.
  */
@@ -130,23 +129,22 @@ describe("the tracks an edge draws", () => {
         attemptedRps: 100,
         baseRps: 80,
         amplification: 1.25,
-        timeoutRate: 0.4,
+        timeoutRate: 0,
         holdsCallerPool: false,
         ...UNREAD,
-        ...UNREAD,
-        ...UNREAD,
+        errorRate: 0.4,
       },
       WRITES,
     );
 
     expect(tracks).toEqual([
-      { kind: "read", timeoutRate: 0.4, amplification: 1.25, attemptedRps: 100 },
+      { kind: "read", errorRate: 0.4, amplification: 1.25, attemptedRps: 100 },
     ]);
   });
 
   it("keeps one kind's losses off the other's track", () => {
     /*
-     * The claim the whole change exists to make. Writes are timing out at 40%
+     * The claim the whole change exists to make. Writes fail at 40%
      * and reads at nothing; the edge's blended headline would be 12%, which
      * describes neither.
      */
@@ -158,17 +156,23 @@ describe("the tracks an edge draws", () => {
       ...state,
       byRequestClass: {
         default: { attemptedRps: 700, baseRps: 700, timeoutRate: 0, ...NOTHING_FAILS },
-        writes: { attemptedRps: 300, baseRps: 300, timeoutRate: 0.4, ...NOTHING_FAILS },
+        writes: {
+          attemptedRps: 300,
+          baseRps: 300,
+          timeoutRate: 0,
+          ...NOTHING_FAILS,
+          errorRate: 0.4,
+        },
       },
     };
 
-    expect(trackFor(withLosses, "read")?.timeoutRate).toBe(0);
-    expect(trackFor(withLosses, "write")?.timeoutRate).toBeCloseTo(0.4, 9);
+    expect(trackFor(withLosses, "read")?.errorRate).toBe(0);
+    expect(trackFor(withLosses, "write")?.errorRate).toBeCloseTo(0.4, 9);
   });
 
   it("weights within a kind rather than across all request classes", () => {
     // Two read request classes of unequal size: the read track's rate is theirs
-    // alone, attempt-weighted, and the write request class does not enter it.
+    // alone, weighted by calls, and the write request class does not enter it.
     const state: EdgeState = {
       attemptedRps: 1000,
       baseRps: 1000,
@@ -178,14 +182,32 @@ describe("the tracks an edge draws", () => {
       ...UNREAD,
       ...UNREAD,
       byRequestClass: {
-        default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2, ...NOTHING_FAILS },
-        analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6, ...NOTHING_FAILS },
-        writes: { attemptedRps: 1000, baseRps: 1000, timeoutRate: 1, ...NOTHING_FAILS },
+        default: {
+          attemptedRps: 750,
+          baseRps: 750,
+          timeoutRate: 0,
+          ...NOTHING_FAILS,
+          errorRate: 0.2,
+        },
+        analytics: {
+          attemptedRps: 250,
+          baseRps: 250,
+          timeoutRate: 0,
+          ...NOTHING_FAILS,
+          errorRate: 0.6,
+        },
+        writes: {
+          attemptedRps: 1000,
+          baseRps: 1000,
+          timeoutRate: 0,
+          ...NOTHING_FAILS,
+          errorRate: 1,
+        },
       },
     };
 
     // (0.2·750 + 0.6·250) / 1000 = 0.3
-    expect(trackFor(state, "read")?.timeoutRate).toBeCloseTo(0.3, 9);
+    expect(trackFor(state, "read")?.errorRate).toBeCloseTo(0.3, 9);
   });
 
   it("amplifies per kind, from rates the breakdown already carried", () => {
