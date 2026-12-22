@@ -20,10 +20,7 @@ import { components } from "../registry";
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { CauseLine, type CauseWords, formatCause } from "./cause-line";
-import { HealthCard, type HealthCellWords } from "./health-card";
 import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
-import { PinnedReadings } from "./pinned-readings";
-import { Reading } from "./reading";
 import { getSharedValue } from "./shared-class-value";
 import {
   CallLabel,
@@ -35,19 +32,30 @@ import {
 } from "./source-panel";
 import { EDGE_STATUS_LABEL } from "./status";
 
+import type { HealthCellWords } from "./health-card";
+import type { HeaderReading } from "./node-readings";
 import type { Design, Edge, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState, NodeState } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
-interface EdgeReadingsProps {
-  title: string;
+interface EdgeReadingsInput {
   edge: Edge;
-  state: EdgeState;
+  /** Absent before a solve. */
+  state: EdgeState | undefined;
   /** " for Orders", when the caller waits on this call for some of its request classes only. */
   waitedOnForClasses: string | undefined;
 }
 
-interface EdgeSourcesInput extends Omit<EdgeReadingsProps, "title"> {
+interface EdgeReadings {
+  statusCell: HealthCellWords;
+  /** Every reading, in the order how much, how long and how it fails. */
+  all: HeaderReading[];
+  /** The three that stay when the header is compact. */
+  compact: HeaderReading[];
+}
+
+interface EdgeSourcesInput extends EdgeReadingsInput {
+  state: EdgeState;
   status: EdgeStatus;
   target: NodeState | undefined;
   timeoutMs: number | undefined;
@@ -81,8 +89,19 @@ const buildStatusCell = (
 ): HealthCellWords => {
   const label = EDGE_STATUS_LABEL[status];
   const tone = EDGE_STATUS_TONE[status];
-  const base = { kind: "now" as const, label, tone, caption: undefined, compactFigure: undefined };
-  if (status === "healthy") return { ...base, figure: undefined, name: label, heading: label };
+  // The compact card of an edge has one tile, so the tile has room for the word.
+  const word = <span className="font-sans">{label}</span>;
+  const base = { kind: "now" as const, label, tone };
+  if (status === "healthy") {
+    return {
+      ...base,
+      figure: undefined,
+      caption: undefined,
+      compactFigure: word,
+      name: label,
+      heading: label,
+    };
+  }
 
   const isFailing = status === "failing";
   const figureText = isFailing ? formatErrorRate(state.errorRate) : formatAmplification(state);
@@ -99,6 +118,12 @@ const buildStatusCell = (
     isFailing,
     icon: RotateCw,
     figure,
+    compactFigure: (
+      <>
+        {word} {figure}{" "}
+        <span className="font-sans text-xs text-muted-foreground-subtle">{caption}</span>
+      </>
+    ),
     caption,
     cause: <CauseLine {...cause} />,
     name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
@@ -210,34 +235,42 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
  *
  * An unawaited edge has no wait, because its caller is gone before the answer.
  */
-export function EdgeReadings({ title, edge, state, waitedOnForClasses }: EdgeReadingsProps) {
+export const useEdgeReadings = ({
+  edge,
+  state,
+  waitedOnForClasses,
+}: EdgeReadingsInput): EdgeReadings | undefined => {
   const design = useSolvedDesign();
   const target = useSolution().nodes[edge.to.nodeId];
+  if (!state) return undefined;
+
   const timeoutMs = getSharedValue<number>(edge.timeoutMs);
   const status = getEdgeStatus(state);
   const input = { edge, state, status, target, timeoutMs, waitedOnForClasses };
-  const statusCell = buildStatusCell(input, design);
   const { callerWaitMs } = state;
-  const carriesText = `${formatRps(state.baseRps)} rps`;
-  const errorsText = formatErrorRate(state.errorRate);
-  const waitP50Text = callerWaitMs && formatLatency(callerWaitMs.p50);
-  const waitP99Text = callerWaitMs && formatLatency(callerWaitMs.p99);
+  const carries = {
+    label: "Carries",
+    value: `${formatRps(state.baseRps)} rps`,
+    source: buildCarriesPanel(input),
+  };
+  const waitP50 = callerWaitMs && {
+    label: "Caller wait p50",
+    value: formatLatency(callerWaitMs.p50),
+  };
+  const waitP99 = callerWaitMs && {
+    label: "Caller wait p99",
+    value: formatLatency(callerWaitMs.p99),
+    source: buildWaitPanel(input, callerWaitMs.p99),
+  };
+  const errors = {
+    label: "Errors",
+    value: formatErrorRate(state.errorRate),
+    source: buildErrorsPanel(input),
+  };
 
-  const carriesSource = buildCarriesPanel(input);
-  const waitSource = callerWaitMs && buildWaitPanel(input, callerWaitMs.p99);
-  const errorsSource = buildErrorsPanel(input);
-
-  return (
-    <PinnedReadings label={`${title}, now`}>
-      <div className="mb-2">
-        <HealthCard cells={[statusCell]} />
-      </div>
-      <Reading label="Carries" value={carriesText} mark={carriesSource} />
-      {waitP50Text !== undefined && <Reading label="Caller wait p50" value={waitP50Text} />}
-      {waitP99Text !== undefined && (
-        <Reading label="Caller wait p99" value={waitP99Text} mark={waitSource} />
-      )}
-      <Reading label="Errors" value={errorsText} mark={errorsSource} />
-    </PinnedReadings>
-  );
-}
+  return {
+    statusCell: buildStatusCell(input, design),
+    all: [carries, waitP50, waitP99, errors].filter((reading) => reading !== undefined),
+    compact: [carries, waitP99, errors].filter((reading) => reading !== undefined),
+  };
+};

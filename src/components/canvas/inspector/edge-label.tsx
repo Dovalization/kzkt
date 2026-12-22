@@ -10,7 +10,8 @@ import { EditInPlace } from "./edit-in-place";
 import type { InPlaceEditing } from "./edit-in-place";
 import type { Edge } from "kzkt/design/design";
 
-const useLabelEditing = (edge: Edge): InPlaceEditing => {
+/** Held above the label, so that a draft stays when the header folds on scroll. */
+export const useEdgeLabelEditing = (edge: Edge): InPlaceEditing => {
   const store = useDesignStore();
   const [isOpen, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -55,11 +56,11 @@ const useLabelEditing = (edge: Edge): InPlaceEditing => {
 
 interface EdgeLabelProps {
   edge: Edge;
+  editing: InPlaceEditing;
 }
 
 /** The text that the board draws beside this edge, edited in place in the inspector's header. */
-export function EdgeLabel({ edge }: EdgeLabelProps) {
-  const editing = useLabelEditing(edge);
+export function EdgeLabel({ edge, editing }: EdgeLabelProps) {
   const label = edge.label;
 
   // The mark stands outside the edit, so the text does not move when an edit starts.
