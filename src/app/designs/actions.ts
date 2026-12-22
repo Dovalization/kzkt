@@ -5,6 +5,7 @@ import { createGitProviderPort } from "@/git-provider/storage/git-provider-port"
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
+import type { GitProvider } from "@/git-provider/identity";
 import type { Result } from "@/shared/utils/result";
 
 /** One place a design could go, in the parts a client needs to name it. */
@@ -17,10 +18,16 @@ export interface PublishTarget {
   isPrivate: boolean;
 }
 
+/** A connection whose Git provider refused it, by where to reconnect it. */
+export interface RefusedConnection {
+  gitProvider: GitProvider;
+  host: string;
+}
+
 export type PublishTargets =
   | { kind: "listed"; targets: PublishTarget[] }
   /** Every connection was refused. Reconnecting is the only thing that helps. */
-  | { kind: "unauthorized" }
+  | { kind: "unauthorized"; refused: RefusedConnection[] }
   /** Nothing could answer — a rate limit, an outage, a provider with no adapter. */
   | { kind: "unavailable" };
 
@@ -46,10 +53,11 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
 
   const listed = listings.filter((listing) => listing.kind === "listed");
   if (listed.length === 0) {
+    const refused = connections
+      .filter((_connection, index) => listings[index]?.kind === "unauthorized")
+      .map(({ gitProvider, host }) => ({ gitProvider, host }));
     return succeed(
-      listings.some((listing) => listing.kind === "unauthorized")
-        ? { kind: "unauthorized" }
-        : { kind: "unavailable" },
+      refused.length > 0 ? { kind: "unauthorized", refused } : { kind: "unavailable" },
     );
   }
 

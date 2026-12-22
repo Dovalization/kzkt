@@ -31,7 +31,7 @@ import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 import { StoreIcon } from "./store-icon";
 
-import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { PublishTarget, PublishTargets, RefusedConnection } from "@/app/designs/actions";
 import type { GitProvider } from "@/git-provider/identity";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
@@ -52,6 +52,10 @@ import type { ReactNode } from "react";
  */
 
 /** A Git provider this deployment can connect, and whether this account has. */
+interface RefusedConnectionNoticeProps {
+  connection: RefusedConnection;
+}
+
 interface GitProviderOffer {
   gitProvider: GitProvider;
   isConnected: boolean;
@@ -346,12 +350,13 @@ export function NewDesign({
             )}
           </div>
 
-          {targets?.kind === "unauthorized" && (
-            <p className="text-sm leading-snug text-muted-foreground">
-              No repository could be listed — the connection was refused. Signing in again is what
-              fixes that.
-            </p>
-          )}
+          {targets?.kind === "unauthorized" &&
+            targets.refused.map((connection) => (
+              <RefusedConnectionNotice
+                key={`${connection.gitProvider}:${connection.host}`}
+                connection={connection}
+              />
+            ))}
         </div>
 
         <DialogFooter>
@@ -361,6 +366,20 @@ export function NewDesign({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RefusedConnectionNotice({ connection }: RefusedConnectionNoticeProps) {
+  const name = GIT_PROVIDER_NAME[connection.gitProvider];
+  const reconnectHref = sceneHref.connect(connection.gitProvider, connection.host);
+
+  return (
+    <p className="text-sm leading-snug text-muted-foreground">
+      {name} refused this connection, so no repository is listed. Reconnect to use it again.{" "}
+      <a href={reconnectHref} className="font-medium text-foreground underline underline-offset-4">
+        Reconnect {name}
+      </a>
+    </p>
   );
 }
 

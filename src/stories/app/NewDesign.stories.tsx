@@ -321,3 +321,29 @@ export const SeveralHomes: Story = {
     ).toHaveFocus();
   },
 };
+
+/** A connection the Git provider refused lists no repository, and says how to get it back. */
+export const ConnectionRefused: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-connection-refused", addressSegment: "ada" },
+    gitProviders: [{ gitProvider: "github", isConnected: true }],
+    fetchTargets: async () => ({
+      success: true,
+      data: { kind: "unauthorized", refused: [{ gitProvider: "github", host: "github.com" }] },
+    }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await expect(
+      await owner.findByText(
+        /GitHub refused this connection, so no repository is listed\. Reconnect to use it again\./,
+      ),
+    ).toBeVisible();
+    await expect(owner.getByRole("link", { name: "Reconnect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github?host=github.com",
+    );
+  },
+};
