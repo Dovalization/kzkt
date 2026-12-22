@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { z } from "zod";
@@ -8,10 +9,10 @@ import { AppHeader } from "@/components/ui/app-header";
 import { Button } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { findClientHost, toGitProviderClient } from "@/git-provider/config";
+import { parseKeptAddress, SignInReturn } from "@/git-provider/connect-return";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
-import { LocalPath } from "@/shared/utils/local-path";
 
 import type { Metadata } from "next";
 
@@ -21,12 +22,21 @@ export const metadata: Metadata = {
 
 /** A value that is not a path on this site falls back to `/` rather than failing the page. */
 const SignInSearchParams = z.object({
-  callbackUrl: LocalPath.optional(),
+  callbackUrl: SignInReturn.optional(),
   error: z.string().optional(),
 });
 
 /** What Auth.js puts in the address where the provider refused, or the person cancelled there. */
 const REFUSED_SIGN_IN = "OAuthCallbackError";
+
+/** Where Auth.js keeps the address that a sign-in goes to. It does not put it back after a refusal. */
+const KEPT_ADDRESS_COOKIES = ["__Secure-authjs.callback-url", "authjs.callback-url"];
+
+const readKeptAddress = async (): Promise<string | undefined> => {
+  const jar = await cookies();
+  const kept = KEPT_ADDRESS_COOKIES.map((name) => jar.get(name)?.value).find(Boolean);
+  return parseKeptAddress(kept);
+};
 
 interface SignInPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -44,12 +54,14 @@ interface SignInPageProps {
  */
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
-  const { callbackUrl, error } = parsed.success ? parsed.data : {};
+  const { callbackUrl: addressed, error } = parsed.success ? parsed.data : {};
+  const isRefused = error === REFUSED_SIGN_IN;
+  const callbackUrl = addressed ?? (isRefused ? await readKeptAddress() : undefined) ?? "/";
   const sso = toSsoConfig(env);
   const isGitHubConfigured =
     toGitProviderClient(env, "github", findClientHost(env, "github")) !== undefined;
   // Auth.js does not say which provider refused, so with single sign-on this could name the wrong one.
-  const isRefusedByGitHub = error === REFUSED_SIGN_IN && isGitHubConfigured && !sso;
+  const isRefusedByGitHub = isRefused && isGitHubConfigured && !sso;
 
   // The header every page has. Its account slot is empty: a sign-in button there would repeat
   // the page.
@@ -75,7 +87,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         )}
 
         {isGitHubConfigured && (
-          <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
+          <form action={signInWithGitHub.bind(null, callbackUrl)}>
             <Button type="submit" className="w-full">
               <GitProviderMark gitProvider="github" data-icon="inline-start" />
               Sign in with GitHub
@@ -86,7 +98,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         {/* Only on a deployment that configured one. An individual never learns
           that single sign-on is a thing this app has. */}
         {sso && (
-          <form action={signInWithSso.bind(null, callbackUrl ?? "/")}>
+          <form action={signInWithSso.bind(null, callbackUrl)}>
             <Button type="submit" variant="outline" className="w-full">
               Sign in with {sso.name}
             </Button>
@@ -101,7 +113,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
           What replaced the link's one useful side effect is below, and only in
           local development: two sessions without two GitHub accounts. */}
-        {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
+        {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl} />}
 
         <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           Back to Home

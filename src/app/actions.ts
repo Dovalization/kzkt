@@ -1,15 +1,15 @@
 "use server";
 
+import { SignInReturn } from "@/git-provider/connect-return";
 import { auth, signIn, signOut, unstable_update } from "@/shared/infra/auth";
 import { DeveloperEmail } from "@/shared/infra/dev-sign-in";
-import { LocalPath } from "@/shared/utils/local-path";
 import { fail, succeed } from "@/shared/utils/result";
 
 import type { Result } from "@/shared/utils/result";
 
 /** Where the client asked to land, if it is on this site, and otherwise the start page. */
 const toLocalPath = (redirectTo: string): string => {
-  const parsed = LocalPath.safeParse(redirectTo);
+  const parsed = SignInReturn.safeParse(redirectTo);
   return parsed.success ? parsed.data : "/";
 };
 

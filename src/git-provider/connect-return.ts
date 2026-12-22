@@ -33,3 +33,19 @@ export const ReturnAddress = z
 /** The address, or nothing for one that is missing or not allowed. */
 export const toReturnAddress = (value: string | null | undefined): string | undefined =>
   ReturnAddress.safeParse(value).data;
+
+/**
+ * Where a sign-in may return to: each of the two rules. The strict one is for a page of the connect
+ * flow, where a person whose session ended half-way signs in and goes on.
+ */
+export const SignInReturn = z.union([LocalPath, ReturnAddress]);
+
+/**
+ * Where the last sign-in would have gone, from the address that Auth.js keeps. Only its path and
+ * query count, so what comes out is on this site whatever the value says.
+ */
+export const parseKeptAddress = (kept: string | undefined): string | undefined => {
+  if (kept === undefined || !URL.canParse(kept)) return undefined;
+  const { pathname, search } = new URL(kept);
+  return toReturnAddress(`${pathname}${search}`);
+};

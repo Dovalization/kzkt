@@ -4,6 +4,7 @@ const signIn = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/infra/auth", () => ({ signIn }));
 
 import { signInWithGitHub, signInWithSso } from "@/app/actions";
+import { SignInReturn } from "@/git-provider/connect-return";
 import { LocalPath } from "@/shared/utils/local-path";
 
 describe("where a sign-in may return to", () => {
@@ -29,6 +30,7 @@ describe("where a sign-in may return to", () => {
     ["an empty value", ""],
   ])("refuses %s", (_, path) => {
     expect(LocalPath.safeParse(path).success).toBe(false);
+    expect(SignInReturn.safeParse(path).success).toBe(false);
   });
 });
 
@@ -41,6 +43,14 @@ describe("the sign-in actions", () => {
     await signInWithGitHub("/designs/unsaved/brave-otter");
 
     expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/designs/unsaved/brave-otter" });
+  });
+
+  it("keeps the branch of a design, which has an encoded slash in its query", async () => {
+    await signInWithGitHub("/designs/github.com/acme/designs/-/x?branch=feat%2Fx");
+
+    expect(signIn).toHaveBeenCalledWith("github", {
+      redirectTo: "/designs/github.com/acme/designs/-/x?branch=feat%2Fx",
+    });
   });
 
   it("lands on the start page when the client names another site", async () => {
