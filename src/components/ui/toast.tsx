@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
 
@@ -29,13 +26,6 @@ type TypedToastManager = Omit<typeof manager, "add"> & {
 /** Each message states its type, which gives it its icon. */
 export const toast: TypedToastManager = manager;
 
-/**
- * Base UI's own `Provider` default, not overridden — mirrored here only so
- * `ToastProgress`'s bar can't show a different duration than the actual
- * dismiss for a toast added with no explicit `timeout`.
- */
-const DEFAULT_TOAST_TIMEOUT_MS = 5000;
-
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
@@ -46,7 +36,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       // mounted in the root layout, so at an equal z-index the backdrop is
       // simply later in the DOM and paints over the toast.
       className={cn(
-        "pointer-events-none fixed top-24 left-1/2 z-60 max-md:top-52 w-full max-w-lg -translate-x-1/2 outline-hidden",
+        "pointer-events-none fixed top-24 left-1/2 z-60 max-md:top-52 w-96 max-w-[calc(100vw-2rem)] -translate-x-1/2 outline-hidden",
         className,
       )}
       {...props}
@@ -60,73 +50,35 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
  * at the top of the screen and the ones behind show below the front one.
  *
  * `absolute` at a shared origin is what makes them overlap at all; a flex
- * column with a gap lays them out in a row of separate cards. `left-0 right-0
- * mx-auto` centres a `w-fit` card without spending the transform on
- * `translateX`, since the transform is carrying the stack.
+ * column with a gap lays them out in a row of separate cards. The transform
+ * carries the stack.
+ *
+ * The close button hangs outside the corner, so a card must not clip.
  */
 function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
   return (
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        // No separate `border`: a bare one defaults its color to
-        // `currentColor`, which against `text-popover-foreground` in a dark
-        // theme reads as a stark white outline. `popover.tsx` already
-        // settled this — a ring, not a border, is this app's convention for
-        // edge definition on floating dark chrome.
-        "pointer-events-auto absolute inset-x-0 mx-auto w-fit max-w-md overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-hidden select-none",
+        // A ring and not a border: this app's convention for the edge of floating dark chrome.
+        "group/toast pointer-events-auto absolute inset-x-0 rounded-lg text-popover-foreground shadow-lg ring-1 outline-hidden select-none focus-visible:ring-3 focus-visible:ring-ring",
         "z-[calc(50-var(--toast-index))]",
+        "h-(--toast-frontmost-height) data-expanded:h-(--toast-height)",
         "translate-y-[calc(var(--toast-index)*0.65rem)] scale-[calc(1-0.04*var(--toast-index))]",
-        "transition-[transform,opacity] duration-300 ease-out",
+        "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none",
         // Hovering the pile fans it out to the real per-toast offsets the
         // primitive measures, so every card is readable and clickable.
-        "data-expanded:translate-y-[var(--toast-offset-y)] data-expanded:scale-100",
+        "data-expanded:translate-y-[calc(var(--toast-offset-y)+var(--toast-index)*0.75rem)] data-expanded:scale-100",
+        // Bridges the gap between two cards, or the pile would close as the pointer crosses it.
+        "data-expanded:before:absolute data-expanded:before:inset-x-0 data-expanded:before:bottom-full data-expanded:before:h-3 data-expanded:before:content-['']",
         "data-starting-style:-translate-y-2 data-starting-style:opacity-0",
-        "data-ending-style:opacity-0",
+        "data-ending-style:pointer-events-none data-ending-style:opacity-0",
+        // Past the limit a card is inert, so it must not show.
+        "data-limited:pointer-events-none data-limited:opacity-0",
         className,
       )}
       {...props}
     />
-  );
-}
-
-/**
- * How long until this toast auto-dismisses, shrinking from full width — the
- * real `Progress` primitive (`components/ui/progress.tsx`), not a hand-rolled
- * bar. Base UI's own docs animate `Progress.Indicator` by giving it a
- * `transition-[width]` class and just changing `value`; there's no built-in
- * "count down to zero over N ms" mode, so this drives that itself: start at
- * 100, flip to 0 one frame after mount so the transition has two distinct
- * values to interpolate between, and set the transition's OWN duration to
- * the toast's `timeout` inline, since a class can't carry a runtime value.
- */
-function ToastProgress({ timeout }: { timeout: number }) {
-  const [value, setValue] = useState(100);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setValue(0);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  if (timeout <= 0) return null;
-
-  return (
-    // `aria-hidden`, because this is a countdown to a dismissal rather than
-    // progress anybody is waiting on: announced, it is a `progressbar` ticking
-    // from 100 to 0 over every toast, and axe correctly asks what it is called.
-    // The toast's own title is the announcement.
-    <Progress aria-hidden value={value} className="absolute inset-x-0 bottom-0">
-      <ProgressTrack className="h-1 rounded-none bg-transparent">
-        <ProgressIndicator
-          className="transition-[width] ease-linear"
-          style={{ transitionDuration: `${String(timeout)}ms` }}
-        />
-      </ProgressTrack>
-    </Progress>
   );
 }
 
@@ -138,7 +90,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
       // few visible millimetres of card edge, and their text peeking out of
       // that sliver reads as a rendering fault rather than as depth.
       className={cn(
-        "flex items-center gap-3 p-4 transition-opacity duration-200",
+        "flex min-h-11 items-center gap-3 px-3.5 py-2.5 transition-opacity duration-200",
         "data-behind:opacity-0 data-expanded:opacity-100",
         className,
       )}
@@ -151,7 +103,7 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      className={cn("text-sm font-medium", className)}
+      className={cn("text-sm font-semibold wrap-anywhere", className)}
       {...props}
     />
   );
@@ -161,7 +113,7 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-sm text-muted-foreground wrap-anywhere", className)}
       {...props}
     />
   );
@@ -182,34 +134,51 @@ function ToastAction({
   );
 }
 
-function ToastClose({
-  className,
-  children,
-  render = <Button variant="ghost" size="icon-sm" />,
-  ...props
-}: ToastPrimitive.Close.Props) {
+/**
+ * Half outside the corner, and drawn only while the pointer or the keyboard is in its toast. It
+ * stays for a moment after the pointer leaves, so that a slip off the edge does not lose it. A
+ * pointer that cannot hover always has it.
+ */
+function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
       aria-label="Close toast"
-      render={render}
+      // Base UI hides it from a screen reader while no pointer is on the pile.
+      aria-hidden={false}
       className={cn(
-        "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
+        "absolute -top-2.5 -right-2.5 flex size-5 items-center justify-center rounded-full border border-foreground/28 bg-accent text-muted-foreground outline-none after:absolute after:-inset-1 after:content-['']",
+        "hover:border-foreground/55 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
+        "focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90",
+        "opacity-0 transition-[opacity,scale] delay-300 duration-100 motion-reduce:duration-0",
+        "group-hover/toast:opacity-100 group-hover/toast:delay-0",
+        "group-focus-visible/toast:opacity-100 group-focus-visible/toast:delay-0",
+        "group-has-focus-visible/toast:opacity-100 group-has-focus-visible/toast:delay-0",
+        "pointer-coarse:opacity-100",
         className,
       )}
       {...props}
     >
-      {children ?? <X aria-hidden className="size-4" />}
+      <X aria-hidden className="size-3" />
     </ToastPrimitive.Close>
   );
 }
 
+/** One flat tint for the whole card, and its edge in the same tone. */
+const TOAST_TONE: Record<ToastType, string> = {
+  success: "bg-muted ring-foreground/18",
+  info: "bg-muted ring-foreground/18",
+  loading: "bg-muted ring-foreground/18",
+  warning: "bg-[color-mix(in_oklab,var(--warning)_10%,var(--popover))] ring-warning/32",
+  error: "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--popover))] ring-destructive/40",
+};
+
 const TOAST_ICON: Record<ToastType, ReactNode> = {
-  success: <CircleCheck aria-hidden className="size-4" />,
-  info: <Info aria-hidden className="size-4" />,
-  warning: <TriangleExclamationPoint aria-hidden className="size-4" />,
-  error: <OctagonX aria-hidden className="size-4 text-destructive" />,
-  loading: <Spinner aria-hidden className="size-4" />,
+  success: <CircleCheck aria-hidden className="size-5" />,
+  info: <Info aria-hidden className="size-5" />,
+  warning: <TriangleExclamationPoint aria-hidden className="size-5 text-warning" />,
+  error: <OctagonX aria-hidden className="size-5 text-destructive" />,
+  loading: <Spinner aria-hidden className="size-5" />,
 };
 
 function ToastIcon({ type }: { type: string | undefined }) {
@@ -228,17 +197,16 @@ function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((item) => (
-    <Toast key={item.id} toast={item}>
+    <Toast key={item.id} toast={item} className={TOAST_TONE[item.type as ToastType]}>
       <ToastContent>
         <ToastIcon type={item.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle className={item.type === "error" ? "text-destructive" : undefined} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <ToastTitle />
           <ToastDescription />
         </div>
         <ToastAction />
         <ToastClose />
       </ToastContent>
-      <ToastProgress timeout={item.timeout ?? DEFAULT_TOAST_TIMEOUT_MS} />
     </Toast>
   ));
 }

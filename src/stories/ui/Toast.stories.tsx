@@ -1,3 +1,5 @@
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+
 import { Button } from "@/components/ui/button";
 import { toast, Toaster } from "@/components/ui/toast";
 
@@ -9,12 +11,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * `toast` is a module-level manager created once at import — call sites do
  * `toast.add(...)` with no hook and no context, and a single `<Toaster />`
  * mounted at the root renders whatever the manager holds. So a story cannot
- * compose a toast; it has to fire one, which is what the buttons below do.
+ * compose a toast; it has to fire one, which the `play` functions below do.
  *
- * Two details worth knowing before using it. `timeout: 0` disables auto-dismiss
- * AND hides the progress bar, which is what makes a toast readable long enough
- * to look at here. And `ToastAction` renders nothing unless `actionProps` has
- * `children` — an action with only an `onClick` is invisible.
+ * `timeout: 0` keeps a toast until it is closed, which is what makes it readable
+ * long enough to look at here. `ToastAction` renders nothing unless `actionProps`
+ * has `children` — an action with only an `onClick` is invisible.
  *
  * The viewport is fixed to the top of the frame and portalled to `body`, so it
  * appears above the preview padding rather than inside it.
@@ -37,67 +38,131 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const TYPES = ["success", "info", "warning", "error", "loading"] as const;
+type ToastOptions = Parameters<typeof toast.add>[0];
 
-export const Types: Story = {
-  render: () => (
-    <div className="flex flex-wrap gap-3">
-      {TYPES.map((type) => (
-        <Button
-          key={type}
-          variant="outline"
-          onClick={() =>
-            toast.add({
-              title: `Renamed to “Checkout write path”`,
-              description: `type: ${type}`,
-              type,
-              timeout: 0,
-            })
-          }
-        >
-          {type}
-        </Button>
-      ))}
-    </div>
-  ),
+/** Fires the messages and waits for the newest to finish its entrance, so that axe reads it. */
+const show = async (...messages: ToastOptions[]) => {
+  messages.forEach((message) => toast.add({ timeout: 0, ...message }));
+  await waitFor(() => {
+    const [newest] = document.querySelectorAll("[data-slot=toast]");
+    void expect(newest && getComputedStyle(newest).opacity).toBe("1");
+  });
 };
 
-/** With an action. The label lives in `actionProps.children`, not in a prop of its own. */
-export const WithAnAction: Story = {
-  render: () => (
-    <Button
-      variant="outline"
-      onClick={() =>
-        toast.add({
-          title: "Reverted to position 41",
-          description: "The revert is itself an edit, so it can be reverted.",
-          type: "info",
-          timeout: 0,
-          actionProps: { children: "Undo" },
-        })
-      }
-    >
-      Show a toast with an action
-    </Button>
-  ),
+const COPIED: ToastOptions = { title: "Copied the file", type: "success" };
+const UPDATED: ToastOptions = {
+  title: "KZKT was updated",
+  description: "Your work is saved.",
+  type: "info",
+};
+const STAYING: ToastOptions = {
+  title: "Staying on this branch",
+  description: "A switch would lose your changes.",
+  type: "warning",
+  actionProps: { children: "Commit" },
+};
+const NOT_SYNCED: ToastOptions = {
+  title: "Could not sync",
+  description: "Commit your changes first.",
+  type: "error",
+  actionProps: { children: "Commit" },
+};
+
+export const Success: Story = {
+  render: () => <span />,
+  play: () => show(COPIED),
+};
+
+export const Information: Story = {
+  render: () => <span />,
+  play: () => show(UPDATED),
+};
+
+export const Warning: Story = {
+  render: () => <span />,
+  play: () => show(STAYING),
+};
+
+export const Failure: Story = {
+  render: () => <span />,
+  play: () => show(NOT_SYNCED),
+};
+
+export const TitleOnly: Story = {
+  render: () => <span />,
+  play: () => show({ title: "Could not commit", type: "error" }),
+};
+
+export const LongButton: Story = {
+  render: () => <span />,
+  play: () =>
+    show({
+      title: "Pushed the branch",
+      description: "main",
+      type: "success",
+      actionProps: { children: "Open a merge request" },
+    }),
+};
+
+export const LongText: Story = {
+  render: () => <span />,
+  play: () =>
+    show({
+      title: "Moved to My local designs",
+      description: "The copy in Shared in this browser could not be removed.",
+      type: "warning",
+      actionProps: { children: "Show the copy" },
+    }),
 };
 
 /**
- * Stacked. The fan-out on hover, the scale of the cards behind, and the hidden
- * text on anything but the front one are all driven by `--toast-index` — none
- * of it is visible with a single toast.
+ * Stacked: the newest in front. The fan-out on hover and the hidden text of the cards behind are
+ * only there with more than one.
  */
-export const Stacked: Story = {
+export const ThreeAtOnce: Story = {
+  render: () => <span />,
+  play: () => show(COPIED, STAYING, NOT_SYNCED),
+};
+
+/** The close button is not drawn at rest, and is there for the keyboard. */
+export const CloseByKeyboard: Story = {
+  render: () => <span />,
+  play: async () => {
+    await show(COPIED);
+    const close = screen.getByRole("button", { name: "Close toast" });
+    await expect(getComputedStyle(close).opacity).toBe("0");
+
+    await userEvent.tab();
+    await userEvent.tab();
+
+    await expect(close).toHaveFocus();
+    await waitFor(() => expect(getComputedStyle(close).opacity).toBe("1"));
+  },
+};
+
+const KINDS: [string, ToastOptions][] = [
+  ["Success", COPIED],
+  ["Information", UPDATED],
+  ["Warning", STAYING],
+  ["Error", NOT_SYNCED],
+  ["Title only", { title: "Could not commit", type: "error" }],
+];
+
+/** Each kind with a press, with the time on screen that it has in the app. */
+export const TryIt: Story = {
   render: () => (
-    <Button
-      variant="outline"
-      onClick={() => {
-        TYPES.forEach((type, index) => {
-          toast.add({ title: `Notice ${index + 1}`, description: type, type, timeout: 0 });
-        });
-      }}
-    >
-      Show five
-    </Button>
+    <div className="flex min-h-64 flex-wrap items-end gap-3">
+      {KINDS.map(([label, message]) => (
+        <Button
+          key={label}
+          variant="outline"
+          onClick={() => {
+            toast.add(message);
+          }}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
   ),
 };
