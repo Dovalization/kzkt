@@ -5,7 +5,7 @@ archetype: proxy
 category: networking
 canStateRateLimit: true
 summary: >-
-  A proxy beside each service for retries and mTLS. A mesh pays it at every hop.
+  A proxy beside each service for retries and mTLS. It adds its time at every hop.
 
   It handles every call in and out of the service, and gives the metrics you get
   to look at. Individually almost free. The point of drawing one is that a mesh
