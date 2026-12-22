@@ -86,7 +86,7 @@ const written = (): { node: NodeInstance; state: NodeState } =>
     state: NodeState;
   };
 
-const table = () => screen.getByRole("table", { name: "Observed" });
+const table = () => screen.getByRole("table", { name: "In production" });
 
 /** The cells of one row, after its name: observed, board, difference. */
 const cells = (rowName: string): string[] => {
@@ -102,9 +102,9 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows each observed figure in a field that a user can change", () => {
     open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
 
-    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("100");
-    expect(screen.getByRole("spinbutton", { name: "Observed p50" })).toHaveValue("12.5");
-    expect(screen.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue("95.9");
+    expect(screen.getByRole("spinbutton", { name: "Dashboard rate" })).toHaveValue("100");
+    expect(screen.getByRole("spinbutton", { name: "Dashboard p50" })).toHaveValue("12.5");
+    expect(screen.getByRole("spinbutton", { name: "Dashboard p99" })).toHaveValue("95.9");
   });
 
   it("shows the figure of the board beside each, in the same unit", () => {
@@ -148,7 +148,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows empty fields for a node with no observed figure, so a user can type them", () => {
     open();
 
-    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("");
+    expect(screen.getByRole("spinbutton", { name: "Dashboard rate" })).toHaveValue("");
     expect(cells("Rate")).toEqual(["rps", "100", "—"]);
     expect(written().node).not.toHaveProperty("observed");
   });
@@ -157,7 +157,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "95.9");
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "95.9");
 
     expect(written().node.observed).toEqual({ latencyP99Ms: 95.9 });
 
@@ -170,7 +170,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     const user = userEvent.setup();
     open(design({ rps: 100, latencyP50Ms: 12.5 }));
 
-    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "80");
 
     expect(written().node.observed).toEqual({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 80 });
   });
@@ -179,11 +179,11 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     const user = userEvent.setup();
     open(design({ rps: 100, latencyP50Ms: 12.5 }));
 
-    await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
+    await user.clear(screen.getByRole("spinbutton", { name: "Dashboard p50" }));
 
     expect(written().node.observed).toEqual({ rps: 100 });
 
-    await user.clear(screen.getByRole("spinbutton", { name: "Observed rate" }));
+    await user.clear(screen.getByRole("spinbutton", { name: "Dashboard rate" }));
 
     expect(written().node).not.toHaveProperty("observed");
   });
@@ -252,8 +252,8 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
       }),
     );
 
-    await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
-    await user.type(screen.getByRole("spinbutton", { name: "Observed p50" }), "14");
+    await user.clear(screen.getByRole("spinbutton", { name: "Dashboard p50" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p50" }), "14");
 
     expect(written().node.observed).toEqual({ rps: 100, latencyP50Ms: 14 });
   });
@@ -269,7 +269,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     };
     open(design(imported));
 
-    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "80");
 
     expect(written().node.observed).toEqual({ ...imported, latencyP99Ms: 80 });
   });
@@ -278,7 +278,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByRole("spinbutton", { name: "Observed rate" }), "0");
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard rate" }), "0");
 
     expect(written().node).not.toHaveProperty("observed");
   });
@@ -288,7 +288,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     open();
     const before = written().state;
 
-    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "5");
+    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "5");
 
     expect(written().state).toEqual(before);
   });
@@ -296,6 +296,6 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("is absent for a client, which has no figure to compare", () => {
     open(design(), "client");
 
-    expect(screen.queryByRole("table", { name: "Observed" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "In production" })).not.toBeInTheDocument();
   });
 });
