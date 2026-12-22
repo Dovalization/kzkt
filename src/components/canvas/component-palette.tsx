@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
+import { toComponentChange } from "kzkt/design/change-component";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CATEGORY_LABELS, CATEGORY_ORDER, CATEGORY_SEARCH_ALIASES } from "kzkt/registry/component";
 import { Star } from "lucide-react";
@@ -35,7 +36,7 @@ import {
   toggleStar,
 } from "./component-preferences";
 import { readInsertionCounts } from "./component-preferences";
-import { useDesignStore } from "./design-provider";
+import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
@@ -85,6 +86,21 @@ import type { KeyboardEvent, ReactNode } from "react";
  */
 
 const FAVOURITES = "Favourites";
+
+const CHANGE_NOTE =
+  "Keeps its name and connections. Settings that the new component doesn't have are dropped; undo brings them back.";
+
+/** The node the palette changes, and what it is called, or nothing when the palette places. */
+const useChangingNode = () => {
+  const changeNodeId = useInteraction((state) => state.paletteChangeNodeId);
+  const node = useDesign((state) =>
+    changeNodeId === undefined ? undefined : getNode(state.design, changeNodeId),
+  );
+  if (!node) return undefined;
+
+  const name = node.label ?? components.get(node.componentId)?.title ?? node.componentId;
+  return { node, name };
+};
 
 /**
  * What a row is called in `cmdk`'s own index.
@@ -174,6 +190,11 @@ const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]
 export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   const interaction = useInteractionStore();
   const isOpen = useInteraction((state) => state.isPaletteOpen);
+  const changing = useChangingNode();
+  const title = changing ? `Change ${changing.name} to…` : "Components";
+  const description = changing
+    ? "Search the catalogue and choose the node's new component"
+    : "Search the catalogue and place a component on the board";
 
   return (
     <CommandDialog
@@ -181,8 +202,8 @@ export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
       onOpenChange={(open) => {
         interaction.getState().setPaletteOpen(open);
       }}
-      title="Components"
-      description="Search the catalogue and place a component on the board"
+      title={title}
+      description={description}
       // Both, and the second is the one that does the work: `DialogContent`
       // caps itself at `sm:max-w-sm`, so a width alone is silently ignored
       // above that breakpoint — which is every desktop this is used on.
@@ -209,6 +230,7 @@ export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
 function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
+  const changing = useChangingNode();
   const listRef = useRef<HTMLDivElement>(null);
   const keys = useKeyNames();
   const [isScoped, setScoped] = useState(false);
@@ -391,6 +413,15 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * the row under the pointer, exactly; `aria-selected` is the row the arrows
    * reached, which is what makes the keys work with no pointer at all.
    */
+  const toRowLabel = (component: ComponentDefinition): string =>
+    [
+      component.title,
+      favourites.has(component.id) ? "favourite" : undefined,
+      component.id === changing?.node.componentId ? "now" : undefined,
+    ]
+      .filter((part) => part !== undefined)
+      .join(", ");
+
   const targetComponent = (): string | undefined => {
     const row =
       listRef.current?.querySelector("[cmdk-item]:hover") ??
@@ -451,6 +482,19 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const chooseComponent = (component: ComponentDefinition) => {
     const { camera, setGesture, setPaletteOpen, snapStep } = interaction.getState();
 
+    if (changing) {
+      setPaletteOpen(false);
+      if (component.id === changing.node.componentId) return;
+
+      designStore
+        .getState()
+        .dispatch(
+          toComponentChange(changing.node, component),
+          `changed ${changing.name} to ${component.title}`,
+        );
+      return;
+    }
+
     if (landsAt) {
       setPaletteOpen(false);
       setGesture({ kind: "idle" });
@@ -498,6 +542,9 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       {/* `mx-1` puts this row on the same left and right edges as the rows
           below it: `Command` pads by 1 and `CommandGroup` pads by 1 again. */}
       <KeepActiveDescendantCurrent />
+      {changing && (
+        <p className="mx-1 px-2 pb-2 text-sm font-semibold">Change {changing.name} to…</p>
+      )}
       <div className="mx-1 flex items-center gap-1">
         <CommandInput
           /*
@@ -562,34 +609,34 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
 
           {groups.map(([heading, list]) => (
             <CommandGroup key={heading} heading={heading === "" ? undefined : heading}>
-              {list.map((component) => (
-                <CommandItem
-                  key={`${heading}:${component.id}`}
-                  value={rowValue(component)}
-                  keywords={component.products ?? []}
-                  // What Q reads back off the row under the pointer.
-                  data-component={component.id}
-                  // What the star says visually. A screen reader gets it here
-                  // rather than from the mark, since the mark is decoration.
-                  aria-label={
-                    favourites.has(component.id) ? `${component.title}, favourite` : component.title
-                  }
-                  onSelect={() => {
-                    chooseComponent(component);
-                  }}
-                >
-                  <ComponentRowIcon component={component} />
-                  <span className="min-w-0 flex-1 truncate">
-                    {component.title}
-                    {matchedProducts.get(component.id) !== undefined && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {matchedProducts.get(component.id)}
-                      </span>
-                    )}
-                  </span>
+              {list.map((component) => {
+                const rowLabel = toRowLabel(component);
+                return (
+                  <CommandItem
+                    key={`${heading}:${component.id}`}
+                    value={rowValue(component)}
+                    keywords={component.products ?? []}
+                    // What Q reads back off the row under the pointer.
+                    data-component={component.id}
+                    // What the star says visually. A screen reader gets it here
+                    // rather than from the mark, since the mark is decoration.
+                    aria-label={rowLabel}
+                    onSelect={() => {
+                      chooseComponent(component);
+                    }}
+                  >
+                    <ComponentRowIcon component={component} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {component.title}
+                      {matchedProducts.get(component.id) !== undefined && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {matchedProducts.get(component.id)}
+                        </span>
+                      )}
+                    </span>
 
-                  {/*
+                    {/*
                   A MARK, never a control — an `<svg>` inside a `role="option"`
                   is legal where a button is not, which is the whole reason this
                   is drawn rather than pressed. It answers "is this one starred"
@@ -602,11 +649,17 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   CHANGES what is listed pops; the marks it leaves behind are
                   drawn the way a hairline is.
                 */}
-                  {favourites.has(component.id) && (
-                    <Star aria-hidden className="size-3.5 text-muted-foreground" />
-                  )}
-                </CommandItem>
-              ))}
+                    {favourites.has(component.id) && (
+                      <Star aria-hidden className="size-3.5 text-muted-foreground" />
+                    )}
+                    {component.id === changing?.node.componentId && (
+                      <span aria-hidden className="text-xs text-muted-foreground">
+                        now
+                      </span>
+                    )}
+                  </CommandItem>
+                );
+              })}
             </CommandGroup>
           ))}
         </CommandList>
@@ -619,19 +672,25 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           four pixels short of the bottom is the shape of an accident. Its own
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
-      <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>{keys.enter}</Kbd> {landsAt ? "add" : "place"}{" "}
-        <KbdGroup>
-          <Kbd>{keys.shift}</Kbd>
-          <Kbd>{keys.enter}</Kbd>
-        </KbdGroup>{" "}
-        favourite{" "}
-        <KbdGroup>
-          <Kbd>{keys.alt}</Kbd>
-          <Kbd>S</Kbd>
-        </KbdGroup>{" "}
-        {FAVOURITES.toLowerCase()}
-      </p>
+      {changing ? (
+        <p className="-mx-1 -mb-1 shrink-0 border-t border-border px-4 py-2 text-sm text-muted-foreground">
+          {CHANGE_NOTE}
+        </p>
+      ) : (
+        <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
+          <Kbd>{keys.enter}</Kbd> {landsAt ? "add" : "place"}{" "}
+          <KbdGroup>
+            <Kbd>{keys.shift}</Kbd>
+            <Kbd>{keys.enter}</Kbd>
+          </KbdGroup>{" "}
+          favourite{" "}
+          <KbdGroup>
+            <Kbd>{keys.alt}</Kbd>
+            <Kbd>S</Kbd>
+          </KbdGroup>{" "}
+          {FAVOURITES.toLowerCase()}
+        </p>
+      )}
     </Command>
   );
 }

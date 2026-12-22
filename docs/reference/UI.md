@@ -1530,6 +1530,16 @@ the title of the component. One edit is one undo.
 The compact header has the same button. When the board places a node, the field opens with the
 focus, and the board keeps Escape, Delete and undo until the user types.
 
+**The ⋯ menu is the node's right-click menu.** A ⋯ button at the right end of the name's line
+opens it, in both forms of the header. Its name is "More actions". The board's right-click menu
+and this menu read one list of actions, so the two cannot differ.
+
+- "Change component…" is the first item, for one selected node. It opens the component palette
+  with the heading "Change {name} to…". The row of the current component shows "now".
+- The foot of the palette says what a change keeps: the name and the connections. Settings that
+  the new component does not have go, and undo puts them back. A choice of the current component
+  changes nothing.
+
 **One line for each setting.** Each setting is one line: the label on the left, in a column of
 148 px, and the field on the right. There is 8 px between two lines. A long label wraps, and the
 field stays level with the middle of the label.
