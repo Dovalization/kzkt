@@ -141,6 +141,10 @@ export const FullPoolNamesTheNode: Story = {
     const link = within(cause).getByRole("button", { name: "Order ledger" });
     await expect(link).toBeVisible();
 
+    // The status row ends above the cause, so the ring of its focus does not cross the words.
+    const status = healthCell(canvasElement, /^Pool exhausted/).getBoundingClientRect();
+    await expect(status.bottom).toBeLessThanOrEqual(cause.getBoundingClientRect().top);
+
     // The room to press is higher than the line, and the ring of a focus stays on the line.
     const box = link.getBoundingClientRect();
     await expect(box.height).toBe(16);
@@ -201,7 +205,7 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
     const canvas = within(canvasElement);
     const nowCell = healthCell(canvasElement, /^Down/);
     await expect(nowCell).toHaveAccessibleName("Down, no utilisation to show");
-    for (const figure of ["p99", "queue time", "shed share"]) {
+    for (const figure of ["p50", "p99"]) {
       const reason = `It answers no requests, so there is no ${figure} to show.`;
       await expect(canvas.getByText(reason)).toBeInTheDocument();
       await expect(canvas.getByTitle(reason)).toHaveTextContent("—");
@@ -282,29 +286,6 @@ export const Datastore: Story = { args: argsFor(NODE.records, 4) };
  */
 export const Unsolved: Story = {
   args: { ...argsFor(NODE.orders, 1), state: undefined },
-};
-
-/**
- * The two queues, named apart.
- *
- * `in queue` is the node's own wait, the half of `LatencySplit` that had no
- * surface at all — the face draws `call wait`, which is the DOWNSTREAM half, so
- * the one part of a node's latency that is this node's own fault was the
- * invisible one. `backlog` is the in-flight work past
- * `concurrency`, which `Baseline` calls the queue in FRONT of the
- * component. Two different queues, and until this pair they read as one word
- * and one absent number. scope-simulation-audit N4.
- */
-export const BothQueues: Story = {
-  args: argsFor(NODE.orders, 12),
-  play: async ({ canvasElement }) => {
-    const panel = within(canvasElement);
-
-    await expect(panel.getByText("In queue")).toBeVisible();
-    await expect(panel.getByText("Backlog")).toBeVisible();
-    // The word that used to stand for both.
-    await expect(panel.queryByText("Queued")).toBeNull();
-  },
 };
 
 const imported = argsFor(NODE.orders, 1);
@@ -599,7 +580,7 @@ export const HeaderAtRest: Story = {
     const formula = header().getByRole("button", { name: "Formula for utilisation" });
     const label = header().getByText("Healthy", { exact: true });
     await expect(Math.abs(centreOf(formula) - centreOf(label))).toBeLessThanOrEqual(1);
-    for (const label of ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"]) {
+    for (const label of ["Offered", "p50", "p99", "Errors", "Cost"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
   },
@@ -607,7 +588,7 @@ export const HeaderAtRest: Story = {
 
 /**
  * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Shed stay. The
- * kind, In queue, Backlog and Cost fold away. It grows back whole under 20 px.
+ * kind, p50, Errors and Cost fold away. It grows back whole under 20 px.
  */
 export const HeaderCompact: Story = {
   args: argsFor(NODE.orders, 1),
@@ -626,7 +607,7 @@ export const HeaderCompact: Story = {
     for (const label of ["Offered", "p99", "Shed"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
-    await expect(header().queryByText("In queue")).toBeNull();
+    await expect(header().queryByText("p50")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
     // The compact card shows no label, and names each cell in full.
     await expect(header().queryByText("Healthy")).toBeNull();
@@ -753,25 +734,21 @@ export const FormulaEdgeButtonSelectsTheEdge: Story = {
 };
 
 /**
- * Where the pool binds there is a reading for the rate it lets through, between Backlog and Cost,
- * with its own ⓘ. The status line's ⓘ still opens the utilisation formula; each figure has its own.
+ * Where the pool binds, the panel of Offered has the rate that it lets through, and the formula of
+ * that rate under it. The status row keeps the formula of utilisation.
  */
 export const FormulaOnThePoolRate: Story = {
   args: argsFor(NODE.orders, 8),
-  decorators: [withSelectionProbe],
+  decorators: [withSelectionProbe, canvasHarness({ trafficFactor: 8 })],
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = within(panel.getByRole("region", { name: "Checkout API, now" }));
-
-    await expect(header.getByText("Serves up to").nextSibling).toHaveTextContent("4.9k rps");
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
-    await expect(
-      panel.getAllByRole("button", { name: "Formula for the rate the pool serves" }),
-    ).toHaveLength(1);
 
-    const formula = await openFormula(canvasElement, "Formula for the rate the pool serves");
+    await userEvent.click(panel.getByRole("button", { name: /^Why Offered is/ }));
+    const formula = within(await screen.findByRole("dialog", { name: "Offered" }));
 
+    await expect(formula.getByText("Serves up to").nextSibling).toHaveTextContent("4.9k rps");
     await expect(formula.getByText(/^ceiling = threads/)).toBeVisible();
     await expect(formula.getByText("Threads").nextSibling).toHaveTextContent("640");
     await expect(formula.getByText("Result").nextSibling).toHaveTextContent("4.9k rps");
@@ -779,19 +756,20 @@ export const FormulaOnThePoolRate: Story = {
     await expect(formula.queryByRole("heading", { name: "Where it came from" })).toBeNull();
 
     await userEvent.click(formula.getByRole("button", { name: "Checkout API to Order ledger" }));
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
 
     await expect(panel.getByLabelText("Selected edges")).toHaveTextContent("orders-ledger");
   },
 };
 
-/** With no pool limit the reading is absent, and the status line's ⓘ is the utilisation one. */
+/** A node with nothing to explain has plain figures, and the one ⓘ is the utilisation formula. */
 export const NoPoolRateWhileThePoolHolds: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.queryByText("Serves up to")).toBeNull();
+    await expect(panel.queryByRole("button", { name: /^Why / })).toBeNull();
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
   },
 };

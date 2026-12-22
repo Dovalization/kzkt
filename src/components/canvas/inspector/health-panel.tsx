@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 interface PanelRowProps {
   label: ReactNode;
   value: ReactNode;
-  /** The value is words rather than a figure, so it keeps the sans face. */
+  /** The value is words rather than a figure, so it keeps the sans face and can take two lines. */
   isWords?: boolean;
 }
 
@@ -47,8 +47,10 @@ export function PanelHeading({ children }: PanelHeadingProps) {
 export function PanelRow({ label, value, isWords = false }: PanelRowProps) {
   return (
     <div className="flex items-baseline justify-between gap-4 text-sm leading-[22px]">
-      <span className="min-w-0 truncate text-muted-foreground">{label}</span>
-      <span className={cn("text-right whitespace-nowrap", isWords ? "font-sans" : "font-mono")}>
+      <span className={cn("text-muted-foreground", isWords ? "shrink-0" : "min-w-0 truncate")}>
+        {label}
+      </span>
+      <span className={cn("text-right", isWords ? "font-sans" : "font-mono whitespace-nowrap")}>
         {value}
       </span>
     </div>

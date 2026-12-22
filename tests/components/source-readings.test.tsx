@@ -58,7 +58,7 @@ const open = (nodeId: string) =>
     </CanvasProviders>,
   );
 
-const CAPACITY_ROWS = ["Offered", "In queue", "Shed", "Backlog", "Cost"];
+const CAPACITY_ROWS = ["Offered", "Cost"];
 
 describe("the readings of a client, in the inspector", () => {
   it("shows what it sends and what it sees come back", () => {
@@ -66,7 +66,7 @@ describe("the readings of a client, in the inspector", () => {
 
     expect(screen.getByText("Sends")).toBeInTheDocument();
     expect(screen.getByText("100 rps")).toBeInTheDocument();
-    ["p99", "Errors", "In flight"].forEach((label) => {
+    ["p50", "p99", "Errors"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
   });

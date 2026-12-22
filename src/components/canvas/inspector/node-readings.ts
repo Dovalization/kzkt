@@ -1,4 +1,4 @@
-import { hasNoAnswers } from "@/board/node-figures";
+import { hasNoAnswers, MIN_SKEW_RATIO } from "@/board/node-figures";
 import {
   capitaliseLabel,
   formatCostUnits,
@@ -19,13 +19,14 @@ export interface HeaderReading {
   value: string;
   /** A mark beside the label. */
   mark?: ReactNode;
-  /** A control after the value, as the ⓘ that opens the formula behind it. */
-  info?: ReactNode;
-  /** A line under the reading that qualifies it. */
-  note?: string;
+  /** The ⓘ after the label, which opens why the figure is what it is. */
+  source?: ReactNode;
   /** Why the model has no figure here, which the reading shows as a muted "—". */
   noValueReason?: string;
 }
+
+/** The readings that can have a cause. */
+export type SourcedReading = "offered" | "p99" | "errors" | "cost";
 
 interface NodeReadings {
   /** Every reading, in the order the full header lists them. */
@@ -35,19 +36,41 @@ interface NodeReadings {
 }
 
 interface NodeReadingOptions {
-  shedByTheFleet: number;
   costMark?: ReactNode;
-  /** Under Shed: what the reading leaves out. */
-  shedNote?: string;
-  /** The rate a full pool lets through, where the pool binds. */
-  servesUp?: { value: string; info: ReactNode };
+  sources?: Partial<Record<SourcedReading, ReactNode>>;
 }
 
 type ReadingKey =
-  "offered" | "hitRate" | "p99" | "inQueue" | "shed" | "backlog" | "servesUp" | "cost";
+  | "sends"
+  | "hitRate"
+  | "offered"
+  | "inFlight"
+  | "skew"
+  | "backlog"
+  | "p50"
+  | "p99"
+  | "errors"
+  | "cost"
+  | "inQueue"
+  | "shed";
+
+/** How much, how long, how it fails, and what it costs. A reading with nothing to say is left out. */
+const READING_ORDER: readonly ReadingKey[] = [
+  "sends",
+  "hitRate",
+  "offered",
+  "inFlight",
+  "skew",
+  "backlog",
+  "p50",
+  "p99",
+  "errors",
+  "cost",
+];
 
 /** The three readings that stay when the header is compact, by kind. The product owner chose them on 2026-12-19. */
-const COMPACT_READINGS: Record<Exclude<Archetype, "client">, readonly ReadingKey[]> = {
+const COMPACT_READINGS: Record<Archetype, readonly ReadingKey[]> = {
+  client: ["sends", "p99", "errors"],
   service: ["offered", "p99", "shed"],
   proxy: ["offered", "p99", "shed"],
   datastore: ["offered", "p99", "shed"],
@@ -56,79 +79,85 @@ const COMPACT_READINGS: Record<Exclude<Archetype, "client">, readonly ReadingKey
   stream: ["backlog", "inQueue", "offered"],
 };
 
-/** Cost is last because it is about what is provisioned, not what is happening. */
-const READING_ORDER: readonly ReadingKey[] = [
-  "offered",
-  "hitRate",
-  "p99",
-  "inQueue",
-  "shed",
-  "backlog",
-  "servesUp",
-  "cost",
-];
-
 /** A node offered traffic that it answers none of has no served requests for these to describe. */
 const NO_ANSWERS_REASON = {
+  p50: "It answers no requests, so there is no p50 to show.",
   p99: "It answers no requests, so there is no p99 to show.",
   inQueue: "It answers no requests, so there is no queue time to show.",
   shed: "It answers no requests, so there is no shed share to show.",
 } as const;
 
-const withNoValue = (reading: HeaderReading, reason: string): HeaderReading => ({
-  ...reading,
-  value: "—",
-  noValueReason: reason,
-});
+export const formatCostReading = (state: NodeState): string =>
+  `${formatCostUnits(state.costUnits)} units`;
 
-/** A source has no capacity, so no usage, queue or shed: what it sends and what comes back. */
-const buildSourceReadings = (state: NodeState): NodeReadings => {
-  const sends = { label: "Sends", value: `${formatRps(state.offeredRps)} rps` };
-  const p99 = { label: capitaliseLabel("p99"), value: formatLatency(state.latencyP99Ms) };
-  const errors = { label: capitaliseLabel("errors"), value: formatErrorRate(state.errorRate) };
-  // A source has no concurrency limit, so its backlog is all it holds in flight.
-  const inFlight = { label: capitaliseLabel("in flight"), value: formatCount(state.backlog) };
-
-  return { all: [sends, p99, errors, inFlight], compact: [sends, p99, errors] };
+/** What the fleet dropped of what its rate limit let in. The status row says what the limit refused. */
+const getShareShedByTheFleet = (state: NodeState): number => {
+  const admittedRps = state.rateLimit?.conformingRps ?? state.offeredRps;
+  return admittedRps > 0 ? Math.max(0, admittedRps - state.throughputRps) / admittedRps : 0;
 };
 
-export const buildNodeReadings = (
+const buildReadings = (
   archetype: Archetype,
   state: NodeState,
-  { shedByTheFleet, costMark, shedNote, servesUp }: NodeReadingOptions,
-): NodeReadings => {
-  if (archetype === "client") return buildSourceReadings(state);
+  { costMark, sources = {} }: NodeReadingOptions,
+): Partial<Record<ReadingKey, HeaderReading>> => {
+  const offeredText = `${formatRps(state.offeredRps)} rps`;
+  const times = {
+    p50: { label: "p50", value: formatLatency(state.latencyP50Ms) },
+    p99: { label: "p99", value: formatLatency(state.latencyP99Ms), source: sources.p99 },
+    errors: {
+      label: capitaliseLabel("errors"),
+      value: formatErrorRate(state.errorRate),
+      source: sources.errors,
+    },
+  };
+  // A source has no capacity, so nothing of it is offered, refused or paid for.
+  if (archetype === "client") return { sends: { label: "Sends", value: offeredText }, ...times };
 
-  const byKey: Partial<Record<ReadingKey, HeaderReading>> = {
-    offered: { label: capitaliseLabel("offered"), value: `${formatRps(state.offeredRps)} rps` },
-    p99: { label: "p99", value: formatLatency(state.latencyP99Ms) },
+  const { inFlight, skewPenalty = 1 } = state;
+  return {
+    ...times,
+    offered: { label: capitaliseLabel("offered"), value: offeredText, source: sources.offered },
     inQueue: {
       label: capitaliseLabel("in queue"),
       value: formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0),
     },
-    shed: {
-      label: capitaliseLabel("shed"),
-      value: formatErrorRate(shedByTheFleet),
-      ...(shedNote !== undefined && { note: shedNote }),
-    },
+    shed: { label: capitaliseLabel("shed"), value: formatErrorRate(getShareShedByTheFleet(state)) },
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
-    ...(servesUp !== undefined && {
-      servesUp: { label: "Serves up to", value: servesUp.value, info: servesUp.info },
-    }),
     cost: {
       label: capitaliseLabel("cost"),
-      value: `${formatCostUnits(state.costUnits)} units`,
-      ...(costMark !== undefined && { mark: costMark }),
+      value: formatCostReading(state),
+      mark: costMark,
+      source: sources.cost,
     },
+    ...(inFlight && {
+      inFlight: {
+        label: capitaliseLabel("in flight"),
+        value: `${formatCount(inFlight.count)}/${formatCount(inFlight.limit)}`,
+      },
+    }),
+    ...(skewPenalty >= MIN_SKEW_RATIO && {
+      skew: { label: capitaliseLabel("skew"), value: `×${skewPenalty.toFixed(1)}` },
+    }),
     ...(archetype === "cache" &&
       state.hitRate !== undefined && {
         hitRate: { label: capitaliseLabel("hit rate"), value: formatUtilisation(state.hitRate) },
       }),
   };
+};
+
+export const buildNodeReadings = (
+  archetype: Archetype,
+  state: NodeState,
+  options: NodeReadingOptions = {},
+): NodeReadings => {
+  const byKey = buildReadings(archetype, state, options);
   if (hasNoAnswers(state)) {
-    for (const key of ["p99", "inQueue", "shed"] as const) {
+    for (const key of ["p50", "p99", "inQueue", "shed"] as const) {
       const reading = byKey[key];
-      if (reading) byKey[key] = withNoValue(reading, NO_ANSWERS_REASON[key]);
+      if (reading) {
+        byKey[key] = { label: reading.label, value: "—", noValueReason: NO_ANSWERS_REASON[key] };
+      }
     }
   }
   const pick = (keys: readonly ReadingKey[]) =>
@@ -137,5 +166,10 @@ export const buildNodeReadings = (
       return reading ? [reading] : [];
     });
 
-  return { all: pick(READING_ORDER), compact: pick(COMPACT_READINGS[archetype]) };
+  // On a service the backlog is work that waits on its threads, which the p99 already counts.
+  const isQueue = archetype === "queue" || archetype === "stream";
+  const hasBacklog = isQueue && state.backlog >= 1;
+  const listed = READING_ORDER.filter((key) => key !== "backlog" || hasBacklog);
+
+  return { all: pick(listed), compact: pick(COMPACT_READINGS[archetype]) };
 };

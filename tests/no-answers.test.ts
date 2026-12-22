@@ -77,30 +77,28 @@ describe("the figures of a node that answers nothing", () => {
     expect(callWait).toEqual({ label: "call wait", value: "—", isMuted: true });
   });
 
-  it("gives the inspector a dash with its reason for p99, queue time and shed", () => {
-    const { all } = buildNodeReadings("datastore", fixedFleetAtZero, { shedByTheFleet: 0 });
-    const byLabel = new Map(all.map((reading) => [reading.label, reading]));
+  it("gives the inspector a dash with its reason for both quantiles and shed", () => {
+    const { all, compact } = buildNodeReadings("datastore", fixedFleetAtZero);
+    const byLabel = new Map([...compact, ...all].map((reading) => [reading.label, reading]));
 
     expect(byLabel.get("p99")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
-    expect(byLabel.get("In queue")).toMatchObject({
-      value: "—",
-      noValueReason: expect.any(String),
-    });
+    expect(byLabel.get("p50")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
     expect(byLabel.get("Shed")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
   });
 
-  it("keeps Offered, Backlog and Cost as figures", () => {
-    const { all } = buildNodeReadings("datastore", fixedFleetAtZero, { shedByTheFleet: 0 });
+  it("keeps Offered, Errors and Cost as figures", () => {
+    const { all } = buildNodeReadings("datastore", fixedFleetAtZero);
 
-    for (const label of ["Offered", "Backlog", "Cost"]) {
+    for (const label of ["Offered", "Errors", "Cost"]) {
       const reading = all.find((each) => each.label === label);
+      expect(reading).toBeDefined();
       expect(reading?.noValueReason).toBeUndefined();
       expect(reading?.value).not.toBe("—");
     }
   });
 
   it("keeps the real figures of a scaled fleet at zero, which still answers", () => {
-    const { all } = buildNodeReadings("service", scaledFleetAtZero, { shedByTheFleet: 0 });
+    const { all } = buildNodeReadings("service", scaledFleetAtZero);
     const rows = buildBodyRows(scaledFleetAtZero, "service");
 
     expect(all.some((reading) => reading.noValueReason !== undefined)).toBe(false);

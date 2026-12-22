@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
@@ -126,5 +126,51 @@ describe("a node that fails by itself", () => {
     });
 
     expect(now).toHaveAccessibleName("Failing, 5.0% errors, from its own error rate");
+  });
+});
+
+describe("the marks beside the figures", () => {
+  const marks = (): string[] =>
+    screen
+      .queryAllByRole("button", { name: /^Why / })
+      .map((mark) => mark.getAttribute("aria-label") ?? "");
+
+  it("are absent on a healthy node", () => {
+    open({ scenarioId: "checkout.fan-out", nodeId: "orders", trafficFactor: 1 });
+
+    expect(marks()).toEqual([]);
+  });
+
+  it("are absent on a node that answers nothing", () => {
+    open({
+      scenarioId: "checkout.fan-out",
+      nodeId: "records",
+      trafficFactor: 1,
+      patch: { replicas: 0 },
+    });
+
+    expect(marks()).toEqual([]);
+  });
+
+  it("say which replicas a grown fleet pays for", async () => {
+    open({ scenarioId: "checkout.fan-out", nodeId: "mailer", trafficFactor: 4 });
+    expect(marks()).toEqual(["Why Cost is 6 units"]);
+
+    await userEvent.click(screen.getByRole("button", { name: /^Why Cost/ }));
+    const panel = within(await screen.findByRole("dialog", { name: "Cost" }));
+    expect(panel.getByText("Replicas running").nextSibling).toHaveTextContent("5");
+    expect(panel.getByText("Replicas set").nextSibling).toHaveTextContent("3 to 30");
+  });
+
+  it("open on a keyboard focus, with each source of the errors", async () => {
+    open({ scenarioId: "feed.read-path", nodeId: "feed", trafficFactor: 8 });
+
+    act(() => {
+      screen.getByRole("button", { name: "Why Errors is 19%" }).focus();
+    });
+    const panel = await screen.findByRole("dialog", { name: "Errors" });
+    expect(panel).toHaveTextContent(
+      /Refused here, pool full1\.9%From Posts9\.9%From Author profiles8\.4%/,
+    );
   });
 });

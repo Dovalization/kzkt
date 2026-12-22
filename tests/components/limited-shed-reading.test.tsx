@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { solve } from "kzkt/simulation/solver";
@@ -6,17 +7,17 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { NodePanel } from "@/components/canvas/inspector/node-panel";
-import { useSolution } from "@/components/canvas/solution-provider";
-import { formatErrorRate } from "@/shared/lib/format";
+import { buildNodeReadings } from "@/components/canvas/inspector/node-readings";
+import { formatErrorRate, formatRps } from "@/shared/lib/format";
+
+import { NodePanelProbe } from "./health-cells-probe";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "kzkt/design/design";
 
 /**
  * A fleet behind its own rate limit: the limit admits 5,000 a second and one replica serves
- * 3,000. The status reading carries what the limit refused, so Shed is what the fleet dropped of
- * what the limit let in.
+ * 3,000. The two refusals are different, so no figure adds them together.
  */
 
 const components = buildComponentRegistry();
@@ -38,95 +39,76 @@ const scene: CanvasScene = {
   design: { id: "design-id", design, workload },
 };
 
-function buildPanel(panelDesign: Design) {
-  return function Panel() {
-    const solution = useSolution();
-    const node = panelDesign.nodes.find((each) => each.id === "backend");
-    const component = components.get("app-server");
-    if (!node || !component) throw new Error("the design should hold the backend");
+const withLimit = (rateLimitRps: number | undefined): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => (node.id === "backend" ? { ...node, rateLimitRps } : node)),
+});
 
-    return <NodePanel node={node} component={component} state={solution.nodes.backend} />;
-  };
-}
+const solveBackend = (panelDesign: Design) => {
+  const state = solve(
+    { design: panelDesign, workload, registryVersion: "test", trafficFactor: 1 },
+    { components },
+  ).nodes.backend;
+  if (!state) throw new Error("the solve should carry the backend");
+  return state;
+};
 
-function Panel() {
-  const solution = useSolution();
-  const node = design.nodes.find((each) => each.id === "backend");
-  const component = components.get("app-server");
-  if (!node || !component) throw new Error("the design should hold the backend");
-
-  return <NodePanel node={node} component={component} state={solution.nodes.backend} />;
-}
-
-const shedReading = (): string | null =>
-  screen.getByText("Shed").closest("div")?.lastElementChild?.textContent ?? null;
+const openPanel = async (panelDesign: Design, reading: "Offered" | "Errors") => {
+  render(
+    <CanvasProviders
+      scene={{ ...scene, design: { id: "design-id", design: panelDesign, workload } }}
+    >
+      <NodePanelProbe nodeId="backend" />
+    </CanvasProviders>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^Why ${reading} is`) }));
+  const panel = await screen.findByRole("dialog", { name: reading });
+  return (label: string) => within(panel).queryByText(label)?.nextSibling?.textContent ?? null;
+};
 
 describe("the Shed reading of a fleet behind its own rate limit", () => {
   it("is a share of what the limit let in, not of what was offered", () => {
-    const state = solve(
-      { design, workload, registryVersion: "test", trafficFactor: 1 },
-      { components },
-    ).nodes.backend;
-    const admittedRps = state?.rateLimit?.conformingRps;
-    if (!state || admittedRps === undefined) throw new Error("the backend should state a limit");
+    const state = solveBackend(design);
+    const admittedRps = state.rateLimit?.conformingRps ?? 0;
     const droppedRps = admittedRps - state.throughputRps;
     expect(droppedRps / admittedRps).not.toBeCloseTo(droppedRps / state.offeredRps, 2);
 
-    render(
-      <CanvasProviders scene={scene}>
-        <Panel />
-      </CanvasProviders>,
+    const { compact } = buildNodeReadings("service", state);
+    expect(compact.find((reading) => reading.label === "Shed")?.value).toBe(
+      formatErrorRate(droppedRps / admittedRps),
     );
-
-    expect(shedReading()).toBe(formatErrorRate(droppedRps / admittedRps));
   });
 });
 
-describe("the caption under the Shed reading", () => {
-  it("says that the share the rate limit refused is not counted in it", () => {
-    const limitedDesign: Design = {
-      ...design,
-      nodes: design.nodes.map((node) =>
-        node.id === "backend" ? { ...node, rateLimitRps: 2000 } : node,
-      ),
-    };
-    const state = solve(
-      { design: limitedDesign, workload, registryVersion: "test", trafficFactor: 1 },
-      { components },
-    ).nodes.backend;
-    if (state?.status !== "limited") throw new Error("the backend should be limited");
-    const LimitedPanel = buildPanel(limitedDesign);
+describe("the panels of a fleet behind its own rate limit", () => {
+  it("say in Offered what the limit refused, apart from what the fleet refused", async () => {
+    const { offeredRps, throughputRps, rateLimit } = solveBackend(design);
+    const admittedRps = rateLimit?.conformingRps ?? 0;
+    const rowOf = await openPanel(design, "Offered");
 
-    render(
-      <CanvasProviders
-        scene={{ ...scene, design: { id: "design-id", design: limitedDesign, workload } }}
-      >
-        <LimitedPanel />
-      </CanvasProviders>,
-    );
-
-    expect(
-      screen.getByText(
-        `Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`,
-      ),
-    ).toBeTruthy();
+    expect(rowOf("Served")).toBe(`${formatRps(throughputRps)} rps`);
+    expect(rowOf("Refused by the rate limit")).toBe(`${formatRps(offeredRps - admittedRps)} rps`);
+    expect(rowOf("Refused here")).toBe(`${formatRps(admittedRps - throughputRps)} rps`);
   });
 
-  it("is absent on a node with no rate limit", () => {
-    const unlimitedDesign: Design = {
-      ...design,
-      nodes: design.nodes.map((node) => ({ ...node, rateLimitRps: undefined })),
-    };
-    const UnlimitedPanel = buildPanel(unlimitedDesign);
+  it("say in Errors which share each one refused, of what was offered", async () => {
+    const state = solveBackend(design);
+    const limitedShare = getRefusedShare(state);
+    const ownShare = (state.errorBreakdown?.nodeErrorRate ?? 0) - limitedShare;
+    const rowOf = await openPanel(design, "Errors");
 
-    render(
-      <CanvasProviders
-        scene={{ ...scene, design: { id: "design-id", design: unlimitedDesign, workload } }}
-      >
-        <UnlimitedPanel />
-      </CanvasProviders>,
-    );
+    expect(limitedShare).toBeGreaterThan(0.1);
+    expect(ownShare).toBeGreaterThan(0.1);
+    expect(rowOf("Refused by the rate limit")).toBe(formatErrorRate(limitedShare));
+    expect(rowOf("Refused here, no capacity left")).toBe(formatErrorRate(ownShare));
+  });
 
-    expect(screen.queryByText(/Not counted here/)).toBeNull();
+  it("have one row for a fleet that serves all that its limit lets in", async () => {
+    const limited = withLimit(2000);
+    expect(solveBackend(limited).status).toBe("limited");
+    const rowOf = await openPanel(limited, "Offered");
+
+    expect(rowOf("Refused by the rate limit")).toBe("6.0k rps");
+    expect(rowOf("Refused here")).toBeNull();
   });
 });
