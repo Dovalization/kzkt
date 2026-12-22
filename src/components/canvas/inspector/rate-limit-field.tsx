@@ -28,6 +28,8 @@ const parseLimit = (raw: string): number | undefined | "invalid" => {
 
 interface RateLimitFieldProps {
   node: NodeInstance;
+  /** The span of the setting on the grid of six. */
+  columnClassName: string;
 }
 
 interface LimitInputProps {
@@ -37,13 +39,11 @@ interface LimitInputProps {
   onCommit: (value: number | undefined) => void;
 }
 
-const MAX_COLUMNS = 2;
-
 /**
  * The rate limit a node states, for all of its traffic. A limit per request class, which only a
- * file can write today, gets one field for each class instead.
+ * file can write today, is a list instead: a field for each class, two to a row.
  */
-export function RateLimitField({ node }: RateLimitFieldProps) {
+export function RateLimitField({ node, columnClassName }: RateLimitFieldProps) {
   const store = useDesignStore();
   const inputId = useId();
   const requestClasses = useDesign((state) => state.workload.requestClasses);
@@ -93,7 +93,13 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
 
   if (!isPerRequestClass) {
     return (
-      <SettingLine label="Rate limit" htmlFor={inputId} about={about}>
+      <SettingLine
+        label="Rate limit"
+        htmlFor={inputId}
+        about={about}
+        labelPlacement="above"
+        columnClassName={columnClassName}
+      >
         <LimitInput
           id={inputId}
           value={current}
@@ -110,49 +116,34 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
     value: getRequestClassValue(current, requestClass.id),
   }));
 
-  // One or two classes compare side by side in columns. Three or more take a line each.
-  if (requestClasses.length <= MAX_COLUMNS) {
-    return (
-      <>
-        <SettingLine label="" about={[]}>
-          {requestClasses.map((requestClass) => (
+  return (
+    <SettingLine
+      label="Rate limit"
+      about={about}
+      labelPlacement="above"
+      columnClassName={columnClassName}
+    >
+      <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2">
+        {classLimits.map(({ requestClass, value }) => (
+          <div key={requestClass.id} className="flex min-w-0 flex-col gap-1">
             <span
-              key={requestClass.id}
               title={requestClass.label}
-              className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+              className="truncate text-xs text-muted-foreground-subtle"
             >
               {requestClass.label}
             </span>
-          ))}
-        </SettingLine>
-        <SettingLine label="Rate limit" about={about}>
-          {classLimits.map(({ requestClass, value }) => (
-            <div key={requestClass.id} className="min-w-0 flex-1">
-              <LimitInput
-                ariaLabel={`Rate limit, ${requestClass.label}`}
-                value={value}
-                onCommit={(value) => {
-                  commitRequestClassLimit(requestClass.id, value);
-                }}
-              />
-            </div>
-          ))}
-        </SettingLine>
-      </>
-    );
-  }
-
-  return classLimits.map(({ requestClass, value }) => (
-    <SettingLine key={requestClass.id} label={`Rate limit · ${requestClass.label}`} about={about}>
-      <LimitInput
-        ariaLabel={`Rate limit, ${requestClass.label}`}
-        value={value}
-        onCommit={(value) => {
-          commitRequestClassLimit(requestClass.id, value);
-        }}
-      />
+            <LimitInput
+              ariaLabel={`Rate limit, ${requestClass.label}`}
+              value={value}
+              onCommit={(value) => {
+                commitRequestClassLimit(requestClass.id, value);
+              }}
+            />
+          </div>
+        ))}
+      </div>
     </SettingLine>
-  ));
+  );
 }
 
 function LimitInput({ id, ariaLabel, value, onCommit }: LimitInputProps) {

@@ -12,12 +12,14 @@ import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
-import { RequestClassCell, toFieldAbout } from "./edge-fields";
+import { RequestClassCell, toFieldAbout, toSourceMark } from "./edge-fields";
+import { toFigureSource } from "./figure-source";
 import {
   OWN_TOOLTIP_ATTRIBUTE,
   SettingGrid,
   SettingGroup,
   SettingLine,
+  toMarkedLabel,
   useLineDescription,
 } from "./setting-line";
 
@@ -255,10 +257,15 @@ export function ClassLines({
     const scopeNote = isOnlyClass ? field.oneClassNote : field.everyClassNote;
     const about = toFieldAbout(store, edge, field, requestClass, scopeNote);
     const isHighlighted = field.sourceKey === "retry" && isRetryLinkActive;
+    const source = toFigureSource(
+      field.isStated(requestClass.id) ? true : undefined,
+      edge.provenance?.[field.sourceKey]?.source,
+    );
+    const label = toMarkedLabel(field.label, toSourceMark(source));
     return (
       <SettingLine
         key={field.label}
-        label={field.label}
+        label={label}
         htmlFor={fieldId}
         about={[about]}
         labelPlacement="above"
@@ -266,7 +273,6 @@ export function ClassLines({
         labelEnd={labelEnd}
       >
         <RequestClassCell
-          edge={edge}
           field={field}
           requestClass={requestClass}
           id={fieldId}

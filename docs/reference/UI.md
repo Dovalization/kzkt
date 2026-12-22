@@ -1572,14 +1572,21 @@ The inspector shows three groups, in this order:
    - "Served" counts the requests that the node let in. Some of them can fail later, in a call. So
      it shows only beside what the node refused.
 2. **What you can change:** Fleet, then Performance. The ⋯ menu changes the component.
+   - Fleet holds the settings of the whole node: Replicas, then how the node splits its keys
+     (Shards or Partitions, Key skew, Sharding strategy), then "Rate limit".
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
-     off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
-     the max replicas, with "to" between them. "Scales to hold" follows, with the unit
-     "% utilisation". When it is empty, it shows the default "70" beside the unit. The labels have
-     no indent.
-   - Performance has the figures of the component, then "Own error rate", then "Rate limit".
-   - A client has no Fleet group. Its count of replicas changes no figure.
-3. **Context:** the notes, the owners, "In production" and "Caveats".
+     off, Replicas is one field. When it is on, Replicas has two fields, "min" and "max", and
+     "Scales to hold" follows with the unit "% util". When it is empty, it shows the default "70"
+     beside the unit.
+   - Performance holds the figures of one replica, then "Own error rate". The subtitle
+     "per replica" follows the heading on its line, at 14 px, 400 and muted. A screen reader hears
+     "Performance, per replica".
+   - The registry gives the section of each setting: the `scope` of the solver field that it
+     feeds, or the `scope` of the setting itself (SCHEMA.md). The layout keeps no list of its own.
+   - A client and a third-party API have no Fleet, because their count of replicas changes no
+     figure. A third-party API has one section, Performance, with no subtitle. "Rate limit"
+     closes it.
+3. **Context:** the owners, the notes, "In production" and "Caveats".
 
 The readings stay at the top when the form under them scrolls. The node's name above the card is
 20 px, 600. There is 12 px between the card and the readings.
@@ -1614,18 +1621,32 @@ two buttons:
 - Accept keeps the component and removes the tag. It is one undo.
 - Change component opens the palette to change this node, as the ⋯ menu does.
 
-**One line for each setting.** Each setting is one line: the label on the left, in a column of
-148 px, and the field on the right. There is 8 px between two lines. A long label wraps, and the
-field stays level with the middle of the label.
+**The settings stand on a grid.** A node's settings stand on a grid of three equal columns, with
+a gap of 12 px, as the fields of an edge do. The label of a field is above the field.
 
-- Each group has a heading of 16 px, 600, with 8 px under it.
-- A unit is in the field, at its right end. A mark for the source of a figure is in the field,
-  before the unit. Figures are mono, and words are sans.
-- The p50 and the p99 of one time share a line. The label gives the unit, for example "Service
-  time (ms)", and each field shows "p50" or "p99" where the unit is. The two fields have no room
-  for a mark, so the mark of the pair goes after the label.
-- A rate limit for each request class follows the rule of the edge. With one or two classes,
-  the classes are columns. With three or more, each class has its own line.
+- A number takes one column. A pair of times, a list, or a rate limit for each request class takes
+  two columns and starts a row.
+- In each section, the settings go in this order: how much, how long, how it fails. In "how much",
+  the numbers come first and the lists follow them.
+- Each group has a heading of 16 px, 600, with 8 px under it. A label is 12 px.
+- A unit is in the field, at its right end. Figures are mono, and words are sans. A long unit is
+  short in the field: "conn" for connections and "req" for requests. A screen reader hears the
+  full word, and the help gives it.
+- A label that ends in "per replica" does not show those words, as "Concurrency" and "Capacity".
+  Its help starts with "Per replica.", and the name of the field keeps the full label.
+- A mark for the source of a figure is 4 px after the last word of the label, at 12 px. The mark
+  never stands on a line alone.
+- The p50 and the p99 of one time share two columns. The label gives the unit, for example
+  "Service time (ms)", and each field shows "p50" or "p99" where the unit is.
+- A time with no pair takes one column. Its label has no quantile, as "Added latency", and the
+  unit is in the field. The help and the name of the field keep "Added latency (p50)".
+- A time whose registry default is 60000 ms or more shows in seconds, as "Response time (s)".
+  The design file keeps milliseconds, so 1500 ms shows 1.5. The help starts with "In seconds.",
+  and the range and the step of the registry apply in seconds.
+- A rate limit for each request class is a list in two columns: one field for each class, two
+  to a row. The name of the class is above its field, at 12 px.
+- Notes have no heading. The label "Notes" is above the field, at 12 px. The line "Saved with the
+  design. The model does not read them." is under the field.
 - No help shows under a field, and no ⋯ is beside a label.
 
 **The panel of a line.** The help and the source of a setting are in a panel beside the
@@ -1693,14 +1714,15 @@ much, how long and how it fails.
   the second only as "Fails at". The first can then be 100% while the second is 45%.
 
 **The fields of an edge.** The fields stand on a grid of three equal columns, with a gap of
-12 px. The label of a field is above the field. Each field in a column starts at the same
+12 px. The label of a field is above the field, at 12 px, and the mark of its source is after
+the label, as on a node. Each field in a column starts at the same
 position, from the top of the form to the bottom. The help of a field opens beside the inspector,
 level with the field. An edge has five groups under its readings:
 
-1. With no heading: Network, across the three columns. When an import chose the direction, a
-   Direction line comes first. It shows the mark of the import and a Reverse button, and its panel
-   confirms the direction. Otherwise, the form has no Direction line, and "Reverse direction" is
-   in the ⋯ menu.
+1. With no heading: Network, in one column. When an import chose the direction, Direction takes
+   the two columns after it. Its label has the mark of the import, its field is a Reverse button,
+   and its panel confirms the direction. Otherwise, the form has no Direction, and "Reverse
+   direction" is in the ⋯ menu.
 2. Request classes. Each class is a row with a check box. The check box sets whether the edge
    carries the class. A click on the row selects the class. The fields of the selected class show
    under its name: Fan-out, Share and Timeout, then Attempts and Retry budget.
@@ -1713,7 +1735,8 @@ level with the field. An edge has five groups under its readings:
    - The unit of Retry budget is "%". Its help says that it is a percent of the base load.
 3. When it fails: "Breaker open" in one column, in percent of the time, and Fallback in two
    columns.
-4. Notes: free text that stays with the design. The model does not read it.
+4. Notes, with no heading, as on a node: free text that stays with the design. The model does not
+   read it.
 5. Caveats.
 
 An empty field shows its placeholder, such as "none", and no unit.

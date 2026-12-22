@@ -20,7 +20,6 @@ import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
 import { plural, toPercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -40,10 +39,11 @@ import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { CompactHeader, HeaderReadings, InspectorHeader } from "./inspector-header";
+import { NotesFieldBody } from "./notes-field-body";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
-import { SettingGrid, SettingGroup, SettingLine } from "./setting-line";
+import { SettingGrid, SettingGroup, SettingLine, toMarkedLabel } from "./setting-line";
 import {
   getSharedValue,
   hasOwnValue,
@@ -334,12 +334,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriesHelp = [CARRIES_HELP, defaultCarriesHint].filter(Boolean).join(" ");
 
   const directionMark = toSourceMark(directionSource);
-  const directionLabel = (
-    <span className="inline-flex items-center gap-1.5">
-      Direction
-      {directionMark}
-    </span>
-  );
+  const directionLabel = toMarkedLabel("Direction", directionMark);
   const directionAbout = directionSource && [
     {
       name: "Direction",
@@ -624,16 +619,23 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <SettingGroup>
-        {directionSource && (
-          <SettingLine label={directionLabel} about={directionAbout}>
-            <Button variant="outline" size="xs" onClick={reverse}>
-              <ArrowLeftRight />
-              Reverse
-            </Button>
-          </SettingLine>
-        )}
-        <SettingGrid>
-          <EdgeNetworkField edge={edge} />
+        <SettingGrid columns={6}>
+          <EdgeNetworkField edge={edge} columnClassName="col-span-2" />
+          {directionSource && (
+            <SettingLine
+              label={directionLabel}
+              about={directionAbout}
+              labelPlacement="above"
+              columnClassName="col-span-4"
+            >
+              <div>
+                <Button variant="outline" size="sm" onClick={reverse}>
+                  <ArrowLeftRight />
+                  Reverse
+                </Button>
+              </div>
+            </SettingLine>
+          )}
         </SettingGrid>
       </SettingGroup>
 
@@ -726,7 +728,6 @@ function EdgeEnds({ edge }: { edge: Edge }) {
 function EdgeNotesField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const { text, setText } = useTextBuffer(edge.notes ?? "");
-
   const commit = (raw: string): void => {
     setText(raw);
 
@@ -741,22 +742,9 @@ function EdgeNotesField({ edge }: { edge: Edge }) {
   };
 
   return (
-    <section className="flex flex-col gap-2 p-4">
-      <label className="flex flex-col gap-2">
-        <SectionHeading as="span">Notes</SectionHeading>
-        <Textarea
-          value={text}
-          rows={3}
-          placeholder="Where a figure came from, what to check"
-          onChange={(event) => {
-            commit(event.target.value);
-          }}
-        />
-      </label>
-      <span className="text-xs text-muted-foreground-subtle">
-        Saved with the design. The model does not read them.
-      </span>
-    </section>
+    <div className="p-4">
+      <NotesFieldBody text={text} onChange={commit} />
+    </div>
   );
 }
 
