@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useId } from "react";
 
 import {
   type EdgeKind,
@@ -24,8 +24,6 @@ import { ArrowLeftRight, Hourglass, RotateCwFadingClock } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
@@ -37,18 +35,21 @@ import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { CallerWaitReading } from "./caller-wait-reading";
 import {
+  CarriesLine,
   EdgeBreakerField,
   EdgeFallbackField,
   EdgeNetworkField,
-  RequestClassFields,
+  RequestClassLines,
+  toSourceMark,
 } from "./edge-fields";
 import { FieldSelect } from "./field-select";
-import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 import { SelectionActionsMenu } from "./selection-actions-menu";
+import { LineInput, SettingGroup, SettingLine } from "./setting-line";
 
-import type { RequestClassFieldsProps } from "./edge-fields";
+import type { RequestClassLinesProps } from "./edge-fields";
+import type { ChosenSource } from "./figure-source";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { RequestClass } from "kzkt/simulation/workload";
@@ -59,13 +60,20 @@ interface EdgePanelProps {
 }
 
 const RETRY_NOTE = "Marks the attempts and the retry budget together.";
+const CARRIES_HELP = "Untick to route a request class around this edge, as writes past a cache.";
+const MAX_CLASS_COLUMNS = 2;
+/** An import's mark on the call or the direction is confirmed, and nothing else is offered. */
+const CONFIRM_ONLY: readonly ChosenSource[] = ["stated"];
 const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
 
 const MODE_OPTIONS = [
-  { value: "sync", label: "Synchronous — the caller waits" },
-  { value: "async", label: "Asynchronous — the caller does not wait" },
-  { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
+  { value: "sync", label: "Sync" },
+  { value: "async", label: "Async" },
+  { value: "awaited", label: "Awaited" },
 ] as const;
+
+const CALL_HELP =
+  "Sync: the caller waits. Async: the caller does not wait. Awaited: async, and the caller waits for the reply.";
 
 /** The mark the board draws on an async or an awaited edge, in the tag that names its kind. */
 const EDGE_KIND_ICON = {
@@ -333,6 +341,44 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const modelLimits = toModelLimits(edge);
   const isRequestClassNamed = requestClasses.length > 1;
+  // Up to two classes sit side by side, so the two compare. Three or more take a block each.
+  const isColumns = requestClasses.length <= MAX_CLASS_COLUMNS;
+  const isColumnHead = isColumns && isRequestClassNamed;
+  const columns = requestClasses.map((requestClass) => ({
+    requestClass,
+    hasFields: carriedRequestClasses.includes(requestClass),
+  }));
+  const hasColumnFields = columns.some((column) => column.hasFields);
+  const isCarried = (requestClassId: string): boolean =>
+    edge.carries === undefined || edge.carries.includes(requestClassId);
+  const carriesHelp = [CARRIES_HELP, defaultCarriesHint].filter(Boolean).join(" ");
+
+  const directionMark = toSourceMark(directionSource);
+  const callMark = toSourceMark(modeSource);
+  const directionLabel = (
+    <span className="inline-flex items-center gap-1.5">
+      Direction
+      {directionMark}
+    </span>
+  );
+  const callLabel = (
+    <span className="inline-flex items-center gap-1.5">
+      Call
+      {callMark}
+    </span>
+  );
+  const directionAbout = directionSource && [
+    {
+      name: "Direction",
+      source: { source: directionSource, offered: CONFIRM_ONLY, onChoose: confirmDirection },
+    },
+  ];
+  const callSource = modeSource && {
+    source: modeSource,
+    offered: CONFIRM_ONLY,
+    onChoose: confirmMode,
+  };
+  const callAbout = [{ name: "Call", help: CALL_HELP, source: callSource }];
 
   const clearByRequestClass = <Value,>(
     key: "trafficShare" | "timeoutMs" | "retry",
@@ -367,7 +413,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: RequestClassFieldsProps["fields"] = [
+  const numericFields: RequestClassLinesProps["fields"] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -553,99 +599,75 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       )}
 
       <Separator />
-      <section className="flex flex-col gap-3 p-4">
+      <SettingGroup>
         <EdgeLabelField edge={edge} />
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-            Direction
-            {directionSource && (
-              <FigureInfo
-                figure="Direction"
-                source={directionSource}
-                offered={["stated"]}
-                onChoose={confirmDirection}
-              />
-            )}
-          </span>
-          <Button variant="outline" size="xs" onClick={reverse}>
-            <ArrowLeftRight />
-            Reverse
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-            Call
-            {modeSource && (
-              <FigureInfo
-                figure="Call"
-                source={modeSource}
-                offered={["stated"]}
-                onChoose={confirmMode}
-              />
-            )}
-          </span>
+        {directionSource && (
+          <SettingLine label={directionLabel} about={directionAbout}>
+            <Button variant="outline" size="xs" onClick={reverse}>
+              <ArrowLeftRight />
+              Reverse
+            </Button>
+          </SettingLine>
+        )}
+        <SettingLine label={callLabel} about={callAbout}>
           <FieldSelect
             value={modeValue}
             options={MODE_OPTIONS}
             onValueChange={setMode}
             ariaLabel="Call"
           />
-        </div>
-
+        </SettingLine>
         <EdgeNetworkField edge={edge} />
-      </section>
+      </SettingGroup>
 
-      {/*
+      <Separator />
+      <SettingGroup heading="Request classes">
+        {/*
           With one class that is not a plain read/write mix, there is no choice
           to make: "carries: [x] User traffic" can only stop all traffic.
         */}
-      {carriesOptions.length > 0 && (
-        <>
-          <Separator />
-          <section className="p-4">
-            <fieldset className="flex flex-col gap-1">
-              <SectionHeading as="legend">Request classes</SectionHeading>
-              {carriesOptions.map((requestClass) => (
-                <label key={requestClass.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
-                    onCheckedChange={(checked) => {
-                      setCarries(requestClass.id, checked);
-                    }}
-                  />
-                  <span className="text-foreground">{requestClass.label}</span>
-                </label>
-              ))}
-              {defaultCarriesHint && (
-                <span className="text-xs text-muted-foreground-subtle">{defaultCarriesHint}</span>
-              )}
-              <span className="text-xs text-muted-foreground-subtle">
-                Untick to route a request class around this edge — writes past a cache, say.
-              </span>
-            </fieldset>
-          </section>
-        </>
-      )}
-
-      {carriedRequestClasses.map((requestClass, index) => (
-        <Fragment key={requestClass.id}>
-          <Separator />
-          <RequestClassFields
+        {carriesOptions.length > 0 && (
+          <CarriesLine
+            options={carriesOptions}
+            isCarried={isCarried}
+            onCarriedChange={setCarries}
+            help={carriesHelp}
+            isColumnHead={isColumnHead}
+          />
+        )}
+        {isColumns && hasColumnFields && (
+          <RequestClassLines
             edge={edge}
             fields={numericFields}
-            requestClass={requestClass}
-            heading={isRequestClassNamed ? toClassHeading(requestClass, state) : undefined}
-            showsHelp={index === 0}
+            columns={columns}
+            isOnlyClass={!isRequestClassNamed}
           />
-        </Fragment>
-      ))}
+        )}
+      </SettingGroup>
+
+      {!isColumns &&
+        carriedRequestClasses.map((requestClass) => {
+          const classHeading = toClassHeading(requestClass, state);
+          return (
+            <Fragment key={requestClass.id}>
+              <Separator />
+              <SettingGroup heading={classHeading} isRegion>
+                <RequestClassLines
+                  edge={edge}
+                  fields={numericFields}
+                  columns={[{ requestClass, hasFields: true }]}
+                  isOnlyClass={false}
+                />
+              </SettingGroup>
+            </Fragment>
+          );
+        })}
 
       <Separator />
-      <section className="flex flex-col gap-3 p-4">
+      <SettingGroup heading="Failure">
         <EdgeBreakerField edge={edge} />
         <EdgeFallbackField edge={edge} />
-      </section>
+      </SettingGroup>
 
       {modelLimits.length > 0 && (
         <>
@@ -702,6 +724,10 @@ const describeDefaultCarries = (
   return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
 };
 
+const LABEL_ABOUT = [
+  { name: "Label", help: "Shows beside this edge on the board. Empty shows nothing." },
+];
+
 /**
  * The text that the board draws beside this edge. An edge is named by its ends, so this is a
  * label and not a name.
@@ -712,6 +738,7 @@ const describeDefaultCarries = (
  */
 function EdgeLabelField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
+  const inputId = useId();
   const { text, setText } = useTextBuffer(edge.label ?? "");
 
   const commit = (raw: string): void => {
@@ -738,18 +765,15 @@ function EdgeLabelField({ edge }: { edge: Edge }) {
   };
 
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Label</span>
-      <Input
+    <SettingLine label="Label" htmlFor={inputId} about={LABEL_ABOUT}>
+      <LineInput
+        id={inputId}
         value={text}
         placeholder="none"
         onChange={(event) => {
           commit(event.target.value);
         }}
       />
-      <span className="text-xs text-muted-foreground-subtle">
-        Shows beside this edge on the board. Empty shows nothing.
-      </span>
-    </label>
+    </SettingLine>
   );
 }

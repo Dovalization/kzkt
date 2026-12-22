@@ -65,9 +65,9 @@ const fromAnImport = argsFor(EDGE.ordersToRecords, 1);
  * An edge that an import made.
  *
  * A manifest gives the address of a callee and states no mode, and for a broker
- * it states no direction. The import chooses both, and each choice says so
- * beside its label. The word is the menu that confirms it, and `Reverse` or a
- * choice of mode makes the value the user's.
+ * it states no direction. The import chooses both, and each line shows the
+ * import's mark. The line's panel confirms it, and `Reverse` or a choice of mode
+ * makes the value the user's. A stated edge has no Direction line.
  */
 export const FromAnImport: Story = {
   args: {
@@ -84,10 +84,9 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Options for Call: assumed" })).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Options for Direction: assumed" }),
-    ).toBeVisible();
+    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveAccessibleDescription(
+      expect.stringContaining("Source: Assumed."),
+    );
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },
 };
@@ -100,17 +99,16 @@ export const AwaitedAsync: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveTextContent(
-      "the caller waits for a reply",
-    );
+    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveTextContent("Awaited");
   },
 };
 
 const failing = argsFor(EDGE.ordersToRecords, 1);
 
 /**
- * A breaker stated by its open share, and a fallback. The panel offers the share
- * as an input, and a note under it says the rest of the breaker is not modelled.
+ * A breaker stated by its open share, and a fallback, under Failure. The help of
+ * each is in the panel beside the line, and Limits says the rest of the breaker is
+ * not modelled.
  */
 export const BreakerAndFallback: Story = {
   args: {
@@ -119,21 +117,19 @@ export const BreakerAndFallback: Story = {
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
+    const breaker = panel.getByRole("spinbutton", { name: "Circuit breaker, open share" });
 
-    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("20");
+    await expect(breaker).toHaveValue("20");
     await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(
       "Stale cache",
     );
     await expect(panel.getByText(/the tripping itself/)).toBeVisible();
-
-    // The breaker's help shows its first sentence, and the ⋯ beside the label holds the rest.
+    await expect(breaker).toHaveAccessibleDescription(
+      expect.stringContaining("The model cannot trip or close a breaker."),
+    );
     await expect(
-      panel.getByText("Your estimate of how often it is open, as a percent."),
-    ).toBeVisible();
-    await expect(panel.queryByText(/The model cannot trip or close a breaker/)).toBeNull();
-    await expect(
-      panel.getByRole("button", { name: "Options for Circuit breaker, open share: stated" }),
-    ).toBeVisible();
+      panel.queryByText("Your estimate of how often it is open, as a percent."),
+    ).toBeNull();
   },
 };
 

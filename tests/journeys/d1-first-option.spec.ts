@@ -88,22 +88,19 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
   await seedDesign(page, DESIGN_FILES.checkoutSync);
   await selectEdge(page, "checkout-payments");
 
-  const kindControl = page.getByRole("combobox").filter({ hasText: "Synchronous" });
+  const kindControl = page.getByRole("combobox", { name: "Call" });
   await expect(kindControl).toBeVisible();
   await kindControl.click();
-  await expect(page.getByRole("option")).toHaveText([
-    "Synchronous — the caller waits",
-    "Asynchronous — the caller does not wait",
-    "Asynchronous — the caller waits for a reply",
-  ]);
+  await expect(kindControl).toContainText("Sync");
+  await expect(page.getByRole("option")).toHaveText(["Sync", "Async", "Awaited"]);
 
-  await page.getByRole("option", { name: /the caller does not wait/ }).click();
+  await page.getByRole("option", { name: "Async", exact: true }).click();
   await expect.poll(() => readEdgeKind(page, "checkout-payments")).toMatchObject({ mode: "async" });
   const outsideBudget = await readEdgeKind(page, "checkout-payments");
   expect(outsideBudget?.awaited).not.toBe(true);
 
-  await page.getByRole("combobox").filter({ hasText: "the caller does not wait" }).click();
-  await page.getByRole("option", { name: /waits for a reply/ }).click();
+  await kindControl.click();
+  await page.getByRole("option", { name: "Awaited" }).click();
   await expect
     .poll(() => readEdgeKind(page, "checkout-payments"))
     .toMatchObject({ mode: "async", awaited: true });

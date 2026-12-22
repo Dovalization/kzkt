@@ -90,21 +90,21 @@ describe("the hint that a new edge carries every class", () => {
   it("counts the classes that reach the source, where another edge from it carries fewer", () => {
     open("client-api");
 
-    expect(
-      screen.getByText(
+    expect(screen.getAllByRole("checkbox")[0]).toHaveAccessibleDescription(
+      expect.stringContaining(
         "Carries all 3 request classes, the default. Other edges from Shoppers carry fewer.",
       ),
-    ).toBeInTheDocument();
+    );
   });
 
   it("says both where two classes reach the source", () => {
     open("mix-a");
 
-    expect(
-      screen.getByText(
+    expect(screen.getAllByRole("checkbox")[0]).toHaveAccessibleDescription(
+      expect.stringContaining(
         "Carries both request classes, the default. Other edges from mix carry fewer.",
       ),
-    ).toBeInTheDocument();
+    );
   });
 
   it("is absent on an edge that names its carries", () => {

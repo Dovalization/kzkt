@@ -1542,7 +1542,7 @@ focus, and the board keeps Escape, Delete and undo until the user types.
 line opens it, in both forms of a node's header and in an edge's header. Its name is "More
 actions". The board's right-click menu and this menu read one list of actions, so the two cannot
 differ. For an edge, the menu has "Reverse direction", "Reset route" when the edge has a route,
-and "Delete". The label of an edge stays a line in the form.
+and "Delete". The label of an edge stays a line in the form, with Call and Network.
 
 - "Change component…" is the first item, for one selected node. It opens the component palette
   with the heading "Change {name} to…". The row of the current component shows "now", and the
@@ -1590,6 +1590,25 @@ panels of the card are.
   Esc.
 - A screen reader reads the help and the source as the description of the field. Nothing on
   the inspector moves when a panel opens.
+
+**The lines of an edge.** An edge has four groups under its readings:
+
+1. With no heading: Label, Call and Network. Call has the options "Sync", "Async" and "Awaited",
+   the words of the tag in the header, and its help gives what each means. When an import chose
+   the direction, a Direction line shows the import's mark and a Reverse button. The panel of the
+   line confirms the direction. Otherwise, the form has no Direction line, and "Reverse
+   direction" is in the ⋯ menu.
+2. Request classes. With one or two classes, each class is a column. The check box of a class
+   heads its column, and it sets whether the edge carries that class. A long name of a class ends
+   with "…", and the tooltip and the name of the check box give the full name. Fan-out, Share,
+   Attempts, Retry budget and Timeout are lines, with a field in each column. A class that the
+   edge does not carry keeps its check box and has no fields.
+   - With three or more classes, a "Carries" line holds the check boxes. Each class has its own
+     group under a heading such as "Orders · write · 420 rps".
+3. Failure: the circuit breaker and Fallback.
+4. Limits.
+
+An empty field shows its placeholder, such as "none", and no unit.
 
 ### 8.7 Names, not identifiers
 

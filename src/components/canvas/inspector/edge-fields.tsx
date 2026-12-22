@@ -4,21 +4,23 @@ import { useId } from "react";
 
 import { withoutEntries } from "kzkt/design/provenance";
 
-import { Input } from "@/components/ui/input";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { Checkbox } from "@/components/ui/checkbox";
+import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { toPercent, toShare } from "@/shared/lib/format";
-import { splitFirstSentence } from "@/shared/lib/sentences";
+import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
-import { toFigureSource } from "./figure-source";
-import { SourcedField } from "./sourced-field";
+import { isFromOutside, toFigureSource } from "./figure-source";
+import { LineInput, LinePart, SettingLine, useLineDescription } from "./setting-line";
 
-import type { ChosenSource } from "./figure-source";
+import type { ChosenSource, FigureSource } from "./figure-source";
+import type { LineAbout } from "./setting-line";
 import type { DesignStore } from "@/design/store";
 import type { Edge } from "kzkt/design/design";
 import type { RequestClass } from "kzkt/simulation/workload";
+import type { ReactNode } from "react";
 
 /**
  * One per request class number on an edge: what to call it, how to read it off the
@@ -55,26 +57,6 @@ interface RequestClassField {
   everyClassNote: string;
 }
 
-interface RequestClassFieldProps {
-  edge: Edge;
-  field: RequestClassField;
-  requestClass: RequestClass;
-  /** What the ⋯ says that a mark covers. */
-  scopeNote: string | undefined;
-  /** Absent where an earlier block already showed this field's help line. */
-  helpLine: string | undefined;
-}
-
-export interface RequestClassFieldsProps {
-  edge: Edge;
-  fields: readonly RequestClassField[];
-  requestClass: RequestClass;
-  /** The class, its kind and its rate. Absent with one class, which the readings already describe. */
-  heading: string | undefined;
-  /** The help lines show in the first block only, so each shows once. */
-  showsHelp: boolean;
-}
-
 export interface EdgeBreakerFieldProps {
   edge: Edge;
 }
@@ -87,59 +69,112 @@ export interface EdgeFallbackFieldProps {
   edge: Edge;
 }
 
-/** One class's fields, under a heading that names the class when the edge carries several. */
-export function RequestClassFields({
-  edge,
-  fields,
-  requestClass,
-  heading,
-  showsHelp,
-}: RequestClassFieldsProps) {
-  const headingId = useId();
-  const sectionLabel = heading === undefined ? {} : { "aria-labelledby": headingId };
-
-  return (
-    <section className="flex flex-col gap-3 p-4" {...sectionLabel}>
-      {heading !== undefined && <SectionHeading id={headingId}>{heading}</SectionHeading>}
-      {fields.map((field) => (
-        <RequestClassField
-          key={field.label}
-          edge={edge}
-          field={field}
-          requestClass={requestClass}
-          scopeNote={heading === undefined ? field.oneClassNote : field.everyClassNote}
-          helpLine={showsHelp ? field.hint : undefined}
-        />
-      ))}
-    </section>
-  );
+export interface RequestClassColumn {
+  requestClass: RequestClass;
+  /** False for a class the edge does not carry. Its column keeps its head and shows no fields. */
+  hasFields: boolean;
 }
 
-function RequestClassField({
-  edge,
-  field,
-  requestClass,
-  scopeNote,
-  helpLine,
-}: RequestClassFieldProps) {
+export interface RequestClassLinesProps {
+  edge: Edge;
+  fields: readonly RequestClassField[];
+  /** One for each class side by side. One column is a class's own block, named by its heading. */
+  columns: readonly RequestClassColumn[];
+  /** Whether the workload has only this class, so a mark covers only this edge's figure. */
+  isOnlyClass: boolean;
+}
+
+interface RequestClassCellProps {
+  edge: Edge;
+  field: RequestClassField;
+  requestClass: RequestClass;
+  /** The input's id, which the line's label names. Absent where the field is named on its own. */
+  id: string | undefined;
+  /** The name of a field in a column, as "Timeout, Orders". */
+  ariaLabel: string | undefined;
+}
+
+export interface CarriesLineProps {
+  options: readonly RequestClass[];
+  isCarried: (requestClassId: string) => boolean;
+  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+  /** What the panel beside the line says. */
+  help: string;
+  /** Whether each box heads a column of fields below it. A column head has no line label. */
+  isColumnHead: boolean;
+}
+
+interface CarriesBoxProps {
+  requestClass: RequestClass;
+  isCarried: boolean;
+  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+  isColumnHead: boolean;
+}
+
+/** The number fields of every class, one line per setting, with a column for each class. */
+export function RequestClassLines({ edge, fields, columns, isOnlyClass }: RequestClassLinesProps) {
   const store = useDesignStore();
-  const inputId = useId();
+  const lineId = useId();
+  const isOneColumn = columns.length === 1;
+
+  const toAbout = (field: RequestClassField, requestClass: RequestClass): LineAbout => {
+    const isStated = field.isStated(requestClass.id);
+    return {
+      name: isOneColumn ? field.label : `${field.label}, ${requestClass.label}`,
+      help: field.hint,
+      source: {
+        source: toFigureSource(
+          isStated ? true : undefined,
+          edge.provenance?.[field.sourceKey]?.source,
+        ),
+        offered: isStated ? OFFERED_FOR_STATED : OFFERED_FOR_DEFAULT,
+        defaultText: field.defaultText,
+        onChoose: buildSourceChange({
+          store,
+          edge,
+          sourceKey: field.sourceKey,
+          label: field.label,
+          clear: () => {
+            field.clear(requestClass.id);
+          },
+        }),
+        scopeNote: isOnlyClass ? field.oneClassNote : field.everyClassNote,
+      },
+    };
+  };
+
+  return fields.map((field) => {
+    const fieldId = `${lineId}-${field.sourceKey}-${field.label}`;
+    const about = columns.map(({ requestClass }) => toAbout(field, requestClass));
+    const htmlFor = isOneColumn ? { htmlFor: fieldId } : {};
+
+    return (
+      <SettingLine key={field.label} label={field.label} about={about} {...htmlFor}>
+        {columns.map(({ requestClass, hasFields }, index) => (
+          <LinePart key={requestClass.id} index={index}>
+            {hasFields && (
+              <RequestClassCell
+                edge={edge}
+                field={field}
+                requestClass={requestClass}
+                id={isOneColumn ? fieldId : undefined}
+                ariaLabel={isOneColumn ? undefined : `${field.label}, ${requestClass.label}`}
+              />
+            )}
+          </LinePart>
+        ))}
+      </SettingLine>
+    );
+  });
+}
+
+function RequestClassCell({ edge, field, requestClass, id, ariaLabel }: RequestClassCellProps) {
   const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
-  const isStated = field.isStated(requestClass.id);
   const source = toFigureSource(
-    isStated ? true : undefined,
+    field.isStated(requestClass.id) ? true : undefined,
     edge.provenance?.[field.sourceKey]?.source,
   );
-  const offered = isStated ? OFFERED_FOR_STATED : OFFERED_FOR_DEFAULT;
-  const changeSource = buildSourceChange({
-    store,
-    edge,
-    sourceKey: field.sourceKey,
-    label: field.label,
-    clear: () => {
-      field.clear(requestClass.id);
-    },
-  });
+  const mark = toSourceMark(source);
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -147,35 +182,90 @@ function RequestClassField({
   };
 
   return (
-    <SourcedField
-      id={inputId}
-      label={field.label}
-      help={field.hint}
-      helpLine={helpLine}
-      source={source}
-      offered={offered}
-      defaultText={field.defaultText}
-      onSourceChange={changeSource}
-      scopeNote={scopeNote}
-    >
-      <Input
-        id={inputId}
-        type="number"
-        className="font-mono placeholder:font-sans"
-        min={field.min}
-        max={field.max}
-        step={field.step ?? 1}
-        unit={field.unit}
-        placeholder={field.placeholder ?? ""}
-        value={text}
-        onChange={(event) => {
-          handleChange(event.target.value);
-        }}
-        onBlur={resetText}
-      />
-    </SourcedField>
+    <LineInput
+      id={id}
+      aria-label={ariaLabel}
+      type="number"
+      className="font-mono placeholder:font-sans"
+      min={field.min}
+      max={field.max}
+      step={field.step ?? 1}
+      unit={field.unit}
+      mark={mark}
+      placeholder={field.placeholder ?? ""}
+      value={text}
+      onChange={(event) => {
+        handleChange(event.target.value);
+      }}
+      onBlur={resetText}
+    />
   );
 }
+
+/**
+ * Which request classes this edge carries. Over columns, each box heads its class's column, and a
+ * long name is cut with its whole name in the tooltip and in the box's name.
+ */
+export function CarriesLine({
+  options,
+  isCarried,
+  onCarriedChange,
+  help,
+  isColumnHead,
+}: CarriesLineProps) {
+  const about = [{ name: "Carries", help }];
+  const boxes = options.map((requestClass) => {
+    const isClassCarried = isCarried(requestClass.id);
+    return (
+      <CarriesBox
+        key={requestClass.id}
+        requestClass={requestClass}
+        isCarried={isClassCarried}
+        onCarriedChange={onCarriedChange}
+        isColumnHead={isColumnHead}
+      />
+    );
+  });
+  const layout = isColumnHead ? "gap-2" : "flex-wrap gap-x-3 gap-y-1";
+
+  return (
+    <SettingLine label={isColumnHead ? "" : "Carries"} about={about}>
+      <div
+        role="group"
+        aria-label="Request classes"
+        className={cn("flex min-w-0 flex-1 items-center", layout)}
+      >
+        {boxes}
+      </div>
+    </SettingLine>
+  );
+}
+
+function CarriesBox({ requestClass, isCarried, onCarriedChange, isColumnHead }: CarriesBoxProps) {
+  const descriptionId = useLineDescription();
+  return (
+    <label
+      title={requestClass.label}
+      className={cn("flex min-w-0 items-center gap-1.5 text-sm", isColumnHead && "flex-1")}
+    >
+      <Checkbox
+        aria-describedby={descriptionId}
+        checked={isCarried}
+        onCheckedChange={(checked) => {
+          onCarriedChange(requestClass.id, checked);
+        }}
+      />
+      <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
+    </label>
+  );
+}
+
+/** The mark before a field's unit, for a figure that came from outside the design. */
+export const toSourceMark = (source: FigureSource | undefined): ReactNode => {
+  if (source === undefined || !isFromOutside(source)) return undefined;
+  const ProvenanceIcon = PROVENANCE_ICON[source];
+  return <ProvenanceIcon aria-hidden className="size-3.5 text-muted-foreground-subtle" />;
+};
 
 interface EdgeSourceChoice {
   store: DesignStore;
@@ -218,7 +308,6 @@ const OFFERED_FOR_DEFAULT: readonly ChosenSource[] = ["measured", "default"];
 const BREAKER_LABEL = "Circuit breaker, open share";
 const BREAKER_HELP =
   "Your estimate of how often it is open, as a percent. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
-const BREAKER_HELP_LINE = splitFirstSentence(BREAKER_HELP).first;
 
 export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const store = useDesignStore();
@@ -263,22 +352,23 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
     },
   });
 
+  const sourceMark = toSourceMark(source);
+  const about = [
+    {
+      name: BREAKER_LABEL,
+      help: BREAKER_HELP,
+      source: { source, offered, defaultText: "no breaker", onChoose: changeSource },
+    },
+  ];
+
   return (
-    <SourcedField
-      id={inputId}
-      label={BREAKER_LABEL}
-      help={BREAKER_HELP}
-      helpLine={BREAKER_HELP_LINE}
-      source={source}
-      offered={offered}
-      defaultText="no breaker"
-      onSourceChange={changeSource}
-    >
-      <Input
+    <SettingLine label={BREAKER_LABEL} htmlFor={inputId} about={about}>
+      <LineInput
         id={inputId}
         type="number"
         className="font-mono placeholder:font-sans"
         unit="%"
+        mark={sourceMark}
         min={0}
         max={100}
         step={1}
@@ -289,13 +379,12 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
         }}
         onBlur={resetText}
       />
-    </SourcedField>
+    </SettingLine>
   );
 }
 
 const NETWORK_HELP =
   "Round trip to the far end, before it does any work. Spent inside the timeout, not added to it.";
-const NETWORK_HELP_LINE = splitFirstSentence(NETWORK_HELP).first;
 
 /**
  * What crossing this link costs, before the far end has done anything.
@@ -346,32 +435,33 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
     },
   });
 
+  const sourceMark = toSourceMark(source);
+  const about = [
+    {
+      name: "Network",
+      help: NETWORK_HELP,
+      source: { source, offered, defaultText: "none (same rack)", onChoose: changeSource },
+    },
+  ];
+
   return (
-    <SourcedField
-      id={inputId}
-      label="Network"
-      help={NETWORK_HELP}
-      helpLine={NETWORK_HELP_LINE}
-      source={source}
-      offered={offered}
-      defaultText="none (same rack)"
-      onSourceChange={changeSource}
-    >
-      <Input
+    <SettingLine label="Network" htmlFor={inputId} about={about}>
+      <LineInput
         id={inputId}
         type="number"
         className="font-mono placeholder:font-sans"
         min={0}
         step={1}
-        placeholder="none (same rack)"
+        placeholder="none"
         unit="ms"
+        mark={sourceMark}
         value={text}
         onChange={(event) => {
           commit(event.target.value);
         }}
         onBlur={resetText}
       />
-    </SourcedField>
+    </SettingLine>
   );
 }
 
@@ -384,11 +474,9 @@ const FALLBACK_OPTIONS = [
 
 const FALLBACK_HELP =
   "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
-const FALLBACK_HELP_LINE = splitFirstSentence(FALLBACK_HELP).first;
 
 export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
   const store = useDesignStore();
-  const selectId = useId();
   const fallbackValue = edge.fallback ?? "none";
 
   const setFallback = (value: string) => {
@@ -415,24 +503,23 @@ export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
     },
   });
 
+  const about = [
+    {
+      name: "Fallback",
+      help: FALLBACK_HELP,
+      source: { source, offered, defaultText: "None", onChoose: changeSource },
+    },
+  ];
+
   // A select is not labelable, so the field takes its name from `ariaLabel` and not the label.
   return (
-    <SourcedField
-      id={selectId}
-      label="Fallback"
-      help={FALLBACK_HELP}
-      helpLine={FALLBACK_HELP_LINE}
-      source={source}
-      offered={offered}
-      defaultText="None"
-      onSourceChange={changeSource}
-    >
+    <SettingLine label="Fallback" about={about}>
       <FieldSelect
         value={fallbackValue}
         options={FALLBACK_OPTIONS}
         onValueChange={setFallback}
         ariaLabel="Fallback"
       />
-    </SourcedField>
+    </SettingLine>
   );
 }
