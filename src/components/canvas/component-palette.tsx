@@ -22,8 +22,10 @@ import {
   CommandList,
   useCommandState,
 } from "@/components/ui/command";
+import { TYPE_ICON } from "@/components/ui/icons";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useKeyNames } from "@/components/ui/use-key-names";
+import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import {
@@ -576,6 +578,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                     chooseComponent(component);
                   }}
                 >
+                  <ComponentRowIcon component={component} />
                   <span className="min-w-0 flex-1 truncate">
                     {component.title}
                     {matchedProducts.get(component.id) !== undefined && (
@@ -640,6 +643,12 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
  * inside a search field reading 19 while one row is on screen is answering a
  * question nobody asked.
  */
+/** The component's own mark, the one its card wears on the board. */
+function ComponentRowIcon({ component }: { component: ComponentDefinition }) {
+  const Icon = TYPE_ICON[typeIconName(component)];
+  return <Icon aria-hidden className="text-muted-foreground" />;
+}
+
 function MatchCount() {
   return <>{useCommandState((state) => state.filtered.count)}</>;
 }

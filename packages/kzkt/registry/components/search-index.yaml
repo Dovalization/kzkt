@@ -24,7 +24,7 @@ caveats:
   - Does not replace the datastore that owns the data — it is built and
     rebuilt from a source of truth that lives somewhere else
 
-icon: database
+icon: text-search
 
 ports:
   in:

@@ -29,7 +29,7 @@ caveats:
   - Does not let you query what is inside an object; listing and searching are
     a different component's job
 
-icon: database
+icon: shapes
 
 ports:
   in:

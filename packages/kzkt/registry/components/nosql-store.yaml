@@ -25,7 +25,7 @@ caveats:
   - Does not absorb read load the way a cache does; every read costs capacity
   - Does not model the sharding strategy yet; that setting changes no figure
 
-icon: database
+icon: braces
 
 ports:
   in:

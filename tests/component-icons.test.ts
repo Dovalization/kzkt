@@ -17,9 +17,9 @@ import { ARCHETYPE_ICON, typeIconName } from "@/shared/lib/component-icons";
  * not.
  */
 
-/** `DatabaseZap` is the component for `database-zap`, and that is the only check. */
+/** `DatabaseZap` is the component for `database-zap`, and `Building2` for `building-2`. */
 const kebabOf = (pascalName: string): string =>
-  pascalName.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+  pascalName.replace(/(?<!^)([A-Z]|(?<!\d)\d)/g, "-$1").toLowerCase();
 
 describe("the component icon bindings", () => {
   it("binds every name to the lucide icon of that name", () => {
@@ -43,6 +43,16 @@ describe("the component icon bindings", () => {
       const name = typeIconName(component);
       expect(TYPE_ICON[name], `${component.id} has no mark`).toBeDefined();
     });
+  });
+
+  it("gives every component in the corpus its own mark, by its icon field", () => {
+    const components = [...buildComponentRegistry().values()];
+    const names = components.map((component) => typeIconName(component));
+
+    components.forEach((component, index) => {
+      expect(names[index], `${component.id}'s icon field names no mark`).toBe(component.icon);
+    });
+    expect(new Set(names).size).toBe(components.length);
   });
 
   it("falls back to the archetype when the icon field names nothing", () => {

@@ -23,7 +23,7 @@ caveats:
   - Does not belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge makes the caller wait on the whole session
   - Does not model what travels over the connection; a busy room and an idle one cost the same here
 
-icon: server
+icon: messages-square
 
 inboundEdgeMode: async
 

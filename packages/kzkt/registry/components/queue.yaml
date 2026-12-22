@@ -22,7 +22,7 @@ caveats:
   - Does not help a synchronous caller waiting for the answer — that call still waits
   - Does not lose fewer requests with a deeper queue; the depth sets only the wait of a full queue
 
-icon: queue
+icon: layers
 
 inboundEdgeMode: async
 

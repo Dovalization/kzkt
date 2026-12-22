@@ -24,7 +24,7 @@ caveats:
   - Does not scale by adding replicas if what feeds it is the actual
     bottleneck — check the queue or stream in front of it first
 
-icon: server
+icon: hard-hat
 
 ports:
   in:

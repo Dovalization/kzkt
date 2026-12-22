@@ -24,7 +24,7 @@ caveats:
   - Does not fix an overloaded backend pool; it spreads the same traffic over the same replicas
   - Does not survive being a single instance any better than a datastore does
 
-icon: proxy
+icon: scale
 
 ports:
   in:

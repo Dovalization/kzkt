@@ -169,6 +169,11 @@ for `region-split`.
 | Badges            | in a footer below the card              | no                  |
 | Three figure rows | the mechanism                           | yes                 |
 
+**Each component has its own mark.** The registry's `icon` field names a lucide icon. The
+crest, the palette row and the Issues panel show that icon. A component whose `icon` names no
+mark gets the mark of its archetype. `tests/component-icons.test.ts` makes sure that no two
+components in the corpus have the same mark.
+
 The reading beside the meter gives the rate that the node works on against the rate that it can take
 at today's mix of reads and writes. The first divided by the second is the utilisation, which is the
 fill. A store that charges its writes shows less than its replicas times their rate. A rate limit

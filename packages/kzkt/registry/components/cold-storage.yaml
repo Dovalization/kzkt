@@ -25,7 +25,7 @@ caveats:
   - Does not serve many restores at once; its limit of 64 restores in flight
     is a quota, not a fleet you can grow
 
-icon: database
+icon: snowflake
 
 ports:
   in:
