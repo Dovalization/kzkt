@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+
+import { LineSelectTrigger } from "./setting-line";
 
 export interface FieldOption {
   value: string;
@@ -50,9 +46,9 @@ export function FieldSelect({
         onValueChange(String(next));
       }}
     >
-      <SelectTrigger className="w-full" aria-label={ariaLabel}>
+      <LineSelectTrigger className="w-full" aria-label={ariaLabel}>
         <SelectValue />
-      </SelectTrigger>
+      </LineSelectTrigger>
       <SelectContent>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>

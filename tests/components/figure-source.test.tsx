@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -67,24 +67,35 @@ const open = (start: Design) =>
   );
 
 const written = () => screen.getByLabelText("written").textContent;
-const medianField = () => screen.getByRole("spinbutton", { name: "Service time (p50)" });
-const medianSource = () =>
-  screen.getByRole("button", { name: /^Options for Service time \(p50\)/ });
+const MEDIAN = "Service time, p50";
+const medianField = () => screen.getByRole("spinbutton", { name: MEDIAN });
+
+/** Focus the field, which opens the panel beside the inspector, and choose a source there. */
+const chooseSource = async (
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  panelName: string,
+  source: string,
+) => {
+  await user.click(field);
+  const panel = await screen.findByRole("dialog", { name: panelName });
+  await user.click(within(panel).getByRole("button", { name: source }));
+};
 
 describe("the source of a figure, in the inspector", () => {
   it.each<[string, Partial<NodeInstance>, string]>([
-    ["the default of the registry", {}, "default"],
-    ["a figure that the design states", { params: { serviceTimeP50Ms: 20 } }, "stated"],
-    ["a measured figure", MEASURED, "measured"],
+    ["the default of the registry", {}, "Default"],
+    ["a figure that the design states", { params: { serviceTimeP50Ms: 20 } }, "Stated"],
+    ["a measured figure", MEASURED, "Measured"],
     [
       "a figure that the import assumed",
       { params: { serviceTimeP50Ms: 20 }, provenance: { serviceTimeP50Ms: { source: "assumed" } } },
-      "assumed",
+      "Assumed",
     ],
   ])("names %s", (_what, api, word) => {
     open(design(api));
 
-    expect(medianSource()).toHaveAccessibleName(`Options for Service time (p50): ${word}`);
+    expect(medianField()).toHaveAccessibleDescription(new RegExp(`Source: ${word}\\.`));
   });
 
   it("becomes stated when a user types over a measured figure (A61)", async () => {
@@ -95,15 +106,14 @@ describe("the source of a figure, in the inspector", () => {
     await user.type(medianField(), "30");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 30 }, provenance: null }));
-    expect(medianSource()).toHaveAccessibleName("Options for Service time (p50): stated");
+    expect(medianField()).toHaveAccessibleDescription(/Source: Stated\./);
   });
 
   it("lets a user mark a stated figure as measured (A14)", async () => {
     const user = userEvent.setup();
     open(design({ params: { serviceTimeP50Ms: 20 } }));
 
-    await user.click(medianSource());
-    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
+    await chooseSource(user, medianField(), MEDIAN, "Measured");
 
     expect(written()).toBe(JSON.stringify(MEASURED));
   });
@@ -112,8 +122,7 @@ describe("the source of a figure, in the inspector", () => {
     const user = userEvent.setup();
     open(design());
 
-    await user.click(medianSource());
-    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
+    await chooseSource(user, medianField(), MEDIAN, "Measured");
 
     expect(written()).toBe(
       JSON.stringify({ params: null, provenance: { serviceTimeP50Ms: { source: "measured" } } }),
@@ -124,18 +133,19 @@ describe("the source of a figure, in the inspector", () => {
     const user = userEvent.setup();
     open(design(MEASURED));
 
-    await user.click(medianSource());
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    await chooseSource(user, medianField(), MEDIAN, "Stated");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 20 }, provenance: null }));
   });
 
-  it("returns the figure to its default from the ⋯, and names the default (A60)", async () => {
+  it("returns the figure to its default from the panel, and names the default (A60)", async () => {
     const user = userEvent.setup();
     open(design(MEASURED));
 
-    await user.click(medianSource());
-    await user.click(await screen.findByRole("radio", { name: /^Default · 12/ }));
+    await user.click(medianField());
+    const panel = await screen.findByRole("dialog", { name: MEDIAN });
+    expect(panel).toHaveTextContent("Default: 12");
+    await user.click(within(panel).getByRole("button", { name: "Default" }));
 
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));
     expect(medianField()).toHaveValue("12");
@@ -150,10 +160,11 @@ describe("the source of a figure, in the inspector", () => {
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));
     expect(medianField()).toHaveValue("");
 
-    await user.tab();
+    // Leave the field the way a pointer does. Tab from it goes into its panel.
+    await user.click(document.body);
 
     expect(medianField()).toHaveValue("12");
-    expect(medianSource()).toHaveAccessibleName("Options for Service time (p50): default");
+    expect(medianField()).toHaveAccessibleDescription(/Source: Default\./);
   });
 
   it("keeps an emptied field empty while a user types the next figure", async () => {
@@ -171,49 +182,51 @@ describe("the source of a figure, in the inspector", () => {
     const user = userEvent.setup();
     open(design());
 
-    await user.click(medianSource());
-    await screen.findByRole("radio", { name: /^Measured/ });
+    await user.click(medianField());
+    const panel = await screen.findByRole("dialog", { name: MEDIAN });
 
-    expect(screen.queryByRole("radio", { name: /^Stated/ })).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Measured" })).toBeVisible();
+    expect(within(panel).queryByRole("button", { name: "Stated" })).toBeNull();
   });
 
-  it("gives free text no source", () => {
-    open(design());
-
-    expect(screen.queryByRole("button", { name: /^Options for Implementation notes/ })).toBeNull();
-  });
-
-  it("gives every figure a ⋯, a figure with no help text too", () => {
-    open(design());
-    const figures = screen.getAllByRole("button", { name: /^Options for / });
-    const sourceMenus = screen.queryAllByRole("button", { name: /^Source of / });
-
-    expect(figures.length).toBeGreaterThan(3);
-    expect(sourceMenus).toHaveLength(0);
-  });
-
-  it("holds the rest of the help beside the choice of source", async () => {
+  it("gives free text no source", async () => {
     const user = userEvent.setup();
     open(design());
 
-    await user.click(medianSource());
-    const popup = await screen.findByRole("dialog", { name: "Service time (p50)" });
+    await user.click(screen.getByRole("textbox", { name: "Implementation notes" }));
 
-    expect(popup).toHaveTextContent(/Source/);
-    expect(screen.getByRole("radio", { name: /^Default/ })).toBeChecked();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("lets the keyboard reach the choice", async () => {
+  it("holds the help beside the choice of source", async () => {
     const user = userEvent.setup();
     open(design());
 
-    medianSource().focus();
-    await user.keyboard("{Enter}");
-    await screen.findByRole("radio", { name: /^Measured/ });
+    await user.click(medianField());
+    const panel = await screen.findByRole("dialog", { name: MEDIAN });
+
+    expect(panel).toHaveTextContent(/Where it comes from/);
+    expect(within(panel).getByRole("button", { name: "Default" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("lets the keyboard reach the choice, and leave it for the next field", async () => {
+    const user = userEvent.setup();
+    open(design());
+    const p99 = screen.getByRole("spinbutton", { name: "Service time, p99" });
+
+    await user.click(medianField());
+    await user.tab();
+    const panel = await screen.findByRole("dialog", { name: MEDIAN });
 
     await waitFor(() => {
-      expect(document.activeElement).toHaveAttribute("type", "radio");
+      expect(within(panel).getByRole("button", { name: "Default" })).toHaveFocus();
     });
+
+    await user.tab();
+    expect(p99).toHaveFocus();
   });
 });
 
@@ -233,7 +246,7 @@ function GatewayPanel() {
 }
 
 describe("the source of a setting that is not a parameter", () => {
-  it("keeps the source of a rate limit in the one ⋯ of the field", async () => {
+  it("keeps the source of a rate limit in the panel of its line", async () => {
     const user = userEvent.setup();
     const gateway: Design = {
       title: "Gateway",
@@ -246,9 +259,12 @@ describe("the source of a setting that is not a parameter", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.queryByRole("button", { name: "More about Rate limit" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Options for Rate limit: stated" }));
-    await user.click(await screen.findByRole("radio", { name: /^Measured/ }));
+    await chooseSource(
+      user,
+      screen.getByRole("spinbutton", { name: "Rate limit" }),
+      "Rate limit",
+      "Measured",
+    );
 
     expect(written()).toContain('"rateLimitRps":{"source":"measured"}');
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 
 import {
   getRequestClassValue,
@@ -8,21 +8,17 @@ import {
   mergeByRequestClass,
 } from "kzkt/simulation/solver/by-request-class";
 
-import { InfoHint } from "@/components/ui/info-hint";
-import { Input } from "@/components/ui/input";
-import { SectionHeading } from "@/components/ui/section-heading";
-
 import { useDesign, useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
-import { FigureInfo } from "./figure-source";
+import { LineInput, SettingLine } from "./setting-line";
 
-import type { ChosenSource } from "./figure-source";
+import type { ChosenSource, FigureSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
 
 type RateLimit = NonNullable<NodeInstance["rateLimitRps"]>;
 
 const HELP =
-  "The most requests a second that this node lets in. It refuses the rest at once with a 429, and they wait for nothing. Empty means no limit.";
+  "The most requests a second that this node lets in. It refuses the rest at once with a 429, and they wait for nothing. A retry spends the same limit. Empty means no limit.";
 
 const parseLimit = (raw: string): number | undefined | "invalid" => {
   if (raw.trim() === "") return undefined;
@@ -35,11 +31,13 @@ interface RateLimitFieldProps {
 }
 
 interface LimitInputProps {
-  label: string;
+  id?: string;
+  ariaLabel?: string;
   value: number | undefined;
   onCommit: (value: number | undefined) => void;
-  mark?: ReactNode;
 }
+
+const MAX_COLUMNS = 2;
 
 /**
  * The rate limit a node states, for all of its traffic. A limit per request class, which only a
@@ -47,6 +45,7 @@ interface LimitInputProps {
  */
 export function RateLimitField({ node }: RateLimitFieldProps) {
   const store = useDesignStore();
+  const inputId = useId();
   const requestClasses = useDesign((state) => state.workload.requestClasses);
   const current = node.rateLimitRps;
 
@@ -59,7 +58,7 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
     store.getState().dispatch(command, label, { coalesceKey });
   };
 
-  const source =
+  const source: FigureSource | undefined =
     node.provenance?.rateLimitRps?.source ?? (current === undefined ? undefined : "stated");
   const chooseSource = (next: ChosenSource): void => {
     const command =
@@ -81,72 +80,82 @@ export function RateLimitField({ node }: RateLimitFieldProps) {
   };
 
   const isPerRequestClass = current !== undefined && isByRequestClassWrapped(current);
-  const fields = isPerRequestClass ? (
-    requestClasses.map((requestClass) => {
-      const requestClassLimit = getRequestClassValue(current, requestClass.id);
-      return (
-        <LimitInput
-          key={requestClass.id}
-          label={`Rate limit · ${requestClass.label}`}
-          value={requestClassLimit}
-          onCommit={(value) => {
-            commitRequestClassLimit(requestClass.id, value);
-          }}
-        />
-      );
-    })
-  ) : (
-    <LimitInput
-      label="Rate limit"
-      value={current}
-      onCommit={(value) => {
-        write(value, `rate-limit:${node.id}`);
-      }}
-      mark={
-        source ? (
-          <FigureInfo
-            figure="Rate limit"
-            help={HELP}
-            source={source}
-            offered={["measured", "stated"]}
-            onChoose={chooseSource}
-          />
-        ) : (
-          <InfoHint subject="Rate limit" text={HELP} />
-        )
-      }
-    />
-  );
-  const refusalNote = (
-    <span className="text-xs text-muted-foreground-subtle">
-      Refused requests fail at once, and a retry spends the same limit.
-    </span>
-  );
+  const about = [
+    {
+      name: "Rate limit",
+      help: HELP,
+      ...(source &&
+        !isPerRequestClass && {
+          source: { source, offered: ["measured", "stated"] as const, onChoose: chooseSource },
+        }),
+    },
+  ];
 
-  // One field needs no head above it: "Rate limit" over "Rate limit" said the same thing twice.
   if (!isPerRequestClass) {
     return (
-      <div className="flex flex-col gap-2">
-        {fields}
-        {refusalNote}
-      </div>
+      <SettingLine label="Rate limit" htmlFor={inputId} about={about}>
+        <LimitInput
+          id={inputId}
+          value={current}
+          onCommit={(value) => {
+            write(value, `rate-limit:${node.id}`);
+          }}
+        />
+      </SettingLine>
     );
   }
 
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <SectionHeading as="legend" className="flex items-baseline gap-1.5">
-        Rate limit
-        <InfoHint subject="Rate limit" text={HELP} />
-      </SectionHeading>
-      {fields}
-      {refusalNote}
-    </fieldset>
-  );
+  const classLimits = requestClasses.map((requestClass) => ({
+    requestClass,
+    value: getRequestClassValue(current, requestClass.id),
+  }));
+
+  // One or two classes compare side by side in columns. Three or more take a line each.
+  if (requestClasses.length <= MAX_COLUMNS) {
+    return (
+      <>
+        <SettingLine label="" about={[]}>
+          {requestClasses.map((requestClass) => (
+            <span
+              key={requestClass.id}
+              title={requestClass.label}
+              className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+            >
+              {requestClass.label}
+            </span>
+          ))}
+        </SettingLine>
+        <SettingLine label="Rate limit" about={about}>
+          {classLimits.map(({ requestClass, value }) => (
+            <div key={requestClass.id} className="min-w-0 flex-1">
+              <LimitInput
+                ariaLabel={`Rate limit, ${requestClass.label}`}
+                value={value}
+                onCommit={(value) => {
+                  commitRequestClassLimit(requestClass.id, value);
+                }}
+              />
+            </div>
+          ))}
+        </SettingLine>
+      </>
+    );
+  }
+
+  return classLimits.map(({ requestClass, value }) => (
+    <SettingLine key={requestClass.id} label={`Rate limit · ${requestClass.label}`} about={about}>
+      <LimitInput
+        ariaLabel={`Rate limit, ${requestClass.label}`}
+        value={value}
+        onCommit={(value) => {
+          commitRequestClassLimit(requestClass.id, value);
+        }}
+      />
+    </SettingLine>
+  ));
 }
 
-function LimitInput({ label, value, onCommit, mark }: LimitInputProps) {
-  const inputId = useId();
+function LimitInput({ id, ariaLabel, value, onCommit }: LimitInputProps) {
   const { text, setText } = useTextBuffer(value === undefined ? "" : String(value));
 
   const handleChange = (raw: string): void => {
@@ -156,23 +165,18 @@ function LimitInput({ label, value, onCommit, mark }: LimitInputProps) {
   };
 
   return (
-    <div className="flex flex-col gap-1">
-      <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-        <label htmlFor={inputId}>{label}</label>
-        {mark}
-      </span>
-      <Input
-        id={inputId}
-        type="number"
-        className="font-mono"
-        min={0}
-        placeholder="none"
-        unit="rps"
-        value={text}
-        onChange={(event) => {
-          handleChange(event.target.value);
-        }}
-      />
-    </div>
+    <LineInput
+      id={id}
+      aria-label={ariaLabel}
+      type="number"
+      className="font-mono"
+      min={0}
+      placeholder="none"
+      unit="rps"
+      value={text}
+      onChange={(event) => {
+        handleChange(event.target.value);
+      }}
+    />
   );
 }

@@ -1510,10 +1510,46 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
-2. **What you can change:** the name, the component, the fleet, the rate limit and the params.
-3. **Context:** the owners, the notes, the caveats and Observed.
+2. **What you can change:** the name and the component, then Fleet, then Performance.
+   - Fleet has Replicas, with the "Autoscales" checkbox on the same line. When the checkbox is
+     on, "Max replicas" and "Holds at" follow, with their labels 16 px in.
+   - Performance has the figures of the component, then "Own error rate", then "Rate limit".
+   - A client has no Fleet group. Its count of replicas changes no figure.
+3. **Context:** the notes, the owners, Observed and the limits.
 
-The readings stay at the top when the form under them scrolls.
+The readings stay at the top when the form under them scrolls. The node's name above the card is
+20 px, 600. There is 12 px between the card and the readings.
+
+**One line for each setting.** Each setting is one line: the label on the left, in a column of
+148 px, and the field on the right. There is 8 px between two lines. A long label wraps, and the
+field stays level with the middle of the label.
+
+- Each group has a heading of 16 px, 600, with 8 px under it. The name and the component follow
+  the card and have no heading.
+- A unit is in the field, at its right end. A mark for the source of a figure is in the field,
+  before the unit. Figures are mono, and words are sans.
+- The p50 and the p99 of one time share a line. The label gives the unit, for example "Service
+  time (ms)", and each field shows "p50" or "p99" where the unit is. The two fields have no room
+  for a mark, so the mark of the pair goes after the label.
+- A rate limit for each request class follows the rule of the edge. With one or two classes,
+  the classes are columns. With three or more, each class has its own line.
+- No help shows under a field, and no ⋯ is beside a label.
+
+**The panel of a line.** The help and the source of a setting are in a panel beside the
+inspector. The panel is on the side of the board, level with the line.
+
+- A keyboard focus on a field opens the panel with no delay. A pointer that stays on the line for 300 ms
+  opens it. The pointer can go from the line into the panel, and the panel stays open.
+- The panel has the full name of the setting, its help, and "Where it comes from", with the
+  sources as buttons: Measured, Stated and Default. A Default button that is not in force gives
+  the default figure under the buttons. A figure that rests on a soft default of the registry
+  also gives how good that default is.
+- Tab from a field that has a source goes to the source in force, in the panel. The arrow keys
+  move between the sources, and Enter or Space chooses one. The next Tab goes to the next field,
+  and Shift+Tab goes back to the field. Escape in the panel goes back to the field and the panel
+  stays open. Escape in the field closes the panel.
+- A screen reader reads the help and the source as the description of the field. Nothing on
+  the inspector moves when a panel opens.
 
 ### 8.7 Names, not identifiers
 

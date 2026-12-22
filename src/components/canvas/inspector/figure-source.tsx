@@ -36,7 +36,7 @@ export const toFigureSource = (
   provenance: ProvenanceSource | undefined,
 ): FigureSource => provenance ?? (value === undefined ? "default" : "stated");
 
-const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: LucideIcon }> = {
+export const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: LucideIcon }> = {
   default: { label: "Default", explains: "The figure of the registry.", Icon: RotateCcw },
   stated: { label: "Stated", explains: "You chose this.", Icon: Pencil },
   measured: {
@@ -56,14 +56,14 @@ const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: Luci
   },
 };
 
-const isChosenSource = (source: unknown): source is ChosenSource =>
+export const isChosenSource = (source: unknown): source is ChosenSource =>
   source === "default" || source === "stated" || source === "measured";
 
-const isFromOutside = (source: FigureSource): source is ProvenanceSource =>
+export const isFromOutside = (source: FigureSource): source is ProvenanceSource =>
   source !== "default" && source !== "stated";
 
 /** The source in force leads the list when a user cannot choose it. */
-const listSources = (
+export const listSources = (
   source: FigureSource,
   offered: readonly ChosenSource[],
 ): readonly FigureSource[] =>

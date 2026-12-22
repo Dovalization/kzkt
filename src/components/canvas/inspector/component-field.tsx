@@ -9,13 +9,12 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
-  SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 
 import { useDesignStore } from "../design-provider";
 import { components } from "../registry";
-import { FigureInfo } from "./figure-source";
+import { LineSelectTrigger, SettingLine } from "./setting-line";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -58,18 +57,20 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
       );
   };
 
+  const about = [
+    {
+      name: "Component",
+      help: "What this node is. Its figures and its behaviour come from the component.",
+      ...(source && { source: { source, offered: ["stated"] as const, onChoose: confirm } }),
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline gap-2 text-sm text-muted-foreground">
-        Component
-        {source && (
-          <FigureInfo figure="Component" source={source} offered={["stated"]} onChoose={confirm} />
-        )}
-      </div>
+    <SettingLine label="Component" about={about}>
       <Select items={NAME_BY_ID} value={node.componentId} onValueChange={change}>
-        <SelectTrigger className="w-full" aria-label="Component">
+        <LineSelectTrigger className="w-full" aria-label="Component">
           <SelectValue />
-        </SelectTrigger>
+        </LineSelectTrigger>
         <SelectContent>
           {CATEGORIES.map((category) => (
             <SelectGroup key={category}>
@@ -83,6 +84,6 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </SettingLine>
   );
 }

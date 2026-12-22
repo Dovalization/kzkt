@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -94,6 +94,22 @@ const choose = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
   await user.click(await screen.findByRole("option", { name }));
 };
 
+const componentField = () => screen.getByRole("combobox", { name: "Component" });
+const replicasField = () => screen.getByRole("textbox", { name: "Replicas" });
+
+/** Focus the field, which opens its panel without opening a select, and choose Stated there. */
+const chooseStated = async (
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  panelName: string,
+) => {
+  act(() => {
+    field.focus();
+  });
+  const panel = await screen.findByRole("dialog", { name: panelName });
+  await user.click(within(panel).getByRole("button", { name: "Stated" }));
+};
+
 describe("the component of a node, in the inspector (A54)", () => {
   it("names the component that the node has", () => {
     open();
@@ -157,19 +173,18 @@ describe("the component of a node, in the inspector (A54)", () => {
     const user = userEvent.setup();
     open();
 
-    expect(screen.getByRole("button", { name: "Options for Component: assumed" })).toBeVisible();
+    expect(componentField()).toHaveAccessibleDescription(/Source: Assumed\./);
 
     await choose(user, "Cache");
 
-    expect(screen.queryByRole("button", { name: /^Options for Component/ })).toBeNull();
+    expect(componentField()).not.toHaveAccessibleDescription(/Source:/);
   });
 
   it("lets a user confirm an assumed component without a change to it", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.click(screen.getByRole("button", { name: "Options for Component: assumed" }));
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    await chooseStated(user, componentField(), "Component");
 
     expect(written().node.componentId).toBe("app-server");
     expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
@@ -179,10 +194,10 @@ describe("the component of a node, in the inspector (A54)", () => {
     const user = userEvent.setup();
     open();
 
-    expect(screen.getByRole("textbox", { name: "Replicas" })).toHaveValue("3");
+    expect(replicasField()).toHaveValue("3");
+    expect(replicasField()).toHaveAccessibleDescription(/Source: Assumed\./);
 
-    await user.click(screen.getByRole("button", { name: "Options for Replicas: assumed" }));
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    await chooseStated(user, replicasField(), "Replicas");
 
     expect(written().node.provenance).toEqual({ componentId: { source: "assumed" } });
   });
@@ -190,7 +205,7 @@ describe("the component of a node, in the inspector (A54)", () => {
   it("writes a typed replica count, and ignores a half-typed one", async () => {
     const user = userEvent.setup();
     open();
-    const field = screen.getByRole("textbox", { name: "Replicas" });
+    const field = replicasField();
 
     await user.clear(field);
     expect(written().node.replicas).toBe(3);
@@ -202,6 +217,9 @@ describe("the component of a node, in the inspector (A54)", () => {
   it("shows no mark for a component and a replica count that the design states", () => {
     open(design({ provenance: undefined }));
 
-    expect(screen.queryByRole("button", { name: /^Options for (Component|Replicas)/ })).toBeNull();
+    expect(componentField()).toHaveAccessibleDescription(/What this node is/);
+    expect(componentField()).not.toHaveAccessibleDescription(/Source:/);
+    expect(replicasField()).toHaveAccessibleDescription(/How many copies/);
+    expect(replicasField()).not.toHaveAccessibleDescription(/Source:/);
   });
 });

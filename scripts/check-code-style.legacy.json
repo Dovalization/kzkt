@@ -598,9 +598,6 @@
     "src/components/canvas/inspector/group-panel.tsx": {
       "GroupPanel": 2
     },
-    "src/components/canvas/inspector/param-field.tsx": {
-      "ParamField": 2
-    },
     "src/components/canvas/inspector/workload-panel.tsx": {
       "RequestClassRow": 1,
       "SimpleWorkloadFields": 1

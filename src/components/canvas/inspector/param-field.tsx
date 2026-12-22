@@ -3,25 +3,25 @@
 import { useId, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoHint } from "@/components/ui/info-hint";
+import { PROVENANCE_ICON, SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { splitFirstSentence } from "@/shared/lib/sentences";
+import { capitaliseLabel } from "@/shared/lib/format";
 
 import { useTextBuffer } from "../use-text-buffer";
-import { ConfidenceMark } from "./confidence-mark";
 import { FieldSelect } from "./field-select";
-import { toFigureSource } from "./figure-source";
-import { SourcedField } from "./sourced-field";
+import { isFromOutside, toFigureSource } from "./figure-source";
+import { LinePart, SettingLine, useLineDescription } from "./setting-line";
 
 import type { ChosenSource } from "./figure-source";
+import type { LineAbout } from "./setting-line";
 import type { ProvenanceSource } from "kzkt/primitives";
 import type { Param } from "kzkt/registry/component";
 import type { ReactNode } from "react";
 
-type ParamValue = number | string | boolean;
+export type ParamValue = number | string | boolean;
 
-interface ParamFieldProps {
+/** One figure of a component, with what it rests on. */
+export interface ParamFigure {
   spec: Param;
   /** Absent means the registry default is in force — sparseness made visible. */
   value: ParamValue | undefined;
@@ -37,12 +37,29 @@ interface ParamFieldProps {
   onSourceChange: (source: ChosenSource) => void;
 }
 
+interface ParamLineProps {
+  figure: ParamFigure;
+}
+
+interface ParamPairLineProps {
+  /** The p50 and the p99 of one time, in that order. */
+  figures: readonly [ParamFigure, ParamFigure];
+}
+
+interface PairFieldProps {
+  figure: ParamFigure;
+}
+
 interface FieldProps<Spec extends Param> {
   spec: Spec;
   value: ParamValue | undefined;
   id: string;
   onChange: (value: ParamValue) => void;
   onClear: () => void;
+  /** Where the unit sits, a word in its place, as "p50" in a pair. */
+  unit?: string | undefined;
+  mark?: ReactNode;
+  ariaLabel?: string | undefined;
 }
 
 const defaultText = (spec: Exclude<Param, { kind: "text" }>): string => {
@@ -52,60 +69,124 @@ const defaultText = (spec: Exclude<Param, { kind: "text" }>): string => {
   return spec.options.find((option) => option.value === spec.default)?.label ?? spec.default;
 };
 
-export function ParamField({
-  spec,
-  value,
-  provenance,
-  confidence,
-  onChange,
-  onClear,
-  onSourceChange,
-}: ParamFieldProps) {
+const PAIR_SUFFIX = / \((p50|p99)\)$/;
+
+/** "Service time (p50)" is "Service time" in a pair line, and its field says "p50". */
+const toPairName = (label: string): string => label.replace(PAIR_SUFFIX, "");
+
+const toAbout = (figure: ParamFigure, name: string): LineAbout => {
+  const { spec, value, provenance, confidence, onSourceChange } = figure;
+  return {
+    name,
+    help: spec.help,
+    note: confidence && `${capitaliseLabel(confidence.label)}. ${confidence.explains}`,
+    ...(spec.kind !== "text" && {
+      source: {
+        source: toFigureSource(value, provenance),
+        // `Stated` has no meaning for a figure that the design does not state.
+        offered: value === undefined ? ["measured", "default"] : ["measured", "stated", "default"],
+        defaultText: defaultText(spec),
+        onChoose: onSourceChange,
+      },
+    }),
+  };
+};
+
+/** What a field shows before its unit: where an imported figure came from, or a soft default. */
+const toFieldMark = (figure: ParamFigure): ReactNode => {
+  const source = toFigureSource(figure.value, figure.provenance);
+  if (isFromOutside(source)) {
+    const ProvenanceIcon = PROVENANCE_ICON[source];
+    return <ProvenanceIcon aria-hidden className="size-3.5 text-muted-foreground-subtle" />;
+  }
+  return (
+    figure.confidence && (
+      <SOFT_FIGURE_ICON aria-hidden className="size-3.5 text-muted-foreground-subtle" />
+    )
+  );
+};
+
+/** A component's figure on one line. Free text is a note, not a figure, and is not drawn here. */
+export function ParamLine({ figure }: ParamLineProps) {
   const fieldId = useId();
-  const helpFirstSentence = splitFirstSentence(spec.help ?? "").first;
+  const { spec } = figure;
+  if (spec.kind === "text") return null;
 
   // The union is narrowed by `kind`, but the lookup table cannot prove to the
   // compiler that it picked the matching renderer, so this is asserted once
   // here rather than repeated as a cast in each arm above.
   const Field = FIELDS[spec.kind] as (props: FieldProps<Param>) => ReactNode;
-
-  const field = (
-    <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
-  );
-
-  // Free text never reaches the solver, so it is not a figure and has no source.
-  if (spec.kind === "text") {
-    return (
-      <div className="flex flex-col gap-1">
-        <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-          <label htmlFor={fieldId}>{spec.label}</label>
-          {spec.help && <InfoHint subject={spec.label} text={spec.help} />}
-        </span>
-        {field}
-        {spec.help && (
-          <span className="text-xs text-muted-foreground-subtle">{helpFirstSentence}</span>
-        )}
-      </div>
-    );
-  }
+  const about = [toAbout(figure, spec.label)];
+  const mark = toFieldMark(figure);
 
   return (
-    <SourcedField
-      id={fieldId}
-      label={spec.label}
-      help={spec.help}
-      helpLine={helpFirstSentence}
-      source={toFigureSource(value, provenance)}
-      // `Stated` has no meaning for a figure that the design does not state.
-      offered={value === undefined ? ["measured", "default"] : ["measured", "stated", "default"]}
-      defaultText={defaultText(spec)}
-      onSourceChange={onSourceChange}
-      mark={confidence && <ConfidenceMark {...confidence} />}
-    >
-      {field}
-    </SourcedField>
+    <SettingLine label={spec.label} htmlFor={fieldId} about={about}>
+      <Field
+        spec={spec}
+        value={figure.value}
+        id={fieldId}
+        onChange={figure.onChange}
+        onClear={figure.onClear}
+        mark={mark}
+      />
+    </SettingLine>
   );
 }
+
+/** A p50 and a p99 of one time on one line, the unit in the label and the quantile in each field. */
+export function ParamPairLine({ figures }: ParamPairLineProps) {
+  const name = toPairName(figures[0].spec.label);
+  const unit = figures[0].spec.kind === "number" ? figures[0].spec.unit : undefined;
+  const labelText = unit === undefined ? name : `${name} (${UNIT_SUFFIX[unit]})`;
+  // A pair's fields have no room for a mark beside the quantile, so the line's label carries it.
+  const mark = figures.map(toFieldMark).find((each) => each !== undefined);
+  const label = (
+    <span className="inline-flex items-center gap-1.5">
+      {labelText}
+      {mark}
+    </span>
+  );
+  const about = figures.map((figure) =>
+    toAbout(figure, `${name}, ${PAIR_SUFFIX.exec(figure.spec.label)?.[1] ?? ""}`),
+  );
+
+  return (
+    <SettingLine label={label} about={about}>
+      {figures.map((figure, index) => (
+        <LinePart key={figure.spec.key} index={index}>
+          <PairField figure={figure} />
+        </LinePart>
+      ))}
+    </SettingLine>
+  );
+}
+
+function PairField({ figure }: PairFieldProps) {
+  const fieldId = useId();
+  const { spec } = figure;
+  if (spec.kind !== "number") return null;
+
+  const quantile = PAIR_SUFFIX.exec(spec.label)?.[1];
+  return (
+    <NumberField
+      spec={spec}
+      value={figure.value}
+      id={fieldId}
+      onChange={figure.onChange}
+      onClear={figure.onClear}
+      unit={quantile}
+      ariaLabel={`${toPairName(spec.label)}, ${quantile ?? ""}`}
+    />
+  );
+}
+
+/** Whether two figures are the p50 and the p99 of one time, in that order. */
+export const isParamPair = (first: Param, second: Param | undefined): boolean =>
+  second !== undefined &&
+  first.kind === "number" &&
+  second.kind === "number" &&
+  first.label.endsWith("(p50)") &&
+  second.label === first.label.replace("(p50)", "(p99)");
 
 type NumberParam = Extract<Param, { kind: "number" }>;
 
@@ -169,20 +250,21 @@ const FIELDS: {
     />
   ),
 
-  text: ({ spec, value, id, onChange }) => (
-    <Textarea
-      id={id}
-      rows={spec.multiline ? 3 : 1}
-      placeholder={spec.placeholder ?? ""}
-      value={typeof value === "string" ? value : ""}
-      onChange={(event) => {
-        onChange(event.target.value);
-      }}
-    />
-  ),
+  // A note has its own group, `NotesGroup`, and never reaches a line.
+  text: () => null,
 };
 
-function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberParam>) {
+function NumberField({
+  spec,
+  value,
+  id,
+  onChange,
+  onClear,
+  unit: shownUnit,
+  mark,
+  ariaLabel,
+}: FieldProps<NumberParam>) {
+  const descriptionId = useLineDescription();
   const resolved = toShown(spec, typeof value === "number" ? value : spec.default);
   // An emptied field returns the figure to its default at once. The buffer
   // must not show that default while the user still types, or the next digit
@@ -228,7 +310,7 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
   const shownMin = toShown(spec, spec.min);
   const shownMax = toShown(spec, spec.max);
   const shownStep = toShown(spec, spec.step ?? 1);
-  const unit = spec.unit === undefined ? undefined : UNIT_SUFFIX[spec.unit];
+  const unit = shownUnit ?? (spec.unit === undefined ? undefined : UNIT_SUFFIX[spec.unit]);
 
   return (
     <Input
@@ -239,6 +321,9 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
       max={shownMax}
       step={shownStep}
       unit={unit}
+      mark={mark}
+      aria-label={ariaLabel}
+      aria-describedby={descriptionId}
       value={text}
       onChange={(event) => {
         handleChange(event.target.value);

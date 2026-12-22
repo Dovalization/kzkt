@@ -8,7 +8,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { NumberInput } from "./number-input";
 
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 interface InputProps extends ComponentProps<"input"> {
   /**
@@ -17,16 +17,19 @@ interface InputProps extends ComponentProps<"input"> {
    * the space the field is given, so a narrow field takes its width from a wrapper, not a class.
    */
   unit?: string | undefined;
+  /** A mark before the unit, such as what the figure rests on. */
+  mark?: ReactNode;
 }
 
-function Input({ className, type, unit, style, ...props }: InputProps) {
+function Input({ className, type, unit, mark, style, ...props }: InputProps) {
   const unitId = useId();
   const Primitive = type === "number" ? NumberInput : InputPrimitive;
   // The text never runs under the unit. `ch` of the field's own face, plus the unit's gap from the edge.
-  const unitClearance: CSSProperties | undefined =
-    unit === undefined
-      ? style
-      : { ...style, paddingRight: `calc(${String(unit.length)}ch + 1rem)` };
+  const hasAdornment = unit !== undefined || mark !== undefined;
+  const markClearance = mark === undefined ? "" : " + 1.25rem";
+  const unitClearance: CSSProperties | undefined = hasAdornment
+    ? { ...style, paddingRight: `calc(${String(unit?.length ?? 0)}ch + 1rem${markClearance})` }
+    : style;
   const describedBy =
     unit === undefined
       ? props["aria-describedby"]
@@ -47,16 +50,21 @@ function Input({ className, type, unit, style, ...props }: InputProps) {
     />
   );
 
-  if (unit === undefined) return field;
+  if (!hasAdornment) return field;
 
   return (
     <span className="relative flex">
       {field}
-      <span
-        id={unitId}
-        className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center font-mono text-xs text-muted-foreground peer-placeholder-shown:invisible"
-      >
-        {unit}
+      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center gap-1.5">
+        {mark}
+        {unit !== undefined && (
+          <span
+            id={unitId}
+            className="font-mono text-xs text-muted-foreground [.peer:placeholder-shown~*_&]:invisible"
+          >
+            {unit}
+          </span>
+        )}
       </span>
     </span>
   );
