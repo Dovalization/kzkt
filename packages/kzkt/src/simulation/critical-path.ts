@@ -1,10 +1,20 @@
 import type { Design, Edge } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 
+/** The headline flag merges every request class, so a path for one class reads that class's flag. */
+const isOnPathAtP99 = (
+  state: EdgeState | undefined,
+  requestClassId: string | undefined,
+): boolean =>
+  requestClassId === undefined
+    ? state?.setsCallerWait?.p99 === true
+    : state?.byRequestClass?.[requestClassId]?.setsCallerWait?.p99 === true;
+
 export const findCriticalPathEdgeIds = (
   design: Design,
   edges: Readonly<Record<string, EdgeState>>,
   sourceNodeIds: ReadonlySet<string>,
+  requestClassId?: string,
 ): ReadonlySet<string> => {
   const onPath = new Set<string>();
   const visited = new Set<string>();
@@ -28,7 +38,7 @@ export const findCriticalPathEdgeIds = (
     visited.add(nodeId);
 
     (outgoing.get(nodeId) ?? [])
-      .filter((edge) => edges[edge.id]?.setsCallerWait?.p99 === true)
+      .filter((edge) => isOnPathAtP99(edges[edge.id], requestClassId))
       .forEach((edge) => {
         onPath.add(edge.id);
         frontier.push(edge.to.nodeId);

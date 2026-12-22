@@ -175,3 +175,48 @@ describe("findCriticalPathEdgeIds", () => {
     expect(findCriticalPathEdgeIds(graph, {}, new Set(["client"])).size).toBe(0);
   });
 });
+
+describe("findCriticalPathEdgeIds for one request class", () => {
+  /** An edge flagged on the headline, and only for the classes named. */
+  const classState = (flaggedFor: readonly string[]): EdgeState => {
+    const perClass = (requestClassId: string) => ({
+      attemptedRps: 1,
+      baseRps: 1,
+      timeoutRate: 0,
+      ...NOTHING_FAILS,
+      waitMs: { p50: 1, p99: 1 },
+      setsCallerWait: {
+        p50: flaggedFor.includes(requestClassId),
+        p99: flaggedFor.includes(requestClassId),
+      },
+    });
+    return {
+      ...state(true),
+      byRequestClass: { read: perClass("read"), write: perClass("write") },
+    };
+  };
+
+  const graph = design([
+    ["in", "client", "api"],
+    ["cache", "api", "cache"],
+    ["db", "api", "db"],
+  ]);
+  const edges = {
+    in: classState(["read", "write"]),
+    cache: classState(["read"]),
+    db: classState(["write"]),
+  };
+
+  it("walks the flags of the class it is given", () => {
+    expect([...findCriticalPathEdgeIds(graph, edges, new Set(["client"]), "write")]).toEqual([
+      "in",
+      "db",
+    ]);
+  });
+
+  it("walks the headline flags with no class", () => {
+    expect(findCriticalPathEdgeIds(graph, edges, new Set(["client"]))).toEqual(
+      new Set(["in", "cache", "db"]),
+    );
+  });
+});
