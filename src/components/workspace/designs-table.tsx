@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { formatEditedAt } from "@/components/workspace/edited-at";
 import { StoreName } from "@/components/workspace/store-icon";
@@ -34,12 +34,12 @@ interface DesignRowProps {
   store: LocalStore;
   row: Extract<StoreDesignRow, { kind: "design" }>;
   readAtMs: number;
-  onForget: (id: string) => void;
+  onForget: (id: string, name: string) => void;
 }
 
 interface SealedRowProps {
   row: Extract<StoreDesignRow, { kind: "sealed" }>;
-  onForget: (id: string) => void;
+  onForget: (id: string, name: string) => void;
 }
 
 interface MessageRowProps {
@@ -80,26 +80,31 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
   const listing = useStoreDesigns(store.workspaceId);
   const storeHref = sceneHref.localStore(store.addressSegment);
 
-  const forget = (id: string) => {
+  const forget = (id: string, name: string) => {
+    const handleFailure = () => {
+      toast.add({
+        ...toNamedMessage({
+          action: "Could not remove",
+          name,
+          thing: "the design",
+          sentence: "It stays in this browser.",
+        }),
+        type: "error",
+      });
+    };
+
     void removeRepository(store.workspaceId, id)
       .then((isGone) => {
         if (!isGone) {
-          toast.add({ title: "That could not be removed", type: "error" });
+          handleFailure();
           return;
         }
 
         // A repository that has left this browser is not somewhere anybody was recently.
         removeRecentDesigns(store.workspaceId, id);
         announceWorkspaceChanged();
-        toast.add({
-          title: "Removed from this browser",
-          description: "Anything in it that was never pushed is gone with it.",
-          type: "success",
-        });
       })
-      .catch(() => {
-        toast.add({ title: "That could not be removed", type: "error" });
-      });
+      .catch(handleFailure);
   };
 
   return (
@@ -157,6 +162,10 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
   const nodeCount =
     row.nodeCount === undefined ? MISSING_FIGURE : plural(row.nodeCount, "node", "nodes");
 
+  const forget = (id: string) => {
+    onForget(id, row.title);
+  };
+
   return (
     <tr className="border-b border-border transition-colors hover:bg-accent/40">
       <td className="py-3 pr-4 pl-3">
@@ -169,7 +178,7 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
       <td className="py-3 pr-2">
         <span className="flex justify-end gap-0.5">
           <DesignExport repository={row.repository} design={row.design} store={store} />
-          <ForgetRepository repository={row.repository} onForget={onForget} />
+          <ForgetRepository repository={row.repository} onForget={forget} />
         </span>
       </td>
     </tr>
@@ -177,6 +186,10 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
 }
 
 function SealedRow({ row, onForget }: SealedRowProps) {
+  const forget = (id: string) => {
+    onForget(id, row.repository.repository.name);
+  };
+
   return (
     <tr className="border-b border-border">
       <td className="py-3 pr-4 pl-3">
@@ -189,7 +202,7 @@ function SealedRow({ row, onForget }: SealedRowProps) {
       <td className="py-3 font-mono text-muted-foreground">{MISSING_FIGURE}</td>
       <td className="py-3 pr-2">
         <span className="flex justify-end">
-          <ForgetRepository repository={row.repository} onForget={onForget} />
+          <ForgetRepository repository={row.repository} onForget={forget} />
         </span>
       </td>
     </tr>

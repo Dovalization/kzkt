@@ -53,6 +53,54 @@ export const toast: TypedToastManager = {
     }),
 };
 
+const NAME_TAIL_LENGTH = 10;
+
+/**
+ * A name on a line of its own, cut in the middle where it does not fit, so that both of its ends
+ * still say which it is. A title never holds one, since a name can be any length.
+ */
+function ToastName({ children }: { children: string }) {
+  return (
+    <span className="flex min-w-0" title={children}>
+      <span className="sr-only">{children}</span>
+      <span aria-hidden className="truncate whitespace-pre">
+        {children.slice(0, -NAME_TAIL_LENGTH)}
+      </span>
+      <span aria-hidden className="whitespace-pre">
+        {children.slice(-NAME_TAIL_LENGTH)}
+      </span>
+    </span>
+  );
+}
+
+/** A name of up to this length reads in a title. A longer one would wrap the title round it. */
+const TITLE_NAME_MAX_LENGTH = 20;
+
+interface NamedMessage {
+  /** What the title says before the name: "Could not remove". */
+  action: string;
+  name: string;
+  /** What stands for a long name in the title: "the design". */
+  thing: string;
+  sentence?: string;
+}
+
+/** The title and body of a message about a thing that has a name. */
+function toNamedMessage({ action, name, thing, sentence }: NamedMessage) {
+  if (name.length <= TITLE_NAME_MAX_LENGTH) {
+    return { title: `${action} ${name}`, description: sentence };
+  }
+  return {
+    title: `${action} ${thing}`,
+    description: (
+      <>
+        <ToastName>{name}</ToastName>
+        {sentence}
+      </>
+    ),
+  };
+}
+
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
@@ -301,4 +349,4 @@ function Toaster({ toastManager = manager, ...props }: Partial<ToastPrimitive.Pr
   );
 }
 
-export { Toaster };
+export { Toaster, ToastName, toNamedMessage };

@@ -191,7 +191,7 @@ test.describe("a page that leaves at once after a commit", () => {
       await waitForBoard(page);
 
       expect(new URL(page.url()).pathname).toBe(seeded.address);
-      await expect(page.getByText("No branch main")).toHaveCount(0);
+      await expect(page.getByText("Branch not found")).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: /^Only in this browser — main$/ }),
       ).toBeVisible();

@@ -11,7 +11,7 @@ import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 import { DesignNotice } from "@/components/workspace/design-notice";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
@@ -80,8 +80,12 @@ export function RepositoryDesign({
 
       if (arrival === "missing") {
         toast.add({
-          title: `No branch ${branch}`,
-          description: "Opened the default branch instead.",
+          ...toNamedMessage({
+            action: "Could not find",
+            name: branch,
+            thing: "the branch",
+            sentence: "Opened the default branch instead.",
+          }),
           type: "warning",
         });
         // Only an address that named the branch has somewhere to go back to.
@@ -91,7 +95,7 @@ export function RepositoryDesign({
       if (arrival === "uncommitted") {
         toast.add({
           title: "Staying on this branch",
-          description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+          description: "A switch would lose your changes.",
           type: "warning",
           actionProps: COMMIT_ACTION,
         });

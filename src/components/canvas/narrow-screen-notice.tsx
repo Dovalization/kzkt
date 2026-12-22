@@ -15,8 +15,7 @@ interface NarrowScreenNoticeProps {
 
 const NOTICE_ID = "narrow-screen-notice";
 
-export const NARROW_SCREEN_TEXT =
-  "KZKT is made for a screen that is 1,024 px wide or more. On a narrower screen, some parts do not fit well.";
+export const NARROW_SCREEN_TEXT = "Some parts do not fit below 1,024 px.";
 
 /** A toast that stays until the user closes it. Closed once, it stays closed in this browser. */
 export function NarrowScreenNotice({ isShown }: NarrowScreenNoticeProps) {
@@ -33,6 +32,7 @@ export function NarrowScreenNotice({ isShown }: NarrowScreenNoticeProps) {
       toast.add({
         id: NOTICE_ID,
         type: "info",
+        title: "This screen is narrow",
         description: NARROW_SCREEN_TEXT,
         timeout: 0,
         onClose: () => {

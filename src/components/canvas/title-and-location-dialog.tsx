@@ -171,14 +171,6 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
     if (isRenamed) {
       const renamed = await renameDesign(next);
       if (renamed.kind === "refused") return `${renamed.reason} Nothing was changed.`;
-      if (target === undefined) {
-        const where = renamed.kind === "renamed" ? ", at a new address" : "";
-        toast.add({
-          title: "Renamed",
-          description: `This design is now "${next}"${where}.`,
-          type: "success",
-        });
-      }
     }
     if (target === undefined || change === undefined) return undefined;
 
@@ -207,7 +199,8 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
     toast.add(
       changed.isSourceKept
         ? {
-            title: "Moved, but the copy in Shared in this browser could not be removed.",
+            title: "Moved to My local designs",
+            description: "The old copy is still there.",
             type: "warning",
             actionProps: {
               children: "Show the copy",

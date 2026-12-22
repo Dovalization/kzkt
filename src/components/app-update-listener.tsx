@@ -18,8 +18,7 @@ const showUpdateNotice = () => {
   }
   toast.add({
     title: "KZKT was updated",
-    description:
-      "It was updated while this page was open, so the page reloaded. Your work is saved.",
+    description: "Your work is saved.",
     type: "info",
   });
 };
@@ -42,7 +41,7 @@ export function AppUpdateListener() {
       }
       toast.add({
         title: "KZKT was updated",
-        description: "It was updated while this page was open. Reload the page to continue.",
+        description: "Reload the page to continue.",
         type: "error",
         actionProps: {
           children: "Reload",
