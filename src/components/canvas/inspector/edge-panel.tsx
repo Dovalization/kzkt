@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatLatency, formatRps, plural, toPercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -730,6 +731,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <EdgeFallbackField edge={edge} />
       </SettingGroup>
 
+      <Separator />
+      <EdgeNotesField edge={edge} />
+
       {modelLimits.length > 0 && (
         <>
           <Separator />
@@ -744,6 +748,44 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </>
       )}
     </div>
+  );
+}
+
+/** Free text that travels with the design. No figure reads it, and the board does not draw it. */
+function EdgeNotesField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const { text, setText } = useTextBuffer(edge.notes ?? "");
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const notes = raw.trim();
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { notes: notes === "" ? undefined : notes } },
+        notes === "" ? "cleared notes" : "edited notes",
+        { coalesceKey: `notes:${edge.id}` },
+      );
+  };
+
+  return (
+    <section className="flex flex-col gap-2 p-4">
+      <label className="flex flex-col gap-2">
+        <SectionHeading as="span">Notes</SectionHeading>
+        <Textarea
+          value={text}
+          rows={3}
+          placeholder="Where a figure came from, what to check"
+          onChange={(event) => {
+            commit(event.target.value);
+          }}
+        />
+      </label>
+      <span className="text-xs text-muted-foreground-subtle">
+        Saved with the design. The model does not read them.
+      </span>
+    </section>
   );
 }
 
