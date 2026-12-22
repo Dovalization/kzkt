@@ -25,7 +25,10 @@ interface InfoPopoverProps {
   /** The side of the button, or of `anchorSelector`'s element, that the popover opens on. */
   side?: "top" | "left";
   sideOffset?: number;
-  /** Opens beside the button's closest ancestor that matches this, rather than the button. */
+  /**
+   * Opens beside the button's closest ancestor that matches this, level with the button, so that a
+   * pointer goes straight across to it.
+   */
   anchorSelector?: string;
   /** A function gets `close`, for content that closes the popover when it is used. */
   children: ReactNode | ((close: () => void) => ReactNode);
@@ -85,9 +88,21 @@ export function InfoPopover({
   const handleClose = () => {
     setOpen(false);
   };
-  const getAnchor = () =>
-    (anchorSelector === undefined ? null : triggerRef.current?.closest(anchorSelector)) ??
-    triggerRef.current;
+  const besideTheButton = {
+    getBoundingClientRect: (): DOMRect => {
+      const trigger = triggerRef.current;
+      const container = anchorSelector === undefined ? null : trigger?.closest(anchorSelector);
+      const button = trigger?.getBoundingClientRect();
+      if (!button) return new DOMRect();
+      if (!container) return button;
+      const { left, width } = container.getBoundingClientRect();
+      return new DOMRect(left, button.top, width, button.height);
+    },
+    // The scrolling parents of this element move the panel with the button.
+    get contextElement() {
+      return triggerRef.current ?? undefined;
+    },
+  };
   const content = typeof children === "function" ? children(handleClose) : children;
 
   return (
@@ -117,9 +132,9 @@ export function InfoPopover({
 
       <PopoverContent
         ref={popupRef}
-        anchor={getAnchor}
+        anchor={anchorSelector === undefined ? triggerRef : besideTheButton}
         side={side}
-        align="start"
+        align={anchorSelector === undefined ? "start" : "center"}
         sideOffset={sideOffset}
         aria-label={popoverLabel}
         initialFocus={false}
