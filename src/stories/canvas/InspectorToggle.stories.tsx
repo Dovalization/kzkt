@@ -1,5 +1,9 @@
+import { expect, screen } from "storybook/test";
+
 import { InspectorToggle } from "@/components/canvas/inspector-toggle";
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
+
+import { canvasHarness, NODE } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ReactNode } from "react";
@@ -56,8 +60,27 @@ const inPanel = (defaultOpen: boolean) => {
   return InPanel;
 };
 
+const withSelectedNode = canvasHarness({ nodeId: NODE.orders });
+
 /** Open: the tab sits beside the panel. */
-export const Open: Story = { decorators: [inPanel(true)] };
+export const Open: Story = { decorators: [inPanel(true), withSelectedNode] };
 
 /** Closed: the panel is gone and the tab has stopped at the board's edge. */
-export const Closed: Story = { decorators: [inPanel(false)] };
+export const Closed: Story = { decorators: [inPanel(false), withSelectedNode] };
+
+/**
+ * Nothing selected: the tab is dimmed, does nothing, and has no tooltip. A screen reader gets the
+ * reason as its description, and the tab keeps the focus order.
+ */
+export const NothingToShow: Story = {
+  decorators: [inPanel(false), canvasHarness()],
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole("button", { name: "Show the inspector" });
+    await expect(toggle).toHaveAttribute("aria-disabled", "true");
+    await expect(toggle).toHaveAccessibleDescription("Select something to show its inspector");
+
+    await userEvent.hover(toggle);
+    await expect(screen.queryByRole("tooltip")).toBeNull();
+    await expect(getComputedStyle(toggle).cursor).toBe("not-allowed");
+  },
+};

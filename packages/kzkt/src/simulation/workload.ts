@@ -274,3 +274,102 @@ export const readWriteRequestClassesFrom = (source: string, writeShare: number):
     traffic: { share: writeShare },
   },
 ];
+
+type ShareRequestClass = RequestClass & { traffic: { share: number } };
+
+const toFreeId = (wanted: string, taken: ReadonlySet<string>): string => {
+  if (!taken.has(wanted)) return wanted;
+  const free = Array.from(
+    { length: taken.size + 1 },
+    (_, index) => `${wanted}-${String(index + 2)}`,
+  ).find((candidate) => !taken.has(candidate));
+  return free ?? wanted;
+};
+
+/**
+ * The workload with one client's read/write split set, and every other request class as it was.
+ *
+ * The client's request classes on a share become one read class and one write class, in the place
+ * of the first of them, and their two shares add up to what the client's shares did, so the
+ * client's rate and every other client's rate do not move. The read keeps the id, `payloadBytes`
+ * and `color` of the client's first read class, and the write those of its first write class. A
+ * request class on a fixed rate is not part of the split and stays. A client with no request
+ * class on a share sends nothing to split, and the workload comes back unchanged.
+ */
+export const withClientWriteShare = (
+  workload: WorkloadInput,
+  clientId: string,
+  writeShare: number,
+): WorkloadInput => {
+  const replaced = workload.requestClasses.filter(
+    (requestClass): requestClass is ShareRequestClass =>
+      requestClass.entryNodeId === clientId && "share" in requestClass.traffic,
+  );
+  const isReplaced = new Set<RequestClass>(replaced);
+  if (replaced.length === 0) return workload;
+
+  const clientShare = replaced.reduce(
+    (total, requestClass) => total + requestClass.traffic.share,
+    0,
+  );
+  const firstRead = replaced.find((requestClass) => (requestClass.kind ?? "read") === "read");
+  const firstWrite = replaced.find((requestClass) => requestClass.kind === "write");
+  const keptIds = new Set(
+    workload.requestClasses
+      .filter((requestClass) => !isReplaced.has(requestClass))
+      .map((requestClass) => requestClass.id),
+  );
+  const readId = firstRead?.id ?? toFreeId(`${clientId}-read`, keptIds);
+  const writeId = firstWrite?.id ?? toFreeId(`${clientId}-write`, new Set([...keptIds, readId]));
+  const getCarriedFields = (requestClass: RequestClass | undefined) => ({
+    ...(requestClass?.payloadBytes === undefined
+      ? {}
+      : { payloadBytes: requestClass.payloadBytes }),
+    ...(requestClass?.color === undefined ? {} : { color: requestClass.color }),
+  });
+  const pair: RequestClass[] = [
+    {
+      id: readId,
+      label: firstRead?.label ?? "Reads",
+      entryNodeId: clientId,
+      kind: "read",
+      traffic: { share: clientShare * (1 - writeShare) },
+      ...getCarriedFields(firstRead),
+    },
+    {
+      id: writeId,
+      label: firstWrite?.label ?? "Writes",
+      entryNodeId: clientId,
+      kind: "write",
+      traffic: { share: clientShare * writeShare },
+      ...getCarriedFields(firstWrite),
+    },
+  ];
+
+  const firstReplaced = replaced[0];
+  return {
+    ...workload,
+    requestClasses: workload.requestClasses.flatMap((requestClass) => {
+      if (requestClass === firstReplaced) return pair;
+      return isReplaced.has(requestClass) ? [] : [requestClass];
+    }),
+  };
+};
+
+/**
+ * The workload with a read class and a write class added that enter at one client, after every
+ * other request class. Their shares add up to one, so the client sends the base rate. The ids are
+ * `<client>-read` and `<client>-write`, or the next free ones.
+ */
+export const withClientReadWritePair = (
+  workload: WorkloadInput,
+  clientId: string,
+  writeShare: number,
+): WorkloadInput => {
+  const takenIds = new Set(workload.requestClasses.map((requestClass) => requestClass.id));
+  const pair = readWriteRequestClassesFrom(clientId, writeShare).map((requestClass) => ({
+    ...requestClass,
+    id: toFreeId(`${clientId}-${requestClass.id}`, takenIds),
+  }));
+  return { ...workload, requestClasses: [...workload.requestClasses, ...pair] };
+};

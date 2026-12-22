@@ -23,8 +23,10 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
+import { SHARED_STORE } from "@/workspace/local-store";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
@@ -300,8 +302,14 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
             value={place}
             onValueChange={handlePlaceChange}
           >
-            <SegmentedControlItem value="shared">Shared in this browser</SegmentedControlItem>
-            <SegmentedControlItem value="mine">My local designs</SegmentedControlItem>
+            <SegmentedControlItem value="shared" className="inline-flex items-center gap-1.5">
+              <StoreIcon store={SHARED_STORE} className="size-3.5" />
+              Shared in this browser
+            </SegmentedControlItem>
+            <SegmentedControlItem value="mine" className="inline-flex items-center gap-1.5">
+              <StoreIcon store={choice.accountStore} className="size-3.5" />
+              My local designs
+            </SegmentedControlItem>
           </SegmentedControl>
           <p className="text-muted-foreground">{description}</p>
         </div>

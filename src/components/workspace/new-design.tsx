@@ -1,14 +1,13 @@
 "use client";
 
 import { type KeyboardEvent, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Check, HardDrive, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,14 +20,19 @@ import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
+import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
-import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import { StoreIcon } from "./store-icon";
+
+import type { PublishTarget, PublishTargets, RefusedConnection } from "@/app/designs/actions";
+import type { GitProvider } from "@/git-provider/identity";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
@@ -47,11 +51,26 @@ import type { ReactNode } from "react";
  * for the reason that one gives: what you can WRITE to is not what you can read.
  */
 
+interface RefusedConnectionNoticeProps {
+  connection: RefusedConnection;
+}
+
+/** A Git provider this deployment can connect, and whether this account has. */
+interface GitProviderOffer {
+  gitProvider: GitProvider;
+  isConnected: boolean;
+  /** Where to get a repository this account can write to, once it is connected. */
+  repositoryChoiceUrl?: string | undefined;
+}
+
 interface NewDesignProps {
   store: LocalStore;
   author: { name: string; email: string };
+  gitProviders: readonly GitProviderOffer[];
   /** Injected in tests and stories. `usePersistentStorage` has the reasoning. */
   storage?: Pick<StorageManager, "persist" | "persisted">;
+  /** Injected in stories, which have no server to list repositories. */
+  fetchTargets?: typeof fetchPublishTargets;
 }
 
 interface DestinationOptionProps {
@@ -63,6 +82,23 @@ interface DestinationOptionProps {
   /** What choosing this one means, said on the option rather than under it. */
   detail: string;
 }
+
+interface UnavailablePlaceProps {
+  gitProvider: GitProvider;
+  detail?: string;
+  action?: { label: string; accessibleName: string; href: string } | undefined;
+}
+
+type RepositoryRow =
+  | { kind: "target"; target: PublishTarget; value: string }
+  | { kind: "unconnected"; gitProvider: GitProvider }
+  | { kind: "nothing-to-write"; gitProvider: GitProvider; action: UnavailablePlaceProps["action"] };
+
+/** GitHub grants repositories through its app; GitLab grants what a project role allows. */
+const NOTHING_TO_WRITE: Record<GitProvider, { detail: string; action: string }> = {
+  github: { detail: "No repository to write to yet", action: "Choose repositories" },
+  gitlab: { detail: "No project to write to yet", action: "Create a project" },
+};
 
 /**
  * The one destination that needs no provider.
@@ -81,7 +117,13 @@ const THIS_BROWSER = "";
  */
 const toValue = (target: PublishTarget): string => `${target.host} ${target.projectPath}`;
 
-export function NewDesign({ store, author, storage }: NewDesignProps) {
+export function NewDesign({
+  store,
+  author,
+  gitProviders,
+  storage,
+  fetchTargets = fetchPublishTargets,
+}: NewDesignProps) {
   const { workspaceId } = store;
   const storeTitle = toStoreTitle(store);
   const router = useRouter();
@@ -97,7 +139,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
     setIsOpen(open);
     if (!open || targets !== undefined) return;
 
-    void fetchPublishTargets().then((answer) => {
+    void fetchTargets().then((answer) => {
       if (!answer.success) announceIfUnauthorized(answer.statusCode);
       setTargets(answer.success ? answer.data : { kind: "unavailable" });
     });
@@ -105,9 +147,31 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
   const chosen = listed.find((target) => toValue(target) === destination);
-  // With no connection the listing fails, so "unavailable" is the usual answer for nothing listed.
-  const shouldOfferConnection =
-    targets !== undefined && targets.kind !== "unauthorized" && listed.length === 0;
+  const isNothingConnected = gitProviders.every((offer) => !offer.isConnected);
+  const offeredGitProviders = new Set<string>(gitProviders.map((offer) => offer.gitProvider));
+  const repositoryRows: RepositoryRow[] = [
+    ...gitProviders.flatMap((offer): RepositoryRow[] => {
+      if (!offer.isConnected) return [{ kind: "unconnected", gitProvider: offer.gitProvider }];
+
+      const offerTargets = listed.filter((target) => target.gitProvider === offer.gitProvider);
+      if (targets?.kind === "listed" && offerTargets.length === 0) {
+        return [
+          {
+            kind: "nothing-to-write",
+            gitProvider: offer.gitProvider,
+            action: toRepositoryChoice(offer),
+          },
+        ];
+      }
+      return offerTargets.map((target) => ({ kind: "target", target, value: toValue(target) }));
+    }),
+    ...listed
+      .filter((target) => !offeredGitProviders.has(target.gitProvider))
+      .map((target): RepositoryRow => ({ kind: "target", target, value: toValue(target) })),
+  ];
+  const repositoryValues = repositoryRows.flatMap((row) =>
+    row.kind === "target" ? [row.value] : [],
+  );
   const browserDetail =
     persistentStorage !== "denied"
       ? "No repository behind it. Nothing else has a copy until you publish it."
@@ -170,7 +234,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
 
     event.preventDefault();
 
-    const values = [THIS_BROWSER, ...listed.map(toValue)];
+    const values = [THIS_BROWSER, ...repositoryValues];
     const destinationIndex = values.indexOf(destination);
     const next = values[(destinationIndex + step + values.length) % values.length];
     if (next === undefined) return;
@@ -206,71 +270,93 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
             />
           </label>
 
-          {/*
-            A row per destination, each carrying its own consequence, rather
-            than a `select` with one sentence underneath it. The sentence under
-            a select describes the option you have ALREADY chosen; here the
-            trade is visible while you are choosing between them, which is when
-            it is worth reading.
-
-            Rows rather than the pills `import-form.tsx` uses for two fixed
-            sources: this list is as long as somebody's repositories.
-          */}
           <div
             role="radiogroup"
             aria-label="Where it goes"
             onKeyDown={onDestinationKeyDown}
-            className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border"
+            className="flex flex-col gap-4"
           >
-            <DestinationOption
-              isSelected={chosen === undefined}
-              tabIndex={chosen === undefined ? 0 : -1}
-              onSelect={() => {
-                setDestination(THIS_BROWSER);
-              }}
-              icon={<HardDrive aria-hidden className="size-4" />}
-              title={storeTitle}
-              detail={browserDetail}
-            />
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span>In this browser</span>
+              <div className="overflow-hidden rounded-lg border border-border">
+                <DestinationOption
+                  isSelected={chosen === undefined}
+                  tabIndex={chosen === undefined ? 0 : -1}
+                  onSelect={() => {
+                    setDestination(THIS_BROWSER);
+                  }}
+                  icon={<StoreIcon store={store} className="size-4" />}
+                  title={storeTitle}
+                  detail={browserDetail}
+                />
+              </div>
+            </div>
 
-            {listed.map((target) => (
-              <DestinationOption
-                key={toValue(target)}
-                isSelected={chosen !== undefined && toValue(chosen) === toValue(target)}
-                tabIndex={chosen !== undefined && toValue(chosen) === toValue(target) ? 0 : -1}
-                onSelect={() => {
-                  setDestination(toValue(target));
-                }}
-                icon={<GitProviderMark gitProvider={target.gitProvider} className="size-4" />}
-                title={`${target.host}/${target.projectPath}`}
-                // The path only once there is a name to derive it from. An
-                // empty title slugifies to the placeholder word twice over,
-                // which is a filename nothing will actually land under.
-                detail={
-                  title.trim() === ""
-                    ? `Committed to ${target.defaultBranch}, and pushed.`
-                    : `Committed to ${target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
-                }
-              />
-            ))}
+            {repositoryRows.length > 0 && (
+              <div className="flex flex-col gap-1.5 text-sm">
+                <span>In a repository</span>
+                {isNothingConnected && (
+                  <p className="text-xs text-muted-foreground">
+                    Connect one to keep designs outside this browser.
+                  </p>
+                )}
+                <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                  {repositoryRows.map((row) =>
+                    row.kind === "unconnected" ? (
+                      <UnavailablePlace
+                        key={row.gitProvider}
+                        gitProvider={row.gitProvider}
+                        action={{
+                          label: "Connect",
+                          accessibleName: `Connect ${GIT_PROVIDER_NAME[row.gitProvider]}`,
+                          href: sceneHref.connect(row.gitProvider),
+                        }}
+                      />
+                    ) : row.kind === "nothing-to-write" ? (
+                      <UnavailablePlace
+                        key={row.gitProvider}
+                        gitProvider={row.gitProvider}
+                        detail={NOTHING_TO_WRITE[row.gitProvider].detail}
+                        action={row.action}
+                      />
+                    ) : (
+                      <DestinationOption
+                        key={row.value}
+                        isSelected={row.value === destination}
+                        tabIndex={row.value === destination ? 0 : -1}
+                        onSelect={() => {
+                          setDestination(row.value);
+                        }}
+                        icon={
+                          <GitProviderMark
+                            gitProvider={row.target.gitProvider}
+                            className="size-4"
+                          />
+                        }
+                        title={`${row.target.host}/${row.target.projectPath}`}
+                        // The path only once there is a name to derive it from. An
+                        // empty title slugifies to the placeholder word twice over,
+                        // which is a filename nothing will actually land under.
+                        detail={
+                          title.trim() === ""
+                            ? `Committed to ${row.target.defaultBranch}, and pushed.`
+                            : `Committed to ${row.target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
+                        }
+                      />
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
-          {shouldOfferConnection && (
-            <p className="text-sm leading-snug text-muted-foreground">
-              No repository is listed.{" "}
-              <Link href={sceneHref.connections()} className="text-foreground underline">
-                Connect one
-              </Link>{" "}
-              to keep the design outside this browser.
-            </p>
-          )}
-
-          {targets?.kind === "unauthorized" && (
-            <p className="text-sm leading-snug text-muted-foreground">
-              No repository could be listed — the connection was refused. Signing in again is what
-              fixes that.
-            </p>
-          )}
+          {targets?.kind === "unauthorized" &&
+            targets.refused.map((connection) => (
+              <RefusedConnectionNotice
+                key={`${connection.gitProvider}:${connection.host}`}
+                connection={connection}
+              />
+            ))}
         </div>
 
         <DialogFooter>
@@ -280,6 +366,20 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RefusedConnectionNotice({ connection }: RefusedConnectionNoticeProps) {
+  const name = GIT_PROVIDER_NAME[connection.gitProvider];
+  const reconnectHref = sceneHref.connect(connection.gitProvider, connection.host);
+
+  return (
+    <p className="text-sm leading-snug text-muted-foreground">
+      {name} refused this connection, so no repository is listed. Reconnect to use it again.{" "}
+      <a href={reconnectHref} className="font-medium text-foreground underline underline-offset-4">
+        Reconnect {name}
+      </a>
+    </p>
   );
 }
 
@@ -305,23 +405,57 @@ function DestinationOption({
       aria-checked={isSelected}
       tabIndex={tabIndex}
       onClick={onSelect}
-      className={cn(
-        "focus-ring flex items-start gap-3 border-l-2 px-3 py-3 text-left transition-colors",
-        isSelected ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent/40",
-      )}
+      className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset aria-checked:bg-primary/30"
     >
-      <span
-        className={cn("mt-0.5 shrink-0", isSelected ? "text-primary" : "text-muted-foreground")}
-      >
-        {icon}
-      </span>
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm">{title}</span>
         <span className="text-sm leading-snug text-muted-foreground">{detail}</span>
       </span>
-
-      {isSelected && <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />}
     </button>
+  );
+}
+
+const toRepositoryChoice = (offer: GitProviderOffer): UnavailablePlaceProps["action"] => {
+  if (offer.repositoryChoiceUrl === undefined) return undefined;
+
+  const label = NOTHING_TO_WRITE[offer.gitProvider].action;
+  return {
+    label,
+    accessibleName: `${label} on ${GIT_PROVIDER_NAME[offer.gitProvider]}`,
+    href: offer.repositoryChoiceUrl,
+  };
+};
+
+/**
+ * A place that cannot hold the design yet, and the one step that would let it.
+ *
+ * A plain `<a>`, because both steps leave the app: Connect is a Route Handler that redirects to
+ * the provider, and the other is the provider's own page.
+ */
+function UnavailablePlace({ gitProvider, detail, action }: UnavailablePlaceProps) {
+  const name = GIT_PROVIDER_NAME[gitProvider];
+  const actionClassName = buttonVariants({
+    variant: "outline",
+    size: "sm",
+    className: "text-foreground",
+  });
+
+  return (
+    <div
+      className={cn("flex items-center gap-3 bg-background px-3.5 py-2", UNAVAILABLE_PLACE_TEXT)}
+    >
+      <GitProviderMark gitProvider={gitProvider} className="size-4 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col text-sm">
+        {name}
+        {detail !== undefined && <span className="text-xs text-pretty">{detail}</span>}
+      </span>
+      {action !== undefined && (
+        <a href={action.href} aria-label={action.accessibleName} className={actionClassName}>
+          {action.label}
+        </a>
+      )}
+    </div>
   );
 }

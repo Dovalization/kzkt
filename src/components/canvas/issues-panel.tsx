@@ -2,6 +2,11 @@
 
 import { Fragment } from "react";
 
+import {
+  getEdgeDisplayNameParts,
+  getNodeDisplayName,
+  type RequestClassTitle,
+} from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
@@ -16,8 +21,8 @@ import { useDesign } from "./design-provider";
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
-import { nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
+import { useSolveInput } from "./solution-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -37,9 +42,9 @@ import type { LucideIcon } from "lucide-react";
  * A node as this panel names it: what to call it, and the mark it wears.
  *
  * A subject is one of these for a node and two for an edge, which is why the
- * heading holds parts rather than the joined string `edgeLabel` returns. The
+ * heading holds parts rather than the joined string `getEdgeDisplayName` returns. The
  * type is an icon here the way it is on the card face, and for the same reason
- * a second dim string beside the name would be worse — `nodeLabel` already
+ * a second dim string beside the name would be worse — `getNodeDisplayName` already
  * falls back from a node's own label to the registry's name for it, so the path
  * would be the same data one rung down.
  */
@@ -49,11 +54,17 @@ interface SubjectEndpoint {
   icon: LucideIcon | undefined;
 }
 
+/** A node, or the two ends of an edge, and what tells the edge from another with the same ends. */
+interface SubjectPath {
+  endpoints: SubjectEndpoint[];
+  qualifier?: string | undefined;
+}
+
 /** A subject, and everything filed under it. */
 interface IssueGroup {
   key: string;
   /** One path per subject: a node, or the two ends of an edge. */
-  paths: SubjectEndpoint[][];
+  paths: SubjectPath[];
   findings: Finding[];
 }
 
@@ -67,26 +78,33 @@ const nodeEndpoint = (
 
   return {
     nodeId,
-    label: nodeLabel(nodeId, design, registry),
+    label: getNodeDisplayName(nodeId, design, registry),
     icon: component && TYPE_ICON[typeIconName(component)],
   };
 };
 
 /** One part for a node, two for an edge, and a truncated id for neither. */
-const endpoints = (
+const toSubjectPath = (
   subject: FindingSubject,
   design: Pick<Design, "nodes" | "edges">,
   registry: ReadonlyMap<string, ComponentDefinition>,
-): SubjectEndpoint[] => {
-  if (subject.kind === "node") return [nodeEndpoint(subject.id, design, registry)];
+  requestClasses: readonly RequestClassTitle[],
+): SubjectPath => {
+  if (subject.kind === "node") return { endpoints: [nodeEndpoint(subject.id, design, registry)] };
 
   const edge = getEdge(design, subject.id);
-  if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
+  if (!edge) {
+    return { endpoints: [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }] };
+  }
 
-  return [
-    nodeEndpoint(edge.from.nodeId, design, registry),
-    nodeEndpoint(edge.to.nodeId, design, registry),
-  ];
+  return {
+    endpoints: [
+      nodeEndpoint(edge.from.nodeId, design, registry),
+      nodeEndpoint(edge.to.nodeId, design, registry),
+    ],
+    qualifier: getEdgeDisplayNameParts(subject.id, design, registry, requestClasses)?.qualifier
+      ?.text,
+  };
 };
 
 /**
@@ -98,7 +116,7 @@ const endpoints = (
  */
 const buildIssueGroups = (
   findings: readonly Finding[],
-  endpoints: (subject: FindingSubject) => SubjectEndpoint[],
+  toPath: (subject: FindingSubject) => SubjectPath,
 ): IssueGroup[] => {
   const groups = new Map<string, IssueGroup>();
 
@@ -110,7 +128,7 @@ const buildIssueGroups = (
     const existing = groups.get(key);
 
     if (existing) existing.findings.push(finding);
-    else groups.set(key, { key, paths: finding.subjects.map(endpoints), findings: [finding] });
+    else groups.set(key, { key, paths: finding.subjects.map(toPath), findings: [finding] });
   });
 
   return [...groups.values()];
@@ -139,9 +157,10 @@ export function IssuesPanel() {
   const findings = useFindings();
   const isWithheld = useFindingsWithheld();
   const interaction = useInteractionStore();
+  const { workload } = useSolveInput();
 
   const groups = buildIssueGroups(findings, (subject) =>
-    endpoints(subject, { nodes, edges }, components),
+    toSubjectPath(subject, { nodes, edges }, components, workload.requestClasses),
   );
 
   const show = (finding: Finding) => {
@@ -188,9 +207,7 @@ export function IssuesPanel() {
         <div className="m-3 flex w-fit max-w-prose items-start gap-3 rounded-sm border border-border/60 px-4 py-3">
           <EyeOff aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <div className="flex flex-col gap-1">
-            <p className="text-base font-semibold text-foreground">
-              Issues are hidden in a scenario
-            </p>
+            <p className="text-sm font-semibold text-foreground">Issues are hidden in a scenario</p>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Working out what is wrong is the exercise. Submit to reveal them.
             </p>
@@ -226,12 +243,17 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground">
           {group.paths.map((path, pathIndex) => (
             <span key={pathIndex} className="flex items-center gap-1.5">
-              {path.map((endpoint, index) => (
+              {path.endpoints.map((endpoint, index) => (
                 <Fragment key={endpoint.nodeId}>
                   {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
                   <EndpointMark endpoint={endpoint} />
                 </Fragment>
               ))}
+              {path.qualifier && (
+                <span className="font-normal whitespace-nowrap text-muted-foreground">
+                  · {path.qualifier}
+                </span>
+              )}
               {pathIndex < group.paths.length - 1 && (
                 <span className="-ml-1.5 text-muted-foreground-subtle">,</span>
               )}

@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 import type { Design } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 
+/** No failures and no working: the fields these cases do not read. */
+const NOTHING_FAILS = {
+  errorRate: 0,
+  errorBreakdown: { breakerRejectedRate: 0, targetFailedRate: 0, timedOutRate: 0 },
+};
+const NO_WORKING = { equation: "", terms: [], result: 0 };
+const UNREAD = {
+  ...NOTHING_FAILS,
+  derivations: { baseRps: NO_WORKING, amplification: NO_WORKING, errorRate: NO_WORKING },
+};
+
 /**
  * The walk that turns `setsCallerWait` into a path.
  *
@@ -33,6 +44,7 @@ const state = (setsP99: boolean): EdgeState => ({
   amplification: 1,
   timeoutRate: 0,
   holdsCallerPool: false,
+  ...UNREAD,
   callerWaitMs: { p50: 1, p99: 1 },
   setsCallerWait: { p50: setsP99, p99: setsP99 },
 });

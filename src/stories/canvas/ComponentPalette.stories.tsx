@@ -230,6 +230,24 @@ export const SearchedByProduct: Story = {
   },
 };
 
+/** A product equal to the search lists before a product that only holds it as a word. */
+export const SearchedByAnEqualProduct: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "kafka",
+    );
+    const options = await screen.findAllByRole("option");
+    const names = options.map((option) => option.getAttribute("aria-label") ?? option.textContent);
+    const eventStream = names.findIndex((name) => name?.startsWith("Event stream"));
+    const worker = names.findIndex((name) => name?.startsWith("Worker"));
+    await expect(eventStream).toBe(0);
+    await expect(worker).toBeGreaterThan(eventStream);
+  },
+};
+
 /**
  * Enter ARMS placement. Nothing is written to the document yet.
  *
@@ -268,7 +286,7 @@ export const Armed: Story = {
 
     // And the inspector holds on the component being held, so the panel does
     // not blink out between choosing a thing and putting it down.
-    await expect(screen.getByText(/Takes work now and hands it over later/)).toBeVisible();
+    await expect(screen.getByText(/Work waits here for one consumer/)).toBeVisible();
   },
 };
 
@@ -400,7 +418,7 @@ export const PreviewsInTheInspector: Story = {
       "queue",
     );
 
-    await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
+    await expect(await screen.findByText(/Work waits here for one consumer/)).toBeVisible();
     await expect(screen.getByText(/Does not make the consumer faster/)).toBeVisible();
     await expect(screen.getByText(/Does not bound that delay/)).toBeVisible();
     await expect(screen.getByText("15ms")).toBeVisible();
@@ -422,9 +440,7 @@ export const PreviewFollowsTheHighlight: Story = {
     clearStarred();
 
     await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
-    await expect(
-      await screen.findByText(/In-memory key-value cache in front of a datastore/),
-    ).toBeVisible();
+    await expect(await screen.findByText(/A read cache in front of a datastore/)).toBeVisible();
 
     await userEvent.hover(screen.getByRole("option", { name: "SQL store" }));
     await expect(

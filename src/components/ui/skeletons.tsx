@@ -42,10 +42,6 @@ interface RepositoryListSkeletonProps {
   host: string;
 }
 
-interface WorkspaceListSkeletonProps {
-  label: string;
-}
-
 interface ConnectionListSkeletonProps {
   /** How many rows to stand in for — the session already knows the count. */
   connections: number;
@@ -265,9 +261,9 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
           reserved and left grey, which is all the layout needs, since every
           mark is the same size.
         */}
-          <h1 className="flex items-center gap-2 font-mono text-xl font-medium">
-            <Skeleton className="size-5 shrink-0 rounded" />
-            {host}
+          <h1 className="flex min-w-0 items-center gap-2 font-mono text-2xl font-semibold">
+            <Skeleton className="size-6 shrink-0 rounded" />
+            <span className="truncate">{host}</span>
           </h1>
           <TextSkeleton size="base" width="w-96 max-w-full" />
         </div>
@@ -275,35 +271,6 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
 
       <RepositoryListSkeleton host={host} />
     </>
-  );
-}
-
-/**
- * The repositories this browser holds.
- *
- * Taller rows than either list above, because `workspace-list.tsx` stacks a
- * name, a branch and a design list into each one.
- */
-export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
-  return (
-    <ul
-      className="flex flex-col divide-y divide-border border-y border-border"
-      {...busy}
-      aria-label={label}
-    >
-      {[0, 1].map((row) => (
-        <li key={row} className="flex items-start gap-3 px-3 py-3">
-          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
-          <span className="flex flex-1 flex-col gap-1">
-            <TextSkeleton size="base" width="w-64" />
-            <TextSkeleton size="sm" width="w-52" />
-          </span>
-          <span className="mt-0.5">
-            <TextSkeleton size="sm" width="w-20" />
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

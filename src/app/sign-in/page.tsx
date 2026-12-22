@@ -50,7 +50,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       <AppHeader account={null} />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-xl font-semibold">Sign in</h1>
+          <h1 className="text-2xl font-semibold">Sign in</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Sign in to keep designs that only your account opens. Without an account, a design is
             kept in this browser, and anybody who uses this browser can open it.

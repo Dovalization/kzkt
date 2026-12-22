@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
   readWriteRequestClassesFrom,
   toSimpleWorkload,
@@ -18,10 +19,10 @@ import { sharePercent } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { BaseRateInput } from "./base-rate-input";
 import { buildRequestClassId } from "./build-request-class-id";
 import { FieldSelect } from "./field-select";
 import { FigureInfo } from "./figure-source";
@@ -94,7 +95,7 @@ export function WorkloadPanel() {
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
-    label: nodeLabel(node.id, { nodes }, components),
+    label: getNodeDisplayName(node.id, { nodes }, components),
   }));
 
   // A scenario's workload wins over whatever the store has, the same way it
@@ -234,23 +235,19 @@ export function WorkloadPanel() {
 }
 
 /**
- * Its own component, not an `<Input>` inline in `WorkloadPanel`, because
- * `useTextBuffer` is a hook: `WorkloadPanel` returns early for a scenario's
+ * Its own component, not inline in `WorkloadPanel`, because it calls
+ * `useId`, a hook: `WorkloadPanel` returns early for a scenario's
  * workload above this field's JSX, and a hook called after a conditional
  * return breaks React's rule that every render call the same hooks in the
  * same order.
  */
 function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
   const fieldId = useId();
-  const resolved = typeof workload.rps === "number" ? workload.rps : 0;
-  const { text, setText, resetText } = useTextBuffer(String(resolved));
   const source = workload.provenance?.rps?.source;
   const sliderNoteFirstSentence = splitFirstSentence(SLIDER_NOTE).first;
 
-  const handleChange = (raw: string): void => {
-    setText(raw);
-    const parsed = Number(raw);
-    if (raw !== "" && !Number.isNaN(parsed)) onCommit(withRps(workload, parsed));
+  const writeRate = (rps: number): void => {
+    onCommit(withRps(workload, rps));
   };
 
   const confirm = (): void => {
@@ -273,19 +270,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
           <InfoHint subject="Base rate" text={SLIDER_NOTE} />
         )}
       </span>
-      <Input
-        id={fieldId}
-        type="number"
-        className="font-mono"
-        unit="rps"
-        min={0}
-        step={100}
-        value={text}
-        onChange={(event) => {
-          handleChange(event.target.value);
-        }}
-        onBlur={resetText}
-      />
+      <BaseRateInput id={fieldId} workload={workload} onRateChange={writeRate} />
       {source === "assumed" && (
         <span className="text-xs text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}

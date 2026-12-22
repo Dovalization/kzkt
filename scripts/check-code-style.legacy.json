@@ -60,7 +60,6 @@
       "RATE_AGREEMENT": 1
     },
     "packages/kzkt/src/simulation/output.ts": {
-      "breakerRejectedRate": 1,
       "evenlyDistributedUtilisation": 1,
       "limit": 1,
       "p50": 2,
@@ -96,9 +95,6 @@
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "callsPerRequest": 1
-    },
-    "packages/kzkt/src/simulation/solver/walk.ts": {
-      "breakerRejectedRate": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "TRAFFIC_STEP": 1
@@ -275,12 +271,7 @@
       "rateAmount": 1
     },
     "src/components/canvas/issues-panel.tsx": {
-      "endpoints": 1,
       "nodeEndpoint": 1
-    },
-    "src/components/canvas/node-label.ts": {
-      "edgeLabel": 1,
-      "nodeLabel": 1
     },
     "src/components/canvas/repository-actions.ts": {
       "draftMessage": 1,
@@ -631,9 +622,6 @@
     },
     "src/components/ui/app-header.tsx": {
       "AppHeader": 1
-    },
-    "src/components/workspace/new-design.tsx": {
-      "NewDesign": 2
     }
   }
 }

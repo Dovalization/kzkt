@@ -59,6 +59,19 @@ describe("splitFirstSentence", () => {
     expect(splitFirstSentence("It waits. 10 means never.").rest).toBe("10 means never.");
   });
 
+  it("splits at the first newline, keeping two sentences before it together", () => {
+    expect(splitFirstSentence("A read cache. Use it in front.\nIt keeps data in memory.")).toEqual({
+      first: "A read cache. Use it in front.",
+      rest: "It keeps data in memory.",
+    });
+  });
+
+  it("does not cut a first paragraph at a decimal or an abbreviation", () => {
+    expect(splitFirstSentence("Holds 2.75× more, e.g. Redis. Then stops.\nLater.").first).toBe(
+      "Holds 2.75× more, e.g. Redis. Then stops.",
+    );
+  });
+
   it("trims the text and returns an empty first sentence for an empty one", () => {
     expect(splitFirstSentence("  One. Two.  ").first).toBe("One.");
     expect(splitFirstSentence("")).toEqual({ first: "", rest: "" });

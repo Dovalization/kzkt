@@ -32,6 +32,10 @@ const meta = {
   args: {
     store: { workspaceId: "story-new-design", addressSegment: "ada" },
     author: { name: "Ada Lovelace", email: "ada@example.com" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: false },
+      { gitProvider: "gitlab", isConnected: false },
+    ],
     /*
       A granted browser by default, so a story shows the warning only when it
       is about the warning. Omitting it falls through to the real Chromium
@@ -131,6 +135,215 @@ export const Creates: Story = {
         expect(found?.origin).toBeUndefined();
       },
       { timeout: 8000 },
+    );
+  },
+};
+
+const twoRepositories: NonNullable<Parameters<typeof NewDesign>[0]["fetchTargets"]> = async () => ({
+  success: true,
+  data: {
+    kind: "listed",
+    targets: [
+      {
+        gitProvider: "github",
+        host: "github.com",
+        projectPath: "ada/designs",
+        defaultBranch: "main",
+        isPrivate: true,
+      },
+      {
+        gitProvider: "gitlab",
+        host: "gitlab.com",
+        projectPath: "ada/platform",
+        defaultBranch: "main",
+        isPrivate: false,
+      },
+    ],
+  },
+});
+
+/**
+ * With nothing connected, this browser is chosen and each provider offers to connect.
+ *
+ * A provider is a row that cannot be chosen until it is connected, so where a design could go is
+ * visible before anything is set up.
+ */
+export const NothingConnected: Story = {
+  args: { store: { workspaceId: "story-new-design-nothing-connected", addressSegment: "ada" } },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+    await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(
+      within(homes).getByText("Connect one to keep designs outside this browser."),
+    ).toBeVisible();
+    await expect(within(homes).getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github",
+    );
+    await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
+  },
+};
+
+/** A provider this deployment does not configure is not offered. */
+export const OneProviderConfigured: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-one-provider", addressSegment: "ada" },
+    gitProviders: [{ gitProvider: "github", isConnected: false }],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(within(homes).getByRole("link", { name: "Connect GitHub" })).toBeVisible();
+    await expect(within(homes).queryByText("GitLab")).toBeNull();
+  },
+};
+
+const githubRepository: NonNullable<
+  Parameters<typeof NewDesign>[0]["fetchTargets"]
+> = async () => ({
+  success: true,
+  data: {
+    kind: "listed",
+    targets: [
+      {
+        gitProvider: "github",
+        host: "github.com",
+        projectPath: "ada/designs",
+        defaultBranch: "main",
+        isPrivate: true,
+      },
+    ],
+  },
+});
+
+/** One provider connected: its repositories can be chosen, and the other still offers to connect. */
+export const GitHubConnected: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-github-connected", addressSegment: "ada" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: true },
+      { gitProvider: "gitlab", isConnected: false },
+    ],
+    fetchTargets: githubRepository,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(
+      await within(homes).findByRole("radio", { name: /github\.com\/ada\/designs/ }),
+    ).toBeVisible();
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(2);
+    await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
+    await expect(within(homes).queryByText(/connect one to keep/i)).toBeNull();
+  },
+};
+
+/**
+ * A provider that is connected but has nowhere to write is a dim row too, with the step that
+ * gives it somewhere.
+ */
+export const NothingToWrite: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-nothing-to-write", addressSegment: "ada" },
+    gitProviders: [
+      {
+        gitProvider: "github",
+        isConnected: true,
+        repositoryChoiceUrl: "https://github.com/apps/kzkt/installations/new",
+      },
+      {
+        gitProvider: "gitlab",
+        isConnected: true,
+        repositoryChoiceUrl: "https://gitlab.com/projects/new",
+      },
+    ],
+    fetchTargets: async () => ({ success: true, data: { kind: "listed", targets: [] } }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    await expect(await within(homes).findByText("No repository to write to yet")).toBeVisible();
+    await expect(
+      within(homes).getByRole("link", { name: "Choose repositories on GitHub" }),
+    ).toHaveAttribute("href", "https://github.com/apps/kzkt/installations/new");
+    await expect(within(homes).getByText("No project to write to yet")).toBeVisible();
+    await expect(
+      within(homes).getByRole("link", { name: "Create a project on GitLab" }),
+    ).toHaveAttribute("href", "https://gitlab.com/projects/new");
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+  },
+};
+
+/** With both connected, every home is a row of one radio group, and this browser is chosen first. */
+export const SeveralHomes: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-several-homes", addressSegment: "ada" },
+    gitProviders: [
+      { gitProvider: "github", isConnected: true },
+      { gitProvider: "gitlab", isConnected: true },
+    ],
+    fetchTargets: twoRepositories,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
+    const repository = await within(homes).findByRole("radio", {
+      name: /github\.com\/ada\/designs/,
+    });
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(3);
+    await expect(within(homes).queryByRole("link", { name: /^Connect/ })).toBeNull();
+    await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await userEvent.click(repository);
+    await expect(repository).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(
+      within(homes).getByRole("radio", { name: /gitlab\.com\/ada\/platform/ }),
+    ).toHaveFocus();
+  },
+};
+
+/** A connection the Git provider refused lists no repository, and says how to get it back. */
+export const ConnectionRefused: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-connection-refused", addressSegment: "ada" },
+    gitProviders: [{ gitProvider: "github", isConnected: true }],
+    fetchTargets: async () => ({
+      success: true,
+      data: { kind: "unauthorized", refused: [{ gitProvider: "github", host: "github.com" }] },
+    }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await expect(
+      await owner.findByText(
+        /GitHub refused this connection, so no repository is listed\. Reconnect to use it again\./,
+      ),
+    ).toBeVisible();
+    await expect(owner.getByRole("link", { name: "Reconnect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github?host=github.com",
     );
   },
 };

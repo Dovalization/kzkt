@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useRef } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import { readWriteRequestClassesFrom, toSimpleWorkload, withRps } from "kzkt/simulation/workload";
 import { ChevronDown, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
@@ -17,16 +17,15 @@ import { HeadroomPanel, useSweepPlay } from "./headroom";
 import { HeadroomPins } from "./headroom-pins";
 import { useHeadroom } from "./headroom-provider";
 import { formatHeadroomRange } from "./headroom-range-words";
+import { BaseRateInput } from "./inspector/base-rate-input";
 import { FieldSelect } from "./inspector/field-select";
-import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
+import { ReadWriteSlider } from "./inspector/read-write-slider";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { RequestClassLatencies } from "./request-class-latency";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
-import { useTextBuffer } from "./use-text-buffer";
 
 /**
  * Where the slider can go. 8x is the milestone's own saturation case. The step is the
@@ -131,7 +130,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     : `${String(workload.requestClasses.length)} request classes`;
   const sourceOptions = nodes.map((node) => ({
     value: node.id,
-    label: nodeLabel(node.id, { nodes }, components),
+    label: getNodeDisplayName(node.id, { nodes }, components),
   }));
   const isLocked = scenario !== undefined;
 
@@ -205,7 +204,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
         <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
-            <span className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
               <label htmlFor={baseRateId}>Base rate</label>
               {isRateAssumed && (
                 <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
@@ -218,7 +217,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="flex w-56 flex-col gap-1">
-            <span className="flex h-4 items-center text-xs text-muted-foreground">
+            <span className="flex h-5 items-center text-sm text-muted-foreground">
               Request classes
             </span>
             <Popover>
@@ -247,30 +246,11 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 )}
                 <div className="flex flex-col gap-4 p-4">
                   {simple && (
-                    <label className="flex flex-col gap-1.5">
-                      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-                        Reads / writes
-                        <span className="font-mono text-foreground">
-                          {100 - writePercent}% · {writePercent}%
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <RequestClassKindTag kind="read" className="text-muted-foreground" />
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={writePercent}
-                          disabled={isLocked}
-                          onChange={(event) => {
-                            writeShare(event.target.valueAsNumber / 100);
-                          }}
-                          className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        />
-                        <RequestClassKindTag kind="write" className="text-muted-foreground" />
-                      </span>
-                    </label>
+                    <ReadWriteSlider
+                      writeShare={simple.writeShare}
+                      disabled={isLocked}
+                      onWriteShareChange={writeShare}
+                    />
                   )}
                   <WorkloadPanel />
                 </div>
@@ -280,7 +260,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
           {simple && (
             <label className="flex w-56 flex-col gap-1">
-              <span className="flex h-4 items-center text-xs text-muted-foreground">Enters at</span>
+              <span className="flex h-5 items-center text-sm text-muted-foreground">Enters at</span>
               <FieldSelect
                 value={simple.source}
                 options={sourceOptions}
@@ -333,31 +313,10 @@ function BaseRateField({ id, disabled }: { id: string; disabled: boolean }) {
   const stored = useDesign((state) => state.workload);
   const { workload: solved } = useSolveInput();
   const workload = disabled ? solved : stored;
-  const resolved = typeof workload.rps === "number" ? workload.rps : 0;
-  const { text, setText, resetText } = useTextBuffer(String(resolved));
 
-  const handleChange = (raw: string): void => {
-    setText(raw);
-    const parsed = Number(raw);
-    if (raw !== "" && !Number.isNaN(parsed)) {
-      store.getState().setWorkload(withRps(store.getState().workload, parsed));
-    }
+  const writeRate = (rps: number): void => {
+    store.getState().setWorkload(withRps(store.getState().workload, rps));
   };
 
-  return (
-    <Input
-      id={id}
-      type="number"
-      className="font-mono"
-      unit="rps"
-      min={0}
-      step={100}
-      value={text}
-      disabled={disabled}
-      onChange={(event) => {
-        handleChange(event.target.value);
-      }}
-      onBlur={resetText}
-    />
-  );
+  return <BaseRateInput id={id} workload={workload} disabled={disabled} onRateChange={writeRate} />;
 }

@@ -1,7 +1,15 @@
 "use client";
 
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
+import {
+  type EdgeKind,
+  getEdgeDisplayName,
+  getEdgeDisplayNameParts,
+  getEdgeKind,
+  getEdgeKindTitle,
+  getNodeDisplayName,
+} from "kzkt/design/display-name";
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
@@ -12,19 +20,19 @@ import {
   toModelLimits,
 } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Hourglass, RotateCwFadingClock } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { formatRps, toPercent, toShare } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency, formatRps, toPercent, toShare } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { edgeLabel, nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
@@ -87,6 +95,13 @@ const MODE_OPTIONS = [
   { value: "async", label: "Asynchronous — the caller does not wait" },
   { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
 ] as const;
+
+/** The mark the board draws on an async or an awaited edge, in the tag that names its kind. */
+const EDGE_KIND_ICON = {
+  sync: null,
+  async: <RotateCwFadingClock aria-hidden />,
+  awaited: <Hourglass aria-hidden />,
+} as const satisfies Record<EdgeKind, ReactNode>;
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
 const FALLBACK_OPTIONS = [
@@ -175,7 +190,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriedRequestClasses = arrivingRequestClasses.filter(
     (requestClass) => edge.carries === undefined || edge.carries.includes(requestClass.id),
   );
-  const sourceName = nodeLabel(edge.from.nodeId, design, components);
+  const sourceName = getNodeDisplayName(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,
     design.edges,
@@ -184,6 +199,16 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
+  const displayName = getEdgeDisplayNameParts(edge.id, design, components, requestClasses);
+  const title = getEdgeDisplayName(edge.id, design, components, requestClasses);
+  const kindTitle = getEdgeKindTitle(edge);
+  const kindIcon = EDGE_KIND_ICON[getEdgeKind(edge)];
+  // The tag names the kind, so a qualifier that is the kind would say it twice.
+  const headerQualifier =
+    displayName?.qualifier?.basis === "kind" ? undefined : displayName?.qualifier?.text;
+  const timeoutRateText = state && formatErrorRate(state.timeoutRate);
+  const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
+  const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
 
   const setMode = (value: string) => {
     const isAwaited = value === "awaited";
@@ -332,7 +357,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     }
     const requestClassLabel =
       carriesOptions.find((each) => each.id === requestClassId)?.label ?? requestClassId;
-    const edgeName = edge.label ?? edgeLabel(edge.id, design, components);
+    const edgeName = getEdgeDisplayName(edge.id, design, components, requestClasses);
     runWithUndoToast(
       store,
       () => {
@@ -440,19 +465,30 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{edge.label ?? "Edge"}</h2>
-        {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
-        <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, components)}</p>
+        <h2 className="text-base font-semibold">{displayName?.ends ?? title}</h2>
+        <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
+          <Badge variant="outline">
+            {kindIcon}
+            {kindTitle}
+          </Badge>
+          {headerQualifier !== undefined && (
+            <span
+              title={headerQualifier}
+              className="min-w-0 truncate text-sm text-muted-foreground"
+            >
+              {headerQualifier}
+            </span>
+          )}
+        </div>
       </header>
 
       {state && (
         <>
           <Separator />
-          <PinnedReadings>
+          <PinnedReadings label={`${title}, now`}>
             <Reading label="Carries" value={`${formatRps(state.baseRps)} rps`} />
-            <Reading label="Attempted" value={`${formatRps(state.attemptedRps)} rps`} />
             <Reading label="Amplification" value={`${state.amplification.toFixed(2)}×`} />
-            <Reading label="Timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+            <Reading label="Timeout rate" value={timeoutRateText ?? ""} />
             {/*
             What the CALLER waits here, which is not what the target takes: an
             edge widens its target's tail for fan-out, truncates it at the
@@ -463,16 +499,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             is a max over siblings rather than a sum, so no such share exists
             and printing one would invent it. `EdgeState` says so at length.
           */}
-            {state.callerWaitMs && (
+            {callerWaitP99Text !== undefined && callerWaitP50Text !== undefined && (
               <>
-                <Reading
-                  label="Caller waits"
-                  value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`}
-                />
-                <Reading
-                  label="Caller waits"
-                  value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`}
-                />
+                <Reading label="Caller wait p99" value={callerWaitP99Text} />
+                {state.setsCallerWait?.p99 === true && (
+                  <p className="text-xs text-muted-foreground-subtle">
+                    This is the call {getNodeDisplayName(edge.from.nodeId, design, components)} is
+                    waiting on. Of everything it calls synchronously, this one sets its p99
+                    {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
+                  </p>
+                )}
+                <Reading label="Caller wait p50" value={callerWaitP50Text} />
               </>
             )}
           </PinnedReadings>
@@ -498,20 +535,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             {requestClasses.map((requestClass) => {
               const reading = state.byRequestClass?.[requestClass.id];
               if (!reading) return null;
+              const classTimeoutRateText = formatErrorRate(reading.timeoutRate);
+              const classWaitP99Text = reading.waitMs && formatLatency(reading.waitMs.p99);
 
               return (
                 <div key={requestClass.id} className="flex flex-col gap-1">
                   <h3 className="text-sm text-foreground">{requestClass.label}</h3>
                   <Reading label="Carries" value={`${formatRps(reading.baseRps)} rps`} />
-                  <Reading label="Attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
-                  <Reading
-                    label="Timeout rate"
-                    value={`${(reading.timeoutRate * 100).toFixed(1)}%`}
-                  />
-                  {reading.waitMs && (
+                  <Reading label="Timeout rate" value={classTimeoutRateText} />
+                  {classWaitP99Text !== undefined && (
                     <Reading
-                      label="Caller waits"
-                      value={`${reading.waitMs.p99.toFixed(1)}ms p99`}
+                      label="Caller wait p99"
+                      value={classWaitP99Text}
                       isWorse={reading.setsCallerWait?.p99 === true}
                     />
                   )}
@@ -522,27 +557,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </>
       )}
 
-      {/*
-        The critical path, stated in words rather than as a number, because it
-        is a claim about which SIBLING the caller is actually blocked on — and a
-        boolean printed as `true` beside four figures reads as a fifth figure.
-      */}
-      {state?.setsCallerWait?.p99 === true && (
-        <>
-          <Separator />
-          <section className="p-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting on. Of
-              everything it calls synchronously, this one sets its p99
-              {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
-            </p>
-          </section>
-        </>
-      )}
-
       <Separator />
       <section className="flex flex-col gap-3 p-4">
-        <EdgeNameField edge={edge} />
+        <EdgeLabelField edge={edge} />
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
             Direction
@@ -765,7 +782,7 @@ function FieldHelp({ text }: { text: string }) {
  * next to a "Network · Writes" box would be inviting somebody to state that
  * their writes take a longer route than their reads to the same replica.
  *
- * `EdgeNameField`'s shape and its sparseness for the same reason: an empty box
+ * `EdgeLabelField`'s shape and its sparseness for the same reason: an empty box
  * REMOVES the key rather than storing a zero, so a design that has not been
  * told where its services sit says nothing rather than claiming one rack.
  */
@@ -911,41 +928,35 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
 }
 
 /**
- * The name this edge carries on the board.
+ * The text that the board draws beside this edge. An edge is named by its ends, so this is a
+ * label and not a name.
  *
- * `NodeNameField`'s shape, and the same reason for it: `label` is sparse, so an
- * empty box means unnamed rather than named "". What differs is the
- * PLACEHOLDER — a node falls back to its component's name, which is a real
- * thing to show, and an edge falls back to a sentence built from the two nodes
- * it joins. That sentence is already under the heading, so the box says what
- * typing here would BUY rather than repeating it.
- *
- * Its own component because `useTextBuffer` is a hook and this is the field's
- * state, not the panel's — a second selected edge has a different buffer, which
- * the key on the panel already gives it.
+ * `label` is sparse, as a node's is: an empty box removes the key rather than storing "".
+ * Its own component because `useTextBuffer` is a hook and this is the field's state, not the
+ * panel's.
  */
-function EdgeNameField({ edge }: { edge: Edge }) {
+function EdgeLabelField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const { text, setText } = useTextBuffer(edge.label ?? "");
 
   const commit = (raw: string): void => {
     setText(raw);
 
-    const named = raw.trim();
+    const labelText = raw.trim();
     /*
      * `undefined` REMOVES the key rather than storing `""`. `patchEdge` reads a
      * missing key back as `undefined` and `clearedBy` treats that as "clear it",
      * so this needs no command of its own — and the inverse it generates
-     * restores the old name with no special case either.
+     * restores the old label with no special case either.
      */
     store.getState().dispatch(
       {
         op: "patchEdge",
         edgeId: edge.id,
-        patch: { label: named === "" ? undefined : named },
+        patch: { label: labelText === "" ? undefined : labelText },
       },
-      named === "" ? "cleared edge name" : `named edge ${named}`,
-      // Coalesced per edge, so typing a name is one undo step, not one per
+      labelText === "" ? "cleared edge label" : `labelled edge ${labelText}`,
+      // Coalesced per edge, so typing a label is one undo step, not one per
       // keystroke — `ParamField`'s bargain, for the same reason.
       { coalesceKey: `label:${edge.id}` },
     );
@@ -953,16 +964,16 @@ function EdgeNameField({ edge }: { edge: Edge }) {
 
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Name</span>
+      <span className="text-sm text-muted-foreground">Label</span>
       <Input
         value={text}
-        placeholder="Unnamed"
+        placeholder="none"
         onChange={(event) => {
           commit(event.target.value);
         }}
       />
       <span className="text-xs text-muted-foreground-subtle">
-        Drawn beside this edge on the board. Empty draws nothing.
+        Shows beside this edge on the board. Empty shows nothing.
       </span>
     </label>
   );

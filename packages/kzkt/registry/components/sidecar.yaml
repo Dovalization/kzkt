@@ -5,11 +5,12 @@ archetype: proxy
 category: networking
 canStateRateLimit: true
 summary: >-
-  The proxy that runs beside one service and handles every call in and out of
-  it — retries, timeouts, mTLS, and the metrics you actually get to look at.
-  Individually almost free. The point of drawing one is that a mesh is a sidecar
-  at EVERY hop, so a five-hop chain pays the tax five times, and the sum is a
-  number nobody estimates correctly from the per-hop figure.
+  A proxy beside each service for retries and mTLS. It adds its time at every hop.
+
+  It handles every call in and out of the service, and gives the metrics you get
+  to look at. Individually almost free. The point of drawing one is that a mesh
+  is a sidecar at EVERY hop, so a five-hop chain pays the tax five times, and
+  the sum is a number nobody estimates correctly from the per-hop figure.
 
 products:
   - Envoy

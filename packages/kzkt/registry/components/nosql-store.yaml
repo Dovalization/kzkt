@@ -4,8 +4,11 @@ title: NoSQL store
 archetype: datastore
 category: storage
 summary: >-
-  Sharded key-value or document store. Capacity scales with shard count until
-  the keys stop cooperating — which is what keySkew exists to make visible.
+  Sharded key-value or documents. Use it over a SQL store when writes must scale
+  out.
+
+  Capacity scales with shard count until the keys stop cooperating — which is
+  what keySkew exists to make visible.
 
 products:
   - DynamoDB
@@ -49,6 +52,7 @@ params:
   - key: keySkew
     label: Key skew
     kind: number
+    unit: share
     min: 0
     max: 0.9
     step: 0.01

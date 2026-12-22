@@ -1,10 +1,14 @@
 "use client";
 
+import { useId } from "react";
+
 import { PanelRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+import { NO_SUBJECT_HINT, useHasInspectorSubject } from "./inspector-subject";
 
 /**
  * Open and close the inspector, from a tab on the panel's own top-left corner.
@@ -18,23 +22,36 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
  */
 export function InspectorToggle() {
   const { open, toggleSidebar } = useSidebar();
+  const hasSubject = useHasInspectorSubject();
+  const hintId = useId();
 
   const label = open ? "Hide the inspector" : "Show the inspector";
+  const buttonProps = {
+    variant: "outline",
+    size: "icon-sm",
+    "aria-label": label,
+    "aria-disabled": !hasSubject,
+    className:
+      "absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+  } as const;
+  const button = <Button {...buttonProps} onClick={toggleSidebar} />;
+
+  if (!hasSubject)
+    return (
+      <>
+        <Button {...buttonProps} aria-describedby={hintId}>
+          <PanelRight aria-hidden />
+        </Button>
+        <span id={hintId} hidden>
+          {NO_SUBJECT_HINT}
+        </span>
+      </>
+    );
 
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={label}
-              className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9"
-              onClick={toggleSidebar}
-            />
-          }
-        >
+        <TooltipTrigger render={button}>
           <PanelRight aria-hidden />
         </TooltipTrigger>
         <TooltipContent side="left">{label}</TooltipContent>

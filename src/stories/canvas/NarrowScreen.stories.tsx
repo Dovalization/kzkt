@@ -5,6 +5,8 @@ import { NarrowScreenNotice } from "@/components/canvas/narrow-screen-notice";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
 
+import { canvasHarness, NODE } from "./harness";
+
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 const DISMISSED_KEY = "kzkt.notice.narrowScreenDismissed";
@@ -56,14 +58,17 @@ function SheetState() {
   return <p>{openMobile ? "The sheet is open" : "The sheet is shut"}</p>;
 }
 
+const sheetAndButton = () => (
+  <SidebarProvider>
+    <InspectorSheetButton />
+    <SheetState />
+  </SidebarProvider>
+);
+
 /** The button asks the sheet to open, which no selection does on a narrow screen. */
 export const InspectorButton: Story = {
-  render: () => (
-    <SidebarProvider>
-      <InspectorSheetButton />
-      <SheetState />
-    </SidebarProvider>
-  ),
+  render: sheetAndButton,
+  decorators: [canvasHarness({ nodeId: NODE.orders })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("The sheet is shut")).toBeVisible();
@@ -71,5 +76,22 @@ export const InspectorButton: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Open the inspector" }));
 
     await expect(canvas.getByText("The sheet is open")).toBeVisible();
+  },
+};
+
+/** With nothing selected, the button is dimmed, has no tooltip, and the sheet stays shut. */
+export const InspectorButtonWithNothingSelected: Story = {
+  render: sheetAndButton,
+  decorators: [canvasHarness()],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole("button", { name: "Open the inspector" });
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAccessibleDescription("Select something to show its inspector");
+    await expect(button).not.toHaveAttribute("title");
+
+    await userEvent.click(button);
+
+    await expect(canvas.getByText("The sheet is shut")).toBeVisible();
   },
 };

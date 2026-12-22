@@ -1,3 +1,4 @@
+import { getEdgeDisplayName, getNodeDisplayName } from "../../design/display-name";
 import { toRequestClassEntryRates } from "../workload";
 import {
   addRequestClassRate,
@@ -438,23 +439,6 @@ export type UnknownRequestClassValue =
 const listKeyedValues = <T>(value: ByRequestClass<T> | undefined): (readonly [string, T])[] =>
   value !== undefined && isByRequestClassWrapped(value) ? Object.entries(value.byRequestClass) : [];
 
-const toNodeName = (
-  nodeId: string,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  const node = design.nodes.find((each) => each.id === nodeId);
-  return node?.label ?? components.get(node?.componentId ?? "")?.title ?? nodeId.slice(0, 8);
-};
-
-const toEdgeName = (
-  edge: Edge,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string =>
-  edge.label ??
-  `${toNodeName(edge.from.nodeId, design, components)} → ${toNodeName(edge.to.nodeId, design, components)}`;
-
 export const findUnknownRequestClassValues = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -467,7 +451,7 @@ export const findUnknownRequestClassValues = (
       .filter(([requestClassId]) => isUnknown(requestClassId))
       .map(([requestClassId, value]) => ({
         subject: { kind: "node", id: node.id },
-        name: toNodeName(node.id, input.design, components),
+        name: getNodeDisplayName(node.id, input.design, components),
         field: "rateLimitRps",
         requestClassId,
         value,
@@ -476,7 +460,12 @@ export const findUnknownRequestClassValues = (
 
   const edgeValues = input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
     const subject: FindingSubject = { kind: "edge", id: edge.id };
-    const name = toEdgeName(edge, input.design, components);
+    const name = getEdgeDisplayName(
+      edge.id,
+      input.design,
+      components,
+      input.workload.requestClasses,
+    );
     const carried = edge.carries ?? [];
     const unknownCarried = carried.filter(isUnknown);
     const keyedValues: (readonly [KeyedField, string, number])[] = [

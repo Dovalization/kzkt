@@ -86,6 +86,15 @@ test.describe("a design file", () => {
     expect(exported.workload).toEqual(source.workload);
   });
 
+  test("the designs page says where a design lives", async () => {
+    const { page } = suite.get();
+    await page.goto("/designs");
+
+    await expect(
+      page.getByText("Designs live in this browser or in a remote git repository."),
+    ).toBeVisible();
+  });
+
   test("the designs list exports the same file", async () => {
     const { page, seeded } = suite.get();
     await page.goto("/designs");
@@ -274,7 +283,7 @@ test.describe("local designs kept before they were encrypted", () => {
 
     await expect(offer).toBeHidden();
     await designs.reload();
-    await expect(designs.getByRole("heading", { name: "Recent" })).toBeVisible();
+    await expect(designs.getByRole("link", { name: "Kept before" })).toBeVisible();
     await expect(offer).toBeHidden();
     await designs.goto(opened.address);
     await waitForBoard(designs);

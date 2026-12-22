@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
   type BreakingPoint,
   type HeadroomRange,
@@ -27,7 +28,6 @@ import {
   formatAtMostBase,
   formatPastCeiling,
 } from "../headroom-range-words";
-import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
 import { findTakenWithIt } from "./blast-radius";
@@ -497,7 +497,7 @@ function useBlastRadiusCell(
     .slice(0, IMPACT_ROWS_SHOWN)
     .map((impact) => ({
       nodeId: impact.nodeId,
-      label: nodeLabel(impact.nodeId, design, components),
+      label: getNodeDisplayName(impact.nodeId, design, components),
       impact,
     }))
     .map(({ nodeId, label, impact }) => ({
@@ -530,7 +530,7 @@ function useBlastRadiusCell(
           <PanelRow key={nodeId} label={label} value={<OutcomeValue outcome={outcome} />} />
         ))}
         {hiddenCount > 0 && (
-          <p className="text-[13px] leading-[22px] text-muted-foreground-subtle">
+          <p className="text-xs leading-[22px] text-muted-foreground-subtle">
             and {String(hiddenCount)} more
           </p>
         )}

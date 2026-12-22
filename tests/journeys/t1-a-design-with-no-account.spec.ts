@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-import { selectEdge } from "./board";
+import { selectEdge, selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -123,7 +123,10 @@ test.describe("a visitor", () => {
     await expect(continuePanel.getByRole("link", { name: title })).toBeVisible();
     await continuePanel.getByRole("link", { name: "All designs" }).click();
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
-    await expect(page.getByRole("link", { name })).toBeVisible();
+    await expect(page.getByRole("link", { name: title })).toHaveAttribute(
+      "href",
+      new RegExp(`/${name}$`),
+    );
 
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -274,7 +277,9 @@ test.describe("a visitor", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(notice).toBeVisible();
     await expect(inspectorButton).toBeVisible();
+    await expect(inspectorButton).toHaveAttribute("aria-disabled", "true");
 
+    await selectNode(page, "Checkout API");
     await inspectorButton.click();
     await expect(sheet).toBeVisible();
     await page.keyboard.press("Escape");

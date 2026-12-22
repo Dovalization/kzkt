@@ -1596,6 +1596,63 @@ describe("a solve from a storm", () => {
     expect(storm.nodes.db?.status).toBe("saturated");
     expect(storm.nodes.db?.offeredRps).toBeCloseTo(6000, 0);
   });
+
+  /**
+   * In the event simulation, a stall of `d` for 2 s starts a storm that does not end at 3 attempts,
+   * and one that ends at 2. MODEL.md §8 item 42.
+   */
+  describe("down a chain where the attempts multiply", () => {
+    /** Threads that no load here fills, so that only the rate of `d` limits the chain. */
+    const appServer = REGISTRY.get("app-server");
+    if (!appServer) throw new Error("the registry should hold the app server");
+    const baseline = { ...appServer.baseline, concurrency: 400_000 };
+    const lastBaseline = { ...baseline, replicaCapacityRps: 23_000, queueCapacity: 23_000 };
+    const chainComponents = new Map(REGISTRY)
+      .set("wide", { ...appServer, id: "wide", baseline })
+      .set("last", { ...appServer, id: "last", baseline: lastBaseline });
+
+    const solveChain = (attempts: number, from: "calm" | "storm") => {
+      const retriedEdge = (id: string, source: string, target: string): Edge => ({
+        ...edge(id, source, target),
+        timeoutMs: 100,
+        retry: { attempts },
+      });
+      const design: Design = {
+        title: "Retried chain",
+        nodes: [
+          { id: "client", componentId: "client", replicas: 1 },
+          { id: "a", componentId: "wide", replicas: 4 },
+          { id: "b", componentId: "wide", replicas: 4 },
+          { id: "c", componentId: "wide", replicas: 8 },
+          { id: "d", componentId: "last", replicas: 1 },
+        ],
+        edges: [
+          edge("client-a", "client", "a"),
+          retriedEdge("a-b", "a", "b"),
+          retriedEdge("b-c", "b", "c"),
+          retriedEdge("c-d", "c", "d"),
+        ],
+      };
+      return solve(
+        { ...at(1, design), workload: { ...at(1).workload, rps: 1000 } },
+        { components: chainComponents, from },
+      );
+    };
+
+    it("holds a storm of 27 attempts, which 20 times the calm load does not reach", () => {
+      expect(solveChain(3, "calm").nodes.d?.status).toBe("healthy");
+
+      const storm = solveChain(3, "storm");
+      expect(storm.nodes.d?.status).toBe("saturated");
+      expect(storm.nodes.d?.offeredRps).toBeCloseTo(27_000, 0);
+    });
+
+    it("recovers where the attempts multiply to less than the last node holds", () => {
+      const storm = solveChain(2, "storm");
+      expect(isConverged(storm)).toBe(true);
+      expect(storm.nodes.d?.status).toBe("healthy");
+    });
+  });
 });
 
 describe("the derivation of a ceiling", () => {
@@ -2829,7 +2886,7 @@ describe("traffic the design cannot carry", () => {
     );
   });
 
-  it("names an edge by its own label when it has one", () => {
+  it("names an edge by its ends even when it has a label", () => {
     const finding = findUnknownClassFinding(
       withEdgeValues({
         "client-api": {
@@ -2841,7 +2898,7 @@ describe("traffic the design cannot carry", () => {
     );
 
     expect(finding?.message).toBe(
-      "Edge Storefront calls names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Storefront calls names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
+      "Edge Client → App server names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Client → App server names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
     );
   });
 });

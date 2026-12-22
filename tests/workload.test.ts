@@ -7,6 +7,8 @@ import {
   toRequestClassEntryRates,
   toRequestClassKinds,
   toSimpleWorkload,
+  withClientReadWritePair,
+  withClientWriteShare,
   withoutRpsSource,
   withRequestClassAdded,
   withRps,
@@ -369,5 +371,134 @@ describe("withoutRpsSource", () => {
     const stated = buildDefaultWorkload("client");
 
     expect(withoutRpsSource(stated)).toBe(stated);
+  });
+});
+
+describe("one client's read/write split", () => {
+  const twoClients: WorkloadInput = {
+    rps: 1000,
+    requestClasses: [
+      {
+        id: "browse",
+        label: "Browse",
+        entryNodeId: "web",
+        kind: "read",
+        traffic: { share: 0.6 },
+        payloadBytes: 2048,
+        color: "#4f9",
+      },
+      {
+        id: "partner-feed",
+        label: "Partner feed",
+        entryNodeId: "partner",
+        kind: "write",
+        traffic: { share: 0.4 },
+        color: "#f94",
+      },
+      { id: "nightly", label: "Nightly", entryNodeId: "web", traffic: { rps: 50 } },
+    ],
+  };
+
+  const shareOf = (workload: WorkloadInput, id: string) => {
+    const traffic = workload.requestClasses.find((each) => each.id === id)?.traffic;
+    return traffic !== undefined && "share" in traffic ? traffic.share : undefined;
+  };
+
+  it("splits the client's own share, so no client's rate moves", () => {
+    const next = withClientWriteShare(twoClients, "web", 0.25);
+
+    expect(shareOf(next, "browse")).toBeCloseTo(0.45);
+    expect(shareOf(next, "web-write")).toBeCloseTo(0.15);
+    expect(shareOf(next, "partner-feed")).toBe(0.4);
+  });
+
+  it("leaves every other client's request classes as they were", () => {
+    const next = withClientWriteShare(twoClients, "web", 0.25);
+
+    expect(next.requestClasses.find((each) => each.id === "partner-feed")).toBe(
+      twoClients.requestClasses[1],
+    );
+  });
+
+  it("keeps the read class's id, payload and colour, and the client's fixed-rate class", () => {
+    const next = withClientWriteShare(twoClients, "web", 0.25);
+
+    expect(next.requestClasses.map((each) => each.id)).toEqual([
+      "browse",
+      "web-write",
+      "partner-feed",
+      "nightly",
+    ]);
+    expect(next.requestClasses[0]).toMatchObject({ payloadBytes: 2048, color: "#4f9" });
+  });
+
+  it("reads back the same split when it is set twice", () => {
+    const once = withClientWriteShare(twoClients, "web", 0.25);
+    const twice = withClientWriteShare(once, "web", 0.25);
+
+    expect(twice).toEqual(once);
+  });
+
+  it("does not take an id another client already has", () => {
+    const taken: WorkloadInput = {
+      ...twoClients,
+      requestClasses: [
+        ...twoClients.requestClasses,
+        { id: "web-write", label: "Elsewhere", entryNodeId: "partner", traffic: { share: 0 } },
+      ],
+    };
+
+    const ids = withClientWriteShare(taken, "web", 0.25).requestClasses.map((each) => each.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("returns the workload unchanged for a client that sends nothing on a share", () => {
+    expect(withClientWriteShare(twoClients, "nobody", 0.5)).toBe(twoClients);
+  });
+});
+
+describe("a read and write pair added at one client", () => {
+  const atWeb: WorkloadInput = {
+    rps: 1000,
+    requestClasses: readWriteRequestClassesFrom("web", 0.3),
+  };
+
+  it("appends the pair at the client, after every other request class, sending the base rate", () => {
+    const next = withClientReadWritePair(atWeb, "partner", 0.25);
+
+    expect(next.rps).toBe(1000);
+    expect(next.requestClasses.slice(0, 2)).toEqual(atWeb.requestClasses);
+    expect(next.requestClasses.slice(2)).toEqual([
+      {
+        id: "partner-read",
+        label: "Reads",
+        entryNodeId: "partner",
+        kind: "read",
+        traffic: { share: 0.75 },
+      },
+      {
+        id: "partner-write",
+        label: "Writes",
+        entryNodeId: "partner",
+        kind: "write",
+        traffic: { share: 0.25 },
+      },
+    ]);
+  });
+
+  it("takes the next free ids when the client's own are taken", () => {
+    const taken: WorkloadInput = {
+      rps: 1000,
+      requestClasses: [
+        { id: "partner-read", label: "Old", entryNodeId: "web", traffic: { share: 1 } },
+      ],
+    };
+
+    const ids = withClientReadWritePair(taken, "partner", 0).requestClasses.map(
+      (requestClass) => requestClass.id,
+    );
+
+    expect(ids).toEqual(["partner-read", "partner-read-2", "partner-write"]);
   });
 });

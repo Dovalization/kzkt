@@ -86,3 +86,5 @@ fires on more, because a build can then go red with no change to the design.
 ## Licence
 
 Apache-2.0. See `LICENSE`.
+
+Product names are trademarks of their owners and are used only to identify the products.

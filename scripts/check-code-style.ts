@@ -3090,6 +3090,23 @@ const codeShapeRules: Rule[] = [
     description: "No function only wraps a lookup in a constant map.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(lookupWrapperFindings),
   },
+  {
+    id: "CS021",
+    family: "CS",
+    description: "The frame's text sizes come from the type scale.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.startsWith("src/"))
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "CS021",
+            "error",
+            (line) => /\btext-\[[\d.]/.test(line),
+            "Use a step of the type scale (UI.md §8.1): text-xs, text-sm, text-base, text-xl or text-2xl. An arbitrary size such as `text-[13px]` makes a sixth step that nothing else uses.",
+          ),
+        ),
+  },
 ];
 
 const reactComponentRules: Rule[] = [

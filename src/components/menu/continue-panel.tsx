@@ -8,8 +8,8 @@ import { MenuPanel } from "@/components/menu/menu-panel";
 import { useDesignTitles } from "@/components/menu/use-design-titles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDesignHref } from "@/components/workspace/design-href";
+import { StoreName } from "@/components/workspace/store-icon";
 import { toOpenedKey, useRecentDesigns } from "@/components/workspace/use-recent-designs";
-import { toStoreTitle } from "@/workspace/local-store";
 
 import type { OpenedDesign } from "@/components/workspace/use-recent-designs";
 import type { LocalStore } from "@/workspace/local-store";
@@ -91,7 +91,9 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
 /** Its own component because the address is a hook. */
 function ContinueCell({ opened, title }: ContinueCellProps) {
   const href = useDesignHref(opened.repository, opened.design, opened.store);
-  const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(opened.store);
+  const keptIn = opened.repository.origin?.projectPath ?? (
+    <StoreName store={opened.store} iconClassName="size-3" />
+  );
 
   return (
     <li className="min-w-0">

@@ -1,4 +1,9 @@
 import { diffDesigns } from "./diff";
+import {
+  buildEdgeDisplayName,
+  formatEdgeDisplayName,
+  type RequestClassTitle,
+} from "./display-name";
 import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design } from "./design";
@@ -39,13 +44,20 @@ export const toChangeset = (
   base: Design,
   afterDesign: Design,
   nodeLabel: NodeLabelLookup = getLabelOrId,
+  requestClasses: readonly RequestClassTitle[] = [],
 ): LabelledCommand[] => {
   const diff = diffDesigns(base, afterDesign);
 
   const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = getEdge(design, edgeId);
     if (!edge) return edgeId;
-    return `${nodeLabel(edge.from.nodeId, design)} → ${nodeLabel(edge.to.nodeId, design)}`;
+    const displayName = buildEdgeDisplayName(
+      edge,
+      design.edges,
+      (nodeId) => nodeLabel(nodeId, design),
+      requestClasses,
+    );
+    return formatEdgeDisplayName(displayName);
   };
 
   const removals: LabelledCommand[] = [

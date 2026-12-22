@@ -4,14 +4,16 @@ title: Object store
 archetype: datastore
 category: storage
 summary: >-
-  Durable storage for whole blobs — uploads, assets, backups, the data lake.
-  Effectively unbounded in size and cheap per byte, at a first-byte latency an
-  order of magnitude above any database here. Its limit is per PREFIX rather
-  than per machine, and it refuses rather than queues: there is no backlog to
-  drain, only a slow-down response the caller has to handle.
+  Whole files and backups, cheap per byte, slow first byte. Refuses past its
+  limit.
+
+  Effectively unbounded in size, at a first-byte latency an order of magnitude
+  above any database here. Its limit is per PREFIX rather than per machine, and
+  it refuses rather than queues: there is no backlog to drain, only a slow-down
+  response the caller has to handle.
 
 products:
-  - Amazon S3
+  - S3
   - Google Cloud Storage
   - Azure Blob Storage
   - MinIO

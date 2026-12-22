@@ -114,7 +114,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-base leading-none font-semibold", className)}
+      className={cn("pr-8 text-xl leading-tight font-semibold", className)}
       {...props}
     />
   );
@@ -243,9 +243,7 @@ function DestructiveDialog({
           </p>
         )}
 
-        <DialogDescription className="border-l-2 border-border pl-3 leading-relaxed">
-          {consequences}
-        </DialogDescription>
+        <DialogDescription className="leading-relaxed">{consequences}</DialogDescription>
 
         {confirmPhrase !== undefined && (
           <label className="flex flex-col gap-1.5">

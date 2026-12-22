@@ -119,10 +119,13 @@ const matchedProduct = (component: ComponentDefinition, search: string): string 
 const PRODUCT_MATCH_SCORE = 0.5;
 
 /**
- * Above every loose letter match on a name, and below an exact name. "SQS" is the whole of
+ * Above every loose letter match on a name, and below an exact name. "SQS" is a whole word of
  * "Amazon SQS", and it scored under "SQL store", whose letters it also spells in order.
  */
-const EXACT_PRODUCT_MATCH_SCORE = 0.95;
+const WHOLE_WORD_PRODUCT_MATCH_SCORE = 0.95;
+
+/** Equal to an exact name, so "Kafka" lists the Event stream above the Worker's "Kafka consumer". */
+const EQUAL_PRODUCT_MATCH_SCORE = 1;
 
 const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
 
@@ -135,17 +138,29 @@ const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
 export const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
   const query = search.trim().toLowerCase();
   const products = (keywords ?? []).map((keyword) => keyword.toLowerCase());
-  const isExactProductMatch =
-    query !== "" &&
-    products.some((product) => product === query || splitIntoWords(product).includes(query));
+  const isEqualProductMatch = query !== "" && products.includes(query);
+  const isWholeWordProductMatch =
+    query !== "" && products.some((product) => splitIntoWords(product).includes(query));
   const isProductMatch = query !== "" && products.some((product) => product.includes(query));
-  const productScore = isExactProductMatch
-    ? EXACT_PRODUCT_MATCH_SCORE
-    : isProductMatch
-      ? PRODUCT_MATCH_SCORE
-      : 0;
+  const productScore = isEqualProductMatch
+    ? EQUAL_PRODUCT_MATCH_SCORE
+    : isWholeWordProductMatch
+      ? WHOLE_WORD_PRODUCT_MATCH_SCORE
+      : isProductMatch
+        ? PRODUCT_MATCH_SCORE
+        : 0;
   return Math.max(defaultFilter(value, search), productScore);
 };
+
+/** Highest score first. The sort is stable, so equal scores keep the order they came in. */
+const buildSearchRanking = (list: ComponentDefinition[], search: string): ComponentDefinition[] =>
+  list
+    .map((component) => ({
+      component,
+      score: paletteFilter(rowValue(component), search, component.products ?? []),
+    }))
+    .sort((left, right) => right.score - left.score)
+    .map((row) => row.component);
 
 /** Registry order within a category, categories in the order of `CATEGORY_ORDER`. */
 const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] =>
@@ -349,13 +364,22 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       : byCategory(all);
 
   /*
-   * A search is one list. `cmdk` ranks the rows of a group and leaves the groups where they
-   * are, so with the headings kept, a CDN that matched exactly sat under "Everything else"
-   * and Return took the first row of "Suggested" instead.
+   * A search is one list, in score order. `cmdk` ranks the rows of a group and leaves the groups
+   * where they are, so with the headings kept, a CDN that matched exactly sat under "Everything
+   * else" and Return took the first row of "Suggested" instead. It also sorts only the rows already
+   * in the DOM: a row that a pasted search makes visible keeps React's order.
    */
   const isSearching = search.trim() !== "";
   const groups: [string, ComponentDefinition[]][] = isSearching
-    ? [["", listedGroups.flatMap(([, list]) => list)]]
+    ? [
+        [
+          "",
+          buildSearchRanking(
+            listedGroups.flatMap(([, list]) => list),
+            search,
+          ),
+        ],
+      ]
     : listedGroups;
 
   /**

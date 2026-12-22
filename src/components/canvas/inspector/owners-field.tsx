@@ -14,11 +14,15 @@ interface OwnersFieldProps {
   owners: readonly string[];
   /** What the panel says when there are none. */
   emptyText: string;
+  /** The owners that apply while there are none here, and the group that names them. */
+  inherited?: { owners: readonly string[]; groupLabel: string };
   /** The next list, and the label of its undo entry. */
   onChange: (owners: string[], label: string) => void;
 }
 
-export function OwnersField({ owners, emptyText, onChange }: OwnersFieldProps) {
+const INHERITED_OWNERS_TEXT = "Inherited. Type an owner here to replace it.";
+
+export function OwnersField({ owners, emptyText, inherited, onChange }: OwnersFieldProps) {
   const [ownerDraft, setOwnerDraft] = useState("");
 
   const addOwner = () => {
@@ -42,9 +46,26 @@ export function OwnersField({ owners, emptyText, onChange }: OwnersFieldProps) {
   return (
     <section className="flex flex-col gap-2 p-4">
       <SectionHeading>Owners</SectionHeading>
-      {owners.length === 0 ? (
+      {owners.length === 0 && inherited !== undefined && (
+        <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {inherited.owners.map((owner) => (
+              <span
+                key={owner}
+                className="rounded-full border border-dashed border-border px-2 py-0.5 text-xs"
+              >
+                {owner}
+              </span>
+            ))}
+            <span className="text-xs text-muted-foreground">from {inherited.groupLabel}</span>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">{INHERITED_OWNERS_TEXT}</p>
+        </>
+      )}
+      {owners.length === 0 && inherited === undefined && (
         <p className="text-sm leading-relaxed text-muted-foreground">{emptyText}</p>
-      ) : (
+      )}
+      {owners.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {owners.map((owner) => (
             <Button

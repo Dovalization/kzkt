@@ -309,7 +309,7 @@ limit too. That wait is the pool wait.
 | `queueing` shows where a node serves at its ceiling or reads its pool at its limit. A node that no ceiling can limit shows it where the requests in flight reach its threads                  | a ceiling counts the wait for a server, and the count of the requests in flight does not                                                                                                                                     | `node-state.ts` `toNodeState`                          |
 | `poolWait = threads ÷ rate − holdingTimeMean` in a full node. Below the limit, the wait of a flow-equivalent server on the closed network, less the wait for a server that §2 charges         | a request in a full node keeps its thread for that time, and the latency of the node includes it. The wait for a free thread is the drain. Below the limit, a request that finds each thread busy waits for one (§8 item 28) | `closed-network.ts` `getPoolWaitMeanMs`, `getPoolWait` |
 | Each round finds each ceiling inside itself, from the offered rates of the round                                                                                                              | a search across rounds did not settle with an edge that retries                                                                                                                                                              | `ceiling.ts`                                           |
-| A node gets the load that its callers send under their own ceilings                                                                                                                           | a retried tree has two fixed points, and this takes the one without the storm                                                                                                                                                | `ceiling.ts`                                           |
+| A node gets the load that its callers send under their own ceilings                                                                                                                           | a retried tree has two fixed points, and this takes the one without the storm                                                                                                                                                | `offered-loads.ts`                                     |
 | A ceiling on a step stops 0.1% below it, `STEP_MARGIN`                                                                                                                                        | at the step the queue of a callee fills and the hold jumps. Below it, the pool keeps up                                                                                                                                      | `ceiling-search.ts`                                    |
 | A step closes on a callee queue within 0.2% of filling, else on the fullest full queue                                                                                                        | a jump in the hold can come from no queue (§8 item 21). The nearest queue at any distance was wrong                                                                                                                          | `ceiling.ts`                                           |
 | The inspector shows the derivation in the Formula of the pool rate, "Serves up to"                                                                                                            | the user can argue with a figure only when its terms show. The pool wait selects its call                                                                                                                                    | `formula.tsx`                                          |
@@ -579,17 +579,21 @@ the traffic — 300 rps of 2,000 in the audit's reproduction.
 
 ### 3.2 Failure
 
-| Choice                                                                          | Reason                                                                                                         | Where                            |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Independent failures combine as `1 − Π(1 − r)`                                  | a shedding node is usually also slow, so this slightly overstates; safe direction, named                       | `edge.ts` `combineFailures`      |
-| A timeout fires at `P(X > T − rtt)` on the target's fitted pair                 | exact for a constant round trip; a log-normal refitted to a shifted pair is a different distribution           | `edge.ts` `getEdgeTimeoutRate`   |
-| `timeoutMs` absent or `≤ 0` is "waits forever"                                  | a real configuration, not a missing value (invariant 6)                                                        | `edge.ts`                        |
-| Edge failure = timeout **or** the target already failed                         | `f + (1 − f) t` is exactly "downstream errors return before the timer, survivors race it"                      | `edge.ts` `getEdgeErrorRate`     |
-| A node's own failure = base error rate **or** shed rate                         | shedding is an observable refusal                                                                              | `walk.ts`                        |
-| Fan-out multiplies failure, `1 − (1 − r)^N`                                     | a request needing N responses fails if any one does                                                            | `edge.ts` `getFanoutErrorRate`   |
-| A residual is weighted by reach before it reaches the caller                    | law of total probability; this is what stops a dead store failing the 85% of reads its cache never sent there  | `walk.ts`                        |
-| `stale-cache` and `default-value` zero the residual; `fail` moves only the wait | a fallback response is a response; what is not modelled is whether it is any good, and `toModelLimits` says so | `edge.ts` `attenuateResidual`    |
-| Unawaited async failure never reaches the caller                                | fire-and-forget succeeds from the caller's side                                                                | `design-index.ts` `awaitedEdges` |
+| Choice                                                                                                                                              | Reason                                                                                                                                                                       | Where                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Independent failures combine as `1 − Π(1 − r)`                                                                                                      | a shedding node is usually also slow, so this slightly overstates; safe direction, named                                                                                     | `edge.ts` `combineFailures`      |
+| A timeout fires at `P(X > T − rtt)` on the target's fitted pair                                                                                     | exact for a constant round trip; a log-normal refitted to a shifted pair is a different distribution                                                                         | `edge.ts` `getEdgeTimeoutRate`   |
+| `timeoutMs` absent or `≤ 0` is "waits forever"                                                                                                      | a real configuration, not a missing value (invariant 6)                                                                                                                      | `edge.ts`                        |
+| Edge failure = timeout **or** the target already failed                                                                                             | `f + (1 − f) t` is exactly "downstream errors return before the timer, survivors race it"                                                                                    | `edge.ts` `getEdgeErrorRate`     |
+| A node's own failure = base error rate **or** shed rate                                                                                             | shedding is an observable refusal                                                                                                                                            | `walk.ts`                        |
+| Fan-out multiplies failure, `1 − (1 − r)^N`                                                                                                         | a request needing N responses fails if any one does                                                                                                                          | `edge.ts` `getFanoutErrorRate`   |
+| A residual is weighted by reach before it reaches the caller                                                                                        | law of total probability; this is what stops a dead store failing the 85% of reads its cache never sent there                                                                | `walk.ts`                        |
+| `stale-cache` and `default-value` zero the residual; `fail` moves only the wait                                                                     | a fallback response is a response; what is not modelled is whether it is any good, and `toModelLimits` says so                                                               | `edge.ts` `attenuateResidual`    |
+| Unawaited async failure never reaches the caller                                                                                                    | fire-and-forget succeeds from the caller's side                                                                                                                              | `design-index.ts` `awaitedEdges` |
+| An edge's `errorRate` is the share of its calls that fail, `1 − (1 − b)(1 − r)`: `b` is the breaker's open share and `r` the residual after retries | it is the expression that the walk charges to the caller, kept for each edge. It is read before the fallback, because a fallback answers in place of a call that failed      | `edge.ts` `getCallErrors`        |
+| That figure has three parts: refused by the breaker `b`, failed at the target `(1 − b) r e / p`, and timed out `(1 − b) r (1 − e) t / p`            | a last attempt fails as one attempt does. An attempt that fails at the target and also reaches its timeout counts at the target, because a target that sheds answers at once | `edge.ts` `getCallErrors`        |
+| With no breaker, no timeout and at most one attempt, the edge's figure is the target's rate for the request class, as it is                         | the working can then say that nothing on the edge changes the failure, and the two figures are equal to the bit                                                              | `edge.ts` `getCallErrors`        |
+| The edge's figure blends its request classes by the calls that each offers                                                                          | it is a share of calls. `timeoutRate` is a share of attempts, so it blends by attempts                                                                                       | `edge.ts` `getCallWeightedMean`  |
 
 The last is defensible and **its consequence is nowhere on a surface**: a broker shedding half
 its publishes leaves the headline at the base error rate, and only the broker's own face
@@ -713,6 +717,21 @@ else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries 
 `realtime.held-connection-sync` matches `awaited: true`, not `mode: sync`, because an awaited async
 edge also charges the whole session to the caller.
 
+### 3.7 The working of an edge's figures
+
+Each figure on an edge has a `Derivation` in `EdgeState.derivations`, as a node's utilisation
+has. The engine selects the form, so the app does not compare two figures to find it.
+
+| Figure             | Forms                                                                                                                                                                                                                                                                                                                                                        | Where                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `baseRps`          | `served × forwardedShare × fanout × trafficShare × (1 − breakerOpenShare)`, without each factor that is 1. When the request classes differ in a factor, the sum of the request classes                                                                                                                                                                       | `edge-derivation.ts` `deriveCarries` |
+| `amplification`    | `attempted / carries`. With no calls, `1`                                                                                                                                                                                                                                                                                                                    | `deriveAmplification`                |
+| `errorRate`        | `targetErrorRate` when nothing on the edge changes a failure (§3.2). Otherwise the sum of its parts, with a part only where the edge declares what makes it                                                                                                                                                                                                  | `deriveErrorRate`                    |
+| `callerWaitMs.p99` | `min(network + targetWait, timeout)` when no retry is live and there is no `fail` fallback. `targetWait` is the target's quantile that the solver reads for the fan-out and the breaker. At a fan-out of 1, the breaker does not move it (§8 item 56). Otherwise the inputs that the solver inverts numerically (§3.4), because that wait has no closed form | `deriveCallerWaitP99`                |
+
+The caller wait is the wait of the request class that sets it. Each form gives its figure from
+its own terms, to rounding, and `tests/derivation-arithmetic.test.ts` checks this on each starter.
+
 ---
 
 ## 4. Propagation and the fixed point
@@ -787,9 +806,11 @@ start, where a caller that the full node holds back keeps the ceiling of its sea
 stays only if it settles. Item 32 of §8.
 
 **The recovery figure** _(Phase 56, step 6)_. Each rung below the first break gets a second
-solve, from a storm: each node starts at 20 times its load from the calm start. A rung recovers
-where both solves settle and the storm offers each node its calm load within 1%. At the first
-rung that does not recover, the ladder searches the steps of the slider below it, as for a break.
+solve, from a storm: each node starts at the load where each retried call spends each attempt that
+its budget allows. In a design with a wait cycle, it starts at 20 times its calm load. A rung
+recovers where both solves settle and the storm offers each node its calm load within 1%. At the
+first rung that does not recover, the ladder searches the steps of the slider below it, as for a
+break.
 
 The headroom panel then says "Recovers from a storm up to 3×", and a mark on the slider shows the
 level. Where no level recovers, it says "Does not recover from a storm at any traffic." The
@@ -1330,22 +1351,18 @@ Items 42 to 64 come from a review of the solver on 2026-12-21. It used probes by
 the numeric kernels, 120,006 solves of random designs, and runs against the event simulation. The
 probes and the prototypes are kept outside the repository.
 
-42. The storm start is below a real stall where the retries multiply by more than 20 — §4. The
-    recovery figure starts each node at 20 times its calm load. The attempts multiply along a
-    path: three retried edges with 3 attempts each give 27. Take client → a → b → c → d, with 3
-    attempts and a timeout of 100 ms on each edge. `d` holds 23,000 rps, and the client sends
-    1,000 rps. From 20 times the calm load, the load returns to the calm load. From 26 times, it
-    holds at 1,000, 3,000, 9,000 and 27,000 rps. So the storm solve reports `d` healthy with
-    0.05% errors. The panel then says "Recovers from a storm", but a storm keeps itself alive.
-    The defect affects a node whose rate is above 20 times its calm load. Its rate must also be
-    below its calm load times the product of the attempts on its path. The direction is not safe.
+42. ~~The storm start is below a real stall where the retries multiply by more than 20.~~ **Fixed**
+    — §4, on 2026-12-21. The storm started each node at 20 times its calm load. The attempts
+    multiply along a path: three retried edges with 3 attempts each give 27. Take client → a → b →
+    c → d, with 3 attempts and a timeout of 100 ms on each of the last three edges. `d` holds
+    23,000 rps, and no thread pool is full. In the event simulation, a stall of `d` for 2 s starts
+    a storm that does not end: `a` answers 0 at 900, 1,000 and 1,100 rps, in 5 of 5 seeds. The
+    storm solve gave `d` healthy, and the panel said "Recovers from a storm".
 
-    A prototype starts the storm from the load where each retried call uses each attempt that its
-    budget allows. That load is one sweep, and it is above each fixed point. The prototype reports
-    the stall in the two cases above. It also ran 24 other cases: plain, retried and full-pool
-    trees from 0.5× to 4×. On each, it gives the recovery reading of today, in the same count of
-    rounds or fewer. A design with no live retry then needs no storm solve. Found on 2026-12-21,
-    with a probe by hand. Open.
+    Now a storm starts where each retried call spends each attempt that its budget allows. The
+    solve gives `a` 0 rps at the three rates, with the load offered to `d` within 0.4% of the
+    event simulation. With 2 attempts the chain recovers in both. A design with a wait cycle keeps
+    the start at 20 times, because the one sweep needs an order of the callers. Item 65 is open.
 
 43. The order of the nodes in the file decides which of two callers gets the room in a full shared
     pool — §1.7. A client sends half of its traffic to `a` and half to `b`, with 16 threads each. Both
@@ -1553,6 +1570,16 @@ probes and the prototypes are kept outside the repository.
 64. A hot partition can share its machine with another partition — §1.2. With fewer replicas than
     shards and a skewed key, the hot partition shares a machine, and `toCapacity` (`node.ts`)
     gives it a whole machine. Found on 2026-12-21 by reading the code, and not measured. Open.
+
+65. On an overloaded tree with retries, the storm solve stops at about half the rate that the
+    system holds — §4. Take the 13-node retried bench tree at 4 times its traffic. Each solve ends
+    `oscillating` at 64 rounds, from a calm start and from a storm. The first node serves
+    11,390.8 rps from the calm start and 5,575.2 rps from the storm. The event simulation holds
+    one state, with a stall of 2 s or with no stall. In 5 seeds that node answers 11,779 rps where
+    its calls run in parallel, and 7,609 rps where they run one after the other. So the storm
+    figure is 52.7% or 26.7% low. At 8 and 16 times the traffic the solve gives the same rates.
+    The headroom panel reads the storm solve, so it can show a worse state than the system holds.
+    The direction is safe. Found on 2026-12-21, against the event simulation. Open.
 
 ---
 

@@ -46,11 +46,9 @@ export function PanelHeading({ children }: PanelHeadingProps) {
 /** A label, and a figure right-aligned in the mono face. */
 export function PanelRow({ label, value, isWords = false }: PanelRowProps) {
   return (
-    <div className="flex items-baseline justify-between gap-4 text-[13px] leading-[22px]">
+    <div className="flex items-baseline justify-between gap-4 text-sm leading-[22px]">
       <span className="min-w-0 truncate text-muted-foreground">{label}</span>
-      <span
-        className={cn("text-right whitespace-nowrap", isWords ? "font-sans" : "font-mono text-xs")}
-      >
+      <span className={cn("text-right whitespace-nowrap", isWords ? "font-sans" : "font-mono")}>
         {value}
       </span>
     </div>
@@ -58,12 +56,12 @@ export function PanelRow({ label, value, isWords = false }: PanelRowProps) {
 }
 
 export function PanelGroupHeading({ children }: PanelGroupHeadingProps) {
-  return <p className="mt-2.5 text-[13px] leading-5 font-semibold text-foreground">{children}</p>;
+  return <p className="mt-2.5 text-sm leading-5 font-semibold text-foreground">{children}</p>;
 }
 
 /** A sentence of the panel's own, where there are no figures to show. */
 export function PanelLine({ children }: PanelLineProps) {
-  return <p className="text-[13px] leading-5 text-muted-foreground">{children}</p>;
+  return <p className="text-sm leading-5 text-muted-foreground">{children}</p>;
 }
 
 /** Why the answer is what it is, at the foot of the panel and across its whole width. */

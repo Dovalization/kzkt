@@ -111,6 +111,8 @@
    * third tier from being needed below it.
    */
   --muted-foreground-subtle: #7d92ab;
+  /* A place a design cannot go yet. A grey with no hue, 5.2:1 on `--background`, its row. */
+  --place-unavailable: #7f8590;
   --accent: #1e2236;
   --accent-foreground: var(--foreground);
   /*
@@ -331,6 +333,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted-foreground-subtle: var(--muted-foreground-subtle);
+  --color-place-unavailable: var(--place-unavailable);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);

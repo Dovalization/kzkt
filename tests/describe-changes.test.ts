@@ -27,7 +27,7 @@ const MEASURED: Design = {
 
 const linesAfter = (command: Command): string[] => {
   const after = applyCommand(MEASURED, command).design;
-  return describeChanges(diffDesigns(MEASURED, after), MEASURED, after, COMPONENTS);
+  return describeChanges(diffDesigns(MEASURED, after), MEASURED, after, COMPONENTS, []);
 };
 
 describe("describeChanges, on the source of a figure", () => {
@@ -61,9 +61,9 @@ describe("describeChanges, on the source of a figure", () => {
       observed: {},
     }).design;
 
-    expect(describeChanges(diffDesigns(observed, cleared), observed, cleared, COMPONENTS)).toEqual([
-      "Orders — observed figures removed",
-    ]);
+    expect(
+      describeChanges(diffDesigns(observed, cleared), observed, cleared, COMPONENTS, []),
+    ).toEqual(["Orders — observed figures removed"]);
   });
 
   it("names both components when a node becomes a different one", () => {

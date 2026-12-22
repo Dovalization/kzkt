@@ -1,6 +1,7 @@
 import { toCanonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
+import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { removeCancelledEntries } from "@/design/reconcile";
@@ -51,7 +52,6 @@ import {
   parseDesignFile,
   withSidecars,
 } from "./design-file";
-import { nodeLabel } from "./node-label";
 import { toPushFailure } from "./push-failure";
 import { components } from "./registry";
 import { initialSnapshot } from "./repository-snapshot";
@@ -171,7 +171,13 @@ export const bindRepository = (
 
     const { design, workload } = store.getState();
     return [
-      ...describeChanges(diffDesigns(before.design, design), before.design, design, components),
+      ...describeChanges(
+        diffDesigns(before.design, design),
+        before.design,
+        design,
+        components,
+        workload.requestClasses,
+      ),
       ...(toCanonicalJson(before.workload) === toCanonicalJson(workload)
         ? []
         : ["changed the traffic"]),
@@ -615,14 +621,15 @@ export const bindRepository = (
    * ×7`. `toChangeset` takes the namer rather than the registry, the same way
    * everything else in the engine takes definitions as arguments.
    */
-  const name: NodeLabelLookup = (nodeId, design) => nodeLabel(nodeId, design, components);
+  const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
   /** Whether replaying would carry anything across. */
   const hasReplayableWork = (): boolean => {
     const base = parseDesignFile(pushState.diverged?.base?.text);
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
-    return toChangeset(base.design, store.getState().design, name).length > 0;
+    const { design, workload } = store.getState();
+    return toChangeset(base.design, design, name, workload.requestClasses).length > 0;
   };
 
   /*
@@ -663,7 +670,12 @@ export const bindRepository = (
             .replay(
               theirs.design,
               workload,
-              toChangeset(base.design, store.getState().design, name),
+              toChangeset(
+                base.design,
+                store.getState().design,
+                name,
+                store.getState().workload.requestClasses,
+              ),
             )
         : store.getState().rebase(theirs.design, workload);
 

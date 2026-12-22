@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
@@ -15,16 +16,17 @@ import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
-import { useDesignStore } from "../design-provider";
+import { useDesign, useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
-import { buildNodeReadings, SOURCE_FOOTNOTE } from "./node-readings";
+import { buildNodeReadings } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
@@ -177,8 +179,14 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
-        footnote={state && isSource ? SOURCE_FOOTNOTE : undefined}
       />
+
+      {isSource && (
+        <>
+          <Separator />
+          <ClientTrafficSection nodeId={node.id} />
+        </>
+      )}
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">
@@ -247,6 +255,12 @@ const NODE_OWNERS_EMPTY_TEXT =
 
 function NodeOwnersField({ node }: { node: NodeInstance }) {
   const store = useDesignStore();
+  const groups = useDesign((state) => state.design.groups);
+  const effective = getEffectiveOwners(node.id, node.owners ?? [], groups ?? []);
+  const inherited =
+    effective.inheritedFrom === undefined
+      ? undefined
+      : { owners: effective.owners, groupLabel: effective.inheritedFrom.label };
 
   const writeOwners = (owners: string[], label: string) => {
     const command =
@@ -260,6 +274,7 @@ function NodeOwnersField({ node }: { node: NodeInstance }) {
     <OwnersField
       owners={node.owners ?? []}
       emptyText={NODE_OWNERS_EMPTY_TEXT}
+      {...(inherited === undefined ? {} : { inherited })}
       onChange={writeOwners}
     />
   );

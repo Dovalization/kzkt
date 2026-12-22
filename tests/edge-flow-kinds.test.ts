@@ -4,6 +4,17 @@ import { getFlowKinds, getFlowTracks } from "@/board/edge-badges";
 
 import type { EdgeState } from "kzkt/simulation/output";
 
+/** No failures and no working: the fields these cases do not read. */
+const NOTHING_FAILS = {
+  errorRate: 0,
+  errorBreakdown: { breakerRejectedRate: 0, targetFailedRate: 0, timedOutRate: 0 },
+};
+const NO_WORKING = { equation: "", terms: [], result: 0 };
+const UNREAD = {
+  ...NOTHING_FAILS,
+  derivations: { baseRps: NO_WORKING, amplification: NO_WORKING, errorRate: NO_WORKING },
+};
+
 /**
  * Rates only. `byRequestClass` also carries a per request class `timeoutRate`, and these
  * cases are about which request classes are MOVING — filling it in at every call
@@ -22,7 +33,7 @@ const stateWith = (byRequestClass: RequestClassRates | undefined): EdgeState => 
         byRequestClass: Object.fromEntries(
           Object.entries(byRequestClass).map(([requestClassId, rates]) => [
             requestClassId,
-            { ...rates, timeoutRate: 0 },
+            { ...rates, timeoutRate: 0, ...NOTHING_FAILS },
           ]),
         ),
       }
@@ -30,6 +41,7 @@ const stateWith = (byRequestClass: RequestClassRates | undefined): EdgeState => 
   amplification: 1,
   timeoutRate: 0,
   holdsCallerPool: false,
+  ...UNREAD,
 });
 
 const WRITES = new Set(["writes"]);
@@ -120,6 +132,9 @@ describe("the tracks an edge draws", () => {
         amplification: 1.25,
         timeoutRate: 0.4,
         holdsCallerPool: false,
+        ...UNREAD,
+        ...UNREAD,
+        ...UNREAD,
       },
       WRITES,
     );
@@ -142,8 +157,8 @@ describe("the tracks an edge draws", () => {
     const withLosses: EdgeState = {
       ...state,
       byRequestClass: {
-        default: { attemptedRps: 700, baseRps: 700, timeoutRate: 0 },
-        writes: { attemptedRps: 300, baseRps: 300, timeoutRate: 0.4 },
+        default: { attemptedRps: 700, baseRps: 700, timeoutRate: 0, ...NOTHING_FAILS },
+        writes: { attemptedRps: 300, baseRps: 300, timeoutRate: 0.4, ...NOTHING_FAILS },
       },
     };
 
@@ -160,10 +175,12 @@ describe("the tracks an edge draws", () => {
       amplification: 1,
       timeoutRate: 0,
       holdsCallerPool: false,
+      ...UNREAD,
+      ...UNREAD,
       byRequestClass: {
-        default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2 },
-        analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6 },
-        writes: { attemptedRps: 1000, baseRps: 1000, timeoutRate: 1 },
+        default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2, ...NOTHING_FAILS },
+        analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6, ...NOTHING_FAILS },
+        writes: { attemptedRps: 1000, baseRps: 1000, timeoutRate: 1, ...NOTHING_FAILS },
       },
     };
 
@@ -178,9 +195,11 @@ describe("the tracks an edge draws", () => {
       amplification: 1.4,
       timeoutRate: 0,
       holdsCallerPool: false,
+      ...UNREAD,
+      ...UNREAD,
       byRequestClass: {
-        default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
-        writes: { attemptedRps: 900, baseRps: 500, timeoutRate: 0 },
+        default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0, ...NOTHING_FAILS },
+        writes: { attemptedRps: 900, baseRps: 500, timeoutRate: 0, ...NOTHING_FAILS },
       },
     };
 
@@ -197,9 +216,11 @@ describe("the tracks an edge draws", () => {
       amplification: 1,
       timeoutRate: 0,
       holdsCallerPool: false,
+      ...UNREAD,
+      ...UNREAD,
       byRequestClass: {
-        default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
-        writes: { attemptedRps: 0, baseRps: 0, timeoutRate: 0 },
+        default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0, ...NOTHING_FAILS },
+        writes: { attemptedRps: 0, baseRps: 0, timeoutRate: 0, ...NOTHING_FAILS },
       },
     };
 

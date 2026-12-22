@@ -96,14 +96,14 @@ describe("unticking a request class in Carries", () => {
     );
   });
 
-  it("names the edge by its own label where it has one", async () => {
+  it("names the edge by its ends even when it has a label", async () => {
     const add = open("to-audit");
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Reads" }));
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Requests of class Reads no longer take record the write.",
+        title: "Requests of class Reads no longer take Feed API → Audit.",
       }),
     );
   });

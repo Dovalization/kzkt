@@ -4,9 +4,10 @@ title: Worker
 archetype: service
 category: compute
 summary: >-
-  Does work pulled from a queue or a stream. Structurally different from an
-  app server, not just relabelled — nothing external calls it directly, so it
-  can never be an entry point, only ever a consumer.
+  Does work taken from a queue or stream. Nothing calls it, so it is never an
+  entry.
+
+  It is structurally different from an app server, not just relabelled.
 
 products:
   - Celery

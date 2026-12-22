@@ -1,4 +1,8 @@
-import { edgeLabel, nodeLabel } from "./node-label";
+import {
+  getEdgeDisplayName,
+  getNodeDisplayName,
+  type RequestClassTitle,
+} from "kzkt/design/display-name";
 
 import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
@@ -21,7 +25,7 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
  * What changed between two designs, as lines somebody can read. A plain module: no React, no hooks, no
  * store. `commit-log.tsx` is the caller.
  *
- * Node ids are useless on their own, so every line resolves through `nodeLabel`, and against the side
+ * Node ids are useless on their own, so every line resolves through `getNodeDisplayName`, and against the side
  * the node actually exists on: a removed node is not in the current design, and looking it up there
  * would print a truncated id for the one case the line is about.
  */
@@ -30,9 +34,10 @@ export const describeChanges = (
   beforeDesign: Design,
   afterDesign: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
+  requestClasses: readonly RequestClassTitle[],
 ): string[] => {
-  const labelBefore = (id: string) => nodeLabel(id, beforeDesign, components);
-  const labelAfter = (id: string) => nodeLabel(id, afterDesign, components);
+  const labelBefore = (id: string) => getNodeDisplayName(id, beforeDesign, components);
+  const labelAfter = (id: string) => getNodeDisplayName(id, afterDesign, components);
 
   // A typed figure loses its source, and the line for the figure says enough.
   const fieldsWithNewValue = new Set([
@@ -81,11 +86,15 @@ export const describeChanges = (
         ? `${labelAfter(nodeId)} ${field} — no longer ${String(before)}`
         : `${labelAfter(nodeId)} ${field} — ${after}`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, afterDesign, components)}`),
-    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, beforeDesign, components)}`),
+    ...diff.edgesAdded.map(
+      (id) => `connected ${getEdgeDisplayName(id, afterDesign, components, requestClasses)}`,
+    ),
+    ...diff.edgesRemoved.map(
+      (id) => `disconnected ${getEdgeDisplayName(id, beforeDesign, components, requestClasses)}`,
+    ),
     ...diff.edgesChanged.map(
       ({ edgeId, patch }) =>
-        `${edgeLabel(edgeId, afterDesign, components)} — ${Object.keys(patch).join(", ")}`,
+        `${getEdgeDisplayName(edgeId, afterDesign, components, requestClasses)} — ${Object.keys(patch).join(", ")}`,
     ),
     ...diff.groupsAdded.map((id) => `grouped ${id}`),
     ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),

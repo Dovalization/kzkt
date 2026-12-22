@@ -38,14 +38,34 @@ test("D1.2: a new design has a client and a workload before anything is set", as
   expect(workloadRps).toBeGreaterThan(0);
 });
 
+/** The names that D1.3 in JOURNEYS.md lists, each with the component that it must list first. */
+const PRODUCT_SEARCHES = [
+  ["Postgres", "SQL store"],
+  ["Redis", "Cache"],
+  ["Kafka", "Event stream"],
+  ["SQS", "Message queue"],
+  ["Nginx", "Load balancer"],
+  ["S3", "Object store"],
+  ["Elasticsearch", "Search index"],
+] as const;
+
 test("D1.3: the palette finds a component by the name of a product", async ({ page }) => {
   await newDesign(page, "Journey D1.3");
 
   await page.locator(".board canvas").click({ button: "right", position: { x: 200, y: 200 } });
   await page.getByRole("menuitem", { name: "Add node" }).click();
-  await page.getByPlaceholder(/^Search/).fill("Postgres");
+  const search = page.getByPlaceholder(/^Search/);
 
-  await expect(page.getByRole("option").first()).toBeVisible({ timeout: 3_000 });
+  for (const [product, title] of PRODUCT_SEARCHES) {
+    await test.step(`"${product}" lists ${title} first`, async () => {
+      await search.fill(product);
+      const firstOption = page.getByRole("option").first();
+      await expect(firstOption).toBeVisible({ timeout: 3_000 });
+      await expect(firstOption).toHaveAccessibleName(new RegExp(`^${title}\\b`));
+    });
+  }
+
+  await search.fill("Postgres");
   await expect(page.getByRole("option", { name: "SQL store" })).toContainText("PostgreSQL");
 });
 
