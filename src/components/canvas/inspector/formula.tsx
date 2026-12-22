@@ -133,7 +133,7 @@ export function Formula({
 
           return (
             <div key={term.label} className="flex items-baseline justify-between gap-3">
-              <dt className="flex items-baseline gap-2 text-sm text-muted-foreground">
+              <dt className="flex min-w-0 items-baseline gap-2 text-sm text-muted-foreground">
                 {fromEdge === undefined ? (
                   toTermTitle(term.label)
                 ) : (
@@ -147,7 +147,9 @@ export function Formula({
                 )}
                 {soft && <ConfidenceLabel label={soft.label} />}
               </dt>
-              <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
+              <dd className="shrink-0 font-mono text-sm whitespace-nowrap">
+                {formatTermValue(term)}
+              </dd>
             </div>
           );
         })}
@@ -172,7 +174,7 @@ export function Formula({
                     {...(onSelectEdge && { onSelect: onSelectEdge })}
                   />
                 </span>
-                <span className="font-mono text-sm">
+                <span className="shrink-0 font-mono text-sm whitespace-nowrap">
                   {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
                 </span>
               </span>
