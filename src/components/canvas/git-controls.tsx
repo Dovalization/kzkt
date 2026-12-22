@@ -19,7 +19,7 @@ import {
   MoveUp,
   Package,
   RefreshCw,
-  TriangleAlert,
+  TriangleExclamationPoint,
 } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
@@ -335,7 +335,7 @@ export function GitControls() {
         {state === "pushing" ? (
           <Spinner aria-hidden className="size-3.5" />
         ) : needsAttention(state) ? (
-          <TriangleAlert aria-hidden className="size-3.5" />
+          <TriangleExclamationPoint aria-hidden className="size-3.5" />
         ) : state === "behind" ? (
           <ArrowDown aria-hidden className="size-3.5" />
         ) : state === "ahead" ? (

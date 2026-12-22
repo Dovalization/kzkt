@@ -8,7 +8,7 @@ import {
   type RequestClassTitle,
 } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
-import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
+import { CircleX, EyeOff, TriangleExclamationPoint, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
 import { InfoPopover } from "@/components/ui/info-hint";
@@ -317,8 +317,8 @@ function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undef
 /** The two shapes a severity takes, matching the ramp every other surface reads. */
 const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
   error: CircleX,
-  warn: TriangleAlert,
-  info: TriangleAlert,
+  warn: TriangleExclamationPoint,
+  info: TriangleExclamationPoint,
 };
 
 /**

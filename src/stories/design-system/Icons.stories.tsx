@@ -1,4 +1,4 @@
-import { Activity, CircleHelp, Eye, Pencil } from "lucide-react";
+import { Activity, CircleQuestionMark, Eye, Pencil } from "lucide-react";
 
 import {
   buildAsyncIcon,
@@ -29,7 +29,7 @@ import type { ComponentType, JSX } from "react";
 /**
  * Every icon the board draws, side by side — the raw lucide geometry
  * `type-icons.ts` hands `Graphics.svg()`, plus the handful of `lucide-react`
- * components used only in the frame (`Eye`, `Pencil`, `CircleHelp`,
+ * components used only in the frame (`Eye`, `Pencil`, `CircleQuestionMark`,
  * `Activity`).
  *
  * Plain `<svg>`, not Pixi: an `IconNode` is `[tag, attrs][]`, the exact shape
@@ -240,7 +240,7 @@ export const AllIcons: Story = {
           <FrameIconTile name="read" Icon={Eye} />
           <FrameIconTile name="write" Icon={Pencil} />
           <FrameIconTile name="total rps" Icon={Activity} />
-          <FrameIconTile name="legend" Icon={CircleHelp} />
+          <FrameIconTile name="legend" Icon={CircleQuestionMark} />
         </Section>
       </div>
     );

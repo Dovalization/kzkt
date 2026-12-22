@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { TriangleAlert, XIcon } from "lucide-react";
+import { TriangleExclamationPoint, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -244,7 +244,7 @@ function DestructiveDialog({
 
         {warning && (
           <p className="flex items-start gap-2.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground">
-            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            <TriangleExclamationPoint aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
             {warning}
           </p>
         )}

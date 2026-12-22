@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
-import { ChevronDown, CircleHelp, Hourglass, RotateCwFadingClock, X } from "lucide-react";
+import { ChevronDown, CircleQuestionMark, Hourglass, RotateCwFadingClock, X } from "lucide-react";
 
 import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ export function LegendPopover() {
       <PopoverTrigger
         render={<Button variant="ghost" size="icon-sm" aria-label="Legend and shortcuts" />}
       >
-        <CircleHelp aria-hidden data-icon="inline-start" />
+        <CircleQuestionMark aria-hidden data-icon="inline-start" />
       </PopoverTrigger>
       <PopoverContent
         aria-label="Legend"

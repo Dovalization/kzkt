@@ -11,7 +11,7 @@ import {
   Server,
   Sigma,
   Users,
-  Waves,
+  WavesHorizontal,
   Waypoints,
 } from "lucide-react";
 
@@ -75,4 +75,4 @@ export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
   assumed: CircleDashed,
 };
 
-export const SOFT_FIGURE_ICON: LucideIcon = Waves;
+export const SOFT_FIGURE_ICON: LucideIcon = WavesHorizontal;

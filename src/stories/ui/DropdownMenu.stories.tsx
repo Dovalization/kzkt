@@ -1,4 +1,4 @@
-import { CircleUser, LogOut, PanelsTopLeft, Trash2 } from "lucide-react";
+import { CircleUser, LogOut, PanelsTopLeft, Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -79,7 +79,7 @@ export const Destructive: Story = {
         <DropdownMenuItem>Bring to front</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive">
-          <Trash2 aria-hidden className="size-4" />
+          <Trash aria-hidden className="size-4" />
           Delete
           <DropdownMenuShortcut>⌫</DropdownMenuShortcut>
         </DropdownMenuItem>

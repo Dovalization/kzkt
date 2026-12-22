@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleX, TriangleAlert } from "lucide-react";
+import { CircleX, TriangleExclamationPoint } from "lucide-react";
 
 import { BranchNotice } from "@/components/canvas/branch-notice";
 import { ConflictDialog } from "@/components/canvas/conflict-dialog";
@@ -157,7 +157,10 @@ function IssueCounts() {
         className={cn("size-3.5", errors > 0 && TEXT_TONE["status-saturated"])}
       />
       {errors}
-      <TriangleAlert aria-hidden className={cn("ml-1 size-3.5", others > 0 && TEXT_TONE.warning)} />
+      <TriangleExclamationPoint
+        aria-hidden
+        className={cn("ml-1 size-3.5", others > 0 && TEXT_TONE.warning)}
+      />
       {others}
     </StatusItem>
   );

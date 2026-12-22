@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { toDesignPath } from "kzkt/design/format/discover";
-import { ArrowUp, FileDown, GitBranch, HardDrive, Trash2 } from "lucide-react";
+import { ArrowUp, FileDown, GitBranch, HardDrive, Trash } from "lucide-react";
 
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { Button } from "@/components/ui/button";
@@ -200,7 +200,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
     <DestructiveDialog
       trigger={
         <Button variant="ghost" size="icon-xs" aria-label={`Remove ${name} from this browser`}>
-          <Trash2 aria-hidden />
+          <Trash aria-hidden />
         </Button>
       }
       title="Remove this from this browser?"
