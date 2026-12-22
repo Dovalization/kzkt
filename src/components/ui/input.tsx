@@ -40,14 +40,15 @@ function Input({
 }: InputProps) {
   const unitId = useId();
   const Primitive = type === "number" ? NumberInput : InputPrimitive;
-  // The text never runs under the unit. `ch` of the field's own face, plus the unit's gap from the edge.
+  // The text never runs under the unit. The unit is 12 px, where a mono character is 0.45rem wide and
+  // a sans one is narrower, plus the unit's gap from the edge. The field's own `ch` is wider, at 14 px.
   // A placeholder hides the unit, so it keeps only the room of the mark.
   const hasAdornment = unit !== undefined || mark !== undefined;
   const markClearance = mark === undefined ? "" : " + 1.25rem";
   const unitClearance: CSSProperties | undefined = hasAdornment
     ? ({
         ...style,
-        "--unit-clearance": `calc(${String(unit?.length ?? 0)}ch + 1rem${markClearance})`,
+        "--unit-clearance": `calc(${String(unit?.length ?? 0)} * 0.45rem + 1rem${markClearance})`,
         "--placeholder-clearance": `calc(0.625rem${markClearance})`,
       } as CSSProperties)
     : style;
