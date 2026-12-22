@@ -57,7 +57,7 @@ export function Inspector() {
    * cannot see. It clears when the palette closes and the selection is back.
    */
   const previewed = previewedComponent ? components.get(previewedComponent) : undefined;
-  if (previewed) return <ComponentPanel key={previewed.id} component={previewed} />;
+  if (previewed) return <ComponentPanel key={previewed.id} component={previewed} place="palette" />;
 
   // Several nodes have no shared numbers to report, so the panel answers the
   // one question a SET can answer — where they sit.
