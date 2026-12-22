@@ -828,6 +828,50 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *   and the ten board testbeds: the same.
  *
  * Nothing in this file moved. The product owner signed off on 2026-12-21.
+ *
+ * ── A pool reads the measured spread of its work (signed off 2026-12-21) ──
+ *
+ * The limit of a thread pool, and the wait for a thread below it, took the work
+ * as exponential. Now a pool whose service times are measured reads their
+ * spread. The limit is the larger of the exponential one and one from Kingman's
+ * wait. Two repairs come with it. Past its shed threshold a node keeps the
+ * exponential wait where that pool keeps up, and a full queue empties at the
+ * limit of the pool. MODEL.md §8 item 35.
+ *
+ * With it, the check for a pool with room reads the same hold as the search, so
+ * the served rate no longer falls at some steps as the traffic increases.
+ * MODEL.md §8 item 44.
+ *
+ * What moved: a pool with measured service times. 12 threads at a rate of 800
+ * rps, with 10 ms of own work and a call of 5 ms, against 5 seeds of 900 s:
+ *
+ *   p99 ÷ p50   rps     figure   simulation   before    after
+ *   1.2         680     p99      37.8         74.4      41.1 ms
+ *   1.2         740     p99      89.4         710.9     96.0 ms
+ *   1.2         1,040   served   772.0        742.7     760.0 rps
+ *   1.2         1,040   p99      683.3        708.5     674.5 ms
+ *   1.5         680     p99      46.6         80.7      62.7 ms
+ *   1.5         740     p99      238.7        717.6     375.3 ms
+ *   1.5         1,040   served   748.9        737.6     751.8 rps
+ *   1.5         1,040   p99      710.6        717.6     704.2 ms
+ *
+ * In 24 pools and loads that the rule was not fitted on, each figure that moved
+ * is closer. One figure moved away: the p50 of n1 in the 13-node bench tree at
+ * 10,000 rps and a ratio of 1.5, 24.7 → 24.6 ms against 25.4 ms. The product
+ * owner accepted it, and the limit at a ratio of 1.2, which is 1.1% high.
+ *
+ * What moved with no measured pair: a pool with a p99 equal to its p50. That
+ * pool served 760 or 744 rps above its limit, and now serves 744 at each level.
+ *
+ * The wider checks, with no pair measured: 23,660 solves, `one-edit-sweep.ts`
+ * (23,520 solves), `one-edit-fleets.mts` (20,448), `signoff.ts`,
+ * `starter-levels.ts` and the ten board testbeds do not move, and the same
+ * solves do not settle. 854 solves of derived-rate components and of wait cycles
+ * with a timeout do not move. With each pair measured, 900 solves of the
+ * starters and the bench trees change no status, and the largest move is 0.7%,
+ * the p99 of n1 in the plain bench tree at twice its traffic.
+ *
+ * The product owner signed off on 2026-12-21.
  */
 
 const REGISTRY = buildComponentRegistry();

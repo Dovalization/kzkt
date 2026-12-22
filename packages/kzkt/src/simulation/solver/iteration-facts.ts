@@ -53,6 +53,7 @@ const toIterationWalk = (designIndex: DesignIndex, state: IterationState): Itera
   downstream: new Map<string, Downstream>(),
   poolWaits: new Map<string, number>(),
   poolWaitP99ByNode: new Map<string, number>(),
+  fullServiceRpsByNode: new Map(),
   stepWaits: state.stepWaits ?? EMPTY_STEP_WAITS,
   isTrial: state.isTrial ?? false,
   fullPoolNodeIds: new Set<string>(),
@@ -227,7 +228,7 @@ export function resolveIterationFactsAndHolds(
   return {
     facts,
     holds: nodeIds.map((nodeId) =>
-      getHoldingTimeMeanMs(iteration, nodeId, getNodeIterationTerms(iteration, nodeId)),
+      getEffectiveHoldingTimeMeanMs(iteration, nodeId, getNodeIterationTerms(iteration, nodeId)),
     ),
     walked: iteration,
   };

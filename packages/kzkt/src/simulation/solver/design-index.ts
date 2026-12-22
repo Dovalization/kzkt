@@ -25,6 +25,7 @@ import {
   writeCostMultiplier,
   writeServiceRatio,
 } from "./node";
+import { getPoolVariabilityRatios } from "./pool-variability";
 
 import type { PoolWaits } from "./closed-network";
 import type { Means } from "./lognormal";
@@ -97,6 +98,8 @@ export interface DesignIndex {
   poolWaits: PoolWaits;
   /** The mean of each (p50, p99) pair. The holding time asks for the same few pairs in each walk. */
   means: Means;
+  /** `getPoolVariabilityRatios`. A node that it does not hold has exponential work. */
+  poolVariabilityRatios: ReadonlyMap<string, number>;
   /** The nodes that wait on themselves through a synchronous cycle. */
   waitCycleNodeIds: ReadonlySet<string>;
   /** Added to only when the caller of `solve` passed one. */
@@ -265,6 +268,7 @@ export function buildDesignIndex(
     calleesFirst,
     waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
+    poolVariabilityRatios: getPoolVariabilityRatios({ ...graph, calleesFirst }),
     retriedWaits: new Map(),
     poolWaits: new Map(),
     means: new Map(),
