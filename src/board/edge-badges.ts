@@ -66,6 +66,12 @@ export const getFlowKinds = (
 };
 
 /**
+ * From here an edge reads as retrying: 1 is a call tried once, and a settled solve carries a hair
+ * of rounding above it.
+ */
+export const RETRYING_AMPLIFICATION_RATIO = 1.05;
+
+/**
  * One dash track: which kind of traffic it is, and how that traffic is faring.
  *
  * The health is the track's OWN, aggregated over the segments of that kind,
