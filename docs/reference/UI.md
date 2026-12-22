@@ -1586,7 +1586,8 @@ The inspector shows three groups, in this order:
    - A client and a third-party API have no Fleet, because their count of replicas changes no
      figure. A third-party API has one section, Performance, with no subtitle. "Rate limit"
      closes it.
-3. **Context:** the owners, the notes, "In production" and "Caveats".
+3. **Context:** the owners, the notes and "In production". The caveats are in the component's
+   panel, which the line under the name opens.
 
 The readings stay at the top when the form under them scrolls. The node's name above the card is
 20 px, 600. There is 12 px between the card and the readings.
@@ -1600,12 +1601,26 @@ the title of the component. One edit is one undo.
 The compact header has the same button. When the board places a node, the field opens with the
 focus, and the board keeps Escape, Delete and undo until the user types.
 
+**The line under the name names the component.** It shows the component's icon, then its name at
+14 px, 500, in the foreground colour, with a dotted underline. The category is not on the line. The
+Guessed tag follows the name. Every node has this line, a client and a third-party API too.
+
+- The name is a button. A keyboard focus opens the component's panel immediately. After 300 ms, a
+  pointer that stays on the name opens it. The panel opens beside the inspector, level with the
+  line, as the help of a setting does. The pointer can move into it.
+- Tab goes from the name into the panel, through its controls, and then on past the name.
+  Shift+Tab from the first control goes back to the name. Escape in the panel goes back to the
+  name, and Escape on the name closes the panel.
+- The panel says what the component is, and nothing about this node.
+
 **A component has one panel.** The palette shows it in the inspector for the row that it
-highlights. It says what the component is, and every figure in it is the registry's:
+highlights, and the line under a node's name opens it. It says what the component is, and every
+figure in it is the registry's:
 
 - The component's icon, its name and its category are on one line. The icon is in the primary
   colour, and the category is at the right end.
-- The summary follows, with no heading.
+- The summary follows, with no heading. Beside a node's header, it shows its first paragraph, and
+  "More" opens the rest in place. The focus then goes to the new text, so the panel stays open.
 - "Defaults" has the subtitle "per replica" and one row of four figures: Capacity, p50, p99 and
   Cost. A figure that rests on judgement has the ≋ mark after its label. A third-party API has no
   subtitle, because its replicas are not the team's.

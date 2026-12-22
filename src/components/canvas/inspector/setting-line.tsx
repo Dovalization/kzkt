@@ -8,6 +8,13 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/shared/utils/cn";
 
+import {
+  BESIDE_THE_INSPECTOR,
+  focusAfter,
+  HOVER_CLOSE_DELAY_MS,
+  HOVER_OPEN_DELAY_MS,
+  openListeners,
+} from "./beside-the-inspector";
 import { SOURCE } from "./figure-source";
 import { SourceChoice } from "./source-choice";
 
@@ -81,19 +88,6 @@ interface LineDescriptions {
   getDescriptionId: (index: number) => string | undefined;
 }
 
-const HOVER_OPEN_DELAY_MS = 300;
-const HOVER_CLOSE_DELAY_MS = 200;
-/** The panel's gap from the line: the inspector's padding and 8 px beyond it. */
-const PANEL_OFFSET_PX = 24;
-const HIDDEN = '[hidden], [inert], [aria-hidden="true"]';
-// A popup's focus guards are tabbable spans that move the focus on their own.
-const FOCUS_GUARD = "[data-base-ui-focus-guard]";
-const TABBABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** A panel never opens over the inspector. Without room on the board side it stays and overflows. */
-const BESIDE_THE_INSPECTOR = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
-
 const COLUMN_SPAN: Record<ColumnSpan, string> = {
   1: "col-span-1",
   2: "col-span-2",
@@ -102,9 +96,6 @@ const COLUMN_SPAN: Record<ColumnSpan, string> = {
 
 const LineContext = createContext<LineDescriptions | undefined>(undefined);
 const PartIndexContext = createContext(0);
-
-/** One panel at a time: a line that opens closes the others. */
-const openListeners = new Set<(openerId: string) => void>();
 
 /** The id of the hidden help of the field this is called in, for its `aria-describedby`. */
 export const useLineDescription = (): string | undefined => {
@@ -122,19 +113,6 @@ const describe = (about: LineAbout): string =>
   [about.help, about.note, about.source && `Source: ${SOURCE[about.source.source].label}.`]
     .filter(Boolean)
     .join(" ");
-
-/** The next field after `field` in the document's tab order, outside the panel. */
-const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
-  const tabbables = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    (element) =>
-      element === field ||
-      (!panel?.contains(element) &&
-        element.closest(HIDDEN) === null &&
-        !element.matches(":disabled") &&
-        !element.matches(FOCUS_GUARD)),
-  );
-  tabbables[tabbables.indexOf(field) + 1]?.focus();
-};
 
 /** A group of settings, under a heading with 8 px beneath it. */
 export function SettingGroup({
@@ -399,10 +377,8 @@ export function SettingLine({
             <PopoverContent
               ref={panelRef}
               anchor={isAbove ? besideTheGrid : lineRef}
-              side="left"
-              sideOffset={PANEL_OFFSET_PX}
+              {...BESIDE_THE_INSPECTOR}
               align="center"
-              collisionAvoidance={BESIDE_THE_INSPECTOR}
               initialFocus={false}
               finalFocus={false}
               aria-label={active.name}

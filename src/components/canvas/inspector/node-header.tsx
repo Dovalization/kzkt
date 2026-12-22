@@ -17,7 +17,8 @@ interface NodeHeaderProps {
   actions?: ReactNode;
   /** A tag after the subtitle, as the mark of a guessed component. */
   subtitleTag?: ReactNode;
-  subtitle: string;
+  /** The line under the name, as the component a node is. */
+  subtitle: ReactNode;
   /** The health card: the status, the headroom and what a stop takes with it. */
   card?: ReactNode;
   /** The card in the compact header. */
@@ -53,8 +54,8 @@ export function NodeHeader({
           </h2>
           {actions}
         </div>
-        <div className="flex items-center gap-2">
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          {subtitle}
           {subtitleTag}
         </div>
       </div>

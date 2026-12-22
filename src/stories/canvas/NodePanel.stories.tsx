@@ -602,7 +602,9 @@ export const HeaderAtRest: Story = {
     const panel = within(canvasElement);
     const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
 
-    await expect(header().getByText("App server · Compute")).toBeVisible();
+    await expect(
+      header().getByRole("button", { name: "App server", expanded: false }),
+    ).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
 
     // The ⓘ sits on the status row, centred on it.
@@ -616,6 +618,27 @@ export const HeaderAtRest: Story = {
     for (const label of ["Offered", "p50", "p99", "Errors", "Cost"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
+  },
+};
+
+/**
+ * The line under the name names the component. A pointer that rests on it opens the component's
+ * panel beside the inspector, and the panel stays while the pointer moves into it.
+ */
+export const ComponentOnHover: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const name = panel.getByRole("button", { name: "App server", expanded: false });
+
+    await userEvent.hover(name);
+    const opened = await screen.findByRole("dialog", { name: "App server" });
+    await expect(opened).toHaveTextContent("Defaults");
+
+    await userEvent.hover(opened);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect(screen.getByRole("dialog", { name: "App server" })).toBeVisible();
   },
 };
 
