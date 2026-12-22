@@ -82,6 +82,8 @@ export const AutoscaleTargetPlaceholderFits: Story = {
 };
 
 const HEADROOM_TIMEOUT_MS = 20000;
+/** A story that sets the traffic waits for the solve of that traffic, which a busy machine delays. */
+const AFTER_THE_SOLVE = { timeout: HEADROOM_TIMEOUT_MS } as const;
 
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
@@ -137,7 +139,7 @@ export const FullPoolNamesTheNode: Story = {
       const line = canvasElement.querySelector<HTMLElement>("[data-slot=health-cause]");
       if (!line) throw new Error("the card should have a cause");
       return line;
-    });
+    }, AFTER_THE_SOLVE);
     const link = within(cause).getByRole("button", { name: "Order ledger" });
     await expect(link).toBeVisible();
 
@@ -152,6 +154,26 @@ export const FullPoolNamesTheNode: Story = {
       document.elementFromPoint(box.left + box.width / 2, y),
     );
     await expect(link.contains(above ?? null) && link.contains(below ?? null)).toBe(true);
+  },
+};
+
+/**
+ * Tab goes from an ⓘ into the panel that it opened, and from there to the next ⓘ. The panel is at
+ * the end of the page, so without the hand-over the focus starts again at the top.
+ */
+export const TabGoesThroughThePanels: Story = {
+  args: argsFor(NODE.orders, 8),
+  decorators: [canvasHarness({ trafficFactor: 8 })],
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const mark = await panel.findByRole("button", { name: /^Why p99 is/ }, AFTER_THE_SOLVE);
+    mark.focus();
+    const sources = within(await screen.findByRole("dialog", { name: "p99" }));
+    await userEvent.tab();
+    await expect(sources.getByRole("button", { name: "Order ledger" })).toHaveFocus();
+    await userEvent.tab();
+    await expect(panel.getByRole("button", { name: /^Why Errors is/ })).toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "p99" })).toBeNull());
   },
 };
 
@@ -630,9 +652,11 @@ export const HeaderCompactFailing: Story = {
 
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
-    const tile = await header().findByRole("button", {
-      name: "Failing, 2.2% errors, from Order ledger",
-    });
+    const tile = await header().findByRole(
+      "button",
+      { name: "Failing, 2.2% errors, from Order ledger" },
+      AFTER_THE_SOLVE,
+    );
     await expect(tile).toHaveTextContent(/^2\.2%$/);
     await expect(tile.querySelector("svg")).toHaveClass("lucide-x");
     await expect(header().getByText("Errors", { selector: "dt" })).toBeVisible();
