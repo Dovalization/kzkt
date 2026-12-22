@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast, Toaster } from "@/components/ui/toast";
 
@@ -25,5 +25,95 @@ describe("the close button of a toast", () => {
     await waitFor(() => {
       expect(screen.queryByText("Copied the file")).not.toBeInTheDocument();
     });
+  });
+});
+
+const passTime = (milliseconds: number) => {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+};
+
+/** A pointer press carries a click count; a press from the keyboard carries none. */
+const pressCloseOf = (title: string) => {
+  const card = screen.getByText(title).closest<HTMLElement>("[data-slot=toast]");
+  fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Close toast" }), {
+    detail: 1,
+  });
+};
+
+describe("how long a toast stays", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const action = { children: "Undo" };
+
+  it.each([
+    ["a success", { type: "success" }, 5000],
+    ["a warning", { type: "warning" }, 10_000],
+    ["a success with a button", { type: "success", actionProps: action }, 10_000],
+  ] as const)("%s stays that long", (_, options, stays) => {
+    render(<Toaster />);
+    show({ title: "Message", ...options });
+
+    passTime(stays - 100);
+    expect(screen.getByText("Message")).toBeInTheDocument();
+    passTime(200);
+    expect(screen.queryByText("Message")).not.toBeInTheDocument();
+  });
+
+  it("an error stays until it is closed", () => {
+    render(<Toaster />);
+    show({ title: "Could not commit", type: "error" });
+
+    passTime(120_000);
+
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("starts again when the pointer leaves", () => {
+    render(<Toaster />);
+    show({ title: "Copied the file", type: "success" });
+    const pile = screen.getByRole("region", { name: "Notifications" });
+
+    passTime(4000);
+    fireEvent.mouseEnter(pile);
+    passTime(60_000);
+    expect(screen.getByText("Copied the file")).toBeInTheDocument();
+    fireEvent.mouseLeave(pile);
+
+    passTime(4900);
+    expect(screen.getByText("Copied the file")).toBeInTheDocument();
+    passTime(200);
+    expect(screen.queryByText("Copied the file")).not.toBeInTheDocument();
+  });
+
+  it("an error is announced at once", () => {
+    render(<Toaster />);
+    show({ title: "Could not commit", type: "error" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not commit");
+    // The pile is a polite live region, so the card itself must say nothing.
+    expect(screen.getByRole("alertdialog")).toHaveAttribute("aria-live", "off");
+  });
+
+  it("the next toast ignores a press for a moment after one closes", () => {
+    render(<Toaster />);
+    show({ title: "First", type: "warning" });
+    show({ title: "Second", type: "warning" });
+
+    pressCloseOf("Second");
+    passTime(100);
+    pressCloseOf("First");
+    expect(screen.getByText("First")).toBeInTheDocument();
+
+    passTime(300);
+    pressCloseOf("First");
+    passTime(100);
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
   });
 });
