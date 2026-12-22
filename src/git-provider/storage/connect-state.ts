@@ -1,15 +1,25 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
+import { ReturnAddress } from "@/git-provider/connect-return";
 import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 
 export const CONNECT_COOKIE = "kzkt.connect";
+/** Where to return after the choice of repositories. GitHub returns to one fixed address. */
+export const CONNECT_RETURN_COOKIE = "kzkt.connect-return";
 
 /** Ten minutes: long enough for a consent screen, short enough to be forgotten. */
 export const CONNECT_STATE_MAX_AGE_SECONDS = 600;
 
-/** What the round trip is for: which provider, on which host. */
-export const ConnectIntent = z.object({ gitProvider: GitProvider, host: GitProviderHost });
+/** Thirty minutes: a person can create a repository on the way. */
+export const CONNECT_RETURN_MAX_AGE_MS = 30 * 60 * 1000;
+
+/** What the round trip is for: which provider, on which host, and where it started. */
+export const ConnectIntent = z.object({
+  gitProvider: GitProvider,
+  host: GitProviderHost,
+  returnTo: ReturnAddress.optional(),
+});
 export type ConnectIntent = z.infer<typeof ConnectIntent>;
 
 const SignedIntent = ConnectIntent.extend({ nonce: z.string().min(1) });
@@ -46,6 +56,30 @@ export interface MintedConnectState {
   cookie: string;
 }
 
+const toSignedCookie = (content: unknown, secret: string): string => {
+  const payload = Buffer.from(JSON.stringify(content)).toString("base64url");
+  return `${payload}.${sign(payload, secret)}`;
+};
+
+/** What a cookie of ours says, or nothing for one that is missing or that we did not sign. */
+const readSignedCookie = (cookie: string | undefined, secret: string): unknown => {
+  const separator = cookie?.lastIndexOf(".") ?? -1;
+  if (cookie === undefined || separator <= 0) return undefined;
+
+  const payload = cookie.slice(0, separator);
+  return equals(cookie.slice(separator + 1), sign(payload, secret))
+    ? decodePayload(payload)
+    : undefined;
+};
+
+const SignedReturn = z.object({ returnTo: ReturnAddress });
+
+export const buildReturnCookie = (returnTo: string, secret: string): string =>
+  toSignedCookie({ returnTo }, secret);
+
+export const parseReturnCookie = (cookie: string | undefined, secret: string): string | undefined =>
+  SignedReturn.safeParse(readSignedCookie(cookie, secret)).data?.returnTo;
+
 /**
  * The nonce is a parameter rather than generated here, which keeps this
  * function pure and therefore testable against a state a test can name. The
@@ -55,10 +89,7 @@ export const buildConnectState = (
   intent: ConnectIntent,
   nonce: string,
   secret: string,
-): MintedConnectState => {
-  const payload = Buffer.from(JSON.stringify({ ...intent, nonce })).toString("base64url");
-  return { nonce, cookie: `${payload}.${sign(payload, secret)}` };
-};
+): MintedConnectState => ({ nonce, cookie: toSignedCookie({ ...intent, nonce }, secret) });
 
 /**
  * The intent this callback belongs to, or nothing.
@@ -84,18 +115,13 @@ export const parseConnectState = ({
   gitProvider: string;
   secret: string;
 }): ConnectIntent | undefined => {
-  if (!cookie || !stateNonce) return undefined;
+  if (!stateNonce) return undefined;
 
-  const separator = cookie.lastIndexOf(".");
-  if (separator <= 0) return undefined;
-
-  const payload = cookie.slice(0, separator);
-  if (!equals(cookie.slice(separator + 1), sign(payload, secret))) return undefined;
-
-  const parsed = SignedIntent.safeParse(decodePayload(payload));
+  const parsed = SignedIntent.safeParse(readSignedCookie(cookie, secret));
   if (!parsed.success) return undefined;
   if (!equals(parsed.data.nonce, stateNonce)) return undefined;
   if (parsed.data.gitProvider !== gitProvider) return undefined;
 
-  return { gitProvider: parsed.data.gitProvider, host: parsed.data.host };
+  const { nonce: _spent, ...intent } = parsed.data;
+  return intent;
 };
