@@ -14,10 +14,19 @@ const TOOL_ERROR = 2;
 
 const explain = (...argv: string[]) => {
   const written: string[] = [];
-  const exitCode = run(["explain", ...argv], (text) => {
-    written.push(text);
-  });
-  return { exitCode, output: written.join("") };
+  const errors: string[] = [];
+  const exitCode = run(
+    ["explain", ...argv],
+    (text) => {
+      written.push(text);
+    },
+    {
+      writeError: (text) => {
+        errors.push(text);
+      },
+    },
+  );
+  return { exitCode, output: written.join(""), errorOutput: errors.join("") };
 };
 
 /** The first words of a paragraph, which no line break of ours can split. */
@@ -114,9 +123,9 @@ describe("kzkt explain", () => {
   });
 
   it("refuses an id that nothing declares, and says where the list is", () => {
-    const { exitCode, output } = explain("retry.without-timeot");
+    const { exitCode, errorOutput } = explain("retry.without-timeot");
 
     expect(exitCode).toBe(TOOL_ERROR);
-    expect(output).toContain("`kzkt explain` lists them");
+    expect(errorOutput).toContain("`kzkt explain` lists them");
   });
 });

@@ -65,6 +65,20 @@ const slowerLedger = (text: string) =>
   );
 
 describe("kzkt diff", () => {
+  it("reads a folder that the base does not have as a folder with no design", () => {
+    mkdirSync(join(sandbox.root, "base"));
+    plant("head");
+
+    expect(diff("kzkt", "--format=human")).toBe(OK);
+    expect(written()).toBe("Nothing to compare against — the base has no designs.\n");
+  });
+
+  it("still refuses a folder that the head does not have", () => {
+    plant("base");
+
+    expect(diff("kzkt", "--format=human")).toBe(TOOL_ERROR);
+  });
+
   it("never fails a build, because it has no verdict to reach", () => {
     plant("base");
     plant("head", slowerLedger);
@@ -153,8 +167,13 @@ describe("kzkt diff", () => {
     plant("base");
     plant("head");
 
-    expect(run(["diff"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("base directory");
+    const errors: string[] = [];
+    const writeError = (text: string) => {
+      errors.push(text);
+    };
+
+    expect(run(["diff"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(errors.join("")).toContain("base directory");
   });
 
   it("renders a comment body under GITHUB_ACTIONS", () => {

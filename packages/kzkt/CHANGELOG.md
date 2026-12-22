@@ -5,6 +5,14 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The command line writes each error to stderr.** It wrote them to stdout before. A script that
+  reads an error from stdout must read stderr. The exit codes do not change.
+- **`--help`, `-h` and `--version` exit 0 after any command.**
+- **`kzkt diff` reads a folder that the base does not have as a folder with no design.** It stopped
+  with an error before.
+- **`kzkt check` says how many designs it read**, in the `human` and `github` formats.
+- **A GitHub annotation keeps a title that has a comma.** The `github` format now escapes `%`, `:`
+  and `,` where GitHub reads them as its own.
 - **A new rule, `traffic.same-call-twice`, warns where two edges make the same call.** The two
   edges join the same nodes in the same direction, for the same request classes and with the same
   settings, so the target gets the call twice. `kzkt check` reports the rule in this version and

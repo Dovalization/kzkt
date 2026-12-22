@@ -32,6 +32,12 @@ const write = (text: string) => {
 };
 const written = () => output.join("");
 
+const errorOutput: string[] = [];
+const writeError = (text: string) => {
+  errorOutput.push(text);
+};
+const writtenErrors = () => errorOutput.join("");
+
 /** A repository with one design in it, at the path the format expects. */
 const plant = (name: string, at: string, mutate?: (text: string) => string) => {
   const directory = join(sandbox.repo, at);
@@ -48,6 +54,7 @@ beforeEach(() => {
   sandbox.cwd = process.cwd();
   process.chdir(sandbox.repo);
   output.length = 0;
+  errorOutput.length = 0;
 });
 
 afterEach(() => {
@@ -118,8 +125,8 @@ describe("kzkt check", () => {
   });
 
   it("says that it found no designs, and exits as a tool error, when there are none", () => {
-    expect(run(["check", "--format=human"], write)).toBe(TOOL_ERROR);
-    expect(written()).toBe("kzkt: No designs found.\n");
+    expect(run(["check", "--format=human"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toBe("kzkt: No designs found.\n");
   });
 
   it("writes byte-identical output on two runs of the same commit", () => {
@@ -214,8 +221,8 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("ignore:\n  - retry.without-timout\n");
 
-    expect(run(["check"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("which no rule declares");
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("which no rule declares");
   });
 
   describe("an ignored id that a rule used to have", () => {
@@ -258,8 +265,8 @@ describe("kzkt check, configured", () => {
       configure("ignore:\n  - datastore.hot-partition\n  - datastore.hot-partitions\n");
 
       expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
-      expect(written()).toContain("`datastore.hot-partitions`, which no rule declares");
-      expect(written()).not.toContain("`datastore.hot-partition`,");
+      expect(errors.join("")).toContain("`datastore.hot-partitions`, which no rule declares");
+      expect(errors.join("")).not.toContain("`datastore.hot-partition`,");
     });
   });
 
@@ -274,9 +281,9 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("failOn: warn\nignroe:\n  - retry.without-timeout\n");
 
-    expect(run(["check"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("`ignroe`");
-    expect(written()).toContain("`failOn`, `gateProfiles`, `ignore`");
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("`ignroe`");
+    expect(writtenErrors()).toContain("`failOn`, `gateProfiles`, `ignore`");
   });
 
   /*
@@ -289,8 +296,8 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("requireTimeouts: true\n");
 
-    expect(run(["check"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("needs a newer kzkt");
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("needs a newer kzkt");
   });
 
   // A ZodError's own message is a JSON array of issues, and the user here
@@ -299,9 +306,9 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("failOn: banana\n");
 
-    expect(run(["check"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("`failOn`");
-    expect(written()).not.toContain("[");
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("`failOn`");
+    expect(writtenErrors()).not.toContain("[");
   });
 
   it("takes `failOn` from the config, and lets a flag override it", () => {
@@ -317,8 +324,8 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("gateProfiles:\n  - black-friday\n");
 
-    expect(run(["check"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("black-friday");
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("black-friday");
   });
 
   it("says which profile produced a finding when the config names one", () => {
@@ -454,8 +461,44 @@ describe("the command line itself", () => {
   });
 
   it("exits 2 on a format it does not have", () => {
-    expect(run(["check", "--format=xml"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("unknown --format");
+    expect(run(["check", "--format=xml"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("unknown --format");
+  });
+});
+
+describe("the first run of the command line", () => {
+  it.each([["check", "--help"], ["diff", "-h"], ["fmt", "--help"], ["-h"], ["--help"]])(
+    "answers `kzkt %s %s` with the usage and exit 0",
+    (...argv) => {
+      expect(run(argv, write, { writeError })).toBe(OK);
+      expect(written()).toContain("kzkt diff <base>");
+      expect(writtenErrors()).toBe("");
+    },
+  );
+
+  it("answers `--version` as `version` does", () => {
+    expect(run(["--version"], write, { writeError })).toBe(OK);
+    expect(written()).toMatch(/^kzkt \d+\.\d+\.\d+\nregistry /);
+  });
+
+  it.each(["deploy", "check --format=xml", "check --bogus", "diff", "check"])(
+    "puts the error of `kzkt %s` on stderr, and nothing on stdout",
+    (line) => {
+      const argv = line.split(" ");
+
+      expect(run(argv, write, { writeError })).toBe(TOOL_ERROR);
+      expect(writtenErrors()).toContain("kzkt");
+      expect(written()).toBe("");
+    },
+  );
+
+  it("says how many designs `check` read", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+
+    run(["check", "--format=human"], write);
+
+    expect(written()).toContain("2 designs read.");
   });
 });
 
@@ -470,15 +513,15 @@ describe("a flag that a command does not declare", () => {
   ])("makes `kzkt %s %s` exit 2 and name the flag", (command, flag) => {
     plant("collab.live-room", "infra/room/kzkt");
 
-    expect(run([command, flag, "infra"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain(`unknown flag \`${flag.split("=")[0]}\``);
-    expect(written()).toContain(`\`kzkt ${command}\``);
+    expect(run([command, flag, "infra"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain(`unknown flag \`${flag.split("=")[0]}\``);
+    expect(writtenErrors()).toContain(`\`kzkt ${command}\``);
   });
 
   it("names the flags that the command does take", () => {
-    run(["check", "--bogus", "kzkt"], write);
+    run(["check", "--bogus", "kzkt"], write, { writeError });
 
-    expect(written()).toContain("takes --format, --fail-on");
+    expect(writtenErrors()).toContain("takes --format, --fail-on");
   });
 
   it("still reads each flag that its command declares", () => {
@@ -486,11 +529,11 @@ describe("a flag that a command does not declare", () => {
     const base = join(sandbox.repo, "base");
     mkdirSync(base);
 
-    expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
+    expect(run(["check", "--format=human", "--fail-on=warn"], write, { writeError })).toBe(OK);
     expect(run(["check", "--format", "sarif", "--fail-on", "never"], write)).toBe(OK);
     expect(run(["diff", base, "--format=human"], write)).toBe(OK);
     expect(run(["fmt", "--check"], write)).toBe(OK);
-    expect(output.join("")).not.toContain("unknown flag");
+    expect(writtenErrors()).not.toContain("unknown flag");
   });
 });
 

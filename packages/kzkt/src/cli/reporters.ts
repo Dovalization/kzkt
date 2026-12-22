@@ -34,6 +34,8 @@ export interface Report {
   annotations: readonly Annotation[];
   /** Files that could not be read or did not hold together. */
   rejected: readonly { file: string; reason: string }[];
+  /** How many designs the run read, the ones that it rejected included. */
+  designCount: number;
   versions: ReportVersions;
   /**
    * Rules that are new in this version of the engine: reported, and not counted against
@@ -114,6 +116,7 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
     ...report.annotations.map((each) => formatHumanFinding(report, each, paint)),
   ];
 
+  const designsRead = `${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`;
   const counted =
     report.annotations.length === 0 && report.rejected.length === 0
       ? "Nothing to report."
@@ -126,9 +129,13 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
   // raises is whether the design got worse or the rules got stricter.
   const stamp = `kzkt ${report.versions.engine}  registry ${report.versions.registry}  rules ${report.versions.rules}`;
 
-  return [...lines, ...(lines.length === 0 ? [] : [""]), counted, paint(stamp, "dim"), ""].join(
-    "\n",
-  );
+  return [
+    ...lines,
+    ...(lines.length === 0 ? [] : [""]),
+    `${designsRead} ${counted}`,
+    paint(stamp, "dim"),
+    "",
+  ].join("\n");
 };
 
 // ── GitHub workflow commands ──
@@ -139,23 +146,33 @@ const GITHUB_LEVEL: Record<Severity, string> = {
   info: "notice",
 };
 
+// A workflow command is one line, and `:` and `,` also end a property. The two functions follow
+// `escapeData` and `escapeProperty` of actions/toolkit, because GitHub's page says nothing of this.
+const toCommandData = (text: string): string =>
+  text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+
+const toCommandProperty = (text: string): string =>
+  toCommandData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
+
 /** `::error file=…,line=…::message` — what Actions turns into an annotation. */
 export const formatGithubReport = (report: Report): string =>
   [
-    ...report.rejected.map((each) => `::error file=${each.file}::${each.reason}`),
+    ...report.rejected.map(
+      (each) => `::error file=${toCommandProperty(each.file)}::${toCommandData(each.reason)}`,
+    ),
     ...report.annotations.map((each) => {
       const where = [
-        `file=${each.file}`,
+        `file=${toCommandProperty(each.file)}`,
         ...(each.line === undefined ? [] : [`line=${each.line.toString()}`]),
-        `title=${each.title}`,
+        `title=${toCommandProperty(each.title)}`,
       ].join(",");
       const body =
         `${each.message} (${each.ruleId})` +
         formatReportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
-      // Actions treats a raw newline as the end of the command.
-      return `::${GITHUB_LEVEL[each.severity]} ${where}::${body.replaceAll("\n", "%0A")}`;
+      return `::${GITHUB_LEVEL[each.severity]} ${where}::${toCommandData(body)}`;
     }),
+    `kzkt: ${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`,
     "",
   ].join("\n");
 
@@ -272,6 +289,7 @@ export const toReport = (
   rejected: outcomes.flatMap((outcome) =>
     outcome.kind === "checked" ? [] : [{ file: outcome.design.designPath, reason: outcome.reason }],
   ),
+  designCount: outcomes.length,
   versions,
   reportOnly,
 });
