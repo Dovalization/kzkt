@@ -484,7 +484,7 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
   };
 
   // The unit hides while the placeholder shows, so the placeholder carries it.
-  const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}% utilisation`;
+  const holdPlaceholder = Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString();
 
   // Typed here or stepped on the card: both write the same command, and the
   // buffer follows the card's steps.
@@ -627,6 +627,7 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
             inputMode="numeric"
             className="font-mono"
             unit="% utilisation"
+            isUnitShownWithPlaceholder
             placeholder={holdPlaceholder}
             value={hold.text}
             onChange={(event) => {

@@ -62,16 +62,20 @@ const argsFor = (id: string, trafficFactor: number) => {
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
 /**
- * An empty "Scales to hold" shows "70% utilisation" whole. A placeholder hides the unit, so the field
- * does not keep the room of the unit, which cut the placeholder to "70".
+ * An empty "Scales to hold" shows the default figure "70", with "% utilisation" beside it. The figure
+ * is mono and the word is sans.
  */
 export const AutoscaleTargetPlaceholderFits: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
-    const hold = within(canvasElement).getByRole("textbox", { name: "Scales to hold" });
+    const panel = within(canvasElement);
+    const hold = panel.getByRole("textbox", { name: "Scales to hold" });
 
-    await expect(hold).toHaveAttribute("placeholder", "70% utilisation");
-    await expect(getComputedStyle(hold).paddingRight).toBe("10px");
+    await expect(hold).toHaveAttribute("placeholder", "70");
+    await expect(hold).toHaveAccessibleDescription(/% utilisation/);
+    const field = hold.parentElement;
+    if (!field) throw new Error("the field should have its unit beside it");
+    await expect(within(field).getByText("utilisation")).toBeVisible();
   },
 };
 
