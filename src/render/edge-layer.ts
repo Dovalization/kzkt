@@ -2,7 +2,12 @@ import { type Graphics } from "pixi.js";
 
 import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
-import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
+import {
+  type EdgeBadgeKind,
+  type FlowTrack,
+  getFlowTracks,
+  RETRYING_AMPLIFICATION_RATIO,
+} from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS_PX } from "@/board/edge-bends";
 import {
   ARROWHEAD_SIZE,
@@ -123,7 +128,7 @@ const getAlpha = (state: EdgeState | undefined): number => {
  * is above 1 rather than at it because a settled solve carries a hair of
  * rounding, and every edge on the board tinting faintly red would say nothing.
  */
-const TRACK = { timeoutRate: 0.01, amplification: 1.05 };
+const TRACK = { timeoutRate: 0.01, amplification: RETRYING_AMPLIFICATION_RATIO };
 
 /**
  * Where a track sits on the health ramp, as the key rather than the colour.
