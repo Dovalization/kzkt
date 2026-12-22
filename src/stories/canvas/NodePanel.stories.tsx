@@ -346,9 +346,10 @@ export const FromAnImport: Story = {
       await screen.findByText("The import guessed this component from the manifest."),
     ).toBeVisible();
     await expect(screen.getByRole("button", { name: "Accept" })).toBeVisible();
-    await expect(panel.getByRole("textbox", { name: "Replicas" })).toHaveAccessibleDescription(
-      /Source: Derived\./,
-    );
+    const replicas = panel.getByRole("textbox", { name: "Replicas" });
+    await expect(replicas).toHaveAccessibleDescription(/Source: Derived\./);
+    const replicasMark = canvasElement.querySelector(`label[for="${replicas.id}"] svg`);
+    await expect(replicasMark).toBeVisible();
   },
 };
 
