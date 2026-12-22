@@ -1,0 +1,25 @@
+# A list feeds no solver field, so nothing says whether it holds for the node or for each
+# replica, and the inspector could not tell Fleet from Performance.
+schema: kzkt/component@1
+id: broken.list_without_scope
+title: Broken
+archetype: stream
+category: messaging
+summary: Declares a list that feeds no solver field and states no scope.
+ports:
+  in:
+    - key: produce
+      label: Produced by
+params:
+  - key: strategy
+    label: Sharding strategy
+    kind: enum
+    default: hash
+    options:
+      - value: hash
+        label: Hash
+baseline:
+  replicaCapacityRps: 40000
+  confidence:
+    replicaCapacityRps:
+      tier: estimate
