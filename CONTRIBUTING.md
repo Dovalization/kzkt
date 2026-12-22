@@ -5,6 +5,8 @@ closed with a link to this file. Open an issue instead, and the change can come 
 The project's own changes reach `main` through pull requests that pass CI. The project still
 closes a pull request from outside.
 
+A branch gets no preview deployment, because `vercel.json` lets only `main` deploy.
+
 ## Issues
 
 Three templates cover most issues:
