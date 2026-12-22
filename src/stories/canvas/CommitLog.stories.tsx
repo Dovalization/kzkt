@@ -186,10 +186,13 @@ export const ACommitSaysWhatItDid: Story = {
     await userEvent.click(made);
 
     await waitFor(() => {
-      // The subject and the diff line both say it, so more than one match.
-      const lines = canvas.getAllByText(/×1 → ×9|replicas/i);
-      expect(lines.length).toBeGreaterThanOrEqual(2);
-      lines.forEach((line) => {
+      // The subject is the commit message, plain text with its "→". The diff line under it draws
+      // the arrow, which a screen reader hears as "to".
+      const changeLines = canvas
+        .getAllByRole("listitem")
+        .filter((item) => /×1 to ×9/i.test(item.textContent));
+      expect(changeLines.length).toBeGreaterThanOrEqual(1);
+      changeLines.forEach((line) => {
         expect(line).toBeVisible();
       });
     });

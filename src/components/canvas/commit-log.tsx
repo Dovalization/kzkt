@@ -6,6 +6,7 @@ import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
@@ -337,7 +338,7 @@ function CommitReading({ reading, solved }: CommitReadingProps) {
         <ul className="flex flex-col gap-0.5">
           {changes.map((line) => (
             <li key={line} className="text-sm leading-relaxed">
-              {line}
+              <TextWithArrows text={line} />
             </li>
           ))}
         </ul>
@@ -371,9 +372,7 @@ function Reading({ label, after, before, hasMoved }: ReadingProps) {
       {hasMoved && before !== undefined && (
         <>
           <span className="text-muted-foreground-subtle line-through">{before}</span>
-          <span aria-hidden className="text-muted-foreground-subtle">
-            →
-          </span>
+          <ArrowTo className="text-muted-foreground-subtle" />
         </>
       )}
       <span className={cn(hasMoved && "text-foreground")}>{after}</span>

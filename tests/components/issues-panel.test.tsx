@@ -108,9 +108,11 @@ describe("the issues panel", () => {
     // Each subject is a link named by its display name, so an edge is its two ends, and the
     // ends are the nodes' OWN labels rather than their ids or their components' names.
     expect(
-      screen.getByRole("button", { name: "Checkout API → Order records" }),
+      screen.getByRole("button", { name: "Checkout API to Order records" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Checkout API → Order ledger" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Checkout API to Order ledger" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText(",")).toHaveLength(1);
   });
 
@@ -126,7 +128,7 @@ describe("the issues panel", () => {
     mount(asDraftScene({ edges: [...starter.edges, sameEnds] }));
 
     expect(
-      screen.getByRole("button", { name: "Checkout API → Order ledger · Orders" }),
+      screen.getByRole("button", { name: "Checkout API to Order ledger · Orders" }),
     ).toBeInTheDocument();
     const qualifier = screen.getByText("· Orders");
     expect(qualifier).toHaveClass("text-muted-foreground", "whitespace-nowrap");

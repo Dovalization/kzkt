@@ -10,6 +10,7 @@ import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
 import { GitBranch } from "lucide-react";
 
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import { CommitId } from "@/components/ui/commit-id";
@@ -405,6 +406,9 @@ export function ConflictDialog() {
       </>
     );
 
+  const mineText = attribution?.mine || "changed nothing";
+  const theirsText = attribution?.theirs || "changed nothing";
+
   return (
     <Dialog open onOpenChange={onDialogChange}>
       <DialogContent className="sm:max-w-lg">
@@ -446,11 +450,11 @@ export function ConflictDialog() {
         {attribution !== undefined && (
           <div className="flex flex-col gap-1 text-sm">
             <p className="text-muted-foreground">
-              <span className="text-foreground">You</span> {attribution.mine || "changed nothing"}
+              <span className="text-foreground">You</span> <TextWithArrows text={mineText} />
             </p>
             <p className="text-muted-foreground">
               <span className="text-foreground">The repository</span>{" "}
-              {attribution.theirs || "changed nothing"}
+              <TextWithArrows text={theirsText} />
             </p>
           </div>
         )}

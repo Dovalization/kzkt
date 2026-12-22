@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
 
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
@@ -217,20 +218,33 @@ function ToastIcon({ type }: { type: string | undefined }) {
 function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
-  return toasts.map((item) => (
-    <Toast key={item.id} toast={item}>
-      <ToastContent>
-        <ToastIcon type={item.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle className={item.type === "error" ? "text-destructive" : undefined} />
-          <ToastDescription />
-        </div>
-        <ToastAction />
-        <ToastClose />
-      </ToastContent>
-      <ToastProgress timeout={item.timeout ?? DEFAULT_TOAST_TIMEOUT_MS} />
-    </Toast>
-  ));
+  return toasts.map((item) => {
+    const title =
+      typeof item.title === "string" ? <TextWithArrows text={item.title} /> : item.title;
+    const description =
+      typeof item.description === "string" ? (
+        <TextWithArrows text={item.description} />
+      ) : (
+        item.description
+      );
+
+    return (
+      <Toast key={item.id} toast={item}>
+        <ToastContent>
+          <ToastIcon type={item.type} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <ToastTitle className={item.type === "error" ? "text-destructive" : undefined}>
+              {title}
+            </ToastTitle>
+            <ToastDescription>{description}</ToastDescription>
+          </div>
+          <ToastAction />
+          <ToastClose />
+        </ToastContent>
+        <ToastProgress timeout={item.timeout ?? DEFAULT_TOAST_TIMEOUT_MS} />
+      </Toast>
+    );
+  });
 }
 
 function Toaster({ toastManager = toast, ...props }: Partial<ToastPrimitive.Provider.Props>) {

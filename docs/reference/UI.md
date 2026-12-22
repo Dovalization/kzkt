@@ -1636,6 +1636,10 @@ engine to its title in the app. The engine and the CLI output keep their own lab
   example "Failing" on a card, keeps its capital.
 - A metric name is as `GLOSSARY.md` writes it: p50 and p99.
 - Each factor uses the sign ×, never the letter x.
+- On screen, an arrow between two names or two values is the Lucide `ArrowRight` icon. It is
+  never the character "→". The `ArrowTo` component draws it, and a screen reader hears "to".
+- Plain text keeps the character "→". Examples are a commit message, the CLI output, an
+  `aria-label`, a title and an exported file. The text that Pixi draws on the board also keeps it.
 - A key shows the glyph of the platform: ⌘ and ⇧ on a Mac, Ctrl and Shift on other systems.
 - The text does not use capitals for stress. A caveat says "does not".
 

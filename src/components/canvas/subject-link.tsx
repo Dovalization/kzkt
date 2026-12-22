@@ -13,6 +13,7 @@ import {
   type Selection,
 } from "@/board/store";
 import { getSubjectId, type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
+import { ArrowTo } from "@/components/ui/arrow-to";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
@@ -160,12 +161,7 @@ function EdgeName({ edgeId, design }: EdgeNameProps) {
     <>
       {ends.map((nodeId, index) => (
         <Fragment key={`${String(index)}:${nodeId}`}>
-          {index > 0 && (
-            <>
-              {" "}
-              <span className="font-normal text-muted-foreground">→</span>{" "}
-            </>
-          )}
+          {index > 0 && <ArrowTo />}
           <NodeName nodeId={nodeId} design={design} />
         </Fragment>
       ))}

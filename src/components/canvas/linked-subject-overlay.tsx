@@ -12,6 +12,7 @@ import {
   type LinkedSubject,
   type MarkerPlacement,
 } from "@/board/subject-links";
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { buildRenderableNodes } from "@/render/graph-layer";
 import { STATUS_COLOUR, type Tone } from "@/shared/lib/colours";
@@ -195,7 +196,9 @@ function EdgeMiniCard({ edgeId, design, hostRef, screen, side }: EdgeMiniCardPro
     <MarkTooltip hostRef={hostRef} screen={screen} tone={tone} width="narrow" side={side}>
       <div aria-hidden data-slot="linked-edge-card" className="flex flex-col">
         <div className="p-3 pb-0">
-          <PanelHeading>{title}</PanelHeading>
+          <PanelHeading>
+            <TextWithArrows text={title} />
+          </PanelHeading>
         </div>
         {content?.body}
       </div>

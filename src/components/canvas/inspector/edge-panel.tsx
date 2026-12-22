@@ -16,6 +16,7 @@ import {
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
@@ -174,6 +175,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
   const displayName = getEdgeDisplayNameParts(edge.id, design, components, requestClasses);
   const title = getEdgeDisplayName(edge.id, design, components, requestClasses);
+  const headerTitle = displayName?.ends ?? title;
   // The tag names the kind, so a qualifier that is the kind would say it twice.
   const headerQualifier =
     displayName?.qualifier?.basis === "kind" ? undefined : displayName?.qualifier?.text;
@@ -574,7 +576,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-semibold">{displayName?.ends ?? title}</h2>
+          <h2 className="min-w-0 flex-1 text-base font-semibold">
+            <TextWithArrows text={headerTitle} />
+          </h2>
           <SelectionActionsMenu />
         </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
