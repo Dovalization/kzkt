@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { ComponentPalette } from "@/components/canvas/component-palette";
@@ -106,6 +106,11 @@ const chooseStated = async (
   const panel = await screen.findByRole("dialog", { name: panelName });
   await user.click(within(panel).getByRole("button", { name: "Stated" }));
 };
+
+// cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined;
+});
 
 describe("the component of a node, in the inspector (A54)", () => {
   it("has no field for the component, which the ⋯ menu changes", () => {

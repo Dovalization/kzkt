@@ -752,8 +752,8 @@ export const EmptyListHoldsOneDisabledOption: Story = {
 };
 
 /**
- * Opened by "Change component…", the palette names the node it changes, marks the component that
- * the node has now, and says what a change keeps. A choice changes the node and places nothing.
+ * Opened by "Change component…", the palette names the node it changes, starts on the component
+ * that the node has now and marks it, and says what a change keeps. A choice changes the node and places nothing.
  */
 export const ChangesANode: Story = {
   render: () => (
@@ -767,7 +767,9 @@ export const ChangesANode: Story = {
     clearStarred();
     const dialog = await screen.findByRole("dialog", { name: "Change Checkout API to…" });
 
-    await expect(within(dialog).getByRole("option", { name: "App server, now" })).toBeVisible();
+    const current = within(dialog).getByRole("option", { name: "App server, now" });
+    await expect(current).toBeVisible();
+    await waitFor(() => expect(current).toHaveAttribute("aria-selected", "true"));
     await expect(within(dialog).getByText(/^Keeps its name and connections\./)).toBeVisible();
 
     await userEvent.click(within(dialog).getByRole("option", { name: "Worker" }));

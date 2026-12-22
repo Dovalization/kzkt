@@ -213,7 +213,7 @@ export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
       // overlay at all — the backdrop is what a click outside lands on.
       overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
     >
-      <PaletteBody onPlace={onPlace} />
+      <PaletteBody key={changing?.node.id ?? "place"} onPlace={onPlace} />
     </CommandDialog>
   );
 }
@@ -236,7 +236,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const [isScoped, setScoped] = useState(false);
   // `cmdk` keeps a highlight whose row is gone and chooses the first row only when the highlight
   // is empty, so a change of scope clears it. Otherwise the new list opens with nothing highlighted.
-  const [highlightedValue, setHighlightedValue] = useState("");
+  // A change starts on the node's own component, so the palette opens where the node is now.
+  const currentComponent = changing ? components.get(changing.node.componentId) : undefined;
+  const [highlightedValue, setHighlightedValue] = useState(
+    currentComponent ? rowValue(currentComponent) : "",
+  );
   const handleScopeChange = (scoped: boolean) => {
     setScoped(scoped);
     setHighlightedValue("");
