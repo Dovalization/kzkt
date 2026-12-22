@@ -1,0 +1,148 @@
+"use client";
+
+import { BringToFront, Copy, Group, Replace, SendToBack, Trash } from "lucide-react";
+
+import {
+  planDuplicate,
+  planGroup,
+  planRemoveSelection,
+} from "@/board/interaction/keyboard-controls";
+import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
+import { resolvePositions } from "@/board/layout";
+import { buildGroupSelection, buildNodeSelection } from "@/board/store";
+
+import { useDesignStore } from "./design-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
+
+import type { Command } from "kzkt/design/history";
+import type { LucideIcon } from "lucide-react";
+
+export interface NodeAction {
+  label: string;
+  Icon: LucideIcon;
+  onSelect: () => void;
+  isDisabled?: boolean;
+}
+
+export interface SelectionActions {
+  /** What can be done to the selected nodes. Empty when no node is selected. */
+  nodeActions: readonly NodeAction[];
+  /** Delete, which takes every kind of selection, so each menu places it itself. */
+  deleteAction: NodeAction;
+}
+
+/**
+ * The actions on the selected nodes, defined once. The board's right-click menu and the inspector's
+ * ⋯ menu each draw them with their own menu parts.
+ */
+export function useSelectionActions(): SelectionActions {
+  const design = useDesignStore();
+  const interaction = useInteractionStore();
+  const selection = useInteraction((state) => state.selection);
+  const selectedNodeCount = selection.nodes.size;
+  // One node and nothing else, since the palette's heading names the one it changes.
+  const isOneNodeSelected =
+    selectedNodeCount === 1 && selection.edges.size === 0 && selection.groups.size === 0;
+  const changedNodeId = isOneNodeSelected ? [...selection.nodes][0] : undefined;
+
+  const openComponentChange = () => {
+    if (changedNodeId !== undefined) interaction.getState().openPaletteToChange(changedNodeId);
+  };
+
+  const duplicate = () => {
+    const document = design.getState().design;
+    const duplication = planDuplicate(
+      document,
+      interaction.getState().selection,
+      resolvePositions(document),
+      () => crypto.randomUUID(),
+    );
+    if (!duplication) return;
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: duplication.label, commands: duplication.commands },
+        duplication.label,
+      );
+    // Selecting the copies is what makes a second duplicate stack rather than
+    // making the same one twice — and it hands you the thing you just asked for.
+    interaction.getState().setSelection(buildNodeSelection(duplication.nodeIds));
+  };
+
+  /**
+   * Restacking keeps the selection, unlike every other item here — you brought
+   * these nodes forward to work on them, and dropping the selection would also
+   * release the lock the selection IS.
+   */
+  const restack = (plan: { commands: Command[]; label: string } | undefined) => {
+    if (!plan) return;
+    design
+      .getState()
+      .dispatch({ op: "batch", label: plan.label, commands: plan.commands }, plan.label);
+  };
+
+  const bringToFront = () => {
+    restack(planBringToFront(design.getState().design, interaction.getState().selection));
+  };
+
+  const sendToBack = () => {
+    restack(planSendToBack(design.getState().design, interaction.getState().selection));
+  };
+
+  const addGroup = () => {
+    const grouping = planGroup(
+      design.getState().design,
+      interaction.getState().selection,
+      crypto.randomUUID(),
+    );
+    if (!grouping) return;
+
+    design.getState().dispatch(grouping.command, grouping.label);
+    interaction.getState().setSelection(buildGroupSelection(grouping.groupId));
+  };
+
+  const remove = () => {
+    const deletion = planRemoveSelection(
+      design.getState().design,
+      interaction.getState().selection,
+    );
+    if (!deletion) return;
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: deletion.label, commands: deletion.commands },
+        deletion.label,
+      );
+    interaction.getState().setSelection(buildNodeSelection([]));
+  };
+
+  const changeAction: NodeAction[] =
+    changedNodeId === undefined
+      ? []
+      : [{ label: "Change component…", Icon: Replace, onSelect: openComponentChange }];
+  const nodeActions: NodeAction[] =
+    selectedNodeCount === 0
+      ? []
+      : [
+          ...changeAction,
+          // The same `Copy` the `replicas` row wears on a card, where it means "there are several
+          // of these". See `type-icons.ts`, `FIGURE_ICON`.
+          { label: "Duplicate", Icon: Copy, onSelect: duplicate },
+          // Nodes only. An edge is drawn under every card already, and a group's panel under every
+          // node: neither has a layer to move it between.
+          { label: "Bring to Front", Icon: BringToFront, onSelect: bringToFront },
+          { label: "Send to Back", Icon: SendToBack, onSelect: sendToBack },
+          // Disabled below two rather than hidden: two or more matches Cmd/Ctrl+G, and a row that
+          // is not there cannot teach that. It is never dead, since one more node is reachable.
+          {
+            label: "Group",
+            Icon: Group,
+            onSelect: addGroup,
+            isDisabled: selectedNodeCount < 2,
+          },
+        ];
+
+  return { nodeActions, deleteAction: { label: "Delete", Icon: Trash, onSelect: remove } };
+}

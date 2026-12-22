@@ -27,8 +27,12 @@ test("a keyboard duplicates a node from the board's menu", async ({ page }) => {
   await selectNode(page, "Orders");
 
   await page.keyboard.press("Shift+F10");
-  await expect(menu.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
+  const duplicate = menu.getByRole("menuitem", { name: "Duplicate" });
+  await expect(duplicate).toBeVisible();
+  // "Change component…" comes first for one node, so Duplicate is the second item.
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(duplicate).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect.poll(() => nodeCount(page)).toBe(before + 1);

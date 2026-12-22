@@ -388,6 +388,11 @@ export interface InteractionState {
    */
   isPaletteOpen: boolean;
   /**
+   * The node the open palette changes the component of, rather than placing a new one. Absent
+   * when the palette places. "Change component…" opens it, and closing the palette clears it.
+   */
+  paletteChangeNodeId: string | undefined;
+  /**
    * Whether the traffic strip is open over the top of the board.
    *
    * Here rather than in the chip's own `useState` because the chip is in the bar and the strip is
@@ -442,6 +447,8 @@ export interface InteractionState {
   setSnapStep: (step: SnapStep) => void;
   /** Open or close the palette. `target` is the board point it was asked for. See `palettePoint`. */
   setPaletteOpen: (open: boolean, target?: Point) => void;
+  /** Open the palette to change the component of one node. See `paletteChangeNodeId`. */
+  openPaletteToChange: (nodeId: string) => void;
   setTrafficStripOpen: (open: boolean) => void;
   setPreviewedComponent: (componentId: string | undefined) => void;
 }
@@ -536,6 +543,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // Closed. It is a dialog over the middle of the board, so leaving it up
       // would mean the board opens with its own canvas covered.
       isPaletteOpen: false,
+      paletteChangeNodeId: undefined,
       isTrafficStripOpen: false,
       previewedComponent: undefined,
 
@@ -607,8 +615,12 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({
           isPaletteOpen: open,
           palettePoint: open ? target : undefined,
+          paletteChangeNodeId: undefined,
           ...(!open && get().gesture.kind === "newEdge" ? { gesture: IDLE } : {}),
         }),
+
+      openPaletteToChange: (nodeId) =>
+        set({ isPaletteOpen: true, palettePoint: undefined, paletteChangeNodeId: nodeId }),
 
       setTrafficStripOpen: (open) => set({ isTrafficStripOpen: open }),
 
