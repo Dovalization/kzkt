@@ -664,7 +664,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         })}
 
       <Separator />
-      <SettingGroup heading="Failure">
+      <SettingGroup heading="When it fails">
         <EdgeBreakerField edge={edge} />
         <EdgeFallbackField edge={edge} />
       </SettingGroup>

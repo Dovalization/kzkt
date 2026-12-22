@@ -106,7 +106,7 @@ export const AwaitedAsync: Story = {
 const failing = argsFor(EDGE.ordersToRecords, 1);
 
 /**
- * A breaker stated by its open share, and a fallback, under Failure. The help of
+ * A breaker stated by its open share, and a fallback, under "When it fails". The help of
  * each is in the panel beside the line, and Limits says the rest of the breaker is
  * not modelled.
  */
@@ -117,7 +117,7 @@ export const BreakerAndFallback: Story = {
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const breaker = panel.getByRole("spinbutton", { name: "Circuit breaker, open share" });
+    const breaker = panel.getByRole("spinbutton", { name: "Breaker open" });
 
     await expect(breaker).toHaveValue("20");
     await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(

@@ -1605,7 +1605,7 @@ panels of the card are.
    edge does not carry keeps its check box and has no fields.
    - With three or more classes, a "Carries" line holds the check boxes. Each class has its own
      group under a heading such as "Orders · write · 420 rps".
-3. Failure: the circuit breaker and Fallback.
+3. When it fails: "Breaker open", in percent of the time, and Fallback.
 4. Limits.
 
 An empty field shows its placeholder, such as "none", and no unit.
