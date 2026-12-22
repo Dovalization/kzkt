@@ -66,7 +66,7 @@ export const WithOwners: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     await expect(panel.getByRole("button", { name: "Remove Payments as owner" })).toBeVisible();
-    await expect(panel.getByRole("textbox", { name: "Add an owner" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Add an owner" })).toBeVisible();
   },
 };
 
