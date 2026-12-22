@@ -70,13 +70,15 @@ const severalClientsScene = (): CanvasScene => {
   };
 };
 
-/** The traffic enters only here: the base rate before the multiplier, and the split. */
+/** The traffic enters only here: the base rate before the multiplier, and the split, as lines. */
 export const OneClient: Story = {
   play: async ({ canvasElement }) => {
     const section = within(canvasElement);
     await expect(section.getByRole("spinbutton", { name: "Base rate" })).toHaveValue("1200");
     await expect(section.getByRole("slider", { name: /Reads \/ writes/ })).toHaveValue("35");
-    await expect(section.getByText("Before the traffic multiplier.")).toBeVisible();
+    await expect(
+      section.getByRole("spinbutton", { name: "Base rate" }),
+    ).toHaveAccessibleDescription(/before the traffic multiplier/);
   },
 };
 
