@@ -108,7 +108,18 @@ export function PublishDialog({
     };
 
     try {
-      await publishTo(workspaceId, repositoryId, origin, target.defaultBranch);
+      const { branch, keptBranches } = await publishTo(
+        workspaceId,
+        repositoryId,
+        origin,
+        target.defaultBranch,
+      );
+      if (keptBranches.length > 0) {
+        toast.add({
+          title: `Published ${branch}`,
+          description: `The copy in this browser stays, because it has commits on ${keptBranches.join(", ")} that were not sent.`,
+        });
+      }
     } catch (error) {
       /*
        * One exchange, so there is no partial state to describe. The replay this

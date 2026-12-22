@@ -189,6 +189,16 @@ export const writeOrigin = async (
   await flushWorkspace(workspaceId);
 };
 
+/** The repository has no remote after this, as before it was given one. */
+export const removeOrigin = async (workspaceId: string, id: RepositoryId): Promise<void> => {
+  const { setConfig } = await import("isomorphic-git");
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+
+  await setConfig({ ...repositoryOnDisk, path: "remote.origin.url", value: undefined });
+  await setConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY, value: undefined });
+  await flushWorkspace(workspaceId);
+};
+
 /**
  * Where this repository came from, or nothing for one with no remote.
  *

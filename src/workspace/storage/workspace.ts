@@ -1,16 +1,20 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
+import { waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { WrongKeyError } from "@/workspace/encrypted-file";
 import {
   type LocalRepository,
   type Repository,
   type RepositoryId,
+  toRepositoryId,
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   countCommitsAhead,
+  listBranches,
+  listRemoteTrackingBranches,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
@@ -22,9 +26,10 @@ import {
   fetchRemote,
   pushBranch,
   readOrigin,
+  removeOrigin,
   writeOrigin,
 } from "@/workspace/storage/remote";
-import { listWorkingPaths, readChanges } from "@/workspace/storage/working-tree";
+import { listWorkingPaths, loadGit, readChanges } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
   listRepositories,
@@ -42,6 +47,24 @@ const isRepository = async (workspaceId: string, id: RepositoryId): Promise<bool
     .catch(() => false);
 };
 
+/**
+ * The origin of a repository, or nothing for one that never reached it.
+ *
+ * A publish that failed used to leave the origin on the only copy of a design, and no list showed it.
+ * Such a repository has the id of a design with no remote and no branch of the remote. A clone has
+ * its address as its id, so it is told apart also where the remote is empty.
+ */
+const readReachedOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<Repository | undefined> => {
+  const origin = await readOrigin(workspaceId, id);
+  if (origin === undefined || toRepositoryId(origin) === id) return origin;
+
+  const trackingBranches = await listRemoteTrackingBranches(workspaceId, id);
+  return trackingBranches.length === 0 ? undefined : origin;
+};
+
 export const readWorkspace = async (workspaceId: string): Promise<Workspace> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
   const names = await fs.readdir("/").catch(() => []);
@@ -50,7 +73,7 @@ export const readWorkspace = async (workspaceId: string): Promise<Workspace> => 
     names.map(async (id): Promise<LocalRepository | undefined> => {
       if (!(await isRepository(workspaceId, id))) return undefined;
 
-      const origin = await readOrigin(workspaceId, id);
+      const origin = await readReachedOrigin(workspaceId, id);
       return {
         id,
         name: origin === undefined ? id : origin.projectPath,
@@ -121,7 +144,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         branch === undefined
           ? Promise.resolve(0)
           : countCommitsAhead(workspaceId, repository.id, branch),
-        readOrigin(workspaceId, repository.id),
+        readReachedOrigin(workspaceId, repository.id),
       ]);
 
       const designs = paths.filter(isDesignPath).map(toDesignName).sort();
@@ -154,7 +177,7 @@ export const findDesignRepository = async (
 
   for (const repository of listRepositories(await readWorkspace(workspaceId))) {
     const [origin, paths] = await Promise.all([
-      readOrigin(workspaceId, repository.id),
+      readReachedOrigin(workspaceId, repository.id),
       listWorkingPaths(workspaceId, repository.id),
     ]);
     if (origin === undefined && paths.includes(designPath)) return repository.id;
@@ -284,23 +307,67 @@ export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise
 export interface Published {
   /** The branch the commits landed on. */
   branch: string;
+  /** The branches with commits that were not sent. Where there is one, the copy here stays. */
+  keptBranches: string[];
 }
 
+/** The other branches of this repository that hold a commit which `branch` does not. */
+const findBranchesBeyond = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string[]> => {
+  const { log } = await loadGit();
+  const listOids = async (ref: string): Promise<string[]> =>
+    (await log({ fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id), ref })).map(
+      (entry) => entry.oid,
+    );
+
+  const sent = new Set(await listOids(branch));
+  const others = (await listBranches(workspaceId, id)).filter((name) => name !== branch);
+  const isBeyond = await Promise.all(
+    others.map(async (name) => (await listOids(name)).some((oid) => !sent.has(oid))),
+  );
+  return others.filter((_, index) => isBeyond[index]);
+};
+
+/**
+ * Sends the current branch to a repository that somebody chose, and lets go of the copy here.
+ *
+ * That copy is the only one until the push lands, so it goes last, and only where nothing in it is
+ * missing from what was sent. It refuses changes that are not committed, because a push sends
+ * commits. A copy that stays has no origin, as before: a repository with one is in no list of the
+ * designs in this browser.
+ */
 export const publishTo = async (
   workspaceId: string,
   id: RepositoryId,
   origin: Repository,
   defaultBranch: string,
 ): Promise<Published> => {
+  // An edit reaches the disk a moment after somebody makes it.
+  await waitForPendingWrites();
+  if ((await readChanges(workspaceId, id)).length > 0) {
+    throw new Error("Commit your changes first, then publish.");
+  }
+
   const branch = (await readCurrentBranch(workspaceId, id)) ?? defaultBranch;
+  const keptBranches = await findBranchesBeyond(workspaceId, id, branch);
 
   // The origin first, because `push` reads `remote.origin.url` to know where
   // it is going — recording the address IS the configuration step.
   await writeOrigin(workspaceId, id, origin);
-  await pushBranch(workspaceId, id, branch);
-  await removeRepository(workspaceId, id);
+  try {
+    await pushBranch(workspaceId, id, branch);
+  } catch (error) {
+    await removeOrigin(workspaceId, id);
+    throw error;
+  }
 
-  return { branch };
+  if (keptBranches.length > 0) await removeOrigin(workspaceId, id);
+  else await removeRepository(workspaceId, id);
+
+  return { branch, keptBranches };
 };
 
 export interface RepositoryCopy {
@@ -325,7 +392,7 @@ export const copyRepository = async ({
 }: RepositoryCopy): Promise<void> => {
   if (fromWorkspaceId === toWorkspaceId)
     throw new Error("copyRepository: it is in that store already");
-  if ((await readOrigin(fromWorkspaceId, id)) !== undefined) {
+  if ((await readReachedOrigin(fromWorkspaceId, id)) !== undefined) {
     throw new Error("copyRepository: a repository with a remote is not copied between stores");
   }
   const target = getWorkspaceFilesystem(toWorkspaceId).promises;
