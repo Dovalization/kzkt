@@ -1,5 +1,6 @@
 import { formatRps, formatUtilisation } from "@/shared/lib/format";
 
+import type { EdgeStatus } from "@/board/edge-cause";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 
@@ -24,6 +25,13 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
 
 /** A quiet status with errors, which the board writes as "failing" (`formatStatusWord`). */
 export const FAILING_LABEL = "Failing";
+
+/** What the calls on an edge do. */
+export const EDGE_STATUS_LABEL: Record<EdgeStatus, string> = {
+  failing: FAILING_LABEL,
+  retrying: "Retrying",
+  healthy: STATUS_LABEL.healthy,
+};
 
 export const STATUS_VERB: Record<NodeStatus, string> = {
   idle: "goes idle",

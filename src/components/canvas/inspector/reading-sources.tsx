@@ -1,6 +1,5 @@
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 
-import { InfoPopover } from "@/components/ui/info-hint";
 import {
   ERROR_FLOOR,
   formatCostUnits,
@@ -10,9 +9,16 @@ import {
   formatRps,
 } from "@/shared/lib/format";
 
-import { SubjectLink } from "../subject-link";
 import { Formula } from "./formula";
-import { PanelFooter, PanelHeading, PanelLine, PanelRow } from "./health-panel";
+import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
+import {
+  CallLabel,
+  LatencyRow,
+  RateRow,
+  ShareRow,
+  SMALLEST_SHOWN_SHARE,
+  SourcePanel,
+} from "./source-panel";
 
 import type { SourcedReading } from "./node-readings";
 import type { NodeCause } from "@/board/node-cause";
@@ -31,36 +37,6 @@ interface ReadingSourcesInput {
   waitSources: WaitSources;
 }
 
-interface SourcePanelProps {
-  /** The reading that it explains, as its row writes it: "p99". */
-  reading: string;
-  value: string;
-  /** A function gets `close`, for content that closes the panel when it is used. */
-  children: ReactNode | ((close: () => void) => ReactNode);
-}
-
-interface RateRowProps {
-  label: ReactNode;
-  rps: number;
-}
-
-interface LatencyRowProps {
-  label: ReactNode;
-  ms: number;
-}
-
-interface ShareRowProps {
-  label: ReactNode;
-  share: number;
-}
-
-interface CallLabelProps {
-  verb: "From" | "Waits on";
-  nodeId: string;
-}
-
-/** A share that would show as "0.0%". */
-const SMALLEST_SHOWN_SHARE = 0.0005;
 /** The panel names this many calls, and counts the rest. */
 const CALLS_SHOWN_COUNT = 5;
 
@@ -194,55 +170,3 @@ export const buildReadingSources = (
   errors: buildErrorsPanel(input),
   cost: buildCostPanel(input),
 });
-
-function SourcePanel({ reading, value, children }: SourcePanelProps) {
-  return (
-    <span className="self-center">
-      <InfoPopover
-        buttonLabel={`Why ${reading} is ${value}`}
-        popoverLabel={reading}
-        side="left"
-        sideOffset={12}
-        anchorSelector="[data-slot=sidebar-container]"
-        popoverClassName="w-96 max-w-[90vw] p-3 text-sm text-popover-foreground"
-      >
-        {(close) => (
-          <div data-slot="reading-sources" className="flex flex-col gap-2">
-            <PanelHeading>
-              <span>
-                {reading} <span className="font-mono">{value}</span>
-              </span>
-            </PanelHeading>
-            <div className="flex flex-col">
-              {typeof children === "function" ? children(close) : children}
-            </div>
-          </div>
-        )}
-      </InfoPopover>
-    </span>
-  );
-}
-
-/** The panel has room for a long name, so it goes on to a second line and is never cut. */
-function CallLabel({ verb, nodeId }: CallLabelProps) {
-  return (
-    <span className="whitespace-normal">
-      {verb} <SubjectLink subject={{ kind: "node", nodeId }} />
-    </span>
-  );
-}
-
-function RateRow({ label, rps }: RateRowProps) {
-  const rateText = `${formatRps(rps)} rps`;
-  return <PanelRow label={label} value={rateText} />;
-}
-
-function LatencyRow({ label, ms }: LatencyRowProps) {
-  const latencyText = formatLatency(ms);
-  return <PanelRow label={label} value={latencyText} />;
-}
-
-function ShareRow({ label, share }: ShareRowProps) {
-  const shareText = formatErrorRate(share);
-  return <PanelRow label={label} value={shareText} />;
-}

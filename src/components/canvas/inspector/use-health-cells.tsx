@@ -32,6 +32,7 @@ import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { findTakenWithIt } from "./blast-radius";
+import { CauseLine, formatCause, NodeCausePanelRow, toNodeCauseWords } from "./cause-line";
 import { WorkingSweep } from "./health-card";
 import {
   describeImpactOutcome,
@@ -52,7 +53,6 @@ import {
   PanelRow,
   UtilisationMeter,
 } from "./health-panel";
-import { formatNodeCause, NodeCauseLine, NodeCausePanelRow } from "./node-cause-line";
 import { FAILING_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
@@ -207,6 +207,7 @@ const withCause = (
   const failure = failedShare && (
     <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
   );
+  const causeWords = cause && toNodeCauseWords(cause);
   const name = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
 
   return {
@@ -220,8 +221,8 @@ const withCause = (
       caption: "errors",
       heading: <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{FAILING_LABEL}</span>,
     }),
-    name: cause ? `${name}, ${formatNodeCause(cause, design)}` : name,
-    cause: cause && <NodeCauseLine cause={cause} />,
+    name: causeWords ? `${name}, ${formatCause(causeWords, design)}` : name,
+    cause: causeWords && <CauseLine {...causeWords} />,
     detail: (
       <>
         {failure && <PanelRow label="Errors" value={failure} />}
