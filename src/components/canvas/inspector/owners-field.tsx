@@ -33,6 +33,8 @@ interface OwnersFieldProps {
 interface OwnerChipsProps extends OwnersFieldProps {
   /** The owners that apply while there are none here, and the group that names them. */
   inherited?: InheritedOwners;
+  /** The field to type a name is open from the start, for a press that asked to add one. */
+  isAddingAtFirst?: boolean;
 }
 
 interface OwnersSourceProps {
@@ -80,11 +82,17 @@ export function OwnersSource({ inherited }: OwnersSourceProps) {
  * Owners as chips. A chip of its own has a ✕. An inherited one is dashed, and its hover and focus
  * panel names the group, as a link. The field to type a name shows only while one is typed.
  */
-export function OwnerChips({ owners, inherited, onChange }: OwnerChipsProps) {
-  const [isAdding, setAdding] = useState(false);
+export function OwnerChips({
+  owners,
+  inherited,
+  onChange,
+  isAddingAtFirst = false,
+}: OwnerChipsProps) {
+  const [isAdding, setAdding] = useState(isAddingAtFirst);
   const pillRef = useRef<HTMLButtonElement>(null);
   const isReturningFocusRef = useRef(false);
   const shownInherited = owners.length === 0 ? inherited : undefined;
+  const hasNoOwners = owners.length === 0 && shownInherited === undefined;
 
   useEffect(() => {
     if (isAdding || !isReturningFocusRef.current) return;
@@ -140,9 +148,7 @@ export function OwnerChips({ owners, inherited, onChange }: OwnerChipsProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {owners.length === 0 && shownInherited === undefined && (
-        <span className="text-sm text-muted-foreground">None</span>
-      )}
+      {hasNoOwners && !isAdding && <span className="text-sm text-muted-foreground">None</span>}
       {shownInherited?.owners.map((owner) => (
         <InheritedOwner key={owner} owner={owner} group={shownInherited.group} />
       ))}

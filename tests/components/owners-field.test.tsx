@@ -79,15 +79,16 @@ const openNodeOwners = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
-  const openOwners = async (user: ReturnType<typeof userEvent.setup>) => {
+  // A node with no owners says "Add owner", and that press opens the field.
+  const openField = async (user: ReturnType<typeof userEvent.setup>) => {
     if (kind === "node") await openNodeOwners(user);
+    else await user.click(screen.getByRole("button", { name: "Add an owner" }));
   };
+  const emptyWords = kind === "node" ? "Add owner" : "None";
 
-  it("start empty, and say so", async () => {
-    const user = userEvent.setup();
+  it("start empty, and say so", () => {
     mount(kind);
-    await openOwners(user);
-    expect(screen.getByText("None")).toBeDefined();
+    expect(screen.getByText(emptyWords)).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
     expect(readWritten().owners).toBeUndefined();
   });
@@ -95,9 +96,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("gain owners from a field that Add opens, and one undo takes the last back", async () => {
     const user = userEvent.setup();
     mount(kind);
-    await openOwners(user);
-
-    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await openField(user);
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "  Payments {Enter}");
     expect(readWritten().owners).toEqual(["Payments"]);
 
@@ -113,9 +112,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("ignore a name that is already there", async () => {
     const user = userEvent.setup();
     mount(kind);
-    await openOwners(user);
-
-    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await openField(user);
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
     expect(readWritten().owners).toEqual(["Payments"]);
@@ -124,9 +121,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("close the field on Escape with nothing added, and give the focus back to Add", async () => {
     const user = userEvent.setup();
     mount(kind);
-    await openOwners(user);
-
-    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await openField(user);
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Escape}");
     expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add an owner" })).toHaveFocus();
@@ -136,9 +131,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("keep a typed name when the field loses the focus", async () => {
     const user = userEvent.setup();
     mount(kind);
-    await openOwners(user);
-
-    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await openField(user);
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments");
     await user.tab();
     expect(readWritten().owners).toEqual(["Payments"]);
@@ -148,13 +141,22 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("drop the key when the last one goes, so no empty list is written", async () => {
     const user = userEvent.setup();
     mount(kind);
-    await openOwners(user);
-
-    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await openField(user);
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
     await user.click(screen.getByRole("button", { name: "Remove Payments as owner" }));
     expect(readWritten()).not.toHaveProperty("owners");
     expect(screen.getByText("None")).toBeDefined();
+  });
+});
+
+describe("a node with no owners", () => {
+  it("opens with the field ready from Add owner, so that typing goes in at once", async () => {
+    const user = userEvent.setup();
+    mount("node");
+    await openNodeOwners(user);
+
+    expect(screen.getByRole("textbox", { name: "New owner" })).toHaveFocus();
+    expect(screen.queryByText("None")).toBeNull();
   });
 });
 
