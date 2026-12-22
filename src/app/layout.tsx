@@ -2,6 +2,7 @@ import "./globals.css";
 
 import { AppUpdateListener } from "@/components/app-update-listener";
 import { SignOutListener } from "@/components/auth/sign-out-listener";
+import { ConnectNoticeListener } from "@/components/git-provider/connect-notice-listener";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
 import { buildVersionMetadata } from "@/shared/lib/version";
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Toaster />
         <SignOutListener />
         <AppUpdateListener />
+        <ConnectNoticeListener />
       </body>
     </html>
   );

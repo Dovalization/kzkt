@@ -62,10 +62,13 @@ const start = async (path: string) =>
   go((await import("@/app/connect/[gitProvider]/route")).GET, path);
 const choose = async (path: string) =>
   go((await import("@/app/connect/[gitProvider]/repositories/route")).GET, path);
-const comeBackFromInstall = async (cookies: Record<string, string>) =>
+const comeBackFromInstall = async (
+  cookies: Record<string, string>,
+  setupAction: "install" | "request" = "install",
+) =>
   go(
     (await import("@/app/connect/[gitProvider]/installed/route")).GET,
-    "/connect/github/installed?setup_action=install",
+    `/connect/github/installed?setup_action=${setupAction}`,
     cookies,
   );
 
@@ -168,6 +171,24 @@ describe("the choice of repositories", () => {
 
     expect(left.cookie("kzkt.connect-return")).toBe("");
     expect((await comeBackFromInstall({})).to).toBe("/designs/github.com");
+  });
+
+  it("says that a request waits for an owner, on the page that the trip started from", async () => {
+    const left = await choose(
+      `/connect/github/repositories?host=github.com&returnTo=${encodeURIComponent(DESIGN)}`,
+    );
+    const cookies = { "kzkt.connect-return": left.cookie("kzkt.connect-return") ?? "" };
+
+    const requested = await comeBackFromInstall(cookies, "request");
+    expect(requested.to).toBe(DESIGN);
+    expect(requested.cookie("kzkt.connect-notice")).toBe("request-sent");
+    expect((await comeBackFromInstall(cookies)).cookie("kzkt.connect-notice")).toBeUndefined();
+  });
+
+  it("says nothing about a request where the trip did not start here", async () => {
+    const answer = await comeBackFromInstall({}, "request");
+
+    expect(answer.cookie("kzkt.connect-notice")).toBeUndefined();
   });
 
   it("sends nobody to a host that this deployment has no client for", async () => {

@@ -44,6 +44,15 @@ const RETURN_TO = "returnTo=%2Fdesigns%2Flocal%2Fpublic%2Fcheckout";
 const FIXED = "Every commit here is sent, in order, under the message it was written with.";
 
 describe("publishing with nowhere to go yet", () => {
+  it("says that a deployment has no Git provider, and offers no step", async () => {
+    const dialog = await openWith(succeed({ kind: "unconnected", connectable: [] }));
+
+    expect(
+      await dialog.findByText("This deployment has no Git provider. Designs stay in this browser."),
+    ).toBeDefined();
+    expect(dialog.queryByRole("link")).toBeNull();
+  });
+
   it.each<[string, Result<PublishTargets>, string, string, string]>([
     [
       "nobody is signed in",

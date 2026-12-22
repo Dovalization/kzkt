@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 
 import { sceneHref } from "@/app/scenes";
 import {
+  CONNECT_NOTICE_COOKIE,
+  CONNECT_NOTICE_MAX_AGE_MS,
+  REQUEST_SENT_NOTICE,
+} from "@/git-provider/connect-notice";
+import {
   buildReturnCookie,
   CONNECT_RETURN_COOKIE,
   CONNECT_RETURN_MAX_AGE_MS,
@@ -75,6 +80,17 @@ export const buildRepositoryChoiceRedirect = (
     secure: env.NODE_ENV === "production",
     path: "/connect",
     maxAge: CONNECT_RETURN_MAX_AGE_MS / 1000,
+  });
+  return answer;
+};
+
+/** Leaves the notice for the page to show. That page reads it, so it is not `httpOnly`. */
+export const withRequestNotice = (answer: NextResponse): NextResponse => {
+  answer.cookies.set(CONNECT_NOTICE_COOKIE, REQUEST_SENT_NOTICE, {
+    sameSite: "lax",
+    secure: env.NODE_ENV === "production",
+    path: "/",
+    maxAge: CONNECT_NOTICE_MAX_AGE_MS / 1000,
   });
   return answer;
 };

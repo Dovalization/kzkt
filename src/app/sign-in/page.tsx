@@ -20,7 +20,13 @@ export const metadata: Metadata = {
 };
 
 /** A value that is not a path on this site falls back to `/` rather than failing the page. */
-const SignInSearchParams = z.object({ callbackUrl: LocalPath.optional() });
+const SignInSearchParams = z.object({
+  callbackUrl: LocalPath.optional(),
+  error: z.string().optional(),
+});
+
+/** What Auth.js puts in the address where the provider refused, or the person cancelled there. */
+const REFUSED_SIGN_IN = "OAuthCallbackError";
 
 interface SignInPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -38,10 +44,12 @@ interface SignInPageProps {
  */
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
-  const callbackUrl = parsed.success ? parsed.data.callbackUrl : undefined;
+  const { callbackUrl, error } = parsed.success ? parsed.data : {};
   const sso = toSsoConfig(env);
   const isGitHubConfigured =
     toGitProviderClient(env, "github", findClientHost(env, "github")) !== undefined;
+  // Auth.js does not say which provider refused, so with single sign-on this could name the wrong one.
+  const isRefusedByGitHub = error === REFUSED_SIGN_IN && isGitHubConfigured && !sso;
 
   // The header every page has. Its account slot is empty: a sign-in button there would repeat
   // the page.
@@ -56,6 +64,15 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
             kept in this browser, and anybody who uses this browser can open it.
           </p>
         </div>
+
+        {isRefusedByGitHub && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive"
+          >
+            GitHub did not sign you in. Nothing changed.
+          </p>
+        )}
 
         {isGitHubConfigured && (
           <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
