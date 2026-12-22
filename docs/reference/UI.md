@@ -171,7 +171,8 @@ for `region-split`.
 
 The reading beside the meter gives the offered rate against the rate that the node can take at
 today's mix of reads and writes. That is the capacity that the fill uses. A store that charges its
-writes shows less than its replicas times their rate.
+writes shows less than its replicas times their rate. A rate limit refuses requests before the node
+works on them, so the fill of a limited node counts only what the limit lets in.
 
 **The title strip is where identity lives, and the label line above the card is gone**
 _(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name
