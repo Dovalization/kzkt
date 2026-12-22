@@ -2,10 +2,8 @@ import { getGroup } from "kzkt/design/lookup";
 
 import { collectGroupMemberNodeIds, resolvePositions } from "@/board/layout";
 import {
-  buildEdgeSelection,
   buildGroupSelection,
   buildNodeSelection,
-  withToggledEdge,
   withToggledGroup,
   withToggledNode,
 } from "@/board/store";
@@ -71,13 +69,6 @@ export const buildSelectionAfterClick = (
   if (shouldToggle) return withToggledNode(selection, target.nodeId);
   return selection.nodes.has(target.nodeId) ? selection : buildNodeSelection([target.nodeId]);
 };
-
-/** What a click on an edge selects. Shift adds the edge or takes it out, as it does a node. */
-export const buildSelectionAfterEdgeClick = (
-  edgeId: string,
-  selection: Selection,
-  shouldToggle: boolean,
-): Selection => (shouldToggle ? withToggledEdge(selection, edgeId) : buildEdgeSelection(edgeId));
 
 /**
  * A group's own region, away from any node — selects it, and dragging moves

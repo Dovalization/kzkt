@@ -18,14 +18,16 @@ import {
 } from "@/board/picking";
 import { buildProjector, type Point } from "@/board/projection";
 import {
+  buildEdgeSelection,
   EMPTY_SELECTION,
   getCandidateNode,
   type InteractionStore,
   type PlacementSource,
+  withToggledEdge,
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
-import { buildClickOutcome, buildSelectionAfterEdgeClick, MOVE_THRESHOLD_PX } from "./click-target";
+import { buildClickOutcome, MOVE_THRESHOLD_PX } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { createEdgeRelease } from "./edge-release";
 import { buildHoverTarget, getBoardCursorName } from "./hover-target";
@@ -440,7 +442,10 @@ export function attachViewportControls({
 
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       const { selection, setSelection } = interaction.getState();
-      setSelection(buildSelectionAfterEdgeClick(hit.edgeId, selection, event.shiftKey));
+      // Shift adds the edge or takes it out, as it does a node.
+      setSelection(
+        event.shiftKey ? withToggledEdge(selection, hit.edgeId) : buildEdgeSelection(hit.edgeId),
+      );
       return;
     }
 
