@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject } from "react";
 import { getEdge } from "kzkt/design/lookup";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
-import { Hourglass, MessageSquareText, RotateCwFadingClock } from "lucide-react";
+import { Hourglass, Quote, RotateCwFadingClock } from "lucide-react";
 
 import {
   buildEdgeAnnotations,
@@ -210,7 +210,7 @@ export function useEdgePanelContent(
           <Verdict
             key={annotation.key}
             tone={MODE_COLOUR}
-            icon={<MessageSquareText aria-hidden className="size-4" />}
+            icon={<Quote aria-hidden className="size-4" />}
             title={annotation.text}
           />
         ))}

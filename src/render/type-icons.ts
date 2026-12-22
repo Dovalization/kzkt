@@ -31,11 +31,11 @@ import {
   Layers,
   Logs,
   Megaphone,
-  MessageSquareText,
   MessagesSquare,
   MonitorSmartphone,
   Plug2,
   PowerOff,
+  Quote,
   Radio,
   RotateCwFadingClock,
   Scale,
@@ -535,8 +535,7 @@ export const getGroupGlyphIcon = (glyph: GroupGlyph): ResolvedIcon => ({
 /**
  * The mark for a label that does not fit beside its line, and says its words on hover.
  */
-export const buildLabelIcon = (): ResolvedIcon =>
-  buildBadgeIcon("message-square-text", MessageSquareText as IconNode);
+export const buildLabelIcon = (): ResolvedIcon => buildBadgeIcon("quote", Quote as IconNode);
 
 /** Which way each dot's chevron points: away from the card, at what it makes. */
 const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {
