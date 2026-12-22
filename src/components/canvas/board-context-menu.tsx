@@ -23,7 +23,7 @@ import {
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useSelectionActions } from "./node-actions";
+import { useSelectionActions } from "./selection-actions";
 import { components } from "./registry";
 
 import type { ReactNode, RefObject } from "react";

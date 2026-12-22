@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { useSelectionActions } from "../node-actions";
+import { useSelectionActions } from "../selection-actions";
 
 /** The node's actions in its header: the same items as its right-click menu on the board. */
 export function NodeActionsMenu() {
