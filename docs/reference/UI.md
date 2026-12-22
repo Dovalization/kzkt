@@ -1511,8 +1511,10 @@ The inspector shows three groups, in this order:
      reader and in the hover text. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
 2. **What you can change:** the name and the component, then Fleet, then Performance.
-   - Fleet has Replicas, with the "Autoscales" checkbox on the same line. When the checkbox is
-     on, "Max replicas" and "Holds at" follow, with their labels 16 px in.
+   - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
+     off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
+     the max replicas, with "to" between them. "Scales to hold" follows, with the unit
+     "% utilisation". The labels have no indent.
    - Performance has the figures of the component, then "Own error rate", then "Rate limit".
    - A client has no Fleet group. Its count of replicas changes no figure.
 3. **Context:** the notes, the owners, Observed and the limits.
