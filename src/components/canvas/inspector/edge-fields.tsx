@@ -28,10 +28,13 @@ import type { ReactNode } from "react";
  * `read` returning `""` renders the placeholder — which is how "no timeout"
  * stays reachable from the UI rather than only from the initial state.
  */
+/** The number fields of an edge's request classes, in their order on screen. */
+export type RequestClassFields = readonly RequestClassField[];
+
 /** The edge field that holds a number, and so the unit that a class links or unlinks. */
 export type LinkKey = "fanout" | "trafficShare" | "retry" | "timeoutMs";
 
-export interface RequestClassField {
+interface RequestClassField {
   label: string;
   unit?: string;
   min: number;
@@ -73,7 +76,7 @@ export interface EdgeFallbackFieldProps {
 
 interface RequestClassCellProps {
   edge: Edge;
-  field: RequestClassField;
+  field: RequestClassFields[number];
   requestClass: RequestClass;
   /** The input's id, which the line's label names. */
   id: string;
@@ -99,7 +102,7 @@ export const toFieldAbout = (
   edge: Edge,
   field: RequestClassField,
   requestClass: RequestClass,
-  isOnlyClass: boolean,
+  scopeNote: string | undefined,
 ): LineAbout => {
   const isStated = field.isStated(requestClass.id);
   return {
@@ -121,7 +124,7 @@ export const toFieldAbout = (
           field.clear(requestClass.id);
         },
       }),
-      scopeNote: isOnlyClass ? field.oneClassNote : field.everyClassNote,
+      scopeNote,
     },
   };
 };

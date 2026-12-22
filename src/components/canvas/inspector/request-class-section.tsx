@@ -15,11 +15,13 @@ import { useDesignStore } from "../design-provider";
 import { RequestClassCell, toFieldAbout } from "./edge-fields";
 import { SettingGroup, SettingLine } from "./setting-line";
 
-import type { LinkKey, RequestClassField } from "./edge-fields";
+import type { LinkKey, RequestClassFields } from "./edge-fields";
 import type { Edge } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { RequestClass } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
+
+type RequestClassField = RequestClassFields[number];
 
 export interface RequestClassLink {
   /** Whether this class uses the shared value of the field. */
@@ -31,22 +33,35 @@ export interface RequestClassLink {
   describeShared: (key: LinkKey) => string;
 }
 
-interface RequestClassSectionProps {
+export interface RequestClassSectionProps {
   edge: Edge;
   state: EdgeState | undefined;
-  fields: readonly RequestClassField[];
+  fields: RequestClassFields;
   requestClasses: readonly RequestClass[];
   /** The classes that reach this edge's source. Another class has no traffic here. */
   arrivingIds: ReadonlySet<string>;
   sourceName: string;
   isCarried: (requestClassId: string) => boolean;
   onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+  /** What unticking a class does, read with each box. */
+  carriesHelp: string;
   link: RequestClassLink;
+}
+
+interface ClassRowProps {
+  requestClass: RequestClass;
+  meta: string;
+  isSelected: boolean;
+  isCarried: boolean;
+  hasOwnValues: boolean;
+  onSelect: () => void;
+  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+  carriesHelpId: string;
 }
 
 interface ClassLinesProps {
   edge: Edge;
-  fields: readonly RequestClassField[];
+  fields: RequestClassFields;
   requestClass: RequestClass;
   isOnlyClass: boolean;
   /** Absent with one class, where there is nothing to share. */
@@ -84,8 +99,10 @@ export function RequestClassSection({
   sourceName,
   isCarried,
   onCarriedChange,
+  carriesHelp,
   link,
 }: RequestClassSectionProps) {
+  const carriesHelpId = useId();
   const firstCarried = requestClasses.find(
     (requestClass) => arrivingIds.has(requestClass.id) && isCarried(requestClass.id),
   );
@@ -103,21 +120,30 @@ export function RequestClassSection({
     <>
       <SettingGroup heading="Request classes">
         <div role="group" aria-label="Request classes" className="-mx-2 flex flex-col gap-0.5">
-          {requestClasses.map((requestClass) => (
-            <ClassRow
-              key={requestClass.id}
-              requestClass={requestClass}
-              meta={toClassMeta(requestClass, state)}
-              isSelected={requestClass === selected}
-              isCarried={isCarried(requestClass.id)}
-              hasOwnValues={hasOwnValues(requestClass.id)}
-              onSelect={() => {
-                setSelectedId(requestClass.id);
-              }}
-              onCarriedChange={onCarriedChange}
-            />
-          ))}
+          {requestClasses.map((requestClass) => {
+            const meta = toClassMeta(requestClass, state);
+            const isClassCarried = isCarried(requestClass.id);
+            const hasClassOwnValues = hasOwnValues(requestClass.id);
+            return (
+              <ClassRow
+                key={requestClass.id}
+                requestClass={requestClass}
+                meta={meta}
+                isSelected={requestClass === selected}
+                isCarried={isClassCarried}
+                hasOwnValues={hasClassOwnValues}
+                onSelect={() => {
+                  setSelectedId(requestClass.id);
+                }}
+                onCarriedChange={onCarriedChange}
+                carriesHelpId={carriesHelpId}
+              />
+            );
+          })}
         </div>
+        <p id={carriesHelpId} className="sr-only">
+          {carriesHelp}
+        </p>
       </SettingGroup>
       {selected && (
         <>
@@ -142,16 +168,6 @@ export function RequestClassSection({
   );
 }
 
-interface ClassRowProps {
-  requestClass: RequestClass;
-  meta: string;
-  isSelected: boolean;
-  isCarried: boolean;
-  hasOwnValues: boolean;
-  onSelect: () => void;
-  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
-}
-
 function ClassRow({
   requestClass,
   meta,
@@ -160,6 +176,7 @@ function ClassRow({
   hasOwnValues,
   onSelect,
   onCarriedChange,
+  carriesHelpId,
 }: ClassRowProps) {
   const ownNote = hasOwnValues ? ", has values of its own" : "";
   const name = `${requestClass.label}${ownNote}, ${meta}`;
@@ -173,6 +190,7 @@ function ClassRow({
     >
       <Checkbox
         aria-label={`Carries ${requestClass.label}`}
+        aria-describedby={carriesHelpId}
         checked={isCarried}
         onCheckedChange={(checked) => {
           onCarriedChange(requestClass.id, checked);
@@ -207,13 +225,10 @@ export function ClassLines({
 
   const renderLine = (field: RequestClassField, linkSlot: ReactNode) => {
     const fieldId = `${lineId}-${field.sourceKey}-${field.label}`;
+    const scopeNote = isOnlyClass ? field.oneClassNote : field.everyClassNote;
+    const about = toFieldAbout(store, edge, field, requestClass, scopeNote);
     return (
-      <SettingLine
-        key={field.label}
-        label={field.label}
-        htmlFor={fieldId}
-        about={[toFieldAbout(store, edge, field, requestClass, isOnlyClass)]}
-      >
+      <SettingLine key={field.label} label={field.label} htmlFor={fieldId} about={[about]}>
         {linkSlot}
         <RequestClassCell edge={edge} field={field} requestClass={requestClass} id={fieldId} />
       </SettingLine>
@@ -233,6 +248,7 @@ export function ClassLines({
     const sharedWith = otherClasses
       .filter((other) => link.isLinked(key, other.id))
       .map((other) => other.label);
+    const sharedText = link.describeShared(key);
     return (
       <LinkButton
         fieldName={fieldName}
@@ -241,7 +257,7 @@ export function ClassLines({
         isLinked={isLinked}
         isDisabled={isLinked && !link.canUnlink(key, requestClass.id)}
         sharedWith={sharedWith}
-        sharedText={link.describeShared(key)}
+        sharedText={sharedText}
         onToggle={() => {
           link.onLinkChange(key, requestClass.id, !isLinked);
         }}
@@ -302,8 +318,11 @@ function LinkButton({
   onToggle,
   className,
 }: LinkButtonProps) {
+  const action = isDisabled
+    ? `Set a ${label} to give ${requestClass.label} its own.`
+    : `Click to give ${requestClass.label} its own value.`;
   const text = isLinked
-    ? describeLinked(label, requestClass.label, sharedWith, isDisabled)
+    ? `${describeSharing(sharedWith)} ${action}`
     : `Only for ${requestClass.label}. Click to use the shared ${sharedText}.`;
 
   return (
@@ -328,21 +347,10 @@ function LinkButton({
   );
 }
 
-const describeLinked = (
-  label: string,
-  className: string,
-  sharedWith: readonly string[],
-  isDisabled: boolean,
-): string => {
-  const shared =
-    sharedWith.length > 0
-      ? `Shared with ${NAME_LIST.format(sharedWith)}.`
-      : "No other class uses this value.";
-  const action = isDisabled
-    ? `Set a ${label} to give ${className} its own.`
-    : `Click to give ${className} its own value.`;
-  return `${shared} ${action}`;
-};
+const describeSharing = (sharedWith: readonly string[]): string =>
+  sharedWith.length > 0
+    ? `Shared with ${NAME_LIST.format(sharedWith)}.`
+    : "No other class uses this value.";
 
 /** "read · 1.8k rps": the class's kind, and what this edge carries of it. */
 const toClassMeta = (requestClass: RequestClass, state: EdgeState | undefined): string => {

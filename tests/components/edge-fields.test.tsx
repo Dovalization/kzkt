@@ -163,7 +163,8 @@ describe("an edge's numeric field says what its figure rests on", () => {
   it("says that a mark covers every class when the edge carries several", async () => {
     open({ timeoutMs: { byRequestClass: { read: 300, write: 300 } } }, TWO_CLASSES);
 
-    const panel = await openPanel(field("Timeout, Reads"), "Timeout, Reads");
+    const reads = within(screen.getByRole("region", { name: "Reads" }));
+    const panel = await openPanel(reads.getByRole("spinbutton", { name: "Timeout" }), "Timeout");
 
     expect(within(panel).getByText("Marks the timeout for every class.")).toBeInTheDocument();
   });
@@ -171,7 +172,8 @@ describe("an edge's numeric field says what its figure rests on", () => {
   it("gives each field its help as its description, and no help line", () => {
     open({}, TWO_CLASSES);
 
-    expect(field("Timeout, Reads")).toHaveAccessibleDescription(
+    const reads = screen.getByRole("region", { name: "Reads" });
+    expect(within(reads).getByRole("spinbutton", { name: "Timeout" })).toHaveAccessibleDescription(
       /Empty means the caller waits forever/,
     );
     const helps = screen.getAllByText(/Empty means the caller waits forever/);
@@ -211,22 +213,26 @@ describe("an edge's numeric field says what its figure rests on", () => {
 });
 
 describe("an edge that carries two classes", () => {
-  it("puts the two classes side by side, each under its box", () => {
+  it("lists each class with its box, and shows the first class's settings", () => {
     open({}, TWO_CLASSES);
 
-    const boxes = within(screen.getByRole("group", { name: "Request classes" }));
-    expect(boxes.getByRole("checkbox", { name: "Reads" })).toBeChecked();
-    expect(boxes.getByRole("checkbox", { name: "Writes" })).toBeChecked();
-    expect(field("Fan-out, Reads")).toBeVisible();
-    expect(field("Fan-out, Writes")).toBeVisible();
+    const rows = within(screen.getByRole("group", { name: "Request classes" }));
+    expect(rows.getByRole("checkbox", { name: "Carries Reads" })).toBeChecked();
+    expect(rows.getByRole("checkbox", { name: "Carries Writes" })).toBeChecked();
+    expect(rows.getByRole("button", { name: /^Reads/ })).toHaveAttribute("aria-pressed", "true");
+    const reads = screen.getByRole("region", { name: "Reads" });
+    expect(within(reads).getByRole("spinbutton", { name: "Fan-out" })).toBeVisible();
   });
 
-  it("keeps the column of a class it does not carry, with no fields", () => {
+  it("keeps the row of a class it does not carry, and says so in place of its settings", () => {
     open({ carries: ["read"] }, TWO_CLASSES);
 
-    expect(screen.getByRole("checkbox", { name: "Writes" })).not.toBeChecked();
-    expect(field("Fan-out, Reads")).toBeVisible();
-    expect(screen.queryByRole("spinbutton", { name: "Fan-out, Writes" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Carries Writes" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /^Writes/ }));
+
+    const writes = screen.getByRole("region", { name: "Writes" });
+    expect(within(writes).queryByRole("spinbutton")).toBeNull();
+    expect(writes).toHaveTextContent("This edge does not carry Writes.");
   });
 
   it("reads each class's rate in the readings only, not in a second block of readings", () => {
@@ -244,11 +250,12 @@ describe("an edge that carries two classes", () => {
 });
 
 describe("an edge in a workload of three classes or more", () => {
-  it("gives each class a block, headed by the class, its kind and what the edge carries of it", () => {
+  it("lists each class with its kind and what the edge carries of it, as with two", () => {
     open({}, THREE_CLASSES);
 
-    const reads = screen.getByRole("region", { name: "Reads · read · 80 rps" });
+    expect(screen.getByRole("button", { name: "Reads, read · 80 rps" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Writes, write · 20 rps" })).toBeVisible();
+    const reads = screen.getByRole("region", { name: "Reads" });
     expect(within(reads).getByRole("spinbutton", { name: "Fan-out" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Writes · write · 20 rps" })).toBeVisible();
   });
 });
