@@ -331,7 +331,6 @@ function LinkButton({
         render={
           <Button
             aria-label={`${fieldName}. ${text}`}
-            aria-pressed={isLinked}
             variant="ghost"
             size="icon-xs"
             disabled={isDisabled}
