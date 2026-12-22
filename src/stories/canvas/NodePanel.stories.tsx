@@ -511,7 +511,7 @@ export const RateLimited: Story = {
     const nowPanel = await openCellPanel(now);
     await expect(nowPanel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
     await expect(panel.getByRole("textbox", { name: "Replicas" })).toBeVisible();
-    await expect(panel.queryByRole("checkbox", { name: "Autoscales" })).toBeNull();
+    await expect(panel.queryByRole("switch", { name: "Autoscales" })).toBeNull();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },
 };

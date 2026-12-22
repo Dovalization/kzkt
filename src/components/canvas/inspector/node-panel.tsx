@@ -9,10 +9,10 @@ import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { hasNoAnswers } from "@/board/node-figures";
-import { Checkbox } from "@/components/ui/checkbox";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
@@ -30,7 +30,7 @@ import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
-import { LineInput, SettingGroup, SettingLine } from "./setting-line";
+import { LineInput, LinePart, SettingGroup, SettingLine } from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
@@ -551,7 +551,8 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
       );
   };
 
-  const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}%`;
+  // The unit hides while the placeholder shows, so the placeholder carries it.
+  const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}% utilisation`;
 
   // Typed here or stepped on the card: both write the same command, and the
   // buffer follows the card's steps.
@@ -619,77 +620,88 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
     write({ ...policy, targetUtilisation: percent / 100 }, `holds at ${percent.toString()}%`);
   };
 
-  const replicasHelp =
-    policy === undefined
-      ? "How many copies of it run. A fixed fleet answers a spike by shedding, and its bill does not move with traffic."
-      : "How many copies of it run before the scaler adds any.";
-  const replicasAbout = [
-    {
-      name: "Replicas",
-      help: replicasHelp,
-      ...(replicasSource && {
-        source: { source: replicasSource, offered: ["stated"] as const, onChoose: confirmReplicas },
-      }),
-    },
-  ];
-  const ceilingAbout = [
-    {
-      name: "Max replicas",
-      help: `The most replicas the scaler may run. Below ${String(node.replicas)}, the scaler keeps the ${String(node.replicas)} that run now.`,
-    },
-  ];
+  const isAutoscaled = canScale && policy !== undefined;
+  const replicasHelp = isAutoscaled
+    ? "How many copies of it run before the scaler adds any."
+    : "How many copies of it run. A fixed fleet answers a spike by shedding, and its bill does not move with traffic.";
+  const replicasAbout = {
+    name: "Replicas",
+    help: replicasHelp,
+    ...(replicasSource && {
+      source: { source: replicasSource, offered: ["stated"] as const, onChoose: confirmReplicas },
+    }),
+  };
+  const ceilingAbout = {
+    name: "Max replicas",
+    help: `The most replicas the scaler may run. Below ${String(node.replicas)}, the scaler keeps the ${String(node.replicas)} that run now.`,
+  };
   const holdAbout = [
-    { name: "Holds at", help: "The utilisation it scales to keep. Empty holds at the default." },
+    {
+      name: "Scales to hold",
+      help: "The utilisation it scales to keep. Empty holds at the default.",
+    },
   ];
+  const lineAbout = isAutoscaled ? [replicasAbout, ceilingAbout] : [replicasAbout];
+  // Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow.
+  const scalesSwitch = canScale && (
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      Autoscales
+      <Switch checked={isAutoscaled} onCheckedChange={toggle} />
+    </label>
+  );
+  const replicasField = (
+    <LineInput
+      id={replicasId}
+      inputMode="numeric"
+      className="font-mono"
+      value={replicas.text}
+      onChange={(event) => {
+        commitReplicas(event.target.value);
+      }}
+    />
+  );
 
   return (
-    <SettingGroup heading="Fleet">
-      <SettingLine label="Replicas" htmlFor={replicasId} about={replicasAbout}>
-        <LineInput
-          id={replicasId}
-          inputMode="numeric"
-          className="font-mono"
-          value={replicas.text}
-          onChange={(event) => {
-            commitReplicas(event.target.value);
-          }}
-        />
-        {/* Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow. */}
-        {canScale && (
-          <label className="flex shrink-0 items-center gap-2 text-sm">
-            <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />
-            Autoscales
-          </label>
+    <SettingGroup heading="Fleet" action={scalesSwitch}>
+      <SettingLine label="Replicas" htmlFor={replicasId} about={lineAbout}>
+        {isAutoscaled ? (
+          <>
+            <LinePart index={0}>{replicasField}</LinePart>
+            <span aria-hidden className="text-sm text-muted-foreground">
+              to
+            </span>
+            <LinePart index={1}>
+              <LineInput
+                id={ceilingId}
+                inputMode="numeric"
+                className="font-mono"
+                aria-label="Max replicas"
+                value={ceiling.text}
+                onChange={(event) => {
+                  commitCeiling(event.target.value);
+                }}
+              />
+            </LinePart>
+          </>
+        ) : (
+          replicasField
         )}
       </SettingLine>
 
-      {canScale && policy !== undefined && (
-        <>
-          <SettingLine label="Max replicas" htmlFor={ceilingId} isIndented about={ceilingAbout}>
-            <LineInput
-              id={ceilingId}
-              inputMode="numeric"
-              className="font-mono"
-              value={ceiling.text}
-              onChange={(event) => {
-                commitCeiling(event.target.value);
-              }}
-            />
-          </SettingLine>
-          <SettingLine label="Holds at" htmlFor={holdId} isIndented about={holdAbout}>
-            <LineInput
-              id={holdId}
-              inputMode="numeric"
-              className="font-mono"
-              unit="%"
-              placeholder={holdPlaceholder}
-              value={hold.text}
-              onChange={(event) => {
-                commitHold(event.target.value);
-              }}
-            />
-          </SettingLine>
-        </>
+      {isAutoscaled && (
+        <SettingLine label="Scales to hold" htmlFor={holdId} about={holdAbout}>
+          <LineInput
+            id={holdId}
+            inputMode="numeric"
+            className="font-mono"
+            unit="% utilisation"
+            placeholder={holdPlaceholder}
+            value={hold.text}
+            onChange={(event) => {
+              commitHold(event.target.value);
+            }}
+          />
+        </SettingLine>
       )}
     </SettingGroup>
   );

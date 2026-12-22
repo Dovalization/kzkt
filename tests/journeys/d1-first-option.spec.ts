@@ -142,7 +142,7 @@ test("D1.6: a dependency that the team does not run takes a rate limit, and refu
 
   await page.getByRole("combobox", { name: "Component" }).click();
   await page.getByRole("option", { name: "Third-party API" }).click();
-  await expect(page.getByRole("checkbox", { name: "Autoscales" })).toBeHidden();
+  await expect(page.getByRole("switch", { name: "Autoscales" })).toBeHidden();
 
   const limit = page.getByRole("spinbutton", { name: "Rate limit" });
   await limit.fill("1");
