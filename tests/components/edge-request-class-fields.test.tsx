@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -87,41 +87,38 @@ const open = (edgeId: string) =>
     </CanvasProviders>,
   );
 
-/** A class's block of fields, which its heading names: "Reads · read · 800 rps". */
-const toClassFieldsName = (label: string) => new RegExp(`^${label} · `);
-const getClassFields = (label: string) =>
-  screen.getByRole("region", { name: toClassFieldsName(label) });
-const queryClassFields = (label: string) =>
-  screen.queryByRole("region", { name: toClassFieldsName(label) });
+/** A class's field in its column: "Fan-out, Reads". */
+const queryField = (label: string, requestClass: string) =>
+  screen.queryByRole("spinbutton", { name: `${label}, ${requestClass}` });
 
 describe("the per-class fields of an edge", () => {
   it("offer only the classes that can reach its source", () => {
     open("cache-store");
 
-    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
-    expect(queryClassFields("Writes")).not.toBeInTheDocument();
+    expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
+    expect(queryField("Fan-out", "Writes")).not.toBeInTheDocument();
   });
 
   it("offer only the classes the edge carries", () => {
     open("client-cache");
 
-    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
-    expect(queryClassFields("Writes")).not.toBeInTheDocument();
+    expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
+    expect(queryField("Fan-out", "Writes")).not.toBeInTheDocument();
   });
 
-  it("give each field its helper once, whatever the number of classes", () => {
+  it("give each field its help as the field's description", () => {
     open("unwired-store");
 
-    expect(
-      screen.getAllByText("Downstream calls per inbound request. 1 is pass-through."),
-    ).toHaveLength(1);
+    expect(queryField("Fan-out", "Writes")).toHaveAccessibleDescription(
+      expect.stringContaining("Downstream calls per inbound request. 1 is pass-through."),
+    );
   });
 
   it("offer every class where no class reaches the source yet", () => {
     open("unwired-store");
 
-    expect(within(getClassFields("Reads")).getByLabelText("Fan-out")).toBeInTheDocument();
-    expect(within(getClassFields("Writes")).getByLabelText("Fan-out")).toBeInTheDocument();
+    expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
+    expect(queryField("Fan-out", "Writes")).toBeInTheDocument();
   });
 });
 

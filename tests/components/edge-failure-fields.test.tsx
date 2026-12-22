@@ -74,7 +74,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("is a third mode, written as an async edge that is awaited", async () => {
     open();
 
-    await choose("Call", /the caller waits for a reply/);
+    await choose("Call", /^Awaited$/);
 
     expect(written()).toMatchObject({ mode: "async", awaited: true });
   });
@@ -82,7 +82,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge goes back to synchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await choose("Call", /^Synchronous/);
+    await choose("Call", /^Sync$/);
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("awaited");
@@ -91,7 +91,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge becomes plain asynchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await choose("Call", /the caller does not wait/);
+    await choose("Call", /^Async$/);
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("awaited");
