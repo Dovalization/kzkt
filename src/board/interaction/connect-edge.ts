@@ -1,3 +1,5 @@
+import { getNode } from "kzkt/design/lookup";
+
 import { getRouteForNewEdge } from "@/board/release-route";
 
 import type { Design, Edge, EdgeSide } from "kzkt/design/design";
@@ -39,6 +41,17 @@ export interface Connection {
  * Whether a component hands its work over rather than waiting for it: a queue or a stream. An
  * edge out of one is its consumer's pull, and the buffer does not wait on it. A69.
  */
+/** What a pull asked for: its two ends, before the board names their components and the edge. */
+export type ConnectionEnds = Pick<Connection, "from" | "to">;
+
+/** The edge that already calls `toNodeId` from `fromNodeId`, in that direction. */
+export const findEdgeBetween = (
+  design: Pick<Design, "edges">,
+  fromNodeId: string,
+  toNodeId: string,
+): Edge | undefined =>
+  design.edges.find((edge) => edge.from.nodeId === fromNodeId && edge.to.nodeId === toNodeId);
+
 export const handsOver = (component: ComponentDefinition | undefined): boolean =>
   component?.archetype === "queue" || component?.archetype === "stream";
 
@@ -95,4 +108,22 @@ export function planConnect(
     { op: "addEdge", edge },
     ...(route ? [{ op: "setEdgeRoute" as const, edgeId, route }] : []),
   ];
+}
+
+/** `planConnect` for two ends, with the components that the design gives their nodes. */
+export function planConnectEnds(
+  ends: ConnectionEnds,
+  edgeId: string,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): Command[] {
+  const source = getNode(design, ends.from.node);
+  const target = getNode(design, ends.to.node);
+  const connection: Connection = {
+    ...ends,
+    edgeId,
+    source: source && components.get(source.componentId),
+    target: target && components.get(target.componentId),
+  };
+  return planConnect(connection, design, components);
 }

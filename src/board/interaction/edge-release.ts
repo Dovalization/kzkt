@@ -1,8 +1,10 @@
-import { getNode } from "kzkt/design/lookup";
-
 import { buildEdgeEndPatch } from "@/board/edge-end";
 import { getLandingSpot } from "@/board/grow-node";
-import { planConnect } from "@/board/interaction/connect-edge";
+import {
+  type ConnectionEnds,
+  findEdgeBetween,
+  planConnectEnds,
+} from "@/board/interaction/connect-edge";
 import { type BoardShowing, getHitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease } from "@/board/release-route";
 
@@ -11,7 +13,6 @@ import { MOVE_THRESHOLD_PX } from "./click-target";
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore } from "@/board/store";
 import type { DesignStore } from "@/design/store";
-import type { EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
@@ -45,31 +46,13 @@ export const createEdgeRelease = ({
    * rather than four strings: `connect(fromPort, fromNodeId, …)` compiles and
    * draws an edge between the wrong things (CS015).
    */
-  const connect = (
-    from: { fromNodeId: string; fromPortName: string | undefined },
-    to: {
-      node: string;
-      port: string | undefined;
-      side: EdgeSide | undefined;
-      slot: number | undefined;
-    },
-  ) => {
+  const connect = (ends: ConnectionEnds) => {
     const document = design.getState().design;
-    const source = getNode(document, from.fromNodeId);
-    const target = getNode(document, to.node);
-    const connection = {
-      edgeId: crypto.randomUUID(),
-      from: { node: from.fromNodeId, port: from.fromPortName },
-      to,
-      source: source ? components.get(source.componentId) : undefined,
-      target: target ? components.get(target.componentId) : undefined,
-    };
-
     design.getState().dispatch(
       {
         op: "batch",
         label: "connected",
-        commands: planConnect(connection, document, components),
+        commands: planConnectEnds(ends, crypto.randomUUID(), document, components),
       },
       "connected",
     );
@@ -128,12 +111,21 @@ export const createEdgeRelease = ({
     if (targetNode !== undefined && targetNode !== gesture.fromNodeId) {
       const landingPort = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
-      connect(gesture, {
-        node: targetNode,
-        port: landingPort?.portName,
-        side: landingPort?.side,
-        slot: landingPort?.slot,
-      });
+      const ends: ConnectionEnds = {
+        from: { node: gesture.fromNodeId, port: gesture.fromPortName },
+        to: {
+          node: targetNode,
+          port: landingPort?.portName,
+          side: landingPort?.side,
+          slot: landingPort?.slot,
+        },
+      };
+      const existing = findEdgeBetween(document, gesture.fromNodeId, targetNode);
+      if (existing) {
+        interaction.getState().offerSecondEdge(existing.id, ends);
+        return;
+      }
+      connect(ends);
       return;
     }
 
