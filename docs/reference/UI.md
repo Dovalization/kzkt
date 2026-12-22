@@ -1385,6 +1385,11 @@ never mono: "Slowest" and "errors" are labels, and the figures beside them are m
 `SectionHeading`, draws each section head. A unit that is a word, such as "requests" or
 "utilisation", is sans. A unit's symbol, such as "ms" or "%", is mono.
 
+No group heading is smaller than the items under it. A group label in a list, a select, a menu or
+the component palette is 14 px, weight 600, in the foreground colour, with 14 px above it and 4 px
+below it. Each primitive in `components/ui` draws its own labels to this rule. In the palette, the
+components are in the muted colour, and the highlighted component is in the foreground colour.
+
 ### 8.2 Three levels of text colour
 
 The frame has three levels of text, and each level has a role:
