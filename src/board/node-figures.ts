@@ -74,6 +74,9 @@ export const formatIfAbove = (
   format: (value: number) => string,
 ): string | undefined => (value >= floor ? format(value) : undefined);
 
+/** Below this a key is even, and `×1.0` is not a finding. */
+export const MIN_SKEW_RATIO = 1.05;
+
 const UTILISATION: Figure = {
   // The charged rate over the capacity, as a percentage: a write counts at its
   // write cost on a replicated store, and a hot shard lowers the capacity. `1`
@@ -272,7 +275,8 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   datastore: [
     {
       label: "skew penalty",
-      read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
+      read: (state) =>
+        formatIfAbove(state.skewPenalty ?? 0, MIN_SKEW_RATIO, (v) => `×${v.toFixed(1)}`),
     },
     UTILISATION,
     IN_FLIGHT,
@@ -381,7 +385,7 @@ export const formatStatusWord = (state: NodeState): string =>
   isFailingBehindItsStatus(state) ? "failing" : STATUS_WORD[state.status];
 
 /** Failing while its status says it is fine, which `status` cannot say. */
-const isFailingBehindItsStatus = (state: NodeState): boolean => {
+export const isFailingBehindItsStatus = (state: NodeState): boolean => {
   const isStatusQuiet = state.status === "idle" || state.status === "healthy";
   return isStatusQuiet && isFailing(state);
 };
