@@ -55,6 +55,7 @@ import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PlacementHint } from "./placement-hint";
 import { components } from "./registry";
+import { requestClassLatencies } from "./request-class-latency";
 import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
@@ -492,10 +493,18 @@ export function Board() {
    * sources `solution` was actually computed against.
    */
   const { workload } = useSolveInput();
-  const criticalEdges = useMemo(
-    () => findCriticalPathEdgeIds(solvedDesign, solution.edges, toSourceNodeIds(workload)),
-    [solvedDesign, solution, workload],
-  );
+  const criticalEdges = useMemo(() => {
+    // The header names the slowest request class when there are two or more, so the path is that
+    // class's. The headline flags merge every class into one path that no request takes.
+    const latencies = requestClassLatencies(solution.system, workload);
+    const slowestRequestClassId = latencies.length > 1 ? latencies[0]?.requestClassId : undefined;
+    return findCriticalPathEdgeIds(
+      solvedDesign,
+      solution.edges,
+      toSourceNodeIds(workload),
+      slowestRequestClassId,
+    );
+  }, [solvedDesign, solution, workload]);
 
   /**
    * Which request classes are writes, for the renderer's dash pattern. The same
