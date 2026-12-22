@@ -3,7 +3,6 @@
 import { Fragment, useId } from "react";
 
 import { getEffectiveOwners } from "kzkt/design/owners";
-import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
@@ -11,7 +10,6 @@ import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { findNodeCause } from "@/board/node-cause";
 import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +20,7 @@ import { useSolution, useSolveInput } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentGuess } from "./component-guess";
+import { ComponentLine } from "./component-line";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
@@ -120,9 +119,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const compactName = <NodeName {...nameProps} size="compact" />;
   const actionsMenu = <SelectionActionsMenu />;
   const componentGuess = <ComponentGuess node={node} nodeName={title} />;
-  const category = CATEGORY_LABELS[component.category];
-  // The kind of component, when the heading is a name of the user's rather than the kind itself.
-  const subtitle = title === component.title ? category : `${component.title} · ${category}`;
+  const componentLine = <ComponentLine component={component} tag={componentGuess} />;
 
   const compactStatusReading =
     state?.status === "limited"
@@ -203,8 +200,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         name={wholeName}
         compactName={compactName}
         actions={actionsMenu}
-        subtitleTag={componentGuess}
-        subtitle={subtitle}
+        subtitle={componentLine}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         readings={readings?.all ?? []}
@@ -254,20 +250,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <ObservedSection node={node} component={component} state={state} />
-        </>
-      )}
-
-      {component.caveats && component.caveats.length > 0 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-1 p-4">
-            <SectionHeading className="mb-1">Caveats</SectionHeading>
-            {component.caveats.map((claim) => (
-              <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
-                {claim}
-              </p>
-            ))}
-          </section>
         </>
       )}
     </div>
