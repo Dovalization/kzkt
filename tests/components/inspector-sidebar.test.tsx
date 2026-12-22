@@ -37,7 +37,7 @@ describe("the inspector with nothing to show", () => {
     localStorage.clear();
   });
 
-  it("stays closed, and its toggle is greyed and says why", async () => {
+  it("stays closed, and its toggle is dimmed, with the reason for a screen reader and no tooltip", async () => {
     renderSidebar();
 
     const toggle = screen.getByRole("button", { name: "Show the inspector" });
@@ -48,8 +48,12 @@ describe("the inspector with nothing to show", () => {
     fireEvent.keyDown(window, { key: "b", metaKey: true });
     expect(screen.getByText("Inspector closed")).toBeInTheDocument();
 
+    expect(toggle).toHaveAccessibleDescription("Select something to show its inspector");
     await userEvent.hover(toggle);
-    expect(await screen.findByText("Select something to show its inspector")).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    toggle.focus();
+    expect(toggle).toHaveFocus();
   });
 
   it("opens on a selection, and closes when the selection goes", () => {
