@@ -45,7 +45,10 @@ beforeEach(() => {
 describe("where a design can go", () => {
   it("offers what this deployment connects, where nothing is connected", async () => {
     readCurrentConnections.mockResolvedValue({});
-    expect(await fetchTargets()).toEqual({ kind: "unconnected", connectable: ["github"] });
+    expect(await fetchTargets()).toEqual({
+      kind: "unconnected",
+      connectable: [{ gitProvider: "github", host: "github.com" }],
+    });
   });
 
   it.each(["expired", "revoked"] as const)("asks to reconnect one that is %s", async (kind) => {
@@ -72,7 +75,7 @@ describe("where a design can go", () => {
     expect(await fetchTargets()).toMatchObject({
       kind: "listed",
       targets: [],
-      repositoryChoices: [{ url: "https://github.com/apps/kzkt/installations/new" }],
+      choosable: [{ gitProvider: "github", host: "github.com" }],
     });
   });
 });

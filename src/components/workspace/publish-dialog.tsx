@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { ConnectionStep } from "@/components/git-provider/connection-step";
+import { useReturnAddress } from "@/components/git-provider/connection-link";
+import { ConnectionStep, STEP_LINK_CLASS } from "@/components/git-provider/connection-step";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { writePublishReturn } from "@/components/workspace/publish-return";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
@@ -32,6 +34,8 @@ interface PublishDialogProps {
   /** The design's identity, so the new route can open the same one. */
   design: string;
   trigger?: ReactElement;
+  /** Opens at once, for a person who comes back from a step that this dialog sent them to. */
+  isInitiallyOpen?: boolean | undefined;
 }
 
 /** What the picker has, or has not yet, or could not get. */
@@ -47,18 +51,27 @@ interface TargetListProps {
   targets: Targets;
   publishing: string | undefined;
   onPublish: (target: PublishTarget) => void;
+  /** A link here leaves the app, and the person comes back to this dialog. */
+  onLeave: () => void;
 }
 
-export function PublishDialog({ workspaceId, repositoryId, design, trigger }: PublishDialogProps) {
+export function PublishDialog({
+  workspaceId,
+  repositoryId,
+  design,
+  trigger,
+  isInitiallyOpen = false,
+}: PublishDialogProps) {
   const router = useRouter();
-  const [targets, setTargets] = useState<Targets>({ kind: "unopened" });
+  const [targets, setTargets] = useState<Targets>({
+    kind: isInitiallyOpen ? "loading" : "unopened",
+  });
   const [publishing, setPublishing] = useState<string | undefined>(undefined);
 
-  /** Asked for when the dialog opens, not before: it is a provider round trip. */
-  const onOpenChange = (open: boolean) => {
-    if (!open || targets.kind !== "unopened") return;
+  const [isOpen, setIsOpen] = useState(isInitiallyOpen);
+  const returnTo = useReturnAddress();
 
-    setTargets({ kind: "loading" });
+  const loadTargets = () => {
     void fetchPublishTargets().then((answer) => {
       if (!answer.success) announceIfUnauthorized(answer.statusCode);
       if (answer.success) setTargets({ kind: "loaded", listing: answer.data });
@@ -66,6 +79,20 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
       else setTargets({ kind: "failed", reason: answer.message });
     });
   };
+
+  /** Asked for when the dialog opens, not before: it is a provider round trip. */
+  const onOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open || targets.kind !== "unopened") return;
+
+    setTargets({ kind: "loading" });
+    loadTargets();
+  };
+
+  // Once, on the mount that opens the dialog. No event opens it, so no handler asks.
+  useEffect(() => {
+    if (isInitiallyOpen) loadTargets();
+  }, [isInitiallyOpen]);
 
   const publish = (target: PublishTarget) => {
     setPublishing(target.projectPath);
@@ -106,8 +133,16 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
     router.push(sceneHref.repositoryDesign(target.host, target.projectPath, design));
   };
 
+  const hasTargets =
+    targets.kind === "loaded" &&
+    targets.listing.kind === "listed" &&
+    targets.listing.targets.length > 0;
+  const onLeave = () => {
+    writePublishReturn(returnTo);
+  };
+
   return (
-    <Dialog onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       {trigger ? (
         <DialogTrigger render={trigger} />
       ) : (
@@ -121,12 +156,18 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
         <DialogHeader>
           <DialogTitle>Publish this design</DialogTitle>
           <DialogDescription>
-            Every commit here is sent, in order, under the message it was written with. These are
-            the repositories KZKT was installed on — nothing new is created.
+            Every commit here is sent, in order, under the message it was written with.
+            {hasTargets &&
+              " These are the repositories KZKT was installed on — nothing new is created."}
           </DialogDescription>
         </DialogHeader>
 
-        <TargetList targets={targets} publishing={publishing} onPublish={publish} />
+        <TargetList
+          targets={targets}
+          publishing={publishing}
+          onPublish={publish}
+          onLeave={onLeave}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -138,8 +179,8 @@ const toProviderNames = (places: readonly ConnectionPlace[]): string => {
   return names.length === 1 && names[0] !== undefined ? names[0] : "your Git provider";
 };
 
-function TargetList({ targets, publishing, onPublish }: TargetListProps) {
-  const pathname = usePathname();
+function TargetList({ targets, publishing, onPublish, onLeave }: TargetListProps) {
+  const returnTo = useReturnAddress();
 
   if (targets.kind === "loading" || targets.kind === "unopened") {
     return (
@@ -151,10 +192,16 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
   }
 
   if (targets.kind === "signed-out") {
+    const signInHref = sceneHref.signIn(returnTo);
     return (
-      <ConnectionStep steps={[{ label: "Sign in", href: sceneHref.signIn(pathname) }]}>
-        Sign in to publish this design. It stays in this browser.
-      </ConnectionStep>
+      <div className="flex flex-col items-start gap-3 py-6">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Sign in to publish this design. It stays in this browser.
+        </p>
+        <a href={signInHref} className={STEP_LINK_CLASS} onClick={onLeave}>
+          Sign in
+        </a>
+      </div>
     );
   }
 
@@ -163,24 +210,26 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
   }
 
   if (targets.listing.kind === "unconnected") {
-    const connectSteps = targets.listing.connectable.map((gitProvider) => ({
-      label: `Connect ${GIT_PROVIDER_NAME[gitProvider]}`,
-      href: sceneHref.connect(gitProvider),
+    const connectSteps = targets.listing.connectable.map((place) => ({
+      ...place,
+      kind: "connect" as const,
+      label: `Connect ${GIT_PROVIDER_NAME[place.gitProvider]}`,
     }));
     return (
-      <ConnectionStep steps={connectSteps}>
+      <ConnectionStep steps={connectSteps} onLeave={onLeave}>
         Connect a Git provider to publish this design. It stays in this browser until then.
       </ConnectionStep>
     );
   }
 
   if (targets.listing.kind === "unauthorized") {
-    const reconnectSteps = targets.listing.refused.map(({ gitProvider, host }) => ({
-      label: `Reconnect ${GIT_PROVIDER_NAME[gitProvider]}`,
-      href: sceneHref.connect(gitProvider, host),
+    const reconnectSteps = targets.listing.refused.map((place) => ({
+      ...place,
+      kind: "connect" as const,
+      label: `Reconnect ${GIT_PROVIDER_NAME[place.gitProvider]}`,
     }));
     return (
-      <ConnectionStep steps={reconnectSteps}>
+      <ConnectionStep steps={reconnectSteps} onLeave={onLeave}>
         {toProviderNames(targets.listing.refused)} refused this connection, so KZKT cannot list your
         repositories. Reconnect to use it again. Your design stays in this browser.
       </ConnectionStep>
@@ -196,15 +245,16 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
   }
 
   if (targets.listing.targets.length === 0) {
-    const { repositoryChoices } = targets.listing;
-    const choiceSteps = repositoryChoices.map(({ url }) => ({
+    const { choosable } = targets.listing;
+    const choiceSteps = choosable.map((place) => ({
+      ...place,
+      kind: "choose-repositories" as const,
       label: "Choose repositories",
-      href: url,
     }));
     return (
-      <ConnectionStep steps={choiceSteps}>
+      <ConnectionStep steps={choiceSteps} onLeave={onLeave}>
         KZKT has no repository to write to yet. Choose which ones it may use on{" "}
-        {toProviderNames(repositoryChoices)}.
+        {toProviderNames(choosable)}.
       </ConnectionStep>
     );
   }

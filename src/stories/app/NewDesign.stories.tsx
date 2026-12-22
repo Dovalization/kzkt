@@ -143,7 +143,7 @@ const twoRepositories: NonNullable<Parameters<typeof NewDesign>[0]["fetchTargets
   success: true,
   data: {
     kind: "listed",
-    repositoryChoices: [],
+    choosable: [],
     targets: [
       {
         gitProvider: "github",
@@ -214,7 +214,7 @@ const githubRepository: NonNullable<
   success: true,
   data: {
     kind: "listed",
-    repositoryChoices: [],
+    choosable: [],
     targets: [
       {
         gitProvider: "github",
@@ -272,7 +272,7 @@ export const NothingToWrite: Story = {
     ],
     fetchTargets: async () => ({
       success: true,
-      data: { kind: "listed", targets: [], repositoryChoices: [] },
+      data: { kind: "listed", targets: [], choosable: [] },
     }),
   },
   play: async ({ canvas, canvasElement }) => {

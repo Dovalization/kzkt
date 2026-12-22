@@ -4,6 +4,7 @@ import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 
 import type { UnreachableReason } from "@/components/git-provider/unreachable";
+import type { GitProvider } from "@/git-provider/identity";
 import type { GitProviderPort } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
 
@@ -12,6 +13,12 @@ export interface Reached {
   port: GitProviderPort;
   repository: Repository;
   branch: string;
+}
+
+/** Why a repository could not be read, and the provider of the connection that said so. */
+export interface Unreached {
+  reason: UnreachableReason;
+  gitProvider: GitProvider;
 }
 
 /**
@@ -35,7 +42,7 @@ export interface Reached {
 export const findReachedRepository = async (
   host: string,
   projectPath: string,
-): Promise<Reached | UnreachableReason | undefined> => {
+): Promise<Reached | Unreached | undefined> => {
   /*
    * Scoped by the session's own connections, which is what makes a URL safe to
    * take a host from.
@@ -49,7 +56,9 @@ export const findReachedRepository = async (
   if (!connection) return undefined;
 
   const { kind } = connection.credential;
-  if (kind === "expired" || kind === "revoked") return "unauthorized";
+  if (kind === "expired" || kind === "revoked") {
+    return { reason: "unauthorized", gitProvider: connection.gitProvider };
+  }
 
   const port = createGitProviderPort(connection);
   if (!port) return undefined;
@@ -59,7 +68,9 @@ export const findReachedRepository = async (
   // provider refuses with a 401 and a listing that simply does not contain this
   // repository are different answers, and giving both to `notFound` put a bare
   // 404 in front of a refused token.
-  if (listing.kind !== "listed") return listing.kind;
+  if (listing.kind !== "listed") {
+    return { reason: listing.kind, gitProvider: connection.gitProvider };
+  }
 
   const summary = listing.repositories.find((each) => each.repository.projectPath === projectPath);
   if (!summary) return undefined;
@@ -72,6 +83,5 @@ export const findReachedRepository = async (
 };
 
 /** `findReachedRepository` answered with a reason rather than a repository. */
-export const isUnreachable = (
-  reached: Reached | UnreachableReason | undefined,
-): reached is UnreachableReason => typeof reached === "string";
+export const isUnreachable = (reached: Reached | Unreached | undefined): reached is Unreached =>
+  reached !== undefined && "reason" in reached;

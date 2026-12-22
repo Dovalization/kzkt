@@ -46,7 +46,7 @@ describe("reaching a repository through a connection", () => {
     );
     stubFetchWith(new Response("", { status: 401 }));
 
-    expect(await reachAcmeDesigns()).toBe("unauthorized");
+    expect(await reachAcmeDesigns()).toEqual({ reason: "unauthorized", gitProvider: "github" });
   });
 
   it.each(["expired", "revoked"] as const)(
@@ -55,7 +55,7 @@ describe("reaching a repository through a connection", () => {
       findConnectionByHost.mockResolvedValue(connectionWith({ kind }));
       const fetchStub = stubFetchWith(new Response("", { status: 401 }));
 
-      expect(await reachAcmeDesigns()).toBe("unauthorized");
+      expect(await reachAcmeDesigns()).toEqual({ reason: "unauthorized", gitProvider: "github" });
       expect(fetchStub).not.toHaveBeenCalled();
     },
   );

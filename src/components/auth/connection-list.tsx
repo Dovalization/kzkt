@@ -60,6 +60,10 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   const router = useRouter();
 
   const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
+  const repositoryChoiceHref = sceneHref.chooseRepositories(
+    connection.gitProvider,
+    connection.host,
+  );
   const isSignInConnection = connection.source === "sign-in";
   const isReconnectable =
     connection.credentialStatus === "expired" || connection.credentialStatus === "revoked";
@@ -128,7 +132,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
           */}
             {isRepositoryChoiceOffered && (
               <a
-                href={installUrl}
+                href={repositoryChoiceHref}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
               >
                 Choose repositories

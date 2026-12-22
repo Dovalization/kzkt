@@ -1,7 +1,9 @@
+import { ConnectionLink } from "@/components/git-provider/connection-link";
 import { ConnectionStep } from "@/components/git-provider/connection-step";
 import { RemoteRepositoryRows } from "@/components/git-provider/remote-repository-rows";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 
-import type { GitProviderCapability } from "@/git-provider/identity";
+import type { GitProvider, GitProviderCapability } from "@/git-provider/identity";
 import type { ProviderRepository, RepositoryListing } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
 
@@ -17,11 +19,12 @@ interface RepositoryListProps {
    * reach. A rejected one reaches nothing and that is not the same fact.
    */
   listing: RepositoryListing["kind"];
-  /** Absent when there is nothing to install — GitLab, or an OAuth App. */
-  installUrl: string | undefined;
-  /** Absent where this deployment has no client for the connection, so a reconnect is refused. */
-  reconnectHref: string | undefined;
-  gitProviderName: string;
+  gitProvider: GitProvider;
+  host: string;
+  /** False where there is nothing to install: GitLab, or an OAuth App. */
+  canChooseRepositories: boolean;
+  /** False where this deployment has no client for the connection, so a reconnect is refused. */
+  canReconnect: boolean;
 }
 
 export function RepositoryList({
@@ -29,12 +32,14 @@ export function RepositoryList({
   repositories,
   capability,
   listing,
-  installUrl,
-  reconnectHref,
-  gitProviderName,
+  gitProvider,
+  host,
+  canChooseRepositories,
+  canReconnect,
 }: RepositoryListProps) {
+  const gitProviderName = GIT_PROVIDER_NAME[gitProvider];
   if (listing === "unauthorized") {
-    if (reconnectHref === undefined) {
+    if (!canReconnect) {
       return (
         <p className="py-6 text-sm leading-relaxed text-muted-foreground">
           This Git provider is not available on this deployment now.
@@ -42,7 +47,9 @@ export function RepositoryList({
       );
     }
     return (
-      <ConnectionStep steps={[{ label: `Reconnect ${gitProviderName}`, href: reconnectHref }]}>
+      <ConnectionStep
+        steps={[{ kind: "connect", gitProvider, host, label: `Reconnect ${gitProviderName}` }]}
+      >
         {gitProviderName} refused this connection, so KZKT cannot read your repositories. Reconnect
         to use it again.
       </ConnectionStep>
@@ -58,14 +65,12 @@ export function RepositoryList({
     );
   }
 
-  const repositoryChoice =
-    installUrl === undefined
-      ? []
-      : [{ label: `Choose repositories on ${gitProviderName}`, href: installUrl }];
+  const choice = { kind: "choose-repositories", gitProvider, host } as const;
+  const choiceLabel = `Choose repositories on ${gitProviderName}`;
 
   if (repositories.length === 0) {
     return (
-      <ConnectionStep steps={repositoryChoice}>
+      <ConnectionStep steps={canChooseRepositories ? [{ ...choice, label: choiceLabel }] : []}>
         {capability === "repositories"
           ? `Connected to ${gitProviderName}, and no repositories came back.`
           : `Connected to ${gitProviderName}. Choose which repositories KZKT may use.`}
@@ -83,11 +88,11 @@ export function RepositoryList({
       <div className="w-full">
         <RemoteRepositoryRows store={store} repositories={repositories} />
       </div>
-      {repositoryChoice.map(({ label, href }) => (
-        <a key={href} href={href} className="text-sm underline underline-offset-4">
-          {label}
-        </a>
-      ))}
+      {canChooseRepositories && (
+        <ConnectionLink action={choice} className="text-sm underline underline-offset-4">
+          {choiceLabel}
+        </ConnectionLink>
+      )}
     </div>
   );
 }
