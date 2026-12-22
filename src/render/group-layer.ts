@@ -80,12 +80,16 @@ const traceRoundedRectangle = (box: {
 const getGlyphs = (kinds: readonly GroupKind[] | undefined): GroupGlyph[] =>
   (kinds ?? []).flatMap((kind) => GROUP_KIND_LOOK[kind].glyph ?? []);
 
+/** How far outside the panel the ring of a linked group stands, in screen pixels. */
+const LINKED_RING_GAP_PX = 6;
+
 export const renderGroups = (
   graphics: Graphics,
   projector: Projector,
   design: Pick<Design, "nodes" | "layout" | "groups">,
   selectedGroupIds: ReadonlySet<string>,
   groupKindsById: ReadonlyMap<string, readonly GroupKind[]>,
+  linkedGroupId: string | undefined,
 ): void => {
   graphics.clear();
 
@@ -121,6 +125,20 @@ export const renderGroups = (
       width: Math.max(1, (selected ? 2.2 : 1.2) * scale),
       alpha: selected ? 0.9 : 0.7,
     };
+
+    // The ring of a linked group, in the canvas cyan over a soft glow, as a linked node's.
+    if (group.id === linkedGroupId) {
+      const gap = LINKED_RING_GAP_PX;
+      const ring = [
+        topLeft.x - gap,
+        topLeft.y - gap,
+        width + gap * 2,
+        height + gap * 2,
+        cornerRadius + gap,
+      ] as const;
+      graphics.roundRect(...ring).stroke({ color: PALETTE.nodeSelected, width: 8, alpha: 0.18 });
+      graphics.roundRect(...ring).stroke({ color: PALETTE.nodeSelected, width: 2 });
+    }
 
     graphics
       .roundRect(topLeft.x, topLeft.y, width, height, cornerRadius)

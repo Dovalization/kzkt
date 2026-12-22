@@ -4,9 +4,15 @@ import { createElement, Fragment, type ReactNode, useEffect } from "react";
 
 import { getEdgeDisplayNameParts, getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { Group } from "lucide-react";
 
-import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
-import { type LinkedSubject } from "@/board/subject-links";
+import {
+  buildEdgeSelection,
+  buildGroupSelection,
+  buildNodeSelection,
+  type Selection,
+} from "@/board/store";
+import { getSubjectId, type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
@@ -29,13 +35,17 @@ interface NodeNameProps {
   design: Pick<Design, "nodes">;
 }
 
+interface GroupNameProps {
+  groupId: string;
+}
+
 interface EdgeNameProps {
   edgeId: string;
   design: Pick<Design, "nodes" | "edges">;
 }
 
 /**
- * A node or an edge that the frame names. A hover or a focus lights it on the board, or points to
+ * A node, an edge or a group that the frame names. A hover or a focus lights it on the board, or points to
  * it with a marker when it is not in view. A click selects it and brings it into view. It never
  * moves the camera on a hover.
  *
@@ -49,13 +59,10 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
   const edges = useDesign((state) => state.design.edges);
   const design = { nodes, edges };
 
-  const subjectId = subject.kind === "node" ? subject.nodeId : subject.edgeId;
+  const subjectId = getSubjectId(subject);
   const subjectKind = subject.kind;
   useEffect(() => {
-    const unmounted: LinkedSubject =
-      subjectKind === "node"
-        ? { kind: "node", nodeId: subjectId }
-        : { kind: "edge", edgeId: subjectId };
+    const unmounted = toLinkedSubject(subjectKind, subjectId);
     return () => {
       interaction.getState().clearLinked(unmounted);
     };
@@ -68,10 +75,7 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
     interaction.getState().clearLinked(subject);
   };
   const select = (): void => {
-    const selection =
-      subject.kind === "node"
-        ? buildNodeSelection([subject.nodeId])
-        : buildEdgeSelection(subject.edgeId);
+    const selection = buildSubjectSelection(subject);
     interaction.getState().setSelection(selection);
     interaction.getState().requestReveal(subject);
     onSelect?.();
@@ -80,8 +84,10 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
   const content: ReactNode =
     subject.kind === "node" ? (
       <NodeName nodeId={subject.nodeId} design={design} />
-    ) : (
+    ) : subject.kind === "edge" ? (
       <EdgeName edgeId={subject.edgeId} design={design} />
+    ) : (
+      <GroupName groupId={subject.groupId} />
     );
 
   return (
@@ -100,6 +106,27 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
     >
       {content}
     </button>
+  );
+}
+
+const buildSubjectSelection = (subject: LinkedSubject): Selection => {
+  if (subject.kind === "node") return buildNodeSelection([subject.nodeId]);
+  return subject.kind === "edge"
+    ? buildEdgeSelection(subject.edgeId)
+    : buildGroupSelection(subject.groupId);
+};
+
+/** The group's label after the group icon, which the selection bar's Group action also wears. */
+function GroupName({ groupId }: GroupNameProps) {
+  const label = useDesign(
+    (state) => state.design.groups?.find((group) => group.id === groupId)?.label,
+  );
+
+  return (
+    <>
+      <Group aria-hidden className="mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge" />
+      {label ?? groupId.slice(0, 8)}
+    </>
   );
 }
 
