@@ -80,12 +80,6 @@ params:
       Share of requests this component fails by itself. Failures of what
       it calls come on top.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Provider, cache-control policy, invalidation strategy...
-
 baseline:
   replicaCapacityRps: 200000
   serviceTimeMs:

@@ -75,6 +75,10 @@ export const describeChanges = (
         ? `${labelAfter(nodeId)} — observed figures removed`
         : `${labelAfter(nodeId)} — observed ${observedText(after)}`,
     ),
+    ...diff.notesChanged.map(({ nodeId, before, after }) => {
+      const change = before === undefined ? "added" : after === undefined ? "cleared" : "changed";
+      return `${labelAfter(nodeId)} — notes ${change}`;
+    }),
     ...diff.paramsChanged.map(
       ({ nodeId, key, before, after }) =>
         `${labelAfter(nodeId)} ${key} ${before === undefined ? "default" : String(before)} → ${

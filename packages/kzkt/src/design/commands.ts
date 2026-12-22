@@ -471,6 +471,49 @@ const unsetNodeLabel = (
   };
 };
 
+const toNotesInverse = (nodeId: string, previous: string | undefined): Command =>
+  previous === undefined
+    ? { op: "unsetNodeNotes", nodeId }
+    : { op: "setNodeNotes", nodeId, notes: previous };
+
+/**
+ * A node's notes, trimmed at both ends for `setNodeLabel`'s reason. Blank is refused, because
+ * `unsetNodeNotes` already means "no notes".
+ */
+const setNodeNotes = (design: Design, command: CommandWithOp<"setNodeNotes">): CommandResult => {
+  const previous = requireNode(design, "setNodeNotes", command.nodeId).notes;
+  const notes = command.notes.trim();
+
+  if (notes.length === 0) {
+    throw new CommandError("setNodeNotes", "notes cannot be blank: clear them instead");
+  }
+
+  return {
+    inverse: toNotesInverse(command.nodeId, previous),
+    design: mapNode(design, command.nodeId, (node) => ({ ...node, notes })),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
+/** Drops a node's notes. The key goes, so a set and an unset land on the design they started from. */
+const unsetNodeNotes = (
+  design: Design,
+  command: CommandWithOp<"unsetNodeNotes">,
+): CommandResult => {
+  const previous = requireNode(design, "unsetNodeNotes", command.nodeId).notes;
+
+  return {
+    inverse: toNotesInverse(command.nodeId, previous),
+    design: mapNode(design, command.nodeId, (node) => {
+      if (node.notes === undefined) return node;
+
+      const { notes, ...withoutNotes } = node;
+      return withoutNotes;
+    }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
 const toOwnersInverse = (nodeId: string, previous: string[] | undefined): Command =>
   previous === undefined
     ? { op: "unsetNodeOwners", nodeId }
@@ -717,6 +760,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setNodeLabel(design, command);
     case "unsetNodeLabel":
       return unsetNodeLabel(design, command);
+    case "setNodeNotes":
+      return setNodeNotes(design, command);
+    case "unsetNodeNotes":
+      return unsetNodeNotes(design, command);
     case "setNodeOwners":
       return setNodeOwners(design, command);
     case "unsetNodeOwners":

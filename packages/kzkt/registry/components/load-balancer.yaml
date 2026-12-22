@@ -107,12 +107,6 @@ params:
       Share of requests this component fails by itself. Failures of what
       it calls come on top.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: L4 or L7, health checks, sticky sessions, TLS termination...
-
 baseline:
   replicaCapacityRps: 50000
   serviceTimeMs:

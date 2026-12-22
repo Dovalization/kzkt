@@ -335,6 +335,23 @@ export const InheritsOwners: Story = {
   },
 };
 
+/** A node with notes: free text for the people who read the design, which no figure reads. */
+export const WithNotes: Story = {
+  args: {
+    ...imported,
+    node: {
+      ...imported.node,
+      notes: "Capacity from the load test in March.\nThe p99 is from the dashboard, over a week.",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const notes = within(canvasElement).getByRole("textbox", { name: "Notes" });
+    await expect(notes).toHaveValue(
+      "Capacity from the load test in March.\nThe p99 is from the dashboard, over a week.",
+    );
+  },
+};
+
 const observedRate = imported.state?.offeredRps ?? 0;
 
 /**

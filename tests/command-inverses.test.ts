@@ -338,6 +338,29 @@ describe("every command's inverse round-trips", () => {
   });
 
   itRoundTrips(
+    "setNodeNotes over notes that were already there",
+    design({ nodes: [node("api", { notes: "From the load test" }), node("db")] }),
+    { op: "setNodeNotes", nodeId: "api", notes: "From the dashboard, p99 over a week" },
+  );
+
+  itRoundTrips("setNodeNotes on a node that had none", design(), {
+    op: "setNodeNotes",
+    nodeId: "api",
+    notes: "From the dashboard",
+  });
+
+  itRoundTrips(
+    "unsetNodeNotes on a node that has some",
+    design({ nodes: [node("api", { notes: "From the load test" }), node("db")] }),
+    { op: "unsetNodeNotes", nodeId: "api" },
+  );
+
+  itRoundTrips("unsetNodeNotes on a node that has none", design(), {
+    op: "unsetNodeNotes",
+    nodeId: "api",
+  });
+
+  itRoundTrips(
     "setNodeOwners over owners that were already there",
     design({ nodes: [node("api", { owners: ["Checkout"] }), node("db")] }),
     { op: "setNodeOwners", nodeId: "api", owners: ["Payments", "Risk"] },
@@ -588,6 +611,8 @@ describe("coverage", () => {
       setObserved: true,
       setNodeLabel: true,
       unsetNodeLabel: true,
+      setNodeNotes: true,
+      unsetNodeNotes: true,
       setNodeOwners: true,
       unsetNodeOwners: true,
       addEdge: true,

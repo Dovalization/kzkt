@@ -5,6 +5,8 @@ import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
+import { withTextParamOn } from "./text-param";
+
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { EdgePredicate, NodePredicate } from "kzkt/registry/rule";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -19,7 +21,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * neither.
  */
 
-const REGISTRY = buildComponentRegistry();
+const REGISTRY = withTextParamOn(buildComponentRegistry(), "nosql-store");
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

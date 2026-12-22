@@ -20,12 +20,12 @@ nodes:
     replicas: 1
   511173f4-b79b-49a3-b2b0-db765568d8bd:
     componentId: cdn
+    notes: "Hit rate derived from Shopify BFCM 2024: 80M rpm at app servers of 284M rpm at the edge (shopify.engineering/bfcm-readiness-2025)."
     replicas: 1
     autoscale:
       maxReplicas: 16
     params:
       hitRate: 0.72
-      notes: "Hit rate derived from Shopify BFCM 2024: 80M rpm at app servers of 284M rpm at the edge (shopify.engineering/bfcm-readiness-2025)."
     provenance:
       hitRate:
         source: derived
@@ -46,10 +46,10 @@ nodes:
   95c225bc-0884-4649-967e-8152864b2532:
     componentId: nosql-store
     label: Inventory
+    notes: "DynamoDB: each partition delivers at most 3,000 reads and 1,000 writes per second (AWS developer guide). Only reservations (writes) arrive here, so capacity is the write limit, one partition per replica."
     replicas: 4
     params:
       keySkew: 0.8
-      notes: "DynamoDB: each partition delivers at most 3,000 reads and 1,000 writes per second (AWS developer guide). Only reservations (writes) arrive here, so capacity is the write limit, one partition per replica."
       replicaCapacityRps: 1000
       shards: 4
     provenance:
@@ -58,22 +58,22 @@ nodes:
   9fd97932-643e-44bf-bd29-29cc5c8a9ae2:
     componentId: cache
     label: Catalogue cache
+    notes: "Hit rate of Facebook's general-purpose memcached pool ETC, 81.4% (Atikoglu et al., SIGMETRICS 2012)."
     replicas: 4
     autoscale:
       maxReplicas: 16
     params:
       hitRate: 0.814
-      notes: "Hit rate of Facebook's general-purpose memcached pool ETC, 81.4% (Atikoglu et al., SIGMETRICS 2012)."
     provenance:
       hitRate:
         source: measured
   a41b51d9-c2bc-4519-b0c7-48d510f02480:
     componentId: external-api
     label: Payment provider
+    notes: "Stripe live mode: 100 requests per second and 50 requests in progress (docs.stripe.com/rate-limits). Service time: Checkout.com's average authorisation, 380 ms (blog, 2024-10-21). p99 has no public source."
     replicas: 1
     rateLimitRps: 100
     params:
-      notes: "Stripe live mode: 100 requests per second and 50 requests in progress (docs.stripe.com/rate-limits). Service time: Checkout.com's average authorisation, 380 ms (blog, 2024-10-21). p99 has no public source."
       serviceTimeP50Ms: 380
       serviceTimeP99Ms: 1200
     provenance:
@@ -84,22 +84,22 @@ nodes:
   ae81aabe-b391-4950-aad6-17e772592fa2:
     componentId: app-server
     label: Storefront API
+    notes: "Threads: Apache Tomcat's default maxThreads, 200."
     replicas: 16
     autoscale:
       maxReplicas: 100
     params:
       concurrency: 200
-      notes: "Threads: Apache Tomcat's default maxThreads, 200."
     provenance:
       concurrency:
         source: measured
   b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e:
     componentId: app-server
     label: Checkout
+    notes: "Threads: Apache Tomcat's default maxThreads, 200."
     replicas: 2
     params:
       concurrency: 200
-      notes: "Threads: Apache Tomcat's default maxThreads, 200."
     provenance:
       concurrency:
         source: measured

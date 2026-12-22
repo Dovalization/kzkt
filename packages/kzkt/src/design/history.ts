@@ -89,6 +89,8 @@ export type Command =
    */
   | { op: "setNodeLabel"; nodeId: string; label: string }
   | { op: "unsetNodeLabel"; nodeId: string }
+  | { op: "setNodeNotes"; nodeId: string; notes: string }
+  | { op: "unsetNodeNotes"; nodeId: string }
   | { op: "setNodeOwners"; nodeId: string; owners: string[] }
   | { op: "unsetNodeOwners"; nodeId: string }
   | { op: "addEdge"; edge: Edge; index?: number | undefined }
@@ -178,6 +180,8 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("setObserved"), nodeId: z.string(), observed: ObservedFigures }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
     z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),
+    z.object({ op: z.literal("setNodeNotes"), nodeId: z.string(), notes: z.string() }),
+    z.object({ op: z.literal("unsetNodeNotes"), nodeId: z.string() }),
     z.object({
       op: z.literal("setNodeOwners"),
       nodeId: z.string(),

@@ -78,3 +78,32 @@ describe("describeChanges, on the source of a figure", () => {
     ).toEqual(["Orders replicaCapacityRps 400 → 900"]);
   });
 });
+
+describe("describeChanges, on a node's notes", () => {
+  it("says that notes were added, and not what they say", () => {
+    expect(linesAfter({ op: "setNodeNotes", nodeId: "api", notes: "From the load test" })).toEqual([
+      "Orders — notes added",
+    ]);
+  });
+
+  it("says that notes changed or were cleared", () => {
+    const noted = applyCommand(MEASURED, {
+      op: "setNodeNotes",
+      nodeId: "api",
+      notes: "From the load test",
+    }).design;
+    const rewritten = applyCommand(noted, {
+      op: "setNodeNotes",
+      nodeId: "api",
+      notes: "From the dashboard",
+    }).design;
+    const cleared = applyCommand(noted, { op: "unsetNodeNotes", nodeId: "api" }).design;
+
+    expect(
+      describeChanges(diffDesigns(noted, rewritten), noted, rewritten, COMPONENTS, []),
+    ).toEqual(["Orders — notes changed"]);
+    expect(describeChanges(diffDesigns(noted, cleared), noted, cleared, COMPONENTS, [])).toEqual([
+      "Orders — notes cleared",
+    ]);
+  });
+});

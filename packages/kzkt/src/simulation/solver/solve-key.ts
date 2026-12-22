@@ -31,8 +31,21 @@ const toSolverDesign = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Design => {
-  const nodes = design.nodes.map((node) => withoutTextParams(node, components));
-  return nodes.every((node, index) => node === design.nodes[index]) ? design : { ...design, nodes };
+  const nodes = design.nodes.map((node) => withoutNotes(withoutTextParams(node, components)));
+  const edges = design.edges.map(withoutNotes);
+  const isUnchanged =
+    nodes.every((node, index) => node === design.nodes[index]) &&
+    edges.every((edge, index) => edge === design.edges[index]);
+  return isUnchanged ? design : { ...design, nodes, edges };
+};
+
+/** Notes are text for people, and a solve never reads them (invariant 10). */
+const withoutNotes = <Element extends { notes?: string | undefined }>(
+  element: Element,
+): Element => {
+  if (element.notes === undefined) return element;
+  const { notes, ...rest } = element;
+  return rest as Element;
 };
 
 const toSolverWorkload = (workload: SolveInput["workload"]): unknown => ({

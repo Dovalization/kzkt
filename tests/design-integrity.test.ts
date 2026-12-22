@@ -191,8 +191,7 @@ describe("a param that resolves to nothing", () => {
   });
 
   it("accepts the params the component actually declares", () => {
-    // `cache` declares exactly these two, and both are the right kind.
-    expect(problems(withParams({ hitRate: 0.9, notes: "warmed on deploy" }))).toEqual([]);
+    expect(problems(withParams({ hitRate: 0.9 }))).toEqual([]);
   });
 
   it("names a key the component does not declare", () => {
