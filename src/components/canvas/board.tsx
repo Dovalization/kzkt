@@ -37,7 +37,7 @@ import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
-import { buildRevealedCamera, getSubjectAnchor } from "@/board/subject-links";
+import { buildRevealedCamera, getRevealAnchor } from "@/board/subject-links";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
@@ -741,13 +741,6 @@ export function Board() {
     const host = hostRef.current;
     if (!host) return;
 
-    const anchor = getSubjectAnchor(
-      revealRequest.subject,
-      designStore.getState().design,
-      components,
-    );
-    if (!anchor) return;
-
     const size = { width: host.clientWidth, height: host.clientHeight };
     const covered = {
       coveredTopPx: getCoveredTopPx(host),
@@ -755,6 +748,16 @@ export function Board() {
       coveredRightPx: isMobile ? 0 : readInspectorCoverPx(),
     };
     const { camera, setCamera } = interaction.getState();
+    const anchor = getRevealAnchor(
+      revealRequest.subject,
+      designStore.getState().design,
+      components,
+      camera,
+      size,
+      covered,
+    );
+    if (!anchor) return;
+
     setCamera(buildRevealedCamera(camera, anchor, size, covered));
   }, [revealRequest, interaction, designStore, isMobile]);
 
