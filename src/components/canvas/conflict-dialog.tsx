@@ -21,16 +21,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
+import { describeBesideChanges, mergeBeside } from "@/design/merge-beside";
 import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
 
 import { CommitForm } from "./commit-form";
 import { describeChanges } from "./describe-changes";
+import { parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
 import { Reading } from "./inspector/reading";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
-import type { Design } from "kzkt/design/design";
+import type { DesignFileContent } from "@/design/merge-beside";
 import type { SolveInput } from "kzkt/simulation/output";
 
 /**
@@ -65,25 +67,12 @@ const parseTheirs = (text: string, input: SolveInput) => {
 
     return {
       design,
+      workload,
       solution: solve(
         { ...input, design, ...(workload === undefined ? {} : { workload }) },
         { components },
       ),
     };
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * The base, which never needs solving — nobody is choosing it, it is only what
- * the two sides are measured FROM.
- */
-const parseBase = (text: string | undefined): Design | undefined => {
-  if (text === undefined) return undefined;
-
-  try {
-    return fromDesignDocument(parseDesignText(text).document);
   } catch {
     return undefined;
   }
@@ -103,6 +92,21 @@ const summarise = (lines: readonly string[]): string => {
   const shown = lines.slice(0, SHOWN_EDITS).join(", ");
 
   return rest > 0 ? `${shown}, and ${rest.toString()} more` : shown;
+};
+
+/** What one side did since the base: its traffic first, because every figure depends on it. */
+const describeSide = (base: DesignFileContent, side: DesignFileContent): string[] => {
+  const requestClasses = (side.workload ?? base.workload)?.requestClasses ?? [];
+  return [
+    ...describeBesideChanges(base, side),
+    ...describeChanges(
+      diffDesigns(base.design, side.design),
+      base.design,
+      side.design,
+      components,
+      requestClasses,
+    ),
+  ];
 };
 
 export function ConflictDialog() {
@@ -324,33 +328,20 @@ export function ConflictDialog() {
    * log prints — the same vocabulary in both places, so an edit reads the same
    * way whether it is being reported or being reconciled.
    */
-  const base = parseBase(diverged.base?.text);
+  const base = parseDesignFile(diverged.base?.text);
   const attribution =
     base === undefined || theirs === undefined
       ? undefined
       : {
-          mine: summarise(
-            describeChanges(
-              diffDesigns(base, input.design),
-              base,
-              input.design,
-              components,
-              input.workload.requestClasses,
-            ),
-          ),
-          theirs: summarise(
-            describeChanges(
-              diffDesigns(base, theirs.design),
-              base,
-              theirs.design,
-              components,
-              input.workload.requestClasses,
-            ),
-          ),
+          mine: summarise(describeSide(base, input)),
+          theirs: summarise(describeSide(base, theirs)),
         };
 
   const isIndependent =
-    base !== undefined && theirs !== undefined && isDisjoint(base, input.design, theirs.design);
+    base !== undefined &&
+    theirs !== undefined &&
+    isDisjoint(base.design, input.design, theirs.design) &&
+    mergeBeside(base, input, theirs).dropped.length === 0;
 
   const isIdentical =
     difference !== undefined &&
