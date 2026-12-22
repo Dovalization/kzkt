@@ -5,6 +5,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readStoreDesigns } from "@/components/workspace/use-store-designs";
+import { toRepositoryId } from "@/workspace/repository";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
@@ -76,12 +77,14 @@ describe("the designs of a store", () => {
   it("leaves out a repository with a remote, which its host lists", async () => {
     const workspaceId = "store-designs-clone";
     await createDesignAt(workspaceId, "Kept here", "here", EARLIER_MS);
-    const clone = await createDesignAt(workspaceId, "Cloned", "clone", LATER_MS);
-    await writeOrigin(workspaceId, clone.repositoryId, {
-      gitProvider: "github",
-      host: "github.com",
-      projectPath: "acme/platform",
-    });
+    // The id of a clone comes from its address. An id that starts with "local-" is a design that
+    // started here, and it is listed also where a refused publish left it a remote.
+    const origin = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
+    const cloneId = toRepositoryId(origin);
+    await initRepository(workspaceId, cloneId);
+    await writeFile(workspaceId, cloneId, toDesignPath("cloned"), "title: Cloned\n");
+    await commit(workspaceId, cloneId, "Add cloned", AUTHOR);
+    await writeOrigin(workspaceId, cloneId, origin);
 
     const rows = await readStoreDesigns(workspaceId);
 
