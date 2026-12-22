@@ -68,12 +68,6 @@ params:
     help: >-
       Share of requests this component fails by itself.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Provider, delivery protocol, filter policies, DLQ...
-
 baseline:
   replicaCapacityRps: 30000
   serviceTimeMs:

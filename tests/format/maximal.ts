@@ -31,6 +31,7 @@ export const MAXIMAL: Design = {
       id: "zeta",
       componentId: "app-server",
       label: "API",
+      notes: "Capacity from the load test of March.\nThe p99 is from the dashboard.",
       replicas: 3,
       // Deliberately not alphabetical, so the sort has something to do.
       autoscale: { maxReplicas: 24, targetUtilisation: 0.6 },
@@ -83,6 +84,7 @@ export const MAXIMAL: Design = {
       circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openShare: 0.2 },
       fallback: "stale-cache",
       label: "checkout → api",
+      notes: "The timeout is the client default.",
       provenance: { mode: { source: "assumed" }, fanout: { source: "measured" } },
     },
   ],

@@ -149,6 +149,8 @@ export interface DesignDiff {
    * value, in order. `undefined` on either side is a node with no owners of its own.
    */
   ownersChanged: { nodeId: string; before: string[] | undefined; after: string[] | undefined }[];
+  /** A node's notes written, rewritten or cleared. `undefined` on either side is no notes. */
+  notesChanged: { nodeId: string; before: string | undefined; after: string | undefined }[];
   /**
    * A fleet given a scaling policy, taken off one, or moved to a different
    * ceiling. `undefined` on either side is a fixed fleet, which is a real answer
@@ -272,6 +274,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         after: after.label,
       })),
 
+    notesChanged: commonNodes
+      .filter(({ before, after }) => before.notes !== after.notes)
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.notes,
+        after: after.notes,
+      })),
+
     ownersChanged: commonNodes
       .filter(({ before, after }) => !isSameOwners(before.owners, after.owners))
       .map(({ before, after }) => ({
@@ -341,6 +351,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&
   diff.ownersChanged.length === 0 &&
+  diff.notesChanged.length === 0 &&
   diff.autoscaleChanged.length === 0 &&
   diff.rateLimitChanged.length === 0 &&
   diff.observedChanged.length === 0 &&

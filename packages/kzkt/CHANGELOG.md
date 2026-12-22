@@ -13,6 +13,11 @@ rule fires on says so here, because a build can go red with no change to the des
   much the measured times vary. The less they vary, the higher the limit, by up to 7.5%. An import
   of traces marks its service times as measured. Other designs do not change, except a pool whose
   p99 is equal to its p50: its served rate no longer falls at some steps as the traffic increases.
+- **A node and an edge can hold `notes`.** The key is free text, for example where a figure came
+  from. No figure and no rule reads it. A change to it is a change to the design, so a diff shows
+  it. A reader from before the key removes it with no warning.
+- **No component declares the text param `notes` now.** The text that a node held in
+  `params.notes` moves to the node's `notes` when a file is read, and `kzkt fmt` writes it there.
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.

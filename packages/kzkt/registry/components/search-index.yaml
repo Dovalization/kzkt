@@ -115,12 +115,6 @@ params:
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Engine, refresh interval, index/query separation...
-
 baseline:
   replicaCapacityRps: 2000
   serviceTimeMs:

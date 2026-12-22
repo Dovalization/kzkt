@@ -61,6 +61,11 @@ export const NodeInstance = z.object({
   /** ComponentDefinition.id */
   componentId: z.string(),
   label: z.string().optional(),
+  /**
+   * Free text for the people who read the design: where a figure came from, what to check. The
+   * solver never reads it (invariant 10), and the board does not draw it.
+   */
+  notes: z.string().optional(),
   replicas: z.number(),
 
   autoscale: AutoscalePolicy.optional(),
@@ -183,6 +188,11 @@ export const Edge = z.object({
   fallback: z.enum(["none", "stale-cache", "default-value", "fail"]).optional(),
 
   label: z.string().optional(),
+  /**
+   * Free text for the people who read the design: where a figure came from, what to check. The
+   * solver never reads it (invariant 10), and the board does not draw it.
+   */
+  notes: z.string().optional(),
 
   /** Same sparse convention as NodeInstance, and read by as little. */
   provenance: Provenance.optional(),

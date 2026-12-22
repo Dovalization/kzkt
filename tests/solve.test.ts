@@ -8,13 +8,14 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload } from "./bench/designs";
+import { withTextParamOn } from "./text-param";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const REGISTRY = buildComponentRegistry();
+const REGISTRY = withTextParamOn(buildComponentRegistry(), "nosql-store");
 const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({

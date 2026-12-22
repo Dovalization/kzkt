@@ -23,12 +23,6 @@ ports:
       label: Requests
       accepts: [proxy, service, cache]
 
-params:
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Mobile app, server-to-server caller, scheduled job...
-    help: A note that the solver never reads.
+params: []
 
 baseline: {}

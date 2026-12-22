@@ -32,7 +32,7 @@ const CHAIN: Design = {
     // Labelled, so `unsetNodeLabel` has a name to clear. Clearing one that was
     // never there is a no-op, and a no-op replays onto the base perfectly while
     // proving nothing about the arm.
-    { id: "client", componentId: "client", replicas: 1, label: "Web" },
+    { id: "client", componentId: "client", replicas: 1, label: "Web", notes: "The web app" },
     {
       id: "api",
       componentId: "app-server",
@@ -93,6 +93,8 @@ describe("toChangeset reconstructs the far side", () => {
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
+    setNodeNotes: { op: "setNodeNotes", nodeId: "db", notes: "Rates from the dashboard" },
+    unsetNodeNotes: { op: "unsetNodeNotes", nodeId: "client" },
     setNodeOwners: { op: "setNodeOwners", nodeId: "db", owners: ["Payments"] },
     unsetNodeOwners: { op: "unsetNodeOwners", nodeId: "api" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

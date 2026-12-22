@@ -16,6 +16,9 @@ nodes:
   zeta:
     componentId: app-server
     label: API
+    notes: |-
+      Capacity from the load test of March.
+      The p99 is from the dashboard.
     replicas: 3
     autoscale:
       maxReplicas: 24
@@ -89,6 +92,7 @@ edges:
       openShare: 0.2
     fallback: stale-cache
     label: "checkout → api"
+    notes: The timeout is the client default.
     provenance:
       fanout:
         source: measured

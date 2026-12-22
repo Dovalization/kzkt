@@ -76,12 +76,6 @@ params:
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Provider, retrieval tier, lifecycle policy, restore SLA...
-
 baseline:
   serviceTimeMs:
     p50: 180000

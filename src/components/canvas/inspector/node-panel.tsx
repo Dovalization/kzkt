@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
+import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -224,6 +225,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
       <Separator />
       <NodeOwnersField node={node} />
+      <Separator />
+      <NodeNotesField node={node} />
 
       {/* A client is where the traffic enters. It has no figure to compare. */}
       {component.archetype !== "client" && (
@@ -277,6 +280,45 @@ function NodeOwnersField({ node }: { node: NodeInstance }) {
       {...(inherited === undefined ? {} : { inherited })}
       onChange={writeOwners}
     />
+  );
+}
+
+/** Free text that travels with the design. No figure reads it, and the board does not draw it. */
+function NodeNotesField({ node }: { node: NodeInstance }) {
+  const store = useDesignStore();
+  const { text, setText } = useTextBuffer(node.notes ?? "");
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const notes = raw.trim();
+    const command =
+      notes === ""
+        ? ({ op: "unsetNodeNotes", nodeId: node.id } as const)
+        : ({ op: "setNodeNotes", nodeId: node.id, notes } as const);
+
+    store.getState().dispatch(command, notes === "" ? "cleared notes" : "edited notes", {
+      coalesceKey: `notes:${node.id}`,
+    });
+  };
+
+  return (
+    <section className="flex flex-col gap-2 p-4">
+      <label className="flex flex-col gap-2">
+        <SectionHeading as="span">Notes</SectionHeading>
+        <Textarea
+          value={text}
+          rows={3}
+          placeholder="Where a figure came from, what to check"
+          onChange={(event) => {
+            commit(event.target.value);
+          }}
+        />
+      </label>
+      <span className="text-xs text-muted-foreground-subtle">
+        Saved with the design. The model does not read them.
+      </span>
+    </section>
   );
 }
 

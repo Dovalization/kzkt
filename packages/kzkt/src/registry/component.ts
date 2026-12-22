@@ -106,11 +106,7 @@ export const Param = z.discriminatedUnion("kind", [
   z.object({ ...paramBase, kind: z.literal("boolean"), default: z.boolean() }),
   z.object({
     ...paramBase,
-    /**
-     * Free text. Never touches the solver. This is the "implementation
-     * notes" field — the bridge between the deterministic layer and the
-     * language layer. The grader reads it; the maths ignores it.
-     */
+    /** Free text. The solver and the rules never read it. No component in the corpus declares one. */
     kind: z.literal("text"),
     placeholder: z.string().optional(),
     multiline: z.boolean().optional(),

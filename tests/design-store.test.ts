@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
 
+import { withTextParamOn } from "./text-param";
+
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { Command, HistoryEntry } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -52,7 +54,7 @@ const scaleClient = (replicas: number): Command => ({
  * actually authored. `app-server` declares `serviceTimeMs` at 12 and
  * `concurrency` at 128.
  */
-const COMPONENTS = buildComponentRegistry();
+const COMPONENTS = withTextParamOn(buildComponentRegistry(), "app-server");
 
 const normalisingStore = (design: Design = chain()) =>
   createDesignStore(design, buildDefaultWorkload("client"), {

@@ -21,7 +21,7 @@ const CHAIN: Design = {
     // A stated label, for `unsetNodeLabel`'s sake and for the same reason the
     // param below is stated: a clear with nothing to clear is a no-op, and a
     // no-op passes this guard while proving nothing.
-    { id: "client", componentId: "client", replicas: 1, label: "Web" },
+    { id: "client", componentId: "client", replicas: 1, label: "Web", notes: "The web app" },
     // A stated param, so `unsetParam` has something to clear as a standalone
     // command below — the same reason the group beneath exists. `db` is left
     // bare on purpose: the sparse-param test above reads its `from` as
@@ -284,6 +284,8 @@ describe("completeness against the canonical form", () => {
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
+    setNodeNotes: { op: "setNodeNotes", nodeId: "db", notes: "Rates from the dashboard" },
+    unsetNodeNotes: { op: "unsetNodeNotes", nodeId: "client" },
     setNodeOwners: { op: "setNodeOwners", nodeId: "db", owners: ["Payments"] },
     unsetNodeOwners: { op: "unsetNodeOwners", nodeId: "api" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

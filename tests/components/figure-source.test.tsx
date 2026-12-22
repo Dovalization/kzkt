@@ -7,10 +7,12 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 
+import { withTextParamOn } from "../text-param";
+
 import type { CanvasScene } from "@/app/scenes";
 import type { Design, NodeInstance } from "kzkt/design/design";
 
-const components = buildComponentRegistry();
+const components = withTextParamOn(buildComponentRegistry(), "app-server");
 
 const design = (api: Partial<NodeInstance> = {}): Design => ({
   title: "Sources",

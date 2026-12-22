@@ -159,6 +159,7 @@ const buildBreakerValue = (
 const buildNodeValue = (node: NodeInstance): NodeValue => ({
   componentId: node.componentId,
   ...(node.label === undefined ? {} : { label: node.label }),
+  ...(node.notes === undefined ? {} : { notes: node.notes }),
   replicas: node.replicas,
   ...(node.autoscale === undefined
     ? {}
@@ -218,6 +219,7 @@ const buildEdgeValue = (edge: Edge): EdgeValue => ({
     : { circuitBreaker: buildBreakerValue(edge.circuitBreaker) }),
   ...(edge.fallback === undefined ? {} : { fallback: edge.fallback }),
   ...(edge.label === undefined ? {} : { label: edge.label }),
+  ...(edge.notes === undefined ? {} : { notes: edge.notes }),
   ...(edge.provenance === undefined ? {} : { provenance: withSortedKeys(edge.provenance) }),
 });
 
@@ -352,6 +354,24 @@ const buildDesignMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
 };
 
 /**
+ * Moves the text that a node held as the param `notes`, which every component declared until the
+ * key became a field of the node. A node that already has `notes` keeps them first. Blank text goes.
+ */
+const moveParamNotes = (node: NodeInstance): NodeInstance => {
+  const paramNotes = node.params?.["notes"];
+  if (typeof paramNotes !== "string") return node;
+
+  const { notes: _moved, ...otherParams } = node.params ?? {};
+  const { params: _params, ...withoutParams } = node;
+  const notes = [node.notes, paramNotes.trim()].filter(Boolean).join("\n\n");
+  return {
+    ...withoutParams,
+    ...(Object.keys(otherParams).length === 0 ? {} : { params: otherParams }),
+    ...(notes === "" ? {} : { notes }),
+  };
+};
+
+/**
  * The design half, with no workload in it — invariant 4, at the one boundary
  * where a file could have smuggled one in.
  */
@@ -359,7 +379,7 @@ export function fromDesignDocument(document: DesignDocument): Design {
   return {
     ...(document.meta === undefined ? {} : { meta: buildDesignMeta(document.meta) }),
     title: document.title,
-    nodes: buildElementList(document.nodes, (id, value) => ({ id, ...value })),
+    nodes: buildElementList(document.nodes, (id, value) => moveParamNotes({ id, ...value })),
     edges: buildElementList(document.edges, (id, value) => ({ id, ...value })),
     ...(document.groups === undefined
       ? {}

@@ -371,6 +371,7 @@ Keyed by node id. Each value:
 | -------------- | -------------------------------------- | --- | ----- |
 | `componentId`  | string — a `ComponentDefinition` id    | ✓   | @1    |
 | `label`        | string                                 |     | @1    |
+| `notes`        | string                                 |     | @1    |
 | `replicas`     | number                                 | ✓   | @1    |
 | `autoscale`    | mapping, §5.3.1                        |     | @1    |
 | `rateLimitRps` | number for each request class, §5.8    |     | @1    |
@@ -378,6 +379,16 @@ Keyed by node id. Each value:
 | `provenance`   | mapping, §5.5                          |     | @1    |
 | `observed`     | mapping, §5.3.2                        |     | @1    |
 | `owners`       | array of strings                       |     | @1    |
+
+**`notes` is free text for the people who read the design**, for example where a figure came
+from. A writer trims it at the two ends and does not write it empty. A reader MUST NOT let it
+change a figure or a rule result (invariant 10). It is part of the document, so a change to it is
+a change to the design. The same key on an edge (§5.4) has the same meaning. It was added to
+`@1` in place, before the first release. A reader from before the key removes it with no warning.
+
+Before the key, each component declared a text param `notes`. A reader MUST move a string in
+`params.notes` to `notes` when it reads a file. The text goes after notes that the node already
+has, with a blank line between them, and blank text goes. A writer then writes the moved form.
 
 **`rateLimitRps` is the rate limit of the node**, in requests a second. The node admits
 requests up to it and refuses the others at once, with no wait. Absent means no limit. A
@@ -499,6 +510,7 @@ Keyed by edge id. Each value:
 | `circuitBreaker` | mapping, §5.10                                       |     | @1    |
 | `fallback`       | `none` \| `stale-cache` \| `default-value` \| `fail` |     | @1    |
 | `label`          | string                                               |     | @1    |
+| `notes`          | string                                               |     | @1    |
 | `provenance`     | mapping, §5.5                                        |     | @1    |
 
 `from.nodeId` and `to.nodeId` name node ids. An edge that names a node that does not exist

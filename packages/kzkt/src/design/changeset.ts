@@ -119,6 +119,13 @@ export const toChangeset = (
           ? `${nodeId} — name cleared`
           : `${nodeId} — named ${after}${before === undefined ? "" : `, was ${before}`}`,
     })),
+    ...diff.notesChanged.map(({ nodeId, after }) => ({
+      command:
+        after === undefined
+          ? ({ op: "unsetNodeNotes", nodeId } as const)
+          : ({ op: "setNodeNotes", nodeId, notes: after } as const),
+      label: `${nodeLabel(nodeId, afterDesign)} — notes ${after === undefined ? "cleared" : "changed"}`,
+    })),
     ...diff.ownersChanged.map(({ nodeId, after }) => ({
       command:
         after === undefined
@@ -263,6 +270,7 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.ownersChanged.map(({ nodeId }) => `owners:${nodeId}`),
+    ...diff.notesChanged.map(({ nodeId }) => `notes:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.rateLimitChanged.map(({ nodeId }) => `rateLimitRps:${nodeId}`),
     ...diff.observedChanged.map(({ nodeId }) => `observed:${nodeId}`),

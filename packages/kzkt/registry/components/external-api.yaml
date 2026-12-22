@@ -77,12 +77,6 @@ params:
       Share of calls the provider fails by itself. Refusals at its rate
       limit come on top.
 
-  - key: notes
-    label: Implementation notes
-    kind: text
-    multiline: true
-    placeholder: Provider, plan, documented limits, retry and idempotency policy...
-
 baseline:
   serviceTimeMs:
     p50: 200
