@@ -1,7 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { NodeHeader, splitFigure } from "@/components/canvas/inspector/node-header";
+import { splitFigure } from "@/components/canvas/inspector/inspector-header";
+import { NodeHeader } from "@/components/canvas/inspector/node-header";
 
 import type { HeaderReading } from "@/components/canvas/inspector/node-readings";
 import type { ReactNode } from "react";
