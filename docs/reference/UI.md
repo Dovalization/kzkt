@@ -1510,7 +1510,7 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
-2. **What you can change:** the name and the component, then Fleet, then Performance.
+2. **What you can change:** the component, then Fleet, then Performance.
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
      off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
      the max replicas, with "to" between them. "Scales to hold" follows, with the unit
@@ -1522,12 +1522,20 @@ The inspector shows three groups, in this order:
 The readings stay at the top when the form under them scrolls. The node's name above the card is
 20 px, 600. There is 12 px between the card and the readings.
 
+**The name is a button in the header.** A pencil shows at its right end on hover
+and on keyboard focus. A click or Enter changes the button to a field of the same size, with the
+name selected. Enter or a blur keeps the name, and Escape cancels the edit. An empty name shows
+the title of the component. One edit is one undo.
+
+The compact header has the same button. When the board places a node, the field opens with the
+focus, and the board keeps Escape, Delete and undo until the user types.
+
 **One line for each setting.** Each setting is one line: the label on the left, in a column of
 148 px, and the field on the right. There is 8 px between two lines. A long label wraps, and the
 field stays level with the middle of the label.
 
-- Each group has a heading of 16 px, 600, with 8 px under it. The name and the component follow
-  the card and have no heading.
+- Each group has a heading of 16 px, 600, with 8 px under it. The component follows the card and
+  has no heading.
 - A unit is in the field, at its right end. A mark for the source of a figure is in the field,
   before the unit. Figures are mono, and words are sans.
 - The p50 and the p99 of one time share a line. The label gives the unit, for example "Service

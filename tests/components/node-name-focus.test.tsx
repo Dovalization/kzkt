@@ -19,8 +19,8 @@ import type { NodeInstance } from "kzkt/design/design";
 /**
  * A placement asks the inspector to focus the new node's name, so the next keys name it.
  *
- * The board sets `nameFocusNodeId` when it places a card (`board.tsx`), and the field takes focus
- * once and clears the request. Without it, the new card was selected and focus stayed on the page
+ * The board sets `nameFocusNodeId` when it places a card (`board.tsx`). The name in the header opens
+ * as a field, takes focus once, and clears the request. Otherwise the name is a button at rest. Without it, the new card was selected and focus stayed on the page
  * body, where typed letters did nothing.
  */
 
@@ -86,7 +86,8 @@ describe("the name field of a node that was just placed", () => {
   it("leaves focus alone when the node was only selected", () => {
     renderPanel();
 
-    expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "App server", description: "Rename" })).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
   });
 
   it("leaves focus alone when the request names another node", () => {
@@ -96,7 +97,8 @@ describe("the name field of a node that was just placed", () => {
       tap.store?.getState().requestNameFocus("another");
     });
 
-    expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "App server", description: "Rename" })).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
   });
 
   it("takes no focus while the inspector is closed, and clears the request", () => {
@@ -106,7 +108,8 @@ describe("the name field of a node that was just placed", () => {
       tap.store?.getState().requestNameFocus("placed");
     });
 
-    expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "App server", description: "Rename" })).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
     expect(tap.store?.getState().nameFocusNodeId).toBeUndefined();
   });
 

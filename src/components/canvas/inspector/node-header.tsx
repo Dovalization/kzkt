@@ -11,6 +11,10 @@ import type { ReactNode } from "react";
 
 interface NodeHeaderProps {
   title: string;
+  /** The name as a control, in place of the title. */
+  name?: ReactNode;
+  /** The same, in the compact header. */
+  compactName?: ReactNode;
   subtitle: string;
   /** The health card: the status, the headroom and what a stop takes with it. */
   card?: ReactNode;
@@ -59,6 +63,8 @@ const canAnimate = (element: Element): element is HTMLElement =>
  */
 export function NodeHeader({
   title,
+  name,
+  compactName,
   subtitle,
   card,
   compactCard,
@@ -180,7 +186,7 @@ export function NodeHeader({
       {isCompact ? (
         <div className="flex flex-col gap-2 px-4 pt-3 pb-2.5">
           <h2 data-flip="name" className="min-w-0 truncate text-base font-semibold">
-            {title}
+            {compactName ?? title}
           </h2>
           {compactCard}
 
@@ -202,7 +208,7 @@ export function NodeHeader({
         <>
           <div className="flex flex-col gap-1 p-4">
             <h2 data-flip="name" className="text-xl font-semibold">
-              {title}
+              {name ?? title}
             </h2>
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
