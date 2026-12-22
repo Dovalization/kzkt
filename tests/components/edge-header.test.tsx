@@ -176,6 +176,45 @@ describe("the edge inspector's readings", () => {
     expect(panel).toHaveTextContent(/Shoppers waits longest on this call\.$/);
   });
 
+  const readWaitRows = async (entry: Partial<Edge>) => {
+    open("entry", entry);
+    const wait = readingsOf("Shoppers → Checkout API");
+    const mark = wait.getByRole("button", { name: /^Why Caller wait p99 is/ });
+    await userEvent.click(mark);
+    const panel = within(await screen.findByRole("dialog", { name: "Caller wait p99" }));
+    const valueOf = (label: string) => panel.queryByText(label)?.nextSibling?.textContent;
+    return { reading: mark.getAttribute("aria-label")?.split(" is ")[1], valueOf };
+  };
+
+  it("give the wait for the slowest of the calls that the caller makes at once", async () => {
+    const { reading, valueOf } = await readWaitRows({ fanout: 3 });
+
+    expect(valueOf("Slowest of 3 calls")).toBe(reading);
+    expect(valueOf("Calls at once")).toBeUndefined();
+  });
+
+  it("take the fan-out of the class that the caller waits longest for", async () => {
+    const classId = buildDefaultWorkload("client").requestClasses[0]?.id ?? "";
+    const { valueOf } = await readWaitRows({
+      fanout: { byRequestClass: { [classId]: 4 }, default: 2 },
+    });
+
+    expect(valueOf("Slowest of 4 calls")).toBeDefined();
+  });
+
+  it("say how many calls there are where retries leave the slowest without a figure", async () => {
+    const { valueOf } = await readWaitRows({ fanout: 3, retry: { attempts: 2 }, timeoutMs: 60 });
+
+    expect(valueOf("Calls at once")).toBe("3");
+  });
+
+  it("leave the fan-out out for one call", async () => {
+    const { valueOf } = await readWaitRows({});
+
+    expect(valueOf("Slowest of 1 calls")).toBeUndefined();
+    expect(valueOf("Calls at once")).toBeUndefined();
+  });
+
   it("leave the mark out on a call that another call outlasts", () => {
     open("query", {}, [
       { ...call("slow", "orders"), id: "slow", to: { nodeId: "mailer" }, networkMs: 500 },
