@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
-import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workload";
+import { toSourceNodeIds } from "kzkt/simulation/workload";
 
 import { zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
@@ -444,10 +444,9 @@ export function Board() {
   /**
    * One finding per edge, reduced here rather than in the renderer.
    *
-   * The same direction `writeRequestClassIds` goes in: this file is the seam between
-   * the stores and the board, so what crosses it is resolved. `render/` holding
-   * its own idea of which finding is worst would be a second ranking, and the
-   * panel's is the one that exists.
+   * This file is the seam between the stores and the board, so what crosses it
+   * is resolved. `render/` holding its own idea of which finding is worst would
+   * be a second ranking, and the panel's is the one that exists.
    */
   const edgeFindings = useMemo(() => buildWorstFindingBySubject(findings, "edge"), [findings]);
 
@@ -503,16 +502,6 @@ export function Board() {
   }, [solvedDesign, solution, workload]);
 
   /**
-   * Which request classes are writes, for the renderer's dash pattern. The same
-   * RESOLVED `workload` `criticalEdges` above reads — not `state.workload`
-   * pulled fresh from an imperative store subscription, which is how a
-   * scenario-seeded design's dash pattern went stale the first time this was
-   * written: the store's own workload can sit untouched while `scenarioId`
-   * changes what is actually in effect.
-   */
-  const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
-
-  /**
    * The live design handle, and the latest solution for the creation path to
    * pick up.
    *
@@ -534,7 +523,6 @@ export function Board() {
   const openFootersRef = useRef<ReadonlySet<string>>(new Set());
   const footerHoldRef = useRef<FooterHold | null>(null);
   const criticalEdgesRef = useRef(criticalEdges);
-  const writeRequestClassIdsRef = useRef(writeRequestClassIds);
 
   // Before the board draws anything, so the first frame is already at the asked size.
   useEffect(readTargetScale, []);
@@ -559,11 +547,6 @@ export function Board() {
     criticalEdgesRef.current = criticalEdges;
     viewRef.current?.applyViewPatch({ criticalEdges });
   }, [criticalEdges]);
-
-  useEffect(() => {
-    writeRequestClassIdsRef.current = writeRequestClassIds;
-    viewRef.current?.applyViewPatch({ writeRequestClassIds });
-  }, [writeRequestClassIds]);
 
   useEffect(() => {
     edgeBadgesRef.current = edgeBadges;
@@ -831,7 +814,6 @@ export function Board() {
         openFooterNodeIds: openFootersRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        writeRequestClassIds: writeRequestClassIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(
           gesture,

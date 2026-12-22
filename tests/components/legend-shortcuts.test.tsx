@@ -41,7 +41,7 @@ describe("the shortcuts in the legend", () => {
 
 /** The board draws these, and the legend is where a user looks to decode them (UI-33). */
 describe("the marks in the legend", () => {
-  it.each(["Failing", "Retrying", "Losing requests", "Finding", "Asynchronous", "Awaited"])(
+  it.each(["Failing", "Retrying", "Failing calls", "Finding", "Asynchronous", "Awaited"])(
     "name %s, with a sentence behind it",
     async (mark) => {
       render(<LegendPopover />);

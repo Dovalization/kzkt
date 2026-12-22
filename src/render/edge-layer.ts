@@ -2,13 +2,9 @@ import { type Graphics } from "pixi.js";
 
 import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
-import {
-  type EdgeBadgeKind,
-  type FlowTrack,
-  getFlowTracks,
-  RETRYING_AMPLIFICATION_RATIO,
-} from "@/board/edge-badges";
+import { type EdgeBadgeKind } from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS_PX } from "@/board/edge-bends";
+import { type EdgeStatus, getEdgeStatus } from "@/board/edge-cause";
 import {
   ARROWHEAD_SIZE,
   buildEdgePath,
@@ -116,47 +112,14 @@ const getAlpha = (state: EdgeState | undefined): number => {
 };
 
 /**
- * Where a track's colour comes off the ramp.
- *
- * Two inputs, and the worse one wins: requests being LOST outranks requests
- * being retried, because a retry that succeeds cost latency and a timeout cost
- * the request. The thresholds are deliberately coarse — this is a reasoning
- * tool, and "some of this is failing" is the claim it can support. The figures
- * are in the panel.
- *
- * `amplification` is attempted over base — `1` is a call tried once. Its floor
- * is above 1 rather than at it because a settled solve carries a hair of
- * rounding, and every edge on the board tinting faintly red would say nothing.
- */
-const TRACK = { timeoutRate: 0.01, amplification: RETRYING_AMPLIFICATION_RATIO };
-
-/**
- * Where a track sits on the health ramp, as the key rather than the colour.
- *
- * Split from `trackColour` so the edge hover panel can say the same thing in
- * words — "retrying", "losing requests" — without re-deriving the thresholds
- * this decides against. Two readers of one number is exactly the
- * `callerWaitMs` situation; the thresholds live here once.
- */
-export const getTrackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
-  if (track.timeoutRate >= TRACK.timeoutRate) return "failing";
-  if (track.amplification >= TRACK.amplification) return "degraded";
-
-  return "healthy";
-};
-
-/**
- * A track's colour, and healthy is NOT one.
+ * The colour of the dashes, and healthy is NOT one.
  *
  * A healthy flow is near-white — `--canvas-flow` — so the board's rule is one
  * line: **warm means something is wrong, and nothing else does.** Any amber or
  * red anywhere is worth walking toward, and a working board carries none.
  */
-const getTrackColour = (track: FlowTrack): number => {
-  const level = getTrackLevel(track);
-
-  return level === "healthy" ? PALETTE.flow : getThemeColour(TRACK_COLOUR[level]);
-};
+const getFlowColour = (status: EdgeStatus): number =>
+  status === "healthy" ? PALETTE.flow : getThemeColour(TRACK_COLOUR[status]);
 
 /** One dash track: what colour, how far off the curve, which weave, how fast. */
 interface DrawnTrack {
@@ -169,29 +132,10 @@ interface DrawnTrack {
  * Selection collapses to one, because picking an edge out of a graph matters
  * more than reading its traffic while you are already looking at its panel.
  */
-const buildDrawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
+const buildDrawnTracks = (isSelected: boolean, state: EdgeState): DrawnTrack[] => {
   if (isSelected) return [{ colour: PALETTE.nodeSelected }];
-  if (tracks.length === 0) return [];
 
-  /*
-   * ONE track per edge, coloured by its worst kind.
-   *
-   * Worst-kind colouring keeps the one property the split had that mattered: a
-   * cache edge whose writes are timing out while its reads sail through still
-   * reads as troubled rather than reporting a blended average.
-   */
-  const worst = tracks.reduce((left, right) =>
-    LEVEL_RANK[getTrackLevel(right)] > LEVEL_RANK[getTrackLevel(left)] ? right : left,
-  );
-
-  return [{ colour: getTrackColour(worst) }];
-};
-
-/** Failing beats degraded beats healthy — the ranking the whole board paints with. */
-const LEVEL_RANK: Record<ReturnType<typeof getTrackLevel>, number> = {
-  healthy: 0,
-  degraded: 1,
-  failing: 2,
+  return [{ colour: getFlowColour(getEdgeStatus(state)) }];
 };
 
 /**
@@ -380,8 +324,6 @@ export const renderEdges = (
   design: Design,
   byId: Map<string, RenderableNode>,
   selectedEdgeIds: ReadonlySet<string>,
-  /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
-  writeRequestClassIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
@@ -519,7 +461,7 @@ export const renderEdges = (
       });
 
     if (state && state.attemptedRps > 0) {
-      buildDrawnTracks(isSelected, getFlowTracks(state, writeRequestClassIds)).forEach((track) => {
+      buildDrawnTracks(isSelected, state).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
           /*
            * NEGATIVE, so the dashes travel source → target.

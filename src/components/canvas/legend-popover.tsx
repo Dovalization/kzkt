@@ -88,14 +88,14 @@ export function LegendPopover() {
             <span className="text-muted-foreground">Moving</span>
           </LegendRow>
           <ExplainedRow
-            marker={<WeaveSwatch tone={TRACK_COLOUR.degraded} />}
+            marker={<WeaveSwatch tone={TRACK_COLOUR.retrying} />}
             label="Retrying"
             meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
           />
           <ExplainedRow
             marker={<WeaveSwatch tone={TRACK_COLOUR.failing} />}
-            label="Losing requests"
-            meaning="Some calls on this edge time out, and those requests get no answer. Its hover panel gives the share."
+            label="Failing calls"
+            meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
           />
         </LegendSection>
 

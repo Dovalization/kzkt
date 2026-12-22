@@ -172,7 +172,7 @@ export const isQuietStatus = (status: NodeStatus): boolean =>
 
 export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
-  degraded: "warning",
+  retrying: "warning",
   failing: STATUS_COLOUR.saturated,
 } as const satisfies Record<string, Tone>;
 

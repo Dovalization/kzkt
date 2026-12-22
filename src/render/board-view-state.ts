@@ -56,7 +56,7 @@ export interface BoardViewState {
   /**
    * The marks each edge draws, in row order — the same map the hit test is given.
    *
-   * Resolved before it crosses this seam, like `writeRequestClassIds` and `edgeFindings`.
+   * Resolved before it crosses this seam, like `edgeFindings`.
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
@@ -87,10 +87,6 @@ export interface BoardViewState {
    * the distinction matters.
    */
   criticalEdges: ReadonlySet<string>;
-  /**
-   * Which traffic segments are writes, for the colour of an edge's flow.
-   */
-  writeRequestClassIds: ReadonlySet<string>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /**

@@ -8,7 +8,7 @@ import {
   findCallFailure,
   getEdgeStatus,
 } from "@/board/edge-cause";
-import { TEXT_TONE, type Tone, TRACK_COLOUR } from "@/shared/lib/colours";
+import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
@@ -63,12 +63,6 @@ interface EdgeSourcesInput extends EdgeReadingsInput {
   timeoutMs: number | undefined;
 }
 
-const EDGE_STATUS_TONE: Record<EdgeStatus, Tone> = {
-  failing: TRACK_COLOUR.failing,
-  retrying: TRACK_COLOUR.degraded,
-  healthy: TRACK_COLOUR.healthy,
-};
-
 const formatAmplification = (state: EdgeState): string => `${state.amplification.toFixed(2)}×`;
 
 const describeTimeouts = (timeoutMs: number | undefined): string =>
@@ -90,7 +84,7 @@ const buildStatusCell = (
   design: Pick<Design, "nodes">,
 ): HealthCellWords => {
   const label = EDGE_STATUS_LABEL[status];
-  const tone = EDGE_STATUS_TONE[status];
+  const tone = TRACK_COLOUR[status];
   // The compact card of an edge has one tile, so the tile has room for the word.
   const word = <span className="font-sans">{label}</span>;
   const base = { kind: "now" as const, label, tone };
