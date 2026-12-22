@@ -144,7 +144,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         A graph or cluster walk, not a point lookup — costs more than
-        `search-index`'s term match and varies more, since query cost
+        the search index's term match and varies more, since query cost
         depends on how far the walk has to go for the requested recall.
     queueCapacity:
       tier: estimate
@@ -160,7 +160,7 @@ baseline:
         neighbour query is CPU-bound in a way a keyword search is not, so fewer
         run at once. No published default supports it: Milvus, Weaviate and
         Qdrant do not converge on one, which is the same reason this component
-        has no `db.system.name` value to import by.
+        has no db.system.name value to import by.
     costUnits:
       tier: rule-of-thumb
       note: >-

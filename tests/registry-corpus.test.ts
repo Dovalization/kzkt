@@ -304,6 +304,12 @@ describe("a malformed component", () => {
     );
   });
 
+  it("rejects a backtick in words the inspector prints", () => {
+    expect(() => parseBroken("backtick-in-caveat.yaml")).toThrow(
+      /caveats\.0[\s\S]*a backtick or \*\* appears on screen/,
+    );
+  });
+
   it("rejects `affects` on a param kind the solver never reads", () => {
     expect(() => parseBroken("affects-on-text-param.yaml")).toThrow(
       /params\.0\.affects[\s\S]*only a number param reaches the solver/,

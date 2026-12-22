@@ -1,0 +1,19 @@
+# The API gateway shipped this: "that is `cdn`'s job" reached the inspector with its
+# backticks, and named the CDN by an id that the user never sees.
+schema: kzkt/component@1
+id: broken.backtick_in_caveat
+title: Broken
+archetype: stream
+category: messaging
+summary: Names another component by its id in a caveat.
+caveats:
+  - Does not cache responses (that is `cdn`'s job)
+ports:
+  in:
+    - key: produce
+      label: Produced by
+baseline:
+  replicaCapacityRps: 40000
+  confidence:
+    replicaCapacityRps:
+      tier: estimate

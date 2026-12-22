@@ -134,13 +134,13 @@ baseline:
       note: >-
         The socket accept queue, and one replica is one nginx process:
         nginx asks the kernel for 511, and Linux caps any backlog at
-        `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it.
+        net.core.somaxconn — 4096 since kernel 5.4, 128 before it.
     concurrency:
       tier: rule-of-thumb
       note: >-
         Twice the gateway's, and for the reason a proxy that only
         forwards can hold more than one that also authenticates and rate-limits:
-        nginx's `worker_connections` × cores, with the per-connection work small
+        nginx's worker_connections × cores, with the per-connection work small
         enough that the connection count is the only real bound.
     costUnits:
       tier: rule-of-thumb

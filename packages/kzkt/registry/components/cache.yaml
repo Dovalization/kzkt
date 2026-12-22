@@ -21,7 +21,7 @@ caveats:
   - Does not help writes — every write still reaches the datastore behind it
   - Does not guarantee consistency with the datastore; a stale hit is a hit
   - Does not get slower as it fills; eviction keeps memory bounded, not latency
-  - Does not model the same engine used for locks, counters or sessions — that is `keyvalue-store`, because nothing sits behind it for a miss to reach
+  - Does not model the same engine used for locks, counters or sessions — that is the key-value store, because nothing sits behind it for a miss to reach
 
 icon: database-zap
 
@@ -106,7 +106,7 @@ baseline:
     queueCapacity:
       tier: vendor-claim
       note: >-
-        What Redis actually asks the kernel for: `tcp-backlog` defaults to
+        What Redis actually asks the kernel for: tcp-backlog defaults to
         511. The queue
         here is connections waiting to be accepted, not commands waiting to
         run — an in-memory engine runs them as fast as it accepts them.
@@ -114,7 +114,7 @@ baseline:
       tier: vendor-claim
       note: >-
         Deliberately BELOW what the engine allows: Redis defaults
-        `maxclients` to 10,000 and this is 4,096. Connections are not what
+        maxclients to 10,000 and this is 4,096. Connections are not what
         bounds an in-memory store — it answers about as fast as it accepts — so
         the lower figure is a claim about a sensible deployment rather than
         about the engine's limit. Raising it to 10,000 would change almost

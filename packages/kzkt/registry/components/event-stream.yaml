@@ -158,7 +158,7 @@ baseline:
       note: >-
         Producer and consumer connections against a broker that holds
         a partitioned log. Kafka bounds its request handling with
-        `queued.max.requests` and its network threads separately, neither of
+        queued.max.requests and its network threads separately, neither of
         which is a per-connection limit, so this is a deployment-shaped guess
         rather than a documented default.
     costUnits:

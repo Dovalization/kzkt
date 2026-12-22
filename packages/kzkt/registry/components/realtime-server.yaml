@@ -105,7 +105,7 @@ baseline:
       note: >-
         A single event-driven process, memory-bound at 20–50 KB per connection.
         Published figures spread about 24× across the same question — roughly
-        10–30k per process for Socket.IO, 50–100k for a plain `ws` server, and
+        10–30k per process for Socket.IO, 50–100k for a plain ws server, and
         240k on a node with the file-descriptor limit and TCP stack tuned for
         it. This is the low end of the untuned range, deliberately, and it is
         the first number to replace with your own.
