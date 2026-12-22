@@ -5,6 +5,7 @@ import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { HeadroomProvider } from "./headroom-provider";
 import { InteractionProvider } from "./interaction-provider";
+import { SelectionKeeper } from "./selection-keeper";
 import { SolutionProvider } from "./solution-provider";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -42,6 +43,7 @@ export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
   return (
     <DesignProvider scene={scene}>
       <InteractionProvider>
+        <SelectionKeeper />
         <SolutionProvider>
           <AttemptProvider>
             <FindingsProvider>

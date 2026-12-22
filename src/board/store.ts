@@ -4,7 +4,7 @@ import { GRID_STEP, type SnapStep } from "@/board/grid";
 import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 
-import type { EdgeSide } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
  * Everything about how you are looking at the document, and nothing that is the
@@ -254,6 +254,29 @@ export const buildGroupSelection = (id: string): Selection => ({
   edges: new Set(),
   groups: new Set([id]),
 });
+
+/**
+ * The selection without the ids the document no longer holds, or the same object when it holds
+ * them all. An undo can take away what is selected, and a dead id keeps the inspector open on
+ * nothing.
+ */
+export const keepSelectionInDesign = (selection: Selection, design: Design): Selection => {
+  const nodeIds = new Set(design.nodes.map((node) => node.id));
+  const edgeIds = new Set(design.edges.map((edge) => edge.id));
+  const groupIds = new Set((design.groups ?? []).map((group) => group.id));
+
+  const nodes = [...selection.nodes].filter((id) => nodeIds.has(id));
+  const edges = [...selection.edges].filter((id) => edgeIds.has(id));
+  const groups = [...selection.groups].filter((id) => groupIds.has(id));
+
+  const isUnchanged =
+    nodes.length === selection.nodes.size &&
+    edges.length === selection.edges.size &&
+    groups.length === selection.groups.size;
+  if (isUnchanged) return selection;
+
+  return { nodes: new Set(nodes), edges: new Set(edges), groups: new Set(groups) };
+};
 
 /** Every number a traffic sweep needs, so the store decides none of them. */
 export interface TrafficSweepOptions {
