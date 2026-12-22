@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { useCommandState } from "@/components/ui/command";
 
-import { useInteractionStore } from "./interaction-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -32,7 +32,9 @@ export function PalettePreview({ byValue }: PalettePreviewProps) {
   // `cmdk` owns which row is highlighted, and a second copy of an answer it
   // already has is a copy that can disagree with it.
   const value = useCommandState((state) => state.value);
-  const componentId = value === undefined ? undefined : byValue.get(value)?.id;
+  // The list changes while the palette closes, and its first row is then highlighted.
+  const isOpen = useInteraction((state) => state.isPaletteOpen);
+  const componentId = !isOpen || value === undefined ? undefined : byValue.get(value)?.id;
 
   useEffect(() => {
     const { setPreviewedComponent } = interaction.getState();
