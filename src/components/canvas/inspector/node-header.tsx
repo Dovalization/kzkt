@@ -17,6 +17,8 @@ interface NodeHeaderProps {
   compactName?: ReactNode;
   /** A control at the right end of the name's line, as the node's ⋯ menu. */
   actions?: ReactNode;
+  /** A tag after the subtitle, as the mark of a guessed component. */
+  subtitleTag?: ReactNode;
   subtitle: string;
   /** The health card: the status, the headroom and what a stop takes with it. */
   card?: ReactNode;
@@ -69,6 +71,7 @@ export function NodeHeader({
   compactName,
   actions,
   subtitle,
+  subtitleTag,
   card,
   compactCard,
   readings,
@@ -219,7 +222,10 @@ export function NodeHeader({
               </h2>
               {actions}
             </div>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm text-muted-foreground">{subtitle}</p>
+              {subtitleTag}
+            </div>
           </div>
           {hasReadings && <Separator />}
           {hasReadings && (

@@ -240,10 +240,6 @@
       "recoverySentence": 1,
       "shownTickLabels": 1
     },
-    "src/components/canvas/inspector/component-field.tsx": {
-      "change": 1,
-      "confirm": 1
-    },
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
       "confirmDirection": 1,
