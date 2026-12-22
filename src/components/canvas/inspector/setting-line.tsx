@@ -29,12 +29,16 @@ interface SettingGroupProps {
   heading?: string;
   /** A control at the right end of the heading line, as the switch that turns a group's lines on. */
   action?: ReactNode;
+  /** Quiet words after the heading that qualify every field under it, as "per replica". */
+  subtitle?: string | undefined;
   /** Whether the group is a region named by its heading, as one request class's block. */
   isRegion?: boolean;
   children: ReactNode;
 }
 
 interface SettingGridProps {
+  /** Six lets a setting take a third or two thirds through `columnClassName`. */
+  columns?: 3 | 6;
   children: ReactNode;
 }
 
@@ -53,6 +57,8 @@ interface SettingLineProps {
   columnSpan?: ColumnSpan;
   /** With the label above, a control after the label, as the link of a request class. */
   labelEnd?: ReactNode;
+  /** With the label above, a span of its own in place of `columnSpan`, as on a grid of six. */
+  columnClassName?: string;
   /** The field the label names. Absent for a line of several fields, each named on its own. */
   htmlFor?: string;
   /** One for each field of the line, in the order of the fields. */
@@ -131,7 +137,13 @@ const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
 };
 
 /** A group of settings, under a heading with 8 px beneath it. */
-export function SettingGroup({ heading, action, isRegion = false, children }: SettingGroupProps) {
+export function SettingGroup({
+  heading,
+  action,
+  subtitle,
+  isRegion = false,
+  children,
+}: SettingGroupProps) {
   const headingId = useId();
   const region = isRegion ? { "aria-labelledby": headingId } : {};
 
@@ -139,7 +151,18 @@ export function SettingGroup({ heading, action, isRegion = false, children }: Se
     <section className="flex flex-col p-4" {...region}>
       {heading !== undefined && (
         <div className="mb-2 flex items-center justify-between gap-3">
-          <SectionHeading id={headingId}>{heading}</SectionHeading>
+          {subtitle === undefined ? (
+            <SectionHeading id={headingId}>{heading}</SectionHeading>
+          ) : (
+            <div className="flex items-baseline gap-1.5">
+              <SectionHeading id={headingId} aria-label={`${heading ?? ""}, ${subtitle}`}>
+                {heading}
+              </SectionHeading>
+              <span aria-hidden className="font-sans text-sm text-muted-foreground">
+                {subtitle}
+              </span>
+            </div>
+          )}
           {action}
         </div>
       )}
@@ -149,8 +172,12 @@ export function SettingGroup({ heading, action, isRegion = false, children }: Se
 }
 
 /** Settings on three equal columns, each label above its field, so the fields of a column align. */
-export function SettingGrid({ children }: SettingGridProps) {
-  return <div className="grid grid-cols-3 gap-3">{children}</div>;
+export function SettingGrid({ columns = 3, children }: SettingGridProps) {
+  return (
+    <div className={cn("grid gap-3", columns === 6 ? "grid-cols-6" : "grid-cols-3")}>
+      {children}
+    </div>
+  );
 }
 
 /** One field of a line that holds several, as the p50 of a p50 and p99 pair. */
@@ -190,6 +217,7 @@ export function SettingLine({
   labelPlacement = "beside",
   columnSpan = 3,
   labelEnd,
+  columnClassName,
   htmlFor,
   about = [],
   children,
@@ -310,7 +338,9 @@ export function SettingLine({
     },
   };
   const isAbove = labelPlacement === "above";
-  const labelClassName = cn("text-sm text-muted-foreground", isAbove && "shrink-0");
+  const labelClassName = isAbove
+    ? "shrink-0 text-xs text-muted-foreground [&_svg]:size-3"
+    : "text-sm text-muted-foreground";
   const labelElement =
     htmlFor === undefined ? (
       <span className={labelClassName}>{label}</span>
@@ -333,7 +363,7 @@ export function SettingLine({
   };
 
   const lineClassName = isAbove
-    ? cn("flex min-w-0 flex-col gap-1.5", COLUMN_SPAN[columnSpan])
+    ? cn("flex min-w-0 flex-col gap-1.5", columnClassName ?? COLUMN_SPAN[columnSpan])
     : cn("grid items-center gap-x-3", isWide ? "grid-cols-1" : "grid-cols-[9.25rem_minmax(0,1fr)]");
 
   return (
@@ -351,7 +381,7 @@ export function SettingLine({
         }}
       >
         {isAbove ? (
-          <div className="flex h-6 min-w-0 items-center gap-1">
+          <div className="flex h-5 min-w-0 items-center gap-1">
             {labelElement}
             {labelEnd}
           </div>
@@ -413,3 +443,20 @@ export function LineSelectTrigger(props: LineSelectTriggerProps) {
   const descriptionId = useLineDescription();
   return <SelectTrigger aria-describedby={descriptionId} {...props} />;
 }
+
+/** A label with its source mark 4 px after the last word, so the mark never stands on a line alone. */
+export const toMarkedLabel = (label: string, mark: ReactNode): ReactNode => {
+  if (mark === undefined || mark === null) return label;
+  const lastSpace = label.lastIndexOf(" ");
+  const head = label.slice(0, lastSpace + 1);
+  const lastWord = label.slice(lastSpace + 1);
+  return (
+    <span>
+      {head}
+      <span className="whitespace-nowrap">
+        {lastWord}
+        <span className="ml-1 inline-flex align-[-0.2em]">{mark}</span>
+      </span>
+    </span>
+  );
+};

@@ -10,7 +10,8 @@ import { capitaliseLabel } from "@/shared/lib/format";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { isFromOutside, toFigureSource } from "./figure-source";
-import { LinePart, SettingLine, useLineDescription } from "./setting-line";
+import { isShownInSeconds, SHORT_UNIT, toSecondsScale, toShortLabel } from "./node-layout";
+import { LinePart, SettingLine, toMarkedLabel, useLineDescription } from "./setting-line";
 
 import type { ChosenSource } from "./figure-source";
 import type { LineAbout } from "./setting-line";
@@ -39,11 +40,14 @@ export interface ParamFigure {
 
 interface ParamLineProps {
   figure: ParamFigure;
+  /** The span of the setting on the grid of six. */
+  columnClassName: string;
 }
 
 interface ParamPairLineProps {
   /** The p50 and the p99 of one time, in that order. */
   figures: readonly [ParamFigure, ParamFigure];
+  columnClassName: string;
 }
 
 interface PairFieldProps {
@@ -58,7 +62,6 @@ interface FieldProps<Spec extends Param> {
   onClear: () => void;
   /** Where the unit sits, a word in its place, as "p50" in a pair. */
   unit?: string | undefined;
-  mark?: ReactNode;
   ariaLabel?: string | undefined;
 }
 
@@ -74,11 +77,20 @@ const PAIR_SUFFIX = / \((p50|p99)\)$/;
 /** "Service time (p50)" is "Service time" in a pair line, and its field says "p50". */
 const toPairName = (label: string): string => label.replace(PAIR_SUFFIX, "");
 
+/** The help, after what the shortened field leaves out: the replica, and the unit of seconds. */
+const toHelp = (spec: Param): string | undefined => {
+  const prefixes = [
+    toShortLabel(spec.label) === spec.label ? undefined : "Per replica.",
+    isShownInSeconds(spec) ? "In seconds." : undefined,
+  ].filter((prefix) => prefix !== undefined);
+  return prefixes.length === 0 ? spec.help : [...prefixes, spec.help].join(" ").trim();
+};
+
 const toAbout = (figure: ParamFigure, name: string): LineAbout => {
   const { spec, value, provenance, confidence, onSourceChange } = figure;
   return {
     name,
-    help: spec.help,
+    help: toHelp(spec),
     note: confidence && `${capitaliseLabel(confidence.label)}. ${confidence.explains}`,
     ...(spec.kind !== "text" && {
       source: {
@@ -106,8 +118,8 @@ const toFieldMark = (figure: ParamFigure): ReactNode => {
   );
 };
 
-/** A component's figure on one line. Free text is a note, not a figure, and is not drawn here. */
-export function ParamLine({ figure }: ParamLineProps) {
+/** A component's figure on the grid, its label above it. Free text is a note and is not drawn here. */
+export function ParamLine({ figure, columnClassName }: ParamLineProps) {
   const fieldId = useId();
   const { spec } = figure;
   if (spec.kind === "text") return null;
@@ -116,47 +128,63 @@ export function ParamLine({ figure }: ParamLineProps) {
   // compiler that it picked the matching renderer, so this is asserted once
   // here rather than repeated as a cast in each arm above.
   const Field = FIELDS[spec.kind] as (props: FieldProps<Param>) => ReactNode;
+  const isLoneTime = spec.kind === "number" && spec.unit === "ms" && PAIR_SUFFIX.test(spec.label);
+  const shownLabel = isLoneTime ? toPairName(spec.label) : toShortLabel(spec.label);
+  const isShortened = shownLabel !== spec.label;
+  const label = toMarkedLabel(shownLabel, toFieldMark(figure));
   const about = [toAbout(figure, spec.label)];
-  const mark = toFieldMark(figure);
 
   return (
-    <SettingLine label={spec.label} htmlFor={fieldId} about={about}>
+    <SettingLine
+      label={label}
+      htmlFor={fieldId}
+      about={about}
+      labelPlacement="above"
+      columnClassName={columnClassName}
+    >
       <Field
         spec={spec}
         value={figure.value}
         id={fieldId}
         onChange={figure.onChange}
         onClear={figure.onClear}
-        mark={mark}
+        {...(isShortened && { ariaLabel: spec.label })}
       />
     </SettingLine>
   );
 }
 
-/** A p50 and a p99 of one time on one line, the unit in the label and the quantile in each field. */
-export function ParamPairLine({ figures }: ParamPairLineProps) {
-  const name = toPairName(figures[0].spec.label);
-  const unit = figures[0].spec.kind === "number" ? figures[0].spec.unit : undefined;
-  const labelText = unit === undefined ? name : `${name} (${UNIT_SUFFIX[unit]})`;
-  // A pair's fields have no room for a mark beside the quantile, so the line's label carries it.
+/** A p50 and a p99 of one time, the unit in the label and the quantile in each field. */
+export function ParamPairLine({ figures, columnClassName }: ParamPairLineProps) {
+  const firstSpec = figures[0].spec;
+  const name = toPairName(firstSpec.label);
+  const unit = firstSpec.kind === "number" ? firstSpec.unit : undefined;
+  const shownUnit = isShownInSeconds(firstSpec)
+    ? "s"
+    : unit === undefined
+      ? undefined
+      : UNIT_SUFFIX[unit];
+  const labelText = shownUnit === undefined ? name : `${name} (${shownUnit})`;
   const mark = figures.map(toFieldMark).find((each) => each !== undefined);
-  const label = (
-    <span className="inline-flex items-center gap-1.5">
-      {labelText}
-      {mark}
-    </span>
-  );
+  const label = toMarkedLabel(labelText, mark);
   const about = figures.map((figure) =>
     toAbout(figure, `${name}, ${PAIR_SUFFIX.exec(figure.spec.label)?.[1] ?? ""}`),
   );
 
   return (
-    <SettingLine label={label} about={about}>
-      {figures.map((figure, index) => (
-        <LinePart key={figure.spec.key} index={index}>
-          <PairField figure={figure} />
-        </LinePart>
-      ))}
+    <SettingLine
+      label={label}
+      about={about}
+      labelPlacement="above"
+      columnClassName={columnClassName}
+    >
+      <div className="flex min-w-0 gap-3">
+        {figures.map((figure, index) => (
+          <LinePart key={figure.spec.key} index={index}>
+            <PairField figure={figure} />
+          </LinePart>
+        ))}
+      </div>
     </SettingLine>
   );
 }
@@ -213,11 +241,16 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
 /** A share is stored from 0 to 1 and typed as a percent. 12 digits drop the float noise of ×100 and ÷100. */
 const PERCENT_PER_SHARE = 100;
 
+/** What the field shows for a stored figure: a share as a percent, a long time in seconds. */
 const toShown = (spec: NumberParam, stored: number): number =>
-  spec.unit === "share" ? Number((stored * PERCENT_PER_SHARE).toPrecision(12)) : stored;
+  spec.unit === "share"
+    ? Number((stored * PERCENT_PER_SHARE).toPrecision(12))
+    : Number((stored / toSecondsScale(spec)).toPrecision(12));
 
 const toStored = (spec: NumberParam, shown: number): number =>
-  spec.unit === "share" ? Number((shown / PERCENT_PER_SHARE).toPrecision(12)) : shown;
+  spec.unit === "share"
+    ? Number((shown / PERCENT_PER_SHARE).toPrecision(12))
+    : Number((shown * toSecondsScale(spec)).toPrecision(12));
 
 /**
  * One parameter, rendered by its `kind`.
@@ -261,7 +294,6 @@ function NumberField({
   onChange,
   onClear,
   unit: shownUnit,
-  mark,
   ariaLabel,
 }: FieldProps<NumberParam>) {
   const descriptionId = useLineDescription();
@@ -310,18 +342,31 @@ function NumberField({
   const shownMin = toShown(spec, spec.min);
   const shownMax = toShown(spec, spec.max);
   const shownStep = toShown(spec, spec.step ?? 1);
-  const unit = shownUnit ?? (spec.unit === undefined ? undefined : UNIT_SUFFIX[spec.unit]);
+  const fullUnit = isShownInSeconds(spec)
+    ? "s"
+    : spec.unit === undefined
+      ? undefined
+      : UNIT_SUFFIX[spec.unit];
+  const shortUnit = fullUnit === undefined ? undefined : SHORT_UNIT[fullUnit];
+  const unit = shownUnit ?? shortUnit ?? fullUnit;
+  // `Input` keeps 0.45rem a character for a unit, the width of a mono one. A word of four letters or
+  // more is sans and narrower, and in a field of one column the difference is a digit of the figure.
+  const isWordUnit = unit !== undefined && /^[a-z]{4,}$/.test(unit);
+  const wordUnitStyle = isWordUnit
+    ? { paddingRight: `calc(${String(unit.length)} * 0.4rem + 1rem)` }
+    : undefined;
 
   return (
     <Input
       id={id}
       type="number"
       className="font-mono"
+      style={wordUnitStyle}
       min={shownMin}
       max={shownMax}
       step={shownStep}
       unit={unit}
-      mark={mark}
+      unitName={shownUnit === undefined && shortUnit !== undefined ? fullUnit : undefined}
       aria-label={ariaLabel}
       aria-describedby={descriptionId}
       value={text}

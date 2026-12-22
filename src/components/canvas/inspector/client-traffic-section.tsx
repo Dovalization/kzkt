@@ -17,7 +17,7 @@ import { useInteractionStore } from "../interaction-provider";
 import { useScenario, useSolveInput } from "../solution-provider";
 import { BaseRateInput } from "./base-rate-input";
 import { ReadWriteRange } from "./read-write-slider";
-import { SettingGroup, SettingLine } from "./setting-line";
+import { SettingGrid, SettingGroup, SettingLine } from "./setting-line";
 
 import type { LineAbout } from "./setting-line";
 
@@ -110,8 +110,14 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
         </p>
       )}
       {!isSendingNothing && !isEnteringElsewhere && (
-        <>
-          <SettingLine label="Base rate" htmlFor={baseRateId} about={BASE_RATE_ABOUT}>
+        <SettingGrid columns={6}>
+          <SettingLine
+            label="Base rate"
+            htmlFor={baseRateId}
+            about={BASE_RATE_ABOUT}
+            labelPlacement="above"
+            columnClassName="col-span-2"
+          >
             <BaseRateInput
               id={baseRateId}
               workload={workload}
@@ -120,7 +126,13 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
             />
           </SettingLine>
           {split && (
-            <SettingLine label="Reads / writes" htmlFor={splitId} about={SPLIT_ABOUT}>
+            <SettingLine
+              label="Reads / writes"
+              htmlFor={splitId}
+              about={SPLIT_ABOUT}
+              labelPlacement="above"
+              columnClassName="col-span-4"
+            >
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <ReadWriteRange
                   id={splitId}
@@ -135,7 +147,7 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
               </span>
             </SettingLine>
           )}
-        </>
+        </SettingGrid>
       )}
     </SettingGroup>
   );

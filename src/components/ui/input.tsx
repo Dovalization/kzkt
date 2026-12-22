@@ -18,6 +18,8 @@ interface InputProps extends ComponentProps<"input"> {
    * A word in it, such as "requests", is sans, and a sign or a short unit, such as "ms", is mono.
    */
   unit?: string | undefined;
+  /** The unit's full word for a screen reader, where `unit` is a short form, as "conn". */
+  unitName?: string | undefined;
   /** Keeps the unit while a placeholder shows, for a placeholder that is a figure, such as "70". */
   isUnitShownWithPlaceholder?: boolean;
   /** A mark before the unit, such as what the figure rests on. */
@@ -33,6 +35,7 @@ function Input({
   className,
   type,
   unit,
+  unitName,
   mark,
   isUnitShownWithPlaceholder = false,
   style,
@@ -93,15 +96,18 @@ function Input({
               !isUnitShownWithPlaceholder && "[.peer:placeholder-shown~*_&]:invisible",
             )}
           >
-            {unitParts.map((part, index) =>
-              part.trim() === "" ? (
-                part
-              ) : (
-                <span key={index} className={isUnitWord(part) ? "font-sans" : "font-mono"}>
-                  {part}
-                </span>
-              ),
-            )}
+            <span aria-hidden={unitName !== undefined}>
+              {unitParts.map((part, index) =>
+                part.trim() === "" ? (
+                  part
+                ) : (
+                  <span key={index} className={isUnitWord(part) ? "font-sans" : "font-mono"}>
+                    {part}
+                  </span>
+                ),
+              )}
+            </span>
+            {unitName !== undefined && <span className="sr-only">{unitName}</span>}
           </span>
         )}
       </span>
