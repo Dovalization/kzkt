@@ -1,4 +1,3 @@
-import { IBM_Plex_Sans } from "next/font/google";
 import localFont from "next/font/local";
 
 /**
@@ -14,12 +13,11 @@ import localFont from "next/font/local";
  * font, with its own name, and `--font-mono-loaded` would then mean something
  * different depending on which entry point rendered. One module, two consumers.
  *
- * The sans is Google's own file, fetched at build time, because the licence reserves the name
- * "Plex" for files nobody changed. So a build needs fonts.googleapis.com: a runner that cannot
- * reach it fails `next build`, and the Storybook build in `prebuild` too. The mono is a file in
- * `typefaces/jetbrains-mono/`, whose README says how it was made. Its 110% is in the file rather
- * than a `size-adjust` here: Storybook's font plugin puts these arguments in a URL without
- * encoding them, and the "%" makes that URL malformed.
+ * Both are files in `typefaces/`, so a build asks no font service for anything. The sans is IBM's
+ * own files, unchanged: the licence reserves the name "Plex" for them, so do not make a subset or
+ * another format of one. The mono's 110% is in the file rather than a `size-adjust` here:
+ * Storybook's font plugin puts these arguments in a URL without encoding them, and the "%" makes
+ * that URL malformed. Each folder's README says where its files came from.
  *
  * `display: "block"` rather than the usual `swap`, because the canvas is not a
  * DOM text node it can re-flow. Pixi measures a string once and caches the
@@ -33,9 +31,24 @@ import localFont from "next/font/local";
  * `document.fonts.ready` will happily resolve without. The sans declares 600 for
  * the frame's titles (UI.md §8.1).
  */
-export const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["400", "500", "600"],
-  subsets: ["latin"],
+export const ibmPlexSans = localFont({
+  src: [
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-SemiBold.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
   display: "block",
   variable: "--font-sans-loaded",
 });

@@ -537,16 +537,14 @@ and painting it warm would be the UI making a claim the solver never made.
 carries all that the system makes: each figure, and all of the board. `src/app/fonts.ts` declares
 the two faces and no other face. The product owner chose the two faces on 2026-12-21.
 
-- IBM Plex Sans comes from Google Fonts through `next/font/google`, as Google serves it. The
-  licence of Plex keeps the name "Plex" for the files that nobody changed. Thus the app uses the
-  files of Google and does not make a subset, and a build must reach fonts.googleapis.com.
-- This reverses "a build needs no network" for the sans. Before 2026-12-21, both faces were files
-  in the repository, because the Google loader failed 3 of 20 check runs on main. A build that
-  cannot reach Google fails, and the Storybook build fails too. The product owner accepted that
-  risk on 2026-12-21. The mono stays a file in the repository.
-- Google serves one variable file of the sans for each script. A page loads the latin file, and
-  loads another file only when it shows a character of that script. The combining accents of the
-  sans are in the file for Vietnamese.
+- IBM Plex Sans is three files in `src/app/typefaces/ibm-plex-sans/`, one for each of the weights
+  400, 500 and 600. IBM publishes them, and nobody changed them. The licence of Plex keeps the name
+  "Plex" for such files. Thus do not make a subset of one.
+- A build needs no network for a face. From 2026-12-21 to 2026-12-22 the sans came from Google
+  Fonts at build time, and a build failed when that request failed. The product owner reversed that
+  on 2026-12-22.
+- Each file holds all the scripts of the face, which include Greek and Cyrillic. A page loads the
+  three files.
 - JetBrains Mono is a file in `src/app/typefaces/jetbrains-mono/`, and its README says how it was
   made. The latin file that Google serves has no `≤` and no `≥`, and this file has them.
 - The mono is set at 110%: its em is 909 units, not 1000, so each glyph is 1.1 times larger. At
