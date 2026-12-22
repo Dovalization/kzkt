@@ -35,12 +35,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** A figure in the bar is the figure of the title. */
 const TONES: readonly { tone: Tone; title: string; figure: string }[] = [
   { tone: "status-idle", title: "Headroom", figure: "≥16×" },
-  { tone: "warning", title: "Queueing", figure: "82%" },
-  { tone: "status-shedding", title: "Pool exhausted", figure: "25%" },
-  { tone: "status-saturated", title: "Saturated", figure: "112%" },
-  { tone: "status-down", title: "Down", figure: "0%" },
+  { tone: "warning", title: "p99", figure: "2.8s" },
+  { tone: "status-shedding", title: "Offered", figure: "3.0k rps" },
+  { tone: "status-saturated", title: "Errors", figure: "28%" },
+  { tone: "status-down", title: "Errors", figure: "100%" },
 ];
 
 export const Cards: Story = {
