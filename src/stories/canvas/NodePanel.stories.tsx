@@ -174,6 +174,16 @@ export const TabGoesThroughThePanels: Story = {
     await userEvent.tab();
     await expect(panel.getByRole("button", { name: /^Why Errors is/ })).toHaveFocus();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "p99" })).toBeNull());
+
+    // The strip at the foot of a panel goes to its edges and not past them.
+    const errors = await screen.findByRole("dialog", { name: "Errors" });
+    const footer = within(errors).getByText(/^One request can fail/).parentElement ?? errors;
+    await waitFor(() => {
+      const [panelBox, footerBox] = [errors, footer].map((each) => each.getBoundingClientRect());
+      expect(footerBox?.left).toBe(panelBox?.left);
+      expect(footerBox?.right).toBe(panelBox?.right);
+      expect(footerBox?.bottom).toBe(panelBox?.bottom);
+    });
   },
 };
 
