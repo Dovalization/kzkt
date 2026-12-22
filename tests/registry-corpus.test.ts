@@ -1,6 +1,6 @@
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
-import { Archetype, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
+import { Archetype, getParamScope, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 import {
   buildComponentRegistry,
   buildRuleRegistry,
@@ -301,6 +301,32 @@ describe("a malformed component", () => {
   it("rejects a param whose default is not the capacity it affects", () => {
     expect(() => parseBroken("param-default-not-capacity.yaml")).toThrow(
       /params\.0\.default[\s\S]*defaults to 2000 but the capacity it affects is 3000/,
+    );
+  });
+
+  it("gives each setting the inspector shows a scope, from the model where it can", () => {
+    const scopes = [...buildComponentRegistry().values()].flatMap((component) =>
+      component.params
+        .filter((spec) => spec.kind !== "text")
+        .map((spec) => `${component.id}.${spec.key}: ${String(getParamScope(spec))}`),
+    );
+
+    expect(scopes.filter((each) => each.endsWith("undefined"))).toEqual([]);
+    expect(scopes).toContain("nosql-store.shards: node");
+    expect(scopes).toContain("event-stream.partitions: node");
+    expect(scopes).toContain("nosql-store.strategy: node");
+    expect(scopes).toContain("queue.queueCapacity: replica");
+  });
+
+  it("rejects a param that feeds no solver field and states no scope", () => {
+    expect(() => parseBroken("list-without-scope.yaml")).toThrow(
+      /params\.0\.scope[\s\S]*affects no solver field, so it states its scope/,
+    );
+  });
+
+  it("rejects a scope beside affects", () => {
+    expect(() => parseBroken("scope-beside-affects.yaml")).toThrow(
+      /params\.0\.scope[\s\S]*takes its scope from the fields it affects/,
     );
   });
 

@@ -51,6 +51,27 @@ export const SolverField = z.enum([
 ]);
 export type SolverField = z.infer<typeof SolverField>;
 
+/** What a setting holds for: the whole node, or each of its replicas. */
+export const SettingScope = z.enum(["node", "replica"]);
+export type SettingScope = z.infer<typeof SettingScope>;
+
+/**
+ * Where the solver applies each field. Shards and key skew describe how the node's keys split
+ * across all of its machines (`node.ts`, `sharding`); every other field is a figure of one replica,
+ * which the solver multiplies by the replicas running.
+ */
+export const SOLVER_FIELD_SCOPE: Record<SolverField, SettingScope> = {
+  replicaCapacityRps: "replica",
+  serviceTimeP50Ms: "replica",
+  serviceTimeP99Ms: "replica",
+  concurrency: "replica",
+  queueCapacity: "replica",
+  errorRate: "replica",
+  hitRate: "replica",
+  shards: "node",
+  keySkew: "node",
+};
+
 /**
  * What each solver field is actually defined on, in one place.
  */
@@ -83,6 +104,11 @@ const paramBase = {
   label: z.string(),
   help: ScreenText.optional(),
   affects: z.array(SolverField).optional(),
+  /**
+   * What a setting that feeds no solver field holds for. A param with `affects` takes its scope
+   * from those fields, so it may not state one.
+   */
+  scope: SettingScope.optional(),
 };
 
 export const Param = z.discriminatedUnion("kind", [
@@ -122,6 +148,12 @@ export const Param = z.discriminatedUnion("kind", [
   }),
 ]);
 export type Param = z.infer<typeof Param>;
+
+/** What a param holds for: the scope of the fields it feeds, or the one it states. */
+export const getParamScope = (spec: Param): SettingScope | undefined => {
+  const [field] = spec.affects ?? [];
+  return field === undefined ? spec.scope : SOLVER_FIELD_SCOPE[field];
+};
 
 // ── Capacity ──────────────────────────────────────────────────
 
@@ -529,6 +561,40 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
 
   component.params.forEach((spec, index) => {
     const affects = spec.affects ?? [];
+
+    // The inspector puts a setting in Fleet or in Performance by its scope, so every setting the
+    // panel shows has exactly one, and a text param, which the panel shows as a note, has none.
+    const [firstField] = affects;
+    const isMixedScope =
+      firstField !== undefined &&
+      affects.some((field) => SOLVER_FIELD_SCOPE[field] !== SOLVER_FIELD_SCOPE[firstField]);
+    if (isMixedScope) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "affects"],
+        message: `param "${spec.key}" affects fields of the whole node and of each replica — one setting holds for one of them`,
+      });
+    }
+    const hasRedundantScope =
+      spec.scope !== undefined && (affects.length > 0 || spec.kind === "text");
+    if (hasRedundantScope) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "scope"],
+        message:
+          spec.kind === "text"
+            ? `param "${spec.key}" is a note, which holds for nothing — remove its scope`
+            : `param "${spec.key}" takes its scope from the fields it affects — remove its scope`,
+      });
+    }
+    const isMissingScope = spec.scope === undefined && affects.length === 0 && spec.kind !== "text";
+    if (isMissingScope) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "scope"],
+        message: `param "${spec.key}" affects no solver field, so it states its scope: node or replica`,
+      });
+    }
 
     // `affects` sits on `paramBase`, so the schema accepts it on all four
     // kinds while `buildDeclaredOverrides` honours it on exactly one. Declaring it
