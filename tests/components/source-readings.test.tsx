@@ -95,7 +95,7 @@ describe("the readings of a client, in the inspector", () => {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/answers a spike by shedding/)).toBeInTheDocument();
-    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Autoscales" })).toBeInTheDocument();
     expect(screen.queryByText("Sends")).not.toBeInTheDocument();
   });
 });
