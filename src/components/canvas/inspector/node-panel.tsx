@@ -17,7 +17,7 @@ import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/form
 import { useDesign, useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
-import { ComponentField } from "./component-field";
+import { ComponentGuess } from "./component-guess";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
@@ -111,6 +111,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const wholeName = <NodeName {...nameProps} size="whole" />;
   const compactName = <NodeName {...nameProps} size="compact" />;
   const actionsMenu = <NodeActionsMenu />;
+  const componentGuess = <ComponentGuess node={node} nodeName={title} />;
   const category = CATEGORY_LABELS[component.category];
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
   const subtitle = title === component.title ? category : `${component.title} · ${category}`;
@@ -187,6 +188,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         name={wholeName}
         compactName={compactName}
         actions={actionsMenu}
+        subtitleTag={componentGuess}
         subtitle={subtitle}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
@@ -201,10 +203,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      <Separator />
-      <SettingGroup>
-        <ComponentField node={node} component={component} />
-      </SettingGroup>
       {/* A client is a crowd with no capacity, so its count of replicas moves no figure. */}
       {!isSource && (
         <>

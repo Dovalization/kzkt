@@ -4,6 +4,7 @@ import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { ComponentPalette } from "@/components/canvas/component-palette";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 
@@ -72,6 +73,7 @@ function ValkeyPanel() {
         Undo
       </button>
       <NodePanel node={node} component={component} state={undefined} />
+      <ComponentPalette onPlace={() => undefined} />
     </>
   );
 }
@@ -89,13 +91,8 @@ const written = (): { node: NodeInstance; edges: number } =>
     edges: number;
   };
 
-const choose = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(screen.getByRole("combobox", { name: "Component" }));
-  await user.click(await screen.findByRole("option", { name }));
-};
-
-const componentField = () => screen.getByRole("combobox", { name: "Component" });
 const replicasField = () => screen.getByRole("textbox", { name: "Replicas" });
+const guessTag = () => screen.getByRole("button", { name: "Guessed" });
 
 /** Focus the field, which opens its panel without opening a select, and choose Stated there. */
 const chooseStated = async (
@@ -111,10 +108,11 @@ const chooseStated = async (
 };
 
 describe("the component of a node, in the inspector (A54)", () => {
-  it("names the component that the node has", () => {
+  it("has no field for the component, which the ⋯ menu changes", () => {
     open();
 
-    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("App server");
+    expect(screen.queryByRole("combobox", { name: "Component" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeVisible();
   });
 
   it("gives the component under a node that has a name of its own, and only the category under one that does not", () => {
@@ -127,23 +125,37 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(screen.getByText("Compute")).toBeInTheDocument();
   });
 
-  it("lists each component of the registry, by category", async () => {
+  it("tags a component that the import guessed, and says where the guess came from", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.click(screen.getByRole("combobox", { name: "Component" }));
+    await user.click(guessTag());
 
-    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
-    const everyName = [...components.values()].map((component) => component.title);
-    expect([...offered].sort()).toEqual([...everyName].sort());
-    expect(screen.getByRole("group", { name: "Storage" })).toBeInTheDocument();
+    expect(
+      await screen.findByText("The import guessed this component from the manifest."),
+    ).toBeVisible();
   });
 
-  it("changes the component, and keeps the node, its name and its edges", async () => {
+  it("accepts a guessed component without a change to it", async () => {
     const user = userEvent.setup();
     open();
 
-    await choose(user, "Cache");
+    await user.click(guessTag());
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+
+    expect(written().node.componentId).toBe("app-server");
+    expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
+    expect(screen.queryByRole("button", { name: "Guessed" })).toBeNull();
+  });
+
+  it("changes a guessed component from the palette, and the tag goes with the guess", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(guessTag());
+    await user.click(await screen.findByRole("button", { name: "Change component" }));
+    const palette = await screen.findByRole("dialog", { name: "Change valkey-cart to…" });
+    await user.click(within(palette).getByRole("option", { name: "Cache" }));
 
     expect(written()).toEqual({
       node: {
@@ -155,39 +167,13 @@ describe("the component of a node, in the inspector (A54)", () => {
       },
       edges: 2,
     });
-    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("Cache");
+    expect(screen.queryByRole("button", { name: "Guessed" })).toBeNull();
   });
 
-  it("reverts the component and its settings on one undo", async () => {
-    const user = userEvent.setup();
-    const start = design();
-    open(start);
+  it("has no tag for a component that the design states", () => {
+    open(design({ provenance: undefined }));
 
-    await choose(user, "Cache");
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-
-    expect(written().node).toEqual(start.nodes[2]);
-  });
-
-  it("marks a component that the import assumed, and a choice removes the mark", async () => {
-    const user = userEvent.setup();
-    open();
-
-    expect(componentField()).toHaveAccessibleDescription(/Source: Assumed\./);
-
-    await choose(user, "Cache");
-
-    expect(componentField()).not.toHaveAccessibleDescription(/Source:/);
-  });
-
-  it("lets a user confirm an assumed component without a change to it", async () => {
-    const user = userEvent.setup();
-    open();
-
-    await chooseStated(user, componentField(), "Component");
-
-    expect(written().node.componentId).toBe("app-server");
-    expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
+    expect(screen.queryByRole("button", { name: "Guessed" })).toBeNull();
   });
 
   it("shows the replicas, with a mark when the import assumed them", async () => {
@@ -214,11 +200,9 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(written().node.replicas).toBe(5);
   });
 
-  it("shows no mark for a component and a replica count that the design states", () => {
+  it("shows no mark for a replica count that the design states", () => {
     open(design({ provenance: undefined }));
 
-    expect(componentField()).toHaveAccessibleDescription(/What this node is/);
-    expect(componentField()).not.toHaveAccessibleDescription(/Source:/);
     expect(replicasField()).toHaveAccessibleDescription(/How many copies/);
     expect(replicasField()).not.toHaveAccessibleDescription(/Source:/);
   });

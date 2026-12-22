@@ -1,6 +1,6 @@
 import { buildDesignWithNodeDown } from "kzkt/simulation/blast-radius";
 import { solve } from "kzkt/simulation/solver";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { useInteraction } from "@/components/canvas/interaction-provider";
@@ -269,9 +269,9 @@ const imported = argsFor(NODE.orders, 1);
 /**
  * A node that an import made.
  *
- * The component is the default of the import, and the replica count came from
- * the input. Each one says so beside its label, and the word is the menu that
- * confirms it. A choice in the Component select also removes its mark.
+ * The import guessed the component, and the header tags it "Guessed" beside
+ * the component's name. The replica count came from the input, and its field
+ * says so.
  */
 export const FromAnImport: Story = {
   args: {
@@ -284,9 +284,12 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Component" })).toHaveAccessibleDescription(
-      /Source: Assumed\./,
-    );
+    const tag = panel.getByRole("button", { name: "Guessed" });
+    await userEvent.click(tag);
+    await expect(
+      await screen.findByText("The import guessed this component from the manifest."),
+    ).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Accept" })).toBeVisible();
     await expect(panel.getByRole("textbox", { name: "Replicas" })).toHaveAccessibleDescription(
       /Source: Derived\./,
     );
