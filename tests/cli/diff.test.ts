@@ -73,10 +73,24 @@ describe("kzkt diff", () => {
     expect(written()).toBe("Nothing to compare against — the base has no designs.\n");
   });
 
-  it("still refuses a folder that the head does not have", () => {
+  it("says that each design of a folder that the head does not have is removed", () => {
     plant("base");
 
-    expect(diff("kzkt", "--format=human")).toBe(TOOL_ERROR);
+    expect(diff("kzkt", "--format=human")).toBe(OK);
+    expect(written()).toContain("kzkt/checkout.design.yaml — removed");
+  });
+
+  // A typed path that is wrong would else read as two empty trees, and pass.
+  it("refuses a path that neither tree has", () => {
+    plant("base");
+    plant("head");
+    const errors: string[] = [];
+    const writeError = (text: string) => {
+      errors.push(text);
+    };
+
+    expect(run(["diff", join("..", "base"), "kzkd"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(errors.join("")).toBe("kzkt: neither tree has `kzkd`\n");
   });
 
   it("never fails a build, because it has no verdict to reach", () => {
