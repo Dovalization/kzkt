@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { CircleCheck, Info, OctagonX, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
@@ -198,7 +198,7 @@ function ToastClose({
 const TOAST_ICON: Record<string, ReactNode> = {
   success: <CircleCheck aria-hidden className="size-4" />,
   info: <Info aria-hidden className="size-4" />,
-  warning: <TriangleAlert aria-hidden className="size-4" />,
+  warning: <TriangleExclamationPoint aria-hidden className="size-4" />,
   error: <OctagonX aria-hidden className="size-4 text-destructive" />,
   loading: <Spinner aria-hidden className="size-4" />,
 };

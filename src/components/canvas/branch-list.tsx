@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, GitBranch, HardDrive, Trash2 } from "lucide-react";
+import { Cloud, GitBranch, HardDrive, Trash } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
 import { BranchName } from "@/components/ui/branch-name";
@@ -174,12 +174,7 @@ function DeleteBranch({ name, onDelete, refusal, remote }: DeleteBranchProps) {
 
   if (refusal !== undefined) {
     return (
-      <ActionRow
-        icon={<Trash2 className="size-3" />}
-        label={refusal}
-        disabled
-        onClick={undefined}
-      />
+      <ActionRow icon={<Trash className="size-3" />} label={refusal} disabled onClick={undefined} />
     );
   }
 
@@ -187,7 +182,7 @@ function DeleteBranch({ name, onDelete, refusal, remote }: DeleteBranchProps) {
     <DestructiveDialog
       trigger={
         <ActionRow
-          icon={<Trash2 className="size-3" />}
+          icon={<Trash className="size-3" />}
           label={`Delete ${name}`}
           tone="destructive"
         />

@@ -7,11 +7,11 @@ import {
   BringToFront,
   Copy,
   Group,
-  PlusSquare,
   SendToBack,
   Spline,
   SquareDashedMousePointer,
-  Trash2,
+  SquarePlus,
+  Trash,
   Ungroup,
 } from "lucide-react";
 
@@ -304,7 +304,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         )}
         {hasSelection ? (
           <ContextMenuItem onClick={remove} variant="destructive">
-            <Trash2 />
+            <Trash />
             Delete
           </ContextMenuItem>
         ) : (
@@ -323,7 +323,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           drag from there is what puts a node where you want it.
         */}
         <ContextMenuItem onClick={addNode}>
-          <PlusSquare />
+          <SquarePlus />
           Add node
         </ContextMenuItem>
       </ContextMenuContent>

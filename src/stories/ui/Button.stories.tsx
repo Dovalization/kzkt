@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -74,7 +74,7 @@ export const States: Story = {
       <Button>Enabled</Button>
       <Button disabled>Disabled</Button>
       <Button variant="destructive">
-        <Trash2 aria-hidden data-icon="inline-start" />
+        <Trash aria-hidden data-icon="inline-start" />
         With an icon
       </Button>
     </div>
