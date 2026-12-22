@@ -8,8 +8,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The command line writes each error to stderr.** It wrote them to stdout before. A script that
   reads an error from stdout must read stderr. The exit codes do not change.
 - **`--help`, `-h` and `--version` exit 0 after any command.**
-- **`kzkt diff` reads a folder that the base does not have as a folder with no design.** It stopped
-  with an error before.
+- **`kzkt diff` reads a folder that one of the two trees does not have as a folder with no
+  design.** Its designs show as added or removed. It stopped with an error before. A folder that
+  neither tree has is still an error.
 - **`kzkt check` says how many designs it read**, in the `human` and `github` formats.
 - **A GitHub annotation keeps a title that has a comma.** The `github` format now escapes `%`, `:`
   and `,` where GitHub reads them as its own.

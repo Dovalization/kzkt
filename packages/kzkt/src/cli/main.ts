@@ -191,15 +191,12 @@ const readDesignSources = (root: string, paths: readonly string[]): DesignSource
   });
 };
 
-/**
- * The base of a diff is often an older tree, which does not have each folder that the head has. A
- * path that is not there holds no design.
- */
-const readBaseSources = (base: string, paths: readonly string[]): DesignSource[] => {
-  if (paths.length === 0) return readSourcesUnder(base);
+/** A change can add or remove a folder, so a path that one tree of a diff lacks holds no design. */
+const readDiffSources = (root: string, paths: readonly string[]): DesignSource[] => {
+  if (paths.length === 0) return readSourcesUnder(root);
 
-  const presentPaths = paths.filter((path) => existsSync(resolve(base, path)));
-  return presentPaths.length === 0 ? [] : readDesignSources(base, presentPaths);
+  const presentPaths = paths.filter((path) => existsSync(resolve(root, path)));
+  return presentPaths.length === 0 ? [] : readDesignSources(root, presentPaths);
 };
 
 /** Every key this build reads, so a refusal can name the alternatives. */
@@ -369,6 +366,11 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
     throw new UsageError(`\`${baseRoot}\` is not a directory`);
   }
 
+  const [unknownPath] = paths.filter(
+    (path) => !existsSync(resolve(base, path)) && !existsSync(resolve(root, path)),
+  );
+  if (unknownPath !== undefined) throw new UsageError(`neither tree has \`${unknownPath}\``);
+
   const format = toDiffFormat(args.flags);
   const config = loadConfig(root);
   const options = {
@@ -381,7 +383,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
   // designs under `kzkt` with the ones at the same places over there".
   write(
     formatDiff(
-      diffDesigns(readBaseSources(base, paths), readDesignSources(root, paths), options),
+      diffDesigns(readDiffSources(base, paths), readDiffSources(root, paths), options),
       format,
       paint,
     ),
