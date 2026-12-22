@@ -77,13 +77,12 @@ describe("the figures of a node that answers nothing", () => {
     expect(callWait).toEqual({ label: "call wait", value: "—", isMuted: true });
   });
 
-  it("gives the inspector a dash with its reason for both quantiles and shed", () => {
-    const { all, compact } = buildNodeReadings("datastore", fixedFleetAtZero);
-    const byLabel = new Map([...compact, ...all].map((reading) => [reading.label, reading]));
+  it("gives the inspector a dash with its reason for both quantiles", () => {
+    const { all } = buildNodeReadings("datastore", fixedFleetAtZero);
+    const byLabel = new Map(all.map((reading) => [reading.label, reading]));
 
     expect(byLabel.get("p99")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
     expect(byLabel.get("p50")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
-    expect(byLabel.get("Shed")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
   });
 
   it("keeps Offered, Errors and Cost as figures", () => {

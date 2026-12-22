@@ -94,8 +94,6 @@ export interface StatusLimits {
 
 export interface HealthCells {
   cells: HealthCellWords[];
-  /** The tiles of the compact card, which have room for the status and not for its cause. */
-  compactCells: HealthCellWords[];
 }
 
 /** A settled headroom cell, held while a run is on its way so its words do not blink. */
@@ -218,6 +216,7 @@ const withCause = (
       isFailing: true,
       tone: STATUS_COLOUR.saturated,
       figure: failure,
+      compactFigure: failure,
       caption: "errors",
       heading: <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{FAILING_LABEL}</span>,
     }),
@@ -627,10 +626,7 @@ export function useHealthCells(input: HealthCellsInput): HealthCells {
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  const now = buildNowCell(input);
+  const now = withCause(buildNowCell(input), input, design);
 
-  return {
-    cells: [withCause(now, input, design), headroom, dies],
-    compactCells: [now, headroom, dies],
-  };
+  return { cells: [now, headroom, dies] };
 }

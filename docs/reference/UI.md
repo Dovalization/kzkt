@@ -1537,7 +1537,7 @@ The inspector shows three groups, in this order:
      runs only the blast radius, so the Headroom row keeps its figure.
    - When the header is compact, the card is one line of three tiles: an icon and a figure each.
      The status is its coloured icon, with no word. The word stays in the name for a screen
-     reader and in the hover text. The tile has no cause, and it does not say "Failing". In a working tile, the sweep fills the room after the icon.
+     reader and in the hover text. The tile has no room for a cause, so only its name says it. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
    - The readings are one row each, in the order how much, how long, how it fails and what it
      costs. The rows are "Hit rate" for a cache, "Offered", "p50", "p99", "Errors" and "Cost". A
@@ -1545,6 +1545,9 @@ The inspector shows three groups, in this order:
    - Three rows show only when they say something, after "Offered". "In flight" is for a component
      whose limit is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog"
      is for a queue or a stream that holds one message or more.
+   - Three readings stay when the header is compact. A service, a proxy and a store keep "Offered",
+     "p99" and "Errors", and a cache keeps "Hit rate" in the place of "Offered". A queue and a stream
+     keep "Backlog", "In queue" and "Offered". A client keeps "Sends", "p99" and "Errors".
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
    - A figure with a cause has an ⓘ after its label. A hover, a press or a keyboard focus opens its
@@ -1723,7 +1726,7 @@ A figure with no value, or with no room for its words, shows a muted "—". Its 
 name for a screen reader and its hover text. A "0" that means "nothing" never shows.
 
 A node that gets traffic and answers none of it has no answered requests. Its utilisation, p50, p99,
-call wait, queue time and shed share then have no value. The card on the board, the Now row of the health
+call wait and queue time then have no value. The card on the board, the Now row of the health
 card and the inspector show a muted "—" for each. The name of the Now row is "Down, no utilisation
 to show". Offered, Errors and Cost keep their figures.
 
