@@ -10,6 +10,7 @@ import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
 
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -413,6 +414,9 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     if (!open) setPending(undefined);
   };
 
+  const changeText =
+    outcome?.kind === "preview" ? describeCommand(outcome.preview.command, input, components) : "";
+
   return (
     <>
       {trigger ? (
@@ -445,7 +449,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
             </DialogHeader>
 
             <p className="text-sm text-foreground">
-              {describeCommand(outcome.preview.command, input, components)}
+              <TextWithArrows text={changeText} />
             </p>
 
             <PreviewReadings preview={outcome.preview} />

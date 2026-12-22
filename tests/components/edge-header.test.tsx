@@ -77,8 +77,8 @@ describe("the edge inspector's header", () => {
   it("titles an edge with no label by its ends, with its call and an offer of a label under it", () => {
     open("entry");
 
-    expect(callOf("Shoppers → Checkout API")).toBe("Sync");
-    expect(kindLineOf("Shoppers → Checkout API")).toHaveTextContent(/^SyncAdd a label/);
+    expect(callOf("Shoppers to Checkout API")).toBe("Sync");
+    expect(kindLineOf("Shoppers to Checkout API")).toHaveTextContent(/^SyncAdd a label/);
   });
 
   it("closes the list of calls once a call is chosen, so the pill opens it again", async () => {
@@ -101,7 +101,7 @@ describe("the edge inspector's header", () => {
   it("shows the label after the call, and keeps the ends as the title", () => {
     open("entry", { label: "place an order" });
 
-    const line = kindLineOf("Shoppers → Checkout API");
+    const line = kindLineOf("Shoppers to Checkout API");
     expect(line).toHaveTextContent(/^Syncplace an order/);
     expect(within(line).getByRole("button", { name: "place an order" })).toBeVisible();
   });
@@ -109,25 +109,25 @@ describe("the edge inspector's header", () => {
   it("names what this edge carries, muted beside the call, when another edge joins the same ends", () => {
     open("query", {}, [call("query-again", "orders", { carries: ["missing"] })]);
 
-    const qualifier = within(kindLineOf("Checkout API → Orders")).getByText("User traffic");
+    const qualifier = within(kindLineOf("Checkout API to Orders")).getByText("User traffic");
     expect(qualifier).toHaveClass("text-muted-foreground", "truncate");
   });
 
   it("leaves the qualifier out where the kind tells two edges apart, since the call says it", () => {
     open("query", {}, [call("query-sent", "orders", { mode: "async" })]);
 
-    expect(kindLineOf("Checkout API → Orders")).toHaveTextContent(/^SyncAdd a label/);
+    expect(kindLineOf("Checkout API to Orders")).toHaveTextContent(/^SyncAdd a label/);
   });
 
   it("counts the edges in document order where nothing else tells them apart", () => {
     open("query", {}, [call("query-again", "orders", { label: "again" })]);
 
-    expect(kindLineOf("Checkout API → Orders")).toHaveTextContent(/^Sync1 of 2Add a label/);
+    expect(kindLineOf("Checkout API to Orders")).toHaveTextContent(/^Sync1 of 2Add a label/);
   });
 
   it.each([
-    ["queue", "Checkout API → Receipts", "Async"],
-    ["reply", "Checkout API → Mailer", "Awaited"],
+    ["queue", "Checkout API to Receipts", "Async"],
+    ["reply", "Checkout API to Mailer", "Awaited"],
   ])("names the kind of the %s edge", (edgeId, title, kind) => {
     open(edgeId);
 

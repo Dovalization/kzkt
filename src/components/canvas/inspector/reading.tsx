@@ -1,3 +1,4 @@
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -40,7 +41,11 @@ export function Reading({
   mark,
   info,
 }: ReadingProps) {
-  const shownValue = noValueReason ? <NoValue reason={noValueReason} /> : value;
+  const shownValue = noValueReason ? (
+    <NoValue reason={noValueReason} />
+  ) : (
+    <TextWithArrows text={value} />
+  );
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="flex items-baseline gap-2 text-sm text-muted-foreground">

@@ -60,6 +60,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The change in words. The arrow between the ends is drawn, and a screen reader hears "to". */
+const isTheChange = (_content: string, element: Element | null): boolean =>
+  element?.tagName === "P" &&
+  /^Sets the timeout on Checkout API to Order records to 97ms/.test(element.textContent);
+
 describe("a fix worked out on a worker", () => {
   it("says it is working until the worker replies, then shows the fix", async () => {
     const worker = await openPreview();
@@ -72,9 +77,7 @@ describe("a fix worked out on a worker", () => {
     });
 
     expect(screen.queryByText("Working out the fix…")).toBeNull();
-    expect(
-      screen.getByText(/^Sets the timeout on Checkout API → Order records to 97ms/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(isTheChange)).toBeInTheDocument();
   });
 
   it("keeps one preview once the fix lands, so the check above the slider can finish", async () => {
@@ -120,8 +123,6 @@ describe("a fix worked out on a worker", () => {
       worker.fail();
     });
 
-    expect(
-      screen.getByText(/^Sets the timeout on Checkout API → Order records to 97ms/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(isTheChange)).toBeInTheDocument();
   });
 });
