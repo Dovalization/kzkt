@@ -46,6 +46,7 @@ import { FieldSelect } from "./field-select";
 import { FigureInfo } from "./figure-source";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
+import { SelectionActionsMenu } from "./selection-actions-menu";
 
 import type { RequestClassFieldsProps } from "./edge-fields";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
@@ -498,7 +499,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base font-semibold">{displayName?.ends ?? title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 text-base font-semibold">{displayName?.ends ?? title}</h2>
+          <SelectionActionsMenu />
+        </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
           <Badge variant="outline">
             {kindIcon}

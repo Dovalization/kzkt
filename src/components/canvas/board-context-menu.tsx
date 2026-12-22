@@ -2,16 +2,9 @@
 
 import { useRef } from "react";
 
-import {
-  ArrowLeftRight,
-  Spline,
-  SquareDashedMousePointer,
-  SquarePlus,
-  Ungroup,
-} from "lucide-react";
+import { SquareDashedMousePointer, SquarePlus, Ungroup } from "lucide-react";
 
 import { planUngroup } from "@/board/interaction/keyboard-controls";
-import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { buildNodeSelection } from "@/board/store";
 import {
   ContextMenu,
@@ -24,7 +17,6 @@ import {
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useSelectionActions } from "./selection-actions";
-import { components } from "./registry";
 
 import type { ReactNode, RefObject } from "react";
 
@@ -52,40 +44,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
-  const { nodeActions, deleteAction } = useSelectionActions();
-
-  /**
-   * The one selected edge that has a route to clear, or nothing.
-   *
-   * One rather than any, because the item names a single edge's route. Nodes in
-   * the selection rule it out too: those get their own items, and a menu
-   * offering both is a menu about two things.
-   */
-  const aimedEdge =
-    selection.edges.size === 1 && selection.nodes.size === 0 && selection.groups.size === 0
-      ? [...selection.edges][0]
-      : undefined;
-
-  // Subscribed, not read through `getState`, because the item appears and
-  // disappears with the route.
-  const routedEdge = useDesign((state) =>
-    aimedEdge && state.design.routes?.[aimedEdge] ? aimedEdge : undefined,
-  );
-
-  const resetRoute = () => {
-    if (!routedEdge) return;
-
-    const reset = planResetEdgeRoute(design.getState().design, routedEdge, components);
-    if (!reset) return;
-
-    design.getState().dispatch(reset.command, reset.label);
-  };
-
-  const reverse = () => {
-    if (!aimedEdge) return;
-
-    design.getState().dispatch({ op: "reverseEdge", edgeId: aimedEdge }, "reversed the edge");
-  };
+  const { nodeActions, edgeActions, deleteAction } = useSelectionActions();
 
   const selectedNodeCount = selection.nodes.size;
   const selectedGroupCount = selection.groups.size;
@@ -179,18 +138,14 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           (ADR-039), this is also the one way to straighten a line whose cards
           have not moved.
         */}
-        {aimedEdge && (
+        {edgeActions.length > 0 && (
           <>
-            <ContextMenuItem onClick={reverse}>
-              <ArrowLeftRight />
-              Reverse direction
-            </ContextMenuItem>
-            {routedEdge && (
-              <ContextMenuItem onClick={resetRoute}>
-                <Spline />
-                Reset route
+            {edgeActions.map(({ label, Icon, onSelect }) => (
+              <ContextMenuItem key={label} onClick={onSelect}>
+                <Icon />
+                {label}
               </ContextMenuItem>
-            )}
+            ))}
             <ContextMenuSeparator />
           </>
         )}
