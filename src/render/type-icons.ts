@@ -97,19 +97,33 @@ export type IconNode = readonly (readonly [string, Record<string, string | numbe
  *
  * `currentColor` means nothing outside a document either, so the colour is baked in —
  * which is why the cache is keyed on it, and now on stroke width too, as well as the name.
+ *
+ * An element's own paint wins over these, and its `currentColor` becomes the colour too. A
+ * dot that lucide fills, as in `key-round` and `chart-scatter`, otherwise got a second `fill`
+ * attribute, and the parser refused the whole icon.
  */
-const buildStrokeAttributes = (colour: number, strokeWidth: number): string =>
-  `fill="none" stroke="#${colour.toString(16).padStart(6, "0")}" stroke-width="${strokeWidth.toString()}" stroke-linecap="round" stroke-linejoin="round"`;
+const buildPaintAttributes = (colour: number, strokeWidth: number): Record<string, string> => ({
+  fill: "none",
+  stroke: `#${colour.toString(16).padStart(6, "0")}`,
+  "stroke-width": strokeWidth.toString(),
+  "stroke-linecap": "round",
+  "stroke-linejoin": "round",
+});
 
 const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
+  const paint = buildPaintAttributes(colour, strokeWidth);
   const elements = node
     .map(([tag, attrs]) => {
-      const written = Object.entries(attrs)
-        // `key` is React's, not SVG's, and Pixi's parser has no use for it.
-        .filter(([name]) => name !== "key")
-        .map(([name, value]) => `${name}="${String(value)}"`)
+      const own = Object.fromEntries(
+        Object.entries(attrs)
+          // `key` is React's, not SVG's, and Pixi's parser has no use for it.
+          .filter(([name]) => name !== "key")
+          .map(([name, value]) => [name, value === "currentColor" ? paint.stroke : String(value)]),
+      );
+      const written = Object.entries({ ...paint, ...own })
+        .map(([name, value]) => `${name}="${value}"`)
         .join(" ");
-      return `<${tag} ${written} ${buildStrokeAttributes(colour, strokeWidth)} />`;
+      return `<${tag} ${written} />`;
     })
     .join("");
 
@@ -123,7 +137,12 @@ const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
 /** Cached so a node that leaves and returns does not reparse its markup. */
 const svgCache = new Map<string, string>();
 
-const buildSvg = (name: string, node: IconNode, colour: number, strokeWidth: number): string => {
+export const buildSvg = (
+  name: string,
+  node: IconNode,
+  colour: number,
+  strokeWidth: number,
+): string => {
   const key = `${name}:${colour.toString(16)}:${strokeWidth.toString()}`;
   const cached = svgCache.get(key);
   if (cached !== undefined) return cached;
