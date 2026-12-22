@@ -6,6 +6,7 @@ import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
+import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { findNodeCause } from "@/board/node-cause";
@@ -25,20 +26,23 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
+import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
 import { NodeName, useNameEditing } from "./node-name";
 import { buildNodeReadings } from "./node-readings";
+import { NotesFieldBody } from "./notes-field-body";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { buildReadingSources } from "./reading-sources";
 import { SelectionActionsMenu } from "./selection-actions-menu";
-import { LineInput, LinePart, SettingGroup, SettingLine } from "./setting-line";
+import { LineInput, LinePart, SettingGrid, SettingGroup, SettingLine } from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
 
 import type { ChosenSource } from "./figure-source";
+import type { SettingItem } from "./node-layout";
 import type { ParamFigure, ParamValue } from "./param-field";
 import type { NodeInstance } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -51,14 +55,18 @@ interface NodePanelProps {
   state: NodeState | undefined;
 }
 
-interface FleetGroupProps {
-  node: NodeInstance;
-  canScale: boolean;
-}
-
 interface NodeGroupProps {
   node: NodeInstance;
   component: ComponentDefinition;
+}
+
+interface FleetGroupProps extends NodeGroupProps {
+  /** The settings of the whole node, after its replicas. */
+  items: readonly SettingItem[];
+}
+
+interface SettingCellsProps extends NodeGroupProps {
+  items: readonly SettingItem[];
 }
 
 interface NoteGroupProps {
@@ -182,8 +190,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
   const hasCard = state !== undefined && !isSource;
   const noteSpecs = component.params.filter((spec) => spec.kind === "text");
-  const hasPerformance =
-    component.params.some((spec) => spec.kind !== "text") || component.canStateRateLimit === true;
+  const settingItems = toSettingItems(component, node);
+  const fleetItems = toSectionItems(component, settingItems, "node");
+  const performanceItems = toSectionItems(component, settingItems, "replica");
+  // A client is a crowd and a third-party API is someone else's fleet: their replicas move no figure.
+  const hasFleet = !isSource && component.fixedReplicas !== true;
 
   return (
     <div className="flex flex-col">
@@ -207,17 +218,23 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      {/* A client is a crowd with no capacity, so its count of replicas moves no figure. */}
-      {!isSource && (
+      {hasFleet && (
         <>
           <Separator />
-          <FleetGroup node={node} canScale={component.fixedReplicas !== true} />
+          <FleetGroup node={node} component={component} items={fleetItems} />
         </>
       )}
-      {hasPerformance && (
+      {performanceItems.length > 0 && (
         <>
           <Separator />
-          <PerformanceGroup node={node} component={component} />
+          <SettingGroup
+            heading={SECTION_HEADING.replica}
+            {...(hasFleet && { subtitle: "per replica" })}
+          >
+            <SettingGrid columns={6}>
+              <SettingCells node={node} component={component} items={performanceItems} />
+            </SettingGrid>
+          </SettingGroup>
         </>
       )}
       {noteSpecs.map((spec) => (
@@ -306,22 +323,9 @@ function NodeNotesField({ node }: { node: NodeInstance }) {
   };
 
   return (
-    <section className="flex flex-col gap-2 p-4">
-      <label className="flex flex-col gap-2">
-        <SectionHeading as="span">Notes</SectionHeading>
-        <Textarea
-          value={text}
-          rows={3}
-          placeholder="Where a figure came from, what to check"
-          onChange={(event) => {
-            commit(event.target.value);
-          }}
-        />
-      </label>
-      <span className="text-xs text-muted-foreground-subtle">
-        Saved with the design. The model does not read them.
-      </span>
-    </section>
+    <div className="p-4">
+      <NotesFieldBody text={text} onChange={commit} />
+    </div>
   );
 }
 
@@ -345,33 +349,40 @@ const toParamLines = (specs: readonly Param[]): (Param | readonly [Param, Param]
     ];
   }, []);
 
-function PerformanceGroup({ node, component }: NodeGroupProps) {
-  const store = useDesignStore();
+/** The figures in the registry's order, the error rate last, then the rate limit where it can be stated. */
+const toSettingItems = (component: ComponentDefinition, node: NodeInstance): SettingItem[] => {
   const figureSpecs = component.params.filter((spec) => spec.kind !== "text");
-  // The component's own figures, then its error rate, which every component has.
   const orderedSpecs = [
     ...figureSpecs.filter((spec) => spec.key !== OWN_ERROR_RATE_KEY),
     ...figureSpecs.filter((spec) => spec.key === OWN_ERROR_RATE_KEY),
   ];
-  const toFigure = (spec: Param): ParamFigure => buildParamFigure(store, node, component, spec);
-  const lines = toParamLines(orderedSpecs).map((line) =>
-    isPairLine(line)
-      ? { key: line[0].key, pair: [toFigure(line[0]), toFigure(line[1])] as const }
-      : { key: line.key, figure: toFigure(line) },
-  );
+  const isPerRequestClass =
+    node.rateLimitRps !== undefined && isByRequestClassWrapped(node.rateLimitRps);
+  return [
+    ...toParamLines(orderedSpecs).map((line): SettingItem =>
+      isPairLine(line) ? { kind: "pair", specs: line } : { kind: "figure", spec: line },
+    ),
+    ...(component.canStateRateLimit === true
+      ? [{ kind: "rate-limit", isPerRequestClass } as const]
+      : []),
+  ];
+};
 
-  return (
-    <SettingGroup heading="Performance">
-      {lines.map((line) =>
-        "pair" in line ? (
-          <ParamPairLine key={line.key} figures={line.pair} />
-        ) : (
-          <ParamLine key={line.key} figure={line.figure} />
-        ),
-      )}
-      {component.canStateRateLimit === true && <RateLimitField node={node} />}
-    </SettingGroup>
-  );
+function SettingCells({ node, component, items }: SettingCellsProps) {
+  const store = useDesignStore();
+  const toFigure = (spec: Param): ParamFigure => buildParamFigure(store, node, component, spec);
+  return placeOnGrid(items).map(({ item, columnClassName }) => {
+    if (item.kind === "rate-limit")
+      return <RateLimitField key="rate-limit" node={node} columnClassName={columnClassName} />;
+    if (item.kind === "pair") {
+      const pair = [toFigure(item.specs[0]), toFigure(item.specs[1])] as const;
+      return (
+        <ParamPairLine key={item.specs[0].key} figures={pair} columnClassName={columnClassName} />
+      );
+    }
+    const figure = toFigure(item.spec);
+    return <ParamLine key={item.spec.key} figure={figure} columnClassName={columnClassName} />;
+  });
 }
 
 const isPairLine = (line: Param | readonly [Param, Param]): line is readonly [Param, Param] =>
@@ -460,7 +471,7 @@ const buildParamFigure = (
   };
 };
 
-function FleetGroup({ node, canScale }: FleetGroupProps) {
+function FleetGroup({ node, component, items }: FleetGroupProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
   const replicasId = useId();
@@ -555,7 +566,7 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
     write({ ...policy, targetUtilisation: percent / 100 }, `holds at ${percent.toString()}%`);
   };
 
-  const isAutoscaled = canScale && policy !== undefined;
+  const isAutoscaled = policy !== undefined;
   const replicasHelp = isAutoscaled
     ? "How many copies of it run before the scaler adds any."
     : "How many copies of it run. A fixed fleet answers a spike by shedding, and its bill does not move with traffic.";
@@ -577,8 +588,7 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
     },
   ];
   const lineAbout = isAutoscaled ? [replicasAbout, ceilingAbout] : [replicasAbout];
-  // Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow.
-  const scalesSwitch = canScale && (
+  const scalesSwitch = (
     <label className="flex items-center gap-2 text-sm text-muted-foreground">
       Autoscales
       <Switch checked={isAutoscaled} onCheckedChange={toggle} />
@@ -597,48 +607,72 @@ function FleetGroup({ node, canScale }: FleetGroupProps) {
   );
 
   return (
-    <SettingGroup heading="Fleet" action={scalesSwitch}>
-      <SettingLine label="Replicas" htmlFor={replicasId} about={lineAbout}>
-        {isAutoscaled ? (
-          <>
-            <LinePart index={0}>{replicasField}</LinePart>
-            <span aria-hidden className="text-sm text-muted-foreground">
-              to
-            </span>
-            <LinePart index={1}>
-              <LineInput
-                id={ceilingId}
-                inputMode="numeric"
-                className="font-mono"
-                aria-label="Max replicas"
-                value={ceiling.text}
-                onChange={(event) => {
-                  commitCeiling(event.target.value);
-                }}
-              />
-            </LinePart>
-          </>
-        ) : (
-          replicasField
-        )}
-      </SettingLine>
-
-      {isAutoscaled && (
-        <SettingLine label="Scales to hold" htmlFor={holdId} about={holdAbout}>
-          <LineInput
-            id={holdId}
-            inputMode="numeric"
-            className="font-mono"
-            unit="% utilisation"
-            isUnitShownWithPlaceholder
-            placeholder={holdPlaceholder}
-            value={hold.text}
-            onChange={(event) => {
-              commitHold(event.target.value);
-            }}
-          />
+    <SettingGroup heading={SECTION_HEADING.node} action={scalesSwitch}>
+      <SettingGrid columns={6}>
+        <SettingLine
+          label="Replicas"
+          htmlFor={replicasId}
+          about={lineAbout}
+          labelPlacement="above"
+          columnClassName={isAutoscaled ? "col-span-4" : "col-span-2"}
+        >
+          {isAutoscaled ? (
+            <div className="flex min-w-0 gap-3">
+              <LinePart index={0}>
+                <LineInput
+                  id={replicasId}
+                  inputMode="numeric"
+                  className="font-mono"
+                  unit="min"
+                  value={replicas.text}
+                  onChange={(event) => {
+                    commitReplicas(event.target.value);
+                  }}
+                />
+              </LinePart>
+              <LinePart index={1}>
+                <LineInput
+                  id={ceilingId}
+                  inputMode="numeric"
+                  className="font-mono"
+                  aria-label="Max replicas"
+                  unit="max"
+                  value={ceiling.text}
+                  onChange={(event) => {
+                    commitCeiling(event.target.value);
+                  }}
+                />
+              </LinePart>
+            </div>
+          ) : (
+            replicasField
+          )}
         </SettingLine>
-      )}
+        {isAutoscaled && (
+          <SettingLine
+            label="Scales to hold"
+            htmlFor={holdId}
+            about={holdAbout}
+            labelPlacement="above"
+            columnClassName="col-span-2"
+          >
+            <LineInput
+              id={holdId}
+              inputMode="numeric"
+              className="font-mono"
+              unit="% util"
+              unitName="% utilisation"
+              isUnitShownWithPlaceholder
+              placeholder={holdPlaceholder}
+              value={hold.text}
+              onChange={(event) => {
+                commitHold(event.target.value);
+              }}
+            />
+          </SettingLine>
+        )}
+        <SettingCells node={node} component={component} items={items} />
+      </SettingGrid>
     </SettingGroup>
   );
 }

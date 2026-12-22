@@ -64,8 +64,8 @@ const argsFor = (id: string, trafficFactor: number) => {
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
 /**
- * An empty "Scales to hold" shows the default figure "70", with "% utilisation" beside it. The figure
- * is mono and the word is sans.
+ * An empty "Scales to hold" shows the default figure "70", with "% util" beside it in one column. The
+ * figure is mono and the word is sans, and a screen reader hears "% utilisation".
  */
 export const AutoscaleTargetPlaceholderFits: Story = {
   args: argsFor(NODE.orders, 1),
@@ -77,7 +77,7 @@ export const AutoscaleTargetPlaceholderFits: Story = {
     await expect(hold).toHaveAccessibleDescription(/% utilisation/);
     const field = hold.parentElement;
     if (!field) throw new Error("the field should have its unit beside it");
-    await expect(within(field).getByText("utilisation")).toBeVisible();
+    await expect(within(field).getByText("util")).toBeVisible();
   },
 };
 
@@ -553,8 +553,8 @@ const PAYMENTS_SOLVED = solve(
 );
 
 /**
- * A third-party API at the rate limit its provider documents. It takes a limit, and offers no
- * scaler, because somebody else runs its fleet. Its status says what the limit refused, and its
+ * A third-party API at the rate limit its provider documents. It takes a limit, and has no Fleet,
+ * because somebody else runs its fleet: its count of replicas moves no figure. Its status says what the limit refused, and its
  * shed is only what a fleet dropped, so the refusals are not counted twice.
  */
 export const RateLimited: Story = {
@@ -571,8 +571,9 @@ export const RateLimited: Story = {
     await expect(now).toBeVisible();
     const nowPanel = await openCellPanel(now);
     await expect(nowPanel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
-    await expect(panel.getByRole("textbox", { name: "Replicas" })).toBeVisible();
-    await expect(panel.queryByRole("switch", { name: "Autoscales" })).toBeNull();
+    await expect(panel.queryByRole("textbox", { name: "Replicas" })).toBeNull();
+    await expect(panel.queryByRole("heading", { name: "Fleet" })).toBeNull();
+    await expect(panel.getByRole("heading", { name: "Performance" })).toBeVisible();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },
 };

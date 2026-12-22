@@ -13,7 +13,7 @@ import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { isFromOutside, toFigureSource } from "./figure-source";
-import { LineInput, SettingLine, useLineDescription } from "./setting-line";
+import { LineInput, SettingLine, toMarkedLabel, useLineDescription } from "./setting-line";
 
 import type { ChosenSource, FigureSource } from "./figure-source";
 import type { LineAbout } from "./setting-line";
@@ -69,6 +69,8 @@ export interface EdgeBreakerFieldProps {
 
 export interface EdgeNetworkFieldProps {
   edge: Edge;
+  /** The field's span on the grid of six. */
+  columnClassName: string;
 }
 
 export interface EdgeFallbackFieldProps {
@@ -76,7 +78,6 @@ export interface EdgeFallbackFieldProps {
 }
 
 interface RequestClassCellProps {
-  edge: Edge;
   field: RequestClassFields[number];
   requestClass: RequestClass;
   /** The input's id, which the line's label names. */
@@ -133,18 +134,12 @@ export const toFieldAbout = (
 };
 
 export function RequestClassCell({
-  edge,
   field,
   requestClass,
   id,
   isHighlighted = false,
 }: RequestClassCellProps) {
   const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
-  const source = toFigureSource(
-    field.isStated(requestClass.id) ? true : undefined,
-    edge.provenance?.[field.sourceKey]?.source,
-  );
-  const mark = toSourceMark(source);
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -160,7 +155,6 @@ export function RequestClassCell({
       max={field.max}
       step={field.step ?? 1}
       unit={field.unit}
-      mark={mark}
       placeholder={field.placeholder ?? ""}
       value={text}
       onChange={(event) => {
@@ -307,6 +301,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   });
 
   const sourceMark = toSourceMark(source);
+  const label = toMarkedLabel(BREAKER_LABEL, sourceMark);
   const about = [
     {
       name: BREAKER_LABEL,
@@ -317,7 +312,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
 
   return (
     <SettingLine
-      label={BREAKER_LABEL}
+      label={label}
       htmlFor={inputId}
       about={about}
       labelPlacement="above"
@@ -328,7 +323,6 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
         type="number"
         className="font-mono placeholder:font-sans"
         unit="%"
-        mark={sourceMark}
         min={0}
         max={100}
         step={1}
@@ -359,7 +353,7 @@ const NETWORK_HELP =
  * REMOVES the key rather than storing a zero, so a design that has not been
  * told where its services sit says nothing rather than claiming one rack.
  */
-export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
+export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProps) {
   const inputId = useId();
   const store = useDesignStore();
   const { text, setText, resetText } = useTextBuffer(
@@ -396,6 +390,7 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
   });
 
   const sourceMark = toSourceMark(source);
+  const label = toMarkedLabel("Network", sourceMark);
   const about = [
     {
       name: "Network",
@@ -405,7 +400,13 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
   ];
 
   return (
-    <SettingLine label="Network" htmlFor={inputId} about={about} labelPlacement="above">
+    <SettingLine
+      label={label}
+      htmlFor={inputId}
+      about={about}
+      labelPlacement="above"
+      columnClassName={columnClassName}
+    >
       <LineInput
         id={inputId}
         type="number"
@@ -414,7 +415,6 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
         step={1}
         placeholder="none"
         unit="ms"
-        mark={sourceMark}
         value={text}
         onChange={(event) => {
           commit(event.target.value);

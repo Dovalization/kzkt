@@ -2,6 +2,7 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { toSoftTier } from "@/components/canvas/inspector/confidence-mark";
 import { ParamLine, ParamPairLine } from "@/components/canvas/inspector/param-field";
+import { SettingGrid } from "@/components/canvas/inspector/setting-line";
 import { components } from "@/components/canvas/registry";
 
 import type { ParamFigure } from "@/components/canvas/inspector/param-field";
@@ -78,18 +79,24 @@ const figure = (
   onSourceChange: chooseSource,
 });
 
+/** A number takes one column of the inspector's three, and a pair two. */
+const ONE_COLUMN = "col-span-2";
+const TWO_COLUMNS = "col-span-4 col-start-1";
+
 const meta = {
   title: "Canvas/Inspector/ParamLine",
   component: ParamLine,
   tags: ["autodocs"],
   decorators: [
     (Story) => (
-      <div className="ml-auto flex w-[384px] flex-col gap-2 p-4">
-        <Story />
+      <div className="ml-auto w-[384px] p-4">
+        <SettingGrid columns={6}>
+          <Story />
+        </SettingGrid>
       </div>
     ),
   ],
-  args: { figure: figure(NUMBER, undefined) },
+  args: { figure: figure(NUMBER, undefined), columnClassName: ONE_COLUMN },
 } satisfies Meta<typeof ParamLine>;
 
 export default meta;
@@ -106,17 +113,22 @@ export const Boolean: Story = { args: { figure: figure(BOOLEAN, true) } };
 export const EveryKind: Story = {
   render: () => (
     <>
-      <ParamLine figure={figure(NUMBER, undefined)} />
-      <ParamLine figure={figure(FRACTION, 0.6)} />
-      <ParamLine figure={figure(ENUM, "strong")} />
-      <ParamLine figure={figure(BOOLEAN, false)} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(NUMBER, undefined)} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(FRACTION, 0.6)} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(ENUM, "strong")} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(BOOLEAN, false)} />
     </>
   ),
 };
 
 /** The p50 and p99 of one time share a line. The unit is in the label, and each field names its quantile. */
 export const APairOnOneLine: Story = {
-  render: () => <ParamPairLine figures={[figure(NUMBER, undefined), figure(NUMBER_P99, 120)]} />,
+  render: () => (
+    <ParamPairLine
+      columnClassName={TWO_COLUMNS}
+      figures={[figure(NUMBER, undefined), figure(NUMBER_P99, 120)]}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -138,7 +150,7 @@ export const FromTheCorpus: Story = {
         .slice(0, 3)
         .flatMap((component) => component.params)
         .map((spec) => (
-          <ParamLine key={spec.key} figure={figure(spec, undefined)} />
+          <ParamLine key={spec.key} columnClassName={ONE_COLUMN} figure={figure(spec, undefined)} />
         ))}
     </>
   ),
@@ -176,8 +188,8 @@ export const HelpIsInThePanel: Story = {
 export const TabReachesTheSource: Story = {
   render: () => (
     <>
-      <ParamLine figure={figure(NUMBER, 20, "assumed")} />
-      <ParamLine figure={figure(FRACTION, undefined)} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(NUMBER, 20, "assumed")} />
+      <ParamLine columnClassName={ONE_COLUMN} figure={figure(FRACTION, undefined)} />
     </>
   ),
   play: async ({ canvasElement }) => {
@@ -235,6 +247,7 @@ export const HowGoodTheNumberIs: Story = {
         {cache?.params.map((spec) => (
           <ParamLine
             key={spec.key}
+            columnClassName={ONE_COLUMN}
             figure={figure(spec, undefined, undefined, toSoftTier(cache, spec, undefined))}
           />
         ))}
@@ -261,9 +274,13 @@ export const SetByTheDesignSaysNothing: Story = {
     return (
       <>
         <ParamLine
+          columnClassName={ONE_COLUMN}
           figure={figure(spec, undefined, undefined, toSoftTier(cache, spec, undefined))}
         />
-        <ParamLine figure={figure(spec, 0.42, undefined, toSoftTier(cache, spec, 0.42))} />
+        <ParamLine
+          columnClassName={ONE_COLUMN}
+          figure={figure(spec, 0.42, undefined, toSoftTier(cache, spec, 0.42))}
+        />
       </>
     );
   },
