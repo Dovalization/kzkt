@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -71,96 +71,121 @@ const open = (overrides: Partial<Edge> = {}, workload: WorkloadInput = ONE_CLASS
 
 const readEdge = (): Edge => JSON.parse(screen.getByTestId("edge").textContent ?? "{}") as Edge;
 
-const openMenu = (name: string) => {
-  fireEvent.click(screen.getByRole("button", { name }));
-  return screen.getByRole("dialog");
+const THREE_CLASSES: WorkloadInput = {
+  rps: 100,
+  requestClasses: [
+    ...TWO_CLASSES.requestClasses,
+    { id: "admin", label: "Admin", entryNodeId: "client", traffic: { share: 0 } },
+  ],
 };
 
-const choose = (menu: HTMLElement, source: RegExp) => {
-  fireEvent.click(within(menu).getByRole("radio", { name: source }));
+/** Focus opens a line's panel beside the inspector, which holds its help and its source. */
+const openPanel = async (field: HTMLElement, name: string) => {
+  act(() => {
+    field.focus();
+  });
+  return screen.findByRole("dialog", { name });
 };
+
+const choose = (panel: HTMLElement, source: string) => {
+  fireEvent.click(within(panel).getByRole("button", { name: source }));
+};
+
+const field = (name: string) => screen.getByRole("spinbutton", { name });
 
 describe("an edge's numeric field says what its figure rests on", () => {
-  it("marks the timeout as measured from its ⋯", () => {
+  it("marks the timeout as measured from its panel", async () => {
     open({ timeoutMs: 300 });
 
-    choose(openMenu("Options for Timeout: stated"), /^Measured/);
+    const panel = await openPanel(field("Timeout"), "Timeout");
+    choose(panel, "Measured");
 
     expect(readEdge().provenance).toEqual({ timeoutMs: { source: "measured" } });
     expect(readEdge().timeoutMs).toBe(300);
-    expect(screen.getByRole("button", { name: "Options for Timeout: measured" })).toBeVisible();
+    expect(within(panel).getByRole("button", { name: "Measured" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
-  it("removes the mark with Stated, and keeps the figure", () => {
+  it("removes the mark with Stated, and keeps the figure", async () => {
     open({ timeoutMs: 300, provenance: { timeoutMs: { source: "measured" } } });
 
-    choose(openMenu("Options for Timeout: measured"), /^Stated/);
+    choose(await openPanel(field("Timeout"), "Timeout"), "Stated");
 
     expect(readEdge().provenance).toBeUndefined();
     expect(readEdge().timeoutMs).toBe(300);
   });
 
-  it("returns the timeout to none with Default", () => {
+  it("returns the timeout to none with Default", async () => {
     open({ timeoutMs: 300 });
 
-    choose(openMenu("Options for Timeout: stated"), /^Default/);
+    const panel = await openPanel(field("Timeout"), "Timeout");
+    expect(panel).toHaveTextContent("Default: none");
+    choose(panel, "Default");
 
     expect(readEdge().timeoutMs).toBeUndefined();
   });
 
-  it("offers no Stated for a figure the edge does not state", () => {
+  it("offers no Stated for a figure the edge does not state", async () => {
     open();
 
-    const menu = openMenu("Options for Timeout: default");
+    const panel = await openPanel(field("Timeout"), "Timeout");
 
-    expect(within(menu).queryByRole("radio", { name: /^Stated/ })).toBeNull();
-    expect(within(menu).getByRole("radio", { name: /^Default · none/ })).toBeChecked();
+    expect(within(panel).queryByRole("button", { name: "Stated" })).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Default" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
-  it("marks the attempts and the retry budget as one, and says so", () => {
+  it("marks the attempts and the retry budget as one, and says so", async () => {
     open({ retry: { attempts: 3 } });
 
-    const menu = openMenu("Options for Attempts: stated");
+    const panel = await openPanel(field("Attempts"), "Attempts");
     expect(
-      within(menu).getByText("Marks the attempts and the retry budget together."),
+      within(panel).getByText("Marks the attempts and the retry budget together."),
     ).toBeInTheDocument();
-    choose(menu, /^Measured/);
+    choose(panel, "Measured");
 
     expect(readEdge().provenance).toEqual({ retry: { source: "measured" } });
-    expect(
-      screen.getByRole("button", { name: "Options for Retry budget: measured" }),
-    ).toBeVisible();
+    expect(field("Retry budget")).toHaveAccessibleDescription(/Source: Measured\./);
   });
 
-  it("drops a retry policy that only held the attempts when Default returns them to 1", () => {
+  it("drops a retry policy that only held the attempts when Default returns them to 1", async () => {
     open({ retry: { attempts: 3 } });
 
-    choose(openMenu("Options for Attempts: stated"), /^Default/);
+    choose(await openPanel(field("Attempts"), "Attempts"), "Default");
 
     expect(readEdge().retry).toBeUndefined();
   });
 
-  it("says that a mark covers every class when the edge carries several", () => {
+  it("says that a mark covers every class when the edge carries several", async () => {
     open({ timeoutMs: { byRequestClass: { read: 300, write: 300 } } }, TWO_CLASSES);
 
-    const reads = screen.getByRole("region", { name: /^Reads · / });
-    fireEvent.click(within(reads).getByRole("button", { name: "Options for Timeout: stated" }));
-    const menu = screen.getByRole("dialog");
+    const panel = await openPanel(field("Timeout, Reads"), "Timeout, Reads");
 
-    expect(within(menu).getByText("Marks the timeout for every class.")).toBeInTheDocument();
+    expect(within(panel).getByText("Marks the timeout for every class.")).toBeInTheDocument();
   });
 
-  it("shows a per-class field's help line once, under the group", () => {
+  it("gives each field its help as its description, and no help line", () => {
     open({}, TWO_CLASSES);
 
-    expect(screen.getAllByText(/Empty means the caller waits forever/)).toHaveLength(1);
+    expect(field("Timeout, Reads")).toHaveAccessibleDescription(
+      /Empty means the caller waits forever/,
+    );
+    const helps = screen.getAllByText(/Empty means the caller waits forever/);
+    expect(helps.every((help) => help.classList.contains("sr-only"))).toBe(true);
   });
 
-  it("marks the network and the breaker as their own fields", () => {
+  it("marks the network and the breaker as their own fields", async () => {
     open({ networkMs: 40, circuitBreaker: { openShare: 0.2 } });
 
-    choose(openMenu("Options for Network: stated"), /^Measured/);
-    choose(openMenu("Options for Circuit breaker, open share: stated"), /^Measured/);
+    choose(await openPanel(field("Network"), "Network"), "Measured");
+    choose(
+      await openPanel(field("Circuit breaker, open share"), "Circuit breaker, open share"),
+      "Measured",
+    );
 
     expect(readEdge().provenance).toEqual({
       networkMs: { source: "measured" },
@@ -168,34 +193,46 @@ describe("an edge's numeric field says what its figure rests on", () => {
     });
   });
 
-  it("marks the fallback, and returns it to none with Default", () => {
+  it("marks the fallback, and returns it to none with Default", async () => {
     open({ fallback: "stale-cache" });
+    const fallback = screen.getByRole("combobox", { name: "Fallback" });
 
-    choose(openMenu("Options for Fallback: stated"), /^Measured/);
+    choose(await openPanel(fallback, "Fallback"), "Measured");
     expect(readEdge().provenance).toEqual({ fallback: { source: "measured" } });
 
-    choose(openMenu("Options for Fallback: measured"), /^Default/);
+    choose(await openPanel(fallback, "Fallback"), "Default");
     expect(readEdge().fallback).toBeUndefined();
   });
 
-  it("returns the network to the same rack with Default", () => {
+  it("returns the network to the same rack with Default", async () => {
     open({ networkMs: 40 });
 
-    choose(openMenu("Options for Network: stated"), /^Default/);
+    choose(await openPanel(field("Network"), "Network"), "Default");
 
     expect(readEdge().networkMs).toBeUndefined();
   });
 });
 
-describe("an edge that carries several classes", () => {
-  it("heads each class's fields with the class, its kind and what the edge carries of it", () => {
+describe("an edge that carries two classes", () => {
+  it("puts the two classes side by side, each under its box", () => {
     open({}, TWO_CLASSES);
 
-    expect(screen.getByRole("heading", { name: "Reads · read · 80 rps" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Writes · write · 20 rps" })).toBeVisible();
+    const boxes = within(screen.getByRole("group", { name: "Request classes" }));
+    expect(boxes.getByRole("checkbox", { name: "Reads" })).toBeChecked();
+    expect(boxes.getByRole("checkbox", { name: "Writes" })).toBeChecked();
+    expect(field("Fan-out, Reads")).toBeVisible();
+    expect(field("Fan-out, Writes")).toBeVisible();
   });
 
-  it("reads each class's rate in its heading, not in a second block of readings", () => {
+  it("keeps the column of a class it does not carry, with no fields", () => {
+    open({ carries: ["read"] }, TWO_CLASSES);
+
+    expect(screen.getByRole("checkbox", { name: "Writes" })).not.toBeChecked();
+    expect(field("Fan-out, Reads")).toBeVisible();
+    expect(screen.queryByRole("spinbutton", { name: "Fan-out, Writes" })).toBeNull();
+  });
+
+  it("reads each class's rate in the readings only, not in a second block of readings", () => {
     open({}, TWO_CLASSES);
 
     expect(screen.getAllByText("Carries")).toHaveLength(1);
@@ -206,5 +243,15 @@ describe("an edge that carries several classes", () => {
 
     const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
     expect(limits).toHaveTextContent(/A circuit breaker is declared here/);
+  });
+});
+
+describe("an edge in a workload of three classes or more", () => {
+  it("gives each class a block, headed by the class, its kind and what the edge carries of it", () => {
+    open({}, THREE_CLASSES);
+
+    const reads = screen.getByRole("region", { name: "Reads · read · 80 rps" });
+    expect(within(reads).getByRole("spinbutton", { name: "Fan-out" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Writes · write · 20 rps" })).toBeVisible();
   });
 });

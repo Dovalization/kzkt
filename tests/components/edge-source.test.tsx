@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -75,52 +75,65 @@ const open = (edgeId: string) =>
 
 const written = (): Edge => JSON.parse(screen.getByLabelText("written").textContent) as Edge;
 
+/** Focus opens a line's panel beside the inspector, which holds its source. */
+const openPanel = async (field: HTMLElement, name: string) => {
+  act(() => {
+    field.focus();
+  });
+  return screen.findByRole("dialog", { name });
+};
+
+const callField = () => screen.getByRole("combobox", { name: "Call" });
+
 describe("the source of an edge's mode and direction, in the inspector (A52, ADR-040)", () => {
   it("marks a mode that the import assumed", () => {
     open("call");
 
-    expect(screen.getByRole("button", { name: "Options for Call: assumed" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Options for Direction/ })).toBeNull();
+    expect(callField()).toHaveAccessibleDescription(expect.stringContaining("Source: Assumed."));
+    expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
   });
 
   it("removes the mark when a user confirms the mode", async () => {
     const user = userEvent.setup();
     open("call");
 
-    await user.click(screen.getByRole("button", { name: "Options for Call: assumed" }));
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    const panel = await openPanel(callField(), "Call");
+    await user.click(within(panel).getByRole("button", { name: "Stated" }));
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("provenance");
-    expect(screen.queryByRole("button", { name: /^Options for Call/ })).toBeNull();
+    expect(callField()).not.toHaveAccessibleDescription(expect.stringContaining("Source:"));
   });
 
   it("removes the mark when a user chooses a mode", async () => {
     const user = userEvent.setup();
     open("call");
 
-    await user.click(screen.getByRole("combobox", { name: "Call" }));
-    await user.click(
-      await screen.findByRole("option", { name: /^Asynchronous — the caller does not/ }),
-    );
+    await user.click(callField());
+    await user.click(await screen.findByRole("option", { name: /^Async$/ }));
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("provenance");
   });
 
-  it("marks a direction that the import assumed, and names the two ends", () => {
+  it("marks a direction that the import assumed", async () => {
     open("publish");
 
-    expect(screen.getByRole("button", { name: "Options for Direction: assumed" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Options for Call/ })).toBeNull();
+    const panel = await openPanel(screen.getByRole("button", { name: "Reverse" }), "Direction");
+
+    expect(within(panel).getByRole("button", { name: "Assumed" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(callField()).not.toHaveAccessibleDescription(expect.stringContaining("Source:"));
   });
 
   it("removes both marks when a user confirms the direction", async () => {
     const user = userEvent.setup();
     open("publish");
 
-    await user.click(screen.getByRole("button", { name: "Options for Direction: assumed" }));
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    const panel = await openPanel(screen.getByRole("button", { name: "Reverse" }), "Direction");
+    await user.click(within(panel).getByRole("button", { name: "Stated" }));
 
     expect(written().from.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
@@ -135,13 +148,14 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     expect(written().from.nodeId).toBe("kafka");
     expect(written().to.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
-    expect(screen.queryByRole("button", { name: /^Options for Direction/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
   });
 
-  it("shows no mark on an edge that the design states", () => {
+  it("shows no direction line on an edge that the design states, where ⋯ reverses it", () => {
     open("entry");
 
-    expect(screen.queryByRole("button", { name: /^Options for (Direction|Call)/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Reverse" })).toBeVisible();
+    expect(callField()).not.toHaveAccessibleDescription(expect.stringContaining("Source:"));
+    expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeVisible();
   });
 });

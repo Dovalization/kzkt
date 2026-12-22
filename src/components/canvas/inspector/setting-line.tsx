@@ -29,6 +29,8 @@ interface SettingGroupProps {
   heading?: string;
   /** A control at the right end of the heading line, as the switch that turns a group's lines on. */
   action?: ReactNode;
+  /** Whether the group is a region named by its heading, as one request class's block. */
+  isRegion?: boolean;
   children: ReactNode;
 }
 
@@ -37,7 +39,7 @@ interface SettingLineProps {
   /** The field the label names. Absent for a line of several fields, each named on its own. */
   htmlFor?: string;
   /** One for each field of the line, in the order of the fields. */
-  about?: readonly LineAbout[];
+  about?: readonly LineAbout[] | undefined;
   children: ReactNode;
 }
 
@@ -100,12 +102,15 @@ const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
 };
 
 /** A group of settings, under a heading with 8 px beneath it. */
-export function SettingGroup({ heading, action, children }: SettingGroupProps) {
+export function SettingGroup({ heading, action, isRegion = false, children }: SettingGroupProps) {
+  const headingId = useId();
+  const region = isRegion ? { "aria-labelledby": headingId } : {};
+
   return (
-    <section className="flex flex-col p-4">
+    <section className="flex flex-col p-4" {...region}>
       {heading !== undefined && (
         <div className="mb-2 flex items-center justify-between gap-3">
-          <SectionHeading>{heading}</SectionHeading>
+          <SectionHeading id={headingId}>{heading}</SectionHeading>
           {action}
         </div>
       )}
