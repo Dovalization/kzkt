@@ -13,12 +13,21 @@ import {
 
 import { useSelectionActions } from "../selection-actions";
 
+/** Marks the trigger, which takes the focus when the palette closes after a change of component. */
+export const SELECTION_ACTIONS_ATTRIBUTE = "data-selection-actions";
+
 /** The selection's actions in its header: the same items as its right-click menu on the board. */
 export function SelectionActionsMenu() {
   const { nodeActions, edgeActions, deleteAction } = useSelectionActions();
   const actions = [...nodeActions, ...edgeActions];
   const trigger = (
-    <Button variant="outline" size="icon-sm" aria-label="More actions" className="shrink-0" />
+    <Button
+      variant="outline"
+      size="icon-sm"
+      aria-label="More actions"
+      className="shrink-0"
+      {...{ [SELECTION_ACTIONS_ATTRIBUTE]: "" }}
+    />
   );
 
   return (

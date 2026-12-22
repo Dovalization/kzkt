@@ -34,6 +34,7 @@ function CommandDialog({
   className,
   overlayClassName,
   showCloseButton = false,
+  finalFocus,
   ...props
 }: Omit<ComponentProps<typeof Dialog>, "children"> & {
   title?: string;
@@ -42,6 +43,8 @@ function CommandDialog({
   /** Passed through, for a palette that should not dim the board behind it. */
   overlayClassName?: string | undefined;
   showCloseButton?: boolean;
+  /** Where the focus goes when the dialog closes. */
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   children: ReactNode;
 }) {
   return (
@@ -54,6 +57,7 @@ function CommandDialog({
         className={cn("top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0", className)}
         overlayClassName={overlayClassName}
         showCloseButton={showCloseButton}
+        finalFocus={finalFocus}
       >
         {children}
       </DialogContent>
