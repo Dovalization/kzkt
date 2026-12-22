@@ -452,20 +452,27 @@ describe("formatCostUnits", () => {
   it("prints a weight at the precision it was authored with", () => {
     // The registry states `3` and `1.85`. Padding the first to `3.00` would
     // imply it was measured to the same place, and it was not.
-    expect(formatCostUnits(3)).toBe("3");
-    expect(formatCostUnits(1.85)).toBe("1.85");
-    expect(formatCostUnits(0.25)).toBe("0.25");
+    expect(formatCostUnits(3)).toBe("3 units");
+    expect(formatCostUnits(1.85)).toBe("1.85 units");
+    expect(formatCostUnits(0.25)).toBe("0.25 units");
   });
 
   it("rounds a summed fleet rather than printing its float", () => {
     // A total is `costUnits x replicas` summed over nodes, so it arrives with
     // whatever binary floating point left on it.
-    expect(formatCostUnits(1.6500000000000001)).toBe("1.65");
-    expect(formatCostUnits(24.400000000000002)).toBe("24.4");
+    expect(formatCostUnits(1.6500000000000001)).toBe("1.65 units");
+    expect(formatCostUnits(24.400000000000002)).toBe("24.4 units");
   });
 
   it("says nothing rather than NaN", () => {
     expect(formatCostUnits(Number.NaN)).toBe("—");
+  });
+
+  it("is one unit at one, also when the figure only rounds to it", () => {
+    expect(formatCostUnits(1)).toBe("1 unit");
+    expect(formatCostUnits(1.0000000000000002)).toBe("1 unit");
+    expect(formatCostUnits(0)).toBe("0 units");
+    expect(formatCostUnits(1.2)).toBe("1.2 units");
   });
 });
 

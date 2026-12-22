@@ -87,9 +87,6 @@ const NO_ANSWERS_REASON = {
   shed: "It answers no requests, so there is no shed share to show.",
 } as const;
 
-export const formatCostReading = (state: NodeState): string =>
-  `${formatCostUnits(state.costUnits)} units`;
-
 /** What the fleet dropped of what its rate limit let in. The status row says what the limit refused. */
 const getShareShedByTheFleet = (state: NodeState): number => {
   const admittedRps = state.rateLimit?.conformingRps ?? state.offeredRps;
@@ -126,7 +123,7 @@ const buildReadings = (
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
     cost: {
       label: capitaliseLabel("cost"),
-      value: formatCostReading(state),
+      value: formatCostUnits(state.costUnits),
       mark: costMark,
       source: sources.cost,
     },
