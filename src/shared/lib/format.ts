@@ -290,15 +290,19 @@ export const toPercent = (share: number): number => Number((share * 100).toPreci
 export const toShare = (percent: number): number => Number((percent / 100).toPrecision(12));
 
 /**
- * A dimensionless cost weight, at the precision it is authored with.
+ * A dimensionless cost weight with its unit, at the precision it is authored with: "1.85 units".
  *
  * Two decimals at most and trailing zeros dropped, because the registry states
  * `1.85` and `3` and a column showing `1.85` beside `3.00` implies the second
  * was measured to the same place. `scenario/objective.ts` is still the only place a
  * currency appears — this is the unit, not a bill.
  */
-export const formatCostUnits = (costUnits: number): string =>
-  Number.isFinite(costUnits) ? String(Number(costUnits.toFixed(2))) : "—";
+export const formatCostUnits = (costUnits: number): string => {
+  if (!Number.isFinite(costUnits)) return "—";
+
+  const rounded = Number(costUnits.toFixed(2));
+  return `${String(rounded)} ${rounded === 1 ? "unit" : "units"}`;
+};
 
 const ONES = { scale: 1, suffix: "" } as const;
 
