@@ -1,4 +1,5 @@
 import { getNodeDisplayName } from "kzkt/design/display-name";
+import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
 import { RotateCw } from "lucide-react";
 
 import {
@@ -11,6 +12,7 @@ import { TEXT_TONE, type Tone, TRACK_COLOUR } from "@/shared/lib/colours";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
+  formatCount,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -163,6 +165,38 @@ const buildCarriesPanel = ({ state, status }: EdgeSourcesInput): ReactNode => {
   );
 };
 
+/** The fan-out of the request class whose p99 wait is the edge's, as the solver picks it. */
+const getFanoutOfTheWait = (edge: Edge, state: EdgeState): number => {
+  const waits = Object.entries(state.byRequestClass ?? {}).map(([requestClassId, ofClass]) => ({
+    requestClassId,
+    p99Ms: ofClass.waitMs?.p99 ?? 0,
+  }));
+  const [first] = waits;
+  if (!first) return 1;
+
+  const longest = waits.reduce((worst, wait) => (wait.p99Ms > worst.p99Ms ? wait : worst), first);
+  return getRequestClassValueOr<number>(edge.fanout, longest.requestClassId, 1);
+};
+
+/**
+ * A caller that makes several calls at once waits for the slowest. The solver gives that wait as a
+ * term, except where retries make it work the wait out from the terms by number.
+ */
+const buildFanoutRow = (edge: Edge, state: EdgeState): ReactNode => {
+  const fanout = getFanoutOfTheWait(edge, state);
+  if (fanout <= 1) return undefined;
+
+  const fanoutText = formatCount(fanout);
+  const slowest = state.derivations.callerWaitP99?.terms.find(
+    ({ label }) => label === "targetWait",
+  );
+  return slowest ? (
+    <LatencyRow label={`Slowest of ${fanoutText} calls`} ms={slowest.value} />
+  ) : (
+    <PanelRow label="Calls at once" value={fanoutText} />
+  );
+};
+
 /**
  * What the CALLER waits here, which is not what the target takes: an edge widens its target's tail
  * for fan-out, cuts it at the timeout, and multiplies it by the attempts that its failures provoke.
@@ -190,6 +224,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
           ms={target.latencyP99Ms}
         />
       )}
+      {buildFanoutRow(edge, state)}
       {networkMs > 0 && <LatencyRow label="Network" ms={networkMs} />}
       {attemptCount > 1 && <PanelRow label="Attempts, at most" value={attemptsText} />}
       <PanelRow label="Timeout" value={timeoutText} />

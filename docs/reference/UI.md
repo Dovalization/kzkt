@@ -1678,7 +1678,8 @@ much, how long and how it fails.
   - Carries: the retries, the rate with them, the amplification and the attempts that time out. The
     ⓘ shows only when there are some.
   - Caller wait p99: the p99 of the node at the other end, the network, the attempts and the
-    timeout. When the caller waits longest on this call, the panel says so and names the request
+    timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2
+    calls". With retries the solver gives no such term, and the row is "Calls at once". When the caller waits longest on this call, the panel says so and names the request
     classes. The ⓘ then shows on a healthy edge too.
   - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
     refuses. The three add up to the figure.
