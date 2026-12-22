@@ -256,9 +256,9 @@ test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
     const { page } = suite.get();
 
     await selectNode(page, "frontend");
-    const observed = page.getByRole("table", { name: "Observed" });
+    const observed = page.getByRole("table", { name: "In production" });
 
-    await expect(observed.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("1.5");
+    await expect(observed.getByRole("spinbutton", { name: "Dashboard rate" })).toHaveValue("1.5");
     await expect(observed.getByRole("row", { name: /^Rate/ })).toContainText("0%");
     await expect(observed.getByRole("row", { name: /^p50/ })).toContainText(/[+−]\d+%/);
   });
@@ -267,7 +267,7 @@ test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
     const { page } = suite.get();
 
     await selectNode(page, "cart");
-    const observed = page.getByRole("table", { name: "Observed" });
+    const observed = page.getByRole("table", { name: "In production" });
 
     await expect(observed.getByRole("row", { name: /^p50/ })).toContainText("too few");
     await expect(observed.getByRole("row", { name: /^p50/ })).not.toContainText("%");
@@ -282,7 +282,7 @@ test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
     const { page } = suite.get();
 
     await selectNode(page, "product-catalog");
-    const observed = page.getByRole("table", { name: "Observed" });
+    const observed = page.getByRole("table", { name: "In production" });
 
     await expect(
       page.getByText(

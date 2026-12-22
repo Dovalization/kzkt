@@ -1579,7 +1579,7 @@ The inspector shows three groups, in this order:
      no indent.
    - Performance has the figures of the component, then "Own error rate", then "Rate limit".
    - A client has no Fleet group. Its count of replicas changes no figure.
-3. **Context:** the notes, the owners, Observed and the limits.
+3. **Context:** the notes, the owners, "In production" and "Caveats".
 
 The readings stay at the top when the form under them scrolls. The node's name above the card is
 20 px, 600. There is 12 px between the card and the readings.
@@ -1714,7 +1714,7 @@ level with the field. An edge has five groups under its readings:
 3. When it fails: "Breaker open" in one column, in percent of the time, and Fallback in two
    columns.
 4. Notes: free text that stays with the design. The model does not read it.
-5. Limits.
+5. Caveats.
 
 An empty field shows its placeholder, such as "none", and no unit.
 

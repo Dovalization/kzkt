@@ -430,9 +430,9 @@ export const ObservedBesideTheBoard: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const table = within(within(canvasElement).getByRole("table", { name: "Observed" }));
+    const table = within(within(canvasElement).getByRole("table", { name: "In production" }));
 
-    await expect(table.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue("95.9");
+    await expect(table.getByRole("spinbutton", { name: "Dashboard p99" })).toHaveValue("95.9");
     await expect(table.getByRole("row", { name: /^Rate/ })).toHaveTextContent("0%");
   },
 };
@@ -453,7 +453,7 @@ export const ObservedFromFewRequests: Story = {
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const table = within(panel.getByRole("table", { name: "Observed" }));
+    const table = within(panel.getByRole("table", { name: "In production" }));
 
     await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("too few");
     await expect(panel.getByText(/comes from 4 requests/)).toBeVisible();
@@ -481,7 +481,7 @@ export const ObservedInsideItsInterval: Story = {
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const table = within(panel.getByRole("table", { name: "Observed" }));
+    const table = within(panel.getByRole("table", { name: "In production" }));
 
     await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("inside");
     await expect(panel.getByText(/Its 90% interval is/)).toBeVisible();

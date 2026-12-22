@@ -244,7 +244,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <SectionHeading className="mb-1">Limits</SectionHeading>
+            <SectionHeading className="mb-1">Caveats</SectionHeading>
             {component.caveats.map((claim) => (
               <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
                 {claim}

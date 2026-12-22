@@ -285,7 +285,7 @@ describe("what the model does not cover about an edge", () => {
   it("is listed under Limits, as a node's caveats are", () => {
     open("unwired-cache");
 
-    const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
+    const limits = screen.getByRole("heading", { name: "Caveats" }).parentElement;
     expect(limits).toHaveTextContent(/Async, so the caller does not wait on this/);
     const header = screen.getByRole("button", { name: /^Call: / }).closest("header");
     expect(header).not.toHaveTextContent(/Async, so the caller does not wait on this/);
