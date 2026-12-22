@@ -7,6 +7,7 @@ import { withoutEntries } from "kzkt/design/provenance";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { toPercent, toShare } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
@@ -80,6 +81,8 @@ interface RequestClassCellProps {
   requestClass: RequestClass;
   /** The input's id, which the line's label names. */
   id: string;
+  /** Whether a control that covers this field has the pointer or the focus, as the retry link. */
+  isHighlighted?: boolean;
 }
 
 export interface CarriesLineProps {
@@ -129,7 +132,13 @@ export const toFieldAbout = (
   };
 };
 
-export function RequestClassCell({ edge, field, requestClass, id }: RequestClassCellProps) {
+export function RequestClassCell({
+  edge,
+  field,
+  requestClass,
+  id,
+  isHighlighted = false,
+}: RequestClassCellProps) {
   const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
   const source = toFigureSource(
     field.isStated(requestClass.id) ? true : undefined,
@@ -146,7 +155,7 @@ export function RequestClassCell({ edge, field, requestClass, id }: RequestClass
     <LineInput
       id={id}
       type="number"
-      className="font-mono placeholder:font-sans"
+      className={cn("font-mono placeholder:font-sans", isHighlighted && "border-ring")}
       min={field.min}
       max={field.max}
       step={field.step ?? 1}
@@ -252,7 +261,7 @@ const OFFERED_FOR_DEFAULT: readonly ChosenSource[] = ["measured", "default"];
  */
 const BREAKER_LABEL = "Breaker open";
 const BREAKER_HELP =
-  "Your estimate of how often it is open, as a percent. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+  "Your estimate of how often it is open, as a percent of the time. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
 
 export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const store = useDesignStore();
@@ -307,12 +316,18 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   ];
 
   return (
-    <SettingLine label={BREAKER_LABEL} htmlFor={inputId} about={about}>
+    <SettingLine
+      label={BREAKER_LABEL}
+      htmlFor={inputId}
+      about={about}
+      labelPlacement="above"
+      columnSpan={1}
+    >
       <LineInput
         id={inputId}
         type="number"
         className="font-mono placeholder:font-sans"
-        unit="% of the time"
+        unit="%"
         mark={sourceMark}
         min={0}
         max={100}
@@ -390,7 +405,7 @@ export function EdgeNetworkField({ edge }: EdgeNetworkFieldProps) {
   ];
 
   return (
-    <SettingLine label="Network" htmlFor={inputId} about={about}>
+    <SettingLine label="Network" htmlFor={inputId} about={about} labelPlacement="above">
       <LineInput
         id={inputId}
         type="number"
@@ -458,7 +473,7 @@ export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
 
   // A select is not labelable, so the field takes its name from `ariaLabel` and not the label.
   return (
-    <SettingLine label="Fallback" about={about}>
+    <SettingLine label="Fallback" about={about} labelPlacement="above" columnSpan={2}>
       <FieldSelect
         value={fallbackValue}
         options={FALLBACK_OPTIONS}
