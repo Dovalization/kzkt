@@ -43,15 +43,15 @@ const repository = (projectPath: string, over: Partial<ProviderRepository> = {})
 export const Default: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "listed",
-    repositories: [
-      repository("acme/platform"),
-      repository("acme/checkout", { isPrivate: true }),
-      repository("octocat/hello-world", { defaultBranch: "master" }),
-    ],
-    capability: "repositories",
+    standing: {
+      kind: "ready",
+      repositories: [
+        repository("acme/platform"),
+        repository("acme/checkout", { isPrivate: true }),
+        repository("octocat/hello-world", { defaultBranch: "master" }),
+      ],
+    },
     canChooseRepositories: true,
-    canReconnect: true,
     gitProvider: "github",
     host: "github.com",
   },
@@ -70,11 +70,8 @@ export const Default: Story = {
 export const NotOnThisDeployment: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "unauthorized",
-    repositories: [],
-    capability: "repositories",
+    standing: { kind: "not-served" },
     canChooseRepositories: false,
-    canReconnect: false,
     gitProvider: "github",
     host: "github.com",
   },
@@ -94,17 +91,20 @@ export const NotOnThisDeployment: Story = {
 export const NestedProjectPath: Story = {
   args: {
     ...Default.args,
-    repositories: [
-      {
-        repository: {
-          gitProvider: "gitlab",
-          host: "git.acme.test",
-          projectPath: "acme/platform/infra/topology",
+    standing: {
+      kind: "ready",
+      repositories: [
+        {
+          repository: {
+            gitProvider: "gitlab",
+            host: "git.acme.test",
+            projectPath: "acme/platform/infra/topology",
+          },
+          defaultBranch: "main",
+          isPrivate: true,
         },
-        defaultBranch: "main",
-        isPrivate: true,
-      },
-    ],
+      ],
+    },
     gitProvider: "gitlab",
     host: "git.acme.test",
     canChooseRepositories: false,
@@ -124,11 +124,8 @@ export const NestedProjectPath: Story = {
 export const NeedsInstall: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "listed",
-    repositories: [],
-    capability: "identity",
+    standing: { kind: "nothing-chosen" },
     canChooseRepositories: true,
-    canReconnect: true,
     gitProvider: "github",
     host: "github.com",
   },
@@ -138,37 +135,26 @@ export const NeedsInstall: Story = {
   },
 };
 
-/**
- * Installed, and granted access to nothing.
- *
- * Different from the one above and it says so: the consent screen happened, so
- * pointing at it again would be pointing at a completed step. What is missing
- * is a repository selection.
- */
-export const InstalledOnNothing: Story = {
+/** Nothing in the list, and no page to choose on: an OAuth App, or a provider with no such step. */
+export const NothingToChooseOn: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "listed",
-    repositories: [],
-    capability: "repositories",
-    canChooseRepositories: true,
-    canReconnect: true,
+    standing: { kind: "nothing-chosen" },
+    canChooseRepositories: false,
     gitProvider: "github",
     host: "github.com",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/no repositories came back/i)).toBeVisible();
+    expect(canvas.queryByRole("link")).toBeNull();
   },
 };
 
 export const CredentialRejected: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "unauthorized",
-    repositories: [],
-    capability: "repositories",
+    standing: { kind: "refused" },
     canChooseRepositories: true,
-    canReconnect: true,
     gitProvider: "github",
     host: "github.com",
   },
@@ -190,11 +176,8 @@ export const CredentialRejected: Story = {
 export const ProviderUnavailable: Story = {
   args: {
     store: { workspaceId: "story", addressSegment: "ada" },
-    listing: "unavailable",
-    repositories: [],
-    capability: "repositories",
+    standing: { kind: "no-answer" },
     canChooseRepositories: true,
-    canReconnect: true,
     gitProvider: "github",
     host: "github.com",
   },

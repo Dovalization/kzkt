@@ -1,15 +1,16 @@
 "use server";
 
 import { findClientHost, findConnectableGitProviders } from "@/git-provider/config";
-import { buildInstallUrl } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
+import {
+  canChooseRepositories,
+  fetchConnectionStanding,
+} from "@/git-provider/storage/read-connection-standing";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { succeed, unauthorized } from "@/shared/utils/result";
 
 import type { GitProvider, GitProviderConnection } from "@/git-provider/identity";
-import type { RepositoryListing } from "@/git-provider/port";
 import type { Result } from "@/shared/utils/result";
 
 /** One place a design could go, in the parts a client needs to name it. */
@@ -38,19 +39,6 @@ export type PublishTargets =
   /** Nothing could answer — a rate limit, an outage, a provider with no adapter. */
   | { kind: "unavailable" };
 
-type Listing = { connection: GitProviderConnection } & (
-  Extract<RepositoryListing, { kind: "listed" }> | { kind: "unauthorized" | "unavailable" }
-);
-
-const listRepositoriesOf = async (connection: GitProviderConnection): Promise<Listing> => {
-  const port = createGitProviderPort(connection);
-  if (port) return { connection, ...(await port.listRepositories()) };
-
-  const isCredentialDead =
-    connection.credential.kind === "expired" || connection.credential.kind === "revoked";
-  return { connection, kind: isCredentialDead ? "unauthorized" : "unavailable" };
-};
-
 const toPlace = ({ gitProvider, host }: GitProviderConnection): ConnectionPlace => ({
   gitProvider,
   host,
@@ -75,13 +63,23 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
     return succeed({ kind: "unconnected", connectable });
   }
 
-  const listings = await Promise.all(connections.map(listRepositoriesOf));
+  const standings = await Promise.all(
+    connections.map(async (connection) => ({
+      place: toPlace(connection),
+      standing: await fetchConnectionStanding(connection),
+    })),
+  );
 
-  const listed = listings.filter((listing) => listing.kind === "listed");
-  if (listed.length === 0) {
-    const refused = listings
-      .filter((listing) => listing.kind === "unauthorized")
-      .map((listing) => toPlace(listing.connection));
+  const repositories = standings.flatMap(({ standing }) =>
+    standing.kind === "ready" ? standing.repositories : [],
+  );
+  const usable = standings.filter(
+    ({ standing }) => standing.kind === "ready" || standing.kind === "nothing-chosen",
+  );
+  if (usable.length === 0) {
+    const refused = standings
+      .filter(({ standing }) => standing.kind === "refused")
+      .map(({ place }) => place);
     return succeed(
       refused.length > 0 ? { kind: "unauthorized", refused } : { kind: "unavailable" },
     );
@@ -89,20 +87,13 @@ export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
 
   return succeed({
     kind: "listed",
-    targets: listed.flatMap((listing) =>
-      listing.repositories.map((each) => ({
-        gitProvider: each.repository.gitProvider,
-        host: each.repository.host,
-        projectPath: each.repository.projectPath,
-        defaultBranch: each.defaultBranch,
-        isPrivate: each.isPrivate,
-      })),
-    ),
-    choosable: listed
-      .map(({ connection }) => toPlace(connection))
-      .filter(
-        ({ gitProvider, host }) =>
-          gitProvider === "github" && buildInstallUrl(env, host) !== undefined,
-      ),
+    targets: repositories.map(({ repository, defaultBranch, isPrivate }) => ({
+      gitProvider: repository.gitProvider,
+      host: repository.host,
+      projectPath: repository.projectPath,
+      defaultBranch,
+      isPrivate,
+    })),
+    choosable: usable.map(({ place }) => place).filter(canChooseRepositories),
   });
 }

@@ -12,7 +12,7 @@ import { GitProvider } from "@/git-provider/identity";
 import { buildInstallUrl } from "@/git-provider/install";
 import { CONNECT_COOKIE, parseConnectState } from "@/git-provider/storage/connect-state";
 import { exchangeCode } from "@/git-provider/storage/credential-exchange";
-import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
+import { fetchConnectionStanding } from "@/git-provider/storage/read-connection-standing";
 import { auth, unstable_update } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 
@@ -104,9 +104,8 @@ const findMissingChoice = async (
   connection: GitProviderConnection,
 ): Promise<string | undefined> => {
   if (connection.gitProvider !== "github") return undefined;
-  const listing = await createGitProviderPort(connection)?.listRepositories();
-  const isNoneChosen = listing?.kind === "listed" && listing.repositories.length === 0;
-  return isNoneChosen ? buildInstallUrl(env, connection.host) : undefined;
+  const { kind } = await fetchConnectionStanding(connection);
+  return kind === "nothing-chosen" ? buildInstallUrl(env, connection.host) : undefined;
 };
 
 /** A state that has been used is a state that must not be usable again. */
