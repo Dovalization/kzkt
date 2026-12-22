@@ -1,4 +1,4 @@
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { ConnectionList } from "@/components/auth/connection-list";
 import { Toaster } from "@/components/ui/toast";
@@ -202,7 +202,8 @@ export const DisconnectFailed: Story = {
 
     // `waitFor`, because the toast enters from `opacity-0` — `findByText`
     // resolves the moment it is in the DOM, a frame before it is seen.
-    const reported = await screen.findByText(/could not disconnect/i);
+    const card = await screen.findByRole("alertdialog");
+    const reported = within(card).getByText(/could not disconnect/i);
     await waitFor(() => {
       expect(reported).toBeVisible();
     });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
+
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
 
@@ -7,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
 
-import type { ReactNode } from "react";
+import type { FocusEvent, MouseEvent, ReactNode } from "react";
 
 /**
  * `toast` is Base UI's own "global manager" pattern: created once here and
@@ -19,12 +21,37 @@ const manager = ToastPrimitive.createToastManager();
 
 type ToastType = "success" | "info" | "warning" | "error" | "loading";
 
+type ToastOptions = Parameters<typeof manager.add>[0] & { type: ToastType };
+
 type TypedToastManager = Omit<typeof manager, "add"> & {
-  add(options: Parameters<typeof manager.add>[0] & { type: ToastType }): string;
+  add(options: ToastOptions): string;
 };
 
-/** Each message states its type, which gives it its icon. */
-export const toast: TypedToastManager = manager;
+const READ_TIME_MS = 5000;
+const ACT_TIME_MS = 10_000;
+const UNTIL_CLOSED = 0;
+
+/** After a toast closes, the next one moves under the pointer, and a second press is not for it. */
+const SETTLE_TIME_MS = 300;
+
+const findTimeout = ({ type, actionProps }: ToastOptions): number => {
+  if (type === "error") return UNTIL_CLOSED;
+  return type === "warning" || actionProps ? ACT_TIME_MS : READ_TIME_MS;
+};
+
+/**
+ * Each message states its type, which gives it its icon, its time on screen and how soon a screen
+ * reader says it. A caller can still set the last two.
+ */
+export const toast: TypedToastManager = {
+  ...manager,
+  add: (options) =>
+    manager.add({
+      timeout: findTimeout(options),
+      priority: options.type === "error" ? "high" : "low",
+      ...options,
+    }),
+};
 
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
@@ -193,31 +220,77 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
-function ToastList() {
-  const { toasts } = ToastPrimitive.useToastManager();
+/**
+ * Base UI says an urgent message through an alert of its own, and hides the card from a screen
+ * reader so that the polite pile does not say it too. A hidden card holds buttons nobody can find,
+ * so the card stays and is silent instead.
+ */
+const SAID_BY_ITS_ALERT = { "aria-hidden": false, "aria-live": "off" } as const;
 
-  return toasts.map((item) => (
-    <Toast key={item.id} toast={item} className={TOAST_TONE[item.type as ToastType]}>
-      <ToastContent>
-        <ToastIcon type={item.type} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        <ToastAction />
-        <ToastClose />
-      </ToastContent>
-    </Toast>
-  ));
+function ToastPile() {
+  const { toasts, update } = ToastPrimitive.useToastManager();
+  const closedAtMs = useRef(Number.NEGATIVE_INFINITY);
+  const closingIds = toasts
+    .filter((item) => item.transitionStatus === "ending")
+    .map((item) => item.id)
+    .join();
+
+  useLayoutEffect(() => {
+    if (closingIds !== "") closedAtMs.current = Date.now();
+  }, [closingIds]);
+
+  // Base UI goes on with what is left of each time, which can be next to nothing. A new time
+  // restarts the timer.
+  const restartTimes = () => {
+    toasts.forEach(({ id, timeout }) => {
+      if (timeout) update(id, { timeout });
+    });
+  };
+
+  const restartTimesOnLeave = ({ currentTarget, relatedTarget }: FocusEvent) => {
+    if (!currentTarget.contains(relatedTarget)) restartTimes();
+  };
+
+  const handleEarlyPress = (event: MouseEvent) => {
+    const isPointerPress = event.detail > 0;
+    if (!isPointerPress || Date.now() - closedAtMs.current >= SETTLE_TIME_MS) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  return (
+    <ToastViewport
+      onMouseLeave={restartTimes}
+      onBlur={restartTimesOnLeave}
+      onClickCapture={handleEarlyPress}
+    >
+      {toasts.map((item) => (
+        <Toast
+          key={item.id}
+          toast={item}
+          className={TOAST_TONE[item.type as ToastType]}
+          {...(item.priority === "high" && SAID_BY_ITS_ALERT)}
+        >
+          <ToastContent>
+            <ToastIcon type={item.type} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ToastTitle />
+              <ToastDescription />
+            </div>
+            <ToastAction />
+            <ToastClose />
+          </ToastContent>
+        </Toast>
+      ))}
+    </ToastViewport>
+  );
 }
 
 function Toaster({ toastManager = manager, ...props }: Partial<ToastPrimitive.Provider.Props>) {
   return (
     <ToastPrimitive.Provider toastManager={toastManager} {...props}>
       <ToastPrimitive.Portal>
-        <ToastViewport>
-          <ToastList />
-        </ToastViewport>
+        <ToastPile />
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>
   );
