@@ -1615,7 +1615,8 @@ Guessed tag follows the name. Every node has this line, a client and a third-par
 - The owners are at the right end of the line, after the Users icon: the first owner and a count
   of the others, as "checkout +2". With no owner, the line shows a quiet "Add owner". Owners from
   a group show the group's icon and a dashed underline. A press opens the owners' chips under the
-  line, with "from" and the group's name for inherited owners. The node has no Owners section.
+  line, with "from" and the group's name for inherited owners. A press on "Add owner" opens the
+  field for a name, with the focus in it. The node has no Owners section.
 - On a crowded line, the owners are cut first, with "…". The component's name and the Guessed tag
   stay whole.
 
