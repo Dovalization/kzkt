@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Toaster } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
@@ -12,6 +13,8 @@ import type { Result } from "@/shared/utils/result";
 
 const fetchPublishTargets = vi.fn<() => Promise<Result<PublishTargets>>>();
 vi.mock("@/app/designs/actions", () => ({ fetchPublishTargets: () => fetchPublishTargets() }));
+const publishTo = vi.hoisted(() => vi.fn());
+vi.mock("@/workspace/storage/workspace", () => ({ publishTo }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/designs/local/public/checkout",
   useSearchParams: () => new URLSearchParams(),
@@ -122,5 +125,41 @@ describe("publishing with nowhere to go yet", () => {
 
     expect(await dialog.findByText("The server is busy.")).toBeDefined();
     expect(dialog.queryByRole("link")).toBeNull();
+  });
+});
+
+describe("what publishing says when it ends", () => {
+  const DESIGNS = {
+    ...GITHUB,
+    projectPath: "acme/designs",
+    defaultBranch: "main",
+    isPrivate: true,
+  };
+
+  const publishAndReadToast = async (title: string) => {
+    render(<Toaster />);
+    await openWithTargets([DESIGNS]);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
+    const toast = (await screen.findByText(title)).closest<HTMLElement>("[data-slot=toast]");
+    if (!toast) throw new Error("the message should be in a toast");
+    return { text: toast.textContent, icon: toast.querySelector("[data-slot=toast-icon] svg") };
+  };
+
+  it("is a success that says why the copy here stays, where another branch was not sent", async () => {
+    publishTo.mockResolvedValue({ branch: "main", keptBranches: ["draft"] });
+    const { text, icon } = await publishAndReadToast("Published main");
+
+    expect(text).toContain(
+      "The copy in this browser stays, because it has commits on draft that were not sent.",
+    );
+    expect(icon).toHaveClass("lucide-circle-check");
+  });
+
+  it("is a failure with its reason, where the changes are not committed", async () => {
+    publishTo.mockRejectedValue(new Error("Commit your changes first, then publish."));
+    const { text, icon } = await publishAndReadToast("That could not be published");
+
+    expect(text).toContain("Commit your changes first, then publish.");
+    expect(icon).toHaveClass("lucide-octagon-x");
   });
 });

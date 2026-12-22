@@ -116,6 +116,7 @@ export function PublishDialog({
       );
       if (keptBranches.length > 0) {
         toast.add({
+          type: "success",
           title: `Published ${branch}`,
           description: `The copy in this browser stays, because it has commits on ${keptBranches.join(", ")} that were not sent.`,
         });
