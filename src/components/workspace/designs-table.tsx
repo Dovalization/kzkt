@@ -10,6 +10,7 @@ import { formatEditedAt } from "@/components/workspace/edited-at";
 import { StoreName } from "@/components/workspace/store-icon";
 import { useStoreDesigns } from "@/components/workspace/use-store-designs";
 import { DesignExport, ForgetRepository } from "@/components/workspace/workspace-list";
+import { plural } from "@/shared/lib/format";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { removeRepository } from "@/workspace/storage/workspace";
 import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed";
@@ -60,8 +61,8 @@ export function DesignsTable({ stores, showsStoreHeadings = true }: DesignsTable
           <th scope="col" className="w-36 py-2 font-normal">
             Edited
           </th>
-          <th scope="col" className="w-20 py-2 font-normal">
-            Nodes
+          <th scope="col" className="w-24 py-2 font-normal">
+            <span className="sr-only">Nodes</span>
           </th>
           <th scope="col" className="w-24 py-2">
             <span className="sr-only">Actions</span>
@@ -78,7 +79,6 @@ export function DesignsTable({ stores, showsStoreHeadings = true }: DesignsTable
 function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
   const listing = useStoreDesigns(store.workspaceId);
   const storeHref = sceneHref.localStore(store.addressSegment);
-  const count = listing.kind === "read" ? listing.rows.length : undefined;
 
   const forget = (id: string) => {
     void removeRepository(store.workspaceId, id)
@@ -110,9 +110,6 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
               <Link href={storeHref} className="underline-offset-4 hover:underline">
                 <StoreName store={store} iconClassName="size-4" />
               </Link>
-              {count !== undefined && (
-                <span className="font-mono text-sm font-normal text-muted-foreground">{count}</span>
-              )}
             </h2>
           </th>
         </tr>
@@ -156,7 +153,8 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
   const href = useDesignHref(row.repository, row.design, store);
   const editedAt =
     row.editedAtMs === undefined ? MISSING_FIGURE : formatEditedAt(row.editedAtMs, readAtMs);
-  const nodeCount = row.nodeCount === undefined ? MISSING_FIGURE : String(row.nodeCount);
+  const nodeCount =
+    row.nodeCount === undefined ? MISSING_FIGURE : plural(row.nodeCount, "node", "nodes");
 
   return (
     <tr className="border-b border-border transition-colors hover:bg-accent/40">
@@ -166,7 +164,7 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
         </Link>
       </td>
       <td className="py-3 text-muted-foreground tabular-nums">{editedAt}</td>
-      <td className="py-3 font-mono">{nodeCount}</td>
+      <td className="py-3 text-muted-foreground tabular-nums">{nodeCount}</td>
       <td className="py-3 pr-2">
         <span className="flex justify-end gap-0.5">
           <DesignExport repository={row.repository} design={row.design} store={store} />

@@ -55,12 +55,14 @@ export const NoDesigns: Story = {
       "href",
       "/designs/local/ada",
     );
-    await expect(canvas.getByRole("heading", { name: "My local designs 0" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "My local designs" })).toBeVisible();
   },
 };
 
 /**
  * Designs in two stores, each row with the design's title, when it changed and its node count.
+ * The count is "1 node" or "9 nodes", in the face and the colour of the date, so its column's
+ * heading is for a screen reader only. A store's heading has no count.
  *
  * The clone is not here: a repository with a remote is listed under its host.
  */
@@ -89,7 +91,13 @@ export const Designs: Story = {
       "href",
       "/designs/local/public/feed-read-path",
     );
-    await expect(canvas.getByRole("heading", { name: "My local designs 2" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "My local designs" })).toBeVisible();
+    await expect(canvas.getByRole("columnheader", { name: "Nodes" })).toBeInTheDocument();
+    const [nodeCount] = canvas.getAllByText(/^\d+ nodes?$/);
+    if (!nodeCount) throw new Error("each design should have its node count");
+    await expect(getComputedStyle(nodeCount).fontFamily).toBe(
+      getComputedStyle(canvas.getAllByText("just now")[0] ?? nodeCount).fontFamily,
+    );
     await expect(canvas.getAllByText("just now").length).toBeGreaterThan(0);
     await expect(canvas.queryByRole("link", { name: "Cloned elsewhere" })).toBeNull();
   },
