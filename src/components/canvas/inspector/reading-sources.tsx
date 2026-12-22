@@ -7,6 +7,7 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
+  roundedErrorPercent,
 } from "@/shared/lib/format";
 
 import { Formula } from "./formula";
@@ -117,8 +118,9 @@ const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
   const hiddenCount = Math.max(0, calls.length - CALLS_SHOWN_COUNT);
   const ownLabel = describeOwnErrors(input);
   const hasOwnRow = ownShare >= SMALLEST_SHOWN_SHARE;
-  const isRefusedOrFailedHere = limitedShare > 0 || hasOwnRow;
-  const isInTwoPlaces = calls.length > (isRefusedOrFailedHere ? 0 : 1);
+  const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
+  const sum = shares.reduce((total, share) => total + share, 0);
+  const isMoreThanTheFigure = roundedErrorPercent(sum) > roundedErrorPercent(state.errorRate);
 
   return (
     <SourcePanel reading="Errors" value={errorsText}>
@@ -132,10 +134,10 @@ const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
         />
       ))}
       {hiddenCount > 0 && <PanelLine>and {String(hiddenCount)} more</PanelLine>}
-      {isInTwoPlaces && (
+      {isMoreThanTheFigure && (
         <div className="mt-2">
           <PanelFooter>
-            One request can fail in more than one place, so these can add up to more.
+            One request can fail in more than one place, so these add up to more.
           </PanelFooter>
         </div>
       )}

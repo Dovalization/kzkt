@@ -1564,8 +1564,9 @@ The inspector shows three groups, in this order:
        full pool, the panel also has "Serves up to" with the formula of that rate.
      - p99: the node's own work, its queue and the longest wait on a call. The queue is a cause from
        a tenth of the p99. A wait on a call is one too, when the node that it goes to is at a limit.
-     - Errors: the share of each source, from 1% errors. One request can fail in two places, so the
-       shares can add up to more than the figure.
+     - Errors: the share of each source, from 1% errors. The node's own error rate is one of them,
+       however small: "Fails here 0.05%". A share under 0.1% has two decimals. One request can fail
+       in two places. Where the shares then add up to more than the figure, the panel says so.
      - Cost: the replicas that run and the replicas that the design states, when a scaler added
        some.
    - "Served" counts the requests that the node let in. Some of them can fail later, in a call. So
