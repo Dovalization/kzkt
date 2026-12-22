@@ -61,6 +61,20 @@ const argsFor = (id: string, trafficFactor: number) => {
 /** An app server keeping up: params, readings, derivation, caveats. */
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
+/**
+ * An empty "Scales to hold" shows "70% utilisation" whole. A placeholder hides the unit, so the field
+ * does not keep the room of the unit, which cut the placeholder to "70".
+ */
+export const AutoscaleTargetPlaceholderFits: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    const hold = within(canvasElement).getByRole("textbox", { name: "Scales to hold" });
+
+    await expect(hold).toHaveAttribute("placeholder", "70% utilisation");
+    await expect(getComputedStyle(hold).paddingRight).toBe("10px");
+  },
+};
+
 const HEADROOM_TIMEOUT_MS = 20000;
 
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
