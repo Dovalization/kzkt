@@ -104,7 +104,7 @@ baseline:
     queueCapacity:
       tier: estimate
       note: >-
-        Deliberately small, and the contrast is the point: `event-stream` declares
+        Deliberately small, and the contrast is the point: the event stream declares
         1,000,000 because a log RETAINS, and a topic retains nothing. This is a
         burst buffer in front of the publish path rather than anything a
         subscriber can read from, so it is sized like an accept queue.
@@ -117,7 +117,7 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        Below `event-stream`'s 1.2, which is priced for the retained log it holds.
+        Below the event stream's 1.2, which is priced for the retained log it holds.
         A topic stores nothing and is billed per message delivered, so the
         weight sits closer to a broker's than to a log's. The real cost of a
         topic is never the topic; it is the N services now doing N times the

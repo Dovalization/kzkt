@@ -99,7 +99,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         One Envoy-shaped proxy alongside one service replica. Below
-        `load-balancer`'s 50,000 rather than at it: a sidecar is sized for
+        the load balancer's 50,000 rather than at it: a sidecar is sized for
         the pod it rides on and shares that pod's CPU, where a load balancer is
         a machine whose only job is forwarding.
     serviceTimeMs:
@@ -107,7 +107,7 @@ baseline:
       note: >-
         Sub-millisecond to low single digits per hop, which is what published
         mesh benchmarks land on for a proxy doing mTLS and no policy evaluation.
-        Half `load-balancer`'s 2ms because a sidecar's hop is loopback
+        Half the load balancer's 2ms because a sidecar's hop is loopback
         rather than a network one.
 
         This is the number the component exists to make visible, so it is also
@@ -118,9 +118,9 @@ baseline:
       url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto
       readOn: "2026-12-16"
       note: >-
-        The socket accept queue. nginx asks the kernel for 511 in the `backlog`
-        of its `listen` directive, but Envoy's `tcp_backlog_size` defaults to
-        `net.core.somaxconn` on Linux — 4096 since kernel 5.4, 128 before it — so
+        The socket accept queue. nginx asks the kernel for 511 in the backlog
+        of its listen directive, but Envoy's tcp_backlog_size defaults to
+        net.core.somaxconn on Linux — 4096 since kernel 5.4, 128 before it — so
         the two do not ask for the same number. 512 is nginx's figure rounded to
         the model's grid, and it sits below Envoy's default on a current kernel.
         A sidecar queues connections, never requests — the request it is
@@ -129,7 +129,7 @@ baseline:
     concurrency:
       tier: rule-of-thumb
       note: >-
-        Half `api-gateway`'s, on the reasoning that a sidecar holds
+        Half the API gateway's, on the reasoning that a sidecar holds
         connections for ONE service rather than for a whole fleet behind an
         address. Deployment-shaped rather than a documented default.
     costUnits:
@@ -138,6 +138,6 @@ baseline:
         Charged per replica, which is the honest shape and the expensive part:
         a mesh is one of these beside every replica of every service, so a
         modest weight multiplied across a fleet is where the bill actually
-        appears. Below `api-gateway`'s 0.5 — a sidecar does less per
-        request than a gateway does — and above `load-balancer`'s 0.3 per
+        appears. Below the API gateway's 0.5 — a sidecar does less per
+        request than a gateway does — and above the load balancer's 0.3 per
         unit, because there are so many more of them.

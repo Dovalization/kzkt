@@ -119,6 +119,10 @@ an unsettled solve stops at figures that prove nothing.
 **`caveats` on a component** lists what it does not do: "a cache does not help writes". A caveat is
 the cheapest defence against fluent nonsense.
 
+**The inspector prints the words of a component as written.** The inspector and the palette show `summary`,
+`caveats`, each `help` and each confidence `note` as plain text. A backtick or `**` gets to the screen
+as itself, so the schema refuses them at load. Name another component by its title, not by its id.
+
 **`affects` on a parameter** names the solver inputs that the parameter feeds. A parameter that
 affects nothing is a note. So a reader can see which controls move the numbers.
 

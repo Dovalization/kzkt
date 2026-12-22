@@ -119,7 +119,7 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        The lowest weight in the corpus, and the only one below `cdn`'s
+        The lowest weight in the corpus, and the only one below the CDN's
         0.2. Archive storage is priced roughly an order of magnitude under the
         standard object tier, which is the entire reason to accept everything
         above. What it does not capture is retrieval cost, which is where an

@@ -131,14 +131,14 @@ baseline:
       tier: rule-of-thumb
       note: >-
         A relational store admits a bounded number of connections and
-        the rest wait in the listen backlog: Postgres ships `max_connections:
-        100` with a socket queue behind it. 512 is that backlog rather than the
+        the rest wait in the listen backlog: Postgres ships max_connections:
+        100 with a socket queue behind it. 512 is that backlog rather than the
         connection limit, which the concurrency states separately.
     concurrency:
       tier: rule-of-thumb
       note: >-
         The size of a connection pool, not a vendor limit. Postgres ships
-        `max_connections: 100`, and the practitioner answer to raising it is a
+        max_connections: 100, and the practitioner answer to raising it is a
         connection pooler rather than a bigger number. 128 is that default
         rounded to the model's own grid. A relational store is the clearest case
         of the field's meaning: a connection is held for the whole transaction,

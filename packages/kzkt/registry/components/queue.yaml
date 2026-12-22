@@ -140,7 +140,7 @@ baseline:
       note: >-
         Channels held against a broker. AMQP multiplexes many channels
         over few connections and the useful limit is the channel count, which no
-        broker defaults in a way worth quoting — RabbitMQ's `channel_max` is
+        broker defaults in a way worth quoting — RabbitMQ's channel_max is
         2047 per connection. A deployment-shaped figure, honestly labelled.
     costUnits:
       tier: rule-of-thumb

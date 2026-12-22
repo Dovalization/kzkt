@@ -136,7 +136,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         In-memory point lookups on a warm dataset, the same figure
-        `cache` carries and for the same reason.
+        the cache carries and for the same reason.
     serviceTimeMs:
       tier: rule-of-thumb
       note: In-memory lookup latency, network round trip included.
@@ -144,14 +144,14 @@ baseline:
       tier: vendor-claim
       note: >-
         The same engine asking the kernel for the same thing —
-        Redis `tcp-backlog` 511. It moves with `cache` because it IS
-        `cache`, differing in archetype rather than in deployment.
+        Redis tcp-backlog 511. It moves with the cache because it IS
+        the cache, differing in archetype rather than in deployment.
     concurrency:
       tier: vendor-claim
       note: >-
         The cache's reasoning and the cache's engine: Redis allows
         10,000 clients and this stays at 4,096 for the same reason. It moves
-        with `cache` if that moves.
+        with the cache if that moves.
     costUnits:
       tier: rule-of-thumb
       note: >-
@@ -161,5 +161,5 @@ baseline:
       tier: vendor-claim
       note: >-
         The same single thread, because it is the same engine — it moves with
-        `cache` for the reason its queue depth and its concurrency do,
+        the cache for the reason its queue depth and its concurrency do,
         differing in archetype rather than in how a command is executed.
