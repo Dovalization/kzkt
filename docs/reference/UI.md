@@ -1545,6 +1545,9 @@ The inspector shows three groups, in this order:
    - Three rows show only when they say something, after "Offered". "In flight" is for a component
      whose limit is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog"
      is for a queue or a stream that holds one message or more.
+   - A component whose limit is its connections has no "p50" and no "p99", as on the board. Its
+     latency is the life of a connection. In the compact header, "In flight" takes the place of
+     "p99". A store keeps both, because its caller waits that time.
    - Three readings stay when the header is compact. A service, a proxy and a store keep "Offered",
      "p99" and "Errors", and a cache keeps "Hit rate" in the place of "Offered". A queue and a stream
      keep "Backlog", "In queue" and "Offered". A client keeps "Sends", "p99" and "Errors".
