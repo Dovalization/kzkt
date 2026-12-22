@@ -625,6 +625,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                     // What the star says visually. A screen reader gets it here
                     // rather than from the mark, since the mark is decoration.
                     aria-label={rowLabel}
+                    className="text-muted-foreground"
                     onSelect={() => {
                       chooseComponent(component);
                     }}
