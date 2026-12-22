@@ -284,13 +284,12 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Component" })).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Options for Component: assumed" }),
-    ).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Options for Replicas: derived" }),
-    ).toBeVisible();
+    await expect(panel.getByRole("combobox", { name: "Component" })).toHaveAccessibleDescription(
+      /Source: Assumed\./,
+    );
+    await expect(panel.getByRole("textbox", { name: "Replicas" })).toHaveAccessibleDescription(
+      /Source: Derived\./,
+    );
   },
 };
 
@@ -511,7 +510,8 @@ export const RateLimited: Story = {
     await expect(now).toBeVisible();
     const nowPanel = await openCellPanel(now);
     await expect(nowPanel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
-    await expect(panel.queryByText("Autoscales with load")).toBeNull();
+    await expect(panel.getByRole("textbox", { name: "Replicas" })).toBeVisible();
+    await expect(panel.queryByRole("checkbox", { name: "Autoscales" })).toBeNull();
     await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },
 };
