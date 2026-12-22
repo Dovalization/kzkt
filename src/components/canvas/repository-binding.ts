@@ -4,7 +4,7 @@ import { diffDesigns } from "kzkt/design/diff";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
-import { describeBesideChanges, mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
+import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { removeCancelledEntries } from "@/design/reconcile";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
@@ -628,9 +628,11 @@ export const bindRepository = (
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
     const { design, workload } = store.getState();
+    if (toChangeset(base.design, design, name, workload.requestClasses).length > 0) return true;
+
+    const theirs = parseDesignFile(pushState.diverged?.text);
     return (
-      toChangeset(base.design, design, name, workload.requestClasses).length > 0 ||
-      describeBesideChanges(base, { design, workload }).length > 0
+      theirs !== undefined && mergeBeside(base, { design, workload }, theirs).carried.length > 0
     );
   };
 
