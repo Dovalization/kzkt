@@ -135,6 +135,14 @@ const K8sObjectHeader = z.object({
   metadata: z.object({ name: z.string().optional() }).optional(),
 });
 
+/** `kubectl get -o yaml` writes each object that it returns inside one of these. */
+const K8sList = z.object({ kind: z.literal("List"), items: z.array(z.unknown()) });
+
+const readListedObjects = (value: unknown): unknown[] => {
+  const list = K8sList.safeParse(value);
+  return list.success ? list.data.items.flatMap(readListedObjects) : [value];
+};
+
 export interface ManifestReading {
   resources: K8sResource[];
   unread: UnreadObject[];
@@ -145,12 +153,13 @@ export interface ManifestReading {
  * object that it left out. Never throws.
  */
 export const readManifests = (yamlText: string): ManifestReading => {
-  const objects = parseAllDocuments(yamlText).flatMap((document): unknown[] => {
-    if (document.errors.length > 0) return [];
+  const objects = parseAllDocuments(yamlText)
+    .flatMap((document): unknown[] => {
+      if (document.errors.length > 0) return [];
 
-    const value: unknown = document.toJS();
-    return value === null || typeof value !== "object" ? [] : [value];
-  });
+      return readListedObjects(document.toJS());
+    })
+    .filter((value) => value !== null && typeof value === "object");
 
   const resources: K8sResource[] = [];
   const unread: UnreadObject[] = [];

@@ -1,5 +1,6 @@
 import { isK8sWorkload, readManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 /**
  * Manifest reading, Phase 8 step 0. A manifest set is untrusted, user-supplied
@@ -151,6 +152,24 @@ describe("the resources readManifests reads", () => {
     );
 
     expect(readManifests(withExtraFields).resources).toHaveLength(1);
+  });
+
+  it("reads the objects of a `kind: List`, as `kubectl get -o yaml` writes them", () => {
+    const list = JSON.stringify({
+      apiVersion: "v1",
+      kind: "List",
+      metadata: { resourceVersion: "" },
+      items: [
+        parse(DEPLOYMENT),
+        { apiVersion: "v1", kind: "List", items: [parse(SERVICE), null] },
+        { apiVersion: "v1", kind: "Secret", metadata: { name: "orders-password" } },
+      ],
+    });
+
+    const { resources, unread } = readManifests(list);
+
+    expect(resources.map((resource) => resource.kind)).toEqual(["Deployment", "Service"]);
+    expect(unread).toEqual([{ kind: "Secret", name: "orders-password", isOfReadKind: false }]);
   });
 
   it("never throws, even on text that is not YAML at all", () => {
