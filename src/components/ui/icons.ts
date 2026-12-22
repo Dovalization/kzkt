@@ -1,15 +1,28 @@
 import {
-  Boxes,
+  Braces,
+  Building2,
+  Cable,
+  ChartScatter,
   CircleDashed,
   Cloud,
   Database,
   DatabaseZap,
+  DoorOpen,
+  Earth,
+  HardHat,
+  KeyRound,
   Layers,
-  Plug,
+  Logs,
+  MessagesSquare,
+  MonitorSmartphone,
   Radio,
   Ruler,
+  Scale,
   Server,
+  Shapes,
   Sigma,
+  Snowflake,
+  TextSearch,
   Users,
   WavesHorizontal,
   Waypoints,
@@ -36,10 +49,9 @@ import type { LucideIcon } from "lucide-react";
 /**
  * A design: connected nodes with a path through them, which is what one is.
  *
- * Chosen partly for what it is NOT. Every archetype mark is spoken for —
- * `Users`, `Cloud`, `Server`, `Database`, `DatabaseZap`, `Layers`, `Radio`,
- * `Boxes` — and a document icon reusing one would read as "a queue" rather
- * than "a design containing one". `Network` and `ChartNetwork` were the other
+ * Chosen partly for what it is NOT. Every mark in `TYPE_ICON` below is spoken
+ * for, and a document icon reusing one would read as "a queue" rather than "a
+ * design containing one". `Network` and `ChartNetwork` were the other
  * close fits and both lean observability-dashboard, which is a neighbouring
  * product rather than this one.
  *
@@ -65,8 +77,21 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   "database-zap": DatabaseZap,
   layers: Layers,
   radio: Radio,
-  boxes: Boxes,
-  plug: Plug,
+  "monitor-smartphone": MonitorSmartphone,
+  "building-2": Building2,
+  "door-open": DoorOpen,
+  earth: Earth,
+  scale: Scale,
+  cable: Cable,
+  "messages-square": MessagesSquare,
+  "hard-hat": HardHat,
+  snowflake: Snowflake,
+  "key-round": KeyRound,
+  braces: Braces,
+  shapes: Shapes,
+  "text-search": TextSearch,
+  "chart-scatter": ChartScatter,
+  logs: Logs,
 };
 
 export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {

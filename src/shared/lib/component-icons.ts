@@ -9,22 +9,38 @@ import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
  */
 
 /**
- * The marks a component type can wear.
+ * The marks a component type can wear: one per archetype, and one per component in the corpus.
  *
- * A union rather than `string`, so the two bindings are exhaustive rather than
- * hopeful. Every name here exists in both `lucide` and `lucide-react` — same
- * project, same set, different packaging.
+ * A list rather than `string`, so the two bindings are exhaustive rather than hopeful. Every
+ * name here exists in both `lucide` and `lucide-react` — same project, same set, different
+ * packaging.
  */
-export type TypeIconName =
-  | "users"
-  | "cloud"
-  | "server"
-  | "database"
-  | "database-zap"
-  | "layers"
-  | "radio"
-  | "boxes"
-  | "plug";
+const TYPE_ICON_NAMES = [
+  "users",
+  "cloud",
+  "server",
+  "database",
+  "database-zap",
+  "layers",
+  "radio",
+  "monitor-smartphone",
+  "building-2",
+  "door-open",
+  "earth",
+  "scale",
+  "cable",
+  "messages-square",
+  "hard-hat",
+  "snowflake",
+  "key-round",
+  "braces",
+  "shapes",
+  "text-search",
+  "chart-scatter",
+  "logs",
+] as const;
+
+export type TypeIconName = (typeof TYPE_ICON_NAMES)[number];
 
 /**
  * The mark for each archetype.
@@ -42,34 +58,18 @@ export const ARCHETYPE_ICON: Record<Archetype, TypeIconName> = {
   stream: "radio",
 };
 
-/**
- * What the registry's own `icon` field names.
- *
- * Consulted first so the field means something, and backed by archetype so it
- * cannot leave a node blank: `icon` is a free string, and a contributor writing
- * `icon: elasticsearch` should still get the mark for whatever archetype they
- * picked.
- */
-const ICON_ALIAS: Record<string, TypeIconName> = {
-  users: "users",
-  client: "users",
-  cloud: "cloud",
-  proxy: "cloud",
-  server: "server",
-  service: "server",
-  database: "database",
-  datastore: "database",
-  cache: "database-zap",
-  "database-zap": "database-zap",
-  queue: "layers",
-  layers: "layers",
-  stream: "radio",
-  radio: "radio",
-  boxes: "boxes",
-  plug: "plug",
-};
+const isTypeIconName = (name: string): name is TypeIconName =>
+  (TYPE_ICON_NAMES as readonly string[]).includes(name);
 
-/** The registry's `icon` if it names one, and the archetype's mark otherwise. */
+/**
+ * The registry's `icon` if it names a mark, and the archetype's mark otherwise.
+ *
+ * `icon` is a free string, so a contributor writing `icon: elasticsearch` still gets the mark
+ * of the archetype they picked rather than a blank node.
+ */
 export const typeIconName = (
   component: Pick<ComponentDefinition, "icon" | "archetype">,
-): TypeIconName => ICON_ALIAS[component.icon ?? ""] ?? ARCHETYPE_ICON[component.archetype];
+): TypeIconName =>
+  component.icon !== undefined && isTypeIconName(component.icon)
+    ? component.icon
+    : ARCHETYPE_ICON[component.archetype];

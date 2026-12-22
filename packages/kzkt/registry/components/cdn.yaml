@@ -25,7 +25,7 @@ caveats:
   - Does not fix an origin that is already overloaded — it only helps the
     fraction of traffic that was cacheable in the first place
 
-icon: cache
+icon: earth
 
 ports:
   in:

@@ -25,7 +25,7 @@ caveats:
   - Does not stay cheap as index size or dimensionality grows — holding
     recall steady at scale costs replicas or a coarser index, not neither
 
-icon: database
+icon: chart-scatter
 
 ports:
   in:

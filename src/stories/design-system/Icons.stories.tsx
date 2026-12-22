@@ -1,3 +1,4 @@
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { Activity, CircleQuestionMark, Eye, Pencil } from "lucide-react";
 
 import {
@@ -16,7 +17,7 @@ import {
   STATUS_COLOUR,
   type Tone,
 } from "@/shared/lib/colours";
-import { ARCHETYPE_ICON } from "@/shared/lib/component-icons";
+import { ARCHETYPE_ICON, typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { Section, Tile } from "./scaffold";
@@ -58,6 +59,11 @@ type Story = StoryObj<typeof meta>;
 
 /** The colour a card draws a figure's glyph in, as the class that paints it. */
 const LABEL_TONE = "text-canvas-label-dim";
+
+const COMPONENT_MARKS = [...buildComponentRegistry().values()].map((component) => ({
+  title: component.title,
+  node: TYPE_ICON_GEOMETRY[typeIconName(component)],
+}));
 
 /** A raw lucide `[tag, attrs][]`, rendered exactly as `Graphics.svg()` draws it. */
 function LucideIcon({
@@ -170,8 +176,17 @@ export const AllIcons: Story = {
     return (
       <div className="flex flex-col">
         <Section
+          title="Components"
+          hint="Each component's own mark, named by its icon field: the crest and the palette row."
+        >
+          {COMPONENT_MARKS.map((mark) => (
+            <IconTile key={mark.title} name={mark.title} node={mark.node} tone={LABEL_TONE} />
+          ))}
+        </Section>
+
+        <Section
           title="Archetypes"
-          hint="A node's type icon, on the card face — --canvas-label-dim."
+          hint="The mark of a component whose icon field names none — --canvas-label-dim."
         >
           {Object.entries(ARCHETYPE_ICON).map(([archetype, name]) => (
             <IconTile

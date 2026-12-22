@@ -15,7 +15,7 @@ caveats:
   - Does not retry on its own; retry policy lives on the edge
   - Does not appear in the path latency as a hop
 
-icon: client
+icon: monitor-smartphone
 
 ports:
   out:

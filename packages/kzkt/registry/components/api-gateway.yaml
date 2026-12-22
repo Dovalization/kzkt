@@ -27,7 +27,7 @@ caveats:
   - Does not survive being a single replica any better than a load
     balancer does
 
-icon: proxy
+icon: door-open
 
 ports:
   in:

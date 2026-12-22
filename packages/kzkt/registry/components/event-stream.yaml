@@ -22,7 +22,7 @@ caveats:
   - Does not reorder across partitions; ordering is per key, and only per key
   - Does not limit consumers to the partition count yet; the partitions only spread skewed keys
 
-icon: stream
+icon: logs
 
 inboundEdgeMode: async
 

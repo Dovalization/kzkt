@@ -23,7 +23,7 @@ caveats:
   - Does not get slower as it fills; eviction keeps memory bounded, not latency
   - Does not model the same engine used for locks, counters or sessions — that is `keyvalue-store`, because nothing sits behind it for a miss to reach
 
-icon: cache
+icon: database-zap
 
 ports:
   in:

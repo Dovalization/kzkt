@@ -23,7 +23,7 @@ caveats:
   - Does not model eviction, and an eviction here is data loss rather than a miss
   - Does not get its write cost from the wire — writes are charged against every replica, because a replicated store applies them everywhere
 
-icon: database
+icon: key-round
 
 ports:
   in:
