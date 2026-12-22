@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { TextQuote } from "lucide-react";
+import { Quote } from "lucide-react";
 
 import { useDesignStore } from "../design-provider";
 import { EditInPlace } from "./edit-in-place";
@@ -66,7 +66,7 @@ export function EdgeLabel({ edge }: EdgeLabelProps) {
   return (
     <>
       {label !== undefined && (
-        <TextQuote aria-hidden className="size-3.5 shrink-0 text-muted-foreground-subtle" />
+        <Quote aria-hidden className="mr-1 size-3.5 shrink-0 text-muted-foreground-subtle" />
       )}
       <EditInPlace
         editing={editing}
