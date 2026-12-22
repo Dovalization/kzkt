@@ -4,7 +4,7 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { type RepositoryId } from "@/workspace/repository";
+import { buildLocalRepositoryId, type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { findDesignRepository } from "@/workspace/storage/workspace";
@@ -93,7 +93,7 @@ export const createDesignWithoutRemoteFrom = async (
       `This browser already has a design called ${name}. Give this one another name.`,
     );
   }
-  const repositoryId = `local-${documentRequest.createId()}`;
+  const repositoryId = buildLocalRepositoryId(documentRequest.createId());
 
   await initRepository(workspaceId, repositoryId);
   await writeFile(
