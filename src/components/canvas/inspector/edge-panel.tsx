@@ -1,13 +1,8 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
-
 import {
-  type EdgeKind,
   getEdgeDisplayName,
   getEdgeDisplayNameParts,
-  getEdgeKind,
-  getEdgeKindTitle,
   getNodeDisplayName,
 } from "kzkt/design/display-name";
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
@@ -19,9 +14,8 @@ import {
   toModelLimits,
 } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
-import { ArrowLeftRight, Hourglass, RotateCwFadingClock } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
@@ -35,6 +29,7 @@ import { SubjectLink } from "../subject-link";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { CallerWaitReading } from "./caller-wait-reading";
+import { EdgeCallMenu } from "./edge-call-menu";
 import {
   CarriesLine,
   EdgeBreakerField,
@@ -42,13 +37,13 @@ import {
   EdgeNetworkField,
   toSourceMark,
 } from "./edge-fields";
-import { FieldSelect } from "./field-select";
+import { EdgeLabel } from "./edge-label";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
-import { LineInput, SettingGroup, SettingLine } from "./setting-line";
+import { SettingGroup, SettingLine } from "./setting-line";
 import {
   getSharedValue,
   hasOwnValue,
@@ -59,6 +54,7 @@ import {
   withUnlinkedClass,
 } from "./shared-class-value";
 
+import type { EdgeCall } from "./edge-call-menu";
 import type { LinkKey } from "./edge-fields";
 import type { ChosenSource } from "./figure-source";
 import type { RequestClassLink, RequestClassSectionProps } from "./request-class-section";
@@ -86,22 +82,6 @@ const CARRIES_HELP = "Untick to route a request class around this edge, as write
 /** An import's mark on the call or the direction is confirmed, and nothing else is offered. */
 const CONFIRM_ONLY: readonly ChosenSource[] = ["stated"];
 const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
-
-const MODE_OPTIONS = [
-  { value: "sync", label: "Sync" },
-  { value: "async", label: "Async" },
-  { value: "awaited", label: "Awaited" },
-] as const;
-
-const CALL_HELP =
-  "Sync: the caller waits. Async: the caller does not wait. Awaited: async, and the caller waits for the reply.";
-
-/** The mark the board draws on an async or an awaited edge, in the tag that names its kind. */
-const EDGE_KIND_ICON = {
-  sync: null,
-  async: <RotateCwFadingClock aria-hidden />,
-  awaited: <Hourglass aria-hidden />,
-} as const satisfies Record<EdgeKind, ReactNode>;
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
@@ -194,8 +174,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
   const displayName = getEdgeDisplayNameParts(edge.id, design, components, requestClasses);
   const title = getEdgeDisplayName(edge.id, design, components, requestClasses);
-  const kindTitle = getEdgeKindTitle(edge);
-  const kindIcon = EDGE_KIND_ICON[getEdgeKind(edge)];
   // The tag names the kind, so a qualifier that is the kind would say it twice.
   const headerQualifier =
     displayName?.qualifier?.basis === "kind" ? undefined : displayName?.qualifier?.text;
@@ -203,7 +181,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
   const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
 
-  const setMode = (value: string) => {
+  const setMode = (value: EdgeCall) => {
     const isAwaited = value === "awaited";
     patchEdge(
       { mode: value === "sync" ? "sync" : "async", awaited: isAwaited ? true : undefined },
@@ -359,17 +337,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriesHelp = [CARRIES_HELP, defaultCarriesHint].filter(Boolean).join(" ");
 
   const directionMark = toSourceMark(directionSource);
-  const callMark = toSourceMark(modeSource);
   const directionLabel = (
     <span className="inline-flex items-center gap-1.5">
       Direction
       {directionMark}
-    </span>
-  );
-  const callLabel = (
-    <span className="inline-flex items-center gap-1.5">
-      Call
-      {callMark}
     </span>
   );
   const directionAbout = directionSource && [
@@ -378,12 +349,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       source: { source: directionSource, offered: CONFIRM_ONLY, onChoose: confirmDirection },
     },
   ];
-  const callSource = modeSource && {
-    source: modeSource,
-    offered: CONFIRM_ONLY,
-    onChoose: confirmMode,
-  };
-  const callAbout = [{ name: "Call", help: CALL_HELP, source: callSource }];
 
   const clearByRequestClass = <Value,>(
     key: "trafficShare" | "timeoutMs" | "retry",
@@ -613,18 +578,21 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <SelectionActionsMenu />
         </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
-          <Badge variant="outline">
-            {kindIcon}
-            {kindTitle}
-          </Badge>
+          <EdgeCallMenu
+            value={modeValue}
+            onValueChange={setMode}
+            source={modeSource}
+            onConfirm={confirmMode}
+          />
           {headerQualifier !== undefined && (
             <span
               title={headerQualifier}
-              className="min-w-0 truncate text-sm text-muted-foreground"
+              className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
             >
               {headerQualifier}
             </span>
           )}
+          <EdgeLabel edge={edge} />
         </div>
         <SecondEdgeOffer edgeId={edge.id} />
       </header>
@@ -664,7 +632,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <SettingGroup>
-        <EdgeLabelField edge={edge} />
         {directionSource && (
           <SettingLine label={directionLabel} about={directionAbout}>
             <Button variant="outline" size="xs" onClick={reverse}>
@@ -673,14 +640,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             </Button>
           </SettingLine>
         )}
-        <SettingLine label={callLabel} about={callAbout}>
-          <FieldSelect
-            value={modeValue}
-            options={MODE_OPTIONS}
-            onValueChange={setMode}
-            ariaLabel="Call"
-          />
-        </SettingLine>
         <EdgeNetworkField edge={edge} />
       </SettingGroup>
 
@@ -814,57 +773,3 @@ const describeDefaultCarries = (
   const carried = arriving.length === 2 ? "both" : `all ${arriving.length.toString()}`;
   return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
 };
-
-const LABEL_ABOUT = [
-  { name: "Label", help: "Shows beside this edge on the board. Empty shows nothing." },
-];
-
-/**
- * The text that the board draws beside this edge. An edge is named by its ends, so this is a
- * label and not a name.
- *
- * `label` is sparse, as a node's is: an empty box removes the key rather than storing "".
- * Its own component because `useTextBuffer` is a hook and this is the field's state, not the
- * panel's.
- */
-function EdgeLabelField({ edge }: { edge: Edge }) {
-  const store = useDesignStore();
-  const inputId = useId();
-  const { text, setText } = useTextBuffer(edge.label ?? "");
-
-  const commit = (raw: string): void => {
-    setText(raw);
-
-    const labelText = raw.trim();
-    /*
-     * `undefined` REMOVES the key rather than storing `""`. `patchEdge` reads a
-     * missing key back as `undefined` and `clearedBy` treats that as "clear it",
-     * so this needs no command of its own — and the inverse it generates
-     * restores the old label with no special case either.
-     */
-    store.getState().dispatch(
-      {
-        op: "patchEdge",
-        edgeId: edge.id,
-        patch: { label: labelText === "" ? undefined : labelText },
-      },
-      labelText === "" ? "cleared edge label" : `labelled edge ${labelText}`,
-      // Coalesced per edge, so typing a label is one undo step, not one per
-      // keystroke — `ParamField`'s bargain, for the same reason.
-      { coalesceKey: `label:${edge.id}` },
-    );
-  };
-
-  return (
-    <SettingLine label="Label" htmlFor={inputId} about={LABEL_ABOUT}>
-      <LineInput
-        id={inputId}
-        value={text}
-        placeholder="none"
-        onChange={(event) => {
-          commit(event.target.value);
-        }}
-      />
-    </SettingLine>
-  );
-}

@@ -1542,7 +1542,7 @@ focus, and the board keeps Escape, Delete and undo until the user types.
 line opens it, in both forms of a node's header and in an edge's header. Its name is "More
 actions". The board's right-click menu and this menu read one list of actions, so the two cannot
 differ. For an edge, the menu has "Reverse direction", "Reset route" when the edge has a route,
-and "Delete". The label of an edge stays a line in the form, with Call and Network.
+and "Delete".
 
 - "Change component…" is the first item, for one selected node. It opens the component palette
   with the heading "Change {name} to…". The row of the current component shows "now", and the
@@ -1591,11 +1591,25 @@ panels of the card are.
 - A screen reader reads the help and the source as the description of the field. Nothing on
   the inspector moves when a panel opens.
 
+**The header of an edge.** The title is the two ends. The line under the title has the call, then
+the label.
+
+- The call is a pill with a small chevron, and it has no icon for the kind. The pill opens a list
+  of "Sync", "Async" and "Awaited". Each item has one line that tells what it means. The arrow
+  keys move in the list.
+- When an import chose the call, the pill shows the mark of the import. The list then ends with
+  the source and a "Confirm" item. A choice of a call also confirms it.
+- The user edits the label in place, as the name of a node. A Lucide `text-quote` icon is on the
+  left of the label when there is a label. The icon does not move during an edit. With no
+  label, the line shows "Add a label" with no icon. An empty label goes from the design.
+- A long label ends with "…". Its tooltip and its name give the full text.
+- When another edge joins the same ends, the words that tell the two edges apart are between the
+  call and the label, such as "1 of 2".
+- Tab goes to the call and then to the label.
+
 **The lines of an edge.** An edge has four groups under its readings:
 
-1. With no heading: Label, Call and Network. Call has the options "Sync", "Async" and "Awaited",
-   the words of the tag in the header, and its help gives what each means. When an import chose
-   the direction, a Direction line shows the import's mark and a Reverse button. The panel of the
+1. With no heading: Network. When an import chose the direction, a Direction line shows the import's mark and a Reverse button. The panel of the
    line confirms the direction. Otherwise, the form has no Direction line, and "Reverse
    direction" is in the ⋯ menu.
 2. Request classes. With one or two classes, each class is a column. The check box of a class

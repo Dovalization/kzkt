@@ -88,19 +88,23 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
   await seedDesign(page, DESIGN_FILES.checkoutSync);
   await selectEdge(page, "checkout-payments");
 
-  const kindControl = page.getByRole("combobox", { name: "Call" });
+  const kindControl = page.getByRole("button", { name: /^Call: / });
   await expect(kindControl).toBeVisible();
+  await expect(kindControl).toHaveAccessibleName("Call: Sync");
   await kindControl.click();
-  await expect(kindControl).toContainText("Sync");
-  await expect(page.getByRole("option")).toHaveText(["Sync", "Async", "Awaited"]);
+  const calls = page.getByRole("menuitemradio");
+  await expect(calls).toHaveCount(3);
+  await expect(calls.nth(0)).toHaveAccessibleName("Sync");
+  await expect(calls.nth(1)).toHaveAccessibleName("Async");
+  await expect(calls.nth(2)).toHaveAccessibleName("Awaited");
 
-  await page.getByRole("option", { name: "Async", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Async", exact: true }).click();
   await expect.poll(() => readEdgeKind(page, "checkout-payments")).toMatchObject({ mode: "async" });
   const outsideBudget = await readEdgeKind(page, "checkout-payments");
   expect(outsideBudget?.awaited).not.toBe(true);
 
   await kindControl.click();
-  await page.getByRole("option", { name: "Awaited" }).click();
+  await page.getByRole("menuitemradio", { name: "Awaited" }).click();
   await expect
     .poll(() => readEdgeKind(page, "checkout-payments"))
     .toMatchObject({ mode: "async", awaited: true });
