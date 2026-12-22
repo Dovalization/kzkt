@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
@@ -37,6 +37,7 @@ import {
 } from "./component-preferences";
 import { readInsertionCounts } from "./component-preferences";
 import { useDesign, useDesignStore } from "./design-provider";
+import { SELECTION_ACTIONS_ATTRIBUTE } from "./inspector/selection-actions-menu";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
@@ -191,14 +192,28 @@ export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   const interaction = useInteractionStore();
   const isOpen = useInteraction((state) => state.isPaletteOpen);
   const changing = useChangingNode();
+  const wasChangingRef = useRef(false);
   const title = changing ? `Change ${changing.name} to…` : "Components";
   const description = changing
     ? "Search the catalogue and choose the node's new component"
     : "Search the catalogue and place a component on the board";
 
+  const isChanging = changing !== undefined;
+  useEffect(() => {
+    if (isOpen) wasChangingRef.current = isChanging;
+  }, [isOpen, isChanging]);
+
+  // The palette opens from the store and not from a trigger, so by default the focus goes back to
+  // the last control that held it, which can be an info mark anywhere on the page.
+  const findFocusAfterClose = (): HTMLElement | boolean => {
+    if (!wasChangingRef.current) return true;
+    return document.querySelector<HTMLElement>(`[${SELECTION_ACTIONS_ATTRIBUTE}]`) ?? true;
+  };
+
   return (
     <CommandDialog
       open={isOpen}
+      finalFocus={findFocusAfterClose}
       onOpenChange={(open) => {
         interaction.getState().setPaletteOpen(open);
       }}
