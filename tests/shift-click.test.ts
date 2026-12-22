@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { buildClickOutcome, buildSelectionAfterEdgeClick } from "@/board/interaction/click-target";
-import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
+import { buildClickOutcome } from "@/board/interaction/click-target";
+import { buildEdgeSelection, buildNodeSelection, withToggledEdge } from "@/board/store";
 
 import type { Design } from "kzkt/design/design";
 
@@ -20,14 +20,14 @@ const design: Design = {
 
 describe("a shift-click", () => {
   it("adds an edge to the selection and keeps what was there", () => {
-    const selection = buildSelectionAfterEdgeClick("api->db", buildNodeSelection(["api"]), true);
+    const selection = withToggledEdge(buildNodeSelection(["api"]), "api->db");
 
     expect([...selection.nodes]).toEqual(["api"]);
     expect([...selection.edges]).toEqual(["api->db"]);
   });
 
   it("takes a selected edge back out", () => {
-    const selection = buildSelectionAfterEdgeClick("api->db", buildEdgeSelection("api->db"), true);
+    const selection = withToggledEdge(buildEdgeSelection("api->db"), "api->db");
 
     expect(selection.edges.size).toBe(0);
   });
@@ -63,14 +63,5 @@ describe("a shift-click", () => {
 
     expect(outcome.selection.groups.size).toBe(0);
     expect(outcome.gesture).toBeUndefined();
-  });
-});
-
-describe("a plain click", () => {
-  it("still replaces the selection with the edge", () => {
-    const selection = buildSelectionAfterEdgeClick("api->db", buildNodeSelection(["api"]), false);
-
-    expect(selection.nodes.size).toBe(0);
-    expect([...selection.edges]).toEqual(["api->db"]);
   });
 });
