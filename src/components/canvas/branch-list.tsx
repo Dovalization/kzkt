@@ -3,6 +3,7 @@
 import { Cloud, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
+import { BranchName } from "@/components/ui/branch-name";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { cn } from "@/shared/utils/cn";
 
@@ -97,7 +98,7 @@ export function BranchList({
                     : `Switch to ${each}`
               }
               className={cn(
-                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 font-mono text-xs focus-visible:ring-inset disabled:cursor-default",
+                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-visible:ring-inset disabled:cursor-default",
                 isCurrent
                   ? "bg-accent text-foreground disabled:hover:bg-accent"
                   : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
@@ -198,9 +199,9 @@ function DeleteBranch({ name, onDelete, refusal, remote }: DeleteBranchProps) {
         : { warning: `This deletes ${name} on ${remote} too, not just in this browser.` })}
       consequences={
         <>
-          Any commits only <span className="font-mono">{name}</span> has go with it. Commits it
-          shares with another branch stay — deleting a branch removes the NAME, and with it the only
-          handle on anything nothing else points at.
+          Any commits only <BranchName>{name}</BranchName> has go with it. Commits it shares with
+          another branch stay — deleting a branch removes the NAME, and with it the only handle on
+          anything nothing else points at.
           {remote === undefined && (
             <>
               {" "}

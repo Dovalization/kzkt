@@ -5,6 +5,7 @@ import { useState } from "react";
 import { GitCommitVertical } from "lucide-react";
 
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
+import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,8 +64,8 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
   if (state === "absent") {
     return (
       <p className="px-3 pb-3 text-sm leading-snug text-muted-foreground">
-        <span className="font-mono">{branch}</span> does not hold this design. History lists the
-        branches that do.
+        <BranchName>{branch}</BranchName> does not hold this design. History lists the branches that
+        do.
       </p>
     );
   }

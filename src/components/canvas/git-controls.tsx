@@ -316,6 +316,7 @@ export function GitControls() {
         render={
           <StatusItem
             className={cn(
+              "font-sans",
               toneClass(state),
               "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
               isOpen && "bg-accent ring-1 ring-foreground/15",
@@ -503,7 +504,7 @@ function GitPanel({
           {/*
             The selected branch is a `Badge`, and the icon lives inside it.
 
-            It was a bare `font-mono` string beside a loose `GitBranch`, which
+            It was a bare string beside a loose `GitBranch`, which
             put the one thing this panel is ABOUT in the same weight as the
             `↑N` next to it — and left the icon reading as decoration rather
             than as part of the name. A pill makes the branch one object, which
@@ -531,7 +532,7 @@ function GitPanel({
                 are always in the same spot and the name is the only thing that
                 varies.
               */
-              className="max-w-40 min-w-0 cursor-pointer font-mono"
+              className="max-w-40 min-w-0 cursor-pointer"
               render={
                 <button
                   type="button"
@@ -556,7 +557,7 @@ function GitPanel({
               />
             </Badge>
           ) : (
-            <Badge variant="outline" className="max-w-40 min-w-0 font-mono">
+            <Badge variant="outline" className="max-w-40 min-w-0">
               <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
               <span className="truncate">
                 {branch}

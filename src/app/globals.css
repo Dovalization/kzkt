@@ -392,6 +392,10 @@
   --text-2xs: 0.625rem;
   --text-2xs--line-height: 1.2;
 
+  /* Mono inside a sentence. The mono is drawn 10% larger than the sans, so it steps down to sit
+     with the words around it. Relative, so it follows the size of the sentence. */
+  --text-inline-mono: 0.88em;
+
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 

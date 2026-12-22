@@ -1371,9 +1371,11 @@ A page title is one step above a dialog title, so a dialog never reads as a page
 
 The frame uses the weights 400, 500 and 600, and no other weight. The board keeps mono 700 for a
 node's name. Figures, units, comparison signs, maths symbols, formulas and code are mono, and words
-are sans. A comparison uses the sign `≤` or `≥`, never `<=` or `>=`, and the sans has neither
-sign. A label is never mono: "Slowest" and "errors" are labels, and the figures beside them are
-mono. One component, `SectionHeading`, draws each section head.
+are sans. A branch name is sans, and in a sentence it has the weight 500 and the foreground colour.
+A commit id is mono, and in a sentence it is 0.88 of the text size, on an `--accent` background. A
+comparison uses the sign `≤` or `≥`, never `<=` or `>=`, and the sans has neither sign. A label is
+never mono: "Slowest" and "errors" are labels, and the figures beside them are mono. One component,
+`SectionHeading`, draws each section head.
 
 ### 8.2 Three levels of text colour
 

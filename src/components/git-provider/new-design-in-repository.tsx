@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toDesignName } from "kzkt/design/format/discover";
 
 import { sceneHref } from "@/app/scenes";
+import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -108,7 +109,7 @@ export function NewDesignInRepository({
             autoFocus
           />
           <p className="text-sm leading-snug text-muted-foreground">
-            Committed to <span className="font-mono">{branch}</span> as{" "}
+            Committed to <BranchName>{branch}</BranchName> as{" "}
             <span className="font-mono">{designPath}</span>. The layout and the workload are in that
             file too.
           </p>
