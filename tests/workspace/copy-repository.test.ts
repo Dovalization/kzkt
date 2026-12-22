@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { toRepositoryId } from "@/workspace/repository";
 import { findEncryptedBackend, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readLog } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
@@ -60,14 +61,12 @@ describe("a copy of a repository between the stores of this browser", () => {
   });
 
   it("refuses a repository with a remote", async () => {
-    await createSharedDesign("local-remote", "remote");
-    await writeOrigin(SHARED_WORKSPACE_ID, "local-remote", {
-      gitProvider: "github",
-      host: "github.com",
-      projectPath: "ada/designs",
-    });
+    const origin = { gitProvider: "github", host: "github.com", projectPath: "ada/designs" };
+    const cloneId = toRepositoryId(origin);
+    await createSharedDesign(cloneId, "remote");
+    await writeOrigin(SHARED_WORKSPACE_ID, cloneId, origin);
 
-    await expect(copyToAccount("local-remote")).rejects.toThrow("with a remote");
+    await expect(copyToAccount(cloneId)).rejects.toThrow("with a remote");
   });
 
   it("leaves nothing in the target when the copy stops halfway", async () => {

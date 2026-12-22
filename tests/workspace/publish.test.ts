@@ -2,11 +2,13 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { commit } from "@/workspace/storage/history";
-import { readOrigin } from "@/workspace/storage/remote";
-import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+import { markWritePending } from "@/shared/infra/unload-warning";
+import { commit, readLog } from "@/workspace/storage/history";
+import { checkoutBranch, createBranch } from "@/workspace/storage/refs";
+import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
+import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { publishTo } from "@/workspace/storage/workspace";
-import { readRepositories } from "@/workspace/storage/workspace";
+import { findDesignRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
 
@@ -113,5 +115,97 @@ describe("publishing a design that had no remote", () => {
     expect((await readRepositories(workspace)).map((each) => each.repository.id)).toContain(
       "local-4",
     );
+  });
+
+  it("has no origin after a push that does not land, as before it", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-5");
+    pushBranch.mockReset();
+    pushBranch.mockRejectedValue(new Error("non-fast-forward"));
+
+    await expect(publishTo(workspace, "local-5", ORIGIN, "main")).rejects.toThrow();
+
+    expect(await readOrigin(workspace, "local-5")).toBeUndefined();
+    expect(await findDesignRepository(workspace, "scratch")).toBe("local-5");
+  });
+
+  /* A refused push used to leave the origin behind, so these exist in browsers today. */
+  it("finds a design that an earlier refused push hid, and publishes it", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-6");
+    await writeOrigin(workspace, "local-6", ORIGIN);
+    pushBranch.mockReset();
+
+    expect(await findDesignRepository(workspace, "scratch")).toBe("local-6");
+    const [listed] = await readRepositories(workspace);
+    expect(listed?.origin).toBeUndefined();
+    expect(listed?.repository.name).toBe("scratch");
+
+    await publishTo(workspace, "local-6", ORIGIN, "main");
+    expect(await readRepositories(workspace)).toEqual([]);
+  });
+});
+
+describe("work that publishing would lose", () => {
+  it("refuses changes that are not committed, before it writes or sends anything", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-7");
+    await writeFile(workspace, "local-7", DESIGN, "replicas: 9\n");
+    pushBranch.mockReset();
+
+    await expect(publishTo(workspace, "local-7", ORIGIN, "main")).rejects.toThrow(
+      "Commit your changes first, then publish.",
+    );
+
+    expect(pushBranch).not.toHaveBeenCalled();
+    expect(await readOrigin(workspace, "local-7")).toBeUndefined();
+    expect(await readFile(workspace, "local-7", DESIGN)).toBe("replicas: 9\n");
+  });
+
+  it("waits for an edit that is still on its way to the disk, and refuses it too", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-8");
+    pushBranch.mockReset();
+    const land = markWritePending();
+
+    const publishing = publishTo(workspace, "local-8", ORIGIN, "main").catch(
+      (error: unknown) => (error as Error).message,
+    );
+    await writeFile(workspace, "local-8", DESIGN, "replicas: 9\n");
+    land();
+
+    expect(await publishing).toBe("Commit your changes first, then publish.");
+    expect(pushBranch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the copy here where another branch has commits that were not sent", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-9");
+    await createBranch(workspace, "local-9", "draft");
+    await checkoutBranch(workspace, "local-9", "draft");
+    await writeFile(workspace, "local-9", DESIGN, "replicas: 9\n");
+    await commit(workspace, "local-9", "Try nine", AUTHOR);
+    await checkoutBranch(workspace, "local-9", "main");
+    pushBranch.mockReset();
+
+    const published = await publishTo(workspace, "local-9", ORIGIN, "main");
+
+    expect(published).toEqual({ branch: "main", keptBranches: ["draft"] });
+    // A design with no remote still, or no list would show it and no address would find it.
+    expect(await readOrigin(workspace, "local-9")).toBeUndefined();
+    expect(await findDesignRepository(workspace, "scratch")).toBe("local-9");
+    await checkoutBranch(workspace, "local-9", "draft");
+    expect((await readLog(workspace, "local-9"))[0]?.message).toBe("Try nine");
+  });
+
+  it("lets go of the copy where every other branch is already in what was sent", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-10");
+    await createBranch(workspace, "local-10", "draft");
+    await checkoutBranch(workspace, "local-10", "main");
+    pushBranch.mockReset();
+
+    expect((await publishTo(workspace, "local-10", ORIGIN, "main")).keptBranches).toEqual([]);
+    expect(await readRepositories(workspace)).toEqual([]);
   });
 });
