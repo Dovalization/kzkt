@@ -1642,7 +1642,8 @@ a gap of 12 px, as the fields of an edge do. The label of a field is above the f
   unit is in the field. The help and the name of the field keep "Added latency (p50)".
 - A time whose registry default is 60000 ms or more shows in seconds, as "Response time (s)".
   The design file keeps milliseconds, so 1500 ms shows 1.5. The help starts with "In seconds.",
-  and the range and the step of the registry apply in seconds.
+  and the range and the step of the registry apply in seconds. "In production" then shows its
+  p50 and p99 in seconds too, so the dashboard and the setting use one unit.
 - A rate limit for each request class is a list in two columns: one field for each class, two
   to a row. The name of the class is above its field, at 12 px.
 - Notes have no heading. The label "Notes" is above the field, at 12 px. The line "Saved with the
