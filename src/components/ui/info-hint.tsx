@@ -31,6 +31,9 @@ interface InfoPopoverProps {
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
+/** What Base UI writes on the invisible stops around a popover that is open. */
+const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
+
 /**
  * The ⓘ button and the popover it opens, for every ⓘ in the app.
  *
@@ -69,6 +72,11 @@ export function InfoPopover({
   const handleBlur = (event: FocusEvent) => {
     isPressedByPointer.current = false;
     const next = event.relatedTarget;
+    // The popover hands the focus on through a guard of its own: into the panel, or to what follows
+    // the button. To close here would take the guard away with the focus on it, and Tab would start
+    // again at the top of the page.
+    if (next instanceof Element && next.hasAttribute(FOCUS_GUARD_ATTRIBUTE)) return;
+
     const isInside =
       next instanceof Node &&
       (popupRef.current?.contains(next) === true || triggerRef.current?.contains(next) === true);
