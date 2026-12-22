@@ -204,7 +204,7 @@ function SourcePanel({ reading, value, children }: SourcePanelProps) {
         side="left"
         sideOffset={12}
         anchorSelector="[data-slot=sidebar-container]"
-        popoverClassName="w-96 max-w-[90vw] text-sm text-popover-foreground"
+        popoverClassName="w-96 max-w-[90vw] p-3 text-sm text-popover-foreground"
       >
         {(close) => (
           <div data-slot="reading-sources" className="flex flex-col gap-2">
