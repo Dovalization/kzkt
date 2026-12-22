@@ -1,6 +1,6 @@
 import { expect, fireEvent, screen, waitFor } from "storybook/test";
 
-import { HelpText, InfoHint } from "@/components/ui/info-hint";
+import { HelpText, InfoHint, InfoPopover } from "@/components/ui/info-hint";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -54,6 +54,51 @@ export const OpensOnKeyboardFocus: Story = {
 
     await userEvent.tab();
     await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+  },
+};
+
+/** The panel is at the end of the page, so a focus that is not handed over starts again at the top. */
+export const TabGoesOnToWhatFollows: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <button type="button">Before</button>
+      <InfoHint {...args} />
+      <button type="button">After</button>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("button", { name: "More about Shards" }).focus();
+    await expect(await screen.findByText(/Every replica applies every write/)).toBeVisible();
+
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "After" })).toHaveFocus();
+    await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+
+    await userEvent.tab({ shift: true });
+    await expect(canvas.getByRole("button", { name: "More about Shards" })).toHaveFocus();
+  },
+};
+
+/** A panel with a link in it, as the formula of a figure: Tab goes in, through the link and on. */
+export const TabGoesThroughTheLinksInThePanel: Story = {
+  render: () => (
+    <div className="p-16 text-sm">
+      <button type="button">Before</button>
+      <InfoPopover buttonLabel="Formula for utilisation" popoverLabel="Formula">
+        <button type="button">Order ledger</button>
+      </InfoPopover>
+      <button type="button">After</button>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("button", { name: "Formula for utilisation" }).focus();
+    const link = await screen.findByRole("button", { name: "Order ledger" });
+
+    await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "After" })).toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Formula" })).toBeNull());
   },
 };
 
