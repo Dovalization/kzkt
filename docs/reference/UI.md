@@ -1600,6 +1600,20 @@ the title of the component. One edit is one undo.
 The compact header has the same button. When the board places a node, the field opens with the
 focus, and the board keeps Escape, Delete and undo until the user types.
 
+**A component has one panel.** The palette shows it in the inspector for the row that it
+highlights. It says what the component is, and every figure in it is the registry's:
+
+- The component's icon, its name and its category are on one line. The icon is in the primary
+  colour, and the category is at the right end.
+- The summary follows, with no heading.
+- "Defaults" has the subtitle "per replica" and one row of four figures: Capacity, p50, p99 and
+  Cost. A figure that rests on judgement has the ≋ mark after its label. A third-party API has no
+  subtitle, because its replicas are not the team's.
+- "Caveats" lists each caveat with a quiet bullet.
+- "For example" and the products of the registry are last, at 12 px.
+- In the palette an overlay covers the inspector, so the pointer cannot reach the panel. The whole
+  summary shows, and one line under the defaults says what ≋ marks.
+
 **The ⋯ menu is the right-click menu of the selection.** A ⋯ button at the right end of the name's
 line opens it, in both forms of a node's header and in an edge's header. Its name is "More
 actions". The board's right-click menu and this menu read one list of actions, so the two cannot

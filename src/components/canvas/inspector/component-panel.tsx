@@ -1,121 +1,177 @@
 "use client";
 
+import { useState } from "react";
+
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 
-import { InfoHint } from "@/components/ui/info-hint";
+import { SOFT_FIGURE_ICON, TYPE_ICON } from "@/components/ui/icons";
 import { Separator } from "@/components/ui/separator";
-import { capitaliseLabel, formatCostUnits, formatLatency, formatRps } from "@/shared/lib/format";
+import { typeIconName } from "@/shared/lib/component-icons";
+import { formatCostUnits, formatRps, splitLatency } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
-import { Reading } from "./reading";
+import { SettingGroup, toMarkedLabel } from "./setting-line";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * What a component IS, before there is a node to ask about: a catalogue entry, which the palette points at
- * and the inspector states.
- *
- * **No `NodeState`, and none is possible.** Nothing has been placed, so there is no offered rate, no
- * utilisation and no queue. Every number here is what the REGISTRY declares per replica, which is why the
- * section is headed for it.
+ * In the palette an overlay covers the inspector, so nothing in the panel can be hovered or pressed:
+ * the whole summary shows, and a line says what the marks mean. Beside a node's header the summary
+ * shows its first paragraph, and "More" opens the rest in place.
  */
+export type ComponentPanelPlace = "palette" | "header";
 
 interface ComponentPanelProps {
   component: ComponentDefinition;
+  place: ComponentPanelPlace;
 }
 
-interface SoftTierProps {
+interface DefaultsProps {
   component: ComponentDefinition;
-  field: string;
+  place: ComponentPanelPlace;
 }
 
-export function ComponentPanel({ component }: ComponentPanelProps) {
-  const { baseline: capacity } = component;
-  const productList = component.products === undefined ? undefined : component.products.join(", ");
-  const summaryFirstSentence = splitFirstSentence(component.summary).first;
+interface DefaultCell {
+  label: string;
+  figure: string;
+  unit: string;
+  /** The field of the registry whose tier marks the label. */
+  field?: string;
+}
 
-  const costText =
-    capacity.costUnits === undefined ? undefined : formatCostUnits(capacity.costUnits);
+/**
+ * What a component IS, before there is a node to ask about: the palette points at it, and the line
+ * under a node's name opens it. Every figure is what the registry declares.
+ */
+export function ComponentPanel({ component, place }: ComponentPanelProps) {
+  const [isSummaryOpen, setSummaryOpen] = useState(place === "palette");
+  const Icon = TYPE_ICON[typeIconName(component)];
+  const { first, rest } = splitFirstSentence(component.summary);
+  const hasMore = rest !== "" && !isSummaryOpen;
+  const caveats = component.caveats ?? [];
+  const productList = component.products?.join(", ");
 
   return (
     <div className="flex flex-col">
-      <header className="flex flex-col gap-1 p-4">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold">
-          {component.title}
-          <InfoHint subject={component.title} text={component.summary} />
-        </h2>
-        <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
-        {productList !== undefined && (
-          <p className="text-xs text-muted-foreground-subtle">Stands for {productList}</p>
-        )}
+      <header className="flex items-center gap-2 px-4 pt-4">
+        <Icon aria-hidden className="size-5 shrink-0 text-primary" />
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{component.title}</h2>
+        <span className="shrink-0 text-sm text-muted-foreground">
+          {CATEGORY_LABELS[component.category]}
+        </span>
       </header>
 
-      <Separator />
-      <section className="p-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">{summaryFirstSentence}</p>
-      </section>
+      <div className="flex flex-col gap-2 p-4 text-sm leading-relaxed">
+        <p>
+          {first}
+          {hasMore && (
+            <>
+              {" "}
+              <button
+                type="button"
+                aria-expanded={false}
+                className="text-foreground underline decoration-dotted underline-offset-4 focus-ring"
+                onClick={() => {
+                  setSummaryOpen(true);
+                }}
+              >
+                More
+              </button>
+            </>
+          )}
+        </p>
+        {isSummaryOpen && rest !== "" && <p className="text-muted-foreground">{rest}</p>}
+      </div>
 
-      {component.caveats && component.caveats.length > 0 && (
+      <Separator />
+      <Defaults component={component} place={place} />
+
+      {caveats.length > 0 && (
         <>
           <Separator />
-          <section className="flex flex-col gap-2 p-4">
-            {component.caveats.map((caveat) => (
-              <p key={caveat} className="flex gap-1.5 text-sm leading-snug text-foreground">
-                <span aria-hidden className="text-muted-foreground">
-                  ✕
-                </span>
-                <span className="min-w-0">{caveat}</span>
-              </p>
-            ))}
-          </section>
+          <SettingGroup heading="Caveats">
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm leading-snug text-muted-foreground marker:text-muted-foreground-subtle">
+              {caveats.map((caveat) => (
+                <li key={caveat}>{caveat}</li>
+              ))}
+            </ul>
+          </SettingGroup>
         </>
       )}
 
-      <Separator />
-      <section className="flex flex-col gap-1 p-4">
-        <h3 className="pb-1 text-sm text-muted-foreground">Per replica, as declared</h3>
-
-        {capacity.replicaCapacityRps !== undefined && (
-          <Reading
-            label={capitaliseLabel("capacity")}
-            value={`${formatRps(capacity.replicaCapacityRps)} rps`}
-            mark={<SoftTier component={component} field="replicaCapacityRps" />}
-          />
-        )}
-        {capacity.serviceTimeMs && (
-          <>
-            <Reading
-              label={capitaliseLabel("p50")}
-              value={formatLatency(capacity.serviceTimeMs.p50)}
-              mark={<SoftTier component={component} field="serviceTimeMs" />}
-            />
-            <Reading
-              label={capitaliseLabel("p99")}
-              value={formatLatency(capacity.serviceTimeMs.p99)}
-            />
-          </>
-        )}
-        {costText !== undefined && (
-          <Reading
-            label={capitaliseLabel("cost")}
-            value={costText}
-            mark={<SoftTier component={component} field="costUnits" />}
-          />
-        )}
-      </section>
+      {productList !== undefined && (
+        <>
+          <Separator />
+          <p className="p-4 text-xs text-muted-foreground-subtle">For example {productList}</p>
+        </>
+      )}
     </div>
   );
 }
 
-/**
- * The mark, where the registry's figure rests on somebody's judgement.
- *
- * `null` for the tiers that cite something outside this project, which is what
- * makes the sparse reading safe — see `confidence-mark.tsx` for why marking all
- * four tiers would say nothing.
- */
-function SoftTier({ component, field }: SoftTierProps) {
-  const tier = toTermSoftTier(component, field);
-  return tier ? <ConfidenceMark {...tier} /> : null;
+/** The registry's figures for one replica, on one row, each marked where it rests on judgement. */
+function Defaults({ component, place }: DefaultsProps) {
+  const cells = toDefaultCells(component);
+  if (cells.length === 0) return null;
+
+  const hasSoftFigure = cells.some(
+    (cell) => cell.field !== undefined && toTermSoftTier(component, cell.field) !== undefined,
+  );
+
+  return (
+    <SettingGroup
+      heading="Defaults"
+      {...(component.fixedReplicas !== true && { subtitle: "per replica" })}
+    >
+      <dl className="grid grid-cols-4 gap-x-3">
+        {cells.map((cell) => {
+          const tier = cell.field === undefined ? undefined : toTermSoftTier(component, cell.field);
+          const mark = tier && <ConfidenceMark {...tier} />;
+          const label = toMarkedLabel(cell.label, mark);
+          return (
+            <div key={cell.label} className="flex min-w-0 flex-col gap-1">
+              <dt className="flex h-5 items-center text-xs text-muted-foreground [&_svg]:size-3">
+                {label}
+              </dt>
+              <dd className="flex items-baseline gap-1">
+                <span className="font-mono text-base">{cell.figure}</span>
+                <span className="text-xs text-muted-foreground">{cell.unit}</span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {place === "palette" && hasSoftFigure && (
+        <p className="flex items-center gap-1 text-xs text-muted-foreground-subtle">
+          <SOFT_FIGURE_ICON aria-hidden className="size-3" />
+          marks a rule of thumb or an estimate, not a measurement.
+        </p>
+      )}
+    </SettingGroup>
+  );
 }
+
+const toDefaultCells = (component: ComponentDefinition): DefaultCell[] => {
+  const { replicaCapacityRps, serviceTimeMs, costUnits } = component.baseline;
+  const p50 = serviceTimeMs && splitLatency(serviceTimeMs.p50);
+  const p99 = serviceTimeMs && splitLatency(serviceTimeMs.p99);
+  const [costFigure, costUnit] =
+    costUnits === undefined ? [] : formatCostUnits(costUnits).split(" ");
+  const cells: (DefaultCell | undefined)[] = [
+    replicaCapacityRps === undefined
+      ? undefined
+      : {
+          label: "Capacity",
+          figure: formatRps(replicaCapacityRps),
+          unit: "rps",
+          field: "replicaCapacityRps",
+        },
+    p50 && { label: "p50", ...p50, field: "serviceTimeMs" },
+    p99 && { label: "p99", ...p99 },
+    costFigure === undefined
+      ? undefined
+      : { label: "Cost", figure: costFigure, unit: costUnit ?? "", field: "costUnits" },
+  ];
+  return cells.filter((cell) => cell !== undefined);
+};
