@@ -1,7 +1,14 @@
 import { getGroup } from "kzkt/design/lookup";
 
 import { collectGroupMemberNodeIds, resolvePositions } from "@/board/layout";
-import { buildGroupSelection, buildNodeSelection, withToggledNode } from "@/board/store";
+import {
+  buildEdgeSelection,
+  buildGroupSelection,
+  buildNodeSelection,
+  withToggledEdge,
+  withToggledGroup,
+  withToggledNode,
+} from "@/board/store";
 
 import type { Point } from "@/board/projection";
 import type { Gesture, Selection } from "@/board/store";
@@ -49,7 +56,11 @@ export const buildSelectionAfterClick = (
   selection: Selection,
   shouldToggle: boolean,
 ): Selection => {
-  if (target.kind === "group") return buildGroupSelection(target.groupId);
+  if (target.kind === "group") {
+    return shouldToggle
+      ? withToggledGroup(selection, target.groupId)
+      : buildGroupSelection(target.groupId);
+  }
 
   /*
    * Grabbing a node already inside a multi-selection keeps the whole
@@ -60,6 +71,13 @@ export const buildSelectionAfterClick = (
   if (shouldToggle) return withToggledNode(selection, target.nodeId);
   return selection.nodes.has(target.nodeId) ? selection : buildNodeSelection([target.nodeId]);
 };
+
+/** What a click on an edge selects. Shift adds the edge or takes it out, as it does a node. */
+export const buildSelectionAfterEdgeClick = (
+  edgeId: string,
+  selection: Selection,
+  shouldToggle: boolean,
+): Selection => (shouldToggle ? withToggledEdge(selection, edgeId) : buildEdgeSelection(edgeId));
 
 /**
  * A group's own region, away from any node — selects it, and dragging moves
@@ -104,6 +122,9 @@ const buildGroupOutcome = (
   design: Design,
   world: Point | null,
 ): ClickOutcome => {
+  // A shift-click that just REMOVED the group has nothing left to drag.
+  if (!selection.groups.has(groupId)) return { selection, gesture: undefined };
+
   const group = getGroup(design, groupId);
   const members = group ? collectGroupMemberNodeIds(design, group) : [];
   const isDraggable = group !== undefined && world !== null;
