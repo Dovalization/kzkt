@@ -35,6 +35,9 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
   const productList = component.products === undefined ? undefined : component.products.join(", ");
   const summaryFirstSentence = splitFirstSentence(component.summary).first;
 
+  const costText =
+    capacity.costUnits === undefined ? undefined : formatCostUnits(capacity.costUnits);
+
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
@@ -93,10 +96,10 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
             />
           </>
         )}
-        {capacity.costUnits !== undefined && (
+        {costText !== undefined && (
           <Reading
             label={capitaliseLabel("cost")}
-            value={`${formatCostUnits(capacity.costUnits)} units`}
+            value={costText}
             mark={<SoftTier component={component} field="costUnits" />}
           />
         )}

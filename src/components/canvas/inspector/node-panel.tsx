@@ -26,7 +26,7 @@ import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
 import { NodeName, useNameEditing } from "./node-name";
-import { buildNodeReadings, formatCostReading } from "./node-readings";
+import { buildNodeReadings } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
@@ -150,17 +150,14 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     buildNodeReadings(component.archetype, state, {
       costMark: costTier && <ConfidenceMark {...costTier} />,
       ...(hasSources && {
-        sources: buildReadingSources(
-          {
-            node,
-            component,
-            state,
-            cause,
-            errorSources,
-            waitSources: findWaitSources(node.id, design, solution),
-          },
-          formatCostReading(state),
-        ),
+        sources: buildReadingSources({
+          node,
+          component,
+          state,
+          cause,
+          errorSources,
+          waitSources: findWaitSources(node.id, design, solution),
+        }),
       }),
     });
   const failedShare =

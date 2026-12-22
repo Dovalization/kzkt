@@ -3,6 +3,7 @@ import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { InfoPopover } from "@/components/ui/info-hint";
 import {
   ERROR_FLOOR,
+  formatCostUnits,
   formatCount,
   formatErrorRate,
   formatLatency,
@@ -167,13 +168,14 @@ const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
 };
 
 /** A fleet that grew costs more than the replicas that the design states. */
-const buildCostPanel = ({ node, state }: ReadingSourcesInput, value: string): ReactNode => {
+const buildCostPanel = ({ node, state }: ReadingSourcesInput): ReactNode => {
   if (!node.autoscale || state.replicas === node.replicas) return undefined;
 
+  const costText = formatCostUnits(state.costUnits);
   const runningReplicas = formatCount(state.replicas);
   const statedReplicas = `${formatCount(node.replicas)} to ${formatCount(node.autoscale.maxReplicas)}`;
   return (
-    <SourcePanel reading="Cost" value={value}>
+    <SourcePanel reading="Cost" value={costText}>
       <PanelRow label="Replicas running" value={runningReplicas} />
       <PanelRow label="Replicas set" value={statedReplicas} />
     </SourcePanel>
@@ -186,12 +188,11 @@ const buildCostPanel = ({ node, state }: ReadingSourcesInput, value: string): Re
  */
 export const buildReadingSources = (
   input: ReadingSourcesInput,
-  costText: string,
 ): Partial<Record<SourcedReading, ReactNode>> => ({
   offered: buildOfferedPanel(input),
   p99: buildP99Panel(input),
   errors: buildErrorsPanel(input),
-  cost: buildCostPanel(input, costText),
+  cost: buildCostPanel(input),
 });
 
 function SourcePanel({ reading, value, children }: SourcePanelProps) {
