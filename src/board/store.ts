@@ -627,3 +627,15 @@ export const withToggledNode = (selection: Selection, id: string): Selection => 
   if (!nodes.delete(id)) nodes.add(id);
   return { nodes, edges: selection.edges, groups: selection.groups };
 };
+
+export const withToggledEdge = (selection: Selection, id: string): Selection => {
+  const edges = new Set(selection.edges);
+  if (!edges.delete(id)) edges.add(id);
+  return { nodes: selection.nodes, edges, groups: selection.groups };
+};
+
+export const withToggledGroup = (selection: Selection, id: string): Selection => {
+  const groups = new Set(selection.groups);
+  if (!groups.delete(id)) groups.add(id);
+  return { nodes: selection.nodes, edges: selection.edges, groups };
+};
