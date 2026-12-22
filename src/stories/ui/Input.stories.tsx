@@ -47,7 +47,10 @@ export const States: Story = {
 
 /**
  * A number with its unit inside the field, the shape every figure in the inspector takes. The unit is
- * the field's description for a screen reader, and it hides while a placeholder shows.
+ * the field's description for a screen reader, and it hides while a placeholder shows. Then the
+ * field keeps no room for it, so a long placeholder is not cut.
+ *
+ * A word in a unit, such as "base", is sans. A sign and a unit's symbol, such as "%" or "ms", are mono.
  */
 export const WithAUnit: Story = {
   render: () => (
@@ -86,5 +89,40 @@ export const WithAUnit: Story = {
     await expect(
       canvas.getByRole("spinbutton", { name: "Service time" }),
     ).toHaveAccessibleDescription("ms");
+
+    const timeout = canvas.getByRole("spinbutton", { name: "Timeout" });
+    await expect(getComputedStyle(timeout).paddingRight).toBe("10px");
+
+    const fontOf = (text: string) => {
+      const [first] = canvas.getAllByText(text);
+      if (!first) throw new Error(`no ${text}`);
+      return getComputedStyle(first).fontFamily;
+    };
+    await expect(fontOf("base")).not.toBe(fontOf("ms"));
+    await expect(fontOf("%")).toBe(fontOf("ms"));
+  },
+};
+
+/**
+ * A placeholder that is a figure keeps the unit beside it, as "Scales to hold" does: "70" and
+ * "% utilisation". The figure is mono and the word is sans, with the placeholder shown or not.
+ */
+export const UnitKeptWithAFigurePlaceholder: Story = {
+  render: () => (
+    <Input
+      aria-label="Scales to hold"
+      inputMode="numeric"
+      placeholder="70"
+      unit="% utilisation"
+      isUnitShownWithPlaceholder
+      className="font-mono"
+    />
+  ),
+  play: async ({ canvas }) => {
+    const word = canvas.getByText("utilisation");
+    await expect(word).toBeVisible();
+    await expect(getComputedStyle(word).fontFamily).not.toBe(
+      getComputedStyle(canvas.getByText("%")).fontFamily,
+    );
   },
 };

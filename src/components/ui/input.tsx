@@ -15,13 +15,29 @@ interface InputProps extends ComponentProps<"input"> {
    * Drawn inside the field at its right edge, and read with the field's name as its description.
    * Hidden while a placeholder shows, so "none" never reads "none ms". The unit sits at the edge of
    * the space the field is given, so a narrow field takes its width from a wrapper, not a class.
+   * A word in it, such as "requests", is sans, and a sign or a short unit, such as "ms", is mono.
    */
   unit?: string | undefined;
+  /** Keeps the unit while a placeholder shows, for a placeholder that is a figure, such as "70". */
+  isUnitShownWithPlaceholder?: boolean;
   /** A mark before the unit, such as what the figure rests on. */
   mark?: ReactNode;
 }
 
-function Input({ className, type, unit, mark, style, ...props }: InputProps) {
+/** The units written as a symbol, which are mono. Any other token of letters is a word, and sans. */
+const UNIT_SYMBOLS = new Set(["ms", "s", "rps", "B", "KB", "MB", "GB"]);
+
+const isUnitWord = (part: string): boolean => /^[A-Za-z]+$/.test(part) && !UNIT_SYMBOLS.has(part);
+
+function Input({
+  className,
+  type,
+  unit,
+  mark,
+  isUnitShownWithPlaceholder = false,
+  style,
+  ...props
+}: InputProps) {
   const unitId = useId();
   const Primitive = type === "number" ? NumberInput : InputPrimitive;
   // The text never runs under the unit. `ch` of the field's own face, plus the unit's gap from the edge.
@@ -35,6 +51,8 @@ function Input({ className, type, unit, mark, style, ...props }: InputProps) {
         "--placeholder-clearance": `calc(0.625rem${markClearance})`,
       } as CSSProperties)
     : style;
+  // Split at the spaces, which are kept, so each word can take the sans.
+  const unitParts = unit?.split(/(\s+)/) ?? [];
   const describedBy =
     unit === undefined
       ? props["aria-describedby"]
@@ -47,7 +65,10 @@ function Input({ className, type, unit, mark, style, ...props }: InputProps) {
       className={cn(
         "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
         unit !== undefined && "peer",
-        hasAdornment && "pr-(--unit-clearance) placeholder-shown:pr-(--placeholder-clearance)",
+        hasAdornment && "pr-(--unit-clearance)",
+        hasAdornment &&
+          !isUnitShownWithPlaceholder &&
+          "placeholder-shown:pr-(--placeholder-clearance)",
         className,
       )}
       {...props}
@@ -66,9 +87,20 @@ function Input({ className, type, unit, mark, style, ...props }: InputProps) {
         {unit !== undefined && (
           <span
             id={unitId}
-            className="font-mono text-xs text-muted-foreground [.peer:placeholder-shown~*_&]:invisible"
+            className={cn(
+              "font-mono text-xs whitespace-pre text-muted-foreground",
+              !isUnitShownWithPlaceholder && "[.peer:placeholder-shown~*_&]:invisible",
+            )}
           >
-            {unit}
+            {unitParts.map((part, index) =>
+              part.trim() === "" ? (
+                part
+              ) : (
+                <span key={index} className={isUnitWord(part) ? "font-sans" : undefined}>
+                  {part}
+                </span>
+              ),
+            )}
           </span>
         )}
       </span>
