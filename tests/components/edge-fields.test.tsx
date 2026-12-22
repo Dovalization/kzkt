@@ -182,10 +182,7 @@ describe("an edge's numeric field says what its figure rests on", () => {
     open({ networkMs: 40, circuitBreaker: { openShare: 0.2 } });
 
     choose(await openPanel(field("Network"), "Network"), "Measured");
-    choose(
-      await openPanel(field("Circuit breaker, open share"), "Circuit breaker, open share"),
-      "Measured",
-    );
+    choose(await openPanel(field("Breaker open"), "Breaker open"), "Measured");
 
     expect(readEdge().provenance).toEqual({
       networkMs: { source: "measured" },

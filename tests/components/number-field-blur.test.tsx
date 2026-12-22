@@ -103,7 +103,7 @@ describe("a number field puts the figure of the design back in the box when a us
       </CanvasProviders>,
     );
 
-    const field = await typeJunkThenLeave("Circuit breaker, open share", ".");
+    const field = await typeJunkThenLeave("Breaker open", ".");
 
     expect(field).toHaveValue("40");
   });

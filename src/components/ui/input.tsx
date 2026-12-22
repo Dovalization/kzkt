@@ -88,7 +88,7 @@ function Input({
           <span
             id={unitId}
             className={cn(
-              "font-mono text-xs whitespace-pre text-muted-foreground",
+              "text-xs whitespace-pre text-muted-foreground",
               !isUnitShownWithPlaceholder && "[.peer:placeholder-shown~*_&]:invisible",
             )}
           >
@@ -96,7 +96,7 @@ function Input({
               part.trim() === "" ? (
                 part
               ) : (
-                <span key={index} className={isUnitWord(part) ? "font-sans" : undefined}>
+                <span key={index} className={isUnitWord(part) ? "font-sans" : "font-mono"}>
                   {part}
                 </span>
               ),

@@ -103,7 +103,7 @@ describe("the open share of a circuit breaker (A13)", () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "20");
+    await user.type(screen.getByLabelText(/^Breaker open/), "20");
 
     expect(written().circuitBreaker).toEqual({ openShare: 0.2 });
   });
@@ -112,7 +112,7 @@ describe("the open share of a circuit breaker (A13)", () => {
     const user = userEvent.setup();
     open({ circuitBreaker: { openShare: 0.2 } });
 
-    await user.clear(screen.getByLabelText(/^Circuit breaker, open share/));
+    await user.clear(screen.getByLabelText(/^Breaker open/));
 
     expect(written()).not.toHaveProperty("circuitBreaker");
   });
@@ -121,7 +121,7 @@ describe("the open share of a circuit breaker (A13)", () => {
     const user = userEvent.setup();
     open({ circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, openShare: 0.2 } });
 
-    await user.clear(screen.getByLabelText(/^Circuit breaker, open share/));
+    await user.clear(screen.getByLabelText(/^Breaker open/));
 
     expect(written().circuitBreaker).toEqual({ errorRateThreshold: 0.5, openMs: 5000 });
   });
@@ -130,7 +130,7 @@ describe("the open share of a circuit breaker (A13)", () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "200");
+    await user.type(screen.getByLabelText(/^Breaker open/), "200");
 
     expect(written().circuitBreaker).toEqual({ openShare: 0.2 });
   });
@@ -138,14 +138,14 @@ describe("the open share of a circuit breaker (A13)", () => {
   it("shows a stored share as a percent", () => {
     open({ circuitBreaker: { openShare: 0.07 } });
 
-    expect(screen.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("7");
+    expect(screen.getByLabelText(/^Breaker open/)).toHaveValue("7");
   });
 
   it("is one undo for the whole typed value", async () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "25");
+    await user.type(screen.getByLabelText(/^Breaker open/), "25");
     await user.click(screen.getByRole("button", { name: "Undo" }));
 
     expect(written()).not.toHaveProperty("circuitBreaker");
