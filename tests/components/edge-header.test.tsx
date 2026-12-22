@@ -135,30 +135,52 @@ describe("the edge inspector's header", () => {
   });
 });
 
+const readingsOf = (title: string) => within(screen.getByRole("region", { name: `${title}, now` }));
+
+const labelsIn = (readings: ReturnType<typeof readingsOf>): string[] =>
+  [
+    "Carries",
+    "Caller wait p50",
+    "Caller wait p99",
+    "Errors",
+    "Amplification",
+    "Timeout rate",
+  ].filter((label) => readings.queryByText(label) !== null);
+
 describe("the edge inspector's readings", () => {
-  it("are a named region with the percentile in the label and the node's precision", () => {
+  it("say how much, how long and how it fails, under a status", () => {
     open("entry");
 
-    const readings = screen.getByRole("region", { name: "Shoppers → Checkout API, now" });
-    const labels = ["Carries", "Amplification", "Timeout rate", "Caller wait p99"];
-    labels.forEach((label) => {
-      expect(within(readings).getByText(label)).toBeInTheDocument();
-    });
-    expect(within(readings).queryByText("Attempted")).not.toBeInTheDocument();
-    expect(within(readings).queryByText("Caller wait p50")).not.toBeInTheDocument();
-    expect(
-      within(readings).getByRole("button", { name: /^Caller wait p99/ }),
-    ).toHaveAccessibleDescription(/^p50 [\d.]+ms$/);
-    expect(within(readings).getByText("0.0%")).toBeInTheDocument();
-    expect(within(readings).queryByText(/ms p\d\d$/)).not.toBeInTheDocument();
+    const readings = readingsOf("Shoppers → Checkout API");
+    expect(labelsIn(readings)).toEqual(["Carries", "Caller wait p50", "Caller wait p99", "Errors"]);
+    expect(readings.getByRole("button", { name: "Healthy" })).toBeInTheDocument();
   });
 
-  it("say which call the caller waits on directly under the caller wait p99", () => {
+  it("have no wait on a call that nobody waits on", () => {
+    open("queue");
+
+    expect(labelsIn(readingsOf("Checkout API → Receipts"))).toEqual(["Carries", "Errors"]);
+  });
+
+  it("say on a healthy edge too which caller waits longest on it", async () => {
     open("entry");
 
-    const caller = screen.getByRole("button", { name: "Shoppers" });
-    const sentence = caller.closest("p");
-    expect(sentence).toHaveTextContent(/^This is the call Shoppers is waiting on/);
-    expect(sentence?.previousElementSibling).toHaveTextContent(/^Caller wait p99/);
+    const readings = readingsOf("Shoppers → Checkout API");
+    const marks = readings.getAllByRole("button", { name: /^Why / });
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/^Why Caller wait p99 is [\d.]+ms$/),
+    ]);
+
+    await userEvent.click(marks[0] as HTMLElement);
+    const panel = await screen.findByRole("dialog", { name: "Caller wait p99" });
+    expect(panel).toHaveTextContent(/Shoppers waits longest on this call\.$/);
+  });
+
+  it("leave the mark out on a call that another call outlasts", () => {
+    open("query", {}, [
+      { ...call("slow", "orders"), id: "slow", to: { nodeId: "mailer" }, networkMs: 500 },
+    ]);
+
+    expect(readingsOf("Checkout API → Orders").queryByRole("button", { name: /^Why / })).toBeNull();
   });
 });

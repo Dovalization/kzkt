@@ -1,6 +1,8 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { solve } from "kzkt/simulation/solver";
+import { expect, screen, userEvent, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
+import { components, registryVersion } from "@/components/canvas/registry";
 
 import { canvasHarness, designScene, EDGE, NODE, seededDesign, solveSeeded } from "./harness";
 
@@ -137,28 +139,71 @@ export const BreakerAndFallback: Story = {
   },
 };
 
-const openPanels = () => document.querySelectorAll("[data-slot=caller-wait-panel]");
+/** The traffic of a story is a new solve, which a busy machine delays. */
+const AFTER_THE_SOLVE = { timeout: 20000 } as const;
 
-/** A keyboard reaches the caller wait p99, and its panel opens on the focus with the p50. Escape closes it. */
-export const CallerWaitOnFocus: Story = {
-  args: argsFor(EDGE.ordersToRecords, 1),
+const openSource = async (canvasElement: HTMLElement, reading: string) => {
+  const mark = await within(canvasElement).findByRole(
+    "button",
+    { name: new RegExp(`^Why ${reading} is`) },
+    AFTER_THE_SOLVE,
+  );
+  mark.focus();
+  return within(await screen.findByRole("dialog", { name: reading }));
+};
+
+/**
+ * The third retry lets nearly all calls through, so the edge is retrying and not failing. The load
+ * that the retries add is behind the mark on Carries.
+ */
+export const Retrying: Story = {
+  args: argsFor(EDGE.ordersToLedger, 8),
+  decorators: [canvasHarness({ trafficFactor: 8 })],
   play: async ({ canvasElement }) => {
-    const target = within(canvasElement).getByRole("button", { name: /^Caller wait p99/ });
-    while (document.activeElement !== target) await userEvent.tab();
-
-    await waitFor(() => {
-      expect(openPanels()).toHaveLength(1);
-      expect(openPanels()[0]).toHaveTextContent(
-        /^Caller wait p99 [\d.]+ms.*p50[\d.]+ms.*p99[\d.]+ms$/,
-      );
+    const status = await within(canvasElement).findByRole("button", {
+      name: "Retrying, 1.16× amplification, on Order ledger",
     });
-    await expect(target).toHaveAccessibleDescription(/^p50 [\d.]+ms$/);
-    await expect(within(canvasElement).queryByText("Caller wait p50")).toBeNull();
+    await expect(status).toBeVisible();
+
+    const carries = await openSource(canvasElement, "Carries");
+    await expect(carries.getByText("Retries").nextSibling).toHaveTextContent("281 rps");
+    await expect(carries.getByText("Sent in all").nextSibling).toHaveTextContent("2.0k rps");
 
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => {
-      expect(openPanels()).toHaveLength(0);
+    const wait = await openSource(canvasElement, "Caller wait p99");
+    await expect(wait.getByText("Attempts, at most").nextSibling).toHaveTextContent("3");
+    await expect(wait.getByText(/waits longest on this call for Orders\.$/)).toBeVisible();
+  },
+};
+
+const timingOut: Edge = {
+  ...edgeOrThrow(EDGE.ordersToLedger),
+  timeoutMs: 250,
+  retry: { attempts: 1 },
+};
+const timingOutScene = designScene({
+  edges: seededDesign().edges.map((edge) => (edge.id === timingOut.id ? timingOut : edge)),
+});
+const solveTimingOut = () => {
+  if (timingOutScene.name !== "design" || !timingOutScene.design.workload) {
+    throw new Error("the scene should carry a design and a workload");
+  }
+  const { design, workload } = timingOutScene.design;
+  return solve({ design, workload, trafficFactor: 8, registryVersion }, { components });
+};
+
+/** Most calls reach the timeout before the store answers, so the cause is the timeout. */
+export const TimingOut: Story = {
+  args: { edge: timingOut, state: solveTimingOut().edges[timingOut.id] },
+  decorators: [canvasHarness({ scene: timingOutScene, trafficFactor: 8 })],
+  play: async ({ canvasElement }) => {
+    const status = await within(canvasElement).findByRole("button", {
+      name: "Failing, 87% errors, timed out at 250ms",
     });
+    await expect(status).toBeVisible();
+
+    const errors = await openSource(canvasElement, "Errors");
+    await expect(errors.getByText("Timed out at 250ms").nextSibling).toHaveTextContent("74%");
   },
 };
 
