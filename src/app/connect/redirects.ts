@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { sceneHref } from "@/app/scenes";
+import {
+  buildReturnCookie,
+  CONNECT_RETURN_COOKIE,
+  CONNECT_RETURN_MAX_AGE_MS,
+} from "@/git-provider/storage/connect-state";
+import { env } from "@/shared/infra/env";
 
 import type { GitProvider } from "@/git-provider/identity";
 import type { NextRequest } from "next/server";
@@ -46,4 +52,35 @@ export const connectionsWith = (request: NextRequest, reason: ConnectFailure): N
   const destination = new URL(sceneHref.connections(), request.nextUrl.origin);
   destination.searchParams.set("error", reason);
   return NextResponse.redirect(destination);
+};
+
+/** An address of this app, as the absolute one that a redirect needs. */
+export const buildRedirect = (request: NextRequest, address: string): NextResponse =>
+  NextResponse.redirect(new URL(address, request.nextUrl.origin));
+
+/**
+ * To the page where a person chooses repositories, with the way back in a cookie. With no way back
+ * the cookie goes, or one from an earlier trip would decide where this one ends.
+ */
+export const buildRepositoryChoiceRedirect = (
+  installUrl: string,
+  returnTo: string | undefined,
+): NextResponse => {
+  const answer = NextResponse.redirect(installUrl);
+  if (returnTo === undefined) return forgetReturn(answer);
+
+  answer.cookies.set(CONNECT_RETURN_COOKIE, buildReturnCookie(returnTo, env.AUTH_SECRET ?? ""), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.NODE_ENV === "production",
+    path: "/connect",
+    maxAge: CONNECT_RETURN_MAX_AGE_MS / 1000,
+  });
+  return answer;
+};
+
+export const forgetReturn = (answer: NextResponse): NextResponse => {
+  // Path-matched: a cookie set at `/connect` is not deleted by a bare name.
+  answer.cookies.delete({ name: CONNECT_RETURN_COOKIE, path: "/connect" });
+  return answer;
 };
