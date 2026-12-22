@@ -63,7 +63,11 @@ export const writeFile = async (
  * The `remove` stages the deletion, so the index agrees with the disk before a
  * commit. A file that is already gone from the disk is not an error.
  */
-const removeFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
+export const removeFile = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<void> => {
   const { remove } = await loadGit();
   const fs = getWorkspaceFilesystem(workspaceId);
 

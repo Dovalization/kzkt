@@ -6,11 +6,45 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { type Repository, toRepositoryId } from "@/workspace/repository";
-import { commit } from "@/workspace/storage/history";
+import { waitForPendingWrites } from "@/shared/infra/unload-warning";
+import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
+import { commit, readHeadOid } from "@/workspace/storage/history";
+import {
+  countCommitsBehind,
+  ensureOnBranch,
+  moveBranchTo,
+  readCurrentBranch,
+} from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
-import { writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone } from "@/workspace/storage/workspace";
+import { readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
+import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+
+/**
+ * Puts a copy that this browser had already on `branch`, with what the remote holds now.
+ *
+ * It refuses where that would lose work: a checkout rewrites the files, and the push of a branch that
+ * the remote moved past does not land.
+ */
+const bringUpToDate = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<void> => {
+  await waitForPendingWrites();
+  const current = await readCurrentBranch(workspaceId, id);
+  if ((await ensureOnBranch(workspaceId, id, branch)) === "uncommitted") {
+    throw new Error(
+      `Commit your changes on ${current ?? "this branch"} first, then create a design.`,
+    );
+  }
+
+  await pullBranch(workspaceId, id);
+  if ((await countCommitsBehind(workspaceId, id, branch)) > 0) {
+    throw new Error(
+      `${branch} has newer commits in the repository, and work here that it does not have. Open a design in it and sync first.`,
+    );
+  }
+};
 
 /**
  * Starting a design in a repository that has a remote.
@@ -43,8 +77,14 @@ export const createDesignInRepository = async ({
 }): Promise<{ design: string }> => {
   const repositoryId = toRepositoryId(origin);
 
-  // Clones when this browser has never seen it, and does nothing when it has.
-  await ensureClone(workspaceId, repositoryId, origin, branch);
+  const { isCloned } = await ensureClone(workspaceId, repositoryId, origin, branch);
+  if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
+
+  if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
+    throw new Error(
+      `This repository already has a design called ${toDesignName(designPath)}. Give this one another name.`,
+    );
+  }
 
   const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
@@ -57,8 +97,18 @@ export const createDesignInRepository = async ({
   );
   // An authored message rather than `wip:`, because this one IS an event
   // somebody will meet in a log: the design started here.
+  const startedFrom = await readHeadOid(workspaceId, repositoryId);
   await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
-  await pushBranch(workspaceId, repositoryId, branch);
+  try {
+    await pushBranch(workspaceId, repositoryId, branch);
+  } catch (error) {
+    // The person is told that there is no design, so there is none, and its name is free again.
+    if (startedFrom !== undefined) {
+      await moveBranchTo(workspaceId, repositoryId, branch, startedFrom);
+      await removeFile(workspaceId, repositoryId, designPath);
+    }
+    throw error;
+  }
 
   return { design: toDesignName(designPath) };
 };

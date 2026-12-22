@@ -264,6 +264,24 @@ export const resetToRemoteBranch = async (
   return theirs;
 };
 
+/** Puts a branch back at a commit that it had, and leaves the files as they are. */
+export const moveBranchTo = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+  oid: string,
+): Promise<void> => {
+  const { writeRef } = await loadGit();
+  await writeRef({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    ref: `refs/heads/${branch}`,
+    value: oid,
+    force: true,
+  });
+  await flushWorkspace(workspaceId);
+};
+
 export const readRemoteTrackingOid = async (
   workspaceId: string,
   id: RepositoryId,
