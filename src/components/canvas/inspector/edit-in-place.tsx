@@ -1,0 +1,117 @@
+"use client";
+
+import { useId, useLayoutEffect, useRef } from "react";
+
+import { Pencil } from "lucide-react";
+
+import { cn } from "@/shared/utils/cn";
+
+import type { KeyboardEvent, ReactNode } from "react";
+
+/** Whether a text is being edited in place, what has been typed, and the steps of an edit. */
+export interface InPlaceEditing {
+  isEditing: boolean;
+  draft: string;
+  start: () => void;
+  handleChange: (text: string) => void;
+  /** Keeps the draft. A blur calls it too, so it must do nothing when no edit is open. */
+  commit: () => void;
+  cancel: () => void;
+  handleFocus?: () => void;
+}
+
+interface EditInPlaceProps {
+  editing: InPlaceEditing;
+  /** The input's name, as "Name". */
+  inputLabel: string;
+  /** What the button at rest does, for a screen reader. */
+  hint: string;
+  placeholder: string;
+  /** The text's size and weight, the same at rest and in the edit. */
+  className?: string;
+  /** More attributes for the input, as a mark that the board placed the focus. */
+  inputAttributes?: Record<string, string>;
+  /** The text at rest. */
+  children: ReactNode;
+}
+
+/**
+ * A text that is edited where it shows. At rest it is a button with a pencil on hover and on
+ * focus. A click or Enter starts the edit at the same size. Enter or a blur keeps the text, and
+ * Escape drops the edit.
+ */
+export function EditInPlace({
+  editing,
+  inputLabel,
+  hint,
+  placeholder,
+  className,
+  inputAttributes = {},
+  children,
+}: EditInPlaceProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!editing.isEditing || !input) return;
+
+    input.focus();
+    input.select();
+  }, [editing.isEditing]);
+
+  const handleKey = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      editing.commit();
+      return;
+    }
+    if (event.key === "Escape") editing.cancel();
+  };
+
+  if (editing.isEditing) {
+    return (
+      <input
+        ref={inputRef}
+        aria-label={inputLabel}
+        value={editing.draft}
+        placeholder={placeholder}
+        onChange={(event) => {
+          editing.handleChange(event.target.value);
+        }}
+        onKeyDown={handleKey}
+        onFocus={editing.handleFocus}
+        onBlur={editing.commit}
+        className={cn(
+          "-mx-1.5 w-[calc(100%+0.75rem)] min-w-0 rounded-md border border-ring bg-input/30 px-1.5 outline-none placeholder:text-muted-foreground",
+          className,
+        )}
+        {...inputAttributes}
+      />
+    );
+  }
+
+  // Hidden, so a heading that holds the button keeps the text alone, and still its description.
+  return (
+    <>
+      <button
+        type="button"
+        aria-describedby={hintId}
+        onClick={editing.start}
+        className={cn(
+          "group -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left outline-none",
+          className,
+        )}
+      >
+        {children}
+        <Pencil
+          aria-hidden
+          className="ml-auto size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+        />
+      </button>
+      <span id={hintId} hidden>
+        {hint}
+      </span>
+    </>
+  );
+}

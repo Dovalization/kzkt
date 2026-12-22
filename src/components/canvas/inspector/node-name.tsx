@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-
-import { Pencil } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
@@ -10,21 +8,16 @@ import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
+import { EditInPlace } from "./edit-in-place";
 
+import type { InPlaceEditing } from "./edit-in-place";
 import type { NodeInstance } from "kzkt/design/design";
-import type { KeyboardEvent } from "react";
 
-export interface NameEditing {
-  isEditing: boolean;
-  draft: string;
+export interface NameEditing extends InPlaceEditing {
   /** The board placed this node and focused its name, so the board keeps its keys until a key is typed. */
   isPlacement: boolean;
-  start: () => void;
   /** The input took focus. A placement's request becomes an edit here. */
   handleFocus: () => void;
-  handleChange: (text: string) => void;
-  commit: () => void;
-  cancel: () => void;
 }
 
 interface NodeNameProps {
@@ -116,77 +109,22 @@ export function useNameEditing(node: NodeInstance): NameEditing {
 }
 
 /**
- * The node's name, in its header. At rest it is a button with a pencil on hover and on focus. A
- * click or Enter edits it in place, at the same size. Enter or a blur keeps the name, and Escape
- * drops the edit. An empty name falls back to the component's title.
+ * The node's name, in its header, edited in place. An empty name falls back to the component's
+ * title.
  */
 export function NodeName({ editing, title, placeholder, size }: NodeNameProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const hintId = useId();
-  const textSize = TEXT_SIZE[size];
+  const placementMark = editing.isPlacement ? { [PLACEMENT_FOCUS_ATTRIBUTE]: "" } : {};
 
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!editing.isEditing || !input) return;
-
-    input.focus();
-    input.select();
-  }, [editing.isEditing]);
-
-  const handleKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      editing.commit();
-      return;
-    }
-    if (event.key === "Escape") editing.cancel();
-  };
-
-  if (editing.isEditing) {
-    const placementMark = editing.isPlacement ? { [PLACEMENT_FOCUS_ATTRIBUTE]: "" } : {};
-
-    return (
-      <input
-        ref={inputRef}
-        aria-label="Name"
-        value={editing.draft}
-        placeholder={placeholder}
-        onChange={(event) => {
-          editing.handleChange(event.target.value);
-        }}
-        onKeyDown={handleKey}
-        onFocus={editing.handleFocus}
-        onBlur={editing.commit}
-        className={cn(
-          "-mx-1.5 w-[calc(100%+0.75rem)] min-w-0 rounded-md border border-ring bg-input/30 px-1.5 font-semibold outline-none placeholder:text-muted-foreground",
-          textSize,
-        )}
-        {...placementMark}
-      />
-    );
-  }
-
-  // Hidden, so the heading that holds the button keeps the name alone, and still its description.
   return (
-    <>
-      <button
-        type="button"
-        aria-describedby={hintId}
-        onClick={editing.start}
-        className={cn(
-          "group -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left font-semibold outline-none",
-          textSize,
-        )}
-      >
-        <span className="min-w-0 truncate">{title}</span>
-        <Pencil
-          aria-hidden
-          className="ml-auto size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-        />
-      </button>
-      <span id={hintId} hidden>
-        Rename
-      </span>
-    </>
+    <EditInPlace
+      editing={editing}
+      inputLabel="Name"
+      hint="Rename"
+      placeholder={placeholder}
+      className={cn("font-semibold", TEXT_SIZE[size])}
+      inputAttributes={placementMark}
+    >
+      <span className="min-w-0 truncate">{title}</span>
+    </EditInPlace>
   );
 }
