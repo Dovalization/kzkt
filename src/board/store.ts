@@ -5,6 +5,7 @@ import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
+import type { ConnectionEnds } from "@/board/interaction/connect-edge";
 import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
@@ -250,6 +251,12 @@ export const buildEdgeSelection = (id: string): Selection => ({
   groups: new Set(),
 });
 
+const isOnlyEdge = (selection: Selection, edgeId: string): boolean =>
+  selection.nodes.size === 0 &&
+  selection.groups.size === 0 &&
+  selection.edges.size === 1 &&
+  selection.edges.has(edgeId);
+
 export const buildGroupSelection = (id: string): Selection => ({
   nodes: new Set(),
   edges: new Set(),
@@ -326,6 +333,12 @@ export interface InteractionState {
    * must not do any of that. `viewport-controls` clears it when a gesture starts.
    */
   linked: LinkedSubject | undefined;
+  /**
+   * A pull that ended on a node that its node already calls, in that direction. The board selected
+   * the edge that does, rather than draw a second one, and the edge panel offers to draw it. Gone
+   * once the selection is anything other than that edge.
+   */
+  secondEdgeOffer: { edgeId: string; ends: ConnectionEnds } | undefined;
   /**
    * A subject that a click asked to bring into view. A count beside the subject for the reason
    * `zoomRequest` has one: two clicks on one name are two requests. The board answers it, because
@@ -464,6 +477,8 @@ export interface InteractionState {
   setAnimating: (running: boolean) => void;
   setSoftwareRenderer: (isSoftware: boolean) => void;
   setSelection: (selection: Selection) => void;
+  /** Select the edge already there, and offer the pull's ends as a second one. */
+  offerSecondEdge: (edgeId: string, ends: ConnectionEnds) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
@@ -550,6 +565,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       nameFocusNodeId: undefined,
       zoomRequest: { factor: 1, count: 0 },
       linked: undefined,
+      secondEdgeOffer: undefined,
       revealRequest: { subject: undefined, count: 0 },
       palettePoint: undefined,
       contextMenuAt: undefined,
@@ -618,13 +634,19 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setAnimating: (running) => set({ isAnimating: running }),
       setSoftwareRenderer: (isSoftware) => set({ isSoftwareRenderer: isSoftware }),
       setSelection: (selection) =>
-        set(({ nameFocusNodeId }) => ({
+        set(({ nameFocusNodeId, secondEdgeOffer }) => ({
           selection,
           nameFocusNodeId:
             nameFocusNodeId !== undefined && selection.nodes.has(nameFocusNodeId)
               ? nameFocusNodeId
               : undefined,
+          secondEdgeOffer:
+            secondEdgeOffer !== undefined && isOnlyEdge(selection, secondEdgeOffer.edgeId)
+              ? secondEdgeOffer
+              : undefined,
         })),
+      offerSecondEdge: (edgeId, ends) =>
+        set({ selection: buildEdgeSelection(edgeId), secondEdgeOffer: { edgeId, ends } }),
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),

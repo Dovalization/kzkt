@@ -45,6 +45,7 @@ import { FieldSelect } from "./field-select";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
 import { ClassLines, RequestClassSection } from "./request-class-section";
+import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import { LineInput, SettingGroup, SettingLine } from "./setting-line";
 import {
@@ -624,6 +625,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             </span>
           )}
         </div>
+        <SecondEdgeOffer edgeId={edge.id} />
       </header>
 
       {state && (
