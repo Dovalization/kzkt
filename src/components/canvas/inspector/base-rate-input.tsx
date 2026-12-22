@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 
 import { useTextBuffer } from "../use-text-buffer";
+import { useLineDescription } from "./setting-line";
 
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -23,6 +24,7 @@ export function BaseRateInput({
 }: BaseRateInputProps) {
   const resolved = typeof workload.rps === "number" ? workload.rps : 0;
   const { text, setText, resetText } = useTextBuffer(String(resolved));
+  const descriptionId = useLineDescription();
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -33,6 +35,7 @@ export function BaseRateInput({
   return (
     <Input
       id={id}
+      aria-describedby={descriptionId}
       type="number"
       className="font-mono"
       unit="rps"

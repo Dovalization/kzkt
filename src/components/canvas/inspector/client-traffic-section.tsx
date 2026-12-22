@@ -11,17 +11,33 @@ import {
 import { Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SectionHeading } from "@/components/ui/section-heading";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { useInteractionStore } from "../interaction-provider";
 import { useScenario, useSolveInput } from "../solution-provider";
 import { BaseRateInput } from "./base-rate-input";
-import { ReadWriteSlider } from "./read-write-slider";
+import { ReadWriteRange } from "./read-write-slider";
+import { SettingGroup, SettingLine } from "./setting-line";
+
+import type { LineAbout } from "./setting-line";
 
 interface ClientTrafficSectionProps {
   nodeId: string;
 }
+
+const BASE_RATE_ABOUT: readonly LineAbout[] = [
+  {
+    name: "Base rate",
+    help: "What this client sends before the traffic multiplier, which the traffic strip holds.",
+  },
+];
+
+const SPLIT_ABOUT: readonly LineAbout[] = [
+  {
+    name: "Reads / writes",
+    help: "The share of this client's requests that are reads, and writes.",
+  },
+];
 
 /**
  * What a client sends: the base rate and its reads/writes split when the traffic enters only
@@ -33,6 +49,7 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
   const interaction = useInteractionStore();
   const scenario = useScenario();
   const baseRateId = useId();
+  const splitId = useId();
   const isLocked = scenario !== undefined;
   // The document's workload while it is yours to edit, so a lagging reply cannot resync a field to
   // a figure typed a moment ago. A scenario's workload is the one `solve()` reads.
@@ -64,26 +81,28 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
     interaction.getState().setTrafficStripOpen(true);
   };
 
+  const writePercent = Math.round((split?.writeShare ?? 0) * 100);
+  const openStripButton = (
+    <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={openTrafficStrip}>
+      <Activity aria-hidden data-icon="inline-start" />
+      Open the traffic strip
+    </Button>
+  );
+
   return (
-    <section className="flex flex-col gap-3 p-4">
-      <SectionHeading>Traffic</SectionHeading>
+    <SettingGroup heading="Traffic" action={openStripButton}>
       {isLocked && (
         <p className="text-sm leading-snug text-muted-foreground">
           Fixed by <span className="text-foreground">{scenario.title}</span>
         </p>
       )}
       {isSendingNothing && (
-        <>
-          <p className="text-sm text-muted-foreground">Sends nothing.</p>
-          <Button
-            variant="outline"
-            className="self-start"
-            disabled={isLocked}
-            onClick={sendFromClient}
-          >
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">Sends nothing.</span>
+          <Button variant="outline" size="sm" disabled={isLocked} onClick={sendFromClient}>
             Send requests from it
           </Button>
-        </>
+        </div>
       )}
       {!isSendingNothing && isEnteringElsewhere && (
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -92,33 +111,32 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
       )}
       {!isSendingNothing && !isEnteringElsewhere && (
         <>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={baseRateId} className="text-sm text-muted-foreground">
-              Base rate
-            </label>
+          <SettingLine label="Base rate" htmlFor={baseRateId} about={BASE_RATE_ABOUT}>
             <BaseRateInput
               id={baseRateId}
               workload={workload}
               disabled={isLocked}
               onRateChange={writeRate}
             />
-            <span className="text-xs text-muted-foreground-subtle">
-              Before the traffic multiplier.
-            </span>
-          </div>
+          </SettingLine>
           {split && (
-            <ReadWriteSlider
-              writeShare={split.writeShare}
-              disabled={isLocked}
-              onWriteShareChange={writeShare}
-            />
+            <SettingLine label="Reads / writes" htmlFor={splitId} about={SPLIT_ABOUT}>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <ReadWriteRange
+                  id={splitId}
+                  writeShare={split.writeShare}
+                  disabled={isLocked}
+                  onWriteShareChange={writeShare}
+                />
+                <span className="flex justify-between font-mono text-xs text-muted-foreground">
+                  <span>{100 - writePercent}%</span>
+                  <span>{writePercent}%</span>
+                </span>
+              </span>
+            </SettingLine>
           )}
         </>
       )}
-      <Button variant="outline" size="sm" className="self-start" onClick={openTrafficStrip}>
-        <Activity aria-hidden />
-        Open the traffic strip
-      </Button>
-    </section>
+    </SettingGroup>
   );
 }

@@ -59,9 +59,11 @@ describe("a client's traffic in its inspector", () => {
   it("shows the base rate and the split when the traffic enters only at this client", () => {
     open("client", atClient);
 
-    expect(screen.getByRole("spinbutton", { name: "Base rate" })).toHaveValue("1000");
-    expect(screen.getByRole("slider")).toHaveValue("35");
-    expect(screen.getByText("Before the traffic multiplier.")).toBeInTheDocument();
+    const baseRate = screen.getByRole("spinbutton", { name: "Base rate" });
+    expect(baseRate).toHaveValue("1000");
+    expect(baseRate).toHaveAccessibleDescription(/before the traffic multiplier/);
+    expect(screen.getByRole("slider", { name: "Reads / writes" })).toHaveValue("35");
+    expect(screen.getByText("65%")).toBeInTheDocument();
   });
 
   it("sets the split of this client's request classes and keeps their ids", () => {
