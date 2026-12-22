@@ -21,6 +21,7 @@ import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentGuess } from "./component-guess";
 import { ComponentLine } from "./component-line";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
+import { toSourceMark } from "./edge-fields";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
@@ -34,7 +35,14 @@ import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { buildReadingSources } from "./reading-sources";
 import { SelectionActionsMenu } from "./selection-actions-menu";
-import { LineInput, LinePart, SettingGrid, SettingGroup, SettingLine } from "./setting-line";
+import {
+  LineInput,
+  LinePart,
+  SettingGrid,
+  SettingGroup,
+  SettingLine,
+  toMarkedLabel,
+} from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
@@ -470,6 +478,8 @@ function FleetGroup({ node, component, items }: FleetGroupProps) {
       );
   };
   const replicasSource = node.provenance?.replicas?.source;
+  const replicasMark = toSourceMark(replicasSource);
+  const replicasLabel = toMarkedLabel("Replicas", replicasMark);
   const confirmReplicas = (): void => {
     store
       .getState()
@@ -561,7 +571,7 @@ function FleetGroup({ node, component, items }: FleetGroupProps) {
     <SettingGroup heading={SECTION_HEADING.node} action={scalesSwitch}>
       <SettingGrid columns={6}>
         <SettingLine
-          label="Replicas"
+          label={replicasLabel}
           htmlFor={replicasId}
           about={lineAbout}
           labelPlacement="above"
