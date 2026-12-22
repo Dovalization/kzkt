@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 
-import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
+import {
+  buildRedirect,
+  buildRepositoryChoiceRedirect,
+  callbackUrl,
+  connectionsWith,
+} from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
 import { GRANTED_CAPABILITY } from "@/git-provider/config";
 import { GitProvider } from "@/git-provider/identity";
+import { buildInstallUrl } from "@/git-provider/install";
 import { CONNECT_COOKIE, parseConnectState } from "@/git-provider/storage/connect-state";
 import { exchangeCode } from "@/git-provider/storage/credential-exchange";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth, unstable_update } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 
+import type { GitProviderConnection } from "@/git-provider/identity";
 import type { NextRequest } from "next/server";
 
 /**
@@ -51,7 +59,14 @@ export async function GET(
   // The provider's own refusal comes back as `error` with no code — the user
   // pressed cancel on the consent screen, which is not a failure to report as
   // one.
-  if (!code) return spent(connectionsWith(request, "declined"));
+  if (!code) {
+    // Nothing changed, so a person who came from another page goes back there with no message.
+    return spent(
+      intent.returnTo === undefined
+        ? connectionsWith(request, "declined")
+        : buildRedirect(request, intent.returnTo),
+    );
+  }
 
   const credential = await exchangeCode(
     intent,
@@ -61,17 +76,38 @@ export async function GET(
   );
   if (!credential) return spent(connectionsWith(request, "exchange"));
 
-  await unstable_update({
-    connect: {
-      ...intent,
-      capability: GRANTED_CAPABILITY[intent.gitProvider],
-      source: "connect",
-      credential,
-    },
-  });
+  const { gitProvider, host, returnTo } = intent;
+  const connection: GitProviderConnection = {
+    gitProvider,
+    host,
+    capability: GRANTED_CAPABILITY[gitProvider],
+    source: "connect",
+    credential,
+  };
+  await unstable_update({ connect: connection });
 
-  return spent(NextResponse.redirect(new URL(sceneHref.connections(), request.nextUrl.origin)));
+  if (returnTo === undefined) return spent(buildRedirect(request, sceneHref.connections()));
+
+  const installUrl = await findMissingChoice(connection);
+  return spent(
+    installUrl === undefined
+      ? buildRedirect(request, returnTo)
+      : buildRepositoryChoiceRedirect(installUrl, returnTo),
+  );
 }
+
+/**
+ * The page where a person chooses repositories, when they have chosen none. GitHub asks for the two
+ * consents apart, and a person who came to use a repository needs both, so they make one trip.
+ */
+const findMissingChoice = async (
+  connection: GitProviderConnection,
+): Promise<string | undefined> => {
+  if (connection.gitProvider !== "github") return undefined;
+  const listing = await createGitProviderPort(connection)?.listRepositories();
+  const isNoneChosen = listing?.kind === "listed" && listing.repositories.length === 0;
+  return isNoneChosen ? buildInstallUrl(env, connection.host) : undefined;
+};
 
 /** A state that has been used is a state that must not be usable again. */
 const spent = (answer: NextResponse): NextResponse => {

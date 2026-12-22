@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 
-import { connectionsWith } from "@/app/connect/redirects";
+import { buildRedirect, connectionsWith, forgetReturn } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
+import { findClientHost } from "@/git-provider/config";
 import { buildConnectionKey, GitProvider } from "@/git-provider/identity";
 import { toCapability } from "@/git-provider/install";
+import { CONNECT_RETURN_COOKIE, parseReturnCookie } from "@/git-provider/storage/connect-state";
 import { findConnectionByKey } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth, unstable_update } from "@/shared/infra/auth";
+import { env } from "@/shared/infra/env";
 
 import type { NextRequest } from "next/server";
 
@@ -26,13 +29,8 @@ export async function GET(
   const gitProvider = GitProvider.safeParse((await params).gitProvider);
   if (!gitProvider.success) return connectionsWith(request, "unknown-provider");
 
-  // The host is not in the path, and it does not need to be: an installation
-  // belongs to the connection on that provider, and there is at most one per
-  // host. The hosted service is the only host a GitHub App install can land
-  // back from today — an Enterprise Server App is registered on that server and
-  // sets its own Setup URL, which is a Phase 43 concern rather than a guess to
-  // encode here.
-  const connectionKey = buildConnectionKey(gitProvider.data, "github.com");
+  // The host is not in the path. A deployment has one client for each provider, at one host.
+  const connectionKey = buildConnectionKey(gitProvider.data, findClientHost(env, gitProvider.data));
   const connection = await findConnectionByKey(connectionKey);
   if (!connection) return connectionsWith(request, "unknown-provider");
 
@@ -50,5 +48,9 @@ export async function GET(
   // disconnectable.
   await unstable_update({ connect: { ...connection, capability } });
 
-  return NextResponse.redirect(new URL(sceneHref.host(connection.host), request.nextUrl.origin));
+  const returnTo = parseReturnCookie(
+    request.cookies.get(CONNECT_RETURN_COOKIE)?.value,
+    env.AUTH_SECRET ?? "",
+  );
+  return forgetReturn(buildRedirect(request, returnTo ?? sceneHref.host(connection.host)));
 }

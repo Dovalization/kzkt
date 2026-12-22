@@ -149,6 +149,14 @@ const encode = (segments: string | readonly string[]): string =>
  * rendering it does — a design list has summaries, not documents, and would
  * otherwise have to build a scene it is not going to draw.
  */
+const toConnectQuery = (host: string | undefined, returnTo: string | undefined): string => {
+  const query = new URLSearchParams({
+    ...(host !== undefined && { host }),
+    ...(returnTo !== undefined && { returnTo }),
+  }).toString();
+  return query === "" ? "" : `?${query}`;
+};
+
 export const sceneHref = {
   menu: () => "/",
   scenarios: () => "/scenarios",
@@ -177,8 +185,10 @@ export const sceneHref = {
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "design", host, projectPath, designName: name }))}`,
   /** The sign-in page, which comes back to `returnTo`, a path of this app. */
   signIn: (returnTo: string) => `/sign-in?callbackUrl=${encodeURIComponent(returnTo)}`,
-  connect: (gitProvider: string, host?: string) =>
-    host === undefined
-      ? `/connect/${gitProvider}`
-      : `/connect/${gitProvider}?host=${encodeURIComponent(host)}`,
+  /** Starts a connection. It comes back to `returnTo`, or to Connections. */
+  connect: (gitProvider: string, host?: string, returnTo?: string) =>
+    `/connect/${gitProvider}${toConnectQuery(host, returnTo)}`,
+  /** The choice of repositories, at the Git provider. It comes back to `returnTo`, or to the host. */
+  chooseRepositories: (gitProvider: string, host: string, returnTo?: string) =>
+    `/connect/${gitProvider}/repositories${toConnectQuery(host, returnTo)}`,
 } as const;

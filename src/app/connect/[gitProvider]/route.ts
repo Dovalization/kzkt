@@ -10,6 +10,7 @@ import {
   findConnectableGitProviders,
   toGitProviderClient,
 } from "@/git-provider/config";
+import { toReturnAddress } from "@/git-provider/connect-return";
 import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
   buildConnectState,
@@ -59,8 +60,9 @@ export async function GET(
   const client = host.success ? toGitProviderClient(env, gitProvider.data, host.data) : undefined;
   if (!host.success || !client) return connectionsWith(request, "bad-host");
 
+  const returnTo = toReturnAddress(request.nextUrl.searchParams.get("returnTo"));
   const { nonce, cookie } = buildConnectState(
-    { gitProvider: gitProvider.data, host: host.data },
+    { gitProvider: gitProvider.data, host: host.data, ...(returnTo !== undefined && { returnTo }) },
     randomUUID(),
     // Non-null: `auth.config.ts` throws at import when it is missing, and both
     // this module and that one are on the same server.

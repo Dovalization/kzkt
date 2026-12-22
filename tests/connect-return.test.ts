@@ -8,6 +8,7 @@ import {
   parseConnectState,
   parseReturnCookie,
 } from "@/git-provider/storage/connect-state";
+import { LocalPath } from "@/shared/utils/local-path";
 
 /**
  * Where a connection returns to. A person follows our own link through GitHub and back, so an
@@ -44,6 +45,23 @@ describe("an address to return to", () => {
     ["a very long address", `/designs/${"a".repeat(3000)}`],
   ])("cannot be %s", (_case, address) => {
     expect(toReturnAddress(address)).toBeUndefined();
+  });
+
+  it("stays on this site where its query holds the address of another one", () => {
+    const address =
+      "/designs/github.com/acme/designs?next=https%3A%2F%2Fevil.test%2F&back=%2F%2Fevil.test";
+    const returned = toReturnAddress(address);
+
+    expect(returned).toBe(address);
+    expect(new URL(returned ?? "", "https://kzkt.example").origin).toBe("https://kzkt.example");
+  });
+
+  /** The sign-in page is the one page here that sends a person on to an address in its query. */
+  it("gives the sign-in page no second address that it would follow", () => {
+    const returned = toReturnAddress("/sign-in?callbackUrl=%2F%2Fevil.test") ?? "";
+    const next = new URL(returned, "https://kzkt.example").searchParams.get("callbackUrl");
+
+    expect(LocalPath.safeParse(next).success).toBe(false);
   });
 
   it("drops a fragment, which no server receives", () => {
