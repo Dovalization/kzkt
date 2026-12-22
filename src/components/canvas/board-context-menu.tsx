@@ -4,27 +4,15 @@ import { useRef } from "react";
 
 import {
   ArrowLeftRight,
-  BringToFront,
-  Copy,
-  Group,
-  SendToBack,
   Spline,
   SquareDashedMousePointer,
   SquarePlus,
-  Trash,
   Ungroup,
 } from "lucide-react";
 
-import {
-  planDuplicate,
-  planGroup,
-  planRemoveSelection,
-  planUngroup,
-} from "@/board/interaction/keyboard-controls";
-import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
+import { planUngroup } from "@/board/interaction/keyboard-controls";
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
-import { resolvePositions } from "@/board/layout";
-import { buildGroupSelection, buildNodeSelection } from "@/board/store";
+import { buildNodeSelection } from "@/board/store";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -35,9 +23,9 @@ import {
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useSelectionActions } from "./node-actions";
 import { components } from "./registry";
 
-import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
 
 /**
@@ -64,6 +52,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
+  const { nodeActions, deleteAction } = useSelectionActions();
 
   /**
    * The one selected edge that has a route to clear, or nothing.
@@ -132,59 +121,6 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
       .setSelection(buildNodeSelection(design.getState().design.nodes.map(({ id }) => id)));
   };
 
-  const duplicate = () => {
-    const document = design.getState().design;
-    const duplication = planDuplicate(
-      document,
-      interaction.getState().selection,
-      resolvePositions(document),
-      () => crypto.randomUUID(),
-    );
-    if (!duplication) return;
-
-    design
-      .getState()
-      .dispatch(
-        { op: "batch", label: duplication.label, commands: duplication.commands },
-        duplication.label,
-      );
-    // Selecting the copies is what makes a second duplicate stack rather than
-    // making the same one twice — and it hands you the thing you just asked for.
-    interaction.getState().setSelection(buildNodeSelection(duplication.nodeIds));
-  };
-
-  /**
-   * Restacking keeps the selection, unlike every other item here — you brought
-   * these nodes forward to work on them, and dropping the selection would also
-   * release the lock the selection IS.
-   */
-  const restack = (plan: { commands: Command[]; label: string } | undefined) => {
-    if (!plan) return;
-    design
-      .getState()
-      .dispatch({ op: "batch", label: plan.label, commands: plan.commands }, plan.label);
-  };
-
-  const bringToFront = () => {
-    restack(planBringToFront(design.getState().design, interaction.getState().selection));
-  };
-
-  const sendToBack = () => {
-    restack(planSendToBack(design.getState().design, interaction.getState().selection));
-  };
-
-  const group = () => {
-    const grouping = planGroup(
-      design.getState().design,
-      interaction.getState().selection,
-      crypto.randomUUID(),
-    );
-    if (!grouping) return;
-
-    design.getState().dispatch(grouping.command, grouping.label);
-    interaction.getState().setSelection(buildGroupSelection(grouping.groupId));
-  };
-
   const ungroup = () => {
     const dissolution = planUngroup(design.getState().design, interaction.getState().selection);
     if (!dissolution) return;
@@ -199,22 +135,6 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     interaction.getState().setSelection(buildNodeSelection(dissolution.nodeIds));
   };
 
-  const remove = () => {
-    const deletion = planRemoveSelection(
-      design.getState().design,
-      interaction.getState().selection,
-    );
-    if (!deletion) return;
-
-    design
-      .getState()
-      .dispatch(
-        { op: "batch", label: deletion.label, commands: deletion.commands },
-        deletion.label,
-      );
-    interaction.getState().setSelection(buildNodeSelection([]));
-  };
-
   /*
    * Where the focus was when the menu was asked for, which is where it goes back. The board takes no
    * focus of its own, so without this a keyboard that opened the menu would start again at the top
@@ -225,7 +145,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     if (open) openerRef.current = document.activeElement;
   };
   const findFocusAfterClose = () => {
-    // "Add node" opens the palette, which takes the focus for its search field.
+    // "Add node" and "Change component…" open the palette, which takes the focus for its search field.
     if (interaction.getState().isPaletteOpen) return false;
     return openerRef.current instanceof HTMLElement ? openerRef.current : true;
   };
@@ -236,33 +156,14 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent finalFocus={findFocusAfterClose}>
-        {selectedNodeCount > 0 && (
+        {nodeActions.length > 0 && (
           <>
-            <ContextMenuItem onClick={duplicate}>
-              {/* The same `Copy` the `replicas` row wears on a card, where it means
-                  "there are several of these" — see `type-icons.ts`, `FIGURE_ICON`. */}
-              <Copy />
-              Duplicate
-            </ContextMenuItem>
-            {/* Nodes only. An edge is drawn under every card already, and a group's
-                panel under every node — neither has a layer to move it between. */}
-            <ContextMenuItem onClick={bringToFront}>
-              <BringToFront />
-              Bring to Front
-            </ContextMenuItem>
-            <ContextMenuItem onClick={sendToBack}>
-              <SendToBack />
-              Send to Back
-            </ContextMenuItem>
-            {/* The deliberate exception: DISABLED below two rather than hidden.
-                Two or more matches Cmd/Ctrl+G — a box around one node says nothing
-                that selecting the node alone does not already — and that is a rule
-                worth teaching, which a row that simply is not there cannot do. It
-                is also never dead: one more node is always reachable. */}
-            <ContextMenuItem disabled={selectedNodeCount < 2} onClick={group}>
-              <Group />
-              Group
-            </ContextMenuItem>
+            {nodeActions.map(({ label, Icon, onSelect, isDisabled }) => (
+              <ContextMenuItem key={label} disabled={isDisabled} onClick={onSelect}>
+                <Icon />
+                {label}
+              </ContextMenuItem>
+            ))}
             <ContextMenuSeparator />
           </>
         )}
@@ -303,9 +204,9 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           </>
         )}
         {hasSelection ? (
-          <ContextMenuItem onClick={remove} variant="destructive">
-            <Trash />
-            Delete
+          <ContextMenuItem onClick={deleteAction.onSelect} variant="destructive">
+            <deleteAction.Icon />
+            {deleteAction.label}
           </ContextMenuItem>
         ) : (
           <ContextMenuItem onClick={selectAll}>

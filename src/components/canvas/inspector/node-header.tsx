@@ -15,6 +15,8 @@ interface NodeHeaderProps {
   name?: ReactNode;
   /** The same, in the compact header. */
   compactName?: ReactNode;
+  /** A control at the right end of the name's line, as the node's ⋯ menu. */
+  actions?: ReactNode;
   subtitle: string;
   /** The health card: the status, the headroom and what a stop takes with it. */
   card?: ReactNode;
@@ -65,6 +67,7 @@ export function NodeHeader({
   title,
   name,
   compactName,
+  actions,
   subtitle,
   card,
   compactCard,
@@ -185,9 +188,12 @@ export function NodeHeader({
 
       {isCompact ? (
         <div className="flex flex-col gap-2 px-4 pt-3 pb-2.5">
-          <h2 data-flip="name" className="min-w-0 truncate text-base font-semibold">
-            {compactName ?? title}
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 data-flip="name" className="min-w-0 flex-1 truncate text-base font-semibold">
+              {compactName ?? title}
+            </h2>
+            {actions}
+          </div>
           {compactCard}
 
           <dl className="grid grid-cols-3 gap-x-3">
@@ -207,9 +213,12 @@ export function NodeHeader({
       ) : (
         <>
           <div className="flex flex-col gap-1 p-4">
-            <h2 data-flip="name" className="text-xl font-semibold">
-              {name ?? title}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 data-flip="name" className="min-w-0 flex-1 text-xl font-semibold">
+                {name ?? title}
+              </h2>
+              {actions}
+            </div>
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
           {hasReadings && <Separator />}

@@ -21,6 +21,7 @@ import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
+import { NodeActionsMenu } from "./node-actions-menu";
 import { NodeHeader } from "./node-header";
 import { NodeName, useNameEditing } from "./node-name";
 import { buildNodeReadings } from "./node-readings";
@@ -109,6 +110,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const nameProps = { editing: nameEditing, title, placeholder: component.title };
   const wholeName = <NodeName {...nameProps} size="whole" />;
   const compactName = <NodeName {...nameProps} size="compact" />;
+  const actionsMenu = <NodeActionsMenu />;
   const category = CATEGORY_LABELS[component.category];
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
   const subtitle = title === component.title ? category : `${component.title} · ${category}`;
@@ -184,6 +186,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         title={title}
         name={wholeName}
         compactName={compactName}
+        actions={actionsMenu}
         subtitle={subtitle}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}

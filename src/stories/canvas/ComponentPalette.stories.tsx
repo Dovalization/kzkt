@@ -87,6 +87,29 @@ function BoardGesture() {
   return <p data-testid="gesture">{kind}</p>;
 }
 
+/** Opens the palette to change one node, the way "Change component…" does. */
+function ChangesOrders() {
+  const interaction = useInteractionStore();
+  // A tick later, because the harness opens the palette in its own effect, after this one, and that
+  // open clears the change.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      interaction.getState().openPaletteToChange(NODE.orders);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [interaction]);
+  return <ComponentPalette onPlace={() => undefined} />;
+}
+
+function OrdersComponent() {
+  const componentId = useDesign(
+    (state) => state.design.nodes.find((node) => node.id === NODE.orders)?.componentId,
+  );
+  return <p data-testid="orders-component">{componentId}</p>;
+}
+
 function PlacedNodes() {
   const count = useDesign((state) => state.design.nodes.length);
   return <p data-testid="placed">{count} placed</p>;
@@ -725,5 +748,31 @@ export const EmptyListHoldsOneDisabledOption: Story = {
       const message = await screen.findByRole("option", { name: /^Nothing in favourites yet/ });
       await expect(message).toHaveAttribute("aria-disabled", "true");
     });
+  },
+};
+
+/**
+ * Opened by "Change component…", the palette names the node it changes, marks the component that
+ * the node has now, and says what a change keeps. A choice changes the node and places nothing.
+ */
+export const ChangesANode: Story = {
+  render: () => (
+    <>
+      <ChangesOrders />
+      <OrdersComponent />
+      <BoardGesture />
+    </>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    clearStarred();
+    const dialog = await screen.findByRole("dialog", { name: "Change Checkout API to…" });
+
+    await expect(within(dialog).getByRole("option", { name: "App server, now" })).toBeVisible();
+    await expect(within(dialog).getByText(/^Keeps its name and connections\./)).toBeVisible();
+
+    await userEvent.click(within(dialog).getByRole("option", { name: "Worker" }));
+
+    await waitFor(() => expect(canvas.getByTestId("orders-component")).toHaveTextContent("worker"));
+    await expect(canvas.getByTestId("gesture")).toHaveTextContent("idle");
   },
 };
