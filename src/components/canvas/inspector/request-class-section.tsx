@@ -13,7 +13,12 @@ import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { RequestClassCell, toFieldAbout } from "./edge-fields";
-import { SettingGroup, SettingLine } from "./setting-line";
+import {
+  OWN_TOOLTIP_ATTRIBUTE,
+  SettingGroup,
+  SettingLine,
+  useLineDescription,
+} from "./setting-line";
 
 import type { LinkKey, RequestClassFields } from "./edge-fields";
 import type { Edge } from "kzkt/design/design";
@@ -56,7 +61,6 @@ interface ClassRowProps {
   hasOwnValues: boolean;
   onSelect: () => void;
   onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
-  carriesHelpId: string;
 }
 
 interface ClassLinesProps {
@@ -84,7 +88,7 @@ interface LinkButtonProps {
 
 const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
-const LINK_SLOT = "flex w-6 shrink-0 justify-center";
+const LINK_SLOT = "flex w-7 shrink-0 justify-center";
 
 /**
  * One row per request class, which is also the picker, and the selected class's settings below
@@ -102,7 +106,6 @@ export function RequestClassSection({
   carriesHelp,
   link,
 }: RequestClassSectionProps) {
-  const carriesHelpId = useId();
   const firstCarried = requestClasses.find(
     (requestClass) => arrivingIds.has(requestClass.id) && isCarried(requestClass.id),
   );
@@ -119,31 +122,37 @@ export function RequestClassSection({
   return (
     <>
       <SettingGroup heading="Request classes">
-        <div role="group" aria-label="Request classes" className="-mx-2 flex flex-col gap-0.5">
-          {requestClasses.map((requestClass) => {
-            const meta = toClassMeta(requestClass, state);
-            const isClassCarried = isCarried(requestClass.id);
-            const hasClassOwnValues = hasOwnValues(requestClass.id);
-            return (
-              <ClassRow
-                key={requestClass.id}
-                requestClass={requestClass}
-                meta={meta}
-                isSelected={requestClass === selected}
-                isCarried={isClassCarried}
-                hasOwnValues={hasClassOwnValues}
-                onSelect={() => {
-                  setSelectedId(requestClass.id);
-                }}
-                onCarriedChange={onCarriedChange}
-                carriesHelpId={carriesHelpId}
-              />
-            );
-          })}
-        </div>
-        <p id={carriesHelpId} className="sr-only">
-          {carriesHelp}
-        </p>
+        <SettingLine
+          label="Request classes"
+          isWide
+          about={[{ name: "Carries", help: carriesHelp }]}
+        >
+          <div
+            role="group"
+            aria-label="Request classes"
+            className="-mx-2 flex min-w-0 flex-1 flex-col gap-0.5"
+          >
+            {requestClasses.map((requestClass) => {
+              const meta = toClassMeta(requestClass, state);
+              const isClassCarried = isCarried(requestClass.id);
+              const hasClassOwnValues = hasOwnValues(requestClass.id);
+              return (
+                <ClassRow
+                  key={requestClass.id}
+                  requestClass={requestClass}
+                  meta={meta}
+                  isSelected={requestClass === selected}
+                  isCarried={isClassCarried}
+                  hasOwnValues={hasClassOwnValues}
+                  onSelect={() => {
+                    setSelectedId(requestClass.id);
+                  }}
+                  onCarriedChange={onCarriedChange}
+                />
+              );
+            })}
+          </div>
+        </SettingLine>
       </SettingGroup>
       {selected && (
         <>
@@ -176,8 +185,8 @@ function ClassRow({
   hasOwnValues,
   onSelect,
   onCarriedChange,
-  carriesHelpId,
 }: ClassRowProps) {
+  const carriesHelpId = useLineDescription();
   const ownNote = hasOwnValues ? ", has values of its own" : "";
   const name = `${requestClass.label}${ownNote}, ${meta}`;
 
@@ -204,7 +213,9 @@ function ClassRow({
         className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
-        {hasOwnValues && <LinkOff aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+        {hasOwnValues && (
+          <LinkOff aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        )}
         <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{meta}</span>
       </button>
     </div>
@@ -284,11 +295,13 @@ export function ClassLines({
             {retryFields.map((retryField, index) =>
               renderLine(
                 retryField,
-                <span aria-hidden className={LINK_SLOT}>
+                <span aria-hidden className="flex w-7 shrink-0 flex-col items-center self-stretch">
                   <span
                     className={cn(
-                      "h-3 w-2 border-l border-current text-muted-foreground",
-                      index === 0 ? "mt-3 rounded-tl-sm border-t" : "mb-3 rounded-bl-sm border-b",
+                      "h-[calc(50%-0.25rem)] w-2 translate-x-1 border-l border-current text-muted-foreground",
+                      index === 0
+                        ? "mt-auto mb-1 rounded-tl-sm border-t"
+                        : "mt-1 mb-auto rounded-bl-sm border-b",
                     )}
                   />
                 </span>,
@@ -331,15 +344,20 @@ function LinkButton({
         render={
           <Button
             aria-label={`${fieldName}. ${text}`}
+            {...{ [OWN_TOOLTIP_ATTRIBUTE]: "" }}
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             disabled={isDisabled}
             onClick={onToggle}
             className={cn(isLinked ? "text-primary" : "text-muted-foreground", className)}
           />
         }
       >
-        {isLinked ? <Link aria-hidden /> : <LinkOff aria-hidden />}
+        {isLinked ? (
+          <Link aria-hidden className="size-4" />
+        ) : (
+          <LinkOff aria-hidden className="size-4" />
+        )}
       </TooltipTrigger>
       <TooltipContent>{text}</TooltipContent>
     </Tooltip>

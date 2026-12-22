@@ -193,6 +193,24 @@ describe("a value that the request classes share", () => {
       "Timeout. Shared with Reads. Set a timeout to give Writes its own.",
     );
   });
+
+  it("keeps the line's help closed while a link has the focus, so one panel shows", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+
+    fireEvent.focus(within(writes).getByRole("button", { name: /^Fan-out\. / }));
+    expect(screen.queryByRole("dialog", { name: "Fan-out" })).toBeNull();
+
+    fireEvent.focus(within(writes).getByRole("spinbutton", { name: "Fan-out" }));
+    expect(screen.getByRole("dialog", { name: "Fan-out" })).toBeInTheDocument();
+  });
+
+  it("gives the list its help in a panel, as the other lines have it", () => {
+    open("unwired-store");
+
+    fireEvent.focus(screen.getByRole("checkbox", { name: "Carries Writes" }));
+    expect(screen.getByRole("dialog", { name: "Carries" })).toBeInTheDocument();
+  });
 });
 
 describe("what the model does not cover about an edge", () => {

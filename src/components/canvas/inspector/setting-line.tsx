@@ -36,6 +36,8 @@ interface SettingGroupProps {
 
 interface SettingLineProps {
   label: ReactNode;
+  /** Whether the line is one control across the panel, as a list, with its label as its heading. */
+  isWide?: boolean;
   /** The field the label names. Absent for a line of several fields, each named on its own. */
   htmlFor?: string;
   /** One for each field of the line, in the order of the fields. */
@@ -131,6 +133,16 @@ export function LinePart({ index, className, children }: LinePartProps) {
 }
 
 /**
+ * Marks a control that shows a tooltip of its own, as a link. The line's panel stays closed while
+ * the pointer or the focus is on it, so one panel shows at a time.
+ */
+export const OWN_TOOLTIP_ATTRIBUTE = "data-own-tooltip";
+
+function isOnOwnTooltip(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${OWN_TOOLTIP_ATTRIBUTE}]`) !== null;
+}
+
+/**
  * One setting on one line: the label on the left, the field on the right.
  *
  * Its help and its source are in a panel beside the inspector, level with the line. A focus opens
@@ -140,7 +152,13 @@ export function LinePart({ index, className, children }: LinePartProps) {
  * send it to the top of the page, since a panel on the grid has a measured anchor and no element.
  * Escape in the field closes the panel.
  */
-export function SettingLine({ label, htmlFor, about = [], children }: SettingLineProps) {
+export function SettingLine({
+  label,
+  isWide = false,
+  htmlFor,
+  about = [],
+  children,
+}: SettingLineProps) {
   const lineId = useId();
   const lineRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -188,6 +206,10 @@ export function SettingLine({ label, htmlFor, about = [], children }: SettingLin
     if (!lineRef.current?.contains(event.target)) return;
 
     window.clearTimeout(timerRef.current);
+    if (isOnOwnTooltip(event.target)) {
+      setOpen(false);
+      return;
+    }
     setActiveIndex(toPartIndex(event.target));
     fieldRef.current = event.target;
     open();
@@ -198,7 +220,13 @@ export function SettingLine({ label, htmlFor, about = [], children }: SettingLin
   };
 
   const handlePointerOver = (event: PointerEvent<HTMLDivElement>): void => {
+    if (isOnOwnTooltip(event.target)) {
+      window.clearTimeout(timerRef.current);
+      setOpen(false);
+      return;
+    }
     if (!isInside(document.activeElement)) setActiveIndex(toPartIndex(event.target));
+    if (!isOpen) schedule(open, HOVER_OPEN_DELAY_MS);
   };
 
   const handleLineKey = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -247,31 +275,33 @@ export function SettingLine({ label, htmlFor, about = [], children }: SettingLin
     },
   };
   const labelClassName = "text-sm text-muted-foreground";
+  const labelElement =
+    htmlFor === undefined ? (
+      <span className={labelClassName}>{label}</span>
+    ) : (
+      <label htmlFor={htmlFor} className={labelClassName}>
+        {label}
+      </label>
+    );
 
   return (
     <LineContext.Provider value={lineDescriptions}>
       <div
         ref={lineRef}
         data-setting-line=""
-        className="grid grid-cols-[9.25rem_minmax(0,1fr)] items-center gap-x-3"
+        className={cn(
+          "grid items-center gap-x-3",
+          isWide ? "grid-cols-1" : "grid-cols-[9.25rem_minmax(0,1fr)]",
+        )}
         onFocus={openForFocus}
         onBlur={handleBlur}
         onKeyDown={handleLineKey}
         onPointerOver={handlePointerOver}
-        onPointerEnter={() => {
-          schedule(open, HOVER_OPEN_DELAY_MS);
-        }}
         onPointerLeave={() => {
           schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
         }}
       >
-        {htmlFor === undefined ? (
-          <span className={labelClassName}>{label}</span>
-        ) : (
-          <label htmlFor={htmlFor} className={labelClassName}>
-            {label}
-          </label>
-        )}
+        {!isWide && labelElement}
         <div className="flex min-w-0 items-center gap-2">{children}</div>
         {about.map((each, index) => (
           <span key={each.name} id={`${lineId}-${String(index)}`} className="sr-only">
