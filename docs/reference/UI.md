@@ -1331,7 +1331,7 @@ up to two. The rules below say where the board draws them.
    tries a plate half as wide. A label that is too long wraps onto two lines, never three, and
    the board does not shorten it.
 6. **L6. A label that does not fit becomes an icon on its line.** The icon is a disc like the
-   other badges on an edge, with a speech bubble in it, for all the text of the edge. L2
+   other badges on an edge, with the Lucide `quote` mark in it, for all the text of the edge. L2
    and L3 place it: first at the middle of the longest run, then along the run. It is never
    on a card, a badge, a plate or another line. The pointer on the icon opens the edge panel with
    the complete label.
@@ -1599,7 +1599,7 @@ the label.
   keys move in the list.
 - When an import chose the call, the pill shows the mark of the import. The list then ends with
   the source and a "Confirm" item. A choice of a call also confirms it.
-- The user edits the label in place, as the name of a node. A Lucide `text-quote` icon is on the
+- The user edits the label in place, as the name of a node. A Lucide `quote` icon is on the
   left of the label when there is a label. The icon does not move during an edit. With no
   label, the line shows "Add a label" with no icon. An empty label goes from the design.
 - A long label ends with "…". Its tooltip and its name give the full text.
