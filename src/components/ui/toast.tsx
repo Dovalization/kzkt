@@ -228,7 +228,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
 const SAID_BY_ITS_ALERT = { "aria-hidden": false, "aria-live": "off" } as const;
 
 function ToastPile() {
-  const { toasts, update } = ToastPrimitive.useToastManager();
+  const { toasts, update, close } = ToastPrimitive.useToastManager();
   const closedAtMs = useRef(Number.NEGATIVE_INFINITY);
   const closingIds = toasts
     .filter((item) => item.transitionStatus === "ending")
@@ -277,7 +277,12 @@ function ToastPile() {
               <ToastTitle />
               <ToastDescription />
             </div>
-            <ToastAction />
+            {/* The step is taken, so the message goes. */}
+            <ToastAction
+              onClick={() => {
+                close(item.id);
+              }}
+            />
             <ToastClose />
           </ToastContent>
         </Toast>

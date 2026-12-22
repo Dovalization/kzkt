@@ -44,6 +44,12 @@ export function AppUpdateListener() {
         title: "KZKT was updated",
         description: "It was updated while this page was open. Reload the page to continue.",
         type: "error",
+        actionProps: {
+          children: "Reload",
+          onClick: () => {
+            window.location.reload();
+          },
+        },
       });
     };
     globalThis.addEventListener("unhandledrejection", handleRejection);

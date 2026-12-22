@@ -67,6 +67,11 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
   const placeholder =
     read.kind === "unreadable" ? "This design could not be read." : "Reading the file…";
 
+  const onDownload = () => {
+    if (text === undefined) return;
+    saveAsFile(text, fileName);
+  };
+
   const onCopy = () => {
     if (text === undefined) return;
     void navigator.clipboard.writeText(text).then(
@@ -78,14 +83,10 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
           title: "Could not copy",
           description: "Download the file instead.",
           type: "error",
+          actionProps: { children: "Download", onClick: onDownload },
         });
       },
     );
-  };
-
-  const onDownload = () => {
-    if (text === undefined) return;
-    saveAsFile(text, fileName);
   };
 
   return (

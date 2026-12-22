@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -27,6 +27,7 @@ vi.mock("@/components/canvas/design-provider", async (importOriginal) => ({
 }));
 
 import { GitControls } from "@/components/canvas/git-controls";
+import { openGitPanel } from "@/components/canvas/git-panel-request";
 
 /** A bound repository with nothing pending, which is all the item reads before a press. */
 const toCleanRepository = (hasRemote: boolean): BoundRepository =>
@@ -49,6 +50,19 @@ describe("the git item, with nothing pending", () => {
     render(<GitControls />);
 
     expect(screen.getByRole("button", { name: "Pushed — main" })).toBeInTheDocument();
+  });
+});
+
+describe("the git item, asked for by a message", () => {
+  it("opens its panel, where the commit form is", async () => {
+    bound.repository = toCleanRepository(false);
+    render(<GitControls />);
+
+    act(() => {
+      openGitPanel();
+    });
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 });
 
