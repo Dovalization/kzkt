@@ -305,7 +305,7 @@ const OFFERED_FOR_DEFAULT: readonly ChosenSource[] = ["measured", "default"];
  * The open share is the one figure of a breaker that the model reads. A breaker
  * that a file declares with a timing keeps it when the share is cleared.
  */
-const BREAKER_LABEL = "Circuit breaker, open share";
+const BREAKER_LABEL = "Breaker open";
 const BREAKER_HELP =
   "Your estimate of how often it is open, as a percent. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
 
@@ -367,7 +367,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
         id={inputId}
         type="number"
         className="font-mono placeholder:font-sans"
-        unit="%"
+        unit="% of the time"
         mark={sourceMark}
         min={0}
         max={100}
