@@ -140,7 +140,8 @@ test("D1.6: a dependency that the team does not run takes a rate limit, and refu
   await seedDesign(page, DESIGN_FILES.checkoutSync);
   await selectNode(page, "Payment provider");
 
-  await page.getByRole("combobox", { name: "Component" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Change component…" }).click();
   await page.getByRole("option", { name: "Third-party API" }).click();
   await expect(page.getByRole("switch", { name: "Autoscales" })).toBeHidden();
 

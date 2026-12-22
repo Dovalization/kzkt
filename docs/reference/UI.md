@@ -1510,7 +1510,7 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
-2. **What you can change:** the component, then Fleet, then Performance.
+2. **What you can change:** Fleet, then Performance. The ⋯ menu changes the component.
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
      off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
      the max replicas, with "to" between them. "Scales to hold" follows, with the unit
@@ -1540,12 +1540,19 @@ and this menu read one list of actions, so the two cannot differ.
   the new component does not have go, and undo puts them back. A choice of the current component
   changes nothing.
 
+**A guessed component has a tag.** When an import guessed the component, a "Guessed" tag follows
+the component's name under the node's name. The manifest import is the one import that guesses a
+component. The tag opens a panel with "The import guessed this component from the manifest." and
+two buttons:
+
+- Accept keeps the component and removes the tag. It is one undo.
+- Change component opens the palette to change this node, as the ⋯ menu does.
+
 **One line for each setting.** Each setting is one line: the label on the left, in a column of
 148 px, and the field on the right. There is 8 px between two lines. A long label wraps, and the
 field stays level with the middle of the label.
 
-- Each group has a heading of 16 px, 600, with 8 px under it. The component follows the card and
-  has no heading.
+- Each group has a heading of 16 px, 600, with 8 px under it.
 - A unit is in the field, at its right end. A mark for the source of a figure is in the field,
   before the unit. Figures are mono, and words are sans.
 - The p50 and the p99 of one time share a line. The label gives the unit, for example "Service

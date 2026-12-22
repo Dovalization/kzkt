@@ -169,7 +169,8 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
     const edgesOfCart = design.edges.filter(({ from, to }) => [from, to].includes("cart")).length;
 
     await selectNode(page, "cart");
-    await page.getByRole("combobox", { name: "Component" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Change component…" }).click();
     await page.getByRole("option", { name: "Worker", exact: true }).click();
 
     const changed = await page.evaluate(() => {
