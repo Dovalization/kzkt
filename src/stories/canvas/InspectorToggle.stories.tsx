@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, screen } from "storybook/test";
 
 import { InspectorToggle } from "@/components/canvas/inspector-toggle";
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
@@ -68,13 +68,19 @@ export const Open: Story = { decorators: [inPanel(true), withSelectedNode] };
 /** Closed: the panel is gone and the tab has stopped at the board's edge. */
 export const Closed: Story = { decorators: [inPanel(false), withSelectedNode] };
 
-/** Nothing selected: the tab is greyed, does nothing, and its tooltip says why. */
+/**
+ * Nothing selected: the tab is dimmed, does nothing, and has no tooltip. A screen reader gets the
+ * reason as its description, and the tab keeps the focus order.
+ */
 export const NothingToShow: Story = {
   decorators: [inPanel(false), canvasHarness()],
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: "Show the inspector" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole("button", { name: "Show the inspector" });
+    await expect(toggle).toHaveAttribute("aria-disabled", "true");
+    await expect(toggle).toHaveAccessibleDescription("Select something to show its inspector");
+
+    await userEvent.hover(toggle);
+    await expect(screen.queryByRole("tooltip")).toBeNull();
+    await expect(getComputedStyle(toggle).cursor).toBe("not-allowed");
   },
 };

@@ -79,7 +79,7 @@ export const InspectorButton: Story = {
   },
 };
 
-/** With nothing selected, the button is greyed and the sheet stays shut. */
+/** With nothing selected, the button is dimmed, has no tooltip, and the sheet stays shut. */
 export const InspectorButtonWithNothingSelected: Story = {
   render: sheetAndButton,
   decorators: [canvasHarness()],
@@ -87,6 +87,8 @@ export const InspectorButtonWithNothingSelected: Story = {
     const canvas = within(canvasElement);
     const button = canvas.getByRole("button", { name: "Open the inspector" });
     await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAccessibleDescription("Select something to show its inspector");
+    await expect(button).not.toHaveAttribute("title");
 
     await userEvent.click(button);
 
