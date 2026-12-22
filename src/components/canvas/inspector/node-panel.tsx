@@ -253,7 +253,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       {component.archetype !== "client" && (
         <>
           <Separator />
-          <ObservedSection node={node} state={state} />
+          <ObservedSection node={node} component={component} state={state} />
         </>
       )}
 
