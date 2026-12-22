@@ -279,7 +279,7 @@ export function SettingLine({
               initialFocus={false}
               finalFocus={false}
               aria-label={active.name}
-              className="w-80 gap-2 p-3"
+              className="w-96 gap-2 p-3"
               onPointerEnter={() => {
                 window.clearTimeout(timerRef.current);
               }}

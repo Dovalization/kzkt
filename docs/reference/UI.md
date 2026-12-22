@@ -1536,7 +1536,8 @@ field stays level with the middle of the label.
 - No help shows under a field, and no ⋯ is beside a label.
 
 **The panel of a line.** The help and the source of a setting are in a panel beside the
-inspector. The panel is on the side of the board, level with the line.
+inspector. The panel is on the side of the board, level with the line. It is 384 px wide, as the
+panels of the card are.
 
 - A keyboard focus on a field opens the panel with no delay. A pointer that stays on the line for 300 ms
   opens it. The pointer can go from the line into the panel, and the panel stays open.
