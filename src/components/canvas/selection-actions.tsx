@@ -1,6 +1,15 @@
 "use client";
 
-import { BringToFront, Copy, Group, Replace, SendToBack, Trash } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BringToFront,
+  Copy,
+  Group,
+  Replace,
+  SendToBack,
+  Spline,
+  Trash,
+} from "lucide-react";
 
 import {
   planDuplicate,
@@ -8,16 +17,18 @@ import {
   planRemoveSelection,
 } from "@/board/interaction/keyboard-controls";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
+import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
 
-import { useDesignStore } from "./design-provider";
+import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
 
 import type { Command } from "kzkt/design/history";
 import type { LucideIcon } from "lucide-react";
 
-export interface NodeAction {
+export interface SelectionAction {
   label: string;
   Icon: LucideIcon;
   onSelect: () => void;
@@ -26,14 +37,16 @@ export interface NodeAction {
 
 export interface SelectionActions {
   /** What can be done to the selected nodes. Empty when no node is selected. */
-  nodeActions: readonly NodeAction[];
+  nodeActions: readonly SelectionAction[];
+  /** What can be done to one selected edge, alone. Empty otherwise. */
+  edgeActions: readonly SelectionAction[];
   /** Delete, which takes every kind of selection, so each menu places it itself. */
-  deleteAction: NodeAction;
+  deleteAction: SelectionAction;
 }
 
 /**
- * The actions on the selected nodes, defined once. The board's right-click menu and the inspector's
- * ⋯ menu each draw them with their own menu parts.
+ * The actions on the selection, defined once. The board's right-click menu and the inspector's ⋯
+ * menu each draw them with their own menu parts.
  */
 export function useSelectionActions(): SelectionActions {
   const design = useDesignStore();
@@ -118,11 +131,39 @@ export function useSelectionActions(): SelectionActions {
     interaction.getState().setSelection(buildNodeSelection([]));
   };
 
-  const changeAction: NodeAction[] =
+  // One edge and nothing else, since Reverse and Reset route take one edge.
+  const isOneEdgeSelected =
+    selection.edges.size === 1 && selectedNodeCount === 0 && selection.groups.size === 0;
+  const aimedEdge = isOneEdgeSelected ? [...selection.edges][0] : undefined;
+  // Subscribed, because the item appears and disappears with the route.
+  const routedEdge = useDesign((state) =>
+    aimedEdge && state.design.routes?.[aimedEdge] ? aimedEdge : undefined,
+  );
+
+  const reverseEdge = () => {
+    if (!aimedEdge) return;
+    design.getState().dispatch({ op: "reverseEdge", edgeId: aimedEdge }, "reversed the edge");
+  };
+
+  const resetRoute = () => {
+    if (!routedEdge) return;
+    const reset = planResetEdgeRoute(design.getState().design, routedEdge, components);
+    if (!reset) return;
+    design.getState().dispatch(reset.command, reset.label);
+  };
+
+  const routeAction: SelectionAction[] = routedEdge
+    ? [{ label: "Reset route", Icon: Spline, onSelect: resetRoute }]
+    : [];
+  const edgeActions: SelectionAction[] = aimedEdge
+    ? [{ label: "Reverse direction", Icon: ArrowLeftRight, onSelect: reverseEdge }, ...routeAction]
+    : [];
+
+  const changeAction: SelectionAction[] =
     changedNodeId === undefined
       ? []
       : [{ label: "Change component…", Icon: Replace, onSelect: openComponentChange }];
-  const nodeActions: NodeAction[] =
+  const nodeActions: SelectionAction[] =
     selectedNodeCount === 0
       ? []
       : [
@@ -144,5 +185,9 @@ export function useSelectionActions(): SelectionActions {
           },
         ];
 
-  return { nodeActions, deleteAction: { label: "Delete", Icon: Trash, onSelect: remove } };
+  return {
+    nodeActions,
+    edgeActions,
+    deleteAction: { label: "Delete", Icon: Trash, onSelect: remove },
+  };
 }

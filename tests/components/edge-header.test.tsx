@@ -62,7 +62,9 @@ const open = (edgeId: string, entry: Partial<Edge> = {}, extraEdges: Edge[] = []
 
 /** The line under the title: the kind's tag, and what tells this edge from another with the same ends. */
 const kindLineOf = (title: string): HTMLElement => {
-  const line = screen.getByRole("heading", { level: 2, name: title }).nextElementSibling;
+  // The title shares its row with the ⋯ menu, and the kind's line follows that row.
+  const line = screen.getByRole("heading", { level: 2, name: title }).parentElement
+    ?.nextElementSibling;
   if (!(line instanceof HTMLElement)) throw new Error("the title should have a line under it");
   return line;
 };

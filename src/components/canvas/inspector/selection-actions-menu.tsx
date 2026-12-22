@@ -13,9 +13,10 @@ import {
 
 import { useSelectionActions } from "../selection-actions";
 
-/** The node's actions in its header: the same items as its right-click menu on the board. */
-export function NodeActionsMenu() {
-  const { nodeActions, deleteAction } = useSelectionActions();
+/** The selection's actions in its header: the same items as its right-click menu on the board. */
+export function SelectionActionsMenu() {
+  const { nodeActions, edgeActions, deleteAction } = useSelectionActions();
+  const actions = [...nodeActions, ...edgeActions];
   const trigger = (
     <Button variant="outline" size="icon-sm" aria-label="More actions" className="shrink-0" />
   );
@@ -26,7 +27,7 @@ export function NodeActionsMenu() {
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        {nodeActions.map(({ label, Icon, onSelect, isDisabled }) => (
+        {actions.map(({ label, Icon, onSelect, isDisabled }) => (
           <DropdownMenuItem key={label} disabled={isDisabled} onClick={onSelect}>
             <Icon />
             {label}

@@ -1530,9 +1530,11 @@ the title of the component. One edit is one undo.
 The compact header has the same button. When the board places a node, the field opens with the
 focus, and the board keeps Escape, Delete and undo until the user types.
 
-**The ⋯ menu is the node's right-click menu.** A ⋯ button at the right end of the name's line
-opens it, in both forms of the header. Its name is "More actions". The board's right-click menu
-and this menu read one list of actions, so the two cannot differ.
+**The ⋯ menu is the right-click menu of the selection.** A ⋯ button at the right end of the name's
+line opens it, in both forms of a node's header and in an edge's header. Its name is "More
+actions". The board's right-click menu and this menu read one list of actions, so the two cannot
+differ. For an edge, the menu has "Reverse direction", "Reset route" when the edge has a route,
+and "Delete". The label of an edge stays a line in the form.
 
 - "Change component…" is the first item, for one selected node. It opens the component palette
   with the heading "Change {name} to…". The row of the current component shows "now", and the

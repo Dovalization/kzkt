@@ -489,9 +489,6 @@
     "src/board/release-route.ts": {
       "withProvisionalRoute": 1
     },
-    "src/components/canvas/board-context-menu.tsx": {
-      "BoardContextMenu": 1
-    },
     "src/components/canvas/board.tsx": {
       "aimingState": 1
     },
