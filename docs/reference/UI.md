@@ -1547,7 +1547,8 @@ inspector. The panel is on the side of the board, level with the line.
 - Tab from a field that has a source goes to the source in force, in the panel. The arrow keys
   move between the sources, and Enter or Space chooses one. The next Tab goes to the next field,
   and Shift+Tab goes back to the field. Escape in the panel goes back to the field and the panel
-  stays open. Escape in the field closes the panel.
+  stays open. Escape in the field closes the panel. The shortcuts of the legend give Tab and
+  Esc.
 - A screen reader reads the help and the source as the description of the field. Nothing on
   the inspector moves when a panel opens.
 
