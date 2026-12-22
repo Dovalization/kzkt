@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { toReturnAddress } from "@/git-provider/connect-return";
+import { parseKeptAddress, SignInReturn, toReturnAddress } from "@/git-provider/connect-return";
 import {
   buildConnectState,
   buildReturnCookie,
@@ -62,6 +62,26 @@ describe("an address to return to", () => {
     const next = new URL(returned, "https://kzkt.example").searchParams.get("callbackUrl");
 
     expect(LocalPath.safeParse(next).success).toBe(false);
+    expect(SignInReturn.safeParse(next).success).toBe(false);
+  });
+
+  it("lets a sign-in go back to a branch, and into the connect flow that it interrupted", () => {
+    const branch = "/designs/github.com/acme/designs/-/checkout?branch=feat%2Fx";
+    expect(SignInReturn.parse(branch)).toBe(branch);
+    expect(SignInReturn.parse("/connect/github/installed")).toBe("/connect/github/installed");
+    expect(SignInReturn.safeParse("/%2Fevil.test").success).toBe(false);
+  });
+
+  it.each([
+    ["https://kzkt.example/designs?branch=feat%2Fx", "/designs?branch=feat%2Fx"],
+    ["https://evil.test/designs", "/designs"],
+    ["https://kzkt.example//evil.test", undefined],
+    ["https://kzkt.example/connect/github", undefined],
+    ["javascript:alert(1)", undefined],
+    ["not an address", undefined],
+    [undefined, undefined],
+  ])("reads %s, which Auth.js kept, as %s on this site", (kept, expected) => {
+    expect(parseKeptAddress(kept)).toBe(expected);
   });
 
   it("drops a fragment, which no server receives", () => {
