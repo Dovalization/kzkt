@@ -33,7 +33,7 @@ import { useScenario, useSolution, useSolveInput } from "./solution-provider";
  */
 const TRAFFIC = { min: 0, max: 16, step: TRAFFIC_STEP };
 
-/** What `.canvas` and the board's overlays read to sit below the strip. */
+/** What the board's overlays and the messages read to sit below the strip. */
 export const TRAFFIC_STRIP_HEIGHT_PROPERTY = "--traffic-strip-height";
 
 export const TRAFFIC_STRIP_ID = "traffic-strip";
@@ -47,9 +47,9 @@ export const TRAFFIC_STRIP_ID = "traffic-strip";
  * where it is not — decided by the strip's own width, not the window's, because the board's cell
  * is the thing that varies.
  *
- * It reports its height as `--traffic-strip-height` on the canvas grid, so the inspector and the
- * scenario panel sit below it rather than under it. A custom property rather than state because
- * the readers are in other components and none of them has to re-render to move.
+ * It reports its height as `--traffic-strip-height` on the document, so the inspector, the
+ * scenario panel and the messages sit below it rather than under it. A custom property rather than
+ * state because the readers are in other components and none of them has to re-render to move.
  */
 export function TrafficStrip() {
   const interaction = useInteractionStore();
@@ -85,11 +85,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const strip = stripRef.current;
-    const canvas = strip?.parentElement;
-    if (!strip || !canvas) return;
+    if (!strip) return;
+    // The document and not the canvas: the messages are mounted outside the canvas.
+    const root = document.documentElement;
 
     const handleResize = (): void => {
-      canvas.style.setProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY, `${String(strip.offsetHeight)}px`);
+      root.style.setProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY, `${String(strip.offsetHeight)}px`);
     };
     handleResize();
     const observer = new ResizeObserver(handleResize);
@@ -97,7 +98,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
     return () => {
       observer.disconnect();
-      canvas.style.removeProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY);
+      root.style.removeProperty(TRAFFIC_STRIP_HEIGHT_PROPERTY);
     };
   }, []);
 

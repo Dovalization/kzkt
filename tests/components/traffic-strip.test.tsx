@@ -51,6 +51,20 @@ describe("the traffic strip", () => {
     expect(chip()).toHaveAttribute("aria-controls", "traffic-strip");
   });
 
+  it("says its height on the document while it is open, where a message can read it", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+    const readHeight = () =>
+      document.documentElement.style.getPropertyValue("--traffic-strip-height");
+
+    await user.click(chip());
+    await screen.findByRole("region", { name: "Traffic" });
+    expect(readHeight()).toBe("0px");
+
+    await user.click(chip());
+    expect(readHeight()).toBe("");
+  });
+
   it("closes from the chip again, from its own close button and on Escape", async () => {
     const user = userEvent.setup();
     renderBoard();
