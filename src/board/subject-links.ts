@@ -208,6 +208,67 @@ export const getMarkerPlacement = (
   };
 };
 
+/** The two end cards of an edge, and their middle. */
+const getEdgeEndsAnchor = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  edgeId: string,
+): SubjectAnchor | undefined => {
+  const edge = design.edges.find((candidate) => candidate.id === edgeId);
+  if (!edge) return undefined;
+
+  const lookup = buildEndpointLookup(design, components);
+  const fromPosition = lookup(edge.from.nodeId)?.position;
+  const toPosition = lookup(edge.to.nodeId)?.position;
+  if (!fromPosition || !toPosition) return undefined;
+
+  const fromCard = getCardBounds(fromPosition);
+  const toCard = getCardBounds(toPosition);
+  const rect = {
+    minX: Math.min(fromCard.minX, toCard.minX),
+    maxX: Math.max(fromCard.maxX, toCard.maxX),
+    minY: Math.min(fromCard.minY, toCard.minY),
+    maxY: Math.max(fromCard.maxY, toCard.maxY),
+  };
+  return { point: getRectCentre(rect), rect };
+};
+
+/** The anchor rect, projected, is no wider and no taller than what the covered edges leave. */
+const canFitInView = (
+  anchor: SubjectAnchor,
+  camera: Camera,
+  screen: ScreenSize,
+  covered: SubjectCover,
+): boolean => {
+  const shown = toScreenRect(anchor.rect, camera, screen);
+  const visible = getVisibleRect(screen, covered);
+
+  return (
+    shown.maxX - shown.minX <= visible.maxX - visible.minX &&
+    shown.maxY - shown.minY <= visible.maxY - visible.minY
+  );
+};
+
+/**
+ * What a click on a link brings into view. For an edge, its two end cards when they fit at this
+ * zoom, so that the node at an end does not stop under the inspector. Otherwise the subject's
+ * anchor, as the marker uses it.
+ */
+export const getRevealAnchor = (
+  subject: LinkedSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  camera: Camera,
+  screen: ScreenSize,
+  covered: SubjectCover,
+): SubjectAnchor | undefined => {
+  const anchor = getSubjectAnchor(subject, design, components);
+  if (!anchor || subject.kind !== "edge") return anchor;
+
+  const ends = getEdgeEndsAnchor(design, components, subject.edgeId);
+  return ends && canFitInView(ends, camera, screen, covered) ? ends : anchor;
+};
+
 /**
  * The camera with the anchor point at the middle of the visible board, at the zoom it had. A
  * subject already in view gets the same camera object back: a click on a name that is on screen

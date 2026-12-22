@@ -7,6 +7,7 @@ import { buildProjector, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import {
   buildRevealedCamera,
   getMarkerPlacement,
+  getRevealAnchor,
   getSubjectAnchor,
   getVisibleRect,
   isSameSubject,
@@ -386,5 +387,47 @@ describe("the camera that reveals a subject", () => {
 
     expect(revealed).not.toBe(DEFAULT_CAMERA);
     expect(isSubjectInView(anchor, revealed, SCREEN, NO_COVER)).toBe(true);
+  });
+});
+
+describe("what a click on an edge's link brings into view", () => {
+  const withInspector = { ...NO_COVER, coveredRightPx: INSPECTOR_PX };
+  const edge: LinkedSubject = { kind: "edge", edgeId: "n-m" };
+
+  const revealEdge = (from: Point, to: Point) => {
+    const design = buildDesign({ n: { ...from }, m: { ...to } }, LONG_EDGE);
+    const anchor = getRevealAnchor(
+      edge,
+      design,
+      COMPONENT_REGISTRY,
+      DEFAULT_CAMERA,
+      SCREEN,
+      withInspector,
+    );
+    if (!anchor) throw new Error("the design holds n-m");
+    return buildRevealedCamera(DEFAULT_CAMERA, anchor, SCREEN, withInspector);
+  };
+
+  it("shows both ends of a short edge, where its badge alone would leave the target under the inspector", () => {
+    const from = { x: -300, y: 0 };
+    const to = { x: 100, y: 0 };
+    expect(isSubjectInView(getEdgeAnchor(from, to), DEFAULT_CAMERA, SCREEN, withInspector)).toBe(
+      true,
+    );
+    expect(isSubjectInView(getNodeAnchor(to), DEFAULT_CAMERA, SCREEN, withInspector)).toBe(false);
+
+    const revealed = revealEdge(from, to);
+
+    expect(isSubjectInView(getNodeAnchor(from), revealed, SCREEN, withInspector)).toBe(true);
+    expect(isSubjectInView(getNodeAnchor(to), revealed, SCREEN, withInspector)).toBe(true);
+  });
+
+  it("brings a long edge into view by its middle, since its ends do not fit at this zoom", () => {
+    const from = { x: 0, y: 0 };
+    const to = { x: 5000, y: -2000 };
+
+    const revealed = revealEdge(from, to);
+
+    expect(isSubjectInView(getEdgeAnchor(from, to), revealed, SCREEN, withInspector)).toBe(true);
   });
 });
