@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
+import { BranchName } from "@/components/ui/branch-name";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,7 +81,7 @@ interface DestinationOptionProps {
   icon: ReactNode;
   title: string;
   /** What choosing this one means, said on the option rather than under it. */
-  detail: string;
+  detail: ReactNode;
 }
 
 interface UnavailablePlaceProps {
@@ -338,9 +339,11 @@ export function NewDesign({
                         // empty title slugifies to the placeholder word twice over,
                         // which is a filename nothing will actually land under.
                         detail={
-                          title.trim() === ""
-                            ? `Committed to ${row.target.defaultBranch}, and pushed.`
-                            : `Committed to ${row.target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
+                          <>
+                            Committed to <BranchName>{row.target.defaultBranch}</BranchName>
+                            {title.trim() !== "" && ` as ${toDesignPathFromTitle(title)}`}, and
+                            pushed.
+                          </>
                         }
                       />
                     ),

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -105,7 +106,6 @@ export function BranchDialog({
               autoFocus
               value={typed}
               placeholder="scale-up"
-              className="font-mono"
               onChange={(event) => {
                 setTyped(event.target.value);
               }}
@@ -114,7 +114,7 @@ export function BranchDialog({
             {/* Only when it differs, so the ordinary case says nothing. */}
             {name !== typed && (
               <span className="text-xs text-muted-foreground-subtle">
-                git will take this as <span className="font-mono">{name}</span>.
+                git will take this as <BranchName>{name}</BranchName>.
               </span>
             )}
           </label>
@@ -140,7 +140,7 @@ export function BranchDialog({
               value={from}
               disabled={branches.length <= 1 || isDirty}
               onChange={onFromChange}
-              className="focus-ring h-9 rounded-lg border border-input bg-transparent px-3 font-mono text-base disabled:cursor-not-allowed disabled:opacity-70 md:text-sm"
+              className="focus-ring h-9 rounded-lg border border-input bg-transparent px-3 text-base disabled:cursor-not-allowed disabled:opacity-70 md:text-sm"
             >
               {branches.map((each) => (
                 <option key={each} value={each}>

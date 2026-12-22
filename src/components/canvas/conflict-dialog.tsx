@@ -10,7 +10,9 @@ import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
 import { GitBranch } from "lucide-react";
 
+import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
+import { CommitId } from "@/components/ui/commit-id";
 import {
   DestructiveDialog,
   Dialog,
@@ -256,11 +258,9 @@ export function ConflictDialog() {
       <Dialog open onOpenChange={onKeptDialogChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>
-              Your commit is on <span className="font-mono">{kept}</span>
-            </DialogTitle>
+            <DialogTitle>Your commit is on {kept}</DialogTitle>
             <DialogDescription>
-              <span className="font-mono">{repository.snapshot.branch}</span>
+              <BranchName>{repository.snapshot.branch}</BranchName>
               {/* Explicit, because the description dropped the space a line break left here. */}
               {" is now the repository’s version. Your commit stays on that branch, in this "}
               browser, until you push it or delete it.
@@ -290,9 +290,9 @@ export function ConflictDialog() {
               subject={{ icon: <GitBranch aria-hidden className="size-4" />, name: kept }}
               consequences={
                 <>
-                  The commit only <span className="font-mono">{kept}</span> has goes with it. This
-                  branch is in this browser only, so there is nowhere else to remove it from and
-                  nowhere to get it back.
+                  The commit only <BranchName>{kept}</BranchName> has goes with it. This branch is
+                  in this browser only, so there is nowhere else to remove it from and nowhere to
+                  get it back.
                 </>
               }
               confirmPhrase={kept}
@@ -401,7 +401,7 @@ export function ConflictDialog() {
       <>There is no common commit to merge from, so these are two whole designs.</>
     ) : (
       <>
-        Both started from <span className="font-mono">{diverged.base.sha.slice(0, 7)}</span>.
+        Both started from <CommitId>{diverged.base.sha.slice(0, 7)}</CommitId>.
       </>
     );
 
@@ -422,25 +422,22 @@ export function ConflictDialog() {
             {diverged.reason === "migrated" ? (
               <>This design&rsquo;s history was rebuilt</>
             ) : (
-              <>
-                Conflict on <span className="font-mono">{branch}</span>
-              </>
+              <>Conflict on {branch}</>
             )}
           </DialogTitle>
           <DialogDescription>
             {diverged.reason === "migrated" ? (
               <>
-                This browser held <span className="font-mono">{branch}</span> as a snapshot rather
-                than a clone, so its history shared no commit with the repository and had to be
-                replaced. The repository is at{" "}
-                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and the work you had
-                not committed is still here — {choices}.
+                This browser held <BranchName>{branch}</BranchName> as a snapshot rather than a
+                clone, so its history shared no commit with the repository and had to be replaced.
+                The repository is at <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and the work
+                you had not committed is still here — {choices}.
               </>
             ) : (
               <>
-                The repository&rsquo;s <span className="font-mono">{branch}</span> is at{" "}
-                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and this clone has
-                changes of its own. {origin}
+                The repository&rsquo;s <BranchName>{branch}</BranchName> is at{" "}
+                <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and this clone has changes of its
+                own. {origin}
               </>
             )}
           </DialogDescription>

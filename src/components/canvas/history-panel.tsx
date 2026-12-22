@@ -2,6 +2,7 @@
 
 import { GitBranch } from "lucide-react";
 
+import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 
 import { CommitLog } from "./commit-log";
@@ -25,8 +26,8 @@ export function HistoryPanel() {
       <div className="flex flex-col gap-2 px-3 py-3">
         <p className="text-sm font-semibold">Not on this branch</p>
         <p className="max-w-prose text-sm leading-snug text-muted-foreground">
-          <span className="font-mono">{branch}</span> does not hold this design. A repository holds
-          many designs, and a branch is a different set of them.
+          <BranchName>{branch}</BranchName> does not hold this design. A repository holds many
+          designs, and a branch is a different set of them.
         </p>
 
         {designOn.length === 0 ? (
@@ -48,7 +49,7 @@ export function HistoryPanel() {
                 onClick={() => void repository.switchTo(each)}
               >
                 <GitBranch aria-hidden data-icon="inline-start" />
-                <span className="font-mono">{each}</span>
+                {each}
               </Button>
             ))}
             {changes.length > 0 && (
