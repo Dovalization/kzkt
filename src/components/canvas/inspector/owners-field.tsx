@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Group, Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 
-import { buildGroupSelection } from "@/board/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { useInteractionStore } from "../interaction-provider";
+import { SubjectLink } from "../subject-link";
 import { SettingGroup } from "./setting-line";
 
+import type { LinkedSubject } from "@/board/subject-links";
 import type { KeyboardEvent } from "react";
 
 interface OwnersGroup {
@@ -32,15 +32,16 @@ interface InheritedOwnerProps {
   group: OwnersGroup;
 }
 
-interface GroupLinkProps {
-  group: OwnersGroup;
-}
-
 interface OwnerDraftProps {
   onAdd: (owner: string) => void;
   /** `isCancelled` is true for Escape, which gives the focus back to the button that opened it. */
   onClose: (isCancelled: boolean) => void;
 }
+
+const toGroupSubject = (group: OwnersGroup): LinkedSubject => ({
+  kind: "group",
+  groupId: group.id,
+});
 
 const PILL_CLASS_NAME = "rounded-full bg-muted/60 text-muted-foreground hover:text-foreground";
 
@@ -81,9 +82,10 @@ export function OwnersField({ owners, inherited, onChange }: OwnersFieldProps) {
     setAdding(false);
   };
 
-  const fromGroup = shownInherited && (
+  const inheritedGroup = shownInherited && toGroupSubject(shownInherited.group);
+  const fromGroup = inheritedGroup && (
     <span className="text-xs text-muted-foreground">
-      from <GroupLink group={shownInherited.group} />
+      from <SubjectLink subject={inheritedGroup} />
     </span>
   );
   const pill = shownInherited ? (
@@ -144,6 +146,8 @@ export function OwnersField({ owners, inherited, onChange }: OwnersFieldProps) {
 
 /** A dashed chip with no ✕: the owner belongs to the group, and is changed there. */
 function InheritedOwner({ owner, group }: InheritedOwnerProps) {
+  const groupSubject = toGroupSubject(group);
+
   return (
     <TooltipProvider>
       <Tooltip>
@@ -160,30 +164,11 @@ function InheritedOwner({ owner, group }: InheritedOwnerProps) {
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <span>
-            Inherited from <GroupLink group={group} />
+            Inherited from <SubjectLink subject={groupSubject} />
           </span>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
-  );
-}
-
-/** Selects the group, so the inspector shows it. */
-function GroupLink({ group }: GroupLinkProps) {
-  const interaction = useInteractionStore();
-  const select = () => {
-    interaction.getState().setSelection(buildGroupSelection(group.id));
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={select}
-      className="inline rounded-sm text-left font-medium text-foreground underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 outline-none hover:decoration-canvas-node-selected hover:decoration-solid focus-visible:decoration-canvas-node-selected focus-visible:decoration-solid focus-ring"
-    >
-      <Group aria-hidden className="mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge" />
-      {group.label}
-    </button>
   );
 }
 
