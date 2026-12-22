@@ -34,10 +34,25 @@ interface SettingGroupProps {
   children: ReactNode;
 }
 
+interface SettingGridProps {
+  children: ReactNode;
+}
+
+/** Where a setting's label stands: beside its field, or above it on a `SettingGrid`. */
+export type LabelPlacement = "beside" | "above";
+
+/** The columns of a `SettingGrid` that one setting takes. */
+export type ColumnSpan = 1 | 2 | 3;
+
 interface SettingLineProps {
   label: ReactNode;
   /** Whether the line is one control across the panel, as a list, with its label as its heading. */
   isWide?: boolean;
+  labelPlacement?: LabelPlacement;
+  /** With the label above, the columns of the grid that the setting takes. */
+  columnSpan?: ColumnSpan;
+  /** With the label above, a control after the label, as the link of a request class. */
+  labelEnd?: ReactNode;
   /** The field the label names. Absent for a line of several fields, each named on its own. */
   htmlFor?: string;
   /** One for each field of the line, in the order of the fields. */
@@ -70,6 +85,12 @@ const TABBABLE =
 
 /** A panel never opens over the inspector. Without room on the board side it stays and overflows. */
 const BESIDE_THE_INSPECTOR = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
+
+const COLUMN_SPAN: Record<ColumnSpan, string> = {
+  1: "col-span-1",
+  2: "col-span-2",
+  3: "col-span-3",
+};
 
 const LineContext = createContext<LineDescriptions | undefined>(undefined);
 const PartIndexContext = createContext(0);
@@ -121,6 +142,11 @@ export function SettingGroup({ heading, action, isRegion = false, children }: Se
   );
 }
 
+/** Settings on three equal columns, each label above its field, so the fields of a column align. */
+export function SettingGrid({ children }: SettingGridProps) {
+  return <div className="grid grid-cols-3 gap-3">{children}</div>;
+}
+
 /** One field of a line that holds several, as the p50 of a p50 and p99 pair. */
 export function LinePart({ index, className, children }: LinePartProps) {
   return (
@@ -155,6 +181,9 @@ function isOnOwnTooltip(target: EventTarget | null): boolean {
 export function SettingLine({
   label,
   isWide = false,
+  labelPlacement = "beside",
+  columnSpan = 3,
+  labelEnd,
   htmlFor,
   about = [],
   children,
@@ -274,7 +303,8 @@ export function SettingLine({
       return each && describe(each) !== "" ? `${lineId}-${String(index)}` : undefined;
     },
   };
-  const labelClassName = "text-sm text-muted-foreground";
+  const isAbove = labelPlacement === "above";
+  const labelClassName = cn("text-sm text-muted-foreground", isAbove && "shrink-0");
   const labelElement =
     htmlFor === undefined ? (
       <span className={labelClassName}>{label}</span>
@@ -284,15 +314,28 @@ export function SettingLine({
       </label>
     );
 
+  // Above its label, the field fills the columns it takes.
+  const fieldClassName = isAbove ? "grid min-w-0" : "flex min-w-0 items-center gap-2";
+  // A field on the grid is narrower than the panel, so the panel stands beside the grid, level with it.
+  const besideTheGrid = {
+    getBoundingClientRect: (): DOMRect => {
+      const cell = lineRef.current?.getBoundingClientRect();
+      const grid = lineRef.current?.parentElement?.getBoundingClientRect();
+      if (!cell || !grid) return new DOMRect();
+      return new DOMRect(grid.left, cell.top, grid.width, cell.height);
+    },
+  };
+
+  const lineClassName = isAbove
+    ? cn("flex min-w-0 flex-col gap-1.5", COLUMN_SPAN[columnSpan])
+    : cn("grid items-center gap-x-3", isWide ? "grid-cols-1" : "grid-cols-[9.25rem_minmax(0,1fr)]");
+
   return (
     <LineContext.Provider value={lineDescriptions}>
       <div
         ref={lineRef}
         data-setting-line=""
-        className={cn(
-          "grid items-center gap-x-3",
-          isWide ? "grid-cols-1" : "grid-cols-[9.25rem_minmax(0,1fr)]",
-        )}
+        className={lineClassName}
         onFocus={openForFocus}
         onBlur={handleBlur}
         onKeyDown={handleLineKey}
@@ -301,8 +344,15 @@ export function SettingLine({
           schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
         }}
       >
-        {!isWide && labelElement}
-        <div className="flex min-w-0 items-center gap-2">{children}</div>
+        {isAbove ? (
+          <div className="flex h-6 min-w-0 items-center gap-1">
+            {labelElement}
+            {labelEnd}
+          </div>
+        ) : (
+          !isWide && labelElement
+        )}
+        <div className={fieldClassName}>{children}</div>
         {about.map((each, index) => (
           <span key={each.name} id={`${lineId}-${String(index)}`} className="sr-only">
             {describe(each)}
@@ -312,7 +362,7 @@ export function SettingLine({
           <Popover open={isOpen}>
             <PopoverContent
               ref={panelRef}
-              anchor={lineRef}
+              anchor={isAbove ? besideTheGrid : lineRef}
               side="left"
               sideOffset={PANEL_OFFSET_PX}
               align="center"

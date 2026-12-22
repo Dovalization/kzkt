@@ -1607,20 +1607,29 @@ the label.
   call and the label, such as "1 of 2".
 - Tab goes to the call and then to the label.
 
-**The lines of an edge.** An edge has four groups under its readings:
+**The fields of an edge.** The fields stand on a grid of three equal columns, with a gap of
+12 px. The label of a field is above the field. Each field in a column starts at the same
+position, from the top of the form to the bottom. The help of a field opens beside the inspector,
+level with the field. An edge has five groups under its readings:
 
-1. With no heading: Network. When an import chose the direction, a Direction line shows the import's mark and a Reverse button. The panel of the
-   line confirms the direction. Otherwise, the form has no Direction line, and "Reverse
-   direction" is in the ⋯ menu.
-2. Request classes. With one or two classes, each class is a column. The check box of a class
-   heads its column, and it sets whether the edge carries that class. A long name of a class ends
-   with "…", and the tooltip and the name of the check box give the full name. Fan-out, Share,
-   Attempts, Retry budget and Timeout are lines, with a field in each column. A class that the
-   edge does not carry keeps its check box and has no fields.
-   - With three or more classes, a "Carries" line holds the check boxes. Each class has its own
-     group under a heading such as "Orders · write · 420 rps".
-3. When it fails: "Breaker open", in percent of the time, and Fallback.
-4. Limits.
+1. With no heading: Network, across the three columns. When an import chose the direction, a
+   Direction line comes first. It shows the mark of the import and a Reverse button, and its panel
+   confirms the direction. Otherwise, the form has no Direction line, and "Reverse direction" is
+   in the ⋯ menu.
+2. Request classes. Each class is a row with a check box. The check box sets whether the edge
+   carries the class. A click on the row selects the class. The fields of the selected class show
+   under its name: Fan-out, Share and Timeout, then Attempts and Retry budget.
+   - With two or more classes, a link stands to the right of each label. The link shows whether
+     the class uses the value that it shares with the other classes.
+   - One link covers Attempts and Retry budget. It stands between the two labels, with a dim line
+     on each side. When it has the pointer or the focus, the two fields show a border.
+   - With one class, the fields have no links. When that class mixes reads and writes, a Carries
+     line holds a check box for each.
+   - The unit of Retry budget is "%". Its help says that it is a percent of the base load.
+3. When it fails: "Breaker open" in one column, in percent of the time, and Fallback in two
+   columns.
+4. Notes: free text that stays with the design. The model does not read it.
+5. Limits.
 
 An empty field shows its placeholder, such as "none", and no unit.
 

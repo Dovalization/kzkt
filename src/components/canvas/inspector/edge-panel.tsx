@@ -44,7 +44,7 @@ import { Reading } from "./reading";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
-import { SettingGroup, SettingLine } from "./setting-line";
+import { SettingGrid, SettingGroup, SettingLine } from "./setting-line";
 import {
   getSharedValue,
   hasOwnValue,
@@ -438,6 +438,25 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       everyClassNote: "Marks the share for every class.",
     },
     {
+      label: "Timeout",
+      unit: "ms",
+      min: 0,
+      placeholder: "none",
+      hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
+      read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
+      onValueChange: (requestClassId, raw) => {
+        setTimeoutMs(requestClassId, parseTimeoutMs(raw));
+      },
+      sourceKey: "timeoutMs",
+      defaultText: "none",
+      isStated: (requestClassId) =>
+        getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
+      clear: (requestClassId) => {
+        setTimeoutMs(requestClassId, undefined);
+      },
+      everyClassNote: "Marks the timeout for every class.",
+    },
+    {
       label: "Attempts",
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
@@ -464,17 +483,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       // the question; the tool teaches it in the finding, and then has to be
       // consistent with itself.
       //
-      // "% of base" rather than a bare "%", because THAT part genuinely is
-      // ambiguous — requests retried, attempts spent and traffic added are
-      // three different denominators. `Share` above gets away with a bare
-      // percent only because a share of the caller's traffic is the one thing
-      // it could mean.
+      // A bare "%" fits one column of the grid. The help says what it is a percent of, because
+      // requests retried, attempts spent and traffic added are three different denominators.
       label: "Retry budget",
-      unit: "% of base",
+      unit: "%",
       min: 0,
       step: 1,
       placeholder: "none",
-      hint: "The most extra load retries may add. 10 means this edge never carries more than 1.1× what it would with none.",
+      hint: "The most extra load retries may add, as a percent of the base load. 10 means this edge never carries more than 1.1× what it would with none.",
       read: (requestClassId) => {
         const budget = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare;
         return budget === undefined ? "" : Math.round(budget * 10000) / 100;
@@ -491,25 +507,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       },
       oneClassNote: RETRY_NOTE,
       everyClassNote: RETRY_EVERY_CLASS_NOTE,
-    },
-    {
-      label: "Timeout",
-      unit: "ms",
-      min: 0,
-      placeholder: "none",
-      hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
-      onValueChange: (requestClassId, raw) => {
-        setTimeoutMs(requestClassId, parseTimeoutMs(raw));
-      },
-      sourceKey: "timeoutMs",
-      defaultText: "none",
-      isStated: (requestClassId) =>
-        getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
-      clear: (requestClassId) => {
-        setTimeoutMs(requestClassId, undefined);
-      },
-      everyClassNote: "Marks the timeout for every class.",
     },
   ];
 
@@ -644,7 +641,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             </Button>
           </SettingLine>
         )}
-        <EdgeNetworkField edge={edge} />
+        <SettingGrid>
+          <EdgeNetworkField edge={edge} />
+        </SettingGrid>
       </SettingGroup>
 
       <Separator />
@@ -690,8 +689,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <SettingGroup heading="When it fails">
-        <EdgeBreakerField edge={edge} />
-        <EdgeFallbackField edge={edge} />
+        <SettingGrid>
+          <EdgeBreakerField edge={edge} />
+          <EdgeFallbackField edge={edge} />
+        </SettingGrid>
       </SettingGroup>
 
       <Separator />
