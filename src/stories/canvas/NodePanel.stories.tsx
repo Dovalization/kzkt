@@ -752,6 +752,13 @@ export const FormulaOnThePoolRate: Story = {
     await expect(formula.getByText(/^ceiling = threads/)).toBeVisible();
     await expect(formula.getByText("Threads").nextSibling).toHaveTextContent("640");
     await expect(formula.getByText("Result").nextSibling).toHaveTextContent("4.9k rps");
+    // A figure keeps its unit on its own line, however long the name beside it is.
+    const poolWait = formula.getByText(/^105 ms$/);
+    poolWait.previousElementSibling?.append(" and a name that is much too long for one line");
+    const lineCount = (element: Element) =>
+      element.getBoundingClientRect().height /
+      Number.parseFloat(getComputedStyle(element).lineHeight);
+    await expect(Math.round(lineCount(poolWait))).toBe(1);
     // The pool has no contributors: its one edge is the term it names.
     await expect(formula.queryByRole("heading", { name: "Where it came from" })).toBeNull();
 
