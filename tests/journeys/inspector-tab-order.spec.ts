@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectNode } from "./board";
+import { selectEdge, selectNode } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -137,6 +137,13 @@ const expectAWalkBothWays = async (page: Page): Promise<void> => {
 for (const label of ["Payments", "Checkout API", "Shoppers", "API gateway", "Orders"]) {
   test(`Tab and Shift+Tab go through every control of the node ${label}`, async ({ page }) => {
     await selectNode(page, label);
+    await expectAWalkBothWays(page);
+  });
+}
+
+for (const edgeId of ["checkout-orders", "payments-provider"]) {
+  test(`Tab and Shift+Tab go through every control of the edge ${edgeId}`, async ({ page }) => {
+    await selectEdge(page, edgeId);
     await expectAWalkBothWays(page);
   });
 }

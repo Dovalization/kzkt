@@ -80,6 +80,8 @@ const HOVER_CLOSE_DELAY_MS = 200;
 /** The panel's gap from the line: the inspector's padding and 8 px beyond it. */
 const PANEL_OFFSET_PX = 24;
 const HIDDEN = '[hidden], [inert], [aria-hidden="true"]';
+// A popup's focus guards are tabbable spans that move the focus on their own.
+const FOCUS_GUARD = "[data-base-ui-focus-guard]";
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -119,7 +121,11 @@ const describe = (about: LineAbout): string =>
 const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
   const tabbables = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
     (element) =>
-      element === field || (!panel?.contains(element) && element.closest(HIDDEN) === null),
+      element === field ||
+      (!panel?.contains(element) &&
+        element.closest(HIDDEN) === null &&
+        !element.matches(":disabled") &&
+        !element.matches(FOCUS_GUARD)),
   );
   tabbables[tabbables.indexOf(field) + 1]?.focus();
 };
