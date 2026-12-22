@@ -27,6 +27,8 @@ export interface LineAbout {
 interface SettingGroupProps {
   /** Absent for the lines that follow the header, as the name and the component. */
   heading?: string;
+  /** A control at the right end of the heading line, as the switch that turns a group's lines on. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -34,7 +36,6 @@ interface SettingLineProps {
   label: ReactNode;
   /** The field the label names. Absent for a line of several fields, each named on its own. */
   htmlFor?: string;
-  isIndented?: boolean;
   /** One for each field of the line, in the order of the fields. */
   about?: readonly LineAbout[];
   children: ReactNode;
@@ -99,10 +100,15 @@ const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
 };
 
 /** A group of settings, under a heading with 8 px beneath it. */
-export function SettingGroup({ heading, children }: SettingGroupProps) {
+export function SettingGroup({ heading, action, children }: SettingGroupProps) {
   return (
     <section className="flex flex-col p-4">
-      {heading !== undefined && <SectionHeading className="mb-2">{heading}</SectionHeading>}
+      {heading !== undefined && (
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <SectionHeading>{heading}</SectionHeading>
+          {action}
+        </div>
+      )}
       <div className="flex flex-col gap-2">{children}</div>
     </section>
   );
@@ -127,13 +133,7 @@ export function LinePart({ index, className, children }: LinePartProps) {
  * source goes into the panel, the next Tab leaves it for the next field, and Escape returns to the
  * field. Escape in the field closes the panel.
  */
-export function SettingLine({
-  label,
-  htmlFor,
-  isIndented = false,
-  about = [],
-  children,
-}: SettingLineProps) {
+export function SettingLine({ label, htmlFor, about = [], children }: SettingLineProps) {
   const lineId = useId();
   const lineRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -235,7 +235,7 @@ export function SettingLine({
       return each && describe(each) !== "" ? `${lineId}-${String(index)}` : undefined;
     },
   };
-  const labelClassName = cn("text-sm text-muted-foreground", isIndented && "pl-4");
+  const labelClassName = "text-sm text-muted-foreground";
 
   return (
     <LineContext.Provider value={lineDescriptions}>

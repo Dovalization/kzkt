@@ -109,7 +109,7 @@ describe("the autoscale field", () => {
 
     render(<Harness design={design} nodeId={node.id} />);
 
-    expect(screen.getByRole("checkbox", { name: /^autoscales$/i })).toBeChecked();
+    expect(screen.getByRole("switch", { name: /^autoscales$/i })).toBeChecked();
     expect(screen.getByRole("textbox", { name: /max replicas/i })).toHaveValue(
       node.autoscale?.maxReplicas.toString() ?? "",
     );
@@ -123,11 +123,11 @@ describe("the autoscale field", () => {
     render(<Harness design={design} nodeId={node.id} />);
     expect(screen.getByRole("status")).toHaveTextContent("fixed");
 
-    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
+    await user.click(screen.getByRole("switch", { name: /^autoscales$/i }));
     // Four times the floor, which the field documents as a starting point.
     expect(screen.getByRole("status")).toHaveTextContent(`to ${node.replicas * 4}`);
 
-    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
+    await user.click(screen.getByRole("switch", { name: /^autoscales$/i }));
     expect(screen.getByRole("status")).toHaveTextContent("fixed");
   });
 
@@ -162,17 +162,17 @@ describe("the autoscale field", () => {
     const written = () => screen.getByLabelText("policy");
     const ceiling = JSON.stringify({ maxReplicas: node.replicas * 4 });
 
-    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
+    await user.click(screen.getByRole("switch", { name: /^autoscales$/i }));
 
     // The placeholder states the default; the document does not carry it.
     expect(written()).toHaveTextContent(ceiling);
-    expect(screen.getByRole("textbox", { name: /holds at/i })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: /scales to hold/i })).toHaveValue("");
 
-    await user.type(screen.getByRole("textbox", { name: /holds at/i }), "55");
+    await user.type(screen.getByRole("textbox", { name: /scales to hold/i }), "55");
     expect(written()).toHaveTextContent('"targetUtilisation":0.55');
 
     await act(async () => {
-      await user.clear(screen.getByRole("textbox", { name: /holds at/i }));
+      await user.clear(screen.getByRole("textbox", { name: /scales to hold/i }));
     });
     expect(written()).toHaveTextContent(ceiling);
   });
