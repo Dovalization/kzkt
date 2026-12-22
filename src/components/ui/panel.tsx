@@ -174,18 +174,28 @@ export function PanelCardSection({
   );
 }
 
+interface PanelCardFooterProps extends ComponentProps<"div"> {
+  /** The light bulb says why. A note on where a figure comes from brings the mark of that source. */
+  icon?: ReactElement;
+}
+
 /** Why the answer is what it is, at the foot of a card and across its whole width. */
-export function PanelCardFooter({ className, children, ...props }: ComponentProps<"div">) {
+export function PanelCardFooter({
+  icon = <Lightbulb aria-hidden />,
+  className,
+  children,
+  ...props
+}: PanelCardFooterProps) {
   return (
     <div
       data-slot="panel-card-footer"
       className={cn(
-        "flex items-start gap-2 border-t border-border bg-foreground/2.5 px-3 py-2 text-xs leading-4.5 text-muted-foreground",
+        "flex items-start gap-2 border-t border-border bg-foreground/2.5 px-3 py-2 text-xs leading-4.5 text-muted-foreground [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0",
         className,
       )}
       {...props}
     >
-      <Lightbulb aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {icon}
       <div>{children}</div>
     </div>
   );
