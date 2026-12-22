@@ -51,11 +51,11 @@ import type { ReactNode } from "react";
  * for the reason that one gives: what you can WRITE to is not what you can read.
  */
 
-/** A Git provider this deployment can connect, and whether this account has. */
 interface RefusedConnectionNoticeProps {
   connection: RefusedConnection;
 }
 
+/** A Git provider this deployment can connect, and whether this account has. */
 interface GitProviderOffer {
   gitProvider: GitProvider;
   isConnected: boolean;
