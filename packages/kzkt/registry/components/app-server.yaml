@@ -4,7 +4,7 @@ title: App server
 archetype: service
 category: compute
 summary: >-
-  Answers each request, then lets go. Use it on the request path.
+  Answers each request and holds nothing afterwards. Use it on the request path.
 
   It holds no state between requests, does work per request, holds bounded
   concurrency, and queues behind whatever it calls. Most of what saturates in a
