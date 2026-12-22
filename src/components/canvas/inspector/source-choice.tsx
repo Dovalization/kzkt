@@ -1,0 +1,110 @@
+"use client";
+
+import { useRef } from "react";
+
+import { cn } from "@/shared/utils/cn";
+
+import { isChosenSource, listSources, SOURCE } from "./figure-source";
+
+import type { ChosenSource, FigureSource } from "./figure-source";
+import type { KeyboardEvent, Ref } from "react";
+
+export interface LineSource {
+  source: FigureSource;
+  /** What a user can choose here, in order. */
+  offered: readonly ChosenSource[];
+  /** The figure that `Default` returns to. Only a setting has one. */
+  defaultText?: string | undefined;
+  onChoose: (source: ChosenSource) => void;
+  /** What else a source marks, where the design keeps one source for more than this figure. */
+  scopeNote?: string | undefined;
+}
+
+interface SourceChoiceProps extends LineSource {
+  /** The button that takes focus when the keyboard enters the choice: the source in force. */
+  entryRef: Ref<HTMLButtonElement>;
+}
+
+const NEXT_KEY_STEP: Partial<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+/**
+ * Where a figure comes from, as one Tab stop. The arrow keys move between the sources, and Enter or
+ * Space chooses one, because a choice changes the design: `Default` returns the figure to the
+ * registry's.
+ */
+export function SourceChoice({
+  source,
+  offered,
+  defaultText,
+  onChoose,
+  scopeNote,
+  entryRef,
+}: SourceChoiceProps) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const sources = listSources(source, offered);
+
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const step = NEXT_KEY_STEP[event.key];
+    if (step === undefined) return;
+
+    event.preventDefault();
+    const buttons = [...(groupRef.current?.querySelectorAll("button") ?? [])];
+    const at = buttons.findIndex((button) => button === document.activeElement);
+    const next = buttons[(at + step + buttons.length) % buttons.length];
+    next?.focus();
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-foreground">Where it comes from</p>
+      <div
+        ref={groupRef}
+        role="group"
+        aria-label="Where it comes from"
+        className="flex flex-wrap gap-1"
+        onKeyDown={moveFocus}
+      >
+        {sources.map((each) => {
+          const isCurrent = each === source;
+          const isChoosable = isChosenSource(each) && offered.includes(each);
+          const isDimmed = !isChoosable && !isCurrent;
+          const handleClick = (): void => {
+            const isChange = !isCurrent && isChoosable;
+            if (isChange && isChosenSource(each)) onChoose(each);
+          };
+
+          return (
+            <button
+              key={each}
+              ref={isCurrent ? entryRef : undefined}
+              type="button"
+              tabIndex={isCurrent ? 0 : -1}
+              aria-pressed={isCurrent}
+              aria-disabled={!isChoosable}
+              title={SOURCE[each].explains}
+              onClick={handleClick}
+              className={cn(
+                "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
+                isCurrent
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground hover:bg-accent/60",
+                isDimmed && "cursor-default opacity-50 hover:bg-transparent",
+              )}
+            >
+              {SOURCE[each].label}
+            </button>
+          );
+        })}
+      </div>
+      {defaultText !== undefined && (
+        <p className="text-xs text-muted-foreground">Default: {defaultText}</p>
+      )}
+      {scopeNote && <p className="text-xs text-muted-foreground">{scopeNote}</p>}
+    </div>
+  );
+}

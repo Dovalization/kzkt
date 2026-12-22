@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
 
 import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
@@ -10,7 +10,6 @@ import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { hasNoAnswers } from "@/board/node-figures";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
@@ -23,20 +22,21 @@ import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
-import { FigureInfo } from "./figure-source";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
 import { buildNodeReadings } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
-import { ParamField } from "./param-field";
+import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
+import { LineInput, SettingGroup, SettingLine } from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
 
 import type { ChosenSource } from "./figure-source";
+import type { ParamFigure, ParamValue } from "./param-field";
 import type { NodeInstance } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
@@ -53,14 +53,18 @@ interface NodeNameFieldProps {
   component: ComponentDefinition;
 }
 
-interface FleetFieldProps {
+interface FleetGroupProps {
   node: NodeInstance;
   canScale: boolean;
 }
 
-interface NodeParamFieldProps {
+interface NodeGroupProps {
   node: NodeInstance;
   component: ComponentDefinition;
+}
+
+interface NoteGroupProps {
+  node: NodeInstance;
   spec: Param;
 }
 
@@ -73,6 +77,9 @@ interface NodeParamFieldProps {
  * defended the same way: it is a starting point the user can see and change,
  * not a claim. `+ 1` so a fleet of zero still gets a ceiling above its floor.
  */
+/** Every component has an error rate of its own, and it closes the Performance group. */
+const OWN_ERROR_RATE_KEY = "errorRate";
+
 const openingCeiling = (replicas: number): number => Math.max(replicas * 4, replicas + 1);
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
@@ -170,6 +177,9 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
   const hasCard = state !== undefined && !isSource;
+  const noteSpecs = component.params.filter((spec) => spec.kind === "text");
+  const hasPerformance =
+    component.params.some((spec) => spec.kind !== "text") || component.canStateRateLimit === true;
 
   return (
     <div className="flex flex-col">
@@ -190,38 +200,29 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       )}
 
       <Separator />
-      <section className="flex flex-col gap-3 p-4">
+      <SettingGroup>
         <NodeNameField node={node} component={component} />
         <ComponentField node={node} component={component} />
-      </section>
+      </SettingGroup>
       {/* A client is a crowd with no capacity, so its count of replicas moves no figure. */}
       {!isSource && (
         <>
           <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            <FleetField node={node} canScale={component.fixedReplicas !== true} />
-          </section>
+          <FleetGroup node={node} canScale={component.fixedReplicas !== true} />
         </>
       )}
-      {component.canStateRateLimit === true && (
+      {hasPerformance && (
         <>
           <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            <RateLimitField node={node} />
-          </section>
+          <PerformanceGroup node={node} component={component} />
         </>
       )}
-
-      {component.params.length > 0 && (
-        <>
+      {noteSpecs.map((spec) => (
+        <Fragment key={spec.key}>
           <Separator />
-          <section className="flex flex-col gap-3 p-4">
-            {component.params.map((spec) => (
-              <NodeParamField key={spec.key} node={node} component={component} spec={spec} />
-            ))}
-          </section>
-        </>
-      )}
+          <NoteGroup node={node} spec={spec} />
+        </Fragment>
+      ))}
 
       <Separator />
       <NodeOwnersField node={node} />
@@ -240,7 +241,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <SectionHeading>Limits</SectionHeading>
+            <SectionHeading className="mb-1">Limits</SectionHeading>
             {component.caveats.map((claim) => (
               <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
                 {claim}
@@ -329,19 +330,93 @@ function NodeNotesField({ node }: { node: NodeInstance }) {
  * in force: the resolved value here would make each field look set, and the
  * next write would put a default into a design that must stay sparse.
  */
-function NodeParamField({ node, component, spec }: NodeParamFieldProps) {
+/** The p50 and p99 of one time share a line, so a group's figures are lines of one or two. */
+const toParamLines = (specs: readonly Param[]): (Param | readonly [Param, Param])[] =>
+  specs.reduce<(Param | readonly [Param, Param])[]>((lines, spec, index) => {
+    const previous = specs[index - 1];
+    if (previous !== undefined && isParamPair(previous, spec)) return lines;
+
+    const next = specs[index + 1];
+    return [
+      ...lines,
+      next !== undefined && isParamPair(spec, next) ? ([spec, next] as const) : spec,
+    ];
+  }, []);
+
+function PerformanceGroup({ node, component }: NodeGroupProps) {
+  const store = useDesignStore();
+  const figureSpecs = component.params.filter((spec) => spec.kind !== "text");
+  // The component's own figures, then its error rate, which every component has.
+  const orderedSpecs = [
+    ...figureSpecs.filter((spec) => spec.key !== OWN_ERROR_RATE_KEY),
+    ...figureSpecs.filter((spec) => spec.key === OWN_ERROR_RATE_KEY),
+  ];
+  const toFigure = (spec: Param): ParamFigure => buildParamFigure(store, node, component, spec);
+  const lines = toParamLines(orderedSpecs).map((line) =>
+    isPairLine(line)
+      ? { key: line[0].key, pair: [toFigure(line[0]), toFigure(line[1])] as const }
+      : { key: line.key, figure: toFigure(line) },
+  );
+
+  return (
+    <SettingGroup heading="Performance">
+      {lines.map((line) =>
+        "pair" in line ? (
+          <ParamPairLine key={line.key} figures={line.pair} />
+        ) : (
+          <ParamLine key={line.key} figure={line.figure} />
+        ),
+      )}
+      {component.canStateRateLimit === true && <RateLimitField node={node} />}
+    </SettingGroup>
+  );
+}
+
+const isPairLine = (line: Param | readonly [Param, Param]): line is readonly [Param, Param] =>
+  Array.isArray(line);
+
+/** A note is words for the people who read the design. It is not a figure, so it has no source. */
+function NoteGroup({ node, spec }: NoteGroupProps) {
   const store = useDesignStore();
   const value = node.params?.[spec.key];
+  const placeholder = spec.kind === "text" ? (spec.placeholder ?? "") : "";
+  const rows = spec.kind === "text" && spec.multiline === true ? 3 : 1;
+
+  return (
+    <SettingGroup heading={spec.label}>
+      <Textarea
+        aria-label={spec.label}
+        rows={rows}
+        placeholder={placeholder}
+        value={typeof value === "string" ? value : ""}
+        onChange={(event) => {
+          store
+            .getState()
+            .dispatch(
+              { op: "setParam", nodeId: node.id, key: spec.key, value: event.target.value },
+              `set ${spec.label}`,
+              { coalesceKey: `param:${node.id}:${spec.key}` },
+            );
+        }}
+      />
+    </SettingGroup>
+  );
+}
+
+const buildParamFigure = (
+  store: ReturnType<typeof useDesignStore>,
+  node: NodeInstance,
+  component: ComponentDefinition,
+  spec: Param,
+): ParamFigure => {
+  const value = node.params?.[spec.key];
   const provenance = node.provenance?.[spec.key]?.source;
-  // A source from outside describes the figure, so the tier of the registry has
-  // nothing left to rate.
   const confidence = provenance === undefined ? toSoftTier(component, spec, value) : undefined;
-  // Typing is one undo step, and an emptied field is part of that typing.
   const typing = { coalesceKey: `param:${node.id}:${spec.key}` };
   const returnToDefault: Command = { op: "unsetParam", nodeId: node.id, key: spec.key };
   const returnLabel = `returned ${spec.label} to its default`;
 
-  const write = (next: number | string | boolean): void => {
+  const write = (next: ParamValue): void => {
     store
       .getState()
       .dispatch(
@@ -372,37 +447,23 @@ function NodeParamField({ node, component, spec }: NodeParamFieldProps) {
     }
   };
 
-  return (
-    <ParamField
-      spec={spec}
-      value={value}
-      provenance={provenance}
-      confidence={confidence}
-      onChange={write}
-      onClear={clear}
-      onSourceChange={changeSource}
-    />
-  );
-}
+  return {
+    spec,
+    value,
+    provenance,
+    confidence,
+    onChange: write,
+    onClear: clear,
+    onSourceChange: changeSource,
+  };
+};
 
-/**
- * The node's own name, over its component's.
- *
- * The component name is the PLACEHOLDER rather than the value, which is the
- * whole shape of this field: `label` is sparse like `params`, so showing the
- * resolved name in the box would make every node look named and the next
- * keystroke would write a default nobody chose into the document. Emptying it
- * clears the key instead of storing `""`.
- *
- * Its own component because `useTextBuffer` is a hook and this is the field's
- * state, not the panel's — a second selected node has a different buffer, which
- * the key on the panel already gives it.
- */
 function NodeNameField({ node, component }: NodeNameFieldProps) {
   const store = useDesignStore();
   const interaction = useInteractionStore();
   const { text, setText } = useTextBuffer(node.label ?? "");
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const nameInputId = useId();
   const isNameFocusRequested = useInteraction((state) => state.nameFocusNodeId === node.id);
   const sidebar = useSidebarIfProvided();
   // A closed inspector stays mounted off screen, and a field there would take the keys unseen.
@@ -441,11 +502,18 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
     });
   };
 
+  const about = [
+    {
+      name: "Name",
+      help: `What this node is called on the board. Empty falls back to ${component.title}.`,
+    },
+  ];
+
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Name</span>
-      <Input
+    <SettingLine label="Name" htmlFor={nameInputId} about={about}>
+      <LineInput
         ref={nameInputRef}
+        id={nameInputId}
         value={text}
         placeholder={component.title}
         onChange={(event) => {
@@ -453,23 +521,16 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
         }}
         onBlur={releasePlacementFocus}
       />
-      <span className="text-xs text-muted-foreground-subtle">
-        What this node is called on the board. Empty falls back to {component.title}.
-      </span>
-    </label>
+    </SettingLine>
   );
 }
 
-/**
- * Whether this fleet answers load by growing, and how far it may go.
- *
- * Sparse the way `label` and `params` are: unticking removes the key rather than storing a policy meaning
- * "no". `targetUtilisation` goes further and stays absent unless typed, because writing the default in
- * would make every autoscaled node look deliberately tuned.
- */
-function FleetField({ node, canScale }: FleetFieldProps) {
+function FleetGroup({ node, canScale }: FleetGroupProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
+  const replicasId = useId();
+  const ceilingId = useId();
+  const holdId = useId();
 
   const ceiling = useTextBuffer(policy === undefined ? "" : policy.maxReplicas.toString());
   const hold = useTextBuffer(
@@ -519,15 +580,6 @@ function FleetField({ node, canScale }: FleetFieldProps) {
         "confirmed the replicas",
       );
   };
-  const replicasMark = replicasSource && (
-    <FigureInfo
-      figure="Replicas"
-      source={replicasSource}
-      offered={["stated"]}
-      onChoose={confirmReplicas}
-    />
-  );
-
   const toggle = (checked: boolean): void => {
     if (!checked) {
       write(undefined, "fixed the fleet");
@@ -567,71 +619,78 @@ function FleetField({ node, canScale }: FleetFieldProps) {
     write({ ...policy, targetUtilisation: percent / 100 }, `holds at ${percent.toString()}%`);
   };
 
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <SectionHeading as="legend">Fleet</SectionHeading>
+  const replicasHelp =
+    policy === undefined
+      ? "How many copies of it run. A fixed fleet answers a spike by shedding, and its bill does not move with traffic."
+      : "How many copies of it run before the scaler adds any.";
+  const replicasAbout = [
+    {
+      name: "Replicas",
+      help: replicasHelp,
+      ...(replicasSource && {
+        source: { source: replicasSource, offered: ["stated"] as const, onChoose: confirmReplicas },
+      }),
+    },
+  ];
+  const ceilingAbout = [
+    {
+      name: "Max replicas",
+      help: `The most replicas the scaler may run. Below ${String(node.replicas)}, the scaler keeps the ${String(node.replicas)} that run now.`,
+    },
+  ];
+  const holdAbout = [
+    { name: "Holds at", help: "The utilisation it scales to keep. Empty holds at the default." },
+  ];
 
-      <div className="flex flex-col gap-1">
-        <span className="flex items-center gap-1 text-sm text-muted-foreground">
-          Replicas {replicasMark}
-        </span>
-        <Input
-          aria-label="Replicas"
+  return (
+    <SettingGroup heading="Fleet">
+      <SettingLine label="Replicas" htmlFor={replicasId} about={replicasAbout}>
+        <LineInput
+          id={replicasId}
           inputMode="numeric"
+          className="font-mono"
           value={replicas.text}
           onChange={(event) => {
             commitReplicas(event.target.value);
           }}
         />
-      </div>
-
-      {/* Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow. */}
-      {canScale && (
-        <>
-          <label className="flex items-center gap-2 text-sm">
+        {/* Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow. */}
+        {canScale && (
+          <label className="flex shrink-0 items-center gap-2 text-sm">
             <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />
-            <span className="text-foreground">Autoscales with load</span>
+            Autoscales
           </label>
+        )}
+      </SettingLine>
 
-          {policy === undefined ? (
-            <span className="text-xs text-muted-foreground-subtle">
-              A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
-            </span>
-          ) : (
-            <>
-              <label className="flex flex-col gap-1">
-                <span className="text-sm text-muted-foreground">Max replicas</span>
-                <Input
-                  inputMode="numeric"
-                  value={ceiling.text}
-                  onChange={(event) => {
-                    commitCeiling(event.target.value);
-                  }}
-                />
-                <span className="text-xs text-muted-foreground-subtle">
-                  The most replicas the scaler may run. Below {node.replicas}, the scaler keeps the{" "}
-                  {node.replicas} that run now.
-                </span>
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-sm text-muted-foreground">Holds at</span>
-                <Input
-                  inputMode="numeric"
-                  placeholder={holdPlaceholder}
-                  value={hold.text}
-                  onChange={(event) => {
-                    commitHold(event.target.value);
-                  }}
-                />
-                <span className="text-xs text-muted-foreground-subtle">
-                  The utilisation it scales to keep. Empty holds at the default.
-                </span>
-              </label>
-            </>
-          )}
+      {canScale && policy !== undefined && (
+        <>
+          <SettingLine label="Max replicas" htmlFor={ceilingId} isIndented about={ceilingAbout}>
+            <LineInput
+              id={ceilingId}
+              inputMode="numeric"
+              className="font-mono"
+              value={ceiling.text}
+              onChange={(event) => {
+                commitCeiling(event.target.value);
+              }}
+            />
+          </SettingLine>
+          <SettingLine label="Holds at" htmlFor={holdId} isIndented about={holdAbout}>
+            <LineInput
+              id={holdId}
+              inputMode="numeric"
+              className="font-mono"
+              unit="%"
+              placeholder={holdPlaceholder}
+              value={hold.text}
+              onChange={(event) => {
+                commitHold(event.target.value);
+              }}
+            />
+          </SettingLine>
         </>
       )}
-    </fieldset>
+    </SettingGroup>
   );
 }

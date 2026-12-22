@@ -19,8 +19,8 @@ test.afterEach(async ({ page }) => {
 });
 
 const setServiceTimes = async (page: Page, p50Ms: number, p99Ms: number): Promise<void> => {
-  const p99Field = page.getByRole("spinbutton", { name: /^Service time \(p99\)/ });
-  await page.getByRole("spinbutton", { name: /^Service time \(p50\)/ }).fill(String(p50Ms));
+  const p99Field = page.getByRole("spinbutton", { name: "Service time, p99" });
+  await page.getByRole("spinbutton", { name: "Service time, p50" }).fill(String(p50Ms));
   await p99Field.fill(String(p99Ms));
   await p99Field.press("Tab");
 };

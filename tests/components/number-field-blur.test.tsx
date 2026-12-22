@@ -79,7 +79,7 @@ describe("a number field puts the figure of the design back in the box when a us
       </CanvasProviders>,
     );
 
-    const field = await typeJunkThenLeave("Service time (p50)", "-");
+    const field = await typeJunkThenLeave("Service time, p50", "-");
 
     expect(field).toHaveValue("20");
   });
@@ -129,7 +129,7 @@ describe("a number field puts the figure of the design back in the box when a us
       </CanvasProviders>,
     );
 
-    const field = await typeJunkThenLeave("Service time (p50)", "7.");
+    const field = await typeJunkThenLeave("Service time, p50", "7.");
 
     expect(field).toHaveValue("7");
   });

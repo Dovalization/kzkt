@@ -109,7 +109,7 @@ describe("the autoscale field", () => {
 
     render(<Harness design={design} nodeId={node.id} />);
 
-    expect(screen.getByRole("checkbox", { name: /autoscales with load/i })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^autoscales$/i })).toBeChecked();
     expect(screen.getByRole("textbox", { name: /max replicas/i })).toHaveValue(
       node.autoscale?.maxReplicas.toString() ?? "",
     );
@@ -123,11 +123,11 @@ describe("the autoscale field", () => {
     render(<Harness design={design} nodeId={node.id} />);
     expect(screen.getByRole("status")).toHaveTextContent("fixed");
 
-    await user.click(screen.getByRole("checkbox", { name: /autoscales with load/i }));
+    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
     // Four times the floor, which the field documents as a starting point.
     expect(screen.getByRole("status")).toHaveTextContent(`to ${node.replicas * 4}`);
 
-    await user.click(screen.getByRole("checkbox", { name: /autoscales with load/i }));
+    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
     expect(screen.getByRole("status")).toHaveTextContent("fixed");
   });
 
@@ -162,7 +162,7 @@ describe("the autoscale field", () => {
     const written = () => screen.getByLabelText("policy");
     const ceiling = JSON.stringify({ maxReplicas: node.replicas * 4 });
 
-    await user.click(screen.getByRole("checkbox", { name: /autoscales with load/i }));
+    await user.click(screen.getByRole("checkbox", { name: /^autoscales$/i }));
 
     // The placeholder states the default; the document does not carry it.
     expect(written()).toHaveTextContent(ceiling);

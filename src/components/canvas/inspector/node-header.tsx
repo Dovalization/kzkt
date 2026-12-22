@@ -201,7 +201,7 @@ export function NodeHeader({
       ) : (
         <>
           <div className="flex flex-col gap-1 p-4">
-            <h2 data-flip="name" className="text-base font-semibold">
+            <h2 data-flip="name" className="text-xl font-semibold">
               {title}
             </h2>
             <p className="text-sm text-muted-foreground">{subtitle}</p>
@@ -209,7 +209,7 @@ export function NodeHeader({
           {hasReadings && <Separator />}
           {hasReadings && (
             <div className="flex flex-col gap-1 p-4">
-              {card}
+              {card && <div className="mb-2">{card}</div>}
               {readings.map((reading) => (
                 <div key={reading.label} className="flex flex-col gap-1">
                   <Reading

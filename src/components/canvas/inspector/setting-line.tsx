@@ -1,0 +1,318 @@
+"use client";
+
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { SelectTrigger } from "@/components/ui/select";
+import { cn } from "@/shared/utils/cn";
+
+import { SOURCE } from "./figure-source";
+import { SourceChoice } from "./source-choice";
+
+import type { LineSource } from "./source-choice";
+import type { ComponentProps, FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from "react";
+
+/** What the panel beside the inspector says about one field of a line. */
+export interface LineAbout {
+  /** The setting's full name, as "Service time, p99". */
+  name: string;
+  help?: string | undefined;
+  /** One more sentence, as how good the registry's figure is. */
+  note?: string | undefined;
+  source?: LineSource | undefined;
+}
+
+interface SettingGroupProps {
+  /** Absent for the lines that follow the header, as the name and the component. */
+  heading?: string;
+  children: ReactNode;
+}
+
+interface SettingLineProps {
+  label: ReactNode;
+  /** The field the label names. Absent for a line of several fields, each named on its own. */
+  htmlFor?: string;
+  isIndented?: boolean;
+  /** One for each field of the line, in the order of the fields. */
+  about?: readonly LineAbout[];
+  children: ReactNode;
+}
+
+interface LinePartProps {
+  /** The field's place in the line's `about`. */
+  index: number;
+  className?: string;
+  children: ReactNode;
+}
+
+export type LineInputProps = ComponentProps<typeof Input>;
+
+export type LineSelectTriggerProps = ComponentProps<typeof SelectTrigger>;
+
+interface LineDescriptions {
+  getDescriptionId: (index: number) => string | undefined;
+}
+
+const HOVER_OPEN_DELAY_MS = 300;
+const HOVER_CLOSE_DELAY_MS = 200;
+/** The panel's gap from the line: the inspector's padding and 8 px beyond it. */
+const PANEL_OFFSET_PX = 24;
+const HIDDEN = '[hidden], [inert], [aria-hidden="true"]';
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** A panel never opens over the inspector. Without room on the board side it stays and overflows. */
+const BESIDE_THE_INSPECTOR = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
+
+const LineContext = createContext<LineDescriptions | undefined>(undefined);
+const PartIndexContext = createContext(0);
+
+/** One panel at a time: a line that opens closes the others. */
+const openListeners = new Set<(openerId: string) => void>();
+
+/** The id of the hidden help of the field this is called in, for its `aria-describedby`. */
+export const useLineDescription = (): string | undefined => {
+  const line = useContext(LineContext);
+  const index = useContext(PartIndexContext);
+  return line?.getDescriptionId(index);
+};
+
+const toPartIndex = (target: EventTarget): number => {
+  if (!(target instanceof Element)) return 0;
+  return Number(target.closest("[data-line-part]")?.getAttribute("data-line-part") ?? "0");
+};
+
+const describe = (about: LineAbout): string =>
+  [about.help, about.note, about.source && `Source: ${SOURCE[about.source.source].label}.`]
+    .filter(Boolean)
+    .join(" ");
+
+/** The next field after `field` in the document's tab order, outside the panel. */
+const focusAfter = (field: HTMLElement, panel: HTMLElement | null): void => {
+  const tabbables = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (element) =>
+      element === field || (!panel?.contains(element) && element.closest(HIDDEN) === null),
+  );
+  tabbables[tabbables.indexOf(field) + 1]?.focus();
+};
+
+/** A group of settings, under a heading with 8 px beneath it. */
+export function SettingGroup({ heading, children }: SettingGroupProps) {
+  return (
+    <section className="flex flex-col p-4">
+      {heading !== undefined && <SectionHeading className="mb-2">{heading}</SectionHeading>}
+      <div className="flex flex-col gap-2">{children}</div>
+    </section>
+  );
+}
+
+/** One field of a line that holds several, as the p50 of a p50 and p99 pair. */
+export function LinePart({ index, className, children }: LinePartProps) {
+  return (
+    <PartIndexContext.Provider value={index}>
+      <div data-line-part={index} className={cn("min-w-0 flex-1", className)}>
+        {children}
+      </div>
+    </PartIndexContext.Provider>
+  );
+}
+
+/**
+ * One setting on one line: the label on the left, the field on the right.
+ *
+ * Its help and its source are in a panel beside the inspector, level with the line. A focus opens
+ * it at once, and a pointer that rests on the line opens it after a moment. Tab from a field with a
+ * source goes into the panel, the next Tab leaves it for the next field, and Escape returns to the
+ * field. Escape in the field closes the panel.
+ */
+export function SettingLine({
+  label,
+  htmlFor,
+  isIndented = false,
+  about = [],
+  children,
+}: SettingLineProps) {
+  const lineId = useId();
+  const lineRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const entryRef = useRef<HTMLButtonElement>(null);
+  const fieldRef = useRef<HTMLElement | null>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+  const [isOpen, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const active = about[activeIndex] ?? about[0];
+  const hasPanel = active !== undefined && describe(active) !== "";
+
+  useEffect(() => {
+    const handleOtherOpen = (openerId: string): void => {
+      if (openerId !== lineId) setOpen(false);
+    };
+    openListeners.add(handleOtherOpen);
+    return () => {
+      openListeners.delete(handleOtherOpen);
+      window.clearTimeout(timerRef.current);
+    };
+  }, [lineId]);
+
+  const open = (): void => {
+    openListeners.forEach((listener) => {
+      listener(lineId);
+    });
+    setOpen(true);
+  };
+
+  const schedule = (action: () => void, delayMs: number): void => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(action, delayMs);
+  };
+
+  const isInside = (node: unknown): boolean =>
+    node instanceof Node &&
+    (lineRef.current?.contains(node) === true || panelRef.current?.contains(node) === true);
+
+  const handlePointerAway = (): void => {
+    if (!isInside(document.activeElement)) setOpen(false);
+  };
+
+  const openForFocus = (event: FocusEvent<HTMLDivElement>): void => {
+    // React passes focus up from a portalled popup, as a select's list, which is not this line.
+    if (!lineRef.current?.contains(event.target)) return;
+
+    window.clearTimeout(timerRef.current);
+    setActiveIndex(toPartIndex(event.target));
+    fieldRef.current = event.target;
+    open();
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    if (!isInside(event.relatedTarget)) setOpen(false);
+  };
+
+  const handlePointerOver = (event: PointerEvent<HTMLDivElement>): void => {
+    if (!isInside(document.activeElement)) setActiveIndex(toPartIndex(event.target));
+  };
+
+  const handleLineKey = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (!lineRef.current?.contains(event.target as Node)) return;
+
+    if (event.key === "Escape" && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+
+    const part = about[toPartIndex(event.target)];
+    const entry = entryRef.current;
+    const isTabIntoPanel =
+      event.key === "Tab" && !event.shiftKey && isOpen && part?.source !== undefined;
+    if (!isTabIntoPanel || entry === null) return;
+
+    event.preventDefault();
+    fieldRef.current = event.target as HTMLElement;
+    entry.focus();
+  };
+
+  const handlePanelKey = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const field = fieldRef.current;
+    const isLeavingKey = event.key === "Escape" || event.key === "Tab";
+    if (field === null || !isLeavingKey) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Tab" && !event.shiftKey) {
+      focusAfter(field, panelRef.current);
+      return;
+    }
+    field.focus();
+  };
+
+  const lineDescriptions: LineDescriptions = {
+    getDescriptionId: (index) => {
+      const each = about[index];
+      return each && describe(each) !== "" ? `${lineId}-${String(index)}` : undefined;
+    },
+  };
+  const labelClassName = cn("text-sm text-muted-foreground", isIndented && "pl-4");
+
+  return (
+    <LineContext.Provider value={lineDescriptions}>
+      <div
+        ref={lineRef}
+        data-setting-line=""
+        className="grid grid-cols-[9.25rem_minmax(0,1fr)] items-center gap-x-3"
+        onFocus={openForFocus}
+        onBlur={handleBlur}
+        onKeyDown={handleLineKey}
+        onPointerOver={handlePointerOver}
+        onPointerEnter={() => {
+          schedule(open, HOVER_OPEN_DELAY_MS);
+        }}
+        onPointerLeave={() => {
+          schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
+        }}
+      >
+        {htmlFor === undefined ? (
+          <span className={labelClassName}>{label}</span>
+        ) : (
+          <label htmlFor={htmlFor} className={labelClassName}>
+            {label}
+          </label>
+        )}
+        <div className="flex min-w-0 items-center gap-2">{children}</div>
+        {about.map((each, index) => (
+          <span key={each.name} id={`${lineId}-${String(index)}`} className="sr-only">
+            {describe(each)}
+          </span>
+        ))}
+        {hasPanel && (
+          <Popover open={isOpen}>
+            <PopoverContent
+              ref={panelRef}
+              anchor={lineRef}
+              side="left"
+              sideOffset={PANEL_OFFSET_PX}
+              align="center"
+              collisionAvoidance={BESIDE_THE_INSPECTOR}
+              initialFocus={false}
+              finalFocus={false}
+              aria-label={active.name}
+              className="w-80 gap-2 p-3"
+              onPointerEnter={() => {
+                window.clearTimeout(timerRef.current);
+              }}
+              onPointerLeave={() => {
+                schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
+              }}
+              onKeyDown={handlePanelKey}
+              onBlur={handleBlur}
+            >
+              <p className="font-semibold">{active.name}</p>
+              {active.help !== undefined && <p className="leading-snug">{active.help}</p>}
+              {active.note !== undefined && (
+                <p className="text-xs text-muted-foreground">{active.note}</p>
+              )}
+              {active.source !== undefined && (
+                <SourceChoice {...active.source} entryRef={entryRef} />
+              )}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    </LineContext.Provider>
+  );
+}
+
+/** An input on a line, described by the line's hidden help. */
+export function LineInput(props: LineInputProps) {
+  const descriptionId = useLineDescription();
+  return <Input aria-describedby={descriptionId} {...props} />;
+}
+
+/** A select's trigger on a line, described by the line's hidden help. */
+export function LineSelectTrigger(props: LineSelectTriggerProps) {
+  const descriptionId = useLineDescription();
+  return <SelectTrigger aria-describedby={descriptionId} {...props} />;
+}
