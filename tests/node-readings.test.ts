@@ -97,21 +97,15 @@ describe("the readings of a node: how much, how long, how it fails, what it cost
     ]);
   });
 
-  it("have the connections held and the limit, where connections are the limit", () => {
-    const { all } = readingsOf({
+  it("have the connections in the place of both latencies, where connections are the limit", () => {
+    const { all, compact } = readingsOf({
       scenarioId: "checkout.fan-out",
       nodeId: "orders",
       patch: { componentId: "realtime-server", replicas: 1, autoscale: undefined },
     });
 
-    expect(all.map((reading) => reading.label)).toEqual([
-      "Offered",
-      "In flight",
-      "p50",
-      "p99",
-      "Errors",
-      "Cost",
-    ]);
+    expect(all.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors", "Cost"]);
     expect(all[1]?.value).toMatch(/^\d+k\/50k$/);
+    expect(compact.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors"]);
   });
 });

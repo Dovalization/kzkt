@@ -86,20 +86,23 @@ const UTILISATION: Figure = {
     state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
 };
 
+const P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
+
 /**
- * Suppressed where `IN_FLIGHT` speaks instead.
+ * Whether the latency of a node is the life of a connection, and so says nothing to show.
  *
- * For a component whose ceiling is slots, this number is the connection's own
- * lifetime — fifteen minutes, sat one row above `waiting 4.0ms`, in the slot
- * every other card uses for responsiveness. It is not wrong; it is an input
- * read back, labelled as though it were a result, and next to `p99 172ms` on
- * the app server beside it a user compares two things that are not the same
- * quantity.
+ * For a component whose ceiling is slots, it is fifteen minutes, sat one row above `waiting 4.0ms`,
+ * in the slot every other card uses for responsiveness. It is not wrong; it is an input read back,
+ * labelled as though it were a result, and next to `p99 172ms` on the app server beside it a user
+ * compares two things that are not the same quantity. `in flight` speaks instead.
+ *
+ * Not on a store. Its p99 is a wait its caller pays even where its ceiling is slots: a Cold Storage
+ * restore takes minutes, and a synchronous caller waits all of it (A17).
  */
-const P99: Figure = {
-  label: "p99",
-  read: (state) => (state.inFlight ? undefined : formatLatency(state.latencyP99Ms)),
-};
+export const isLatencyOfConnections = (
+  state: NodeState,
+  archetype: Archetype | undefined,
+): boolean => state.inFlight !== undefined && archetype !== "datastore";
 
 /**
  * Offered traffic, and none of it answered. A figure of the requests a node serves, such as
@@ -107,13 +110,6 @@ const P99: Figure = {
  */
 export const hasNoAnswers = (state: NodeState): boolean =>
   state.offeredRps > 0 && state.throughputRps <= 0;
-
-/**
- * Not `P99`, which hides the figure where `in flight` speaks. A store's p99 is a wait its caller
- * pays even where its ceiling is slots: a Cold Storage restore takes minutes, and a synchronous
- * caller waits all of it (A17).
- */
-const STORE_P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
 
 /** A client does no work, so with nothing below it there is no wait to state. */
 const CLIENT_P99: Figure = {
@@ -175,7 +171,7 @@ const CALL_WAIT: Figure = {
 };
 
 /** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
-const FIGURES_OF_ANSWERS: ReadonlySet<Figure> = new Set([UTILISATION, P99, STORE_P99, CALL_WAIT]);
+const FIGURES_OF_ANSWERS: ReadonlySet<Figure> = new Set([UTILISATION, P99, CALL_WAIT]);
 
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
 const MAX_WAITED_ON_CHARACTER_COUNT = 10;
@@ -280,7 +276,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
     },
     UTILISATION,
     IN_FLIGHT,
-    STORE_P99,
+    P99,
   ],
   /**
    * Hit rate leads, because it is the number a cache is FOR — and the one that makes
@@ -464,6 +460,8 @@ export const buildBodyRows = (
     if (isAnsweringNothing && FIGURES_OF_ANSWERS.has(figure)) {
       return [{ label: figure.label, value: "—", isMuted: true }];
     }
+
+    if (figure === P99 && isLatencyOfConnections(state, archetype)) return [];
 
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
