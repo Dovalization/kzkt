@@ -26,11 +26,13 @@ import type { ComponentProps, ReactNode } from "react";
  * REAL solve of the seeded design at a chosen traffic factor, rather than from
  * numbers typed here that no solver would produce together.
  */
+const PANEL_CLASS = "w-(--inspector-width) border border-border bg-card";
+
 const meta = {
   title: "Canvas/Inspector/NodePanel",
   component: NodePanel,
   tags: ["autodocs"],
-  decorators: [canvasHarness({ className: "w-(--inspector-width) border border-border bg-card" })],
+  decorators: [canvasHarness({ className: PANEL_CLASS })],
 } satisfies Meta<typeof NodePanel>;
 
 export default meta;
@@ -123,6 +125,29 @@ export const HeadroomNamesTheThreadPool: Story = {
     await expect(
       within(healthCell(canvasElement, /^Headroom /)).getByText("concurrency limit"),
     ).toBeVisible();
+  },
+};
+
+/** At eight times the traffic the pool is full, so the card names the node that it waits on. */
+export const FullPoolNamesTheNode: Story = {
+  args: argsFor(NODE.orders, 8),
+  decorators: [canvasHarness({ trafficFactor: 8, className: PANEL_CLASS })],
+  play: async ({ canvasElement }) => {
+    const cause = await waitFor(() => {
+      const line = canvasElement.querySelector<HTMLElement>("[data-slot=health-cause]");
+      if (!line) throw new Error("the card should have a cause");
+      return line;
+    });
+    const link = within(cause).getByRole("button", { name: "Order ledger" });
+    await expect(link).toBeVisible();
+
+    // The room to press is higher than the line, and the ring of a focus stays on the line.
+    const box = link.getBoundingClientRect();
+    await expect(box.height).toBe(16);
+    const [above, below] = [box.top - 3, box.bottom + 3].map((y) =>
+      document.elementFromPoint(box.left + box.width / 2, y),
+    );
+    await expect(link.contains(above ?? null) && link.contains(below ?? null)).toBe(true);
   },
 };
 

@@ -4,10 +4,12 @@ import { Fragment, useId } from "react";
 
 import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
+import { findErrorSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
-import { hasNoAnswers } from "@/board/node-figures";
+import { findNodeCause } from "@/board/node-cause";
+import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -15,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
+import { useSolution, useSolveInput } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentGuess } from "./component-guess";
@@ -160,7 +163,20 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     : undefined;
 
   const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
-  const { cells: healthCells } = useHealthCells({
+  const solution = useSolution();
+  const { design, workload } = useSolveInput();
+  const errorSources = findErrorSources(node.id, { design, workload }, solution);
+  const cause =
+    state &&
+    findNodeCause({
+      state,
+      edges: design.edges,
+      shedAbove,
+      mainErrorSource: errorSources.main,
+    });
+  const failedShare =
+    state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;
+  const { cells: healthCells, compactCells } = useHealthCells({
     nodeId: node.id,
     status: state?.status ?? "idle",
     statusLabel: state ? STATUS_LABEL[state.status] : "",
@@ -173,6 +189,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       rateLimitNote: rateLimitCaption || undefined,
     },
     hasNoAnswers: isAnsweringNothing,
+    failedShare,
+    cause,
     blastRadius: blastRadiusWork,
   });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
@@ -191,7 +209,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         subtitleTag={componentGuess}
         subtitle={subtitle}
         card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
-        compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
+        compactCard={hasCard && <CompactHealthCard cells={compactCells} />}
         readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
       />

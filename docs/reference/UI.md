@@ -1437,7 +1437,29 @@ The inspector shows three groups, in this order:
 1. **Now:** the health card, the readings and Why. The card is at the top. It is one muted surface
    with three rows: the status, the headroom and "If this dies". The card needs no ask (ADR-052).
    - Each row is 32 px high and has one line: an icon, a label, a figure and a caption. A 1 px
-     rule divides the rows. The card has one height in each state.
+     rule divides the rows.
+   - The status word is 14 px, 500, in the foreground colour. The labels of the other rows are
+     12 px and quiet.
+   - The status can have a cause under it, on a line of its own. The cause is 12 px and quiet, and
+     it starts at the left edge of the status word. A thin line goes from the status icon to it.
+     No rule divides the two, because they are one block. A cause makes the card 18 px higher.
+   - The cause explains the word that the board shows, and only when the figure does not say it.
+     `src/board/node-cause.ts` decides it.
+     - "Failing" is a quiet status with 1% errors or more, as on the board. Its figure is the
+       error rate, and its icon is the red mark for errors. Its cause is where the errors come
+       from: "from Event store", "from 2 calls", "from here and 2 calls" or "from its own error
+       rate".
+     - "Pool exhausted" has the node that the full pool waits on: "waits on Order ledger".
+     - "Shedding" and "Saturated" have a cause only when one shard is at its limit and an even key
+       would leave room: "one hot shard is full".
+     - "Rate limited" and "Down" have no cause, because the row gives the reason.
+   - A node can have two causes at once. The status word decides which one shows: a full pool shows
+     its own cause, although a call also fails.
+   - A call is the cause from half of all the errors. When no source has half, the line gives the
+     number of calls. The name goes one step: a node that passes on the errors of the next one is
+     the cause.
+   - The name of the node is a link, as in the panels. It is 24 px high to press, and its focus ring
+     is on the text. A name that does not fit ends with "…", and a hover or a focus shows it whole.
    - The rows share their columns. The figures align on the right and use tabular numerals, so
      they end on one line. The figure column is at least as wide as "4.25×", so a caption does
      not move when a figure changes. The captions start on one line. A caption that is too long
@@ -1454,7 +1476,8 @@ The inspector shows three groups, in this order:
      of the board, the panel stays there and goes past the edge of the window.
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
-     - The Now panel has the status as its heading, in the tone of the status. A meter shows the
+     - The Now panel has the status as its heading, in the tone of the status. The errors of a
+       failing node and the cause come first, as "Errors" and "Errors from" or "Waits on". A meter shows the
        utilisation, with a tick where the node starts to shed and a tick at 100%. The rows under
        the meter are its legend: "Utilisation", "Sheds above" and "Saturates at", each in its
        tone. A component with no ceiling has no meter and no thresholds. A node that is down has
@@ -1514,7 +1537,7 @@ The inspector shows three groups, in this order:
      runs only the blast radius, so the Headroom row keeps its figure.
    - When the header is compact, the card is one line of three tiles: an icon and a figure each.
      The status is its coloured icon, with no word. The word stays in the name for a screen
-     reader and in the hover text. In a working tile, the sweep fills the room after the icon.
+     reader and in the hover text. The tile has no cause, and it does not say "Failing". In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
 2. **What you can change:** Fleet, then Performance. The ⋯ menu changes the component.
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is

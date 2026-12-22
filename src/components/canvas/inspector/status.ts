@@ -22,6 +22,9 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
   down: "Down",
 };
 
+/** A quiet status with errors, which the board writes as "failing" (`formatStatusWord`). */
+export const FAILING_LABEL = "Failing";
+
 export const STATUS_VERB: Record<NodeStatus, string> = {
   idle: "goes idle",
   healthy: "stays healthy",

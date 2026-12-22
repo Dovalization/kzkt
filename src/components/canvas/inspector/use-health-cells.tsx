@@ -52,10 +52,13 @@ import {
   PanelRow,
   UtilisationMeter,
 } from "./health-panel";
-import { STATUS_LABEL } from "./status";
+import { formatNodeCause, NodeCauseLine, NodeCausePanelRow } from "./node-cause-line";
+import { FAILING_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { BlastRadiusWork } from "./use-blast-radius";
+import type { NodeCause } from "@/board/node-cause";
+import type { Design } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactNode } from "react";
@@ -72,6 +75,10 @@ export interface HealthCellsInput {
   limits: StatusLimits;
   /** Offered traffic and none of it answered, so its utilisation has no basis. */
   hasNoAnswers: boolean;
+  /** "52%", when requests fail behind a quiet status. */
+  failedShare: string | undefined;
+  /** Why the node has this status, when the figure beside it does not say so. */
+  cause: NodeCause | undefined;
   blastRadius: BlastRadiusWork;
 }
 
@@ -87,6 +94,8 @@ export interface StatusLimits {
 
 export interface HealthCells {
   cells: HealthCellWords[];
+  /** The tiles of the compact card, which have room for the status and not for its cause. */
+  compactCells: HealthCellWords[];
 }
 
 /** A settled headroom cell, held while a run is on its way so its words do not blink. */
@@ -188,6 +197,39 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
     name: `${input.statusLabel}, ${value}`,
     heading: <span className={figureTone}>{input.statusLabel}</span>,
     detail: buildStatusDetail(input.status, input.limits),
+  };
+};
+
+/** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
+const withCause = (
+  now: HealthCellWords,
+  { failedShare, cause }: HealthCellsInput,
+  design: Design,
+): HealthCellWords => {
+  const failure = failedShare && (
+    <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
+  );
+  const name = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
+
+  return {
+    ...now,
+    ...(failure && {
+      label: FAILING_LABEL,
+      isFailing: true,
+      tone: STATUS_COLOUR.saturated,
+      figure: failure,
+      caption: "errors",
+      heading: <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{FAILING_LABEL}</span>,
+    }),
+    name: cause ? `${name}, ${formatNodeCause(cause, design)}` : name,
+    cause: cause && <NodeCauseLine cause={cause} />,
+    detail: (
+      <>
+        {failure && <PanelRow label="Errors" value={failure} />}
+        {cause && <NodeCausePanelRow cause={cause} />}
+        {now.detail}
+      </>
+    ),
   };
 };
 
@@ -580,9 +622,15 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 
 /** The words of the three cells of a node's health card. */
 export function useHealthCells(input: HealthCellsInput): HealthCells {
+  const { design } = useSolveInput();
   const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  return { cells: [buildNowCell(input), headroom, dies] };
+  const now = buildNowCell(input);
+
+  return {
+    cells: [withCause(now, input, design), headroom, dies],
+    compactCells: [now, headroom, dies],
+  };
 }

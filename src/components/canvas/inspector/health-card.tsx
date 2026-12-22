@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useId, useRef } from "react";
+import { Fragment, type ReactNode, type RefObject, useId, useRef } from "react";
 
 import { Activity, Gauge, Unplug } from "lucide-react";
 
@@ -23,6 +23,10 @@ export interface HealthCellWords {
   label: string;
   /** The status of the node, in the Now cell only. Its icon is the board's badge, in `tone`. */
   status?: NodeStatus | undefined;
+  /** Requests fail behind a quiet status, so the icon is the board's mark for errors. */
+  isFailing?: boolean | undefined;
+  /** Why the status is what it is, on a line of its own under it. In the Now cell only. */
+  cause?: ReactNode;
   /** The ring of the hover panel, and the tone of a status icon. */
   tone: Tone;
   figure: ReactNode;
@@ -86,6 +90,16 @@ export function WorkingSweep({ size }: WorkingSweepProps) {
 
 /** A healthy node has no badge on the board, so its cell keeps the neutral Activity icon. */
 function CellIcon({ cell, className }: CellIconProps) {
+  if (cell.isFailing) {
+    return (
+      <StatusIcon
+        aria-hidden
+        label="errors"
+        className={cn("shrink-0", className, TEXT_TONE[cell.tone])}
+      />
+    );
+  }
+
   const hasStatusBadge = cell.status !== undefined && cell.status !== "healthy";
   if (hasStatusBadge) {
     return (
@@ -167,6 +181,26 @@ function CellTrigger({ cell, cardRef, className, children }: CellTriggerProps) {
   );
 }
 
+/**
+ * The cause as a subtitle of the status: smaller and quieter, on the left edge of the status word,
+ * with a line from the status icon to it.
+ */
+function CauseLine({ cause }: { cause: ReactNode }) {
+  return (
+    <div
+      data-slot="health-cause"
+      className="col-span-full -mt-1.5 grid h-6 grid-cols-subgrid items-start font-sans text-xs text-muted-foreground"
+    >
+      <span aria-hidden className="relative h-4">
+        <span className="absolute -top-px left-[6.5px] h-[9.5px] w-[9.5px] rounded-bl-[4px] border-b border-l border-muted-foreground-subtle" />
+      </span>
+      <span className="col-span-4 flex min-w-0 items-baseline gap-1 whitespace-nowrap">
+        {cause}
+      </span>
+    </div>
+  );
+}
+
 // A live region that mounts with its words already in it is not announced, so each one stays
 // mounted and only its words change.
 function Announcements({ cells }: { cells: readonly HealthCellWords[] }) {
@@ -180,7 +214,8 @@ function Announcements({ cells }: { cells: readonly HealthCellWords[] }) {
 /**
  * The status, the headroom and what a stop takes with it, one row each at the top of a node's
  * inspector (ADR-053). The rows share their columns, so the figures end on one line and the
- * captions start on one line. Each row is one line high in every state.
+ * captions start on one line. Each row is one line high in every state, and a status with a cause
+ * has the cause under it, before the next rule.
  *
  * The card is set in the figure's font, so the figure column's `5ch` is the width of "4.25×".
  */
@@ -201,45 +236,56 @@ export function HealthCard({ cells, info }: HealthCardProps) {
           const wideFigureSpan = hasInfo ? "col-span-2" : "col-span-3";
 
           return (
-            <div
-              key={cell.kind}
-              className={cn(
-                "col-span-full grid h-8 grid-cols-subgrid items-center",
-                index > 0 && "border-t border-border",
-              )}
-            >
-              <CellTrigger
-                cell={cell}
-                cardRef={cardRef}
+            <Fragment key={cell.kind}>
+              <div
                 className={cn(
-                  "grid h-full grid-cols-subgrid items-center",
-                  hasInfo ? "col-span-4" : "col-span-full",
+                  "col-span-full grid h-8 grid-cols-subgrid items-center",
+                  index > 0 && "border-t border-border",
                 )}
               >
-                <CellIcon cell={cell} className="size-3.5" />
-                <span className="font-sans text-xs whitespace-nowrap text-muted-foreground">
-                  {cell.label}
-                </span>
-                {cell.isFigureWide ? (
-                  <span className={cn("flex items-center font-sans", wideFigureSpan)}>
-                    {cell.figure}
+                <CellTrigger
+                  cell={cell}
+                  cardRef={cardRef}
+                  className={cn(
+                    "grid h-full grid-cols-subgrid items-center",
+                    hasInfo ? "col-span-4" : "col-span-full",
+                  )}
+                >
+                  <CellIcon cell={cell} className="size-3.5" />
+                  <span
+                    className={cn(
+                      "font-sans whitespace-nowrap",
+                      cell.kind === "now"
+                        ? "text-sm font-medium text-foreground"
+                        : "text-xs text-muted-foreground",
+                    )}
+                  >
+                    {cell.label}
                   </span>
-                ) : (
-                  <>
-                    <span className="text-right whitespace-nowrap tabular-nums">{cell.figure}</span>
-                    <span
-                      className={cn(
-                        "min-w-0 truncate font-sans text-xs text-muted-foreground-subtle",
-                        !hasInfo && "col-span-2",
-                      )}
-                    >
-                      {cell.caption}
+                  {cell.isFigureWide ? (
+                    <span className={cn("flex items-center font-sans", wideFigureSpan)}>
+                      {cell.figure}
                     </span>
-                  </>
-                )}
-              </CellTrigger>
-              {rowInfo && <span className="flex items-center">{rowInfo}</span>}
-            </div>
+                  ) : (
+                    <>
+                      <span className="text-right whitespace-nowrap tabular-nums">
+                        {cell.figure}
+                      </span>
+                      <span
+                        className={cn(
+                          "min-w-0 truncate font-sans text-xs text-muted-foreground-subtle",
+                          !hasInfo && "col-span-2",
+                        )}
+                      >
+                        {cell.caption}
+                      </span>
+                    </>
+                  )}
+                </CellTrigger>
+                {rowInfo && <span className="flex items-center">{rowInfo}</span>}
+              </div>
+              {cell.cause && <CauseLine cause={cell.cause} />}
+            </Fragment>
           );
         })}
       </div>
