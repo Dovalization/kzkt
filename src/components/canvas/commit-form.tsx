@@ -54,7 +54,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
         onCommitted(reached);
       })
       .catch(() => {
-        toast.add({ title: "Could not commit" });
+        toast.add({ title: "Could not commit", type: "error" });
       })
       .finally(() => {
         setIsCommitting(false);

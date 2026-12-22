@@ -78,6 +78,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
         toast.add({
           title: `Could not disconnect ${gitProviderName}`,
           description: result.message,
+          type: "error",
         });
         return;
       }

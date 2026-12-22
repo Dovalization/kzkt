@@ -205,7 +205,10 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
     }
     toast.add(
       changed.isSourceKept
-        ? { title: "Moved, but the copy in Shared in this browser could not be removed." }
+        ? {
+            title: "Moved, but the copy in Shared in this browser could not be removed.",
+            type: "warning",
+          }
         : {
             title: "Moved to My local designs",
             type: "success",

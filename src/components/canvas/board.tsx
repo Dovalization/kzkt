@@ -924,7 +924,7 @@ export function Board() {
        * the only thing that tells somebody why their click did nothing.
        */
       onRefused: (reason) => {
-        toast.add({ description: reason });
+        toast.add({ description: reason, type: "warning" });
       },
     });
 

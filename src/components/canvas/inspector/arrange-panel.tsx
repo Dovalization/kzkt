@@ -117,7 +117,7 @@ export function ArrangePanel() {
     );
 
     if (refused) {
-      toast.add({ description: ARRANGE_REFUSED });
+      toast.add({ description: ARRANGE_REFUSED, type: "warning" });
       return;
     }
     if (commands.length === 0) return;

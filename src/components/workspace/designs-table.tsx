@@ -94,6 +94,7 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
         toast.add({
           title: "Removed from this browser",
           description: "Anything in it that was never pushed is gone with it.",
+          type: "success",
         });
       })
       .catch(() => {

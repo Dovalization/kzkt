@@ -32,11 +32,12 @@ type Listing =
 
 /** What a fetch did, in the words the git button uses for the same outcomes. */
 const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
-  updated: { title: "Took the repository's newer version" },
-  current: { title: "Already up to date" },
+  updated: { title: "Took the repository's newer version", type: "success" },
+  current: { title: "Already up to date", type: "success" },
   kept: {
     title: "Kept this clone's own work",
     description: "The branch has work of its own. Open a design to choose a version.",
+    type: "warning",
   },
 };
 

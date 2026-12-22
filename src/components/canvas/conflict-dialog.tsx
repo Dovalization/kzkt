@@ -138,7 +138,7 @@ export function ConflictDialog() {
   };
 
   const onCommittedInDialog = () => {
-    toast.add({ title: "Committed", description: "Now choose a version." });
+    toast.add({ title: "Committed", description: "Now choose a version.", type: "success" });
   };
 
   const onTakeTheirs = () => {
@@ -155,7 +155,8 @@ export function ConflictDialog() {
           return;
         }
         setKept(taken.kept);
-        if (taken.kept === undefined) toast.add({ title: "Took the repository's version" });
+        if (taken.kept === undefined)
+          toast.add({ title: "Took the repository's version", type: "success" });
       })
       .finally(() => {
         setIsWorking(false);
@@ -169,8 +170,16 @@ export function ConflictDialog() {
       .then((sent) => {
         toast.add(
           sent
-            ? { title: `Pushed ${name}`, description: "Your commit exists somewhere else too." }
-            : { title: `Could not push ${name}`, description: "It stays in this browser." },
+            ? {
+                title: `Pushed ${name}`,
+                description: "Your commit exists somewhere else too.",
+                type: "success",
+              }
+            : {
+                title: `Could not push ${name}`,
+                description: "It stays in this browser.",
+                type: "error",
+              },
         );
         if (sent) setKept(undefined);
       })
@@ -191,7 +200,11 @@ export function ConflictDialog() {
       .then((isGone) => {
         toast.add(
           isGone
-            ? { title: `Deleted ${name}`, description: "The commit only it had is gone with it." }
+            ? {
+                title: `Deleted ${name}`,
+                description: "The commit only it had is gone with it.",
+                type: "success",
+              }
             : { title: `Could not delete ${name}`, type: "error" },
         );
         if (isGone) setKept(undefined);
@@ -209,7 +222,11 @@ export function ConflictDialog() {
         toast.add(
           name === undefined
             ? { title: "Could not keep this version", type: "error" }
-            : { title: `Kept on ${name}`, description: "In this browser only, until you push it." },
+            : {
+                title: `Kept on ${name}`,
+                description: "In this browser only, until you push it.",
+                type: "success",
+              },
         );
       })
       .finally(() => {
@@ -233,10 +250,10 @@ export function ConflictDialog() {
         toast.add({
           title: `Replayed ${outcome.replayed.length.toString()} of ${(outcome.replayed.length + outcome.dropped.length).toString()}`,
           ...(outcome.dropped.length === 0
-            ? {}
+            ? { type: "success" as const }
             : {
                 description: `Could not apply: ${outcome.dropped.join(", ")}.`,
-                type: "error" as const,
+                type: "warning" as const,
               }),
         });
       })

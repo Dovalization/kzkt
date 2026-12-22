@@ -85,8 +85,8 @@ const LABEL: Record<LocalRepositoryState, string> = {
  * says which work, since the two kinds need different next steps.
  */
 const SYNC_SAID: Record<"current" | "updated" | "unreachable", Parameters<typeof toast.add>[0]> = {
-  current: { title: "Already up to date" },
-  updated: { title: "Took the repository's newer version" },
+  current: { title: "Already up to date", type: "success" },
+  updated: { title: "Took the repository's newer version", type: "success" },
   unreachable: { title: "Could not reach the repository", type: "error" },
 };
 
@@ -188,6 +188,7 @@ const offerToPropose = (repository: BoundRepository | null, reached: boolean) =>
     // The provider's own noun, because the page this opens uses it — and on
     // GitLab a "pull request" is simply the wrong word.
     description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
+    type: "success",
     actionProps: {
       // Short, because the line above it already asks the whole question. The
       // panel's own control carries the full phrase instead, since an icon with
@@ -266,7 +267,7 @@ export function GitControls() {
         toAddress(name, repository.home);
       })
       .catch(() => {
-        toast.add({ title: `Could not switch to ${name}` });
+        toast.add({ title: `Could not switch to ${name}`, type: "error" });
       });
   };
 
@@ -289,6 +290,7 @@ export function GitControls() {
             ? {
                 title: `Deleted ${name}`,
                 description: "Any commits only it had are gone with it.",
+                type: "success",
               }
             : { title: `Could not delete ${name}`, type: "error" },
         );
@@ -631,7 +633,7 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
         toAddress(name, repository.home);
       })
       .catch(() => {
-        toast.add({ title: `Could not create ${name}` });
+        toast.add({ title: `Could not create ${name}`, type: "error" });
       });
   };
 
@@ -692,7 +694,11 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   const onDownloadBundle = () => {
     void repository.bundle().then((bytes) => {
       if (bytes === undefined) {
-        toast.add({ title: "Nothing to back up yet", description: "Commit something first." });
+        toast.add({
+          title: "Nothing to back up yet",
+          description: "Commit something first.",
+          type: "warning",
+        });
         return;
       }
 

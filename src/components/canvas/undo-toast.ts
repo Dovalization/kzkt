@@ -40,6 +40,7 @@ export const runWithUndoToast = (
 
   const toastId = toast.add({
     ...message,
+    type: "success",
     actionProps: { children: "Undo", onClick: undoEdit },
     onRemove: () => {
       stopWatching();

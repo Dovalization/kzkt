@@ -81,6 +81,7 @@ export function RepositoryDesign({
         toast.add({
           title: `No branch ${branch}`,
           description: "Opened the default branch instead.",
+          type: "warning",
         });
         // Only an address that named the branch has somewhere to go back to.
         // Replacing an address with itself ran this effect again (A84).
@@ -90,6 +91,7 @@ export function RepositoryDesign({
         toast.add({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+          type: "warning",
         });
       }
 

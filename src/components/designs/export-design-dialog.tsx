@@ -71,7 +71,7 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     if (text === undefined) return;
     void navigator.clipboard.writeText(text).then(
       () => {
-        toast.add({ title: `Copied ${fileName}` });
+        toast.add({ title: `Copied ${fileName}`, type: "success" });
       },
       () => {
         toast.add({

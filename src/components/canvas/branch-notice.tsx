@@ -39,6 +39,7 @@ export function BranchNotice() {
     toast.add({
       title: `No branch ${branch}`,
       description: "Opened the default branch instead.",
+      type: "warning",
     });
     router.replace(pathname, { scroll: false });
   }, [branch, router, pathname]);
