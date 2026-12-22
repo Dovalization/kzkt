@@ -280,6 +280,11 @@ export function attachViewportControls({
      * over. A card in hand only reaches a pointer-down at all after a release refused
      * it, since the one that started it holds the button down.
      */
+    // Only the primary button puts down what is in hand. The others still open the menu or pan
+    // when nothing is held, and here they must not land the card on the way.
+    const isCarrying = gesture.kind === "move" || gesture.kind === "placement";
+    if (isCarrying && event.button !== 0) return;
+
     if (gesture.kind === "move") {
       event.preventDefault();
       releaseMove(gesture);
