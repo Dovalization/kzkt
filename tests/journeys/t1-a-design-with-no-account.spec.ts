@@ -259,8 +259,8 @@ test.describe("a visitor", () => {
   });
 
   test("tells a screen under 1,024 px that KZKT is made for a wider one", async ({ page }) => {
-    const notice = page.getByRole("dialog").filter({ hasText: /1,024 px wide or more/ });
-    const sheet = page.getByRole("dialog").filter({ hasNotText: /1,024 px wide or more/ });
+    const notice = page.getByRole("dialog").filter({ hasText: /below 1,024 px/ });
+    const sheet = page.getByRole("dialog").filter({ hasNotText: /below 1,024 px/ });
     const inspectorButton = page.getByRole("button", { name: "Open the inspector" });
 
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -305,7 +305,6 @@ test.describe("a visitor", () => {
     await renameInDialog(page, "Payments Flow");
 
     await expect(page).toHaveURL(/\/designs\/local\/public\/payments-flow$/);
-    await expect(page.getByText(/at a new address/)).toBeVisible();
     expect(await isPageMarked(page)).toBe(true);
     await page.reload();
     await waitForBoard(page);

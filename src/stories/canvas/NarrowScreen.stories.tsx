@@ -42,7 +42,7 @@ export const Notice: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     const notice = await page.findByRole("dialog");
-    await expect(notice).toHaveTextContent(/1,024 px wide or more/);
+    await expect(notice).toHaveTextContent(/below 1,024 px/);
 
     // The close control joins the accessibility tree once the toast is hovered or focused.
     await userEvent.hover(notice);
