@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildNodeSelection } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -98,6 +98,11 @@ const openChange = async (user: ReturnType<typeof userEvent.setup>) => {
   return screen.findByRole("dialog", { name: "Change valkey-cart to…" });
 };
 
+// cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined;
+});
+
 describe("Change component…, from the node's ⋯ menu", () => {
   it("opens the palette to change this node, with its component marked now", async () => {
     const user = userEvent.setup();
@@ -106,7 +111,9 @@ describe("Change component…, from the node's ⋯ menu", () => {
     const palette = await openChange(user);
 
     expect(within(palette).getByText("Change valkey-cart to…")).toBeVisible();
-    expect(within(palette).getByRole("option", { name: "App server, now" })).toBeVisible();
+    const current = within(palette).getByRole("option", { name: "App server, now" });
+    expect(current).toBeVisible();
+    expect(current).toHaveAttribute("aria-selected", "true");
     expect(
       within(palette).getByText(/Keeps its name and connections\. Settings that the new component/),
     ).toBeVisible();

@@ -1535,7 +1535,8 @@ opens it, in both forms of the header. Its name is "More actions". The board's r
 and this menu read one list of actions, so the two cannot differ.
 
 - "Change component…" is the first item, for one selected node. It opens the component palette
-  with the heading "Change {name} to…". The row of the current component shows "now".
+  with the heading "Change {name} to…". The row of the current component shows "now", and the
+  palette opens with that row highlighted.
 - The foot of the palette says what a change keeps: the name and the connections. Settings that
   the new component does not have go, and undo puts them back. A choice of the current component
   changes nothing.
