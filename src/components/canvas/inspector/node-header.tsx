@@ -232,18 +232,18 @@ export function NodeHeader({
             <div className="flex flex-col gap-1 p-4">
               {card && <div className="mb-2">{card}</div>}
               {readings.map((reading) => (
-                <div key={reading.label} className="flex flex-col gap-1">
-                  <Reading
-                    label={reading.label}
-                    value={reading.value}
-                    noValueReason={reading.noValueReason}
-                    mark={reading.mark}
-                    info={reading.info}
-                  />
-                  {reading.note && (
-                    <p className="text-xs text-muted-foreground-subtle">{reading.note}</p>
-                  )}
-                </div>
+                <Reading
+                  key={reading.label}
+                  label={reading.label}
+                  value={reading.value}
+                  noValueReason={reading.noValueReason}
+                  mark={
+                    <>
+                      {reading.mark}
+                      {reading.source}
+                    </>
+                  }
+                />
               ))}
             </div>
           )}

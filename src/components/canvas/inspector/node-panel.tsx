@@ -4,7 +4,7 @@ import { Fragment, useId } from "react";
 
 import { getEffectiveOwners } from "kzkt/design/owners";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
-import { findErrorSources } from "kzkt/simulation/figure-sources";
+import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
@@ -14,7 +14,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { formatErrorRate, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { formatErrorRate, formatUtilisation } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
@@ -26,11 +26,12 @@ import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
 import { NodeName, useNameEditing } from "./node-name";
-import { buildNodeReadings } from "./node-readings";
+import { buildNodeReadings, formatCostReading } from "./node-readings";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
+import { buildReadingSources } from "./reading-sources";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import { LineInput, LinePart, SettingGroup, SettingLine } from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
@@ -90,10 +91,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
   const utilisationReading = state ? formatUtilisationReading(state.utilisation, shedAbove) : "";
-  // What the fleet dropped of what its limit let in. The limit's refusals are the status reading's.
-  const admittedRps = state ? (state.rateLimit?.conformingRps ?? state.offeredRps) : 0;
-  const shedByTheFleet =
-    state && admittedRps > 0 ? Math.max(0, admittedRps - state.throughputRps) / admittedRps : 0;
   const statusReading =
     state?.status === "limited"
       ? `${formatErrorRate(getRefusedShare(state))} refused`
@@ -123,18 +120,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     state?.status === "limited"
       ? statusReading
       : formatUtilisation(state?.utilisation ?? 0, shedAbove);
-  // Each figure opens its own formula: the status the utilisation one, the pool's rate the pool one.
-  const poolFormulaInfo = state?.ceilingDerivation && (
-    <FormulaInfo
-      subject="Formula for the rate the pool serves"
-      formula={{
-        derivation: state.ceilingDerivation,
-        resultUnit: "rps",
-        component,
-        statedParams: node.params,
-      }}
-    />
-  );
   const utilisationFormulaInfo = state?.derivation && (
     <FormulaInfo
       subject="Formula for utilisation"
@@ -146,21 +131,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       }}
     />
   );
-  const readings = state
-    ? buildNodeReadings(component.archetype, state, {
-        shedByTheFleet,
-        costMark: costTier && <ConfidenceMark {...costTier} />,
-        ...(state.ceilingDerivation && {
-          servesUp: {
-            value: `${formatRps(state.ceilingDerivation.result)} rps`,
-            info: poolFormulaInfo,
-          },
-        }),
-        ...(state.status === "limited" && {
-          shedNote: `Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`,
-        }),
-      })
-    : undefined;
 
   const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
   const solution = useSolution();
@@ -173,6 +143,25 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       edges: design.edges,
       shedAbove,
       mainErrorSource: errorSources.main,
+    });
+  const hasSources = state !== undefined && !hasNoAnswers(state);
+  const readings =
+    state &&
+    buildNodeReadings(component.archetype, state, {
+      costMark: costTier && <ConfidenceMark {...costTier} />,
+      ...(hasSources && {
+        sources: buildReadingSources(
+          {
+            node,
+            component,
+            state,
+            cause,
+            errorSources,
+            waitSources: findWaitSources(node.id, design, solution),
+          },
+          formatCostReading(state),
+        ),
+      }),
     });
   const failedShare =
     state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;

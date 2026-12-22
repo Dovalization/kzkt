@@ -189,7 +189,7 @@ function CauseLine({ cause }: { cause: ReactNode }) {
   return (
     <div
       data-slot="health-cause"
-      className="col-span-full -mt-1.5 grid h-6 grid-cols-subgrid items-start font-sans text-xs text-muted-foreground"
+      className="col-span-full grid h-6 grid-cols-subgrid items-start font-sans text-xs text-muted-foreground"
     >
       <span aria-hidden className="relative h-4">
         <span className="absolute -top-px left-[6.5px] h-[9.5px] w-[9.5px] rounded-bl-[4px] border-b border-l border-muted-foreground-subtle" />
@@ -239,7 +239,9 @@ export function HealthCard({ cells, info }: HealthCardProps) {
             <Fragment key={cell.kind}>
               <div
                 className={cn(
-                  "col-span-full grid h-8 grid-cols-subgrid items-center",
+                  "col-span-full grid grid-cols-subgrid items-center",
+                  // The 6 px under a status with a cause go to the cause, so no focus ring crosses it.
+                  cell.cause ? "h-[26px] pt-1.5" : "h-8",
                   index > 0 && "border-t border-border",
                 )}
               >

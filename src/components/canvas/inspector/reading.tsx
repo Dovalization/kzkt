@@ -17,8 +17,6 @@ interface ReadingProps {
   noValueReason?: string | undefined;
   /** A mark beside the label — how good the registry's figure is, where it is soft. */
   mark?: ReactNode;
-  /** A control after the value, as the ⓘ that opens the formula behind it. */
-  info?: ReactNode;
 }
 
 interface NoValueProps {
@@ -33,14 +31,7 @@ interface NoValueProps {
  * string copied around: a stack of readings that disagree about alignment
  * reads as unrelated facts instead of one measurement.
  */
-export function Reading({
-  label,
-  value,
-  isWorse = false,
-  noValueReason,
-  mark,
-  info,
-}: ReadingProps) {
+export function Reading({ label, value, isWorse = false, noValueReason, mark }: ReadingProps) {
   const shownValue = noValueReason ? (
     <NoValue reason={noValueReason} />
   ) : (
@@ -56,7 +47,6 @@ export function Reading({
         <span className={cn("font-mono text-sm", isWorse && TEXT_TONE[STATUS_COLOUR.saturated])}>
           {shownValue}
         </span>
-        {info}
       </span>
     </div>
   );
