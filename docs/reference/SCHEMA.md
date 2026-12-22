@@ -126,6 +126,13 @@ as itself, so the schema refuses them at load. Name another component by its tit
 **`affects` on a parameter** names the solver inputs that the parameter feeds. A parameter that
 affects nothing is a note. So a reader can see which controls move the numbers.
 
+**Each setting has a scope: the whole node, or each replica.** `SOLVER_FIELD_SCOPE` gives the scope
+of each solver field, and a parameter takes the scope of the fields that it affects. Shards and key
+skew hold for the node, because the solver splits the keys across all of its machines. Each other
+field is a figure of one replica, which the solver multiplies by the replicas that run. A parameter
+that affects nothing states `scope`, and the schema refuses `scope` beside `affects`. The inspector
+reads the scope to put a setting in Fleet or in Performance, so the layout has no list of its own.
+
 **A text parameter never reaches the solver.** It is for the language layer. That boundary stops
 the plausibility of a language model from going into the numbers (CLAUDE.md, invariant 10).
 

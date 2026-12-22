@@ -1,0 +1,27 @@
+# A number that feeds a solver field takes its scope from that field. A second answer beside
+# it could only disagree.
+schema: kzkt/component@1
+id: broken.scope_beside_affects
+title: Broken
+archetype: stream
+category: messaging
+summary: States a scope on a param that affects a solver field.
+ports:
+  in:
+    - key: produce
+      label: Produced by
+params:
+  - key: shards
+    label: Partitions
+    kind: number
+    min: 1
+    max: 64
+    step: 1
+    default: 1
+    affects: [shards]
+    scope: replica
+baseline:
+  replicaCapacityRps: 40000
+  confidence:
+    replicaCapacityRps:
+      tier: estimate

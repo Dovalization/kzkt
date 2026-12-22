@@ -67,6 +67,7 @@ params:
   - key: strategy
     label: Sharding strategy
     kind: enum
+    scope: node
     default: hash
     help: This setting changes no figure, because the solver does not model it yet.
     options:
