@@ -41,7 +41,7 @@ beforeEach(() => {
 
 const GITHUB = { gitProvider: "github", host: "github.com" } as const;
 const RETURN_TO = "returnTo=%2Fdesigns%2Flocal%2Fpublic%2Fcheckout";
-const FIXED = "Every commit here is sent, in order, under the message it was written with.";
+const COMMITS = /Every commit here is sent, in order/;
 
 describe("publishing with nowhere to go yet", () => {
   it("says that a deployment has no Git provider, and offers no step", async () => {
@@ -91,6 +91,9 @@ describe("publishing with nowhere to go yet", () => {
 
     expect(await dialog.findByText(text)).toBeDefined();
     expect(dialog.getByRole("link", { name: label }).getAttribute("href")).toBe(href);
+    // The sentence is what the dialog says of itself, and nothing competes with it.
+    expect(screen.getByRole("dialog", { description: text })).toBeDefined();
+    expect(dialog.queryByText(COMMITS)).toBeNull();
   });
 
   it("remembers that it was open, when a person leaves by one of its links", async () => {
@@ -105,19 +108,13 @@ describe("publishing with nowhere to go yet", () => {
     expect(sessionStorage.getItem("kzkt.publish-return")).toBe("/designs/local/public/checkout");
   });
 
-  it("says that the list is of installed repositories only where it lists some", async () => {
-    const target = {
-      ...GITHUB,
-      projectPath: "acme/designs",
-      defaultBranch: "main",
-      isPrivate: true,
-    };
-    const { unmount } = await openWithTargets([]);
-    expect(await screen.findByText(FIXED)).toBeDefined();
-    unmount();
+  it("says what publishing sends only where there is a repository to pick", async () => {
+    await openWithTargets([
+      { ...GITHUB, projectPath: "acme/designs", defaultBranch: "main", isPrivate: true },
+    ]);
 
-    await openWithTargets([target]);
-    expect(await screen.findByText(/repositories KZKT was installed on/)).toBeDefined();
+    expect(await screen.findByRole("dialog", { description: COMMITS })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDefined();
   });
 
   it("gives any other failure in its own words, and no link", async () => {

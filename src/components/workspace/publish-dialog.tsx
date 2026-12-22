@@ -7,9 +7,8 @@ import { Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { useReturnAddress } from "@/components/git-provider/connection-link";
-import { ConnectionStep, STEP_LINK_CLASS } from "@/components/git-provider/connection-step";
-import { Button } from "@/components/ui/button";
+import { ConnectionLink, useReturnAddress } from "@/components/git-provider/connection-link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,13 +19,18 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { toPublishObstacle } from "@/components/workspace/publish-obstacle";
 import { writePublishReturn } from "@/components/workspace/publish-return";
-import { GIT_PROVIDER_NAME } from "@/git-provider/config";
+import { cn } from "@/shared/utils/cn";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
 
-import type { ConnectionPlace, PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { PublishTarget } from "@/app/designs/actions";
+import type { PublishStep, Targets } from "@/components/workspace/publish-obstacle";
 import type { ReactElement } from "react";
+
+const LISTED_DESCRIPTION =
+  "Every commit here is sent, in order, under the message it was written with. These are the repositories KZKT was installed on — nothing new is created.";
 
 interface PublishDialogProps {
   workspaceId: string;
@@ -38,19 +42,14 @@ interface PublishDialogProps {
   isInitiallyOpen?: boolean | undefined;
 }
 
-/** What the picker has, or has not yet, or could not get. */
-type Targets =
-  | { kind: "unopened" }
-  | { kind: "loading" }
-  | { kind: "loaded"; listing: PublishTargets }
-  /** Nobody is signed in, so there is no connection to ask. */
-  | { kind: "signed-out" }
-  | { kind: "failed"; reason: string };
-
 interface TargetListProps {
-  targets: Targets;
+  targets: readonly PublishTarget[];
   publishing: string | undefined;
   onPublish: (target: PublishTarget) => void;
+}
+
+interface PublishStepsProps {
+  steps: readonly PublishStep[];
   /** A link here leaves the app, and the person comes back to this dialog. */
   onLeave: () => void;
 }
@@ -133,10 +132,10 @@ export function PublishDialog({
     router.push(sceneHref.repositoryDesign(target.host, target.projectPath, design));
   };
 
-  const hasTargets =
-    targets.kind === "loaded" &&
-    targets.listing.kind === "listed" &&
-    targets.listing.targets.length > 0;
+  const isWaiting = targets.kind === "loading" || targets.kind === "unopened";
+  const obstacle = toPublishObstacle(targets);
+  const listed =
+    targets.kind === "loaded" && targets.listing.kind === "listed" ? targets.listing.targets : [];
   const onLeave = () => {
     writePublishReturn(returnTo);
   };
@@ -153,122 +152,69 @@ export function PublishDialog({
       )}
 
       <DialogContent className="flex max-h-[70vh] flex-col gap-4">
-        <DialogHeader>
-          <DialogTitle>Publish this design</DialogTitle>
-          <DialogDescription>
-            Every commit here is sent, in order, under the message it was written with.
-            {hasTargets &&
-              " These are the repositories KZKT was installed on — nothing new is created."}
-          </DialogDescription>
-        </DialogHeader>
+        {isWaiting ? (
+          // As tall as the shortest answer with a button, so that the answer does not move the dialog.
+          <DialogHeader className="min-h-27">
+            <DialogTitle>Publish this design</DialogTitle>
+            <DialogDescription className="flex items-center gap-2">
+              <Spinner aria-hidden className="size-4" />
+              Asking your Git provider…
+            </DialogDescription>
+          </DialogHeader>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>Publish this design</DialogTitle>
+            <DialogDescription className={obstacle?.isFailure ? "text-destructive" : undefined}>
+              {obstacle?.sentence ?? LISTED_DESCRIPTION}
+            </DialogDescription>
+          </DialogHeader>
+        )}
 
-        <TargetList
-          targets={targets}
-          publishing={publishing}
-          onPublish={publish}
-          onLeave={onLeave}
-        />
+        {obstacle && obstacle.steps.length > 0 && (
+          <PublishSteps steps={obstacle.steps} onLeave={onLeave} />
+        )}
+        {listed.length > 0 && (
+          <TargetList targets={listed} publishing={publishing} onPublish={publish} />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** One provider's name, or your Git provider where there is none to name or more than one. */
-const toProviderNames = (places: readonly ConnectionPlace[]): string => {
-  const names = [...new Set(places.map(({ gitProvider }) => GIT_PROVIDER_NAME[gitProvider]))];
-  return names.length === 1 && names[0] !== undefined ? names[0] : "your Git provider";
-};
-
-function TargetList({ targets, publishing, onPublish, onLeave }: TargetListProps) {
+/** The links that clear an obstacle. The first one is the one to take, so it is the primary one. */
+function PublishSteps({ steps, onLeave }: PublishStepsProps) {
   const returnTo = useReturnAddress();
-
-  if (targets.kind === "loading" || targets.kind === "unopened") {
-    return (
-      <p className="flex items-center gap-2 py-6 text-sm leading-relaxed text-muted-foreground">
-        <Spinner aria-hidden className="size-4" />
-        Asking your Git provider…
-      </p>
-    );
-  }
-
-  if (targets.kind === "signed-out") {
-    const signInHref = sceneHref.signIn(returnTo);
-    return (
-      <div className="flex flex-col items-start gap-3 py-6">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Sign in to publish this design. It stays in this browser.
-        </p>
-        <a href={signInHref} className={STEP_LINK_CLASS} onClick={onLeave}>
-          Sign in
-        </a>
-      </div>
-    );
-  }
-
-  if (targets.kind === "failed") {
-    return <p className="py-6 text-sm leading-relaxed text-destructive">{targets.reason}</p>;
-  }
-
-  if (targets.listing.kind === "unconnected") {
-    if (targets.listing.connectable.length === 0) {
-      return (
-        <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-          This deployment has no Git provider. Designs stay in this browser.
-        </p>
-      );
-    }
-    const connectSteps = targets.listing.connectable.map((place) => ({
-      ...place,
-      kind: "connect" as const,
-      label: `Connect ${GIT_PROVIDER_NAME[place.gitProvider]}`,
-    }));
-    return (
-      <ConnectionStep steps={connectSteps} onLeave={onLeave}>
-        Connect a Git provider to publish this design. It stays in this browser until then.
-      </ConnectionStep>
-    );
-  }
-
-  if (targets.listing.kind === "unauthorized") {
-    const reconnectSteps = targets.listing.refused.map((place) => ({
-      ...place,
-      kind: "connect" as const,
-      label: `Reconnect ${GIT_PROVIDER_NAME[place.gitProvider]}`,
-    }));
-    return (
-      <ConnectionStep steps={reconnectSteps} onLeave={onLeave}>
-        {toProviderNames(targets.listing.refused)} refused this connection, so KZKT cannot list your
-        repositories. Reconnect to use it again. Your design stays in this browser.
-      </ConnectionStep>
-    );
-  }
-
-  if (targets.listing.kind === "unavailable") {
-    return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        Your Git provider could not answer just now. Nothing has been sent.
-      </p>
-    );
-  }
-
-  if (targets.listing.targets.length === 0) {
-    const { choosable } = targets.listing;
-    const choiceSteps = choosable.map((place) => ({
-      ...place,
-      kind: "choose-repositories" as const,
-      label: "Choose repositories",
-    }));
-    return (
-      <ConnectionStep steps={choiceSteps} onLeave={onLeave}>
-        KZKT has no repository to write to yet. Choose which ones it may use on{" "}
-        {toProviderNames(choosable)}.
-      </ConnectionStep>
-    );
-  }
+  const signInHref = sceneHref.signIn(returnTo);
 
   return (
+    <div className="flex flex-wrap gap-2">
+      {steps.map((step, index) => {
+        const className = cn(
+          buttonVariants({ variant: index === 0 ? "default" : "outline", size: "sm" }),
+        );
+        return step.kind === "sign-in" ? (
+          <a key={step.kind} href={signInHref} className={className} onClick={onLeave}>
+            {step.label}
+          </a>
+        ) : (
+          <ConnectionLink
+            key={`${step.kind}:${step.host}`}
+            action={step}
+            className={className}
+            onClick={onLeave}
+          >
+            {step.label}
+          </ConnectionLink>
+        );
+      })}
+    </div>
+  );
+}
+
+function TargetList({ targets, publishing, onPublish }: TargetListProps) {
+  return (
     <ul className="flex flex-col overflow-y-auto">
-      {targets.listing.targets.map((target) => (
+      {targets.map((target) => (
         <li
           key={`${target.host}/${target.projectPath}`}
           className="flex items-center justify-between gap-4 border-b border-border py-2 last:border-b-0"

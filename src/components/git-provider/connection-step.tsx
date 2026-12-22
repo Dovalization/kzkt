@@ -10,13 +10,12 @@ interface ConnectionStepProps {
   children: ReactNode;
   /** The steps that clear it, one link each. Each comes back to this page. */
   steps: readonly (ConnectionAction & { label: string })[];
-  onLeave?: (() => void) | undefined;
 }
 
-export const STEP_LINK_CLASS = cn(buttonVariants({ variant: "outline", size: "sm" }));
+const STEP_LINK_CLASS = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
 /** What stops a person from using a repository, and the link that clears it. */
-export function ConnectionStep({ children, steps, onLeave }: ConnectionStepProps) {
+export function ConnectionStep({ children, steps }: ConnectionStepProps) {
   return (
     <div className="flex flex-col items-start gap-3 py-6">
       <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
@@ -25,7 +24,6 @@ export function ConnectionStep({ children, steps, onLeave }: ConnectionStepProps
           key={`${action.kind}:${action.host}`}
           action={action}
           className={STEP_LINK_CLASS}
-          onClick={onLeave}
         >
           {label}
         </ConnectionLink>
