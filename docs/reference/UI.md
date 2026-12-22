@@ -1675,8 +1675,8 @@ much, how long and how it fails.
 - The readings are "Carries", "Caller wait p50", "Caller wait p99" and "Errors". An async edge that
   nobody waits on has only "Carries" and "Errors".
 - A reading with a cause has an ⓘ, as on a node.
-  - Carries: the retries, the rate with them, the amplification and the attempts that time out. The
-    ⓘ shows only when there are some.
+  - Carries: the retries, the rate with them, the amplification and the answers that come later than
+    the timeout. The ⓘ shows only when there are some.
   - Caller wait p99: the p99 of the node at the other end, the network, the attempts and the
     timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2
     calls". With retries the solver gives no such term, and the row is "Calls at once". When the caller waits longest on this call, the panel says so and names the request
@@ -1687,8 +1687,9 @@ much, how long and how it fails.
   readings: "Carries", "Caller wait p99" and "Errors". The card has one tile, so the tile has the
   word, the figure and its unit: "Failing 54% errors". When the names are too long, each one is cut
   at its own end. The call and the label fold away, and a label in edit keeps its draft.
-- "Errors" counts calls after their retries, and "Attempts that time out" counts attempts. So the
-  second can be much higher than the first.
+- "Answers later than 60ms" is a share of the answers. "Timed out at 60ms", in the panel of Errors, is
+  a share of the calls, after their retries. A call that the node refuses gets no answer, so it is in
+  the second only as "Fails at". The first can then be 100% while the second is 45%.
 
 **The fields of an edge.** The fields stand on a grid of three equal columns, with a gap of
 12 px. The label of a field is above the field. Each field in a column starts at the same

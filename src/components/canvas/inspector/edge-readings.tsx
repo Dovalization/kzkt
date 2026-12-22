@@ -143,7 +143,16 @@ const buildStatusCell = (
   };
 };
 
-const buildCarriesPanel = ({ state, status }: EdgeSourcesInput): ReactNode => {
+/**
+ * `timeoutRate` is a share of the answers. An attempt that the target refuses gets no answer to wait
+ * for, so the calls that time out are a smaller share, and the panel of Errors has it.
+ */
+const describeLateAnswers = (timeoutMs: number | undefined): string =>
+  timeoutMs === undefined
+    ? "Answers after the timeout"
+    : `Answers later than ${formatLatency(timeoutMs)}`;
+
+const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;
   const isRetrying = status === "retrying" || attemptedRps - baseRps >= baseRps * ERROR_FLOOR;
   const isTimingOut = timeoutRate >= ERROR_FLOOR;
@@ -151,6 +160,7 @@ const buildCarriesPanel = ({ state, status }: EdgeSourcesInput): ReactNode => {
 
   const carriesText = `${formatRps(baseRps)} rps`;
   const amplificationText = formatAmplification(state);
+  const lateAnswersLabel = describeLateAnswers(timeoutMs);
   return (
     <SourcePanel reading="Carries" value={carriesText}>
       {isRetrying && (
@@ -160,7 +170,7 @@ const buildCarriesPanel = ({ state, status }: EdgeSourcesInput): ReactNode => {
           <PanelRow label="Amplification" value={amplificationText} />
         </>
       )}
-      {isTimingOut && <ShareRow label="Attempts that time out" share={timeoutRate} />}
+      {isTimingOut && <ShareRow label={lateAnswersLabel} share={timeoutRate} />}
     </SourcePanel>
   );
 };
