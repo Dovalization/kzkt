@@ -773,7 +773,7 @@ describe("the reading beside a card's meter", () => {
     expect(getMeterReading(ledger, 8000)).toBe("2.5k / 2.3k rps");
   });
 
-  it("does not count what a rate limit refuses in the capacity", () => {
+  it("leaves out what a rate limit refuses, so the two figures give the fill", () => {
     // One gateway of 15k with a limit of 800: it works on 800 of the 2.0k that it is offered.
     const limited = state({
       offeredRps: 2000,
@@ -783,7 +783,8 @@ describe("the reading beside a card's meter", () => {
       rateLimit: { limitRps: 800, conformingRps: 800 },
     });
 
-    expect(getMeterReading(limited, 15_000)).toBe("2.0k / 15k rps");
+    expect(getMeterReading(limited, 15_000)).toBe("800 / 15k rps");
+    expect(getMeterReading(limited, 0)).toBe("800 rps");
   });
 
   it("falls back to the nominal capacity for a node whose limit lets nothing in", () => {
@@ -795,7 +796,7 @@ describe("the reading beside a card's meter", () => {
       rateLimit: { limitRps: 0, conformingRps: 0 },
     });
 
-    expect(getMeterReading(closed, 15_000)).toBe("2.0k / 15k rps");
+    expect(getMeterReading(closed, 15_000)).toBe("0 / 15k rps");
   });
 
   it("falls back to the nominal capacity for a node that is offered nothing", () => {
