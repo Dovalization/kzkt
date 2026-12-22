@@ -5,16 +5,16 @@ import {
   sumRps,
   sumRpsAt,
 } from "./by-request-class";
-import {
-  getEdgeAttemptedRps,
-  getFirstAttemptLoads,
-  getNextLoads,
-  type ServedIteration,
-  serveIteration,
-} from "./ceiling";
+import { type ServedIteration, serveIteration } from "./ceiling";
 import { getCapacityAt, sumConformingRpsAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
+import {
+  getAllAttemptLoads,
+  getEdgeAttemptedRps,
+  getFirstAttemptLoads,
+  getNextLoads,
+} from "./offered-loads";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
@@ -735,6 +735,7 @@ const settleInPasses = (
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };
 
+/** The storm start where a wait cycle leaves no order of the callers to sweep in. */
 const STORM_FACTOR = 20;
 
 /**
@@ -759,14 +760,15 @@ export function propagate(
   const start =
     from === "calm"
       ? calm
-      : new Map(
+      : (getAllAttemptLoads(declaredIndex, entries) ??
+        new Map(
           [...calm].map(([nodeId, rates]): [string, RequestClassRates] => [
             nodeId,
             new Map(
               [...rates].map(([requestClassId, rate]) => [requestClassId, rate * STORM_FACTOR]),
             ),
           ]),
-        );
+        ));
 
   const {
     settled: result,
