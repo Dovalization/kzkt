@@ -138,6 +138,18 @@ export const Unavailable: Story = {
   },
 };
 
+/** Choose repositories shows also where some are chosen, because it is the way to add one. */
+export const RepositoriesChosen: Story = {
+  args: {
+    connections: [{ ...SIGNED_IN_WITH, capability: "repositories" }],
+    installUrls: { "github:github.com": "https://github.com/apps/kzkt/installations/new" },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/with repository access/i)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Choose repositories" })).toBeVisible();
+  },
+};
+
 /**
  * The one connection with no Disconnect, asserted rather than eyeballed.
  *

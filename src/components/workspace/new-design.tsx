@@ -31,7 +31,7 @@ import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 import { StoreIcon } from "./store-icon";
 
-import type { PublishTarget, PublishTargets, RefusedConnection } from "@/app/designs/actions";
+import type { ConnectionPlace, PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { GitProvider } from "@/git-provider/identity";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
@@ -52,7 +52,7 @@ import type { ReactNode } from "react";
  */
 
 interface RefusedConnectionNoticeProps {
-  connection: RefusedConnection;
+  connection: ConnectionPlace;
 }
 
 /** A Git provider this deployment can connect, and whether this account has. */

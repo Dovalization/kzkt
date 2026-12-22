@@ -143,6 +143,7 @@ const twoRepositories: NonNullable<Parameters<typeof NewDesign>[0]["fetchTargets
   success: true,
   data: {
     kind: "listed",
+    repositoryChoices: [],
     targets: [
       {
         gitProvider: "github",
@@ -213,6 +214,7 @@ const githubRepository: NonNullable<
   success: true,
   data: {
     kind: "listed",
+    repositoryChoices: [],
     targets: [
       {
         gitProvider: "github",
@@ -268,7 +270,10 @@ export const NothingToWrite: Story = {
         repositoryChoiceUrl: "https://gitlab.com/projects/new",
       },
     ],
-    fetchTargets: async () => ({ success: true, data: { kind: "listed", targets: [] } }),
+    fetchTargets: async () => ({
+      success: true,
+      data: { kind: "listed", targets: [], repositoryChoices: [] },
+    }),
   },
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
