@@ -113,7 +113,7 @@ describe("the full card", () => {
   it("never colours the status word", () => {
     render(<HealthCard cells={WITH_SHEDDING} />);
 
-    expect(screen.getByText("Shedding")).toHaveClass("text-muted-foreground");
+    expect(screen.getByText("Shedding")).toHaveClass("text-foreground");
     expect(screen.getByText("Shedding")).not.toHaveClass(TEXT_TONE["status-shedding"]);
   });
 
@@ -141,6 +141,33 @@ describe("the full card", () => {
     expect(mark.closest("button")).toBeNull();
     expect(mark.closest("[data-slot=health-card] > *")).toBe(
       screen.getAllByRole("button")[0]?.parentElement,
+    );
+  });
+
+  it("puts a cause under the status, before the next row, and outside its button", () => {
+    const [now, ...others] = WITH_SHEDDING;
+    if (!now) throw new Error("the card should have a Now cell");
+    render(
+      <HealthCard cells={[{ ...now, cause: <span>one hot shard is full</span> }, ...others]} />,
+    );
+    const cause = screen.getByText("one hot shard is full");
+
+    expect(cause.closest("button")).toBeNull();
+    expect([...(cause.closest("[data-slot=health-card]")?.children ?? [])]).toEqual([
+      screen.getByRole("button", { name: /^Shedding/ }).parentElement,
+      cause.closest("[data-slot=health-cause]"),
+      screen.getByRole("button", { name: /^Headroom/ }).parentElement,
+      screen.getByRole("button", { name: /^If this dies/ }).parentElement,
+    ]);
+  });
+
+  it("wears the board's mark for errors when requests fail behind a quiet status", () => {
+    const failing = { ...CELLS[0], isFailing: true, tone: "status-saturated" } as HealthCellWords;
+    render(<HealthCard cells={[failing, ...CELLS.slice(1)]} />);
+
+    expect(iconOf(screen.getByRole("button", { name: /^Healthy/ }))).toHaveClass(
+      "lucide-x",
+      TEXT_TONE["status-saturated"],
     );
   });
 
