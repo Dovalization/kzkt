@@ -25,9 +25,6 @@ interface GroupPanelProps {
 
 const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
 
-const GROUP_OWNERS_EMPTY_TEXT =
-  "No owners. A node in this group with none of its own takes the owners of the nearest group that names some.";
-
 /** A group's own panel: rename, tag, and its member nodes, add or remove. */
 export function GroupPanel({ group }: GroupPanelProps) {
   const store = useDesignStore();
@@ -165,11 +162,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
       </section>
 
       <Separator />
-      <OwnersField
-        owners={group.owners ?? []}
-        emptyText={GROUP_OWNERS_EMPTY_TEXT}
-        onChange={writeOwners}
-      />
+      <OwnersField owners={group.owners ?? []} onChange={writeOwners} />
 
       <Separator />
       <section className="flex flex-col gap-2 p-4">

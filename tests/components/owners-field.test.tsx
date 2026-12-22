@@ -29,7 +29,11 @@ const scene = (design: Design): CanvasScene => ({
   design: { id: "design-id", design, workload: undefined },
 });
 
-function Panels({ kind }: { kind: "node" | "group" }) {
+interface PanelsProps {
+  kind: "node" | "group";
+}
+
+function Panels({ kind }: PanelsProps) {
   const store = useDesignStore();
   const held = useDesign((state) => state.design);
   const node = held.nodes.find((each) => each.id === "api");
@@ -59,9 +63,9 @@ function Panels({ kind }: { kind: "node" | "group" }) {
   );
 }
 
-const mount = (kind: "node" | "group") =>
+const mount = (kind: "node" | "group", design: Design = START) =>
   render(
-    <CanvasProviders scene={scene(START)}>
+    <CanvasProviders scene={scene(design)}>
       <Panels kind={kind} />
     </CanvasProviders>,
   );
@@ -72,19 +76,20 @@ const readWritten = (): { owners?: string[] } =>
 describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("start empty, and say so", () => {
     mount(kind);
-    expect(screen.getByText(/^No owners/)).toBeDefined();
+    expect(screen.getByText("None")).toBeDefined();
+    expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
     expect(readWritten().owners).toBeUndefined();
   });
 
-  it("gain an owner from the field, and one undo takes it back", async () => {
+  it("gain owners from a field that Add opens, and one undo takes the last back", async () => {
     const user = userEvent.setup();
     mount(kind);
 
-    await user.type(screen.getByLabelText("Add an owner"), "  Payments {Enter}");
+    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "  Payments {Enter}");
     expect(readWritten().owners).toEqual(["Payments"]);
 
-    await user.type(screen.getByLabelText("Add an owner"), "Risk");
-    await user.click(screen.getByRole("button", { name: "Add owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Risk{Enter}");
     expect(readWritten().owners).toEqual(["Payments", "Risk"]);
 
     await act(async () => {
@@ -97,18 +102,80 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
     const user = userEvent.setup();
     mount(kind);
 
-    await user.type(screen.getByLabelText("Add an owner"), "Payments{Enter}");
-    await user.type(screen.getByLabelText("Add an owner"), "Payments{Enter}");
+    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
     expect(readWritten().owners).toEqual(["Payments"]);
+  });
+
+  it("close the field on Escape with nothing added, and give the focus back to Add", async () => {
+    const user = userEvent.setup();
+    mount(kind);
+
+    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Escape}");
+    expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add an owner" })).toHaveFocus();
+    expect(readWritten().owners).toBeUndefined();
+  });
+
+  it("keep a typed name when the field loses the focus", async () => {
+    const user = userEvent.setup();
+    mount(kind);
+
+    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments");
+    await user.tab();
+    expect(readWritten().owners).toEqual(["Payments"]);
+    expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
   });
 
   it("drop the key when the last one goes, so no empty list is written", async () => {
     const user = userEvent.setup();
     mount(kind);
 
-    await user.type(screen.getByLabelText("Add an owner"), "Payments{Enter}");
+    await user.click(screen.getByRole("button", { name: "Add an owner" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
     await user.click(screen.getByRole("button", { name: "Remove Payments as owner" }));
     expect(readWritten()).not.toHaveProperty("owners");
-    expect(screen.getByText(/^No owners/)).toBeDefined();
+    expect(screen.getByText("None")).toBeDefined();
+  });
+});
+
+describe("a node with no owners of its own", () => {
+  const OWNED_GROUP: Design = {
+    ...START,
+    groups: [
+      { id: "payments", label: "Payments", tags: [], childIds: ["api"], owners: ["billing"] },
+    ],
+  };
+
+  it("shows its group's owners as dashed chips with no remove, and names the group", () => {
+    mount("node", OWNED_GROUP);
+
+    expect(
+      screen.getByRole("button", { name: "billing, inherited from Payments" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove billing/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
+  });
+
+  it("opens the group in the inspector from the group's name", async () => {
+    const user = userEvent.setup();
+    mount("node", OWNED_GROUP);
+
+    await user.click(screen.getByRole("button", { name: "Payments" }));
+    const selection = window.interactionStore?.getState().selection;
+    expect(selection ? [...selection.groups] : []).toEqual(["payments"]);
+  });
+
+  it("takes owners of its own in place of the group's from Replace", async () => {
+    const user = userEvent.setup();
+    mount("node", OWNED_GROUP);
+
+    await user.click(screen.getByRole("button", { name: "Replace the inherited owners" }));
+    await user.type(screen.getByRole("textbox", { name: "New owner" }), "risk{Enter}");
+    expect(readWritten().owners).toEqual(["risk"]);
+    expect(screen.queryByRole("button", { name: /inherited from/ })).toBeNull();
   });
 });

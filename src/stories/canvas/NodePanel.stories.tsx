@@ -326,7 +326,7 @@ export const WithOwners: Story = {
 
 /**
  * A node with no owners of its own, inside a group that names some. The panel shows the group's
- * owners as dashed chips, with the group's name, and says that typing one replaces them (ADR-048).
+ * owners as dashed chips with no remove, the group's name as a link, and Replace (ADR-048).
  */
 export const InheritsOwners: Story = {
   args: argsFor(NODE.orders, 1),
@@ -348,9 +348,11 @@ export const InheritsOwners: Story = {
   ],
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    await expect(panel.getByText("payments")).toBeVisible();
-    await expect(panel.getByText("from Checkout zone")).toBeVisible();
-    await expect(panel.getByText("Inherited. Type an owner here to replace it.")).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "payments, inherited from Checkout zone" }),
+    ).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Checkout zone" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Replace the inherited owners" })).toBeVisible();
     await expect(panel.queryByRole("button", { name: "Remove payments as owner" })).toBeNull();
   },
 };

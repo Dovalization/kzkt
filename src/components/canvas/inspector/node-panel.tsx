@@ -253,9 +253,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   );
 }
 
-const NODE_OWNERS_EMPTY_TEXT =
-  "No owners of its own. It takes the owners of the nearest group that names some.";
-
 function NodeOwnersField({ node }: { node: NodeInstance }) {
   const store = useDesignStore();
   const groups = useDesign((state) => state.design.groups);
@@ -263,7 +260,10 @@ function NodeOwnersField({ node }: { node: NodeInstance }) {
   const inherited =
     effective.inheritedFrom === undefined
       ? undefined
-      : { owners: effective.owners, groupLabel: effective.inheritedFrom.label };
+      : {
+          owners: effective.owners,
+          group: { id: effective.inheritedFrom.id, label: effective.inheritedFrom.label },
+        };
 
   const writeOwners = (owners: string[], label: string) => {
     const command =
@@ -276,7 +276,6 @@ function NodeOwnersField({ node }: { node: NodeInstance }) {
   return (
     <OwnersField
       owners={node.owners ?? []}
-      emptyText={NODE_OWNERS_EMPTY_TEXT}
       {...(inherited === undefined ? {} : { inherited })}
       onChange={writeOwners}
     />
