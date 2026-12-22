@@ -28,7 +28,7 @@ caveats:
   - Does not run for free either; a container beside every replica is real CPU
     and memory, charged per replica rather than per fleet
 
-icon: cable
+icon: graph-ring
 
 ports:
   in:
