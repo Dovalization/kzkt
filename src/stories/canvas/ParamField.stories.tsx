@@ -61,6 +61,7 @@ const FRACTION: Param = {
   key: "hitRate",
   label: "Hit rate",
   kind: "number",
+  unit: "share",
   min: 0,
   max: 0.99,
   step: 0.01,
