@@ -430,8 +430,13 @@ export function attachKeyboardControls({
      * said. It reaches a key at all because a refused release keeps the cards in
      * hand — at which point Escape is the ONLY way out, since the pointer that
      * would have ended the gesture already came up.
+     *
+     * A new edge and a marquee write nothing until they land either, so Escape
+     * puts them back too, and the selection stays what it was.
      */
-    if (gesture.kind === "move" && event.key === "Escape") {
+    const isAbandonedByEscape =
+      gesture.kind === "move" || gesture.kind === "newEdge" || gesture.kind === "marquee";
+    if (isAbandonedByEscape && event.key === "Escape") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
