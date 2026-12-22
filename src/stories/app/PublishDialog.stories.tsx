@@ -66,9 +66,7 @@ export const NowhereToPublish: Story = {
 
     await waitFor(
       () => {
-        expect(owner.getByRole("dialog").textContent).toMatch(
-          /could not|not installed|rejected|signed in/i,
-        );
+        expect(owner.getByRole("dialog").textContent).toMatch(/sign in to publish this design/i);
       },
       { timeout: 5000 },
     );

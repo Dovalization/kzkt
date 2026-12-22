@@ -175,6 +175,8 @@ export const sceneHref = {
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "repository", host, projectPath }))}`,
   repositoryDesign: (host: string, projectPath: string, name: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "design", host, projectPath, designName: name }))}`,
+  /** The sign-in page, which comes back to `returnTo`, a path of this app. */
+  signIn: (returnTo: string) => `/sign-in?callbackUrl=${encodeURIComponent(returnTo)}`,
   connect: (gitProvider: string, host?: string) =>
     host === undefined
       ? `/connect/${gitProvider}`

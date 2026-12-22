@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  *
  * Nothing has three causes and each sends somebody somewhere else: a GitHub
  * connection that never installed needs the second consent screen, a provider
- * whose credential was rejected needs signing in again, and one granted on zero
+ * whose credential was rejected needs a reconnect, and one granted on zero
  * repositories needs somebody to go back and pick some. A single "no
  * repositories" would answer none of them.
  */
@@ -53,7 +53,31 @@ export const Default: Story = {
     ],
     capability: "repositories",
     installUrl: INSTALL_URL,
+    reconnectHref: "/connect/github?host=github.com",
     gitProviderName: "GitHub",
+  },
+  play: async ({ canvas }) => {
+    // Also where some repositories are chosen: it is the way to add one.
+    await expect(
+      canvas.getByRole("link", { name: "Choose repositories on GitHub" }),
+    ).toHaveAttribute("href", INSTALL_URL);
+  },
+};
+
+/** A connection of a provider that this deployment has no client for. A reconnect is refused. */
+export const NotOnThisDeployment: Story = {
+  args: {
+    store: { workspaceId: "story", addressSegment: "ada" },
+    listing: "unauthorized",
+    repositories: [],
+    capability: "repositories",
+    installUrl: undefined,
+    reconnectHref: undefined,
+    gitProviderName: "GitHub",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/not available on this deployment/i)).toBeVisible();
+    expect(canvas.queryByRole("link")).toBeNull();
   },
 };
 
@@ -81,6 +105,9 @@ export const NestedProjectPath: Story = {
     gitProviderName: "GitLab",
     installUrl: undefined,
   },
+  play: async ({ canvas }) => {
+    expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
+  },
 };
 
 /**
@@ -97,11 +124,12 @@ export const NeedsInstall: Story = {
     repositories: [],
     capability: "identity",
     installUrl: INSTALL_URL,
+    reconnectHref: "/connect/github?host=github.com",
     gitProviderName: "GitHub",
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("link", { name: /choose repositories/i })).toBeVisible();
-    await expect(canvas.getByText(/separate step/i)).toBeVisible();
+    await expect(canvas.getByText(/choose which repositories KZKT may use/i)).toBeVisible();
   },
 };
 
@@ -119,6 +147,7 @@ export const InstalledOnNothing: Story = {
     repositories: [],
     capability: "repositories",
     installUrl: INSTALL_URL,
+    reconnectHref: "/connect/github?host=github.com",
     gitProviderName: "GitHub",
   },
   play: async ({ canvas }) => {
@@ -133,13 +162,14 @@ export const CredentialRejected: Story = {
     repositories: [],
     capability: "repositories",
     installUrl: "https://github.com/apps/kzkt-dev/installations/new",
+    reconnectHref: "/connect/github?host=github.com",
     gitProviderName: "GitHub",
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/rejected this connection/i)).toBeVisible();
+    await expect(canvas.getByText(/refused this connection/i)).toBeVisible();
     // The install link must NOT be offered here: it is the wrong remedy, and
     // offering it is exactly what sent somebody to the wrong screen.
-    await expect(canvas.getByRole("link", { name: /sign in again/i })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Reconnect GitHub" })).toBeVisible();
     expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
   },
 };
@@ -148,7 +178,7 @@ export const CredentialRejected: Story = {
  * The provider could not answer, which is nobody's fault and not durable.
  *
  * Distinct from a rejection because the connection is fine — telling somebody to
- * sign in again over a rate limit would be as wrong as the bug this replaced.
+ * reconnect over a rate limit would be as wrong as the bug this replaced.
  */
 export const ProviderUnavailable: Story = {
   args: {
@@ -157,6 +187,7 @@ export const ProviderUnavailable: Story = {
     repositories: [],
     capability: "repositories",
     installUrl: "https://github.com/apps/kzkt-dev/installations/new",
+    reconnectHref: "/connect/github?host=github.com",
     gitProviderName: "GitHub",
   },
   play: async ({ canvas }) => {

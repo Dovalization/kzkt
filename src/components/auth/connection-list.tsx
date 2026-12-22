@@ -64,9 +64,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   const isReconnectable =
     connection.credentialStatus === "expired" || connection.credentialStatus === "revoked";
   const isRepositoryChoiceOffered =
-    connection.credentialStatus === "active" &&
-    connection.capability === "identity" &&
-    installUrl !== undefined;
+    connection.credentialStatus === "active" && installUrl !== undefined;
 
   const handleDisconnect = () => {
     startTransition(async () => {
@@ -126,9 +124,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
           <span className="flex items-center gap-1">
             {/*
             The second consent, offered exactly where the first one is listed.
-            Only when it would change something: a connection already at `repos`
-            has installed, and a button that repeats a completed step reads as
-            the product not paying attention.
+            Also where some repositories are chosen: it is the way to add one.
           */}
             {isRepositoryChoiceOffered && (
               <a

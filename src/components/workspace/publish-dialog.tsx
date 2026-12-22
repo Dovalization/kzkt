@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { ConnectionStep } from "@/components/git-provider/connection-step";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -18,11 +19,11 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { cn } from "@/shared/utils/cn";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
 
-import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { ConnectionPlace, PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { ReactElement } from "react";
 
 interface PublishDialogProps {
@@ -38,6 +39,8 @@ type Targets =
   | { kind: "unopened" }
   | { kind: "loading" }
   | { kind: "loaded"; listing: PublishTargets }
+  /** Nobody is signed in, so there is no connection to ask. */
+  | { kind: "signed-out" }
   | { kind: "failed"; reason: string };
 
 interface TargetListProps {
@@ -58,11 +61,9 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
     setTargets({ kind: "loading" });
     void fetchPublishTargets().then((answer) => {
       if (!answer.success) announceIfUnauthorized(answer.statusCode);
-      setTargets(
-        answer.success
-          ? { kind: "loaded", listing: answer.data }
-          : { kind: "failed", reason: answer.message },
-      );
+      if (answer.success) setTargets({ kind: "loaded", listing: answer.data });
+      else if (answer.statusCode === 401) setTargets({ kind: "signed-out" });
+      else setTargets({ kind: "failed", reason: answer.message });
     });
   };
 
@@ -131,7 +132,15 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
   );
 }
 
+/** One provider's name, or your Git provider where there is none to name or more than one. */
+const toProviderNames = (places: readonly ConnectionPlace[]): string => {
+  const names = [...new Set(places.map(({ gitProvider }) => GIT_PROVIDER_NAME[gitProvider]))];
+  return names.length === 1 && names[0] !== undefined ? names[0] : "your Git provider";
+};
+
 function TargetList({ targets, publishing, onPublish }: TargetListProps) {
+  const pathname = usePathname();
+
   if (targets.kind === "loading" || targets.kind === "unopened") {
     return (
       <p className="flex items-center gap-2 py-6 text-sm leading-relaxed text-muted-foreground">
@@ -141,30 +150,40 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
     );
   }
 
+  if (targets.kind === "signed-out") {
+    return (
+      <ConnectionStep steps={[{ label: "Sign in", href: sceneHref.signIn(pathname) }]}>
+        Sign in to publish this design. It stays in this browser.
+      </ConnectionStep>
+    );
+  }
+
   if (targets.kind === "failed") {
     return <p className="py-6 text-sm leading-relaxed text-destructive">{targets.reason}</p>;
   }
 
-  if (targets.listing.kind === "unauthorized") {
+  if (targets.listing.kind === "unconnected") {
+    const connectSteps = targets.listing.connectable.map((gitProvider) => ({
+      label: `Connect ${GIT_PROVIDER_NAME[gitProvider]}`,
+      href: sceneHref.connect(gitProvider),
+    }));
     return (
-      <div className="flex flex-col items-start gap-3 py-6">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Your Git provider rejected this connection, so KZKT cannot see anywhere to publish to.
-          Signing in again replaces it — granting repository access will not help while the
-          connection itself is refused.
-        </p>
-        {/*
-          Straight at the fix rather than at the page that offers it, and a
-          plain anchor rather than a `Link` for the reason `repository-list.tsx`
-          uses one: this is an auth flow and wants a real navigation.
+      <ConnectionStep steps={connectSteps}>
+        Connect a Git provider to publish this design. It stays in this browser until then.
+      </ConnectionStep>
+    );
+  }
 
-          Nothing is lost by leaving. The design is committed to a repository in
-          this browser, which is what makes a working copy a working copy.
-        */}
-        <a href="/sign-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          Sign in again
-        </a>
-      </div>
+  if (targets.listing.kind === "unauthorized") {
+    const reconnectSteps = targets.listing.refused.map(({ gitProvider, host }) => ({
+      label: `Reconnect ${GIT_PROVIDER_NAME[gitProvider]}`,
+      href: sceneHref.connect(gitProvider, host),
+    }));
+    return (
+      <ConnectionStep steps={reconnectSteps}>
+        {toProviderNames(targets.listing.refused)} refused this connection, so KZKT cannot list your
+        repositories. Reconnect to use it again. Your design stays in this browser.
+      </ConnectionStep>
     );
   }
 
@@ -177,11 +196,16 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
   }
 
   if (targets.listing.targets.length === 0) {
+    const { repositoryChoices } = targets.listing;
+    const choiceSteps = repositoryChoices.map(({ url }) => ({
+      label: "Choose repositories",
+      href: url,
+    }));
     return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        KZKT is not installed on any repository yet. Choosing which repositories it may write to
-        happens on your Git provider.
-      </p>
+      <ConnectionStep steps={choiceSteps}>
+        KZKT has no repository to write to yet. Choose which ones it may use on{" "}
+        {toProviderNames(repositoryChoices)}.
+      </ConnectionStep>
     );
   }
 

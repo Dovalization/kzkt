@@ -353,6 +353,15 @@ export const withConnection = (
   return { ...connections, [connectionKey]: { ...connection, host, source } };
 };
 
+/**
+ * What a new sign-in keeps of the session before it: each connection that the person added. The one
+ * that came from the last sign-in goes, because the new sign-in brings its own.
+ */
+export const toKeptConnections = (connections: GitProviderConnections): GitProviderConnections =>
+  Object.fromEntries(
+    Object.entries(connections).filter(([, connection]) => connection.source !== "sign-in"),
+  );
+
 export const canDisconnect = (connection: GitProviderConnection): boolean =>
   connection.source !== "sign-in";
 

@@ -1,6 +1,5 @@
+import { ConnectionStep } from "@/components/git-provider/connection-step";
 import { RemoteRepositoryRows } from "@/components/git-provider/remote-repository-rows";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/shared/utils/cn";
 
 import type { GitProviderCapability } from "@/git-provider/identity";
 import type { ProviderRepository, RepositoryListing } from "@/git-provider/port";
@@ -20,6 +19,8 @@ interface RepositoryListProps {
   listing: RepositoryListing["kind"];
   /** Absent when there is nothing to install — GitLab, or an OAuth App. */
   installUrl: string | undefined;
+  /** Absent where this deployment has no client for the connection, so a reconnect is refused. */
+  reconnectHref: string | undefined;
   gitProviderName: string;
 }
 
@@ -29,20 +30,22 @@ export function RepositoryList({
   capability,
   listing,
   installUrl,
+  reconnectHref,
   gitProviderName,
 }: RepositoryListProps) {
   if (listing === "unauthorized") {
-    return (
-      <div className="flex flex-col items-start gap-3 py-6">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {gitProviderName} rejected this connection, so KZKT cannot read anything with it. Signing
-          in again replaces it — granting repository access will not help while the connection
-          itself is refused.
+    if (reconnectHref === undefined) {
+      return (
+        <p className="py-6 text-sm leading-relaxed text-muted-foreground">
+          This Git provider is not available on this deployment now.
         </p>
-        <a href="/sign-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          Sign in again
-        </a>
-      </div>
+      );
+    }
+    return (
+      <ConnectionStep steps={[{ label: `Reconnect ${gitProviderName}`, href: reconnectHref }]}>
+        {gitProviderName} refused this connection, so KZKT cannot read your repositories. Reconnect
+        to use it again.
+      </ConnectionStep>
     );
   }
 
@@ -55,22 +58,18 @@ export function RepositoryList({
     );
   }
 
+  const repositoryChoice =
+    installUrl === undefined
+      ? []
+      : [{ label: `Choose repositories on ${gitProviderName}`, href: installUrl }];
+
   if (repositories.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-3 py-6">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {capability === "repositories"
-            ? `Connected to ${gitProviderName}, and no repositories came back.`
-            : `Connected to ${gitProviderName}. Choosing which repositories KZKT may read is a separate step — it is the second consent screen, and it has not happened yet.`}
-        </p>
-        {installUrl && (
-          // A plain anchor rather than `Link`: this leaves the app entirely,
-          // and prefetching somebody's provider is not a thing to do quietly.
-          <a href={installUrl} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Choose repositories on {gitProviderName}
-          </a>
-        )}
-      </div>
+      <ConnectionStep steps={repositoryChoice}>
+        {capability === "repositories"
+          ? `Connected to ${gitProviderName}, and no repositories came back.`
+          : `Connected to ${gitProviderName}. Choose which repositories KZKT may use.`}
+      </ConnectionStep>
     );
   }
 
@@ -79,5 +78,16 @@ export function RepositoryList({
     IndexedDB. Everything above this line is still server-rendered: the three
     empty states need no browser and each sends somebody somewhere different.
   */
-  return <RemoteRepositoryRows store={store} repositories={repositories} />;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <div className="w-full">
+        <RemoteRepositoryRows store={store} repositories={repositories} />
+      </div>
+      {repositoryChoice.map(({ label, href }) => (
+        <a key={href} href={href} className="text-sm underline underline-offset-4">
+          {label}
+        </a>
+      ))}
+    </div>
+  );
 }
