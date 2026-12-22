@@ -537,14 +537,17 @@ and painting it warm would be the UI making a claim the solver never made.
 carries all that the system makes: each figure, and all of the board. `src/app/fonts.ts` declares
 the two faces and no other face. The product owner chose the two faces on 2026-12-21.
 
-- IBM Plex Sans is three files in `src/app/typefaces/ibm-plex-sans/`, one for each of the weights
+- IBM Plex Sans is nine files in `src/app/typefaces/ibm-plex-sans/`, three for each of the weights
   400, 500 and 600. IBM publishes them, and nobody changed them. The licence of Plex keeps the name
   "Plex" for such files. Thus do not make a subset of one.
+- The sans is three families in `--font-sans`, in this order: Latin-1, signs and complete. A page
+  preloads the Latin-1 files, 65 KB.
+- A browser fetches a file of the other two families only when a page shows a glyph of that file,
+  in the weight that the glyph uses. The signs have `→`, `≤`, `≥` and `≈`, about 8 KB for a weight.
+  The complete files have all the glyphs, which include Greek and Cyrillic.
 - A build needs no network for a face. From 2026-12-21 to 2026-12-22 the sans came from Google
   Fonts at build time, and a build failed when that request failed. The product owner reversed that
   on 2026-12-22.
-- Each file holds all the scripts of the face, which include Greek and Cyrillic. A page loads the
-  three files.
 - JetBrains Mono is a file in `src/app/typefaces/jetbrains-mono/`, and its README says how it was
   made. The latin file that Google serves has no `≤` and no `≥`, and this file has them.
 - The mono is set at 110%: its em is 909 units, not 1000, so each glyph is 1.1 times larger. At

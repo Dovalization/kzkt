@@ -34,6 +34,67 @@ import localFont from "next/font/local";
 export const ibmPlexSans = localFont({
   src: [
     {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Regular-Latin1.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Medium-Latin1.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-SemiBold-Latin1.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
+  display: "block",
+  // The next family in `--font-sans` draws what Latin-1 has not. A fallback face here would come
+  // before it.
+  adjustFontFallback: false,
+  variable: "--font-sans-loaded",
+});
+
+/**
+ * The arrows and the signs of mathematics, which Latin-1 has not. Without this family, one arrow
+ * would fetch a complete file. The range is the one that IBM's own style sheet gives these files.
+ */
+export const ibmPlexSansSigns = localFont({
+  src: [
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Regular-Pi.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-Medium-Pi.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/ibm-plex-sans/IBMPlexSans-SemiBold-Pi.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0E3F, U+2000-200D, U+2015, U+2028-2029, U+202F, U+2032-2033, U+2070, U+2074-2079, U+2080-2089, U+2113, U+2116, U+2126, U+212E, U+2150-2151, U+2153-215E, U+2190-2199, U+21A9-21AA, U+21B0-21B3, U+21B6-21B7, U+21BA-21BB, U+21C4, U+21C6, U+2202, U+2206, U+220F, U+2211, U+2215, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25CA, U+2713, U+274C, U+2B0E-2B11, U+ECE0, U+EFCC, U+FEFF, U+FFFD",
+    },
+  ],
+  display: "block",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-sans-signs",
+});
+
+/** Every glyph of the sans, for what the two families above have not. */
+export const ibmPlexSansComplete = localFont({
+  src: [
+    {
       path: "./typefaces/ibm-plex-sans/IBMPlexSans-Regular.woff2",
       weight: "400",
       style: "normal",
@@ -50,7 +111,8 @@ export const ibmPlexSans = localFont({
     },
   ],
   display: "block",
-  variable: "--font-sans-loaded",
+  preload: false,
+  variable: "--font-sans-complete",
 });
 
 export const jetbrainsMono = localFont({
@@ -82,4 +144,6 @@ export const jetbrainsMono = localFont({
  * which is why the tail is a safety net for a face that fails to LOAD rather
  * than for one that was never declared.
  */
-export const fontVariables = `${ibmPlexSans.variable} ${jetbrainsMono.variable}`;
+export const fontVariables = [ibmPlexSans, ibmPlexSansSigns, ibmPlexSansComplete, jetbrainsMono]
+  .map((font) => font.variable)
+  .join(" ");
