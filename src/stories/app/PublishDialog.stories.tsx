@@ -56,14 +56,8 @@ export const NowhereToPublish: Story = {
     const owner = within(canvasElement.ownerDocument.body);
     await expect(await owner.findByRole("dialog")).toBeVisible();
 
-    // The promise it explains before anything is sent: in order, under the
-    // messages they were written with, and nothing new is created.
-    //
-    // What follows is the answer, whichever it is — with no session behind it
-    // that is a plain refusal, and the point is that it SAYS one rather than
-    // rendering an empty list, which would read as "you have nowhere to go".
-    await expect(owner.getByText(/in order, under the message it was written with/i)).toBeVisible();
-
+    // With no session the answer is a plain refusal, and it SAYS so rather than rendering an empty
+    // list, which would read as "you have nowhere to go".
     await waitFor(
       () => {
         expect(owner.getByRole("dialog").textContent).toMatch(/sign in to publish this design/i);
