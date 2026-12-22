@@ -9,6 +9,10 @@ rule fires on says so here, because a build can go red with no change to the des
   edges join the same nodes in the same direction, for the same request classes and with the same
   settings, so the target gets the call twice. `kzkt check` reports the rule in this version and
   does not fail on it.
+- **A thread pool with measured service times can serve more.** The limit of the pool now reads how
+  much the measured times vary. The less they vary, the higher the limit, by up to 7.5%. An import
+  of traces marks its service times as measured. Other designs do not change, except a pool whose
+  p99 is equal to its p50: its served rate no longer falls at some steps as the traffic increases.
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.

@@ -83,6 +83,8 @@ export interface IterationWalk {
   poolWaits: Map<string, number>;
   /** The p99 of the pool wait in a node below its limit, once per node. */
   poolWaitP99ByNode: Map<string, number>;
+  /** `getFullServiceRps` of each full node, found once for the iteration. */
+  fullServiceRpsByNode: Map<string, number>;
   stepWaits: ReadonlyMap<string, number>;
   isTrial: boolean;
   /** The nodes with no ceiling whose pool is at its limit, which read the wait of a full queue. */
@@ -374,6 +376,7 @@ export const getHoldingTime = (
     serviceDemandMeanMs,
     callWaitMeanMs: Math.max(0, bareHoldingTimeMeanMs - serviceDemandMeanMs),
     ownWorkMeanMs,
+    variabilityRatio: round.designIndex.poolVariabilityRatios.get(nodeId) ?? 1,
   };
   const replicaCeilingRps = getClosedNetworkRps(network);
   return {
@@ -429,6 +432,47 @@ export const getEffectiveHoldingTimeMeanMs = (
   terms: NodeIterationTerms,
 ): number => getHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
 
+/**
+ * The rate that a full node empties its queue at. The limit of a measured pool can lie between the
+ * shed threshold and the rate of the node. The threshold admits less than that pool serves, so the
+ * search sets no ceiling, and the pool still holds back a queue that is full.
+ */
+const findFullServiceRps = (
+  iteration: IterationWalk,
+  nodeId: string,
+  terms: NodeIterationTerms,
+): number => {
+  const resolved = terms.entry?.resolved;
+  const isPoolRead =
+    resolved !== undefined &&
+    resolved.concurrency > 0 &&
+    !iteration.ceilings.has(nodeId) &&
+    iteration.designIndex.poolVariabilityRatios.has(nodeId);
+  if (!isPoolRead) return terms.serviceRps;
+
+  const { network } = getHoldingTime(iteration, nodeId, terms);
+  if (!network) return terms.serviceRps;
+  const poolRps = (terms.threads / resolved.concurrency) * getClosedNetworkRps(network);
+  const isAboveThreshold = poolRps >= terms.serviceRps * resolved.shedAbove;
+  return isAboveThreshold ? Math.min(terms.serviceRps, poolRps) : terms.serviceRps;
+};
+
+const getFullServiceRps = (
+  iteration: IterationWalk,
+  nodeId: string,
+  terms: NodeIterationTerms,
+): number => {
+  const known = iteration.fullServiceRpsByNode.get(nodeId);
+  if (known !== undefined) return known;
+
+  // A synchronous cycle asks for this node again while its hold is still being walked. That
+  // re-entry reads the rate that the node has with no pool, as in `getNodePoolWaitMeanMs`.
+  iteration.fullServiceRpsByNode.set(nodeId, terms.serviceRps);
+  const fullServiceRps = findFullServiceRps(iteration, nodeId, terms);
+  iteration.fullServiceRpsByNode.set(nodeId, fullServiceRps);
+  return fullServiceRps;
+};
+
 const getNodePoolWaitMeanMs = (
   round: IterationWalk,
   nodeId: string,
@@ -444,7 +488,7 @@ const getNodePoolWaitMeanMs = (
   if (terms.isFull) {
     const fullPoolWaitMeanMs = getPoolWaitMeanMs(
       terms.threads,
-      terms.serviceRps,
+      getFullServiceRps(round, nodeId, terms),
       getHoldingTimeMeanMs(round, nodeId, terms),
     );
     round.poolWaits.set(nodeId, fullPoolWaitMeanMs);
@@ -490,10 +534,15 @@ const getPoolWaitBelowLimit = (
   const resolved = terms.entry?.resolved;
   if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return ZERO_POOL_WAIT;
   if (!canCeilingBind(round.designIndex, nodeId)) return ZERO_POOL_WAIT;
-  const { network } = getHoldingTime(round, nodeId, terms);
-  if (!network) return ZERO_POOL_WAIT;
+  const { network: measuredNetwork } = getHoldingTime(round, nodeId, terms);
+  if (!measuredNetwork) return ZERO_POOL_WAIT;
   const replicaCount = terms.threads / resolved.concurrency;
   const replicaServedRps = sumRpsAt(nodeId, round.served) / replicaCount;
+  const exponentialNetwork: ClosedNetwork = { ...measuredNetwork, variabilityRatio: 1 };
+  // Past the threshold the event simulation cannot measure the wait, so the longer one stays.
+  const isExponentialWaitKept =
+    terms.isPastShedThreshold && replicaServedRps < getClosedNetworkRps(exponentialNetwork);
+  const network = isExponentialWaitKept ? exponentialNetwork : measuredNetwork;
   const replicaCeilingRps = getClosedNetworkRps(network);
   const fullQueueWaitMs =
     Number.isFinite(resolved.queueCapacity) && replicaCeilingRps > 0
@@ -568,7 +617,9 @@ export function walkNode(
   const belowLimitPoolWait: PoolWait = isFull
     ? ZERO_POOL_WAIT
     : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };
-  const latencyDrainMs = isFull ? drainMs : bufferDrainMs;
+  const fullServiceRps = isFull ? getFullServiceRps(round, nodeId, terms) : 0;
+  const heldBackRatio = fullServiceRps > 0 ? terms.serviceRps / fullServiceRps : 1;
+  const latencyDrainMs = isFull ? drainMs * heldBackRatio : bufferDrainMs;
   const nodeP99 = getNodeLatencyMs(serviceP99, stretchFactor, latencyDrainMs, isFull, poolWait);
   const nodeP50 = getNodeLatencyMs(serviceP50, stretchFactor, latencyDrainMs, isFull, poolWait);
 

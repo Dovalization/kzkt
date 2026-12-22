@@ -32,6 +32,8 @@ export interface NodeIterationTerms {
   bufferDrainMs: number;
   /** Every place is full: the queue at the node's capacity, or the thread pool at its ceiling. */
   isFull: boolean;
+  /** The node is offered more than its shed threshold admits, so it refuses work. */
+  isPastShedThreshold: boolean;
   /** The rate a full node works at: its fleet's capacity, or its ceiling where that is lower. */
   serviceRps: number;
   /** The thread pool across the running fleet. `0` is a component with no pool. */
@@ -128,6 +130,12 @@ export const getNodeIterationTerms = (
   const isQueueFull =
     running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
 
+  const isPastShedThreshold =
+    entry !== undefined &&
+    running !== undefined &&
+    running.effectiveRps > 0 &&
+    chargedOffered > running.effectiveRps * entry.resolved.shedAbove;
+
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const baseErrorRate = entry?.resolved.baseErrorRate ?? 0;
   const nodeErrorRate = combineErrorRates(baseErrorRate, shedRate);
@@ -157,6 +165,7 @@ export const getNodeIterationTerms = (
     drainMs,
     bufferDrainMs,
     isFull: isQueueFull || ceiling !== undefined,
+    isPastShedThreshold,
     serviceRps,
     threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
     shedRate,
