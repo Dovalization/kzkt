@@ -1,6 +1,13 @@
 "use client";
 
-import { createElement, Fragment, type ReactNode, useEffect } from "react";
+import {
+  createElement,
+  Fragment,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+} from "react";
 
 import { getEdgeDisplayNameParts, getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
@@ -10,9 +17,15 @@ import {
   buildEdgeSelection,
   buildGroupSelection,
   buildNodeSelection,
+  type InteractionStore,
   type Selection,
 } from "@/board/store";
-import { getSubjectId, type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
+import {
+  getSubjectId,
+  isSameSubject,
+  type LinkedSubject,
+  toLinkedSubject,
+} from "@/board/subject-links";
 import { ArrowTo } from "@/components/ui/arrow-to";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { typeIconName } from "@/shared/lib/component-icons";
@@ -22,6 +35,7 @@ import { useDesign } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 
+import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 interface SubjectLinkProps {
@@ -44,6 +58,12 @@ interface EdgeNameProps {
   edgeId: string;
   design: Pick<Design, "nodes" | "edges">;
 }
+
+/**
+ * Where the last click on a link of each board was. The click changes the panel, and the browser
+ * then reports the link drawn under the still pointer as entered.
+ */
+const lastClickByBoard = new WeakMap<InteractionStore, Point>();
 
 /**
  * A node, an edge or a group that the frame names. A hover or a focus lights it on the board, or points to
@@ -72,10 +92,24 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
   const handleEnter = (): void => {
     interaction.getState().setLinked(subject);
   };
+  const handlePointer = (event: PointerEvent<HTMLButtonElement>): void => {
+    // A click reports whole pixels, and a pointer event can report a fraction of one.
+    const lastClick = lastClickByBoard.get(interaction);
+    const isAtLastClick =
+      lastClick !== undefined &&
+      Math.abs(lastClick.x - event.clientX) < 1 &&
+      Math.abs(lastClick.y - event.clientY) < 1;
+    const linked = interaction.getState().linked;
+    const isLinked = linked !== undefined && isSameSubject(linked, subject);
+    if (isAtLastClick || isLinked) return;
+    lastClickByBoard.delete(interaction);
+    handleEnter();
+  };
   const handleLeave = (): void => {
     interaction.getState().clearLinked(subject);
   };
-  const select = (): void => {
+  const select = (event: MouseEvent<HTMLButtonElement>): void => {
+    lastClickByBoard.set(interaction, { x: event.clientX, y: event.clientY });
     const selection = buildSubjectSelection(subject);
     interaction.getState().setSelection(selection);
     interaction.getState().requestReveal(subject);
@@ -95,7 +129,8 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
     <button
       type="button"
       data-slot="subject-link"
-      onPointerEnter={handleEnter}
+      onPointerEnter={handlePointer}
+      onPointerMove={handlePointer}
       onPointerLeave={handleLeave}
       onFocus={handleEnter}
       onBlur={handleLeave}
