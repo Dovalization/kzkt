@@ -37,7 +37,7 @@ const dueConnection = (host: string): GitProviderConnection => ({
 });
 
 const activeConnection = (host: string): GitProviderConnection => ({
-  gitProvider: "gitlab",
+  gitProvider: "github",
   host,
   capability: "repositories",
   source: "connect",
@@ -122,9 +122,9 @@ const readConnectionsFrom = async (connection: GitProviderConnection) => {
 
 describe("a session that already holds a connection to another host", () => {
   it("still gives the proxy and the port a connection on the client's own host", async () => {
-    const { findConnectionByHost } = await readConnectionsFrom(activeConnection("gitlab.com"));
+    const { findConnectionByHost } = await readConnectionsFrom(activeConnection("github.com"));
 
-    expect((await findConnectionByHost("gitlab.com"))?.credential.kind).toBe("active");
+    expect((await findConnectionByHost("github.com"))?.credential.kind).toBe("active");
   });
 
   it("gives the proxy and the port no credential for the other host", async () => {
@@ -178,11 +178,19 @@ describe("the start of a connection", () => {
   });
 
   it("goes to the host of the client when the address names none", async () => {
-    const destination = await startConnect("gitlab", "");
+    vi.stubEnv("AUTH_GITHUB_HOST", "ghe.acme.test");
+    const destination = await startConnect("github", "");
 
     expect(`${destination.origin}${destination.pathname}`).toBe(
-      "https://gitlab.com/oauth/authorize",
+      "https://ghe.acme.test/login/oauth/authorize",
     );
+  });
+
+  it("refuses GitLab while it is on hold, where a deployment has a client for it", async () => {
+    const destination = await startConnect("gitlab", "");
+
+    expect(destination.origin).toBe("http://localhost:3000");
+    expect(destination.searchParams.get("error")).toBe("unknown-provider");
   });
 
   it("refuses any other host before it goes anywhere", async () => {

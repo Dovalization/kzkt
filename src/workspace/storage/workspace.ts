@@ -15,6 +15,7 @@ import {
   readRemoteReachableOids,
   readRemoteTrackingOid,
   resetToRemoteBranch,
+  startOnBranch,
 } from "@/workspace/storage/refs";
 import {
   cloneRepository,
@@ -227,6 +228,8 @@ export interface OpenedWorkingCopy {
  * Open the working copy, cloning it the first time. Idempotent, which protects uncommitted work: a
  * repository that already has a commit is left as it is, because `clone` into a directory that already
  * holds a repository is an error.
+ *
+ * A remote with no commit is not an error: the copy then stands on `branch`, ready for a first commit.
  */
 export const ensureClone = async (
   workspaceId: string,
@@ -234,10 +237,11 @@ export const ensureClone = async (
   origin: Repository,
   branch: string,
 ): Promise<OpenedWorkingCopy> => {
-  if ((await readLog(workspaceId, id, 1)).length > 0) return { isCloned: false };
+  const isHere = (await readLog(workspaceId, id, 1)).length > 0;
+  if (!isHere) await cloneRepository(workspaceId, id, origin, branch);
 
-  await cloneRepository(workspaceId, id, origin, branch);
-  return { isCloned: true };
+  await startOnBranch(workspaceId, id, branch);
+  return { isCloned: !isHere };
 };
 
 /**

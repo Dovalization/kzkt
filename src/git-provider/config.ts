@@ -113,14 +113,29 @@ export const toGitProviderClient = (
   return { clientId, clientSecret };
 };
 
+/**
+ * The providers that the app does not offer now, whatever a deployment registers. A session drops a
+ * connection from before (`toServedConnections`), so no credential stays where nobody can see it.
+ *
+ * GitLab: the scopes that the app asks for do not cover the list of projects, so a new connection
+ * would find no repository. Take GitLab out of this list to offer it again.
+ */
+const GIT_PROVIDERS_ON_HOLD: readonly GitProvider[] = ["gitlab"];
+
+const isGitProviderOffered = (gitProvider: GitProvider): boolean =>
+  !GIT_PROVIDERS_ON_HOLD.includes(gitProvider);
+
 /** Which providers this deployment can offer at all. */
 export const findConnectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
-  (["github", "gitlab"] as const).filter((gitProvider) =>
-    toGitProviderClient(environment, gitProvider, findClientHost(environment, gitProvider)),
-  );
+  (["github", "gitlab"] as const)
+    .filter(isGitProviderOffered)
+    .filter((gitProvider) =>
+      toGitProviderClient(environment, gitProvider, findClientHost(environment, gitProvider)),
+    );
 
 /**
- * The connections with each one away from its provider's client marked `unavailable`.
+ * The connections with each one away from its provider's client marked `unavailable`, and without
+ * those of a provider on hold.
  *
  * A session can hold a connection that this deployment has no client for: it was made before the
  * client was bound to its host, or the host of the client changed. Its token goes nowhere, so the
@@ -131,11 +146,13 @@ export const toServedConnections = (
   environment: GitProviderEnvironment,
 ): GitProviderConnections =>
   Object.fromEntries(
-    Object.entries(connections).map(([connectionKey, connection]) => [
-      connectionKey,
-      connection.credential.kind === "active" &&
-      !toGitProviderClient(environment, connection.gitProvider, connection.host)
-        ? { ...connection, credential: { kind: "unavailable" } }
-        : connection,
-    ]),
+    Object.entries(connections)
+      .filter(([, connection]) => isGitProviderOffered(connection.gitProvider))
+      .map(([connectionKey, connection]) => [
+        connectionKey,
+        connection.credential.kind === "active" &&
+        !toGitProviderClient(environment, connection.gitProvider, connection.host)
+          ? { ...connection, credential: { kind: "unavailable" } }
+          : connection,
+      ]),
   );

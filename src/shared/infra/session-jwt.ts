@@ -47,7 +47,8 @@ const buildJwtCallback =
     // added or removed after sign-in. What it may ask for, and what it is
     // refused, is `applyConnectionUpdate`.
     if (trigger === "update") {
-      token["connections"] = applyConnectionUpdate(parseConnections(token["connections"]), session);
+      const updated = applyConnectionUpdate(parseConnections(token["connections"]), session);
+      token["connections"] = toServedConnections(updated, env);
       return token;
     }
 
@@ -72,9 +73,8 @@ const buildJwtCallback =
     }
 
     const connections = toServedConnections(parseConnections(token["connections"]), env);
-    if (Object.keys(connections).length === 0) return token;
-
-    token["connections"] = await updateConnections(connections);
+    token["connections"] =
+      Object.keys(connections).length === 0 ? connections : await updateConnections(connections);
     return token;
   };
 

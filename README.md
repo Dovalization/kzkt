@@ -39,8 +39,8 @@ the traffic up. You do not need an account.
   the board grades it against the objectives.
 - **Import what you run.** Start from a set of Kubernetes manifests, or from an OpenTelemetry trace
   export. A trace gives each service the service times that it measured.
-- **Keep designs as files in git.** A design is a file in a repository on GitHub or GitLab. Commit
-  it, use branches, and propose a change as a pull request or a merge request from the board.
+- **Keep designs as files in git.** A design is a file in a repository on GitHub. Commit it, use
+  branches, and propose a change as a pull request from the board.
 - **Run it in your browser.** The solver runs in the page, and the browser keeps your designs. You
   need an account only to keep designs private or to push them.
 

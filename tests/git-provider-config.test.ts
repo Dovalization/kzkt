@@ -98,8 +98,12 @@ describe("which providers a deployment can offer", () => {
     // application offers no GitLab button, which is how a second provider stays
     // invisible to anybody who does not have one.
     expect(findConnectableGitProviders(GITHUB)).toEqual(["github"]);
-    expect(findConnectableGitProviders({ ...GITHUB, ...GITLAB })).toEqual(["github", "gitlab"]);
     expect(findConnectableGitProviders(HOSTS)).toEqual([]);
+  });
+
+  it("does not offer GitLab while it is on hold", () => {
+    expect(findConnectableGitProviders({ ...GITHUB, ...GITLAB })).toEqual(["github"]);
+    expect(findConnectableGitProviders(GITLAB)).toEqual([]);
   });
 
   it("counts a half-configured provider as absent", () => {
@@ -139,25 +143,27 @@ describe("the host of a client", () => {
 
     expect(toGitProviderClient(selfManaged, "gitlab", "git.acme.test")).toBeDefined();
     expect(toGitProviderClient(selfManaged, "gitlab", "gitlab.com")).toBeUndefined();
-    expect(findConnectableGitProviders(selfManaged)).toEqual(["gitlab"]);
+
+    const enterprise = { ...GITHUB, AUTH_GITHUB_HOST: "ghe.acme.test" };
+    expect(findConnectableGitProviders(enterprise)).toEqual(["github"]);
   });
 
-  it("marks a held connection away from it unavailable, and leaves the rest", () => {
+  it("marks a connection away from it unavailable, and leaves the rest", () => {
     const at = (host: string): GitProviderConnection => ({
-      gitProvider: "gitlab",
+      gitProvider: "github",
       host,
       capability: "repositories",
       source: "connect",
       credential: { kind: "active", accessToken: "token" },
     });
-    const revoked: GitProviderConnection = { ...at("gitlab.com"), credential: { kind: "revoked" } };
+    const revoked: GitProviderConnection = { ...at("github.com"), credential: { kind: "revoked" } };
 
     expect(
-      toServedConnections({ own: at("gitlab.com"), other: at("git.example.test") }, GITLAB),
+      toServedConnections({ own: at("github.com"), other: at("git.example.test") }, GITHUB),
     ).toEqual({
-      own: at("gitlab.com"),
+      own: at("github.com"),
       other: { ...at("git.example.test"), credential: { kind: "unavailable" } },
     });
-    expect(toServedConnections({ revoked }, GITLAB)).toEqual({ revoked });
+    expect(toServedConnections({ revoked }, GITHUB)).toEqual({ revoked });
   });
 });

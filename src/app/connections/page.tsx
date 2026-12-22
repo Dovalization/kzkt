@@ -91,7 +91,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
       <PageHeading
         back={{ href: sceneHref.designs(), label: "All designs" }}
         title="Connections"
-        lede="Where your designs can go. Signing in connects that Git provider; add another to keep a second destination live."
+        lede="Where your designs can go. Signing in connects that Git provider."
       />
 
       {failure && (

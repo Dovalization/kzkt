@@ -18,8 +18,8 @@ const NOW_MS = 1_700_000_000_000;
 const TWO_HOURS_S = 7200;
 
 const dueConnection: GitProviderConnection = {
-  gitProvider: "gitlab",
-  host: "gitlab.com",
+  gitProvider: "github",
+  host: "github.com",
   capability: "repositories",
   source: "connect",
   credential: {
@@ -86,8 +86,8 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW_MS);
-  vi.stubEnv("AUTH_GITLAB_ID", "client-id");
-  vi.stubEnv("AUTH_GITLAB_SECRET", "client-secret");
+  vi.stubEnv("AUTH_GITHUB_ID", "client-id");
+  vi.stubEnv("AUTH_GITHUB_SECRET", "client-secret");
 });
 
 afterEach(() => {

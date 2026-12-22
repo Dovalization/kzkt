@@ -18,6 +18,45 @@ export const readCurrentBranch = async (
   );
 };
 
+/**
+ * Put the current branch under the name `branch`, where the remote has no commit yet.
+ *
+ * The clone of an empty repository succeeds and stands on `master`, whatever the host calls the
+ * default branch, so a push of the host's name found no such branch. A copy from before this was
+ * handled can hold commits on `master` that no push took, and they move with the branch.
+ *
+ * It does nothing where the remote has a branch, or where `branch` is here already.
+ */
+export const startOnBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<void> => {
+  const [current, local, remote] = await Promise.all([
+    readCurrentBranch(workspaceId, id),
+    listBranches(workspaceId, id),
+    listRemoteTrackingBranches(workspaceId, id),
+  ]);
+  const isStarted = current === branch || local.includes(branch) || remote.length > 0;
+  if (isStarted) return;
+
+  const { renameBranch, writeRef } = await loadGit();
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+
+  if (current !== undefined && local.includes(current)) {
+    await renameBranch({ ...repositoryOnDisk, oldref: current, ref: branch, checkout: true });
+  } else {
+    await writeRef({
+      ...repositoryOnDisk,
+      ref: "HEAD",
+      value: `refs/heads/${branch}`,
+      symbolic: true,
+      force: true,
+    });
+  }
+  await flushWorkspace(workspaceId);
+};
+
 /** Every branch this repository has, in git's own order. */
 export const listBranches = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
   const { listBranches: read } = await loadGit();
