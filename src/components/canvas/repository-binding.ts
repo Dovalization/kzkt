@@ -4,6 +4,7 @@ import { diffDesigns } from "kzkt/design/diff";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
+import { describeBesideChanges, mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { removeCancelledEntries } from "@/design/reconcile";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
@@ -178,9 +179,7 @@ export const bindRepository = (
         components,
         workload.requestClasses,
       ),
-      ...(toCanonicalJson(before.workload) === toCanonicalJson(workload)
-        ? []
-        : ["changed the traffic"]),
+      ...(toCanonicalJson(before.workload) === toCanonicalJson(workload) ? [] : [TRAFFIC_CHANGE]),
     ];
   };
 
@@ -629,7 +628,10 @@ export const bindRepository = (
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
     const { design, workload } = store.getState();
-    return toChangeset(base.design, design, name, workload.requestClasses).length > 0;
+    return (
+      toChangeset(base.design, design, name, workload.requestClasses).length > 0 ||
+      describeBesideChanges(base, { design, workload }).length > 0
+    );
   };
 
   /*
@@ -652,34 +654,31 @@ export const bindRepository = (
       if (adopted) store.getState().load(adopted.design, adopted.workload);
     },
     /*
-     * Theirs, or this copy's workload when their file carries no block. The
-     * workload is a pinned INPUT to `solve` rather than part of the design
-     * (invariant 4), so keeping the current one is the right default — it is
-     * not a thing the remote can be said to have changed.
+     * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
+     * changeset holds none of them and `mergeBeside` settles each against the base.
      */
     replayOnto: (text, baseText) => {
       const theirs = parseDesignFile(text);
       if (!theirs) return undefined;
 
-      const workload = theirs.workload ?? store.getState().workload;
+      const mine = store.getState();
       const base = parseDesignFile(baseText);
+      const beside = mergeBeside(base, mine, theirs);
 
       const { replayed, dropped } = base
         ? store
             .getState()
             .replay(
-              theirs.design,
-              workload,
-              toChangeset(
-                base.design,
-                store.getState().design,
-                name,
-                store.getState().workload.requestClasses,
-              ),
+              beside.design,
+              beside.workload,
+              toChangeset(base.design, mine.design, name, mine.workload.requestClasses),
             )
-        : store.getState().rebase(theirs.design, workload);
+        : store.getState().rebase(beside.design, beside.workload);
 
-      return { replayed, dropped };
+      return {
+        replayed: [...beside.carried, ...replayed],
+        dropped: [...beside.dropped, ...dropped],
+      };
     },
     enqueue,
     clearDivergence: () => {

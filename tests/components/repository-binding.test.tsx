@@ -670,6 +670,105 @@ describe("when the remote has moved", () => {
   });
 
   /**
+   * The traffic, the cards and the paths are in the file and not in the design's diff, so a replay
+   * took theirs and said that it kept both.
+   */
+  describe("what a replay carries beside the design", () => {
+    type Documents = Pick<
+      ReturnType<ReturnType<typeof createDesignStore>["getState"]>,
+      "design" | "workload"
+    >;
+    const toText = ({ design, workload }: Documents) =>
+      toDesignText(toDesignDocument(design, workload));
+
+    /** Both sides start from one commit, mine is committed, and the command log is gone. */
+    const divergeWith = async (
+      changeMine: (start: Documents) => Documents,
+      changeTheirs: (start: Documents) => Documents,
+    ) => {
+      pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+      const { store, binding, seen, home, nodeId } = await bound();
+      const { design, workload } = store.getState();
+      const mine = changeMine({ design, workload });
+      const theirText = toText(changeTheirs({ design, workload }));
+
+      store.getState().load(mine.design, mine.workload);
+      await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+      await binding.commit("my work");
+      await remoteMoved(binding, home, theirText);
+      return { store, binding, nodeId };
+    };
+    const withRps =
+      (rps: number) =>
+      ({ design, workload }: Documents): Documents => ({ design, workload: { ...workload, rps } });
+    const withTitle =
+      (title: string) =>
+      ({ design, workload }: Documents): Documents => ({ design: { ...design, title }, workload });
+    const withCardAt =
+      (x: number) =>
+      ({ design, workload }: Documents): Documents => ({
+        design: { ...design, layout: { [design.nodes[0]?.id ?? ""]: { x, y: 0 } } },
+        workload,
+      });
+
+    it("offers a replay for a change of traffic alone, and keeps it where theirs did not move", async () => {
+      const { store, binding } = await divergeWith(withRps(7000), withTitle("Theirs"));
+
+      expect(binding.hasReplayable()).toBe(true);
+      expect(await binding.replayOntoTheirs()).toMatchObject({
+        replayed: ["changed the traffic"],
+        dropped: [],
+      });
+      expect(store.getState().workload.rps).toBe(7000);
+      expect(store.getState().design.title).toBe("Theirs");
+    });
+
+    it("keeps their traffic where mine did not move", async () => {
+      const { store, binding } = await divergeWith(withTitle("Mine"), withRps(9000));
+      const outcome = await binding.replayOntoTheirs();
+
+      expect(outcome?.dropped).toEqual([]);
+      expect(outcome?.replayed).not.toContain("changed the traffic");
+      expect(store.getState().workload.rps).toBe(9000);
+      expect(store.getState().design.title).toBe("Mine");
+    });
+
+    it("names my traffic as not applied where both moved it, and still carries the rest", async () => {
+      const { store, binding } = await divergeWith(
+        (start) => withTitle("Mine")(withRps(7000)(start)),
+        withRps(9000),
+      );
+      const outcome = await binding.replayOntoTheirs();
+
+      expect(outcome?.dropped).toEqual(["changed the traffic"]);
+      expect(store.getState().workload.rps).toBe(9000);
+      expect(store.getState().design.title).toBe("Mine");
+    });
+
+    it("offers no replay where all of my work is a traffic that theirs moved too", async () => {
+      const { binding } = await divergeWith(withRps(7000), withRps(9000));
+
+      expect(binding.hasReplayable()).toBe(false);
+    });
+
+    it("carries a card that only mine moved", async () => {
+      const carried = await divergeWith(withCardAt(480), withTitle("Theirs"));
+      expect(await carried.binding.replayOntoTheirs()).toMatchObject({
+        replayed: ["moved nodes"],
+        dropped: [],
+      });
+      expect(carried.store.getState().design.layout?.[carried.nodeId]).toEqual({ x: 480, y: 0 });
+    });
+
+    it("names a card that both moved, and leaves it where theirs put it", async () => {
+      const { store, binding, nodeId } = await divergeWith(withCardAt(480), withCardAt(960));
+
+      expect((await binding.replayOntoTheirs())?.dropped).toEqual(["moved nodes"]);
+      expect(store.getState().design.layout?.[nodeId]).toEqual({ x: 960, y: 0 });
+    });
+  });
+
+  /**
    * A65: the one enabled answer over uncommitted work pushed a branch nobody
    * asked for. Keeping mine now makes the branch and stops there; the git
    * button offers the push.
