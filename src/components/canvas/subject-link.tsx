@@ -101,7 +101,7 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
       onBlur={handleLeave}
       onClick={select}
       className={cn(
-        "inline rounded-sm text-left font-medium text-foreground underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 outline-none hover:decoration-canvas-node-selected hover:decoration-solid focus-visible:decoration-canvas-node-selected focus-visible:decoration-solid focus-ring",
+        "group/subject inline rounded-sm text-left font-medium text-foreground outline-none focus-ring",
         className,
       )}
     >
@@ -117,6 +117,10 @@ const buildSubjectSelection = (subject: LinkedSubject): Selection => {
     : buildGroupSelection(subject.groupId);
 };
 
+/** Under a name only, so the spaces beside an edge's arrow carry no underline. */
+const NAME_UNDERLINE =
+  "underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 group-hover/subject:decoration-canvas-node-selected group-hover/subject:decoration-solid group-focus-visible/subject:decoration-canvas-node-selected group-focus-visible/subject:decoration-solid";
+
 /** The group's label after the group icon, which the selection bar's Group action also wears. */
 function GroupName({ groupId }: GroupNameProps) {
   const label = useDesign(
@@ -126,7 +130,7 @@ function GroupName({ groupId }: GroupNameProps) {
   return (
     <>
       <Group aria-hidden className="mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge" />
-      {label ?? groupId.slice(0, 8)}
+      <span className={NAME_UNDERLINE}>{label ?? groupId.slice(0, 8)}</span>
     </>
   );
 }
@@ -144,7 +148,7 @@ function NodeName({ nodeId, design }: NodeNameProps) {
   return (
     <>
       {icon}
-      {name}
+      <span className={NAME_UNDERLINE}>{name}</span>
     </>
   );
 }
@@ -154,7 +158,7 @@ function EdgeName({ edgeId, design }: EdgeNameProps) {
   const requestClasses = useDesign((state) => state.workload.requestClasses);
   const edge = getEdge(design, edgeId);
   const displayName = getEdgeDisplayNameParts(edgeId, design, components, requestClasses);
-  if (!edge || !displayName) return edgeId.slice(0, 8);
+  if (!edge || !displayName) return <span className={NAME_UNDERLINE}>{edgeId.slice(0, 8)}</span>;
 
   const ends = [edge.from.nodeId, edge.to.nodeId];
   return (

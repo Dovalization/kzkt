@@ -182,12 +182,12 @@ export const ACommitSaysWhatItDid: Story = {
      * from the diff against HEAD since Phase 53 (A35), so the row and the
      * change under it say the same thing.
      */
-    const made = await canvas.findByRole("button", { name: /×1 → ×9/i }, { timeout: 10000 });
+    const made = await canvas.findByRole("button", { name: /×1 to ×9/i }, { timeout: 10000 });
     await userEvent.click(made);
 
     await waitFor(() => {
-      // The subject is the commit message, plain text with its "→". The diff line under it draws
-      // the arrow, which a screen reader hears as "to".
+      // The row's subject and the diff line under it both draw the arrow, which a screen reader
+      // hears as "to".
       const changeLines = canvas
         .getAllByRole("listitem")
         .filter((item) => /×1 to ×9/i.test(item.textContent));
