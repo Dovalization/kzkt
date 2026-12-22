@@ -14,9 +14,7 @@ import { PanelLine, PanelRow } from "./health-panel";
 import type { NodeCause } from "@/board/node-cause";
 import type { Design } from "kzkt/design/design";
 
-interface NodeCauseLineProps {
-  cause: NodeCause;
-}
+type CauseLineProps = CauseWords;
 
 interface NodeCausePanelRowProps {
   cause: NodeCause;
@@ -27,12 +25,12 @@ interface CauseLinkProps {
 }
 
 /** A cause as words, and the node that it names last, when it names one. */
-interface CauseWords {
+export interface CauseWords {
   words: string;
   nodeId?: string;
 }
 
-const toCauseWords = (cause: NodeCause): CauseWords => {
+export const toNodeCauseWords = (cause: NodeCause): CauseWords => {
   if (cause.kind === "waits-on") return { words: "waits on", nodeId: cause.nodeId };
   if (cause.kind === "hot-shard") return { words: "one hot shard is full" };
 
@@ -44,16 +42,14 @@ const toCauseWords = (cause: NodeCause): CauseWords => {
 };
 
 /** The whole cause as text, for a name that a screen reader reads. */
-export const formatNodeCause = (cause: NodeCause, design: Pick<Design, "nodes">): string => {
-  const { words, nodeId } = toCauseWords(cause);
-  return nodeId === undefined
-    ? words
-    : `${words} ${getNodeDisplayName(nodeId, design, components)}`;
-};
+export const formatCause = (
+  { words, nodeId }: CauseWords,
+  design: Pick<Design, "nodes">,
+): string =>
+  nodeId === undefined ? words : `${words} ${getNodeDisplayName(nodeId, design, components)}`;
 
-/** The cause under a node's status, on one line, with the node that it names as a link. */
-export function NodeCauseLine({ cause }: NodeCauseLineProps) {
-  const { words, nodeId } = toCauseWords(cause);
+/** The cause under a status, on one line, with the node that it names as a link. */
+export function CauseLine({ words, nodeId }: CauseLineProps) {
   return (
     <>
       <span className="shrink-0">{words}</span>
@@ -67,7 +63,7 @@ export function NodeCausePanelRow({ cause }: NodeCausePanelRowProps) {
   const design = useSolvedDesign();
   if (cause.kind === "hot-shard") return <PanelLine>One hot shard is full.</PanelLine>;
 
-  const { words, nodeId } = toCauseWords(cause);
+  const { words, nodeId } = toNodeCauseWords(cause);
   const label = cause.kind === "waits-on" ? "Waits on" : "Errors from";
   const value =
     nodeId === undefined

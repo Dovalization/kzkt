@@ -14,6 +14,7 @@ import { PanelHeading } from "./health-panel";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { NodeStatus } from "kzkt/primitives";
+import type { LucideIcon } from "lucide-react";
 
 export type HealthCellKind = "now" | "headroom" | "dies";
 
@@ -23,6 +24,8 @@ export interface HealthCellWords {
   label: string;
   /** The status of the node, in the Now cell only. Its icon is the board's badge, in `tone`. */
   status?: NodeStatus | undefined;
+  /** The icon of the status, for a subject that has no badge on the board, as an edge. */
+  icon?: LucideIcon | undefined;
   /** Requests fail behind a quiet status, so the icon is the board's mark for errors. */
   isFailing?: boolean | undefined;
   /** Why the status is what it is, on a line of its own under it. In the Now cell only. */
@@ -111,8 +114,9 @@ function CellIcon({ cell, className }: CellIconProps) {
     );
   }
 
-  const Icon = CELL_ICON[cell.kind];
-  return <Icon aria-hidden className={cn("shrink-0 text-muted-foreground", className)} />;
+  const Icon = cell.icon ?? CELL_ICON[cell.kind];
+  const iconTone = cell.icon ? TEXT_TONE[cell.tone] : "text-muted-foreground";
+  return <Icon aria-hidden className={cn("shrink-0", iconTone, className)} />;
 }
 
 /**

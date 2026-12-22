@@ -1656,6 +1656,30 @@ the label.
   call and the label, such as "1 of 2".
 - Tab goes to the call and then to the label.
 
+**The readings of an edge.** They follow the rules of a node: the status with its cause, then how
+much, how long and how it fails. They stay at the top when the form under them scrolls.
+
+- The status is one row of the health card, with the same sizes, the same line to the cause and the
+  same panel. It always shows, so the readings move only by the line of a cause.
+  - "Failing" starts at 1% errors. Its cause is the largest reason: "from Event store", "timed out
+    at 250ms" or "breaker open".
+  - "Retrying" starts where the board draws an edge as retrying, at 1.05×. Its figure is the
+    amplification, and its cause is the node that the retries go to: "on Order ledger".
+  - An edge that fails and retries reads "Failing", because a lost call is worse than a retried one.
+  - "Healthy" has no figure and no cause.
+- The readings are "Carries", "Caller wait p50", "Caller wait p99" and "Errors". An async edge that
+  nobody waits on has only "Carries" and "Errors".
+- A reading with a cause has an ⓘ, as on a node.
+  - Carries: the retries, the rate with them, the amplification and the attempts that time out. The
+    ⓘ shows only when there are some.
+  - Caller wait p99: the p99 of the node at the other end, the network, the attempts and the
+    timeout. When the caller waits longest on this call, the panel says so and names the request
+    classes. The ⓘ then shows on a healthy edge too.
+  - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
+    refuses. The three add up to the figure.
+- "Errors" counts calls after their retries, and "Attempts that time out" counts attempts. So the
+  second can be much higher than the first.
+
 **The fields of an edge.** The fields stand on a grid of three equal columns, with a gap of
 12 px. The label of a field is above the field. Each field in a column starts at the same
 position, from the top of the form to the bottom. The help of a field opens beside the inspector,

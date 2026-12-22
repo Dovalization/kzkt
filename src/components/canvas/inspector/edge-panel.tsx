@@ -21,15 +21,13 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { formatErrorRate, formatLatency, formatRps, plural, toPercent } from "@/shared/lib/format";
+import { plural, toPercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
-import { SubjectLink } from "../subject-link";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
-import { CallerWaitReading } from "./caller-wait-reading";
 import { EdgeCallMenu } from "./edge-call-menu";
 import {
   CarriesLine,
@@ -39,8 +37,7 @@ import {
   toSourceMark,
 } from "./edge-fields";
 import { EdgeLabel } from "./edge-label";
-import { PinnedReadings } from "./pinned-readings";
-import { Reading } from "./reading";
+import { EdgeReadings } from "./edge-readings";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
@@ -59,7 +56,6 @@ import type { EdgeCall } from "./edge-call-menu";
 import type { LinkKey } from "./edge-fields";
 import type { ChosenSource } from "./figure-source";
 import type { RequestClassLink, RequestClassSectionProps } from "./request-class-section";
-import type { LinkedSubject } from "@/board/subject-links";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { ByRequestClass } from "kzkt/simulation/solver/by-request-class";
@@ -163,7 +159,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const carriedRequestClasses = arrivingRequestClasses.filter(
     (requestClass) => edge.carries === undefined || edge.carries.includes(requestClass.id),
   );
-  const source: LinkedSubject = { kind: "node", nodeId: edge.from.nodeId };
   const sourceName = getNodeDisplayName(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,
@@ -179,9 +174,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   // The tag names the kind, so a qualifier that is the kind would say it twice.
   const headerQualifier =
     displayName?.qualifier?.basis === "kind" ? undefined : displayName?.qualifier?.text;
-  const timeoutRateText = state && formatErrorRate(state.timeoutRate);
-  const callerWaitP99Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p99);
-  const callerWaitP50Text = state?.callerWaitMs && formatLatency(state.callerWaitMs.p50);
 
   const setMode = (value: EdgeCall) => {
     const isAwaited = value === "awaited";
@@ -568,6 +560,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
   const arrivingIds = new Set(arrivingRequestClasses.map((each) => each.id));
   const [onlyClass] = carriedRequestClasses;
+  const waitedOnForClasses = state && getCriticalRequestClassLabel(state, requestClasses);
 
   return (
     <div className="flex flex-col">
@@ -601,33 +594,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       {state && (
         <>
           <Separator />
-          <PinnedReadings label={`${title}, now`}>
-            <Reading label="Carries" value={`${formatRps(state.baseRps)} rps`} />
-            <Reading label="Amplification" value={`${state.amplification.toFixed(2)}×`} />
-            <Reading label="Timeout rate" value={timeoutRateText ?? ""} />
-            {/*
-            What the CALLER waits here, which is not what the target takes: an
-            edge widens its target's tail for fan-out, truncates it at the
-            timeout, and multiplies by the attempts its failure rate provokes.
-            Both tracks, because behind a cache they can name different children.
-
-            Deliberately NOT a percentage of the caller's budget. `callWaitMs`
-            is a max over siblings rather than a sum, so no such share exists
-            and printing one would invent it. `EdgeState` says so at length.
-          */}
-            {callerWaitP99Text !== undefined && callerWaitP50Text !== undefined && (
-              <>
-                <CallerWaitReading p99Text={callerWaitP99Text} p50Text={callerWaitP50Text} />
-                {state.setsCallerWait?.p99 === true && (
-                  <p className="text-xs text-muted-foreground-subtle">
-                    This is the call <SubjectLink subject={source} /> is waiting on. Of everything
-                    it calls synchronously, this one sets its p99
-                    {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
-                  </p>
-                )}
-              </>
-            )}
-          </PinnedReadings>
+          <EdgeReadings
+            title={title}
+            edge={edge}
+            state={state}
+            waitedOnForClasses={waitedOnForClasses}
+          />
         </>
       )}
 
