@@ -162,6 +162,25 @@ describe("the marks beside the figures", () => {
     expect(panel.getByText("Replicas set").nextSibling).toHaveTextContent("3 to 30");
   });
 
+  const readErrorsPanel = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^Why Errors is/ }));
+    return screen.findByRole("dialog", { name: "Errors" });
+  };
+
+  it("has the node's own error rate beside the errors of its store, however small", async () => {
+    open({ scenarioId: "ingest.write-path", nodeId: "ingest", trafficFactor: 4 });
+
+    const panel = await readErrorsPanel();
+    expect(panel).toHaveTextContent(/Fails here0\.05%From Event store52%$/);
+  });
+
+  it("says that the shares add up to more only where they do", async () => {
+    open({ scenarioId: "feed.read-path", nodeId: "feed", trafficFactor: 8 });
+
+    const panel = await readErrorsPanel();
+    expect(panel).toHaveTextContent(/One request can fail in more than one place/);
+  });
+
   it("open on a keyboard focus, with each source of the errors", async () => {
     open({ scenarioId: "feed.read-path", nodeId: "feed", trafficFactor: 8 });
 
