@@ -120,6 +120,7 @@ export function LocalDesign({
         toast.add({
           title: `No branch ${branch}`,
           description: "Opened the default branch instead.",
+          type: "warning",
         });
         // Read here and not from `usePathname`: a rename replaces the address in place, and a
         // pathname in the effect's dependencies would open the design again at its old path.
@@ -130,6 +131,7 @@ export function LocalDesign({
         toast.add({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+          type: "warning",
         });
       }
 

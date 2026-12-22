@@ -20,6 +20,7 @@ const showUpdateNotice = () => {
     title: "KZKT was updated",
     description:
       "It was updated while this page was open, so the page reloaded. Your work is saved.",
+    type: "info",
   });
 };
 

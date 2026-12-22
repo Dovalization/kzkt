@@ -17,6 +17,7 @@ export function ConnectNoticeListener() {
     toast.add({
       title: "Request sent",
       description: "KZKT can use the repositories after an owner of the organisation approves it.",
+      type: "success",
     });
   }, []);
   return null;

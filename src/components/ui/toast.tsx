@@ -18,7 +18,16 @@ import type { ReactNode } from "react";
  * `design-provider.tsx`'s store subscription calls `toast.add(...)` with no
  * hook and no component of its own.
  */
-export const toast = ToastPrimitive.createToastManager();
+const manager = ToastPrimitive.createToastManager();
+
+type ToastType = "success" | "info" | "warning" | "error" | "loading";
+
+type TypedToastManager = Omit<typeof manager, "add"> & {
+  add(options: Parameters<typeof manager.add>[0] & { type: ToastType }): string;
+};
+
+/** Each message states its type, which gives it its icon. */
+export const toast: TypedToastManager = manager;
 
 /**
  * Base UI's own `Provider` default, not overridden — mirrored here only so
@@ -195,7 +204,7 @@ function ToastClose({
   );
 }
 
-const TOAST_ICON: Record<string, ReactNode> = {
+const TOAST_ICON: Record<ToastType, ReactNode> = {
   success: <CircleCheck aria-hidden className="size-4" />,
   info: <Info aria-hidden className="size-4" />,
   warning: <TriangleExclamationPoint aria-hidden className="size-4" />,
@@ -204,7 +213,8 @@ const TOAST_ICON: Record<string, ReactNode> = {
 };
 
 function ToastIcon({ type }: { type: string | undefined }) {
-  const icon = type ? TOAST_ICON[type] : undefined;
+  // A type from a manager other than `toast` can be any string.
+  const icon = TOAST_ICON[type as ToastType];
   if (!icon) return null;
 
   return (
@@ -233,7 +243,7 @@ function ToastList() {
   ));
 }
 
-function Toaster({ toastManager = toast, ...props }: Partial<ToastPrimitive.Provider.Props>) {
+function Toaster({ toastManager = manager, ...props }: Partial<ToastPrimitive.Provider.Props>) {
   return (
     <ToastPrimitive.Provider toastManager={toastManager} {...props}>
       <ToastPrimitive.Portal>
