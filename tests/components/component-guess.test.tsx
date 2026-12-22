@@ -120,14 +120,15 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(screen.getByRole("button", { name: "More actions" })).toBeVisible();
   });
 
-  it("gives the component under a node that has a name of its own, and only the category under one that does not", () => {
+  it("names the component under every node, whatever the node is called", () => {
     open(design({ label: "valkey-cart" }));
-    expect(screen.getByText("App server · Compute")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "App server", expanded: false })).toBeVisible();
+    expect(screen.queryByText("Compute")).toBeNull();
     cleanup();
 
     open(design({ label: undefined }));
     expect(screen.getByRole("heading", { name: "App server" })).toBeInTheDocument();
-    expect(screen.getByText("Compute")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "App server", expanded: false })).toBeVisible();
   });
 
   it("tags a component that the import guessed, and says where the guess came from", async () => {

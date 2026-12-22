@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 
@@ -46,11 +46,23 @@ interface DefaultCell {
  */
 export function ComponentPanel({ component, place }: ComponentPanelProps) {
   const [isSummaryOpen, setSummaryOpen] = useState(place === "palette");
+  const restRef = useRef<HTMLParagraphElement>(null);
+  const isOpenedByPressRef = useRef(false);
   const Icon = TYPE_ICON[typeIconName(component)];
   const { first, rest } = splitFirstSentence(component.summary);
   const hasMore = rest !== "" && !isSummaryOpen;
   const caveats = component.caveats ?? [];
   const productList = component.products?.join(", ");
+
+  const openSummary = (): void => {
+    isOpenedByPressRef.current = true;
+    setSummaryOpen(true);
+  };
+
+  // "More" goes when it is pressed, and a focus with nowhere to go would close the panel around it.
+  useEffect(() => {
+    if (isSummaryOpen && isOpenedByPressRef.current) restRef.current?.focus();
+  }, [isSummaryOpen]);
 
   return (
     <div className="flex flex-col">
@@ -72,16 +84,18 @@ export function ComponentPanel({ component, place }: ComponentPanelProps) {
                 type="button"
                 aria-expanded={false}
                 className="text-foreground underline decoration-dotted underline-offset-4 focus-ring"
-                onClick={() => {
-                  setSummaryOpen(true);
-                }}
+                onClick={openSummary}
               >
                 More
               </button>
             </>
           )}
         </p>
-        {isSummaryOpen && rest !== "" && <p className="text-muted-foreground">{rest}</p>}
+        {isSummaryOpen && rest !== "" && (
+          <p ref={restRef} tabIndex={-1} className="text-muted-foreground outline-none">
+            {rest}
+          </p>
+        )}
       </div>
 
       <Separator />
