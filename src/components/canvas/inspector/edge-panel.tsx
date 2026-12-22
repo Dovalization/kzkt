@@ -693,7 +693,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <SectionHeading>Limits</SectionHeading>
+            <SectionHeading>Caveats</SectionHeading>
             {modelLimits.map((limit) => (
               <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground">
                 {limit.caption}

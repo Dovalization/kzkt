@@ -244,7 +244,7 @@ describe("an edge that carries two classes", () => {
   it("lists what the model does not cover under Limits", () => {
     open({ circuitBreaker: { openShare: 0.2 } }, TWO_CLASSES);
 
-    const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
+    const limits = screen.getByRole("heading", { name: "Caveats" }).parentElement;
     expect(limits).toHaveTextContent(/A circuit breaker is declared here/);
   });
 });

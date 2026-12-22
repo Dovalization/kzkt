@@ -28,9 +28,9 @@ interface ObservedRowProps {
 }
 
 const ROWS = [
-  { figure: "rps", name: "Rate", field: "Observed rate", unit: "rps" },
-  { figure: "latencyP50Ms", name: "p50", field: "Observed p50", unit: "ms" },
-  { figure: "latencyP99Ms", name: "p99", field: "Observed p99", unit: "ms" },
+  { figure: "rps", name: "Rate", field: "Dashboard rate", unit: "rps" },
+  { figure: "latencyP50Ms", name: "p50", field: "Dashboard p50", unit: "ms" },
+  { figure: "latencyP99Ms", name: "p99", field: "Dashboard p99", unit: "ms" },
 ] as const;
 
 /** The count and the interval describe the requests behind the import's p50, so a typed p50 removes them. */
@@ -109,9 +109,9 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
 
   return (
     <section className="flex flex-col gap-2 p-4">
-      <SectionHeading id={headingId}>Observed</SectionHeading>
+      <SectionHeading id={headingId}>In production</SectionHeading>
       <p className="text-xs text-muted-foreground">
-        Type what this node does in production, from a dashboard, to compare it with the board.
+        Type the figures from your dashboard to compare them with the board.
       </p>
       <table aria-labelledby={headingId} className="w-full border-separate border-spacing-y-1">
         <thead>
@@ -120,7 +120,7 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
               Figure
             </th>
             <th scope="col" className="text-left font-normal">
-              Production
+              Dashboard
             </th>
             <th scope="col" className="text-right font-normal">
               Board
