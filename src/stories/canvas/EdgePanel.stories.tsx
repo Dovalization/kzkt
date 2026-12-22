@@ -4,8 +4,10 @@ import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 
 import { canvasHarness, designScene, EDGE, NODE, seededDesign, solveSeeded } from "./harness";
 
+import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Edge } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Everything about one edge — and edges getting a panel at all is the half most
@@ -78,6 +80,8 @@ export const FromAnImport: Story = {
         mode: { source: "assumed" },
         from: { source: "assumed" },
         to: { source: "assumed" },
+        fanout: { source: "assumed" },
+        retry: { source: "assumed" },
       },
     },
   },
@@ -197,5 +201,66 @@ export const TwoBetweenTheSameEnds: Story = {
 
     await expect(line).toHaveTextContent(/of 2/);
     await expect(panel.getByRole("button", { name: "fetch line items" })).toBeVisible();
+  },
+};
+
+const ownValues: Edge = {
+  ...edgeOrThrow(EDGE.ordersToRecords),
+  trafficShare: { byRequestClass: { orders: 1 }, default: 1 },
+  timeoutMs: { byRequestClass: { orders: 5000 }, default: 800 },
+  retry: { byRequestClass: { orders: { attempts: 1, budgetShare: 1 } }, default: { attempts: 3 } },
+  circuitBreaker: { openShare: 1 },
+  fallback: "default-value",
+  provenance: {
+    trafficShare: { source: "assumed" },
+    timeoutMs: { source: "assumed" },
+    circuitBreaker: { source: "assumed" },
+  },
+};
+const ownValuesEdges = seededDesign().edges.map((edge) =>
+  edge.id === ownValues.id ? ownValues : edge,
+);
+
+/**
+ * Orders keeps its own share, timeout and retries, so their links are broken. The widest figures
+ * a field takes are here, with an import's mark in three of them: 5000 ms, 100 %, a breaker open
+ * all the time, and Default value.
+ */
+export const AClassWithItsOwnValues: Story = {
+  args: { edge: ownValues, state: undefined },
+  decorators: [canvasHarness({ scene: designScene({ edges: ownValuesEdges }) })],
+  play: async ({ canvasElement }) => {
+    const orders = within(within(canvasElement).getByRole("region", { name: "Orders" }));
+
+    await expect(
+      orders.getByRole("button", {
+        name: "Attempts and retry budget are only for Orders. Click to use the shared values.",
+      }),
+    ).toBeVisible();
+    await expect(orders.getByRole("spinbutton", { name: "Timeout" })).toHaveValue("5000");
+  },
+};
+
+const seededScene = designScene();
+const ONE_CLASS: WorkloadInput = {
+  rps: 1200,
+  requestClasses: [
+    { id: "orders", label: "Orders", entryNodeId: NODE.client, traffic: { share: 1 } },
+  ],
+};
+const oneClassScene: CanvasScene =
+  seededScene.name === "design"
+    ? { ...seededScene, design: { ...seededScene.design, workload: ONE_CLASS } }
+    : seededScene;
+
+/** With one class there is nothing to share, so the fields stand on the grid with no links. */
+export const OneRequestClass: Story = {
+  args: argsFor(EDGE.ordersToRecords, 1),
+  decorators: [canvasHarness({ scene: oneClassScene })],
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("spinbutton", { name: "Attempts" })).toBeVisible();
+    await expect(panel.queryByRole("button", { name: /^Attempts and retry budget/ })).toBeNull();
   },
 };

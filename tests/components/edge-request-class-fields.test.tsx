@@ -178,9 +178,77 @@ describe("a value that the request classes share", () => {
     open("unwired-store");
     const writes = selectClass("Writes");
 
-    // Five fields and four links: fan-out, share, the retry pair and the timeout.
+    // Five fields and four links: fan-out, share, the timeout and the retry pair.
     expect(within(writes).getAllByRole("spinbutton")).toHaveLength(5);
-    expect(within(writes).getAllByRole("button", { name: /\. Shared with Reads/ })).toHaveLength(4);
+    expect(within(writes).getAllByRole("button", { name: /\. Shared with Reads/ })).toHaveLength(3);
+    expect(
+      within(writes).getByRole("button", {
+        name: "Attempts and retry budget are shared with Reads. Click to give Writes its own values.",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("names both retry fields on the link of a class with its own retries", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+    fireEvent.click(within(writes).getByRole("button", { name: /^Attempts and retry budget/ }));
+
+    expect(
+      within(writes).getByRole("button", {
+        name: "Attempts and retry budget are only for Writes. Click to use the shared values.",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks both retry fields while the retry link has the pointer or the focus", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+    const retryLink = within(writes).getByRole("button", { name: /^Attempts and retry budget/ });
+    const retryFields = [
+      within(writes).getByRole("spinbutton", { name: "Attempts" }),
+      within(writes).getByRole("spinbutton", { name: "Retry budget" }),
+    ];
+    const timeout = within(writes).getByRole("spinbutton", { name: "Timeout" });
+
+    fireEvent.pointerEnter(retryLink);
+    retryFields.forEach((field) => {
+      expect(field).toHaveClass("border-ring");
+    });
+    expect(timeout).not.toHaveClass("border-ring");
+
+    fireEvent.pointerLeave(retryLink);
+    fireEvent.focus(retryLink);
+    retryFields.forEach((field) => {
+      expect(field).toHaveClass("border-ring");
+    });
+
+    fireEvent.blur(retryLink);
+    retryFields.forEach((field) => {
+      expect(field).not.toHaveClass("border-ring");
+    });
+  });
+
+  it("puts the fields in their order on the grid: fan-out, share, timeout, then the retries", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+    const names = within(writes)
+      .getAllByRole("spinbutton")
+      .map((field) => field.getAttribute("id"));
+    const labels = names.map(
+      (id) => writes.querySelector(`label[for="${String(id)}"]`)?.textContent,
+    );
+
+    expect(labels).toEqual(["Fan-out", "Share", "Timeout", "Attempts", "Retry budget"]);
+  });
+
+  it("gives the retry budget a bare percent, and says in its help what it is a percent of", () => {
+    open("unwired-store");
+    const budget = queryField("Retry budget", "Writes");
+
+    expect(budget).toHaveAccessibleDescription(
+      expect.stringContaining("as a percent of the base load"),
+    );
+    expect(budget).toHaveAccessibleDescription(expect.stringMatching(/%$/));
   });
 
   it("cannot give a class its own timeout while there is none to keep", () => {

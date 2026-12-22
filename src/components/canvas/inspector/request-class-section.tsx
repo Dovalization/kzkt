@@ -15,6 +15,7 @@ import { useDesignStore } from "../design-provider";
 import { RequestClassCell, toFieldAbout } from "./edge-fields";
 import {
   OWN_TOOLTIP_ATTRIBUTE,
+  SettingGrid,
   SettingGroup,
   SettingLine,
   useLineDescription,
@@ -74,21 +75,35 @@ interface ClassLinesProps {
 }
 
 interface LinkButtonProps {
-  /** The field or fields the link is for, as "Fan-out". */
-  fieldName: string;
-  label: string;
+  /** What a screen reader hears. It starts with the field or the fields that the link is for. */
+  name: string;
+  text: string;
+  isLinked: boolean;
+  isDisabled: boolean;
+  onToggle: () => void;
+  /** Called when the pointer or the focus comes to the link or leaves it. */
+  onActiveChange?: ((isActive: boolean) => void) | undefined;
+}
+
+interface LinkWords {
   requestClass: RequestClass;
   isLinked: boolean;
   isDisabled: boolean;
   sharedWith: readonly string[];
+  /** The shared value in words, as "800 ms". */
   sharedText: string;
-  onToggle: () => void;
-  className?: string;
+}
+
+interface LinkDescription {
+  name: string;
+  text: string;
+}
+
+interface RetryLinkBetweenProps {
+  children: ReactNode;
 }
 
 const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
-
-const LINK_SLOT = "flex w-7 shrink-0 justify-center";
 
 /**
  * One row per request class, which is also the picker, and the selected class's settings below
@@ -222,7 +237,7 @@ function ClassRow({
   );
 }
 
-/** The settings of one class, one line each, with a link before each field when classes share. */
+/** The settings of one class on a grid, with each field's link after its label when classes share. */
 export function ClassLines({
   edge,
   fields,
@@ -233,136 +248,183 @@ export function ClassLines({
 }: ClassLinesProps) {
   const store = useDesignStore();
   const lineId = useId();
+  const [isRetryLinkActive, setRetryLinkActive] = useState(false);
 
-  const renderLine = (field: RequestClassField, linkSlot: ReactNode) => {
+  const renderField = (field: RequestClassField, labelEnd?: ReactNode) => {
     const fieldId = `${lineId}-${field.sourceKey}-${field.label}`;
     const scopeNote = isOnlyClass ? field.oneClassNote : field.everyClassNote;
     const about = toFieldAbout(store, edge, field, requestClass, scopeNote);
+    const isHighlighted = field.sourceKey === "retry" && isRetryLinkActive;
     return (
-      <SettingLine key={field.label} label={field.label} htmlFor={fieldId} about={[about]}>
-        {linkSlot}
-        <RequestClassCell edge={edge} field={field} requestClass={requestClass} id={fieldId} />
+      <SettingLine
+        key={field.label}
+        label={field.label}
+        htmlFor={fieldId}
+        about={[about]}
+        labelPlacement="above"
+        columnSpan={1}
+        labelEnd={labelEnd}
+      >
+        <RequestClassCell
+          edge={edge}
+          field={field}
+          requestClass={requestClass}
+          id={fieldId}
+          isHighlighted={isHighlighted}
+        />
       </SettingLine>
     );
   };
 
-  if (!link) return fields.map((field) => renderLine(field, undefined));
+  if (!link) return <SettingGrid>{fields.map((field) => renderField(field))}</SettingGrid>;
 
-  const buildLinkButton = (
-    field: RequestClassField,
-    fieldName: string,
-    label: string,
-    className?: string,
-  ) => {
+  const buildLinkButton = (field: RequestClassField) => {
     const key = field.sourceKey;
     const isLinked = link.isLinked(key, requestClass.id);
+    const isDisabled = isLinked && !link.canUnlink(key, requestClass.id);
     const sharedWith = otherClasses
       .filter((other) => link.isLinked(key, other.id))
       .map((other) => other.label);
-    const sharedText = link.describeShared(key);
+    const linkWords = {
+      requestClass,
+      isLinked,
+      isDisabled,
+      sharedWith,
+      sharedText: link.describeShared(key),
+    };
+    const isRetry = key === "retry";
+    const { name, text } = isRetry
+      ? describeRetryLink(linkWords)
+      : describeFieldLink(field.label, linkWords);
+    const handleActiveChange = isRetry ? setRetryLinkActive : undefined;
     return (
       <LinkButton
-        fieldName={fieldName}
-        label={label}
-        requestClass={requestClass}
+        name={name}
+        text={text}
         isLinked={isLinked}
-        isDisabled={isLinked && !link.canUnlink(key, requestClass.id)}
-        sharedWith={sharedWith}
-        sharedText={sharedText}
+        isDisabled={isDisabled}
         onToggle={() => {
           link.onLinkChange(key, requestClass.id, !isLinked);
         }}
-        {...(className === undefined ? {} : { className })}
+        onActiveChange={handleActiveChange}
       />
     );
   };
 
-  const retryFields = fields.filter((field) => field.sourceKey === "retry");
-  const [firstRetry] = retryFields;
+  // Attempts and the budget are one retry policy in the file, so one link between them covers both.
+  const firstRetryField = fields.find((field) => field.sourceKey === "retry");
+  const labelEnds = new Map<RequestClassField, ReactNode>();
+  fields.forEach((field) => {
+    if (field.sourceKey !== "retry") labelEnds.set(field, buildLinkButton(field));
+  });
+  if (firstRetryField) {
+    const retryLink = buildLinkButton(firstRetryField);
+    labelEnds.set(firstRetryField, <RetryLinkBetween>{retryLink}</RetryLinkBetween>);
+  }
 
   return (
     <TooltipProvider>
-      {fields.map((field) => {
-        if (field.sourceKey !== "retry") {
-          const button = buildLinkButton(field, field.label, field.label.toLowerCase());
-          return renderLine(field, <span className={LINK_SLOT}>{button}</span>);
-        }
-        if (field !== firstRetry) return undefined;
-
-        // Attempts and the budget are one retry policy in the file, so they link together.
-        return (
-          <div key="retry" className="relative flex flex-col gap-2">
-            {retryFields.map((retryField, index) =>
-              renderLine(
-                retryField,
-                <span aria-hidden className="flex w-7 shrink-0 flex-col items-center self-stretch">
-                  <span
-                    className={cn(
-                      "h-[calc(50%-0.25rem)] w-2 translate-x-1 border-l border-current text-muted-foreground",
-                      index === 0
-                        ? "mt-auto mb-1 rounded-tl-sm border-t"
-                        : "mt-1 mb-auto rounded-bl-sm border-b",
-                    )}
-                  />
-                </span>,
-              ),
-            )}
-            {buildLinkButton(
-              field,
-              "Attempts and retry budget",
-              "retry",
-              "absolute top-1/2 left-[calc(9.25rem+0.75rem)] -translate-y-1/2",
-            )}
-          </div>
-        );
-      })}
+      <SettingGrid>{fields.map((field) => renderField(field, labelEnds.get(field)))}</SettingGrid>
     </TooltipProvider>
   );
 }
 
+/**
+ * The retry link between the Attempts label and the Retry budget label, with a dim line each side.
+ * It reaches across the grid's gap to the next column, where the Retry budget label starts.
+ */
+function RetryLinkBetween({ children }: RetryLinkBetweenProps) {
+  return (
+    <span className="-mr-3 flex min-w-0 flex-1 items-center gap-0.5 pr-1">
+      <span aria-hidden className="h-px min-w-1.5 flex-1 bg-border" />
+      {children}
+      <span aria-hidden className="h-px min-w-1.5 flex-1 bg-border" />
+    </span>
+  );
+}
+
 function LinkButton({
-  fieldName,
-  label,
-  requestClass,
+  name,
+  text,
   isLinked,
   isDisabled,
-  sharedWith,
-  sharedText,
   onToggle,
-  className,
+  onActiveChange,
 }: LinkButtonProps) {
-  const action = isDisabled
-    ? `Set a ${label} to give ${requestClass.label} its own.`
-    : `Click to give ${requestClass.label} its own value.`;
-  const text = isLinked
-    ? `${describeSharing(sharedWith)} ${action}`
-    : `Only for ${requestClass.label}. Click to use the shared ${sharedText}.`;
+  const activeHandlers = onActiveChange && {
+    onPointerEnter: () => {
+      onActiveChange(true);
+    },
+    onPointerLeave: () => {
+      onActiveChange(false);
+    },
+    onFocus: () => {
+      onActiveChange(true);
+    },
+    onBlur: () => {
+      onActiveChange(false);
+    },
+  };
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
-            aria-label={`${fieldName}. ${text}`}
+            aria-label={name}
             {...{ [OWN_TOOLTIP_ATTRIBUTE]: "" }}
+            {...activeHandlers}
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             disabled={isDisabled}
             onClick={onToggle}
-            className={cn(isLinked ? "text-primary" : "text-muted-foreground", className)}
+            className={cn("size-5 shrink-0", isLinked ? "text-primary" : "text-foreground")}
           />
         }
       >
         {isLinked ? (
-          <Link aria-hidden className="size-4" />
+          <Link aria-hidden className="size-3.5" />
         ) : (
-          <LinkOff aria-hidden className="size-4" />
+          <LinkOff aria-hidden className="size-3.5" />
         )}
       </TooltipTrigger>
       <TooltipContent>{text}</TooltipContent>
     </Tooltip>
   );
 }
+
+/** A link's name, which a screen reader hears, and the text of its tooltip. */
+const describeFieldLink = (
+  fieldName: string,
+  { requestClass, isLinked, isDisabled, sharedWith, sharedText }: LinkWords,
+): LinkDescription => {
+  const action = isDisabled
+    ? `Set a ${fieldName.toLowerCase()} to give ${requestClass.label} its own.`
+    : `Click to give ${requestClass.label} its own value.`;
+  const text = isLinked
+    ? `${describeSharing(sharedWith)} ${action}`
+    : `Only for ${requestClass.label}. Click to use the shared ${sharedText}.`;
+  return { name: `${fieldName}. ${text}`, text };
+};
+
+const describeRetryLink = ({
+  requestClass,
+  isLinked,
+  isDisabled,
+  sharedWith,
+}: LinkWords): LinkDescription => {
+  const action = isDisabled
+    ? `Set a retry to give ${requestClass.label} its own.`
+    : `Click to give ${requestClass.label} its own values.`;
+  const sharing =
+    sharedWith.length > 0
+      ? `Attempts and retry budget are shared with ${NAME_LIST.format(sharedWith)}.`
+      : "Attempts and retry budget are shared. No other class uses these values.";
+  const text = isLinked
+    ? `${sharing} ${action}`
+    : `Attempts and retry budget are only for ${requestClass.label}. Click to use the shared values.`;
+  return { name: text, text };
+};
 
 const describeSharing = (sharedWith: readonly string[]): string =>
   sharedWith.length > 0
