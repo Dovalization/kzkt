@@ -131,7 +131,9 @@ export function LinePart({ index, className, children }: LinePartProps) {
  * Its help and its source are in a panel beside the inspector, level with the line. A focus opens
  * it at once, and a pointer that rests on the line opens it after a moment. Tab from a field with a
  * source goes into the panel, the next Tab leaves it for the next field, and Escape returns to the
- * field. Escape in the field closes the panel.
+ * field. Tab from a field with no source goes to the next field: the panel's focus guards would
+ * send it to the top of the page, since a panel on the grid has a measured anchor and no element.
+ * Escape in the field closes the panel.
  */
 export function SettingLine({ label, htmlFor, about = [], children }: SettingLineProps) {
   const lineId = useId();
@@ -204,14 +206,18 @@ export function SettingLine({ label, htmlFor, about = [], children }: SettingLin
       return;
     }
 
-    const part = about[toPartIndex(event.target)];
-    const entry = entryRef.current;
-    const isTabIntoPanel =
-      event.key === "Tab" && !event.shiftKey && isOpen && part?.source !== undefined;
-    if (!isTabIntoPanel || entry === null) return;
+    const isTabForward = event.key === "Tab" && !event.shiftKey && isOpen && hasPanel;
+    if (!isTabForward) return;
 
     event.preventDefault();
-    fieldRef.current = event.target as HTMLElement;
+    const field = event.target as HTMLElement;
+    const part = about[toPartIndex(field)];
+    const entry = entryRef.current;
+    if (part?.source === undefined || entry === null) {
+      focusAfter(field, panelRef.current);
+      return;
+    }
+    fieldRef.current = field;
     entry.focus();
   };
 
