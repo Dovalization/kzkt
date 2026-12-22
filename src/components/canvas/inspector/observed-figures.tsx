@@ -9,20 +9,23 @@ import { SectionHeading } from "@/components/ui/section-heading";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { isShownInSeconds, toSecondsScale } from "./node-layout";
 
 import type { NodeInstance, ObservedFigures } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ObservedComparison } from "kzkt/simulation/observed";
 import type { NodeState } from "kzkt/simulation/output";
 
 interface ObservedSectionProps {
   node: NodeInstance;
+  component: ComponentDefinition;
   state: NodeState | undefined;
 }
 
 interface ObservedRowProps {
   nodeId: string;
   observed: ObservedFigures;
-  row: (typeof ROWS)[number];
+  row: ShownRow;
   boardFigure: number | undefined;
   comparison: ObservedComparison | undefined;
 }
@@ -32,6 +35,15 @@ const ROWS = [
   { figure: "latencyP50Ms", name: "p50", field: "Dashboard p50", unit: "ms" },
   { figure: "latencyP99Ms", name: "p99", field: "Dashboard p99", unit: "ms" },
 ] as const;
+
+/** A row in the unit of the setting it compares with: a latency in seconds where that setting is. */
+type ShownRow = Omit<(typeof ROWS)[number], "unit"> & { unit: string; scale: number };
+
+/** The unit of a latency, and how many ms one of it holds. */
+interface LatencyUnit {
+  unit: string;
+  scale: number;
+}
 
 /** The count and the interval describe the requests behind the import's p50, so a typed p50 removes them. */
 const withoutRequestsOfP50 = ({
@@ -59,7 +71,7 @@ const toDifferenceText = (comparison: ObservedComparison | undefined): string =>
 };
 
 /** What the import's count and interval say about the observed p50, or undefined with no count. */
-const toRequestsText = (observed: ObservedFigures): string | undefined => {
+const toRequestsText = (observed: ObservedFigures, latency: LatencyUnit): string | undefined => {
   const {
     requestCount: requests,
     latencyP50LowMs: p50LowMs,
@@ -69,7 +81,9 @@ const toRequestsText = (observed: ObservedFigures): string | undefined => {
 
   const countText = `The observed p50 comes from ${String(requests)} ${requests === 1 ? "request" : "requests"}.`;
   if (p50LowMs !== undefined && p50HighMs !== undefined) {
-    return `${countText} Its 90% interval is ${toThreeDigits(p50LowMs)} to ${toThreeDigits(p50HighMs)} ms.`;
+    const low = toThreeDigits(p50LowMs / latency.scale);
+    const high = toThreeDigits(p50HighMs / latency.scale);
+    return `${countText} Its 90% interval is ${low} to ${high} ${latency.unit}.`;
   }
   return requests < FEWEST_REQUESTS_FOR_INTERVAL
     ? `${countText} That is too few for an interval, so the board shows no difference.`
@@ -82,14 +96,22 @@ const toRequestsText = (observed: ObservedFigures): string | undefined => {
  * The solver never reads these figures. An import writes them from the spans,
  * and a user types them from a dashboard, so each one is a field.
  */
-export function ObservedSection({ node, state }: ObservedSectionProps) {
+export function ObservedSection({ node, component, state }: ObservedSectionProps) {
   const headingId = useId();
   const observed = node.observed ?? {};
   const comparisons = state ? compareObserved(observed, state) : {};
   const boardFigures = state
     ? { rps: state.offeredRps, latencyP50Ms: state.latencyP50Ms, latencyP99Ms: state.latencyP99Ms }
     : undefined;
-  const rows = ROWS.map((row) => ({
+  const latencySpec = component.params.find((spec) => spec.affects?.includes("serviceTimeP50Ms"));
+  const latency: LatencyUnit =
+    latencySpec !== undefined && isShownInSeconds(latencySpec)
+      ? { unit: "s", scale: toSecondsScale(latencySpec) }
+      : { unit: "ms", scale: 1 };
+  const shownRows = ROWS.map((row): ShownRow =>
+    row.unit === "ms" ? { ...row, ...latency } : { ...row, scale: 1 },
+  );
+  const rows = shownRows.map((row) => ({
     row,
     boardFigure: boardFigures?.[row.figure],
     comparison: comparisons[row.figure],
@@ -104,7 +126,7 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
     observed.rps === undefined &&
     (observed.latencyP50Ms !== undefined || observed.latencyP99Ms !== undefined);
   const hasFigure = Object.keys(observed).length > 0;
-  const requestsText = toRequestsText(observed);
+  const requestsText = toRequestsText(observed, latency);
   const isInsideInterval = comparisons.latencyP50Ms?.kind === "insideInterval";
 
   return (
@@ -170,9 +192,10 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
 function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: ObservedRowProps) {
   const store = useDesignStore();
   const value = observed[row.figure];
-  const displayValue = value === undefined ? "" : String(value);
+  const displayValue =
+    value === undefined ? "" : String(Number((value / row.scale).toPrecision(12)));
   const { text, setText } = useTextBuffer(displayValue);
-  const boardText = boardFigure === undefined ? "" : toThreeDigits(boardFigure);
+  const boardText = boardFigure === undefined ? "" : toThreeDigits(boardFigure / row.scale);
   const differenceText = toDifferenceText(comparison);
 
   const write = (next: number | undefined): void => {
@@ -204,7 +227,7 @@ function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: Observe
 
     // A rate or a latency of zero is not a figure that production shows.
     const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed > 0) write(parsed);
+    if (Number.isFinite(parsed) && parsed > 0) write(Number((parsed * row.scale).toPrecision(12)));
   };
 
   return (
