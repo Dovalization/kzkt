@@ -164,7 +164,8 @@ export const HelpIsInThePanel: Story = {
     const panel = await panelOf("Hit rate");
 
     await expect(within(panel).getByText(/A cache does not help writes/)).toBeVisible();
-    await expect(within(panel).getByText("Default: 0.85")).toBeVisible();
+    // The field shows the default already, so the panel does not name it again.
+    await expect(within(panel).queryByText(/^Default: /)).toBeNull();
   },
 };
 

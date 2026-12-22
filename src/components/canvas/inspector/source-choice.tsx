@@ -47,6 +47,8 @@ export function SourceChoice({
 }: SourceChoiceProps) {
   const groupRef = useRef<HTMLDivElement>(null);
   const sources = listSources(source, offered);
+  // Under Default the field already shows the default.
+  const isDefaultNamed = defaultText !== undefined && source !== "default";
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = NEXT_KEY_STEP[event.key];
@@ -101,9 +103,7 @@ export function SourceChoice({
           );
         })}
       </div>
-      {defaultText !== undefined && (
-        <p className="text-xs text-muted-foreground">Default: {defaultText}</p>
-      )}
+      {isDefaultNamed && <p className="text-xs text-muted-foreground">Default: {defaultText}</p>}
       {scopeNote && <p className="text-xs text-muted-foreground">{scopeNote}</p>}
     </div>
   );
