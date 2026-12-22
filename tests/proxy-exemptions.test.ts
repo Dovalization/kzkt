@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
 
+import { GATED_PATHS, OPEN_PATHS } from "./proxy-paths";
+
 /**
  * The one piece of actual decision logic `proxy.ts` has — everything else
  * there is NextAuth/Next.js framework glue. Tested against the module
@@ -11,6 +13,10 @@ import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
  * happens to contain.
  */
 describe("isExemptRoute", () => {
+  it.each(OPEN_PATHS)("exempts %s", (path) => {
+    expect(isExemptRoute(path)).toBe(true);
+  });
+
   it("exempts the sign-in page", () => {
     expect(isExemptRoute("/sign-in")).toBe(true);
   });
@@ -61,35 +67,7 @@ describe("isExemptRoute", () => {
     },
   );
 
-  it.each([
-    "/designs",
-    "/designs/local/ada",
-    "/designs/local/ada/checkout",
-    "/designs/local/public/",
-    "/designs/local/public/a/b",
-    "/designs/local/publicx",
-    "/designs/local/~public/checkout",
-    "/designs/local/x/y",
-    "/designs/import/x",
-    "/designs/new/x",
-    "/designs/newx",
-    "/designs/unsaved/",
-    "/designs/unsaved/a/b",
-    "/designs/unsaved/..",
-    "/designs/unsaved/Brave",
-    "/designs/unsaved/-brave",
-    "/designs/unsaved/brave--otter",
-    "/designs/unsavedx",
-    "/scenarios/",
-    "/scenarios/checkout.fan-out/x",
-    "/scenarios/..",
-    "/scenarios/Checkout.fan-out",
-    "/scenarios/checkout..fan-out",
-    "/scenarios/.checkout",
-    "/connections",
-    "/playground",
-    "/playground/checkout.fan-out",
-  ])("still sends %s to sign-in", (path) => {
+  it.each(GATED_PATHS)("still sends %s to sign-in", (path) => {
     expect(isExemptRoute(path)).toBe(false);
   });
 

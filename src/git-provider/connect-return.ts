@@ -41,6 +41,13 @@ export const toReturnAddress = (value: string | null | undefined): string | unde
 export const SignInReturn = z.union([LocalPath, ReturnAddress]);
 
 /**
+ * Where a sign-in goes back to, for a request that needed one. An address that the rule refuses
+ * keeps its path and loses its query: a page of the connect flow has a one-time code in it.
+ */
+export const toSignInReturn = (pathname: string, search: string): string =>
+  toReturnAddress(`${pathname}${search}`) ?? pathname;
+
+/**
  * Where the last sign-in would have gone, from the address that Auth.js keeps. Only its path and
  * query count, so what comes out is on this site whatever the value says.
  */

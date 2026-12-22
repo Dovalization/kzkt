@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
+import { toSignInReturn } from "@/git-provider/connect-return";
 import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
 import authConfig from "@/shared/infra/auth.config";
 
@@ -23,7 +24,8 @@ import authConfig from "@/shared/infra/auth.config";
 const { auth } = NextAuth(authConfig);
 
 export const proxy = auth((request) => {
-  if (isExemptRoute(request.nextUrl.pathname)) return NextResponse.next();
+  const { pathname, search } = request.nextUrl;
+  if (isExemptRoute(pathname)) return NextResponse.next();
   if (request.auth) return NextResponse.next();
 
   /**
@@ -39,12 +41,12 @@ export const proxy = auth((request) => {
    * (invariant 12); only the shape of the refusal differs, and it differs
    * because the caller can act on a 401 and cannot act on a redirect.
    */
-  if (isApiRoute(request.nextUrl.pathname)) {
+  if (isApiRoute(pathname)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
   const signInUrl = new URL("/sign-in", request.url);
-  signInUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);
+  signInUrl.searchParams.set("callbackUrl", toSignInReturn(pathname, search));
   return NextResponse.redirect(signInUrl);
 });
 
