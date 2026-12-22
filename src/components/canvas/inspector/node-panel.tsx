@@ -21,7 +21,6 @@ import { ComponentGuess } from "./component-guess";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
-import { NodeActionsMenu } from "./selection-actions-menu";
 import { NodeHeader } from "./node-header";
 import { NodeName, useNameEditing } from "./node-name";
 import { buildNodeReadings } from "./node-readings";
@@ -29,6 +28,7 @@ import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
+import { SelectionActionsMenu } from "./selection-actions-menu";
 import { LineInput, LinePart, SettingGroup, SettingLine } from "./setting-line";
 import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
 import { useBlastRadius } from "./use-blast-radius";
@@ -110,7 +110,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const nameProps = { editing: nameEditing, title, placeholder: component.title };
   const wholeName = <NodeName {...nameProps} size="whole" />;
   const compactName = <NodeName {...nameProps} size="compact" />;
-  const actionsMenu = <NodeActionsMenu />;
+  const actionsMenu = <SelectionActionsMenu />;
   const componentGuess = <ComponentGuess node={node} nodeName={title} />;
   const category = CATEGORY_LABELS[component.category];
   // The kind of component, when the heading is a name of the user's rather than the kind itself.
