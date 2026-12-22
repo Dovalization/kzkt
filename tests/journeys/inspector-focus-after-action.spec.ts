@@ -52,4 +52,19 @@ test.describe("the focus after an action", () => {
     await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
     await expect(page.locator("[data-slot=popover-content]")).toHaveCount(0);
   });
+
+  test("Add owner opens with the field ready, and keeps what is typed", async ({ page }) => {
+    await selectNode(page, "Checkout API");
+
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await page.keyboard.type("payments-team");
+    await page.keyboard.press("Enter");
+
+    const owners = await page.evaluate(
+      () =>
+        window.designStore?.getState().design.nodes.find((node) => node.label === "Checkout API")
+          ?.owners,
+    );
+    expect(owners).toEqual(["payments-team"]);
+  });
 });

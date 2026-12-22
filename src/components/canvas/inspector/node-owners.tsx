@@ -72,6 +72,7 @@ export function NodeOwners({ node }: NodeOwnersProps) {
         <OwnerChips
           owners={own}
           {...(inherited === undefined ? {} : { inherited })}
+          isAddingAtFirst={shownOwners.length === 0}
           onChange={writeOwners}
         />
       </PopoverContent>
