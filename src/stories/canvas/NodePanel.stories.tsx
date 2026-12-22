@@ -352,19 +352,58 @@ export const FromAnImport: Story = {
   },
 };
 
-/** A node that names its own owners, so it does not take those of a group around it. */
+/**
+ * A node that names its own owners, so it does not take those of a group around it. The line under
+ * the name gives the first and a count, and a press opens the chips.
+ */
 export const WithOwners: Story = {
   args: { ...imported, node: { ...imported.node, owners: ["Payments", "Risk"] } },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    await expect(panel.getByRole("button", { name: "Remove Payments as owner" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Remove Risk as owner" })).toBeVisible();
+    const owners = panel.getByRole("button", { name: "Owners: Payments, Risk" });
+    await expect(owners).toHaveTextContent("Payments +1");
+
+    await userEvent.click(owners);
+    await expect(
+      await screen.findByRole("button", { name: "Remove Payments as owner" }),
+    ).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Remove Risk as owner" })).toBeVisible();
   },
 };
 
 /**
- * A node with no owners of its own, inside a group that names some. The panel shows the group's
- * owners as dashed chips with no remove, the group's name as a link, and Replace (ADR-048).
+ * A crowded line: a guessed component and a long owner. The owner is cut first, and the
+ * component's name and the Guessed tag stay whole.
+ */
+export const CrowdedComponentLine: Story = {
+  args: {
+    ...imported,
+    node: {
+      ...imported.node,
+      owners: ["platform-reliability-engineering-emea"],
+      provenance: { componentId: { source: "assumed" } },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const isCut = (element: HTMLElement) => element.scrollWidth > element.clientWidth;
+    const component = panel.getByRole("button", { name: "App server", expanded: false });
+    const owners = panel.getByRole("button", {
+      name: "Owners: platform-reliability-engineering-emea",
+    });
+    const ownersText = owners.querySelector<HTMLElement>(".truncate");
+    if (!ownersText) throw new Error("the owners should have their text");
+
+    await expect(isCut(component)).toBe(false);
+    await expect(panel.getByRole("button", { name: "Guessed" })).toBeVisible();
+    await expect(isCut(ownersText)).toBe(true);
+  },
+};
+
+/**
+ * A node with no owners of its own, inside a group that names some. The line under the name wears
+ * the group's icon and a dashed underline. Its panel shows the group's owners as dashed chips with
+ * no remove, the group's name as a link, and Replace (ADR-048).
  */
 export const InheritsOwners: Story = {
   args: argsFor(NODE.orders, 1),
@@ -386,12 +425,18 @@ export const InheritsOwners: Story = {
   ],
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
+    await userEvent.click(
+      panel.getByRole("button", { name: "Owners: payments, from Checkout zone" }),
+    );
+
     await expect(
-      panel.getByRole("button", { name: "payments, inherited from Checkout zone" }),
+      await screen.findByRole("button", { name: "payments, inherited from Checkout zone" }),
     ).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Checkout zone" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Replace the inherited owners" })).toBeVisible();
-    await expect(panel.queryByRole("button", { name: "Remove payments as owner" })).toBeNull();
+    await expect(screen.getByRole("button", { name: "Checkout zone" })).toBeVisible();
+    await expect(
+      screen.getByRole("button", { name: "Replace the inherited owners" }),
+    ).toBeVisible();
+    await expect(screen.queryByRole("button", { name: "Remove payments as owner" })).toBeNull();
   },
 };
 

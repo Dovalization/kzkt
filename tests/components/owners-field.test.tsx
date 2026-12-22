@@ -73,9 +73,20 @@ const mount = (kind: "node" | "group", design: Design = START) =>
 const readWritten = (): { owners?: string[] } =>
   JSON.parse(screen.getByLabelText("written").textContent ?? "{}") as { owners?: string[] };
 
+/** A node's owners are on the line under its name, and a press opens their chips. */
+const openNodeOwners = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole("button", { name: /^(Add owner|Owners:)/ }));
+};
+
 describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
-  it("start empty, and say so", () => {
+  const openOwners = async (user: ReturnType<typeof userEvent.setup>) => {
+    if (kind === "node") await openNodeOwners(user);
+  };
+
+  it("start empty, and say so", async () => {
+    const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
     expect(screen.getByText("None")).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "New owner" })).toBeNull();
     expect(readWritten().owners).toBeUndefined();
@@ -84,6 +95,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("gain owners from a field that Add opens, and one undo takes the last back", async () => {
     const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Add an owner" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "  Payments {Enter}");
@@ -101,6 +113,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("ignore a name that is already there", async () => {
     const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Add an owner" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
@@ -111,6 +124,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("close the field on Escape with nothing added, and give the focus back to Add", async () => {
     const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Add an owner" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Escape}");
@@ -122,6 +136,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("keep a typed name when the field loses the focus", async () => {
     const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Add an owner" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments");
@@ -133,6 +148,7 @@ describe.each(["node", "group"] as const)("the owners of a %s", (kind) => {
   it("drop the key when the last one goes, so no empty list is written", async () => {
     const user = userEvent.setup();
     mount(kind);
+    await openOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Add an owner" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "Payments{Enter}");
@@ -150,8 +166,10 @@ describe("a node with no owners of its own", () => {
     ],
   };
 
-  it("shows its group's owners as dashed chips with no remove, and names the group", () => {
+  it("shows its group's owners as dashed chips with no remove, and names the group", async () => {
+    const user = userEvent.setup();
     mount("node", OWNED_GROUP);
+    await openNodeOwners(user);
 
     expect(
       screen.getByRole("button", { name: "billing, inherited from Payments" }),
@@ -163,6 +181,7 @@ describe("a node with no owners of its own", () => {
   it("opens the group in the inspector from the group's name", async () => {
     const user = userEvent.setup();
     mount("node", OWNED_GROUP);
+    await openNodeOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Payments" }));
     const selection = window.interactionStore?.getState().selection;
@@ -172,10 +191,56 @@ describe("a node with no owners of its own", () => {
   it("takes owners of its own in place of the group's from Replace", async () => {
     const user = userEvent.setup();
     mount("node", OWNED_GROUP);
+    await openNodeOwners(user);
 
     await user.click(screen.getByRole("button", { name: "Replace the inherited owners" }));
     await user.type(screen.getByRole("textbox", { name: "New owner" }), "risk{Enter}");
     expect(readWritten().owners).toEqual(["risk"]);
     expect(screen.queryByRole("button", { name: /inherited from/ })).toBeNull();
+  });
+});
+
+describe("a node's owners on the line under its name", () => {
+  it("offers to add one when there is none", () => {
+    mount("node");
+
+    expect(screen.getByRole("button", { name: "Add owner" })).toHaveTextContent("Add owner");
+  });
+
+  it("names the first owner and counts the others", () => {
+    mount("node", {
+      ...START,
+      nodes: [
+        {
+          id: "api",
+          componentId: "app-server",
+          replicas: 2,
+          owners: ["checkout", "sre", "payments"],
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Owners: checkout, sre, payments" }),
+    ).toHaveTextContent("checkout +2");
+  });
+
+  it("names the group that its inherited owners come from", () => {
+    mount("node", {
+      ...START,
+      groups: [
+        { id: "payments", label: "Payments", tags: [], childIds: ["api"], owners: ["billing"] },
+      ],
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Owners: billing, from Payments" }),
+    ).toHaveTextContent("billing");
+  });
+
+  it("has no Owners section of its own", () => {
+    mount("node");
+
+    expect(screen.queryByRole("heading", { name: "Owners" })).toBeNull();
   });
 });
