@@ -157,6 +157,12 @@ export const formatLatency = (ms: number): string => {
   return `${String(value)}${unit.suffix}`;
 };
 
+/** `formatLatency` with its figure and its unit apart, for a figure set larger than its unit. */
+export const splitLatency = (ms: number): { figure: string; unit: string } => {
+  const { unit, value } = scaledLatency(ms);
+  return { figure: String(value), unit: unit.suffix };
+};
+
 /**
  * `formatErrorRate`'s rounding, as a percentage-point number rather than a
  * string. See `roundedLatencyMs` for why a delta wants this instead of the

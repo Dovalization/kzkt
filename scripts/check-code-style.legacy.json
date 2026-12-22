@@ -573,9 +573,6 @@
     "src/components/canvas/headroom.tsx": {
       "HeadroomPanel": 2
     },
-    "src/components/canvas/inspector/component-panel.tsx": {
-      "ComponentPanel": 6
-    },
     "src/components/canvas/inspector/field-select.tsx": {
       "FieldSelect": 1
     },
