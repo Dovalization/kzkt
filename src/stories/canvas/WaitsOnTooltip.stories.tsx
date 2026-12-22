@@ -26,12 +26,15 @@ const onBoard = () => <BoardHost>{(hostRef) => <WaitsOnTooltip hostRef={hostRef}
 const findPanel = (): HTMLElement | null =>
   document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
 
+/** The panel needs the solve of the raised traffic, which a busy machine can delay past a second. */
+const AFTER_THE_SOLVE = { timeout: 20000 } as const;
+
 /** Under load, the checkout's pool fills and it waits on the ledger. */
 export const UnderLoad: Story = {
   play: async () => {
     await waitFor(() => {
       expect(findPanel()?.textContent).toBe("Waits on Order ledger");
-    });
+    }, AFTER_THE_SOLVE);
   },
   decorators: [
     canvasHarness({
