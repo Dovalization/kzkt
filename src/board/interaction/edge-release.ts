@@ -1,5 +1,6 @@
 import { getNode } from "kzkt/design/lookup";
 
+import { buildEdgeEndPatch } from "@/board/edge-end";
 import { getLandingSpot } from "@/board/grow-node";
 import { planConnect } from "@/board/interaction/connect-edge";
 import { type BoardShowing, getHitNodeId, pickAt } from "@/board/picking";
@@ -216,6 +217,7 @@ export const createEdgeRelease = ({
     const slot = target.kind === "port" ? target.slot : undefined;
 
     const hasMovedNode = edge[gesture.end].nodeId !== targetNode;
+    const landedEnd = buildEdgeEndPatch(gesture.end, { nodeId: targetNode });
     /*
      * What the end carries now, from the one function the preview also asked. A dot is
      * the user's port; a face hands the end to the board, which chooses for the card it
@@ -223,7 +225,7 @@ export const createEdgeRelease = ({
      * on the port it came from, the answer is nothing, and nothing is written.
      */
     const route = getRouteAfterRelease(document, components, {
-      edge: { ...edge, [gesture.end]: { node: targetNode } },
+      edge: { ...edge, ...landedEnd },
       end: gesture.end,
       onto: {
         ...(side === undefined ? {} : { side }),
@@ -247,7 +249,7 @@ export const createEdgeRelease = ({
                 {
                   op: "patchEdge" as const,
                   edgeId: gesture.edgeId,
-                  patch: { [gesture.end]: { node: targetNode } },
+                  patch: landedEnd,
                 },
               ]
             : []),
