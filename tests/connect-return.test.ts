@@ -1,0 +1,83 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+
+import { toReturnAddress } from "@/git-provider/connect-return";
+import {
+  buildConnectState,
+  buildReturnCookie,
+  parseConnectState,
+  parseReturnCookie,
+} from "@/git-provider/storage/connect-state";
+
+/**
+ * Where a connection returns to. A person follows our own link through GitHub and back, so an
+ * address that left this site would send them to another one with our name on the way.
+ */
+
+const SECRET = "a-secret-long-enough-to-be-a-real-one-0123456789";
+
+describe("an address to return to", () => {
+  it.each([
+    "/designs",
+    "/designs/local/public/checkout",
+    "/designs/github.com/acme/designs/-/checkout",
+    "/designs/github.com/acme/designs/-/checkout?branch=feat%2Fx",
+    "/connections",
+  ])("can be %s", (address) => {
+    expect(toReturnAddress(address)).toBe(address);
+  });
+
+  it.each([
+    ["another site", "https://evil.test/designs"],
+    ["another site with no scheme", "//evil.test/designs"],
+    ["a backslash that a browser reads as a slash", "/\\evil.test"],
+    ["a tab that a browser strips", "/\t/evil.test"],
+    ["an encoded slash in the path", "/%2Fevil.test"],
+    ["dots that resolve to another site", "/..//evil.test"],
+    ["dots behind a folder", "/designs/..//evil.test"],
+    ["the connect flow", "/connect/github"],
+    ["the connect flow, behind dots", "/designs/../connect/github"],
+    ["the connect flow, behind encoded dots", "/designs/%2e%2e/connect/github"],
+    ["a relative path", "designs"],
+    ["a script", "javascript:alert(1)"],
+    ["nothing", ""],
+    ["a very long address", `/designs/${"a".repeat(3000)}`],
+  ])("cannot be %s", (_case, address) => {
+    expect(toReturnAddress(address)).toBeUndefined();
+  });
+
+  it("drops a fragment, which no server receives", () => {
+    expect(toReturnAddress("/designs?branch=main#top")).toBe("/designs?branch=main");
+  });
+});
+
+const signedByUs = (content: object): string => {
+  const payload = Buffer.from(JSON.stringify(content)).toString("base64url");
+  return `${payload}.${createHmac("sha256", SECRET).update(payload).digest("base64url")}`;
+};
+
+describe("the way back in a cookie", () => {
+  const RETURN_TO = "/designs/local/ada/checkout";
+
+  it("travels with the connection that it belongs to", () => {
+    const intent = { gitProvider: "github", host: "github.com", returnTo: RETURN_TO } as const;
+    const { nonce, cookie } = buildConnectState(intent, "nonce", SECRET);
+
+    expect(
+      parseConnectState({ cookie, stateNonce: nonce, gitProvider: "github", secret: SECRET }),
+    ).toEqual(intent);
+  });
+
+  it("travels alone for the choice of repositories", () => {
+    expect(parseReturnCookie(buildReturnCookie(RETURN_TO, SECRET), SECRET)).toBe(RETURN_TO);
+  });
+
+  it.each([
+    ["is missing", undefined],
+    ["was signed with another secret", buildReturnCookie(RETURN_TO, "another-secret")],
+    ["was changed", `${buildReturnCookie(RETURN_TO, SECRET)}x`],
+    ["leaves this site, even with our signature", signedByUs({ returnTo: "//evil.test" })],
+  ])("is refused where it %s", (_case, cookie) => {
+    expect(parseReturnCookie(cookie, SECRET)).toBeUndefined();
+  });
+});
