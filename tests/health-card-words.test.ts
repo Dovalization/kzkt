@@ -53,7 +53,7 @@ describe("the Headroom panel footer", () => {
   });
 
   it("says how far the ladder went past its top rung", () => {
-    expect(formatPastCeilingFooter(16)).toBe("Tested up to 16× with no failures.");
+    expect(formatPastCeilingFooter(16)).toBe("Tested up to 16× and it reached no limit.");
   });
 });
 
