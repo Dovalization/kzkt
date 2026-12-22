@@ -16,7 +16,7 @@ import {
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
-import { TextWithArrows } from "@/components/ui/arrow-to";
+import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
@@ -36,8 +36,10 @@ import {
   EdgeNetworkField,
   toSourceMark,
 } from "./edge-fields";
-import { EdgeLabel } from "./edge-label";
-import { EdgeReadings } from "./edge-readings";
+import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
+import { useEdgeReadings } from "./edge-readings";
+import { CompactHealthCard, HealthCard } from "./health-card";
+import { CompactHeader, HeaderReadings, InspectorHeader } from "./inspector-header";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
@@ -116,6 +118,7 @@ const getCriticalRequestClassLabel = (
  */
 export function EdgePanel({ edge, state }: EdgePanelProps) {
   const store = useDesignStore();
+  const labelEditing = useEdgeLabelEditing(edge);
   const workload = useDesign((storeState) => storeState.workload);
   // The solved design, not a fresh subscription: naming the endpoints needs the
   // whole document, and subscribing to it here would re-render the inspector on
@@ -562,14 +565,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const [onlyClass] = carriedRequestClasses;
   const waitedOnForClasses = state && getCriticalRequestClassLabel(state, requestClasses);
 
-  return (
-    <div className="flex flex-col">
+  const readings = useEdgeReadings({ edge, state, waitedOnForClasses });
+  const statusCells = readings ? [readings.statusCell] : [];
+  const actionsMenu = <SelectionActionsMenu />;
+  const wholeHeader = (
+    <>
       <header className="flex flex-col gap-1 p-4">
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-semibold">
+          <h2 data-flip="name" className="min-w-0 flex-1 text-base font-semibold">
             <TextWithArrows text={headerTitle} />
           </h2>
-          <SelectionActionsMenu />
+          {actionsMenu}
         </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
           <EdgeCallMenu
@@ -586,22 +592,35 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
               {headerQualifier}
             </span>
           )}
-          <EdgeLabel edge={edge} />
+          <EdgeLabel edge={edge} editing={labelEditing} />
         </div>
         <SecondEdgeOffer edgeId={edge.id} />
       </header>
-
-      {state && (
+      {readings && (
         <>
           <Separator />
-          <EdgeReadings
-            title={title}
-            edge={edge}
-            state={state}
-            waitedOnForClasses={waitedOnForClasses}
-          />
+          <HeaderReadings card={<HealthCard cells={statusCells} />} readings={readings.all} />
         </>
       )}
+    </>
+  );
+  const compactHeader = (
+    <CompactHeader
+      name={<EdgeEnds edge={edge} />}
+      actions={actionsMenu}
+      card={<CompactHealthCard cells={statusCells} />}
+      readings={readings?.compact ?? []}
+    />
+  );
+
+  return (
+    <div className="flex flex-col">
+      <InspectorHeader
+        title={title}
+        canCompact={readings !== undefined}
+        whole={wholeHeader}
+        compact={compactHeader}
+      />
 
       <Separator />
       <SettingGroup>
@@ -684,6 +703,22 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </>
       )}
     </div>
+  );
+}
+
+/** The two names on one line. Each is cut at its own end, so a long one leaves room for the other. */
+function EdgeEnds({ edge }: { edge: Edge }) {
+  const design = useSolvedDesign();
+  return (
+    <span className="flex min-w-0 items-center">
+      <span className="min-w-0 truncate">
+        {getNodeDisplayName(edge.from.nodeId, design, components)}
+      </span>
+      <ArrowTo className="mx-1.5" />
+      <span className="min-w-0 truncate">
+        {getNodeDisplayName(edge.to.nodeId, design, components)}
+      </span>
+    </span>
   );
 }
 

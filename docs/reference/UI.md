@@ -1657,7 +1657,7 @@ the label.
 - Tab goes to the call and then to the label.
 
 **The readings of an edge.** They follow the rules of a node: the status with its cause, then how
-much, how long and how it fails. They stay at the top when the form under them scrolls.
+much, how long and how it fails.
 
 - The status is one row of the health card, with the same sizes, the same line to the cause and the
   same panel. It always shows, so the readings move only by the line of a cause.
@@ -1677,6 +1677,10 @@ much, how long and how it fails. They stay at the top when the form under them s
     classes. The ⓘ then shows on a healthy edge too.
   - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
     refuses. The three add up to the figure.
+- The header folds on scroll, as the header of a node. It keeps the two names, the status and three
+  readings: "Carries", "Caller wait p99" and "Errors". The card has one tile, so the tile has the
+  word, the figure and its unit: "Failing 54% errors". When the names are too long, each one is cut
+  at its own end. The call and the label fold away, and a label in edit keeps its draft.
 - "Errors" counts calls after their retries, and "Attempts that time out" counts attempts. So the
   second can be much higher than the first.
 

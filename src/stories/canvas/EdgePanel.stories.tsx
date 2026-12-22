@@ -1,5 +1,5 @@
 import { solve } from "kzkt/simulation/solver";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 import { components, registryVersion } from "@/components/canvas/registry";
@@ -10,6 +10,7 @@ import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Edge } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
+import type { ComponentProps } from "react";
 
 /**
  * Everything about one edge — and edges getting a panel at all is the half most
@@ -204,6 +205,67 @@ export const TimingOut: Story = {
 
     const errors = await openSource(canvasElement, "Errors");
     await expect(errors.getByText("Timed out at 250ms").nextSibling).toHaveTextContent("74%");
+  },
+};
+
+const inScroller = (args: ComponentProps<typeof EdgePanel>) => (
+  <div data-slot="sidebar-content" className="h-[30rem] overflow-auto">
+    <EdgePanel {...args} />
+  </div>
+);
+
+const scrollTo = (canvasElement: HTMLElement, top: number): void => {
+  const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
+  if (!scroller) throw new Error("the story should mount the scroller");
+  scroller.scrollTop = top;
+};
+
+/**
+ * Scrolled past 24 px, the header folds as the one of a node: the two names, the status with its
+ * figure, and three readings. The call, the label and the p50 fold away.
+ */
+export const HeaderCompact: Story = {
+  args: argsFor(EDGE.ordersToLedger, 8),
+  decorators: [canvasHarness({ trafficFactor: 8, className: "w-(--inspector-width)" })],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await panel.findByRole("button", { name: /^Why Carries is/ }, AFTER_THE_SOLVE);
+
+    scrollTo(canvasElement, 60);
+    await waitFor(() => expect(panel.queryByText("Caller wait p50")).toBeNull());
+    await expect(
+      panel.getByRole("heading", { level: 2, name: "Checkout API to Order ledger" }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Retrying, 1.16× amplification, on Order ledger" }),
+    ).toHaveTextContent(/^Retrying 1\.16× amplification$/);
+    for (const label of ["Carries", "Caller wait p99", "Errors"]) {
+      await expect(panel.getByText(label, { selector: "dt" })).toBeVisible();
+    }
+    await expect(panel.queryByRole("button", { name: /^Call: / })).toBeNull();
+
+    scrollTo(canvasElement, 10);
+    await waitFor(() => expect(panel.getByText("Caller wait p50")).toBeVisible());
+  },
+};
+
+/** A label that is being typed stays when the header folds, and comes back with it. */
+export const ALabelDraftOutlivesTheFold: Story = {
+  args: argsFor(EDGE.ordersToLedger, 1),
+  decorators: [canvasHarness({ className: "w-(--inspector-width)" })],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await userEvent.click(panel.getByRole("button", { name: "record the sale" }));
+    await userEvent.type(panel.getByRole("textbox", { name: "Label" }), " twice");
+
+    scrollTo(canvasElement, 60);
+    await waitFor(() => expect(panel.queryByRole("textbox", { name: "Label" })).toBeNull());
+    scrollTo(canvasElement, 0);
+    await waitFor(() =>
+      expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue("record the sale twice"),
+    );
   },
 };
 
