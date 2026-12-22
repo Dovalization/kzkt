@@ -40,19 +40,15 @@ type Story = StoryObj<typeof meta>;
  */
 export const OneFindingTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     // The arrow separates the endpoints, so its parent is the heading holding
-    // both of them — and an edge's heading carries one mark per end.
-    //
-    // `findAllByText`, not `findByText`: the singular query THROWS on a second
-    // match, so this read as a passing assertion about one group only while the
-    // starter happened to have one. What it is actually about is the shape of a
-    // heading, which every group has to satisfy.
-    const arrows = await canvas.findAllByText("→");
+    // both of them: one mark per end, and the arrow.
+    await canvas.findAllByText("Retries with no timeout");
+    const arrows = [...canvasElement.querySelectorAll("svg.lucide-arrow-right")];
 
     await expect(arrows).toHaveLength(2);
     arrows.forEach((arrow) => {
-      expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(2);
+      expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(3);
     });
     await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
   },

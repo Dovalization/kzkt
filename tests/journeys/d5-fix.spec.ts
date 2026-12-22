@@ -65,7 +65,7 @@ test.describe("a visitor with a warning", () => {
     for (const figure of [/p99/i, /errors/i, /served/i]) {
       await expect(preview.getByText(figure).first()).toBeVisible();
     }
-    await expect(preview.getByText(/→/).first()).toBeVisible();
+    await expect(preview.locator("svg.lucide-arrow-right").first()).toBeVisible();
     await expect(preview.getByText(`Clears: ${FINDING_TITLE}`, { exact: false })).toBeVisible();
     // A preview changes nothing.
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);

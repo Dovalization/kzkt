@@ -124,8 +124,8 @@ export const ThreadPoolCeiling: Story = {
 
     await expect(canvas.getByRole("heading", { name: "Formula" })).toBeInTheDocument();
     await expect(canvas.getByText("Result").nextSibling).toHaveTextContent("5.3k rps");
-    const edge = canvas.getByRole("button", { name: "Checkout API → Order ledger" });
-    await expect(edge.parentElement).toHaveTextContent("Pool wait · Checkout API → Order ledger");
+    const edge = canvas.getByRole("button", { name: "Checkout API to Order ledger" });
+    await expect(edge.parentElement).toHaveTextContent("Pool wait · Checkout API to Order ledger");
   },
 };
 

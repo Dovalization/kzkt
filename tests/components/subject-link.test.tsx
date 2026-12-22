@@ -71,7 +71,7 @@ describe("a link to a node, an edge or a group", () => {
     mount({ kind: "edge", edgeId: "reads" });
 
     expect(
-      screen.getByRole("button", { name: "Checkout API → Orders DB · Sync" }),
+      screen.getByRole("button", { name: "Checkout API to Orders DB · Sync" }),
     ).toBeInTheDocument();
   });
 
@@ -95,7 +95,7 @@ describe("a link to a node, an edge or a group", () => {
     const { store } = mount({ kind: "edge", edgeId: "entry" });
     const camera = store.getState().camera;
 
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "Shoppers → Checkout API" }));
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Shoppers to Checkout API" }));
 
     expect(store.getState().hovered).toBeUndefined();
     expect(store.getState().camera).toBe(camera);
@@ -149,7 +149,9 @@ describe("a link to a node, an edge or a group", () => {
   it("selects an edge on a click, and asks once to bring it into view", async () => {
     const { store } = mount({ kind: "edge", edgeId: "writes" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Checkout API → Orders DB · Async" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Checkout API to Orders DB · Async" }),
+    );
 
     expect([...store.getState().selection.edges]).toEqual(["writes"]);
     expect(store.getState().revealRequest.count).toBe(1);

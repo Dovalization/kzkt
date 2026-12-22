@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { Broom, CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-react";
 
+import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
@@ -336,6 +337,10 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
+/** The text of a message, with each arrow in it as the icon. */
+const drawArrows = (text: ReactNode): ReactNode =>
+  typeof text === "string" ? <TextWithArrows text={text} /> : text;
+
 /**
  * Base UI says an urgent message through an alert of its own, and hides the card from a screen
  * reader so that the polite pile does not say it too. A hidden card holds buttons nobody can find,
@@ -431,8 +436,8 @@ function ToastPile() {
           <ToastContent>
             <ToastIcon type={item.type} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <ToastTitle />
-              <ToastDescription />
+              <ToastTitle>{drawArrows(item.title)}</ToastTitle>
+              <ToastDescription>{drawArrows(item.description)}</ToastDescription>
             </div>
             {/* The step is taken, so the message goes. */}
             <ToastAction
