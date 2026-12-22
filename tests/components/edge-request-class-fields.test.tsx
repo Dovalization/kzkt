@@ -219,7 +219,7 @@ describe("what the model does not cover about an edge", () => {
 
     const limits = screen.getByRole("heading", { name: "Limits" }).parentElement;
     expect(limits).toHaveTextContent(/Async, so the caller does not wait on this/);
-    const callField = screen.getByRole("combobox", { name: "Call" }).parentElement;
-    expect(callField).not.toHaveTextContent(/Async, so the caller does not wait on this/);
+    const header = screen.getByRole("button", { name: /^Call: / }).closest("header");
+    expect(header).not.toHaveTextContent(/Async, so the caller does not wait on this/);
   });
 });

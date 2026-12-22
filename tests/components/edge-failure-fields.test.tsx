@@ -64,6 +64,13 @@ const open = (call: Partial<Edge> = {}) => {
 
 const written = (): Edge => JSON.parse(screen.getByLabelText("written").textContent) as Edge;
 
+/** The call is a pill in the header, and its list names each call with one line under it. */
+const chooseCall = async (option: RegExp) => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /^Call: / }));
+  await user.click(await screen.findByRole("menuitemradio", { name: option }));
+};
+
 const choose = async (select: string, option: RegExp) => {
   const user = userEvent.setup();
   await user.click(screen.getByRole("combobox", { name: select }));
@@ -74,7 +81,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("is a third mode, written as an async edge that is awaited", async () => {
     open();
 
-    await choose("Call", /^Awaited$/);
+    await chooseCall(/^Awaited$/);
 
     expect(written()).toMatchObject({ mode: "async", awaited: true });
   });
@@ -82,7 +89,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge goes back to synchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await choose("Call", /^Sync$/);
+    await chooseCall(/^Sync$/);
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("awaited");
@@ -91,7 +98,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge becomes plain asynchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await choose("Call", /^Async$/);
+    await chooseCall(/^Async$/);
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("awaited");

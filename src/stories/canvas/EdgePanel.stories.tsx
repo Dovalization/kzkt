@@ -2,7 +2,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 
-import { canvasHarness, EDGE, seededDesign, solveSeeded } from "./harness";
+import { canvasHarness, designScene, EDGE, NODE, seededDesign, solveSeeded } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Edge } from "kzkt/design/design";
@@ -84,7 +84,7 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveAccessibleDescription(
+    await expect(panel.getByRole("button", { name: "Call: Sync" })).toHaveAccessibleDescription(
       expect.stringContaining("Source: Assumed."),
     );
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
@@ -99,7 +99,7 @@ export const AwaitedAsync: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveTextContent("Awaited");
+    await expect(panel.getByRole("button", { name: "Call: Awaited" })).toHaveTextContent("Awaited");
   },
 };
 
@@ -155,5 +155,47 @@ export const CallerWaitOnFocus: Story = {
     await waitFor(() => {
       expect(openPanels()).toHaveLength(0);
     });
+  },
+};
+
+const LONG_LABEL = "queue the receipt for the nightly export to the finance ledger";
+const longNamed = seededDesign();
+const longEdge: Edge = { ...edgeOrThrow(EDGE.ordersToRecords), mode: "async", label: LONG_LABEL };
+const longNodes = longNamed.nodes.map((node) => {
+  if (node.id === NODE.orders) return { ...node, label: "Checkout API for the storefront" };
+  if (node.id === NODE.records) return { ...node, label: "Order records in the primary region" };
+  return node;
+});
+const longEdges = longNamed.edges.map((edge) => (edge.id === longEdge.id ? longEdge : edge));
+
+/** A long label and long node names: the title wraps, and the label is cut with its whole text kept. */
+export const LongLabelAndNames: Story = {
+  args: { edge: longEdge, state: undefined },
+  decorators: [canvasHarness({ scene: designScene({ nodes: longNodes, edges: longEdges }) })],
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("button", { name: "Call: Async" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: LONG_LABEL })).toBeVisible();
+  },
+};
+
+const twin: Edge = { ...edgeOrThrow(EDGE.ordersToRecords), id: "orders-records-again" };
+const labelled: Edge = { ...edgeOrThrow(EDGE.ordersToRecords), label: "fetch line items" };
+const twinEdges = [
+  ...seededDesign().edges.map((edge) => (edge.id === labelled.id ? labelled : edge)),
+  twin,
+];
+
+/** Two edges join the same ends, so the call has a qualifier beside it, and the label follows. */
+export const TwoBetweenTheSameEnds: Story = {
+  args: { edge: labelled, state: undefined },
+  decorators: [canvasHarness({ scene: designScene({ edges: twinEdges }) })],
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const line = canvasElement.querySelector("[data-slot=edge-kind]");
+
+    await expect(line).toHaveTextContent(/of 2/);
+    await expect(panel.getByRole("button", { name: "fetch line items" })).toBeVisible();
   },
 };

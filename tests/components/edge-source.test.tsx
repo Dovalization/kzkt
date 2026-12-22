@@ -83,7 +83,7 @@ const openPanel = async (field: HTMLElement, name: string) => {
   return screen.findByRole("dialog", { name });
 };
 
-const callField = () => screen.getByRole("combobox", { name: "Call" });
+const callField = () => screen.getByRole("button", { name: /^Call: / });
 
 describe("the source of an edge's mode and direction, in the inspector (A52, ADR-040)", () => {
   it("marks a mode that the import assumed", () => {
@@ -97,8 +97,8 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     const user = userEvent.setup();
     open("call");
 
-    const panel = await openPanel(callField(), "Call");
-    await user.click(within(panel).getByRole("button", { name: "Stated" }));
+    await user.click(callField());
+    await user.click(await screen.findByRole("menuitem", { name: "Confirm Sync" }));
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("provenance");
@@ -110,7 +110,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     open("call");
 
     await user.click(callField());
-    await user.click(await screen.findByRole("option", { name: /^Async$/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Async$/ }));
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("provenance");
