@@ -169,10 +169,11 @@ for `region-split`.
 | Badges            | in a footer below the card              | no                  |
 | Three figure rows | the mechanism                           | yes                 |
 
-The reading beside the meter gives the offered rate against the rate that the node can take at
-today's mix of reads and writes. That is the capacity that the fill uses. A store that charges its
-writes shows less than its replicas times their rate. A rate limit refuses requests before the node
-works on them, so the fill of a limited node counts only what the limit lets in.
+The reading beside the meter gives the rate that the node works on against the rate that it can take
+at today's mix of reads and writes. The first divided by the second is the utilisation, which is the
+fill. A store that charges its writes shows less than its replicas times their rate. A rate limit
+refuses requests before the node works on them, so a limited node shows what the limit lets in, as
+"800 / 15k rps". Its row "Refused" says what the limit refuses.
 
 **The title strip is where identity lives, and the label line above the card is gone**
 _(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name
