@@ -45,13 +45,13 @@ function Panel({ edgeId }: { edgeId: string }) {
   return <EdgePanel edge={edge} state={solution.edges[edgeId]} />;
 }
 
-const open = (edgeId: string, entry: Partial<Edge> = {}, extraEdges: Edge[] = []) => {
+const open = (edgeId: string, entry: Partial<Edge> = {}, extraEdges: Edge[] = [], rps = 100) => {
   const scene: CanvasScene = {
     name: "design",
     design: {
       id: "design-id",
       design: design(entry, extraEdges),
-      workload: { ...buildDefaultWorkload("client"), rps: 100 },
+      workload: { ...buildDefaultWorkload("client"), rps },
     },
   };
   return render(
@@ -213,6 +213,32 @@ describe("the edge inspector's readings", () => {
 
     expect(valueOf("Slowest of 1 calls")).toBeUndefined();
     expect(valueOf("Calls at once")).toBeUndefined();
+  });
+
+  it("count the late answers apart from the calls that time out", async () => {
+    // 2,000 rps on one replica of 3,000 rps that waits on a slow call: the pool refuses some calls.
+    open(
+      "entry",
+      { timeoutMs: 60 },
+      [{ ...call("slow", "orders"), id: "slow", to: { nodeId: "mailer" }, networkMs: 500 }],
+      2000,
+    );
+    const readings = readingsOf("Shoppers → Checkout API");
+    const readPercent = async (reading: string, row: RegExp) => {
+      await userEvent.click(
+        readings.getByRole("button", { name: new RegExp(`^Why ${reading} is`) }),
+      );
+      const panel = await screen.findByRole("dialog", { name: reading });
+      const percent = Number(row.exec(panel.textContent)?.[1]);
+      await userEvent.keyboard("{Escape}");
+      return percent;
+    };
+
+    expect(await readPercent("Carries", /Answers later than 60ms([\d.]+)%/)).toBe(100);
+    const refused = await readPercent("Errors", /Fails at Checkout API([\d.]+)%/);
+    const timedOut = await readPercent("Errors", /Timed out at 60ms([\d.]+)%/);
+    expect(refused).toBeGreaterThan(1);
+    expect(Math.round(refused + timedOut)).toBe(100);
   });
 
   it("leave the mark out on a call that another call outlasts", () => {
