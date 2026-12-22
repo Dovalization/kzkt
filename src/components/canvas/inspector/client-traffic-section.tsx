@@ -8,6 +8,7 @@ import {
   withClientWriteShare,
   withRps,
 } from "kzkt/simulation/workload";
+import { Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -114,7 +115,8 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
           )}
         </>
       )}
-      <Button variant="link" className="self-start px-0" onClick={openTrafficStrip}>
+      <Button variant="outline" size="sm" className="self-start" onClick={openTrafficStrip}>
+        <Activity aria-hidden />
         Open the traffic strip
       </Button>
     </section>
