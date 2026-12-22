@@ -1,4 +1,4 @@
-import { hasNoAnswers, MIN_SKEW_RATIO } from "@/board/node-figures";
+import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import {
   capitaliseLabel,
   formatCostUnits,
@@ -157,7 +157,15 @@ export const buildNodeReadings = (
   // On a service the backlog is work that waits on its threads, which the p99 already counts.
   const isQueue = archetype === "queue" || archetype === "stream";
   const hasBacklog = isQueue && state.backlog >= 1;
-  const listed = READING_ORDER.filter((key) => key !== "backlog" || hasBacklog);
+  const isConnections = isLatencyOfConnections(state, archetype);
+  const isListed = (key: ReadingKey): boolean => {
+    if (key === "backlog") return hasBacklog;
+    return !isConnections || (key !== "p50" && key !== "p99");
+  };
+  // The connections held take the place of the p99, as on the board.
+  const compactKeys = COMPACT_READINGS[archetype].map((key) =>
+    isConnections && key === "p99" ? "inFlight" : key,
+  );
 
-  return { all: pick(listed), compact: pick(COMPACT_READINGS[archetype]) };
+  return { all: pick(READING_ORDER.filter(isListed)), compact: pick(compactKeys) };
 };
