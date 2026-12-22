@@ -1,4 +1,5 @@
 import { pow } from "./correctly-rounded";
+import { erlangBlockingProbability } from "./node";
 
 /**
  * One replica's thread pool as a closed network. Each of its threads holds one
@@ -14,6 +15,8 @@ export interface ClosedNetwork {
   callWaitMeanMs: number;
   /** The node's own work, on a server and off it. */
   ownWorkMeanMs: number;
+  /** How much the requests at the servers vary, against 1 for exponential work. Absent is 1. */
+  variabilityRatio?: number;
 }
 
 /** What reaches one replica's pool: its offered rate, and the places of its queue. */
@@ -28,7 +31,7 @@ export interface PoolLoad {
  * `n − 1`, and the sums are divided down when they grow too large to hold.
  * One step for each thread: `solve()` bounds the thread count first, and no other caller does.
  */
-export const getClosedNetworkRps = ({
+const getExponentialNetworkRps = ({
   threadCount,
   serverCount,
   serviceDemandMeanMs,
@@ -53,6 +56,64 @@ export const getClosedNetworkRps = ({
     sums.isTailNegligible = sums.atServers > serverCount && sums.weight < sums.total * NEGLIGIBLE;
   }
   return (sums.busy / sums.total / serviceDemandMeanMs) * 1000;
+};
+
+const MAX_LIMIT_BISECTIONS = 60;
+/** The share of the limit where its search stops. */
+const LIMIT_TOLERANCE_SHARE = 1e-12;
+
+/**
+ * The rate above `floorRps` where the threads, over the hold and Kingman's wait at that rate, give
+ * the same rate, or `floorRps` where that rate is not above it. It is right as the work becomes
+ * constant, and low where the work varies.
+ */
+const getLowVariabilityRps = (
+  { threadCount, serverCount, serviceDemandMeanMs, callWaitMeanMs }: ClosedNetwork,
+  variabilityRatio: number,
+  floorRps: number,
+): number => {
+  const servers = Math.max(1, Math.round(serverCount));
+  const holdMeanMs = serviceDemandMeanMs + callWaitMeanMs;
+  const serverRps = (servers / serviceDemandMeanMs) * 1000;
+  const boundRps = (Math.min(servers, serverCount) / serviceDemandMeanMs) * 1000;
+  const canServeMoreThan = (rps: number): boolean => {
+    if (rps >= serverRps) return false;
+    const load = rps / serverRps;
+    const blocking = erlangBlockingProbability(servers, servers * load);
+    const waitShare = blocking / (1 - load * (1 - blocking));
+    const waitMs = ((serviceDemandMeanMs * waitShare) / (servers * (1 - load))) * variabilityRatio;
+    return (threadCount / (holdMeanMs + waitMs)) * 1000 > rps;
+  };
+  const range = { low: floorRps, high: Math.min((threadCount / holdMeanMs) * 1000, boundRps) };
+  if (range.high <= floorRps || !canServeMoreThan(floorRps)) return floorRps;
+  if (canServeMoreThan(range.high)) return range.high;
+
+  const search = { count: 0 };
+  while (
+    search.count < MAX_LIMIT_BISECTIONS &&
+    range.high - range.low > range.high * LIMIT_TOLERANCE_SHARE
+  ) {
+    search.count += 1;
+    const middleRps = (range.low + range.high) / 2;
+    if (canServeMoreThan(middleRps)) range.low = middleRps;
+    else range.high = middleRps;
+  }
+  return range.low;
+};
+
+/**
+ * The most a thread pool serves, in requests a second, with all of its threads held.
+ *
+ * The product form is exact for exponential work. For work that varies less, Kingman's wait gives
+ * a second limit. Each is low where the other is right, so the pool serves the larger. MODEL.md §1.7.
+ */
+export const getClosedNetworkRps = (network: ClosedNetwork): number => {
+  const exponentialRps = getExponentialNetworkRps(network);
+  const { variabilityRatio = 1, threadCount, serverCount } = network;
+  const isExponentialLimit =
+    variabilityRatio >= 1 || threadCount <= serverCount || network.callWaitMeanMs <= 0;
+  if (isExponentialLimit) return exponentialRps;
+  return getLowVariabilityRps(network, variabilityRatio, exponentialRps);
 };
 
 /**
@@ -153,7 +214,7 @@ export const getPoolWait = (
   };
 };
 
-/** Each pool wait of one solve, by the six numbers that `getPoolWait` reads. */
+/** Each pool wait of one solve, by the seven numbers that `getPoolWait` reads. */
 export type PoolWaits = Map<string, PoolWaitMeanAndShare>;
 
 /**
@@ -170,6 +231,7 @@ export const getCachedPoolWait = (
     network.serverCount,
     network.serviceDemandMeanMs,
     network.callWaitMeanMs,
+    network.variabilityRatio ?? 1,
     load.offeredRps,
     load.queueCapacityCount,
   ];

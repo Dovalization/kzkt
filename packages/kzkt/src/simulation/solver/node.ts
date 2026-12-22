@@ -350,7 +350,7 @@ const MAX_UTILISATION_FOR_LATENCY = 0.985;
  * algebraically identical, uses no factorial, and is stable for any `servers`
  * a machine could plausibly hold.
  */
-const erlangBlockingProbability = (servers: number, offeredLoad: number): number => {
+export const erlangBlockingProbability = (servers: number, offeredLoad: number): number => {
   // A loop over one object, not a reduce over an array of `servers` entries: the array was most of
   // the cost of this function, and each walk calls it for each node.
   //
@@ -393,7 +393,7 @@ export const getNodeLatencyMs = (
  * below 1 lives on the registry and a node's params can move `replicaCapacityRps`
  * and `serviceTimeMs` afterwards.
  */
-const getContendedShare = (capacity: ResolvedCapacity): number => {
+export const getContendedShare = (capacity: ResolvedCapacity): number => {
   const inFlightAtCapacity = (capacity.replicaCapacityRps * capacity.serviceTimeMs.p50) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
