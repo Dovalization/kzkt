@@ -21,7 +21,7 @@ import { ComponentGuess } from "./component-guess";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
-import { NodeActionsMenu } from "./node-actions-menu";
+import { NodeActionsMenu } from "./selection-actions-menu";
 import { NodeHeader } from "./node-header";
 import { NodeName, useNameEditing } from "./node-name";
 import { buildNodeReadings } from "./node-readings";
