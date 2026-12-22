@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 import { describeBesideChanges, mergeBeside } from "@/design/merge-beside";
 import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
 
@@ -137,10 +137,6 @@ export function ConflictDialog() {
     if (!isOpen) setDismissed(diverged);
   };
 
-  const onCommittedInDialog = () => {
-    toast.add({ title: "Committed", description: "Now choose a version.", type: "success" });
-  };
-
   const onTakeTheirs = () => {
     setIsWorking(true);
     void repository
@@ -148,8 +144,8 @@ export function ConflictDialog() {
       .then((taken) => {
         if (taken === undefined) {
           toast.add({
-            title: "Commit first",
-            description: "This overwrites the files here.",
+            title: "Could not take theirs",
+            description: "Commit your changes first.",
             type: "error",
           });
           return;
@@ -171,13 +167,21 @@ export function ConflictDialog() {
         toast.add(
           sent
             ? {
-                title: `Pushed ${name}`,
-                description: "Your commit exists somewhere else too.",
+                ...toNamedMessage({
+                  action: "Pushed",
+                  name,
+                  thing: "the branch",
+                  sentence: "Your commit exists somewhere else too.",
+                }),
                 type: "success",
               }
             : {
-                title: `Could not push ${name}`,
-                description: "It stays in this browser.",
+                ...toNamedMessage({
+                  action: "Could not push",
+                  name,
+                  thing: "the branch",
+                  sentence: "It stays in this browser.",
+                }),
                 type: "error",
               },
         );
@@ -201,11 +205,18 @@ export function ConflictDialog() {
         toast.add(
           isGone
             ? {
-                title: `Deleted ${name}`,
-                description: "The commit only it had is gone with it.",
+                ...toNamedMessage({
+                  action: "Deleted",
+                  name,
+                  thing: "the branch",
+                  sentence: "The commit only it had is gone with it.",
+                }),
                 type: "success",
               }
-            : { title: `Could not delete ${name}`, type: "error" },
+            : {
+                ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
+                type: "error",
+              },
         );
         if (isGone) setKept(undefined);
       })
@@ -223,8 +234,12 @@ export function ConflictDialog() {
           name === undefined
             ? { title: "Could not keep this version", type: "error" }
             : {
-                title: `Kept on ${name}`,
-                description: "In this browser only, until you push it.",
+                ...toNamedMessage({
+                  action: "Kept your version on",
+                  name,
+                  thing: "a branch",
+                  sentence: "In this browser only, until you push it.",
+                }),
                 type: "success",
               },
         );
@@ -240,7 +255,7 @@ export function ConflictDialog() {
       ?.replayOntoTheirs()
       .then((outcome) => {
         if (!outcome) {
-          toast.add({ title: "Could not replay onto their version", type: "error" });
+          toast.add({ title: "Could not replay your edits", type: "error" });
           return;
         }
 
@@ -248,11 +263,11 @@ export function ConflictDialog() {
         // The dropped ones are the point. An edit that silently did not apply
         // is the destructive failure `rebasedPatch`'s own comment names.
         toast.add({
-          title: `Replayed ${outcome.replayed.length.toString()} of ${(outcome.replayed.length + outcome.dropped.length).toString()}`,
+          title: `Replayed ${outcome.replayed.length.toString()} of ${plural(outcome.replayed.length + outcome.dropped.length, "edit", "edits")}`,
           ...(outcome.dropped.length === 0
             ? { type: "success" as const }
             : {
-                description: `Could not apply: ${outcome.dropped.join(", ")}.`,
+                description: `Not applied: ${outcome.dropped.join(", ")}.`,
                 type: "warning" as const,
               }),
         });
@@ -517,7 +532,7 @@ export function ConflictDialog() {
               Taking theirs or replaying overwrites this file, so commit first. Keeping yours needs
               no commit.
             </p>
-            <CommitForm repository={repository} onCommitted={onCommittedInDialog} />
+            <CommitForm repository={repository} />
           </div>
         )}
 

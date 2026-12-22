@@ -21,7 +21,7 @@ interface CommitFormProps {
    * The commit landed. `reached` says whether it also got to the remote —
    * committing here pushes, so the two are one action with two outcomes.
    */
-  onCommitted: (reached: boolean) => void;
+  onCommitted?: (reached: boolean) => void;
 }
 
 /**
@@ -51,7 +51,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
       .commit(buildCommitMessage(message))
       .then((reached) => {
         setDraft(null);
-        onCommitted(reached);
+        onCommitted?.(reached);
       })
       .catch(() => {
         toast.add({ title: "Could not commit", type: "error" });

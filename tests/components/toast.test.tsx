@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { toast, Toaster } from "@/components/ui/toast";
+import { toast, Toaster, toNamedMessage } from "@/components/ui/toast";
 
 const show = (options: Parameters<typeof toast.add>[0]) => {
   act(() => {
@@ -135,5 +135,25 @@ describe("the button of a toast", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("a message that names a thing", () => {
+  const message = { action: "Could not remove", thing: "the design" };
+
+  it("holds a short name in its title", () => {
+    render(<Toaster />);
+    show({ ...toNamedMessage({ ...message, name: "checkout" }), type: "error" });
+
+    expect(screen.getByRole("alertdialog", { name: "Could not remove checkout" })).toBeVisible();
+  });
+
+  it("holds a long name in its body, so the title does not wrap round it", () => {
+    render(<Toaster />);
+    const name = "payments-orchestration-and-settlement";
+    show({ ...toNamedMessage({ ...message, name }), type: "error" });
+
+    const card = screen.getByRole("alertdialog", { name: "Could not remove the design" });
+    expect(card).toHaveAccessibleDescription(expect.stringContaining(name));
   });
 });

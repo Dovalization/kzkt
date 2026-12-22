@@ -36,7 +36,7 @@ const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
   current: { title: "Already up to date", type: "success" },
   kept: {
     title: "Kept this clone's own work",
-    description: "The branch has work of its own. Open a design to choose a version.",
+    description: "Open a design to choose a version.",
     type: "warning",
   },
 };

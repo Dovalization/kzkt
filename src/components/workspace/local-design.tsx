@@ -12,7 +12,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 import { DesignNotice } from "@/components/workspace/design-notice";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
@@ -119,8 +119,12 @@ export function LocalDesign({
           return;
         }
         toast.add({
-          title: `No branch ${branch}`,
-          description: "Opened the default branch instead.",
+          ...toNamedMessage({
+            action: "Could not find",
+            name: branch,
+            thing: "the branch",
+            sentence: "Opened the default branch instead.",
+          }),
           type: "warning",
         });
         // Read here and not from `usePathname`: a rename replaces the address in place, and a
@@ -131,7 +135,7 @@ export function LocalDesign({
       if (arrival === "uncommitted") {
         toast.add({
           title: "Staying on this branch",
-          description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+          description: "A switch would lose your changes.",
           type: "warning",
           actionProps: COMMIT_ACTION,
         });

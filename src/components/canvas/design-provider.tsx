@@ -17,6 +17,7 @@ import {
 } from "@/scenario/storage/attempt";
 import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
 import { env } from "@/shared/infra/env";
+import { plural } from "@/shared/lib/format";
 
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
@@ -278,14 +279,14 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     // interruption is owed only when work of YOURS was at stake.
     if (dropped.length > 0) {
       toast.add({
-        title: `${dropped.length === 1 ? "An edit" : `${dropped.length} edits`} could not be reapplied`,
-        description: `This design changed somewhere else, and ${namedBriefly(dropped)} no longer ${dropped.length === 1 ? "applies" : "apply"} to it.`,
+        title: `Could not reapply ${plural(dropped.length, "edit", "edits")}`,
+        description: `Not applied: ${namedBriefly(dropped)}.`,
         type: "error",
       });
     } else if (replayed.length > 0) {
       toast.add({
         title: "This design changed somewhere else",
-        description: `Picked up the newer version and reapplied your ${replayed.length === 1 ? "unsaved edit" : `${replayed.length} unsaved edits`}.`,
+        description: `Reapplied ${plural(replayed.length, "unsaved edit", "unsaved edits")}.`,
         type: "info",
       });
     }

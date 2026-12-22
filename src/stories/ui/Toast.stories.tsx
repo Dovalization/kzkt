@@ -1,7 +1,7 @@
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
 import { Button } from "@/components/ui/button";
-import { toast, Toaster } from "@/components/ui/toast";
+import { toast, Toaster, toNamedMessage } from "@/components/ui/toast";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -49,7 +49,10 @@ const show = async (...messages: ToastOptions[]) => {
   });
 };
 
-const COPIED: ToastOptions = { title: "Copied the file", type: "success" };
+const COPIED: ToastOptions = {
+  ...toNamedMessage({ action: "Copied", name: "checkout.design.yaml", thing: "the file" }),
+  type: "success",
+};
 const UPDATED: ToastOptions = {
   title: "KZKT was updated",
   description: "Your work is saved.",
@@ -66,6 +69,20 @@ const NOT_SYNCED: ToastOptions = {
   description: "Commit your changes first.",
   type: "error",
   actionProps: { children: "Commit" },
+};
+
+const LONG_NAME: ToastOptions = {
+  ...toNamedMessage({
+    action: "Could not delete",
+    name: "feat/checkout-timeout-and-retry-budget-for-the-payment-api",
+    thing: "the branch",
+  }),
+  type: "error",
+};
+const LONG_BUTTON: ToastOptions = {
+  title: "Pushed main",
+  type: "success",
+  actionProps: { children: "Open a merge request" },
 };
 
 export const Success: Story = {
@@ -95,13 +112,7 @@ export const TitleOnly: Story = {
 
 export const LongButton: Story = {
   render: () => <span />,
-  play: () =>
-    show({
-      title: "Pushed the branch",
-      description: "main",
-      type: "success",
-      actionProps: { children: "Open a merge request" },
-    }),
+  play: () => show(LONG_BUTTON),
 };
 
 export const LongText: Story = {
@@ -109,10 +120,15 @@ export const LongText: Story = {
   play: () =>
     show({
       title: "Moved to My local designs",
-      description: "The copy in Shared in this browser could not be removed.",
+      description: "The old copy is still there.",
       type: "warning",
       actionProps: { children: "Show the copy" },
     }),
+};
+
+export const LongName: Story = {
+  render: () => <span />,
+  play: () => show(LONG_NAME),
 };
 
 /**
@@ -140,24 +156,27 @@ export const CloseByKeyboard: Story = {
   },
 };
 
-const KINDS: [string, ToastOptions][] = [
-  ["Success", COPIED],
-  ["Information", UPDATED],
-  ["Warning", STAYING],
-  ["Error", NOT_SYNCED],
-  ["Title only", { title: "Could not commit", type: "error" }],
+const KINDS: [string, ToastOptions[]][] = [
+  ["Success", [COPIED]],
+  ["Information", [UPDATED]],
+  ["Warning", [STAYING]],
+  ["Error", [NOT_SYNCED]],
+  ["Title only", [{ title: "Could not commit", type: "error" }]],
+  ["Long name", [LONG_NAME]],
+  ["Long button", [LONG_BUTTON]],
+  ["Three at once", [COPIED, STAYING, NOT_SYNCED]],
 ];
 
 /** Each kind with a press, with the time on screen that it has in the app. */
 export const TryIt: Story = {
   render: () => (
     <div className="flex min-h-64 flex-wrap items-end gap-3">
-      {KINDS.map(([label, message]) => (
+      {KINDS.map(([label, messages]) => (
         <Button
           key={label}
           variant="outline"
           onClick={() => {
-            toast.add(message);
+            messages.forEach((message) => toast.add(message));
           }}
         >
           {label}

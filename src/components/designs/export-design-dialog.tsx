@@ -16,7 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 
 import type { ReactElement } from "react";
 
@@ -76,12 +76,15 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     if (text === undefined) return;
     void navigator.clipboard.writeText(text).then(
       () => {
-        toast.add({ title: `Copied ${fileName}`, type: "success" });
+        toast.add({
+          ...toNamedMessage({ action: "Copied", name: fileName, thing: "the file" }),
+          type: "success",
+        });
       },
       () => {
         toast.add({
-          title: "Could not copy",
-          description: "Download the file instead.",
+          title: "Could not copy the file",
+          description: "Download it instead.",
           type: "error",
           actionProps: { children: "Download", onClick: onDownload },
         });

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 
 import { useRepositoryBinding } from "./design-provider";
 
@@ -37,8 +37,12 @@ export function BranchNotice() {
     announced.current = branch;
 
     toast.add({
-      title: `No branch ${branch}`,
-      description: "Opened the default branch instead.",
+      ...toNamedMessage({
+        action: "Could not find",
+        name: branch,
+        thing: "the branch",
+        sentence: "Opened the default branch instead.",
+      }),
       type: "warning",
     });
     router.replace(pathname, { scroll: false });

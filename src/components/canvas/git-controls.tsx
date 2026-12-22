@@ -44,7 +44,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { toast } from "@/components/ui/toast";
+import { toast, toNamedMessage } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { usePublishReturn } from "@/components/workspace/publish-return";
 import { toBranchName } from "@/git-provider/commit-message";
@@ -98,16 +98,16 @@ const SYNC_SAID: Record<"current" | "updated" | "unreachable", Parameters<typeof
 const refusedBecause = (
   snapshot: BoundRepository["snapshot"],
 ): Parameters<typeof toast.add>[0] => ({
-  title: "Cannot take it without losing work",
+  title: "Could not sync",
   type: "error",
   // With nothing to commit there is no next step here: a divergence with two versions to choose
   // from opens its own dialog, and never comes to this message.
   ...(snapshot.changes.length > 0
     ? {
-        description: "Uncommitted work here would be overwritten. Commit first.",
+        description: "Commit your changes first.",
         actionProps: COMMIT_ACTION,
       }
-    : { description: "This clone has commits of its own." }),
+    : { description: "Both sides have commits." }),
 });
 
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
@@ -189,16 +189,14 @@ const offerToPropose = (repository: BoundRepository | null, reached: boolean) =>
   if (proposal === undefined) return;
 
   toast.add({
-    title: `Pushed ${branch ?? "the branch"}`,
-    // The provider's own noun, because the page this opens uses it — and on
-    // GitLab a "pull request" is simply the wrong word.
-    description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
+    ...(branch === undefined
+      ? { title: "Pushed the branch" }
+      : toNamedMessage({ action: "Pushed", name: branch, thing: "the branch" })),
     type: "success",
     actionProps: {
-      // Short, because the line above it already asks the whole question. The
-      // panel's own control carries the full phrase instead, since an icon with
-      // a `title` has nowhere else to say it.
-      children: "Open",
+      // The provider's own noun, because the page this opens uses it — and on
+      // GitLab a "pull request" is simply the wrong word.
+      children: `Open a ${proposal.noun}`,
       onClick: () => {
         window.open(proposal.url, "_blank", "noopener,noreferrer");
       },
@@ -276,7 +274,10 @@ export function GitControls() {
         toAddress(name, repository.home);
       })
       .catch(() => {
-        toast.add({ title: `Could not switch to ${name}`, type: "error" });
+        toast.add({
+          ...toNamedMessage({ action: "Could not switch to", name, thing: "the branch" }),
+          type: "error",
+        });
       });
   };
 
@@ -297,15 +298,25 @@ export function GitControls() {
         toast.add(
           isGone
             ? {
-                title: `Deleted ${name}`,
-                description: "Any commits only it had are gone with it.",
+                ...toNamedMessage({
+                  action: "Deleted",
+                  name,
+                  thing: "the branch",
+                  sentence: "Any commits only it had are gone with it.",
+                }),
                 type: "success",
               }
-            : { title: `Could not delete ${name}`, type: "error" },
+            : {
+                ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
+                type: "error",
+              },
         );
       })
       .catch(() => {
-        toast.add({ title: `Could not delete ${name}`, type: "error" });
+        toast.add({
+          ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
+          type: "error",
+        });
       });
   };
 
@@ -642,7 +653,10 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
         toAddress(name, repository.home);
       })
       .catch(() => {
-        toast.add({ title: `Could not create ${name}`, type: "error" });
+        toast.add({
+          ...toNamedMessage({ action: "Could not create", name, thing: "the branch" }),
+          type: "error",
+        });
       });
   };
 

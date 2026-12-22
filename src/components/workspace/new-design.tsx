@@ -208,7 +208,7 @@ export function NewDesign({
       })
       .catch((error: unknown) => {
         toast.add({
-          title: "That design could not be created",
+          title: "Could not create the design",
           description: error instanceof Error ? error.message : undefined,
           type: "error",
         });

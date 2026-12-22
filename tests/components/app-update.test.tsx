@@ -76,7 +76,7 @@ describe("the notice after a reload for an update", () => {
     expect(addToast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "KZKT was updated",
-        description: expect.stringMatching(/so the page reloaded\. Your work is saved\./),
+        description: "Your work is saved.",
       }),
     );
     firstLoad.unmount();
