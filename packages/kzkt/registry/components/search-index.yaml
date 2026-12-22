@@ -141,17 +141,17 @@ baseline:
       tier: rule-of-thumb
       note: >-
         Higher and far more variable than a point lookup — a search query
-        does real scoring work `nosql-store`'s service time never pays for, and
+        does real scoring work the NoSQL store's service time never pays for, and
         p99 reflects how much a complex query can cost over a
         simple one.
     queueCapacity:
       tier: vendor-claim
       note: >-
-        Elasticsearch's own `thread_pool.search.queue_size`, which was
+        Elasticsearch's own thread_pool.search.queue_size, which was
         a flat 1000 through 8.x and scales with the thread pool from 9.0. This is the
         clearest case in the registry of a queue that is an application work
         queue rather than a socket backlog — it holds searches, not
-        connections, so the kernel's `somaxconn` limit does not apply.
+        connections, so the kernel's somaxconn limit does not apply.
     concurrency:
       tier: rule-of-thumb
       note: >-
@@ -159,8 +159,8 @@ baseline:
         the floor at the capacity per replica × the mean service time — 2000 ×
         20.2ms is 40
         slots — and 128 is about three times that, which is where
-        `app-server` and `vector-store` also sit. Elasticsearch sizes its search thread
-        pool at `int(cores × 3 / 2) + 1`, about 25 on sixteen cores, and the
+        the app server and the vector store also sit. Elasticsearch sizes its search thread
+        pool at int(cores × 3 / 2) + 1, about 25 on sixteen cores, and the
         temptation is to read that as the number. It is not: a 25-thread pool at
         15ms tops out at 1667 rps and cannot reach the 2000 declared above it.
         What the formula constrains is the MACHINE — 2000 rps wants more cores
@@ -168,6 +168,6 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        Priced above `nosql-store` — an index this shape usually needs
+        Priced above the NoSQL store — an index this shape usually needs
         more memory and CPU per document held than a plain key-value store
         does, on top of whatever holds the actual source of truth.

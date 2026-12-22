@@ -20,7 +20,7 @@ caveats:
   - Does not accept client-facing requests — it has no route in from
     outside; everything it does starts from a queue or a stream
   - Does not get freed from the caller's call wait just by sitting behind async
-    work — an edge into it marked `awaited` still counts against the caller
+    work — an edge into it marked Awaited still counts against the caller
   - Does not scale by adding replicas if what feeds it is the actual
     bottleneck — check the queue or stream in front of it first
 
@@ -127,7 +127,7 @@ baseline:
       tier: estimate
       note: >-
         Placeholder until benchmarked, the same honest label
-        `app-server` carries for the same reason.
+        the app server carries for the same reason.
     queueCapacity:
       tier: rule-of-thumb
       note: >-

@@ -69,10 +69,19 @@ export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number
   keySkew: { min: 0, max: 1 },
 };
 
+/**
+ * Words the inspector and the palette print as they are. A backtick or a pair of asterisks reaches
+ * the screen as itself, so a component is named by its title, not by its id in backticks.
+ */
+const ScreenText = z.string().refine((text) => !text.includes("`") && !text.includes("**"), {
+  message:
+    "is printed as written: a backtick or ** appears on screen. Name a component by its title",
+});
+
 const paramBase = {
   key: z.string(),
   label: z.string(),
-  help: z.string().optional(),
+  help: ScreenText.optional(),
   affects: z.array(SolverField).optional(),
 };
 
@@ -99,7 +108,7 @@ export const Param = z.discriminatedUnion("kind", [
     ...paramBase,
     kind: z.literal("enum"),
     options: z.array(
-      z.object({ value: z.string(), label: z.string(), help: z.string().optional() }),
+      z.object({ value: z.string(), label: z.string(), help: ScreenText.optional() }),
     ),
     default: z.string(),
   }),
@@ -146,7 +155,7 @@ export const Cited = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "readOn is a calendar day, as YYYY-MM-DD")
     .optional(),
-  note: z.string().optional(),
+  note: ScreenText.optional(),
 });
 export type Cited = z.infer<typeof Cited>;
 
@@ -288,7 +297,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * somebody else's fleet. The board offers no replica stepper and the inspector no scaler.
    */
   fixedReplicas: z.boolean().optional(),
-  summary: z.string(),
+  summary: ScreenText,
 
   /**
    * What this component does NOT do. Rendered in the inspector.
@@ -297,7 +306,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * plausible-sounding nonsense: "It does not help writes" teaches more
    * per word than three paragraphs of what a cache is.
    */
-  caveats: z.array(z.string()).optional(),
+  caveats: z.array(ScreenText).optional(),
 
   /**
    * The products this component stands for, by the names a team uses at work. The palette

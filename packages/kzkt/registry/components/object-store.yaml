@@ -116,8 +116,8 @@ baseline:
         taken because the archetype models one rate and reads dominate every
         design that reaches for this.
 
-        **A "replica" here is a PREFIX, not a machine** — the same move
-        `cdn` makes with a point of presence, and for a better reason: the
+        A "replica" here is a PREFIX, not a machine — the same move
+        the CDN makes with a point of presence, and for a better reason: the
         published limit is per prefix, so the count is the one thing a design
         can actually change. Nobody provisions an object store; they spread the
         keyspace.
@@ -144,7 +144,7 @@ baseline:
       tier: vendor-claim
       note: >-
         Zero, and it is the whole point of the component. S3 answers a request
-        past its per-prefix limit with `503 SlowDown` rather than holding it,
+        past its per-prefix limit with 503 SlowDown rather than holding it,
         so there is no backlog and no drain: load above the line becomes errors
         in the same instant.
 
@@ -156,6 +156,6 @@ baseline:
       note: >-
         The cheapest durable store here by a wide margin — priced per request
         and per byte at a scale no self-run store matches, and well below
-        `keyvalue-store`'s 1.0 for the same reason a CDN sits below an app
-        server. Above `cdn`'s 0.2 because this keeps the bytes rather than
+        the key-value store's 1.0 for the same reason a CDN sits below an app
+        server. Above the CDN's 0.2 because this keeps the bytes rather than
         borrowing them.

@@ -23,7 +23,7 @@ caveats:
   - Does not replace application-level authorisation — it checks that a
     caller is who they say they are, not what they are allowed to do
   - Does not cache responses — every request still reaches whatever sits
-    behind it (that is `cdn`'s job, not this one's)
+    behind it (that is the CDN's job, not this one's)
   - Does not survive being a single replica any better than a load
     balancer does
 
@@ -125,7 +125,7 @@ baseline:
     replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
-        Well below `load-balancer`'s limit — auth and policy checks
+        Well below the load balancer's limit — auth and policy checks
         cost real CPU per request that pure L4/L7 forwarding never pays.
         Generic across vendors on purpose. A rule-of-thumb figure is for
         ratios and orderings. To size with it, enter your measured figure in
@@ -134,19 +134,19 @@ baseline:
       tier: rule-of-thumb
       note: >-
         The policy-evaluation cost, not the hop — three times
-        `load-balancer`'s default, reflecting real per-request work
+        the load balancer's default, reflecting real per-request work
         rather than forwarding alone.
     queueCapacity:
       tier: vendor-claim
       note: >-
         The socket accept queue. nginx asks the kernel for 511 and
-        `net.core.somaxconn` caps a backlog at 4096, so a gateway replica —
+        net.core.somaxconn caps a backlog at 4096, so a gateway replica —
         one process behind one address — cannot hold more.
     concurrency:
       tier: rule-of-thumb
       note: >-
         An event-driven proxy holding connections rather than
-        threads. nginx defaults `worker_connections` to 512 per worker and runs
+        threads. nginx defaults worker_connections to 512 per worker and runs
         one worker per core, so a gateway on eight cores lands here. The number
         is large because holding a connection is cheap; what it bounds is how
         many can be waiting on a dependency at once.
