@@ -17,6 +17,7 @@ params:
   - key: keySkew
     label: Key skew
     kind: number
+    unit: share
     min: 1
     max: 20
     default: 1

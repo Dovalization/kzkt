@@ -282,6 +282,12 @@ describe("a malformed component", () => {
     );
   });
 
+  it("rejects a param that feeds a share and is not typed as one", () => {
+    expect(() => parseBroken("share-without-unit.yaml")).toThrow(
+      /params\.0\.unit[\s\S]*"keySkew", a share from 0 to 1, so it needs `unit: share`/,
+    );
+  });
+
   it("rejects a capacity number outside the domain of the field it feeds", () => {
     // The param half of this was already guarded; the capacity half was not,
     // and `keySkew` was wrong on both. An unchecked capacity value does not

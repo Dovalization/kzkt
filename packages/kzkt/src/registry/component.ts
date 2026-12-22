@@ -560,6 +560,18 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
         message: `param "${spec.key}" ranges [${String(spec.min)}, ${String(spec.max)}] but affects "${field}", which is defined on [${String(domain.min)}, ${String(domain.max)}] — the solver clamps to its own domain, so values outside it are silently discarded`,
       });
     });
+
+    affects.forEach((field) => {
+      const domain = SOLVER_FIELD_DOMAIN[field];
+      const isShareField = domain.min === 0 && domain.max === 1;
+      if (!isShareField || spec.unit === "share") return;
+
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "unit"],
+        message: `param "${spec.key}" affects "${field}", a share from 0 to 1, so it needs \`unit: share\` — the frame shows a share as a percent, and a person types it as one`,
+      });
+    });
   });
 });
 export type ComponentDefinition = z.infer<typeof ComponentDefinition>;
