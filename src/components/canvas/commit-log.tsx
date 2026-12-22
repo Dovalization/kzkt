@@ -240,6 +240,7 @@ export function CommitLog() {
     <ul className="flex flex-col overflow-y-auto">
       {log.entries.map((entry) => {
         const isOnRemote = log.held.has(entry.oid);
+        const subject = toSubject(entry.message);
 
         return (
           <li key={entry.oid} className="flex flex-col border-b border-border last:border-b-0">
@@ -251,7 +252,9 @@ export function CommitLog() {
               aria-expanded={entry.oid === selected}
               className="flex items-baseline gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
             >
-              <span className="min-w-0 flex-1 truncate text-sm">{toSubject(entry.message)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                <TextWithArrows text={subject} />
+              </span>
 
               <span className="shrink-0 text-xs text-muted-foreground">{entry.author.name}</span>
 
