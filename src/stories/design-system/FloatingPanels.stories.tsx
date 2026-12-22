@@ -1,6 +1,7 @@
 import { Gauge } from "lucide-react";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
+import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import {
   PanelCard,
   PanelCardBody,
@@ -93,6 +94,15 @@ export const Cards: Story = {
           <PanelCardFooter>The concurrency limit is reached first.</PanelCardFooter>
         </PanelCard>
       ))}
+      <PanelCard width="narrow">
+        <PanelCardHeader>
+          <PanelCardTitle>Concurrency per replica</PanelCardTitle>
+        </PanelCardHeader>
+        <PanelCardBody>Max in-flight requests per replica.</PanelCardBody>
+        <PanelCardFooter icon={<SOFT_FIGURE_ICON aria-hidden />}>
+          Rule of thumb. Practitioner experience. Good enough to reason with, not to size on.
+        </PanelCardFooter>
+      </PanelCard>
     </Section>
   ),
 };
