@@ -1551,9 +1551,8 @@ The inspector shows three groups, in this order:
      panel. A healthy node has no ⓘ on its readings.
      - Offered: what the node served, what its rate limit refused and what the node refused. For a
        full pool, the panel also has "Serves up to" with the formula of that rate.
-     - p99: the node's own work, its queue and the longest wait on a call. The ⓘ shows when the
-       queue is a tenth of the p99, or when the call goes to a node that is at a limit and its wait
-       is a tenth of the p99.
+     - p99: the node's own work, its queue and the longest wait on a call. The queue is a cause from
+       a tenth of the p99. A wait on a call is one too, when the node that it goes to is at a limit.
      - Errors: the share of each source, from 1% errors. One request can fail in two places, so the
        shares can add up to more than the figure.
      - Cost: the replicas that run and the replicas that the design states, when a scaler added
