@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -87,9 +87,17 @@ const open = (edgeId: string) =>
     </CanvasProviders>,
   );
 
-/** A class's field in its column: "Fan-out, Reads". */
+/** Selects a class in the list, and gives back the settings under its name. */
+const selectClass = (requestClass: string) => {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${requestClass}\\b`) }));
+  return screen.getByRole("region", { name: requestClass });
+};
+
 const queryField = (label: string, requestClass: string) =>
-  screen.queryByRole("spinbutton", { name: `${label}, ${requestClass}` });
+  within(selectClass(requestClass)).queryByRole("spinbutton", { name: label });
+
+const readEdge = (edgeId: string) =>
+  window.designStore?.getState().design.edges.find((each) => each.id === edgeId);
 
 describe("the per-class fields of an edge", () => {
   it("offer only the classes that can reach its source", () => {
@@ -97,6 +105,7 @@ describe("the per-class fields of an edge", () => {
 
     expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
     expect(queryField("Fan-out", "Writes")).not.toBeInTheDocument();
+    expect(selectClass("Writes")).toHaveTextContent("Writes does not reach Cache");
   });
 
   it("offer only the classes the edge carries", () => {
@@ -104,6 +113,7 @@ describe("the per-class fields of an edge", () => {
 
     expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
     expect(queryField("Fan-out", "Writes")).not.toBeInTheDocument();
+    expect(selectClass("Writes")).toHaveTextContent("This edge does not carry Writes.");
   });
 
   it("give each field its help as the field's description", () => {
@@ -119,6 +129,69 @@ describe("the per-class fields of an edge", () => {
 
     expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
     expect(queryField("Fan-out", "Writes")).toBeInTheDocument();
+  });
+});
+
+describe("a value that the request classes share", () => {
+  it("changes for every linked class from any of them", () => {
+    open("unwired-store");
+
+    fireEvent.change(queryField("Fan-out", "Writes") ?? document.body, {
+      target: { value: "3" },
+    });
+
+    expect(readEdge("unwired-store")?.fanout).toBe(3);
+  });
+
+  it("becomes the class's own on a click of the link, and keeps the value that shows", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+
+    fireEvent.click(within(writes).getByRole("button", { name: /^Fan-out\. Shared with Reads/ }));
+
+    expect(readEdge("unwired-store")?.fanout).toEqual({ byRequestClass: { write: 1 }, default: 1 });
+    expect(screen.getByRole("button", { name: /^Writes\b/ })).toHaveAccessibleName(
+      /has values of its own/,
+    );
+  });
+
+  it("changes only the class that has its own, and links back to the shared value", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+    fireEvent.click(within(writes).getByRole("button", { name: /^Fan-out\. Shared with Reads/ }));
+    fireEvent.change(within(writes).getByRole("spinbutton", { name: "Fan-out" }), {
+      target: { value: "4" },
+    });
+
+    expect(readEdge("unwired-store")?.fanout).toEqual({ byRequestClass: { write: 4 }, default: 1 });
+
+    fireEvent.click(
+      within(writes).getByRole("button", {
+        name: "Fan-out. Only for Writes. Click to use the shared fan-out of 1.",
+      }),
+    );
+
+    expect(readEdge("unwired-store")?.fanout).toBe(1);
+  });
+
+  it("links the attempts and the retry budget with one button", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+
+    // Five fields and four links: fan-out, share, the retry pair and the timeout.
+    expect(within(writes).getAllByRole("spinbutton")).toHaveLength(5);
+    expect(within(writes).getAllByRole("button", { name: /\. Shared with Reads/ })).toHaveLength(4);
+  });
+
+  it("cannot give a class its own timeout while there is none to keep", () => {
+    open("unwired-store");
+    const writes = selectClass("Writes");
+    const link = within(writes).getByRole("button", { name: /^Timeout\. / });
+
+    expect(link).toBeDisabled();
+    expect(link).toHaveAccessibleName(
+      "Timeout. Shared with Reads. Set a timeout to give Writes its own.",
+    );
   });
 });
 

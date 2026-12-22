@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import {
   type EdgeKind,
@@ -16,7 +16,6 @@ import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
 import {
   getRequestClassValue,
   getRequestClassValueOr,
-  mergeByRequestClass,
   toModelLimits,
 } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
@@ -26,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
-import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency, formatRps, plural, toPercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
@@ -39,19 +38,29 @@ import {
   EdgeBreakerField,
   EdgeFallbackField,
   EdgeNetworkField,
-  RequestClassLines,
   toSourceMark,
 } from "./edge-fields";
 import { FieldSelect } from "./field-select";
 import { PinnedReadings } from "./pinned-readings";
 import { Reading } from "./reading";
+import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import { LineInput, SettingGroup, SettingLine } from "./setting-line";
+import {
+  dropOwnValue,
+  hasOwnValue,
+  linkClass,
+  readSharedValue,
+  writeOwnValue,
+  writeSharedValue,
+} from "./shared-class-value";
 
-import type { RequestClassLinesProps } from "./edge-fields";
+import type { LinkKey, RequestClassField } from "./edge-fields";
 import type { ChosenSource } from "./figure-source";
+import type { RequestClassLink } from "./request-class-section";
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
+import type { ByRequestClass } from "kzkt/simulation/solver/by-request-class";
 import type { RequestClass } from "kzkt/simulation/workload";
 
 interface EdgePanelProps {
@@ -59,9 +68,16 @@ interface EdgePanelProps {
   state: EdgeState | undefined;
 }
 
+/** What a link's undo label calls each field. Attempts and the budget are one retry. */
+const LINK_NAME: Record<LinkKey, string> = {
+  fanout: "fan-out",
+  trafficShare: "share",
+  retry: "retry",
+  timeoutMs: "timeout",
+};
+
 const RETRY_NOTE = "Marks the attempts and the retry budget together.";
 const CARRIES_HELP = "Untick to route a request class around this edge, as writes past a cache.";
-const MAX_CLASS_COLUMNS = 2;
 /** An import's mark on the call or the direction is confirmed, and nothing else is offered. */
 const CONFIRM_ONLY: readonly ChosenSource[] = ["stated"];
 const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
@@ -144,7 +160,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const requestClasses = workload.requestClasses;
-  const requestClassIds = requestClasses.map((each) => each.id);
   const simpleWorkload = requestClasses.length === 1 ? toSimpleWorkload(workload) : undefined;
   const unsplitPair = simpleWorkload
     ? readWriteRequestClassesFrom(simpleWorkload.source, simpleWorkload.writeShare)
@@ -209,6 +224,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   // An import marks both ends together, and a reversal removes both.
   const directionSource = edge.provenance?.from?.source ?? edge.provenance?.to?.source;
 
+  /** An edit changes the class's own value where it has one, and the shared value where not. */
+  const writeForClass = <Value,>(
+    current: ByRequestClass<Value> | undefined,
+    requestClassId: string,
+    value: Value | undefined,
+  ): ByRequestClass<Value> | undefined => {
+    if (!hasOwnValue(current, requestClassId)) return writeSharedValue(current, value);
+    if (value !== undefined) return writeOwnValue(current, requestClassId, value);
+    // An own value cannot be "none" yet, so clearing it gives the class the shared value again.
+    return dropOwnValue(current, requestClassId);
+  };
+
   /**
    * `share` is a FRACTION on the document and a percentage in the field.
    *
@@ -219,33 +246,23 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * survives here as `33.33` and comes back as `0.3333`.
    */
   const setShare = (requestClassId: string, percentOfCallerTraffic: number) => {
-    const share = mergeByRequestClass<number>(
+    const share = writeForClass<number>(
       edge.trafficShare,
       requestClassId,
       percentOfCallerTraffic / 100,
-      requestClassIds,
     );
     patchEdge({ trafficShare: share }, "changed share", `share:${edge.id}:${requestClassId}`);
   };
 
   const setFanout = (requestClassId: string, value: number) => {
-    // `fanout` is required on `Edge`, and `mergeByRequestClass` only returns
-    // `undefined` for an empty result — unreachable here, since `value` is
-    // always a number. The fallback keeps the patch well-typed rather than
-    // asserting that.
-    const nextFanout =
-      mergeByRequestClass<number>(edge.fanout, requestClassId, value, requestClassIds) ?? value;
+    // `fanout` is required on `Edge`, and a write of a number never clears it.
+    const nextFanout = writeForClass<number>(edge.fanout, requestClassId, value) ?? value;
     patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${requestClassId}`);
   };
 
   const setAttempts = (requestClassId: string, attempts: number) => {
     const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
-    const retry = mergeByRequestClass<RetryPolicy>(
-      edge.retry,
-      requestClassId,
-      { ...current, attempts },
-      requestClassIds,
-    );
+    const retry = writeForClass<RetryPolicy>(edge.retry, requestClassId, { ...current, attempts });
     patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${requestClassId}`);
   };
 
@@ -269,22 +286,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     // budget of zero is a policy that never retries.
     if (percentOfBaseLoad === undefined) delete policy.budgetShare;
 
-    const retry = mergeByRequestClass<RetryPolicy>(
-      edge.retry,
-      requestClassId,
-      policy,
-      requestClassIds,
-    );
+    const retry = writeForClass<RetryPolicy>(edge.retry, requestClassId, policy);
     patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${requestClassId}`);
   };
 
   const setTimeoutMs = (requestClassId: string, value: number | undefined) => {
-    const timeoutMs = mergeByRequestClass<number>(
-      edge.timeoutMs,
-      requestClassId,
-      value,
-      requestClassIds,
-    );
+    const timeoutMs = writeForClass<number>(edge.timeoutMs, requestClassId, value);
     patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${requestClassId}`);
   };
 
@@ -341,14 +348,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const modelLimits = toModelLimits(edge);
   const isRequestClassNamed = requestClasses.length > 1;
-  // Up to two classes sit side by side, so the two compare. Three or more take a block each.
-  const isColumns = requestClasses.length <= MAX_CLASS_COLUMNS;
-  const isColumnHead = isColumns && isRequestClassNamed;
-  const columns = requestClasses.map((requestClass) => ({
-    requestClass,
-    hasFields: carriedRequestClasses.includes(requestClass),
-  }));
-  const hasColumnFields = columns.some((column) => column.hasFields);
   const isCarried = (requestClassId: string): boolean =>
     edge.carries === undefined || edge.carries.includes(requestClassId);
   const carriesHelp = [CARRIES_HELP, defaultCarriesHint].filter(Boolean).join(" ");
@@ -382,12 +381,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const clearByRequestClass = <Value,>(
     key: "trafficShare" | "timeoutMs" | "retry",
-    current: Parameters<typeof mergeByRequestClass<Value>>[0],
+    current: ByRequestClass<Value> | undefined,
     requestClassId: string,
     label: string,
   ) => {
-    const cleared = mergeByRequestClass<Value>(current, requestClassId, undefined, requestClassIds);
-    patchEdge({ [key]: cleared }, label);
+    patchEdge({ [key]: writeForClass<Value>(current, requestClassId, undefined) }, label);
   };
 
   // The attempts go back to 1. A policy with no budget left then says nothing, so it goes.
@@ -413,7 +411,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: RequestClassLinesProps["fields"] = [
+  const numericFields: readonly RequestClassField[] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -542,6 +540,65 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     },
   ];
 
+  /** Unlinking keeps the value that shows. Linking takes the shared value. */
+  const relink = <Value,>(
+    current: ByRequestClass<Value> | undefined,
+    requestClassId: string,
+    isLinked: boolean,
+    fallback: Value | undefined,
+  ): ByRequestClass<Value> | undefined => {
+    if (isLinked) return linkClass(current, requestClassId);
+    const shown = getRequestClassValue(current, requestClassId) ?? fallback;
+    return shown === undefined ? current : writeOwnValue(current, requestClassId, shown);
+  };
+
+  const buildLinkPatch: Record<LinkKey, (requestClassId: string, isLinked: boolean) => EdgePatch> =
+    {
+      fanout: (requestClassId, isLinked) => ({
+        fanout: relink(edge.fanout, requestClassId, isLinked, 1) ?? 1,
+      }),
+      trafficShare: (requestClassId, isLinked) => ({
+        trafficShare: relink(edge.trafficShare, requestClassId, isLinked, 1),
+      }),
+      retry: (requestClassId, isLinked) => ({
+        retry: relink<RetryPolicy>(edge.retry, requestClassId, isLinked, { attempts: 1 }),
+      }),
+      timeoutMs: (requestClassId, isLinked) => ({
+        timeoutMs: relink(edge.timeoutMs, requestClassId, isLinked, undefined),
+      }),
+    };
+
+  const sharedRetry = readSharedValue(edge.retry) ?? { attempts: 1 };
+  const sharedTimeoutMs = readSharedValue(edge.timeoutMs);
+  const sharedRetryBudget =
+    sharedRetry.budgetShare === undefined
+      ? ""
+      : `, a budget of ${String(toPercent(sharedRetry.budgetShare))}%`;
+  const sharedText: Record<LinkKey, string> = {
+    fanout: `fan-out of ${String(readSharedValue(edge.fanout) ?? 1)}`,
+    trafficShare: `share of ${String(toPercent(readSharedValue(edge.trafficShare) ?? 1))}%`,
+    retry: `${plural(sharedRetry.attempts, "attempt", "attempts")}${sharedRetryBudget}`,
+    timeoutMs:
+      sharedTimeoutMs === undefined ? "value, no timeout" : `${String(sharedTimeoutMs)} ms`,
+  };
+
+  const link: RequestClassLink = {
+    isLinked: (key, requestClassId) => !hasOwnValue<unknown>(edge[key], requestClassId),
+    canUnlink: (key, requestClassId) =>
+      key !== "timeoutMs" || getRequestClassValue(edge.timeoutMs, requestClassId) !== undefined,
+    onLinkChange: (key, requestClassId, isLinked) => {
+      const requestClassLabel =
+        requestClasses.find((each) => each.id === requestClassId)?.label ?? requestClassId;
+      const label = isLinked
+        ? `linked the ${LINK_NAME[key]} of ${requestClassLabel}`
+        : `gave ${requestClassLabel} its own ${LINK_NAME[key]}`;
+      patchEdge(buildLinkPatch[key](requestClassId, isLinked), label);
+    },
+    describeShared: (key) => sharedText[key],
+  };
+  const arrivingIds = new Set(arrivingRequestClasses.map((each) => each.id));
+  const [onlyClass] = carriedRequestClasses;
+
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
@@ -621,47 +678,44 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       </SettingGroup>
 
       <Separator />
-      <SettingGroup heading="Request classes">
-        {/*
-          With one class that is not a plain read/write mix, there is no choice
-          to make: "carries: [x] User traffic" can only stop all traffic.
-        */}
-        {carriesOptions.length > 0 && (
-          <CarriesLine
-            options={carriesOptions}
-            isCarried={isCarried}
-            onCarriedChange={setCarries}
-            help={carriesHelp}
-            isColumnHead={isColumnHead}
-          />
-        )}
-        {isColumns && hasColumnFields && (
-          <RequestClassLines
-            edge={edge}
-            fields={numericFields}
-            columns={columns}
-            isOnlyClass={!isRequestClassNamed}
-          />
-        )}
-      </SettingGroup>
-
-      {!isColumns &&
-        carriedRequestClasses.map((requestClass) => {
-          const classHeading = toClassHeading(requestClass, state);
-          return (
-            <Fragment key={requestClass.id}>
-              <Separator />
-              <SettingGroup heading={classHeading} isRegion>
-                <RequestClassLines
-                  edge={edge}
-                  fields={numericFields}
-                  columns={[{ requestClass, hasFields: true }]}
-                  isOnlyClass={false}
-                />
-              </SettingGroup>
-            </Fragment>
-          );
-        })}
+      {isRequestClassNamed ? (
+        <RequestClassSection
+          key={edge.id}
+          edge={edge}
+          state={state}
+          fields={numericFields}
+          requestClasses={requestClasses}
+          arrivingIds={arrivingIds}
+          sourceName={sourceName}
+          isCarried={isCarried}
+          onCarriedChange={setCarries}
+          link={link}
+        />
+      ) : (
+        <SettingGroup heading="Request classes">
+          {/*
+            With one class that is not a plain read/write mix, there is no choice
+            to make: "carries: [x] User traffic" can only stop all traffic.
+          */}
+          {carriesOptions.length > 0 && (
+            <CarriesLine
+              options={carriesOptions}
+              isCarried={isCarried}
+              onCarriedChange={setCarries}
+              help={carriesHelp}
+            />
+          )}
+          {onlyClass && (
+            <ClassLines
+              edge={edge}
+              fields={numericFields}
+              requestClass={onlyClass}
+              isOnlyClass
+              otherClasses={[]}
+            />
+          )}
+        </SettingGroup>
+      )}
 
       <Separator />
       <SettingGroup heading="When it fails">
@@ -685,18 +739,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     </div>
   );
 }
-
-/** "Orders · write · 420 rps": the class, its kind, and what this edge carries of it. */
-const toClassHeading = (requestClass: RequestClass, state: EdgeState | undefined): string => {
-  const kind = requestClass.kind ?? "read";
-  const baseRps = state?.byRequestClass?.[requestClass.id]?.baseRps;
-  const parts = [
-    requestClass.label,
-    kind,
-    ...(baseRps === undefined ? [] : [`${formatRps(baseRps)} rps`]),
-  ];
-  return parts.join(" · ");
-};
 
 /**
  * Says that this edge carries every class by default, where another edge out of its source
