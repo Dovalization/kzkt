@@ -2,7 +2,6 @@
 
 import { Fragment, useId } from "react";
 
-import { getEffectiveOwners } from "kzkt/design/owners";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
@@ -15,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatErrorRate, formatUtilisation } from "@/shared/lib/format";
 
-import { useDesign, useDesignStore } from "../design-provider";
+import { useDesignStore } from "../design-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
@@ -27,10 +26,10 @@ import { CompactHealthCard, HealthCard } from "./health-card";
 import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
 import { NodeName, useNameEditing } from "./node-name";
+import { NodeOwners } from "./node-owners";
 import { buildNodeReadings } from "./node-readings";
 import { NotesFieldBody } from "./notes-field-body";
 import { ObservedSection } from "./observed-figures";
-import { OwnersField } from "./owners-field";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { buildReadingSources } from "./reading-sources";
@@ -119,7 +118,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const compactName = <NodeName {...nameProps} size="compact" />;
   const actionsMenu = <SelectionActionsMenu />;
   const componentGuess = <ComponentGuess node={node} nodeName={title} />;
-  const componentLine = <ComponentLine component={component} tag={componentGuess} />;
+  const owners = <NodeOwners node={node} />;
+  const componentLine = <ComponentLine component={component} tag={componentGuess} end={owners} />;
 
   const compactStatusReading =
     state?.status === "limited"
@@ -241,8 +241,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       ))}
 
       <Separator />
-      <NodeOwnersField node={node} />
-      <Separator />
       <NodeNotesField node={node} />
 
       {/* A client is where the traffic enters. It has no figure to compare. */}
@@ -253,35 +251,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
     </div>
-  );
-}
-
-function NodeOwnersField({ node }: { node: NodeInstance }) {
-  const store = useDesignStore();
-  const groups = useDesign((state) => state.design.groups);
-  const effective = getEffectiveOwners(node.id, node.owners ?? [], groups ?? []);
-  const inherited =
-    effective.inheritedFrom === undefined
-      ? undefined
-      : {
-          owners: effective.owners,
-          group: { id: effective.inheritedFrom.id, label: effective.inheritedFrom.label },
-        };
-
-  const writeOwners = (owners: string[], label: string) => {
-    const command =
-      owners.length === 0
-        ? ({ op: "unsetNodeOwners", nodeId: node.id } as const)
-        : ({ op: "setNodeOwners", nodeId: node.id, owners } as const);
-    store.getState().dispatch(command, label);
-  };
-
-  return (
-    <OwnersField
-      owners={node.owners ?? []}
-      {...(inherited === undefined ? {} : { inherited })}
-      onChange={writeOwners}
-    />
   );
 }
 

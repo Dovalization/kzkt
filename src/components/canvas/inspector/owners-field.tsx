@@ -19,12 +19,24 @@ interface OwnersGroup {
   label: string;
 }
 
+export interface InheritedOwners {
+  owners: readonly string[];
+  group: OwnersGroup;
+}
+
 interface OwnersFieldProps {
   owners: readonly string[];
-  /** The owners that apply while there are none here, and the group that names them. */
-  inherited?: { owners: readonly string[]; group: OwnersGroup };
   /** The next list, and the label of its undo entry. */
   onChange: (owners: string[], label: string) => void;
+}
+
+interface OwnerChipsProps extends OwnersFieldProps {
+  /** The owners that apply while there are none here, and the group that names them. */
+  inherited?: InheritedOwners;
+}
+
+interface OwnersSourceProps {
+  inherited: InheritedOwners;
 }
 
 interface InheritedOwnerProps {
@@ -45,12 +57,30 @@ const toGroupSubject = (group: OwnersGroup): LinkedSubject => ({
 
 const PILL_CLASS_NAME = "rounded-full bg-muted/60 text-muted-foreground hover:text-foreground";
 
+/** A group's owners, in a section of the group's inspector. */
+export function OwnersField({ owners, onChange }: OwnersFieldProps) {
+  return (
+    <SettingGroup heading="Owners">
+      <OwnerChips owners={owners} onChange={onChange} />
+    </SettingGroup>
+  );
+}
+
+/** Where inherited owners come from: the group, as a link. */
+export function OwnersSource({ inherited }: OwnersSourceProps) {
+  const groupSubject = toGroupSubject(inherited.group);
+  return (
+    <span className="text-xs text-muted-foreground">
+      from <SubjectLink subject={groupSubject} />
+    </span>
+  );
+}
+
 /**
- * A node's or a group's owners, as chips. A chip of its own has a ✕. An inherited one is dashed,
- * and its hover and focus panel names the group, as a link. The field to type a name shows only
- * while one is typed.
+ * Owners as chips. A chip of its own has a ✕. An inherited one is dashed, and its hover and focus
+ * panel names the group, as a link. The field to type a name shows only while one is typed.
  */
-export function OwnersField({ owners, inherited, onChange }: OwnersFieldProps) {
+export function OwnerChips({ owners, inherited, onChange }: OwnerChipsProps) {
   const [isAdding, setAdding] = useState(false);
   const pillRef = useRef<HTMLButtonElement>(null);
   const isReturningFocusRef = useRef(false);
@@ -82,12 +112,6 @@ export function OwnersField({ owners, inherited, onChange }: OwnersFieldProps) {
     setAdding(false);
   };
 
-  const inheritedGroup = shownInherited && toGroupSubject(shownInherited.group);
-  const fromGroup = inheritedGroup && (
-    <span className="text-xs text-muted-foreground">
-      from <SubjectLink subject={inheritedGroup} />
-    </span>
-  );
   const pill = shownInherited ? (
     <Button
       ref={pillRef}
@@ -115,32 +139,30 @@ export function OwnersField({ owners, inherited, onChange }: OwnersFieldProps) {
   );
 
   return (
-    <SettingGroup heading="Owners" action={fromGroup}>
-      <div className="flex flex-wrap items-center gap-2">
-        {owners.length === 0 && shownInherited === undefined && (
-          <span className="text-sm text-muted-foreground">None</span>
-        )}
-        {shownInherited?.owners.map((owner) => (
-          <InheritedOwner key={owner} owner={owner} group={shownInherited.group} />
-        ))}
-        {owners.map((owner) => (
-          <Button
-            key={owner}
-            size="xs"
-            variant="outline"
-            className="rounded-full font-normal [&_svg]:text-muted-foreground"
-            aria-label={`Remove ${owner} as owner`}
-            onClick={() => {
-              removeOwner(owner);
-            }}
-          >
-            {owner}
-            <X aria-hidden data-icon="inline-end" />
-          </Button>
-        ))}
-        {isAdding ? <OwnerDraft onAdd={addOwner} onClose={handleDraftClose} /> : pill}
-      </div>
-    </SettingGroup>
+    <div className="flex flex-wrap items-center gap-2">
+      {owners.length === 0 && shownInherited === undefined && (
+        <span className="text-sm text-muted-foreground">None</span>
+      )}
+      {shownInherited?.owners.map((owner) => (
+        <InheritedOwner key={owner} owner={owner} group={shownInherited.group} />
+      ))}
+      {owners.map((owner) => (
+        <Button
+          key={owner}
+          size="xs"
+          variant="outline"
+          className="rounded-full font-normal [&_svg]:text-muted-foreground"
+          aria-label={`Remove ${owner} as owner`}
+          onClick={() => {
+            removeOwner(owner);
+          }}
+        >
+          {owner}
+          <X aria-hidden data-icon="inline-end" />
+        </Button>
+      ))}
+      {isAdding ? <OwnerDraft onAdd={addOwner} onClose={handleDraftClose} /> : pill}
+    </div>
   );
 }
 
