@@ -27,6 +27,7 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
+const INSPECTOR = '[data-slot="sidebar-container"]';
 const STEPS = 20;
 const STEP_MS = 30;
 
@@ -81,3 +82,38 @@ for (const reading of ["Errors", "p99"]) {
     expect(selectedLabel).toBe("Payment provider");
   });
 }
+
+test("a click on a link lights no link that the new panel draws under the still pointer", async ({
+  page,
+}) => {
+  await selectNode(page, "Checkout API");
+  const link = page.locator(`${INSPECTOR} [data-slot="subject-link"]`).first();
+  await expect(link).toHaveText("Payments");
+  const box = await link.boundingBox();
+  if (!box) throw new Error("the cause line should name Payments");
+  const point = centreOf(box);
+
+  await page.mouse.move(point.x, point.y);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    window.interactionStore?.subscribe((state, previous) => {
+      if (state.linked === previous.linked) return;
+      if (state.linked?.kind === "node") seen.push(state.linked.nodeId);
+    });
+    Object.assign(window, { linkedSinceClick: seen });
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(`${INSPECTOR} [data-slot="subject-link"]`).first()).toHaveText(
+    "Payment provider",
+  );
+  await page.waitForTimeout(500);
+
+  const readLinked = () =>
+    page.evaluate(() => (window as unknown as { linkedSinceClick: string[] }).linkedSinceClick);
+  expect(await readLinked()).not.toContain("provider");
+
+  // A move of the pointer lights the link under it, as before.
+  await page.mouse.move(point.x + 3, point.y);
+  await expect.poll(readLinked).toContain("provider");
+});
