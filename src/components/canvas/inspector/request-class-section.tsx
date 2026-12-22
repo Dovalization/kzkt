@@ -1,0 +1,367 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import { Link, LinkOff } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatRps } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
+
+import { useDesignStore } from "../design-provider";
+import { RequestClassCell, toFieldAbout } from "./edge-fields";
+import { SettingGroup, SettingLine } from "./setting-line";
+
+import type { LinkKey, RequestClassField } from "./edge-fields";
+import type { Edge } from "kzkt/design/design";
+import type { EdgeState } from "kzkt/simulation/output";
+import type { RequestClass } from "kzkt/simulation/workload";
+import type { ReactNode } from "react";
+
+export interface RequestClassLink {
+  /** Whether this class uses the shared value of the field. */
+  isLinked: (key: LinkKey, requestClassId: string) => boolean;
+  /** False where the value that shows cannot be kept as the class's own, as no timeout. */
+  canUnlink: (key: LinkKey, requestClassId: string) => boolean;
+  onLinkChange: (key: LinkKey, requestClassId: string, isLinked: boolean) => void;
+  /** The shared value in words, as "800 ms". */
+  describeShared: (key: LinkKey) => string;
+}
+
+interface RequestClassSectionProps {
+  edge: Edge;
+  state: EdgeState | undefined;
+  fields: readonly RequestClassField[];
+  requestClasses: readonly RequestClass[];
+  /** The classes that reach this edge's source. Another class has no traffic here. */
+  arrivingIds: ReadonlySet<string>;
+  sourceName: string;
+  isCarried: (requestClassId: string) => boolean;
+  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+  link: RequestClassLink;
+}
+
+interface ClassLinesProps {
+  edge: Edge;
+  fields: readonly RequestClassField[];
+  requestClass: RequestClass;
+  isOnlyClass: boolean;
+  /** Absent with one class, where there is nothing to share. */
+  link?: RequestClassLink | undefined;
+  otherClasses: readonly RequestClass[];
+}
+
+interface LinkButtonProps {
+  /** The field or fields the link is for, as "Fan-out". */
+  fieldName: string;
+  label: string;
+  requestClass: RequestClass;
+  isLinked: boolean;
+  isDisabled: boolean;
+  sharedWith: readonly string[];
+  sharedText: string;
+  onToggle: () => void;
+  className?: string;
+}
+
+const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
+const LINK_SLOT = "flex w-6 shrink-0 justify-center";
+
+/**
+ * One row per request class, which is also the picker, and the selected class's settings below
+ * it. A tick says whether the edge carries the class; a click on the row selects it.
+ */
+export function RequestClassSection({
+  edge,
+  state,
+  fields,
+  requestClasses,
+  arrivingIds,
+  sourceName,
+  isCarried,
+  onCarriedChange,
+  link,
+}: RequestClassSectionProps) {
+  const firstCarried = requestClasses.find(
+    (requestClass) => arrivingIds.has(requestClass.id) && isCarried(requestClass.id),
+  );
+  const [selectedId, setSelectedId] = useState(firstCarried?.id ?? requestClasses[0]?.id);
+  const selected =
+    requestClasses.find((requestClass) => requestClass.id === selectedId) ?? requestClasses[0];
+  const hasOwnValues = (requestClassId: string): boolean =>
+    fields.some((field) => !link.isLinked(field.sourceKey, requestClassId));
+
+  const selectedSentence =
+    selected && describeNoFields(selected, arrivingIds, isCarried, sourceName);
+  const otherClasses = requestClasses.filter((requestClass) => requestClass !== selected);
+
+  return (
+    <>
+      <SettingGroup heading="Request classes">
+        <div role="group" aria-label="Request classes" className="-mx-2 flex flex-col gap-0.5">
+          {requestClasses.map((requestClass) => (
+            <ClassRow
+              key={requestClass.id}
+              requestClass={requestClass}
+              meta={toClassMeta(requestClass, state)}
+              isSelected={requestClass === selected}
+              isCarried={isCarried(requestClass.id)}
+              hasOwnValues={hasOwnValues(requestClass.id)}
+              onSelect={() => {
+                setSelectedId(requestClass.id);
+              }}
+              onCarriedChange={onCarriedChange}
+            />
+          ))}
+        </div>
+      </SettingGroup>
+      {selected && (
+        <>
+          <Separator />
+          <SettingGroup heading={selected.label} isRegion>
+            {selectedSentence === undefined ? (
+              <ClassLines
+                edge={edge}
+                fields={fields}
+                requestClass={selected}
+                isOnlyClass={false}
+                link={link}
+                otherClasses={otherClasses}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{selectedSentence}</p>
+            )}
+          </SettingGroup>
+        </>
+      )}
+    </>
+  );
+}
+
+interface ClassRowProps {
+  requestClass: RequestClass;
+  meta: string;
+  isSelected: boolean;
+  isCarried: boolean;
+  hasOwnValues: boolean;
+  onSelect: () => void;
+  onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
+}
+
+function ClassRow({
+  requestClass,
+  meta,
+  isSelected,
+  isCarried,
+  hasOwnValues,
+  onSelect,
+  onCarriedChange,
+}: ClassRowProps) {
+  const ownNote = hasOwnValues ? ", has values of its own" : "";
+  const name = `${requestClass.label}${ownNote}, ${meta}`;
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-md px-2 py-1",
+        isSelected ? "bg-accent" : "hover:bg-accent/50",
+      )}
+    >
+      <Checkbox
+        aria-label={`Carries ${requestClass.label}`}
+        checked={isCarried}
+        onCheckedChange={(checked) => {
+          onCarriedChange(requestClass.id, checked);
+        }}
+      />
+      <button
+        type="button"
+        aria-label={name}
+        aria-pressed={isSelected}
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
+        {hasOwnValues && <LinkOff aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{meta}</span>
+      </button>
+    </div>
+  );
+}
+
+/** The settings of one class, one line each, with a link before each field when classes share. */
+export function ClassLines({
+  edge,
+  fields,
+  requestClass,
+  isOnlyClass,
+  link,
+  otherClasses,
+}: ClassLinesProps) {
+  const store = useDesignStore();
+  const lineId = useId();
+
+  const renderLine = (field: RequestClassField, linkSlot: ReactNode) => {
+    const fieldId = `${lineId}-${field.sourceKey}-${field.label}`;
+    return (
+      <SettingLine
+        key={field.label}
+        label={field.label}
+        htmlFor={fieldId}
+        about={[toFieldAbout(store, edge, field, requestClass, isOnlyClass)]}
+      >
+        {linkSlot}
+        <RequestClassCell edge={edge} field={field} requestClass={requestClass} id={fieldId} />
+      </SettingLine>
+    );
+  };
+
+  if (!link) return fields.map((field) => renderLine(field, undefined));
+
+  const buildLinkButton = (
+    field: RequestClassField,
+    fieldName: string,
+    label: string,
+    className?: string,
+  ) => {
+    const key = field.sourceKey;
+    const isLinked = link.isLinked(key, requestClass.id);
+    const sharedWith = otherClasses
+      .filter((other) => link.isLinked(key, other.id))
+      .map((other) => other.label);
+    return (
+      <LinkButton
+        fieldName={fieldName}
+        label={label}
+        requestClass={requestClass}
+        isLinked={isLinked}
+        isDisabled={isLinked && !link.canUnlink(key, requestClass.id)}
+        sharedWith={sharedWith}
+        sharedText={link.describeShared(key)}
+        onToggle={() => {
+          link.onLinkChange(key, requestClass.id, !isLinked);
+        }}
+        {...(className === undefined ? {} : { className })}
+      />
+    );
+  };
+
+  const retryFields = fields.filter((field) => field.sourceKey === "retry");
+  const [firstRetry] = retryFields;
+
+  return (
+    <TooltipProvider>
+      {fields.map((field) => {
+        if (field.sourceKey !== "retry") {
+          const button = buildLinkButton(field, field.label, field.label.toLowerCase());
+          return renderLine(field, <span className={LINK_SLOT}>{button}</span>);
+        }
+        if (field !== firstRetry) return undefined;
+
+        // Attempts and the budget are one retry policy in the file, so they link together.
+        return (
+          <div key="retry" className="relative flex flex-col gap-2">
+            {retryFields.map((retryField, index) =>
+              renderLine(
+                retryField,
+                <span aria-hidden className={LINK_SLOT}>
+                  <span
+                    className={cn(
+                      "h-3 w-2 border-l border-current text-muted-foreground",
+                      index === 0 ? "mt-3 rounded-tl-sm border-t" : "mb-3 rounded-bl-sm border-b",
+                    )}
+                  />
+                </span>,
+              ),
+            )}
+            {buildLinkButton(
+              field,
+              "Attempts and retry budget",
+              "retry",
+              "absolute top-1/2 left-[calc(9.25rem+0.75rem)] -translate-y-1/2",
+            )}
+          </div>
+        );
+      })}
+    </TooltipProvider>
+  );
+}
+
+function LinkButton({
+  fieldName,
+  label,
+  requestClass,
+  isLinked,
+  isDisabled,
+  sharedWith,
+  sharedText,
+  onToggle,
+  className,
+}: LinkButtonProps) {
+  const text = isLinked
+    ? describeLinked(label, requestClass.label, sharedWith, isDisabled)
+    : `Only for ${requestClass.label}. Click to use the shared ${sharedText}.`;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={`${fieldName}. ${text}`}
+            aria-pressed={isLinked}
+            variant="ghost"
+            size="icon-xs"
+            disabled={isDisabled}
+            onClick={onToggle}
+            className={cn(isLinked ? "text-primary" : "text-muted-foreground", className)}
+          />
+        }
+      >
+        {isLinked ? <Link aria-hidden /> : <LinkOff aria-hidden />}
+      </TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const describeLinked = (
+  label: string,
+  className: string,
+  sharedWith: readonly string[],
+  isDisabled: boolean,
+): string => {
+  const shared =
+    sharedWith.length > 0
+      ? `Shared with ${NAME_LIST.format(sharedWith)}.`
+      : "No other class uses this value.";
+  const action = isDisabled
+    ? `Set a ${label} to give ${className} its own.`
+    : `Click to give ${className} its own value.`;
+  return `${shared} ${action}`;
+};
+
+/** "read · 1.8k rps": the class's kind, and what this edge carries of it. */
+const toClassMeta = (requestClass: RequestClass, state: EdgeState | undefined): string => {
+  const baseRps = state?.byRequestClass?.[requestClass.id]?.baseRps;
+  const kind = requestClass.kind ?? "read";
+  return baseRps === undefined ? kind : `${kind} · ${formatRps(baseRps)} rps`;
+};
+
+const describeNoFields = (
+  requestClass: RequestClass,
+  arrivingIds: ReadonlySet<string>,
+  isCarried: (requestClassId: string) => boolean,
+  sourceName: string,
+): string | undefined => {
+  if (!arrivingIds.has(requestClass.id)) {
+    return `${requestClass.label} does not reach ${sourceName}, so this edge has none of it.`;
+  }
+  if (!isCarried(requestClass.id)) {
+    return `This edge does not carry ${requestClass.label}. Tick it to set its figures.`;
+  }
+  return undefined;
+};
