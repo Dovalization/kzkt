@@ -66,3 +66,8 @@ export const toRemoteUrl = (origin: Repository): string =>
  */
 export const toRepositoryId = (origin: Repository): RepositoryId =>
   `${origin.gitProvider}-${origin.host}-${origin.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");
+
+/** The id of a repository that starts in this browser, with no remote. An address makes the others. */
+export const buildLocalRepositoryId = (uniqueId: string): RepositoryId => `local-${uniqueId}`;
+
+export const isLocalRepositoryId = (id: RepositoryId): boolean => id.startsWith("local-");

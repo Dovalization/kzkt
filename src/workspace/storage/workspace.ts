@@ -3,10 +3,10 @@ import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/dis
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { WrongKeyError } from "@/workspace/encrypted-file";
 import {
+  isLocalRepositoryId,
   type LocalRepository,
   type Repository,
   type RepositoryId,
-  toRepositoryId,
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
@@ -14,7 +14,6 @@ import { readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   countCommitsAhead,
   listBranches,
-  listRemoteTrackingBranches,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
@@ -51,19 +50,13 @@ const isRepository = async (workspaceId: string, id: RepositoryId): Promise<bool
  * The origin of a repository, or nothing for one that never reached it.
  *
  * A publish that failed used to leave the origin on the only copy of a design, and no list showed it.
- * Such a repository has the id of a design with no remote and no branch of the remote. A clone has
- * its address as its id, so it is told apart also where the remote is empty.
+ * Its id still says that it started here.
  */
 const readReachedOrigin = async (
   workspaceId: string,
   id: RepositoryId,
-): Promise<Repository | undefined> => {
-  const origin = await readOrigin(workspaceId, id);
-  if (origin === undefined || toRepositoryId(origin) === id) return origin;
-
-  const trackingBranches = await listRemoteTrackingBranches(workspaceId, id);
-  return trackingBranches.length === 0 ? undefined : origin;
-};
+): Promise<Repository | undefined> =>
+  isLocalRepositoryId(id) ? undefined : await readOrigin(workspaceId, id);
 
 export const readWorkspace = async (workspaceId: string): Promise<Workspace> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
