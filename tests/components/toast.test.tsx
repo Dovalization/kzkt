@@ -117,3 +117,23 @@ describe("how long a toast stays", () => {
     expect(screen.queryByText("First")).not.toBeInTheDocument();
   });
 });
+
+describe("the button of a toast", () => {
+  it("does its step, and the message goes", async () => {
+    const user = userEvent.setup();
+    const takeStep = vi.fn();
+    render(<Toaster />);
+    show({
+      title: "Could not copy",
+      type: "error",
+      actionProps: { children: "Download", onClick: takeStep },
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Download" }));
+
+    expect(takeStep).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+  });
+});

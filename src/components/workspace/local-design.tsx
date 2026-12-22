@@ -9,6 +9,7 @@ import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { Canvas } from "@/components/canvas/canvas";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
+import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
@@ -132,6 +133,7 @@ export function LocalDesign({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
           type: "warning",
+          actionProps: COMMIT_ACTION,
         });
       }
 

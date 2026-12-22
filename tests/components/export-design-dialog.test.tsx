@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
+import { toast } from "@/components/ui/toast";
 
 const DESIGN_TEXT = "schema: sdc/design@5\ntitle: Checkout\n";
 
@@ -79,6 +80,27 @@ describe("ExportDesignDialog", () => {
     expect(downloadedNames).toEqual(["checkout.design.yaml"]);
     const [[savedBlob] = []] = createObjectURL.mock.calls;
     await expect(savedBlob?.text()).resolves.toBe(DESIGN_TEXT);
+  });
+
+  it("offers the download in the message where the copy fails", async () => {
+    const user = userEvent.setup();
+    const add = vi.spyOn(toast, "add").mockReturnValue("toast-id");
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("refused"));
+    renderDialog(async () => DESIGN_TEXT);
+
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => {
+      expect(designFile()).toHaveValue(DESIGN_TEXT);
+    });
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+
+    await waitFor(() => {
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionProps: expect.objectContaining({ children: "Download" }),
+        }),
+      );
+    });
   });
 
   it("says so when the file cannot be read, and offers neither action", async () => {

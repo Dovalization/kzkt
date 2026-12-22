@@ -28,6 +28,7 @@ import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { BranchList } from "@/components/canvas/branch-list";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
+import { COMMIT_ACTION, useGitPanelRequest } from "@/components/canvas/git-panel-request";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { StatusItem } from "@/components/canvas/status-bar";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
@@ -98,11 +99,15 @@ const refusedBecause = (
   snapshot: BoundRepository["snapshot"],
 ): Parameters<typeof toast.add>[0] => ({
   title: "Cannot take it without losing work",
-  description:
-    snapshot.changes.length > 0
-      ? "Uncommitted work here would be overwritten. Commit first, then choose a version."
-      : "This clone has commits of its own. Choose which version to keep.",
   type: "error",
+  // With nothing to commit there is no next step here: a divergence with two versions to choose
+  // from opens its own dialog, and never comes to this message.
+  ...(snapshot.changes.length > 0
+    ? {
+        description: "Uncommitted work here would be overwritten. Commit first.",
+        actionProps: COMMIT_ACTION,
+      }
+    : { description: "This clone has commits of its own." }),
 });
 
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
@@ -233,6 +238,10 @@ export function GitControls() {
     setIsPublishReturn(true);
   }, []);
   usePublishReturn({ address, isReady: repository !== null, open: openPublish });
+  const openPanel = useCallback(() => {
+    setIsOpen(true);
+  }, []);
+  useGitPanelRequest(openPanel);
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
@@ -698,6 +707,7 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
           title: "Nothing to back up yet",
           description: "Commit something first.",
           type: "warning",
+          ...(repository.snapshot.changes.length > 0 && { actionProps: COMMIT_ACTION }),
         });
         return;
       }

@@ -7,6 +7,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { Canvas } from "@/components/canvas/canvas";
+import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
@@ -92,6 +93,7 @@ export function RepositoryDesign({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
           type: "warning",
+          actionProps: COMMIT_ACTION,
         });
       }
 

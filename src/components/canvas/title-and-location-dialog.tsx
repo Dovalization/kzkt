@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Dices } from "lucide-react";
 
+import { sceneHref } from "@/app/scenes";
 import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
 import { type StoreChange, useChangeDesignStore } from "@/components/canvas/move-design";
@@ -208,6 +209,12 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
         ? {
             title: "Moved, but the copy in Shared in this browser could not be removed.",
             type: "warning",
+            actionProps: {
+              children: "Show the copy",
+              onClick: () => {
+                router.push(sceneHref.localStore(SHARED_STORE.addressSegment));
+              },
+            },
           }
         : {
             title: "Moved to My local designs",
