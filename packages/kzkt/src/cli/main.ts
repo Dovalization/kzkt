@@ -6,7 +6,7 @@ import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/f
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
@@ -191,6 +191,17 @@ const readDesignSources = (root: string, paths: readonly string[]): DesignSource
   });
 };
 
+/**
+ * The base of a diff is often an older tree, which does not have each folder that the head has. A
+ * path that is not there holds no design.
+ */
+const readBaseSources = (base: string, paths: readonly string[]): DesignSource[] => {
+  if (paths.length === 0) return readSourcesUnder(base);
+
+  const presentPaths = paths.filter((path) => existsSync(resolve(base, path)));
+  return presentPaths.length === 0 ? [] : readDesignSources(base, presentPaths);
+};
+
 /** Every key this build reads, so a refusal can name the alternatives. */
 const formatConfigKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
 
@@ -282,7 +293,7 @@ const runCheck = (
 
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
-    write("kzkt: No designs found.\n");
+    writeError("kzkt: No designs found.\n");
     return TOOL_ERROR;
   }
   const positions = new Map<string, PositionMap | undefined>();
@@ -370,7 +381,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
   // designs under `kzkt` with the ones at the same places over there".
   write(
     formatDiff(
-      diffDesigns(readDesignSources(base, paths), readDesignSources(root, paths), options),
+      diffDesigns(readBaseSources(base, paths), readDesignSources(root, paths), options),
       format,
       paint,
     ),
@@ -506,7 +517,7 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
 export interface RunOptions {
   /** A terminal that takes colour: `entry.ts` decides, so every test sees plain text. */
   isColour?: boolean;
-  /** Where a notice goes that is not part of the report. Nowhere unless it says otherwise. */
+  /** Where errors go, and each notice that is not part of the report. Nowhere unless given. */
   writeError?: (text: string) => void;
 }
 
@@ -515,7 +526,13 @@ export function run(
   write: (text: string) => void,
   { isColour = false, writeError = () => undefined }: RunOptions = {},
 ): number {
-  const args = parseArgs(argv);
+  const isAskingForHelp = argv.includes("--help") || argv.includes("-h");
+  if (isAskingForHelp) {
+    write(USAGE);
+    return OK;
+  }
+
+  const args = parseArgs(argv.includes("--version") ? ["version"] : argv);
   const root = process.cwd();
   const paint = isColour ? ansi : plain;
 
@@ -545,18 +562,22 @@ export function run(
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;
     }
-    write(USAGE);
-    return args.command === undefined || args.command === "--help" ? OK : TOOL_ERROR;
+    if (args.command === undefined) {
+      write(USAGE);
+      return OK;
+    }
+    writeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
+    return TOOL_ERROR;
   } catch (error) {
     if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
-      write(`kzkt: ${error.message}\n`);
+      writeError(`kzkt: ${error.message}\n`);
       return TOOL_ERROR;
     }
     if (error instanceof FormatError) {
-      write(`kzkt: ${error.message}\n`);
+      writeError(`kzkt: ${error.message}\n`);
       return FOUND;
     }
-    write(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
+    writeError(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
     return TOOL_ERROR;
   }
 }

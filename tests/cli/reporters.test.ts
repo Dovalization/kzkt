@@ -160,9 +160,9 @@ describe("the human report", () => {
   });
 
   it("says so plainly when there is nothing to report", () => {
-    expect(formatReport({ annotations: [], rejected: [], versions: VERSIONS }, "human")).toContain(
-      "Nothing to report.",
-    );
+    expect(
+      formatReport({ annotations: [], rejected: [], designCount: 1, versions: VERSIONS }, "human"),
+    ).toContain("Nothing to report.");
   });
 });
 
@@ -189,10 +189,37 @@ describe("the GitHub report", () => {
         },
       ],
       rejected: [],
+      designCount: 1,
       versions: VERSIONS,
     };
 
     expect(formatReport(report, "github")).toContain("one%0Atwo");
+  });
+
+  // As `escapeData` and `escapeProperty` of actions/toolkit do, which is GitHub's own client.
+  it("escapes what would end a property or a command", () => {
+    const report: Report = {
+      annotations: [
+        {
+          file: "a,b:c.design.yaml",
+          line: 3,
+          severity: "warn",
+          ruleId: "x.y",
+          title: "Full, at 90%: now",
+          message: "100%0A is text, not a newline",
+          profile: undefined,
+        },
+      ],
+      rejected: [{ file: "d,e.design.yaml", reason: "line 1\nline 2" }],
+      designCount: 2,
+      versions: VERSIONS,
+    };
+
+    const printed = formatReport(report, "github");
+
+    expect(printed).toContain("file=a%2Cb%3Ac.design.yaml,line=3,title=Full%2C at 90%25%3A now::");
+    expect(printed).toContain("100%250A is text, not a newline (x.y)");
+    expect(printed).toContain("::error file=d%2Ce.design.yaml::line 1%0Aline 2");
   });
 });
 
@@ -248,6 +275,7 @@ describe("the SARIF report", () => {
         },
       ],
       rejected: [],
+      designCount: 1,
       versions: VERSIONS,
     };
     const emitted = JSON.parse(formatReport(report, "sarif")) as {
