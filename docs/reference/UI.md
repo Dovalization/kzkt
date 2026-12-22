@@ -1586,8 +1586,8 @@ The inspector shows three groups, in this order:
    - A client and a third-party API have no Fleet, because their count of replicas changes no
      figure. A third-party API has one section, Performance, with no subtitle. "Rate limit"
      closes it.
-3. **Context:** the owners, the notes and "In production". The caveats are in the component's
-   panel, which the line under the name opens.
+3. **Context:** the notes and "In production". The owners are on the line under the name, and
+   the caveats are in the component's panel, which that line opens.
 
 The readings stay at the top when the form under them scrolls. The node's name above the card is
 20 px, 600. There is 12 px between the card and the readings.
@@ -1612,6 +1612,12 @@ Guessed tag follows the name. Every node has this line, a client and a third-par
   Shift+Tab from the first control goes back to the name. Escape in the panel goes back to the
   name, and Escape on the name closes the panel.
 - The panel says what the component is, and nothing about this node.
+- The owners are at the right end of the line, after the Users icon: the first owner and a count
+  of the others, as "checkout +2". With no owner, the line shows a quiet "Add owner". Owners from
+  a group show the group's icon and a dashed underline. A press opens the owners' chips under the
+  line, with "from" and the group's name for inherited owners. The node has no Owners section.
+- On a crowded line, the owners are cut first, with "…". The component's name and the Guessed tag
+  stay whole.
 
 **A component has one panel.** The palette shows it in the inspector for the row that it
 highlights, and the line under a node's name opens it. It says what the component is, and every
