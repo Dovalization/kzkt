@@ -6,8 +6,11 @@ import { PanelHeading, PanelRow } from "./health-panel";
 
 import type { ReactNode } from "react";
 
-/** A smaller share would show as "0.0%", so a panel leaves it out. */
-export const SMALLEST_SHOWN_SHARE = 0.0005;
+/** A smaller share would show as "0.00%", so a panel leaves it out. */
+export const SMALLEST_SHOWN_SHARE = 0.00005;
+
+/** Below this, one decimal would round a share up to twice its size or down to nothing. */
+const TWO_DECIMALS_BELOW = 0.001;
 
 interface SourcePanelProps {
   /** The reading that it explains, as its row writes it: "p99". */
@@ -87,6 +90,7 @@ export function LatencyRow({ label, ms }: LatencyRowProps) {
 }
 
 export function ShareRow({ label, share }: ShareRowProps) {
-  const shareText = formatErrorRate(share);
+  const shareText =
+    share < TWO_DECIMALS_BELOW ? `${(share * 100).toFixed(2)}%` : formatErrorRate(share);
   return <PanelRow label={label} value={shareText} />;
 }
