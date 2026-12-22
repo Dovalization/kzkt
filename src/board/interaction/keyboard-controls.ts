@@ -45,12 +45,32 @@ export interface KeyboardControlsOptions {
  * someone edits a timeout. Guarded on the TARGET rather than on a mode flag,
  * because there is no mode: the fields and the board are on screen together.
  */
-const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement);
+const isTyping = (event: KeyboardEvent): boolean => {
+  const { target } = event;
+  if (target instanceof HTMLInputElement && target.type === "range") {
+    return SLIDER_KEYS.has(event.key);
+  }
+
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement)
+  );
+};
+
+/** The keys a range input moves on. Every other key, undo and Delete with them, is the board's. */
+const SLIDER_KEYS: ReadonlySet<string> = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 
 /**
  * Marks the name field that a placement focused, until the user types in it. The focus came from
@@ -408,7 +428,7 @@ export function attachKeyboardControls({
        * places: put this back. `cmdk` closes the palette on it and the gesture
        * ends, which is one dismissal rather than two readings of one key.
        */
-      if ((event.key === "Backspace" || event.key === "Delete") && !isTyping(event.target)) {
+      if ((event.key === "Backspace" || event.key === "Delete") && !isTyping(event)) {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });
         const label = "deleted edge";
@@ -466,7 +486,7 @@ export function attachKeyboardControls({
       }
     }
 
-    if (isTyping(event.target) && !isBoardKeyInPlacedName(event, isAccel)) return;
+    if (isTyping(event) && !isBoardKeyInPlacedName(event, isAccel)) return;
 
     /*
      * Escape drops the selection.
