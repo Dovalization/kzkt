@@ -1539,6 +1539,27 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. The tile has no cause, and it does not say "Failing". In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
+   - The readings are one row each, in the order how much, how long, how it fails and what it
+     costs. The rows are "Hit rate" for a cache, "Offered", "p50", "p99", "Errors" and "Cost". A
+     client has "Sends", "p50", "p99" and "Errors".
+   - Three rows show only when they say something, after "Offered". "In flight" is for a component
+     whose limit is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog"
+     is for a queue or a stream that holds one message or more.
+   - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
+     one failure read as two problems.
+   - A figure with a cause has an ⓘ after its label. A hover, a press or a keyboard focus opens its
+     panel. A healthy node has no ⓘ on its readings.
+     - Offered: what the node served, what its rate limit refused and what the node refused. For a
+       full pool, the panel also has "Serves up to" with the formula of that rate.
+     - p99: the node's own work, its queue and the longest wait on a call. The ⓘ shows when the
+       queue is a tenth of the p99, or when the call goes to a node that is at a limit and its wait
+       is a tenth of the p99.
+     - Errors: the share of each source, from 1% errors. One request can fail in two places, so the
+       shares can add up to more than the figure.
+     - Cost: the replicas that run and the replicas that the design states, when a scaler added
+       some.
+   - "Served" counts the requests that the node let in. Some of them can fail later, in a call. So
+     it shows only beside what the node refused.
 2. **What you can change:** Fleet, then Performance. The ⋯ menu changes the component.
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
      off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
@@ -1702,10 +1723,10 @@ components in one sentence and skips the discs.
 A figure with no value, or with no room for its words, shows a muted "—". Its full words are its
 name for a screen reader and its hover text. A "0" that means "nothing" never shows.
 
-A node that gets traffic and answers none of it has no answered requests. Its utilisation, p99,
+A node that gets traffic and answers none of it has no answered requests. Its utilisation, p50, p99,
 call wait, queue time and shed share then have no value. The card on the board, the Now row of the health
 card and the inspector show a muted "—" for each. The name of the Now row is "Down, no utilisation
-to show". Offered, Backlog and Cost keep their figures.
+to show". Offered, Errors and Cost keep their figures.
 
 A node that gets no traffic keeps its
 figures too. A fleet with a scaler at zero replicas keeps its figures, because the scaler runs a
