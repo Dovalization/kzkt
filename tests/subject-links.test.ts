@@ -1,6 +1,7 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { getGroupBounds } from "@/board/layout";
 import { CARD_SIZE } from "@/board/node-geometry";
 import { buildProjector, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import {
@@ -75,6 +76,15 @@ describe("the same subject", () => {
     expect(isSameSubject({ kind: "edge", edgeId: "a" }, { kind: "edge", edgeId: "a" })).toBe(true);
   });
 
+  it("is a group with the same id, and not a node with the group's id", () => {
+    expect(isSameSubject({ kind: "group", groupId: "a" }, { kind: "group", groupId: "a" })).toBe(
+      true,
+    );
+    expect(isSameSubject({ kind: "group", groupId: "a" }, { kind: "node", nodeId: "a" })).toBe(
+      false,
+    );
+  });
+
   it("is not another id, and not a node for an edge", () => {
     expect(isSameSubject({ kind: "node", nodeId: "a" }, { kind: "node", nodeId: "b" })).toBe(false);
     expect(isSameSubject({ kind: "edge", edgeId: "a" }, { kind: "edge", edgeId: "b" })).toBe(false);
@@ -127,6 +137,22 @@ describe("the anchor of a subject", () => {
     expect(anchor.point.x).toBeLessThan(400);
   });
 
+  it("is the corner that holds the name for a group", () => {
+    const wide = {
+      ...buildDesign({ n: { x: 0, y: 0 }, m: { x: 2000, y: -1500 } }),
+      groups: [{ id: "g", label: "Zone", tags: [], childIds: ["n", "m"] }],
+    };
+    const [group] = wide.groups;
+    const bounds = group && getGroupBounds(wide, group);
+    const anchor = getSubjectAnchor({ kind: "group", groupId: "g" }, wide, COMPONENT_REGISTRY);
+    if (!bounds || !anchor) throw new Error("the design holds g");
+
+    expect(anchor.rect.minX).toBe(bounds.minX);
+    expect(anchor.rect.maxY).toBe(bounds.maxY);
+    expect(anchor.rect.maxX - anchor.rect.minX).toBe(240);
+    expect(anchor.rect.maxY - anchor.rect.minY).toBe(48);
+  });
+
   it("is nothing for a subject the design does not hold", () => {
     const design = buildDesign({ n: { x: 0, y: 0 } });
 
@@ -135,6 +161,9 @@ describe("the anchor of a subject", () => {
     ).toBeUndefined();
     expect(
       getSubjectAnchor({ kind: "edge", edgeId: "gone" }, design, COMPONENT_REGISTRY),
+    ).toBeUndefined();
+    expect(
+      getSubjectAnchor({ kind: "group", groupId: "gone" }, design, COMPONENT_REGISTRY),
     ).toBeUndefined();
   });
 });

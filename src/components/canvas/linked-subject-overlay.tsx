@@ -48,6 +48,10 @@ interface EdgeMiniCardProps extends MiniCardProps {
   edgeId: string;
 }
 
+interface GroupMiniCardProps extends MiniCardProps {
+  groupId: string;
+}
+
 /** Half the side of the box that the card is anchored to: the marker's disc. */
 const MARKER_HALF_PX = 11;
 
@@ -108,6 +112,18 @@ export function LinkedSubjectOverlay({ hostRef, viewRef }: LinkedSubjectOverlayP
     minY: marker.point.y - MARKER_HALF_PX,
     maxY: marker.point.y + MARKER_HALF_PX,
   };
+
+  if (linked.kind === "group") {
+    return (
+      <GroupMiniCard
+        groupId={linked.groupId}
+        design={design}
+        hostRef={hostRef}
+        screen={screen}
+        side={marker.cardSide}
+      />
+    );
+  }
 
   return linked.kind === "node" ? (
     <NodeMiniCard
@@ -182,6 +198,28 @@ function EdgeMiniCard({ edgeId, design, hostRef, screen, side }: EdgeMiniCardPro
           <PanelHeading>{title}</PanelHeading>
         </div>
         {content?.body}
+      </div>
+    </MarkTooltip>
+  );
+}
+
+/** The group's name and how much it holds. A group has no figures of its own. */
+function GroupMiniCard({ groupId, design, hostRef, screen, side }: GroupMiniCardProps) {
+  const group = design.groups?.find((candidate) => candidate.id === groupId);
+  const memberCount = group?.childIds.length ?? 0;
+  const members = memberCount === 1 ? "1 member" : `${String(memberCount)} members`;
+
+  return (
+    <MarkTooltip
+      hostRef={hostRef}
+      screen={screen}
+      tone={STATUS_COLOUR.idle}
+      width="narrow"
+      side={side}
+    >
+      <div aria-hidden data-slot="linked-group-card" className="flex flex-col gap-1 p-3">
+        <PanelHeading>{group?.label ?? groupId.slice(0, 8)}</PanelHeading>
+        <span className="text-xs text-muted-foreground">{members}</span>
       </div>
     </MarkTooltip>
   );

@@ -32,6 +32,7 @@ const design: Design = {
     call("reads", "api", "db", "reads"),
     { ...call("writes", "api", "db", "writes"), mode: "async" },
   ],
+  groups: [{ id: "zone", label: "Checkout zone", tags: [], childIds: ["api", "db"] }],
 };
 
 const scene: CanvasScene = {
@@ -59,7 +60,7 @@ const mount = (subject: LinkedSubject) => {
   return { ...view, store, renderTree };
 };
 
-describe("a link to a node or an edge", () => {
+describe("a link to a node, an edge or a group", () => {
   it("names a node by its display name", () => {
     mount({ kind: "node", nodeId: "api" });
 
@@ -126,6 +127,21 @@ describe("a link to a node or an edge", () => {
     expect([...store.getState().selection.nodes]).toEqual(["db"]);
     expect(store.getState().revealRequest).toEqual({
       subject: { kind: "node", nodeId: "db" },
+      count: 1,
+    });
+  });
+
+  it("names a group by its label, lights it on hover, and selects it on a click", async () => {
+    const { store } = mount({ kind: "group", groupId: "zone" });
+    const link = screen.getByRole("button", { name: "Checkout zone" });
+
+    await userEvent.hover(link);
+    expect(store.getState().linked).toEqual({ kind: "group", groupId: "zone" });
+
+    await userEvent.click(link);
+    expect([...store.getState().selection.groups]).toEqual(["zone"]);
+    expect(store.getState().revealRequest).toEqual({
+      subject: { kind: "group", groupId: "zone" },
       count: 1,
     });
   });

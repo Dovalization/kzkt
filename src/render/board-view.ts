@@ -287,7 +287,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderBoard(board, projector, loop.camera, screen);
 
     if (loop.design) {
-      renderGroups(groups, projector, loop.design, loop.selectedGroupIds, loop.groupKindsById);
+      renderGroups(
+        groups,
+        projector,
+        loop.design,
+        loop.selectedGroupIds,
+        loop.groupKindsById,
+        loop.linked?.kind === "group" ? loop.linked.groupId : undefined,
+      );
       renderGroupLabels(
         groupLabels,
         groupLabelPool,
