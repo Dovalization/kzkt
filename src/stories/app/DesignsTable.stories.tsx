@@ -16,7 +16,8 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * The designs in this browser, one group of rows per store, under one header row.
  *
  * Every story seeds real repositories in IndexedDB, because the table reads the disk. Each story
- * has its own workspaces, so one story's designs are not in the next one.
+ * has its own workspace, except the shared store: there is one per browser, and other stories leave
+ * designs in it. Each store is read on its own, so a story waits for a row of each store it checks.
  */
 const meta = {
   title: "App/DesignsTable",
@@ -87,10 +88,8 @@ export const Designs: Story = {
   play: async ({ canvas }) => {
     const design = await canvas.findByRole("link", { name: "Checkout fan-out" });
     await expect(design).toHaveAttribute("href", "/designs/local/ada/checkout-fan-out");
-    await expect(canvas.getByRole("link", { name: "Feed read path" })).toHaveAttribute(
-      "href",
-      "/designs/local/public/feed-read-path",
-    );
+    const sharedDesign = await canvas.findByRole("link", { name: "Feed read path" });
+    await expect(sharedDesign).toHaveAttribute("href", "/designs/local/public/feed-read-path");
     await expect(canvas.getByRole("heading", { name: "My local designs" })).toBeVisible();
     await expect(canvas.getByRole("columnheader", { name: "Nodes" })).toBeInTheDocument();
     const [nodeCount] = canvas.getAllByText(/^\d+ nodes?$/);
