@@ -52,6 +52,7 @@ params:
   - key: keySkew
     label: Key skew
     kind: number
+    unit: share
     min: 0
     max: 0.9
     step: 0.01
