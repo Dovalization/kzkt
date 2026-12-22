@@ -303,8 +303,8 @@
    * leaves the app legible rather than blank.
    */
   --font-sans:
-    var(--font-sans-loaded), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+    var(--font-sans-loaded), var(--font-sans-signs), var(--font-sans-complete), system-ui,
+    -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono:
     var(--font-mono-loaded), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
