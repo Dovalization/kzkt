@@ -587,8 +587,8 @@ export const HeaderAtRest: Story = {
 };
 
 /**
- * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Shed stay. The
- * kind, p50, Errors and Cost fold away. It grows back whole under 20 px.
+ * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Errors stay. The
+ * kind, p50 and Cost fold away. It grows back whole under 20 px.
  */
 export const HeaderCompact: Story = {
   args: argsFor(NODE.orders, 1),
@@ -604,7 +604,7 @@ export const HeaderCompact: Story = {
     await expect(
       within(header().getByRole("button", { name: "Healthy, 10% utilisation" })).getByText("10%"),
     ).toBeVisible();
-    for (const label of ["Offered", "p99", "Shed"]) {
+    for (const label of ["Offered", "p99", "Errors"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
     await expect(header().queryByText("p50")).toBeNull();
@@ -616,6 +616,26 @@ export const HeaderCompact: Story = {
 
     await scrollTheInspector(canvasElement, 10);
     await waitFor(() => expect(panel.getByText("Cost")).toBeVisible());
+  },
+};
+
+/** A failing node says so in the compact header too: the tile of the status, and the errors. */
+export const HeaderCompactFailing: Story = {
+  args: argsFor(NODE.history, 8),
+  decorators: [canvasHarness({ trafficFactor: 8 })],
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const header = () => within(panel.getByRole("region", { name: "History cache, now" }));
+
+    await scrollTheInspector(canvasElement, 60);
+    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    const tile = await header().findByRole("button", {
+      name: "Failing, 2.2% errors, from Order ledger",
+    });
+    await expect(tile).toHaveTextContent(/^2\.2%$/);
+    await expect(tile.querySelector("svg")).toHaveClass("lucide-x");
+    await expect(header().getByText("Errors", { selector: "dt" })).toBeVisible();
   },
 };
 

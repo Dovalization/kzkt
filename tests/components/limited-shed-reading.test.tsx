@@ -7,7 +7,6 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { buildNodeReadings } from "@/components/canvas/inspector/node-readings";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 
 import { NodePanelProbe } from "./health-cells-probe";
@@ -65,20 +64,6 @@ const openPanel = async (panelDesign: Design, reading: "Offered" | "Errors") => 
   const panel = await screen.findByRole("dialog", { name: reading });
   return (label: string) => within(panel).queryByText(label)?.nextSibling?.textContent ?? null;
 };
-
-describe("the Shed reading of a fleet behind its own rate limit", () => {
-  it("is a share of what the limit let in, not of what was offered", () => {
-    const state = solveBackend(design);
-    const admittedRps = state.rateLimit?.conformingRps ?? 0;
-    const droppedRps = admittedRps - state.throughputRps;
-    expect(droppedRps / admittedRps).not.toBeCloseTo(droppedRps / state.offeredRps, 2);
-
-    const { compact } = buildNodeReadings("service", state);
-    expect(compact.find((reading) => reading.label === "Shed")?.value).toBe(
-      formatErrorRate(droppedRps / admittedRps),
-    );
-  });
-});
 
 describe("the panels of a fleet behind its own rate limit", () => {
   it("say in Offered what the limit refused, apart from what the fleet refused", async () => {
