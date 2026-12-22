@@ -195,7 +195,7 @@ export function LegendPopover() {
             </KbdGroup>
           </LegendRow>
           <LegendRow>
-            <span className="text-muted-foreground">A setting's source, from its field</span>
+            <span className="text-muted-foreground">A setting&apos;s source, from its field</span>
             <Kbd className="ml-auto">Tab</Kbd>
           </LegendRow>
           <LegendRow>
