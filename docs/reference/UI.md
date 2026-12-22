@@ -1382,7 +1382,8 @@ are sans. A branch name is sans, and in a sentence it has the weight 500 and the
 A commit id is mono, and in a sentence it is 0.88 of the text size, on an `--accent` background. A
 comparison uses the sign `≤` or `≥`, never `<=` or `>=`, and the sans has neither sign. A label is
 never mono: "Slowest" and "errors" are labels, and the figures beside them are mono. One component,
-`SectionHeading`, draws each section head.
+`SectionHeading`, draws each section head. A unit that is a word, such as "requests" or
+"utilisation", is sans. A unit's symbol, such as "ms" or "%", is mono.
 
 ### 8.2 Three levels of text colour
 
@@ -1514,7 +1515,8 @@ The inspector shows three groups, in this order:
    - Fleet has the "Autoscales" switch at the right end of its heading line. When the switch is
      off, Fleet has one line: Replicas. When it is on, Replicas has two fields, the replicas and
      the max replicas, with "to" between them. "Scales to hold" follows, with the unit
-     "% utilisation". The labels have no indent.
+     "% utilisation". When it is empty, it shows the default "70" beside the unit. The labels have
+     no indent.
    - Performance has the figures of the component, then "Own error rate", then "Rate limit".
    - A client has no Fleet group. Its count of replicas changes no figure.
 3. **Context:** the notes, the owners, Observed and the limits.
@@ -1523,7 +1525,8 @@ The readings stay at the top when the form under them scrolls. The node's name a
 20 px, 600. There is 12 px between the card and the readings.
 
 **The name is a button in the header.** A pencil shows at its right end on hover
-and on keyboard focus. A click or Enter changes the button to a field of the same size, with the
+and on keyboard focus. The pencil keeps its room when it does not show, so nothing moves. At rest
+the name has no background and no ring. They show only while the name is edited. A click or Enter changes the button to a field of the same size, with the
 name selected. Enter or a blur keeps the name, and Escape cancels the edit. An empty name shows
 the title of the component. One edit is one undo.
 
