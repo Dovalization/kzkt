@@ -28,6 +28,7 @@ interface CompactHeaderProps {
 interface CompactFigureProps {
   value: string;
   noValueReason: string | undefined;
+  isWords: boolean | undefined;
 }
 
 /** Past this scroll the header is compact. */
@@ -215,7 +216,11 @@ export function CompactHeader({ name, actions, card, readings }: CompactHeaderPr
               {reading.mark}
             </dt>
             <dd>
-              <CompactFigure value={reading.value} noValueReason={reading.noValueReason} />
+              <CompactFigure
+                value={reading.value}
+                noValueReason={reading.noValueReason}
+                isWords={reading.isWords}
+              />
             </dd>
           </div>
         ))}
@@ -224,8 +229,9 @@ export function CompactHeader({ name, actions, card, readings }: CompactHeaderPr
   );
 }
 
-function CompactFigure({ value, noValueReason }: CompactFigureProps) {
+function CompactFigure({ value, noValueReason, isWords }: CompactFigureProps) {
   const { figure, unit } = splitFigure(value);
+  if (isWords) return <span className="text-sm text-foreground">{value}</span>;
   if (noValueReason) {
     return (
       <span className="font-mono text-sm">

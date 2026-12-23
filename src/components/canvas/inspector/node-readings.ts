@@ -22,6 +22,8 @@ export interface HeaderReading {
   source?: ReactNode;
   /** Why the model has no figure here, which the reading shows as a muted "—". */
   noValueReason?: string;
+  /** The value is words, as "no response", and is set as words rather than as a figure. */
+  isWords?: boolean;
 }
 
 /** The readings that can have a cause. */

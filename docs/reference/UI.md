@@ -1780,7 +1780,7 @@ much, how long and how it fails.
 - The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait keeps the
   full name, "Caller wait p99". An async edge that nobody waits on reads "Wait: none" at the left. A
   call to a node that answers nothing reads "Wait: no response", because the wait that the solver
-  gives there is for no answer.
+  gives there is for no answer. The compact header says the same.
 - A reading with a cause has a dotted name, as on a node.
   - Carries: the retries, the rate with them, the amplification and the answers that come later than
     the timeout. The name has its dotted line only when there are some.

@@ -2,12 +2,11 @@
 
 import { toRequestClassKinds } from "kzkt/simulation/workload";
 
-import { hasNoAnswers } from "@/board/node-figures";
 import { LoadBar } from "@/components/ui/load-bar";
 import { ERROR_FLOOR } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
-import { useSolution, useSolveInput } from "../solution-provider";
+import { useSolveInput } from "../solution-provider";
 import { CellIcon } from "./health-card";
 import { Issues, StatusWord } from "./node-status";
 import { StatusSection } from "./status-section";
@@ -15,7 +14,7 @@ import { StatusSection } from "./status-section";
 import type { EdgeReadings } from "./edge-readings";
 import type { StatusFigure } from "./status-section";
 import type { Edge } from "kzkt/design/design";
-import type { EdgeState, Finding, NodeState } from "kzkt/simulation/output";
+import type { EdgeState, Finding } from "kzkt/simulation/output";
 import type { RequestClassKind } from "kzkt/simulation/workload";
 
 interface EdgeStatusSectionProps {
@@ -29,7 +28,7 @@ interface CarriedRates {
   writeRps: number;
 }
 
-const FIGURE_LABELS: readonly string[] = ["Wait p50", "Wait p99", "Errors"];
+const FIGURE_LABELS: readonly string[] = ["Wait", "Wait p50", "Wait p99", "Errors"];
 
 const isOnThisEdge = (edgeId: string) => (finding: Finding) =>
   finding.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
@@ -57,21 +56,11 @@ const splitCarried = (
 };
 
 /**
- * The wait of a call that nobody waits on, or that gets no answer, is not a figure to read: the
- * solver still gives one, and a number there would say that somebody waits that long.
- */
-const getWaitWords = (edge: Edge, target: NodeState | undefined): string | undefined => {
-  if (edge.mode === "async" && edge.awaited !== true) return "none";
-  return target !== undefined && hasNoAnswers(target) ? "no response" : undefined;
-};
-
-/**
  * The status of an edge at the top of its inspector, as a node's is: the word and why, what it
  * carries in the corner, its reads and writes as the bar, and what its caller waits.
  */
 export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
-  const target = useSolution().nodes[edge.to.nodeId];
   const findings = useFindings().filter(isOnThisEdge(edge.id));
   const isWithheld = useFindingsWithheld();
 
@@ -83,23 +72,16 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
   const carries = readings.all.find((reading) => reading.label === "Carries");
   const corner = carries && { figure: carries.value, name: carries.source ?? carries.label };
 
-  const waitWords = getWaitWords(edge, target);
-  const shownReadings = readings.all.filter(
-    (reading) =>
-      FIGURE_LABELS.includes(reading.label) &&
-      (waitWords === undefined || !reading.label.startsWith("Wait")),
-  );
-  const readingFigures: StatusFigure[] = shownReadings.map((reading) => ({
+  const shownReadings = readings.all.filter((reading) => FIGURE_LABELS.includes(reading.label));
+  const figures: StatusFigure[] = shownReadings.map((reading) => ({
     label: reading.label,
     value: reading.value,
     noValueReason: reading.noValueReason,
     source: reading.source,
+    isWords: reading.isWords,
     ...(reading.label === "Errors" &&
       state.errorRate >= ERROR_FLOOR && { tone: "status-saturated" as const }),
   }));
-  const waitFigure: StatusFigure[] =
-    waitWords === undefined ? [] : [{ label: "Wait", value: waitWords, isWords: true }];
-  const figures = [...waitFigure, ...readingFigures];
 
   const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
