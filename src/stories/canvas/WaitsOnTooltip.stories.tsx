@@ -2,7 +2,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { WaitsOnTooltip } from "@/components/canvas/waits-on-tooltip";
 
-import { BoardHost, canvasHarness, designScene, markAt, NODE } from "./harness";
+import { AFTER_THE_SOLVE, BoardHost, canvasHarness, designScene, markAt, NODE } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -25,9 +25,6 @@ const onBoard = () => <BoardHost>{(hostRef) => <WaitsOnTooltip hostRef={hostRef}
 
 const findPanel = (): HTMLElement | null =>
   document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
-
-/** The panel needs the solve of the raised traffic, which a busy machine can delay past a second. */
-const AFTER_THE_SOLVE = { timeout: 20000 } as const;
 
 /** Under load, the checkout's pool fills and it waits on the ledger. */
 export const UnderLoad: Story = {
