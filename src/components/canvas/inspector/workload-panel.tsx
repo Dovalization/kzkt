@@ -9,23 +9,21 @@ import {
   withRequestClassAdded,
   withRps,
 } from "kzkt/simulation/workload";
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
-import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { sharePercent } from "@/shared/lib/format";
-import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { BaseRateInput } from "./base-rate-input";
+import { BaseRatePanel } from "./base-rate-panel";
 import { buildRequestClassId } from "./build-request-class-id";
 import { FieldSelect } from "./field-select";
-import { FigureInfo } from "./figure-source";
 import { RequestClassKindTag } from "./request-class-kind-tag";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
@@ -49,21 +47,16 @@ interface RequestClassRowProps {
   onRemove: (index: number) => void;
 }
 
-interface SimpleWorkloadFieldsProps {
+interface EntersAtFieldProps {
   simple: SimpleWorkload;
   sourceOptions: readonly { id: string; label: string }[];
   onSourceChange: (source: string) => void;
-  onCustomize: () => void;
 }
 
 interface HeadlineRpsFieldProps {
   workload: WorkloadInput;
   onCommit: (next: WorkloadInput) => void;
 }
-
-/** Why a rate has the mark, and what removes it. The header says the same on hover. */
-const SLIDER_NOTE =
-  "The slider multiplies this rate. The slider and the request classes are one control, so share-based classes scale with it and fixed-rate classes do not.";
 
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
@@ -154,10 +147,10 @@ export function WorkloadPanel() {
 
   return (
     <section className="flex flex-col gap-3">
-      <HeadlineRpsField workload={workload} onCommit={commit} />
-
       {useAdvanced ? (
         <>
+          <HeadlineRpsField workload={workload} onCommit={commit} />
+
           {workload.requestClasses.map((requestClass, index) => (
             <div key={requestClass.id} className="flex flex-col gap-1">
               <RequestClassRow
@@ -185,7 +178,7 @@ export function WorkloadPanel() {
             </p>
           )}
 
-          <Button variant="outline" size="sm" onClick={addRequestClass} className="self-start">
+          <Button variant="outline" size="sm" onClick={addRequestClass} className="self-end">
             Add a request class
           </Button>
 
@@ -201,21 +194,33 @@ export function WorkloadPanel() {
               onClick={() => {
                 setUserWantsAdvanced(false);
               }}
-              className="self-start"
+              className="self-end"
             >
               Back to read/write split
             </Button>
           )}
         </>
       ) : (
-        <SimpleWorkloadFields
-          simple={simple}
-          sourceOptions={sourceOptions}
-          onSourceChange={setSimpleSource}
-          onCustomize={() => {
-            setUserWantsAdvanced(true);
-          }}
-        />
+        <>
+          <div className="grid grid-cols-2 items-start gap-3">
+            <HeadlineRpsField workload={workload} onCommit={commit} />
+            <EntersAtField
+              simple={simple}
+              sourceOptions={sourceOptions}
+              onSourceChange={setSimpleSource}
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setUserWantsAdvanced(true);
+            }}
+            className="self-end"
+          >
+            Customise request classes
+          </Button>
+        </>
       )}
 
       {/*
@@ -244,7 +249,6 @@ export function WorkloadPanel() {
 function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
   const fieldId = useId();
   const source = workload.provenance?.rps?.source;
-  const sliderNoteFirstSentence = splitFirstSentence(SLIDER_NOTE).first;
 
   const writeRate = (rps: number): void => {
     onCommit(withRps(workload, rps));
@@ -256,57 +260,32 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-        <label htmlFor={fieldId}>Base rate</label>
-        {source ? (
-          <FigureInfo
-            figure="Base rate"
-            help={SLIDER_NOTE}
-            source={source}
-            offered={["stated"]}
-            onChoose={confirm}
-          />
-        ) : (
-          <InfoHint subject="Base rate" text={SLIDER_NOTE} />
-        )}
+      <span className="flex h-5 items-center text-sm text-muted-foreground">
+        <BaseRatePanel source={source} onConfirm={confirm} />
       </span>
+      <label htmlFor={fieldId} className="sr-only">
+        Base rate
+      </label>
       <BaseRateInput id={fieldId} workload={workload} onRateChange={writeRate} />
       {source === "assumed" && (
         <span className="text-xs text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}
-      <span className="text-xs text-muted-foreground-subtle">{sliderNoteFirstSentence}</span>
     </div>
   );
 }
 
 /**
- * The common case: one entry point, one number, and a read/write split that
- * lives in the traffic bar now — beside the slider that scales the same load,
- * rather than behind a selection you have to clear first. What is left here is
- * what the bar has no room for and no reason to hold.
+ * Where the requests of a simple workload enter. The split of its reads and writes is the slider
+ * above, which the traffic strip holds.
  */
-function SimpleWorkloadFields({
-  simple,
-  sourceOptions,
-  onSourceChange,
-  onCustomize,
-}: SimpleWorkloadFieldsProps) {
-  return (
-    <>
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Enters at</span>
-        <FieldSelect
-          value={simple.source}
-          options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
-          onValueChange={onSourceChange}
-        />
-      </label>
+function EntersAtField({ simple, sourceOptions, onSourceChange }: EntersAtFieldProps) {
+  const options = sourceOptions.map((option) => ({ value: option.id, label: option.label }));
 
-      <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
-        <ChevronDown aria-hidden data-icon="inline-start" className="-rotate-90" />
-        Customise request classes
-      </Button>
-    </>
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="flex h-5 items-center text-sm text-muted-foreground">Enters at</span>
+      <FieldSelect value={simple.source} options={options} onValueChange={onSourceChange} />
+    </label>
   );
 }
 

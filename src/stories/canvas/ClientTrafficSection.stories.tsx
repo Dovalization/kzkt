@@ -75,7 +75,7 @@ export const OneClient: Story = {
   play: async ({ canvasElement }) => {
     const section = within(canvasElement);
     await expect(section.getByRole("spinbutton", { name: "Base rate" })).toHaveValue("1200");
-    await expect(section.getByRole("slider", { name: /Reads \/ writes/ })).toHaveValue("35");
+    await expect(section.getByRole("slider", { name: /Reads \/ writes/ })).toHaveValue("65");
     await expect(
       section.getByRole("spinbutton", { name: "Base rate" }),
     ).toHaveAccessibleDescription(/before the traffic multiplier/);

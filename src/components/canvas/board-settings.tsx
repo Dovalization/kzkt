@@ -4,13 +4,8 @@ import { Settings2 } from "lucide-react";
 
 import { SNAP_STEPS } from "@/board/grid";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -68,36 +63,38 @@ export function BoardSettings() {
         </Tooltip>
       </TooltipProvider>
 
-      <PopoverContent align="start" className="w-auto">
-        <PopoverHeader>
-          <PopoverTitle className="text-base font-semibold">{LABEL}</PopoverTitle>
-        </PopoverHeader>
-        <span className="text-muted-foreground" id="snap-step-label">
-          Snap to grid, in units
-        </span>
-        {/* A ladder rather than a free number: each step divides the next, so two
+      <PopoverContent align="start" className="gap-0 overflow-hidden p-0 ring-border">
+        <PanelCardHeader>
+          <PopoverTitle render={<PanelCardTitle />}>{LABEL}</PopoverTitle>
+        </PanelCardHeader>
+        <PanelCardBody>
+          <span className="text-muted-foreground" id="snap-step-label">
+            Snap to grid, in units
+          </span>
+          {/* A ladder rather than a free number: each step divides the next, so two
             people on one design with different steps land on coordinates the other
             also accepts. 50 and 48 would fight forever. */}
-        <SegmentedControl
-          aria-labelledby="snap-step-label"
-          value={chosenStep}
-          onValueChange={chooseStep}
-        >
-          {STEPS.map(({ value, name }) => (
-            <SegmentedControlItem key={value} value={value} aria-label={name}>
-              {value}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-        <label className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">Animate the flow when the board opens</span>
-          <Switch checked={animatesOnOpenNow} onCheckedChange={setAnimateOnOpen} />
-        </label>
-        {isPausedByDetection && (
-          <p className="text-muted-foreground">
-            Paused to keep this browser responsive: it draws the board without a GPU.
-          </p>
-        )}
+          <SegmentedControl
+            aria-labelledby="snap-step-label"
+            value={chosenStep}
+            onValueChange={chooseStep}
+          >
+            {STEPS.map(({ value, name }) => (
+              <SegmentedControlItem key={value} value={value} aria-label={name}>
+                {value}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">Animate the flow when the board opens</span>
+            <Switch checked={animatesOnOpenNow} onCheckedChange={setAnimateOnOpen} />
+          </label>
+          {isPausedByDetection && (
+            <p className="text-muted-foreground">
+              Paused to keep this browser responsive: it draws the board without a GPU.
+            </p>
+          )}
+        </PanelCardBody>
       </PopoverContent>
     </Popover>
   );
