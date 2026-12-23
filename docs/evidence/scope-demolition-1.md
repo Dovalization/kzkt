@@ -95,7 +95,7 @@ Die outright:
 
 Surgery, not deletion:
 
-- `tests/design-store.test.ts` (1,988 lines, 114 `it`s) — the `rollbackDenied` block
+- `tests/design/design-store.test.ts` (1,988 lines, 114 `it`s) — the `rollbackDenied` block
   (lines ~1355–1780, 12 call sites) and the `confirmRemote`/`pendingRemote` block
   (~1826–1930) go; the `rebase` block (~432–575) and the `reseed` block (~576–665) stay.
 - `tests/autosave.test.ts` (443 lines, 18 `it`s) — the `confirmRemote` test at ~274–300
@@ -103,7 +103,7 @@ Surgery, not deletion:
 - `tests/components/session-channel.test.tsx` — 3 `it`s, all of `onSignedOutElsewhere`
   (see §4).
 
-Also affected: `tests/node-geometry.test.ts` and `tests/graph.test.ts` if the holder mark
+Also affected: `tests/board/node-geometry.test.ts` and `tests/simulation/graph.test.ts` if the holder mark
 comes out of `board/node-geometry.ts` / `render/graph-layer.ts`.
 
 ### Storybook
@@ -189,7 +189,7 @@ Its wiring:
   2. `realtime-provider.tsx:120` — `onMustReload`. **Dies.**
 
 **Verdict: `rebasedPatch` survives the deletion of everything around it, untouched, with a
-live caller and live tests (`tests/design-store.test.ts:432–575`).** No preservation work
+live caller and live tests (`tests/design/design-store.test.ts:432–575`).** No preservation work
 is required in this slice beyond _not_ deleting it — and the real hazard is the opposite
 one, described in §5.
 
@@ -259,7 +259,7 @@ held branch in `graph-layer.ts:263–276`, `labels.holder` in `node-labels.ts`,
 `board/node-geometry.ts`. From `shared/lib/colours.ts` and `globals.css`: the five
 `cursor-*` tones, their 20 `*_TONE` entries, `CURSOR_COLOURS`, `cursorColourFor`, and the
 ten CSS custom-property lines. Delete `components/auth/session-channel.ts` and its call in
-`account-menu.tsx` (see §4). Re-cut `tests/design-store.test.ts` and
+`account-menu.tsx` (see §4). Re-cut `tests/design/design-store.test.ts` and
 `tests/autosave.test.ts`; delete `tests/components/session-channel.test.tsx`. Update the
 `docs/roadmaps/17-presence.md` references in surviving comments — `board/store.ts:302`,
 `canvas-providers.tsx`, `colours.ts:166` — which after Phase 22 point at a phase whose
@@ -358,7 +358,7 @@ That is not merely a credit error. It changes what has to be protected and when:
 
 - **In Demolition I, nothing needs protecting.** `rebasedPatch` keeps a live caller
   (`design-provider.tsx:174–205`, reached via the 409 path at `:300`) and live tests
-  (`tests/design-store.test.ts:432–575`). Deleting `realtime/` costs it nothing.
+  (`tests/design/design-store.test.ts:432–575`). Deleting `realtime/` costs it nothing.
 - **In Demolition II it is genuinely at risk.** Its only surviving trigger is
   `saveDesignAction` returning `statusCode: 409` from Postgres under
   `@@unique([designId, logPosition])`. Demolition II deletes Postgres, Prisma and the

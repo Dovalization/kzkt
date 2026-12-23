@@ -446,7 +446,7 @@ are not mistaken for oversights.
   produced an empty diff, so the panel printed "this is the same design" — the one answer
   its own comment says it must never get wrong. `DesignDiff` now carries `titleChanged`.
 
-  The interesting half was the guard. `tests/design-diff.test.ts` checked coverage against
+  The interesting half was the guard. `tests/design/design-diff.test.ts` checked coverage against
   a **hand-written** list of eleven command arms against a union of fourteen, so `setTitle`,
   `unsetParam` and `unsetLayout` had each been added without it noticing — precisely the
   failure its own comment described. It is a `Record` keyed by the op union now, so a new

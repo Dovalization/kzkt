@@ -220,7 +220,7 @@ defects and the in-house measurements — went to an AI research tool with fifte
 questions. Its two reports are not kept, and the note stands on the sources it lists. Its headline is that nothing in the dossier's
 measurements was contradicted, and its most useful sentence is the last caveat rather than any
 recommendation: no published source gives an error envelope for this combination, so
-`tests/queueing-closed-form.test.ts` is not scaffolding awaiting better sources, it is the only
+`tests/simulation/queueing-closed-form.test.ts` is not scaffolding awaiting better sources, it is the only
 instrument. Kept for three things. The structural finding — ten of fifteen questions restate
 items already in the audit's sign-off queue, so a long report is a second opinion on a work
 programme rather than a new one. The blast radii measured rather than estimated, and the

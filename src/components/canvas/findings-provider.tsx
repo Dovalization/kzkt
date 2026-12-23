@@ -58,7 +58,7 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
    * tooltips read this one context, so withholding at the source makes them go quiet together.
    *
    * Not inside `collectFindings`, which answers what a ruleset says about a design and has other callers
-   * (`tests/rule-corpus.test.ts` and the checks of the scenario starters) that need the rules to speak.
+   * (`tests/simulation/rule-corpus.test.ts` and the checks of the scenario starters) that need the rules to speak.
    */
   const { isRevealed } = useAttempts();
 

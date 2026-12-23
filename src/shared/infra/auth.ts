@@ -54,7 +54,7 @@ declare module "next-auth" {
 /**
  * The guard is `devSignInEnabled`, and it is the whole of it. When that is
  * false the provider is not in the list at all, so there is nothing to reach
- * rather than something that refuses. `tests/dev-sign-in.test.ts` exhausts it;
+ * rather than something that refuses. `tests/shared/dev-sign-in.test.ts` exhausts it;
  * what no test here can reach is this one line of wiring, which is why the
  * decision lives in a module that is not stubbed.
  */

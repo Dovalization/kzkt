@@ -231,7 +231,7 @@ pure and headless, reading `Finding`/`Rule` types without ever calling `solve()`
 All four rules carry `fix:` now — `spof.single-instance-store` and `cache.single-instance`
 both derive `2` from their shared `replicas: { eq: 1 }`, `fanout.into-loaded-dependency`
 derives `1` from `fanout: { gt: 1 }`, `network.cross-zone-sync-call` derives `async` as the
-other value of `mode`'s two-valued enum. `tests/resolve-fix.test.ts` checks both halves for
+other value of `mode`'s two-valued enum. `tests/design/resolve-fix.test.ts` checks both halves for
 each: the exact `Command` `resolveFix` builds, and — applying it and re-solving — that the
 rule it targeted no longer fires. All five tests (four rules plus a no-fix-declared error
 case) passed on the first run. 919 tests, up from 914.
@@ -248,7 +248,7 @@ a node's own `params` override (and the p50/p99 ratio it preserves,
 `ComponentDef.capacity` directly, which would have silently ignored a per-node override.
 
 Both rules carry `fix: { field: timeoutMs, valueFrom: { kind: downstreamServiceTime, percentile:
-p99, margin: 2.0 } }` now. `tests/resolve-fix.test.ts` added two cases proving the exact
+p99, margin: 2.0 } }` now. `tests/design/resolve-fix.test.ts` added two cases proving the exact
 computed value against real registry numbers rather than a mocked capacity —
 `compute.app_server`'s declared p99 of 45 producing a 90ms timeout for
 `retry.without-timeout`, `storage.nosql`'s declared p99 of 18 producing 36ms for
@@ -305,11 +305,11 @@ Prisma client doesn't recognize, breaking scenario-attempt persistence — unrel
 phase and not touched; `resolveFixForFinding`'s own effect is local Zustand state, which is
 why the fix applied and cleared correctly despite it.)
 
-`tests/resolve-fix.test.ts` gained a `describe("resolveFixForFinding")` block: one test
+`tests/design/resolve-fix.test.ts` gained a `describe("resolveFixForFinding")` block: one test
 proving the dedup case (`cache.single-instance` firing on two edges out of one cache
 resolves to a single `setReplicas`, not two), one proving the batch case (`
 spof.single-instance-store` firing on two unrelated solo stores resolves to a `batch` of two
-distinct commands, and applying it clears both). `tests/rule-findings-pipeline.test.ts`
+distinct commands, and applying it clears both). `tests/simulation/rule-findings-pipeline.test.ts`
 gained a `describe("compareFindings")` block — cleared, appeared, a finding whose subject
 set shrank but whose `ruleId` survived, and the unchanged case. All new tests passed
 alongside the full suite; `pnpm check` stayed green throughout.

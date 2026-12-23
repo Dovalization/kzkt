@@ -87,7 +87,7 @@ describe("selectChecks", () => {
 
 describe("findDiskReaders", () => {
   const testSources = new Map([
-    ["tests/docs-links.test.ts", 'execFileSync("git", ["ls-files"])'],
+    ["tests/docs/docs-links.test.ts", 'execFileSync("git", ["ls-files"])'],
     ["tests/fence.test.ts", 'readdirSync("src", { recursive: true, encoding: "utf8" })'],
     [
       "tests/event-simulation/error-table.ts",
@@ -100,7 +100,7 @@ describe("findDiskReaders", () => {
 
   it("finds the tests that scan the tree for any change", () => {
     expect(findDiskReaders(["src/shared/lib/format.ts"], testSources)).toEqual([
-      "tests/docs-links.test.ts",
+      "tests/docs/docs-links.test.ts",
       "tests/fence.test.ts",
     ]);
   });

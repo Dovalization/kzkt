@@ -46,7 +46,7 @@ doc or the tool that holds the detail.
 
 A change that moves an output figure (latency, utilisation, a served rate, a status) needs the
 product owner's sign-off before it lands. Show the old and new figures and the reason. After the
-sign-off, record the move and its reason in the header of `tests/solver-parity.test.ts`, then
+sign-off, record the move and its reason in the header of `tests/simulation/solver-parity.test.ts`, then
 update the pinned values there. If a row of the error table moves, MODEL.md §9.3 says how the row
 changes in the same commit.
 
@@ -62,7 +62,7 @@ change, and on a prototype before you ask for its sign-off.
 - `docs/evidence/testbeds/model-trust/one-edit-sweep.ts dump` and `compare`. It solves each
   starter with one edit, at 96 traffic levels, and finds what the corpus misses.
 - `docs/evidence/testbeds/model-trust/starter-levels.ts` prints the bands where a starter does
-  not settle, and `tests/scenario-solve.test.ts` solves each starter at every slider position.
+  not settle, and `tests/scenario/scenario-solve.test.ts` solves each starter at every slider position.
 - `scripts/one-edit-fleets.ts <file>` in this folder. It compares each scaled fleet in the
   sweep's designs with what its load asks the scaler for, and counts the settled solves that
   hold a fleet above that.
@@ -125,7 +125,7 @@ MODEL.md §9.2 is the table and its tolerance, and `tests/event-simulation/error
 tried and measured as not worth it.
 
 - `pnpm bench` reports and asserts nothing, so it is not in `pnpm test`.
-- `tests/solver-scaling.test.ts` guards against a walk going quadratic. It asserts a loose bound
+- `tests/simulation/solver-scaling.test.ts` guards against a walk going quadratic. It asserts a loose bound
   on the ratio of two sizes, not a time.
 - `tests/bench/designs.ts` generates the scale fixtures. The corpus is for meaning, and the
   generated trees are for size.

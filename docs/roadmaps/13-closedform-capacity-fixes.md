@@ -72,7 +72,7 @@ cannot know it, the user supplies it" (`docs/roadmaps/05-fallbacks.md`) — and 
 silence the rule is the exact non-fix the corpus already rejected once, for a different rule:
 "Turning the hit rate down would also silence the rule and would be the non-fix — that changes
 what the design claims about itself, not what happens when [it fails]"
-(`tests/rule-corpus.test.ts`, `cache.single-instance`). Capacity is the only legitimate lever
+(`tests/simulation/rule-corpus.test.ts`, `cache.single-instance`). Capacity is the only legitimate lever
 left.
 
 **Capacity inverts too, without a search.** `utilisation = offeredRps / effectiveRps(replicas)`,
@@ -82,7 +82,7 @@ rpsPerReplica`) and flat beyond it (`node.ts:244-263`). Reading the node's curre
 upstream-determined rather than inflated by this node's own saturation — gives an exact
 minimum `replicas` algebraically. Past the leader bound, `replicas` alone cannot clear it and
 `shardCount` has to rise too, which the `ROOMY_STORE` fixture already demonstrates is a real,
-tested repair shape (`tests/rule-corpus.test.ts:97`, its own comment on why shards move with
+tested repair shape (`tests/simulation/rule-corpus.test.ts:97`, its own comment on why shards move with
 replicas).
 
 **Mechanism:** `field: replicas`, `valueFrom: { kind: capacityForUtilisation }` — a new
@@ -147,7 +147,7 @@ fixable value already lives on the edge's `to` node exactly the way `cache.singl
 
 The corpus's own comment already says why nothing else works: "A retry budget is the real
 answer and this model has no term for one, so the repair the model can actually show is the
-other one the rule names" (`tests/rule-corpus.test.ts:286`) — capacity on the saturated
+other one the rule names" (`tests/simulation/rule-corpus.test.ts:286`) — capacity on the saturated
 downstream service. `amplification` (`src/simulation/solver/edge.ts:720`, `attemptedRps / baseRps`) is a
 genuine fixed-point output: retried load raises offered load, which raises failure rate, which
 raises retries. There is no algebraic shortcut through a cycle Phase 2 built specifically
@@ -206,7 +206,7 @@ one subject, which no existing shape could express without either nesting a `bat
 it did — the flatten happens before dedup, so a rule that batches internally and a rule that
 fires on several subjects land in the exact same flat, deduplicated list. All six shipped
 Tier 1a/1b rules return a one-element array today; nothing about their behavior changed,
-confirmed by re-running `tests/resolve-fix.test.ts` with every assertion updated to expect an
+confirmed by re-running `tests/design/resolve-fix.test.ts` with every assertion updated to expect an
 array and every `applyCommand` call site replaced by a small `applyFix` helper that reduces
 over however many commands come back.
 
@@ -246,7 +246,7 @@ consecutive integers — a correction for representable-number error, not the it
 whole-graph `solve()` loop step 3 is scoped for. Every fix this phase computes now gets this
 same closed-form verification before being returned, not just the leader-bound branch.
 
-Three new tests in `tests/resolve-fix.test.ts`, each verified by re-solving, not by the
+Three new tests in `tests/design/resolve-fix.test.ts`, each verified by re-solving, not by the
 `Command` shape alone: `replicas` alone clearing it below the leader bound (`keySkew: 0.6`,
 `replicas` 1 → 2), the joint `replicas`/`shardCount` case above (`keySkew: 0.3`, both 4 → 8),
 and a case with no capacity fix at all — `keySkew: 0.6` at high enough load that
@@ -304,7 +304,7 @@ throws: `timeoutMs` must be declared uniformly, not per segment, since the solve
 `timeoutRate` this rule reads is attempt-weighted across segments and inverting that against
 several different thresholds at once isn't built.
 
-Six new tests in `tests/resolve-fix.test.ts`, every clearing case verified by re-solving:
+Six new tests in `tests/design/resolve-fix.test.ts`, every clearing case verified by re-solving:
 `replicas` alone clearing it with an unsharded downstream service (`compute.app_server`, 1 → 6), the
 joint `replicas`/`shardCount` case with a sharded downstream service (`storage.nosql`, 4 → 5), a
 `timeoutMs` tighter than the downstream service's own baseline latency can ever clear, and the three
@@ -355,7 +355,7 @@ above `1.0`, well under this rule's `1.5` boundary. The give-up path itself is n
 unexercised, though — `datastore.hot-partition`'s own "no fix within reach" test already
 proves `smallestClearing`'s bound-exhaustion behavior against the identical shared helper.
 
-Three new tests in `tests/resolve-fix.test.ts`. 941 tests, up from 938.
+Three new tests in `tests/design/resolve-fix.test.ts`. 941 tests, up from 938.
 
 ---
 

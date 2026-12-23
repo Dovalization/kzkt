@@ -94,5 +94,5 @@ reason from the one given.
 marks overlapped before an edge was drawn, measured at −31. Both went to 240.
 
 **Nothing pinned that.** The corpus was re-laid by hand, twice more after this phase, and
-each time the check was a person measuring. `tests/clearance.test.ts` gained a test asserting
+each time the check was a person measuring. `tests/board/clearance.test.ts` gained a test asserting
 it at Phase 50, after the same failure recurred and 2,336 tests passed through it.

@@ -2857,7 +2857,7 @@ phase 57, because the review kept re-import in scope. D2.4 and D2.5 rest on limi
 - **56, components behave like the product they name.** The six solver changes land in two
   passes. The thread-pool ceiling lands alone first, and the other five follow together. Each pass
   shows the product owner its numbers before and after, and lands after sign-off, not before. Each move
-  goes into the header of `tests/solver-parity.test.ts`.
+  goes into the header of `tests/simulation/solver-parity.test.ts`.
 - **55, the board keeps up.** The board draws in world coordinates, so a pan moves the world
   instead of a full redraw. The lighter drawing starts when frames become slow, on a design of any
   size. A large design starts light for its first draw, because the crash at 1,000 nodes came

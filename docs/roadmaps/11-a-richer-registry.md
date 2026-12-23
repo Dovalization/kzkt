@@ -193,7 +193,7 @@ that table does, and guessing one would be exactly the invented precision this p
 already refused to ship for an unrecognized `StatefulSet`. Both mapping files' own
 docblocks record the reasoning, not just the tables.
 
-`tests/kubernetes-component-mapping.test.ts` and `tests/otel-component-mapping.test.ts`
+`tests/design/kubernetes-component-mapping.test.ts` and `tests/design/otel-component-mapping.test.ts`
 both cover the move — asserting `storage.search`, not `storage.nosql`, for the same values
 — plus new cases for `storage.vector`'s image hints. 909 tests, up from 906.
 
@@ -255,9 +255,9 @@ from 909.
 
 - Every new `ComponentDef` loads, has a unique `id`, and carries three honest `caveats`
   bullets and a `confidence` tier + note on every capacity field — the same bar
-  `tests/registry-corpus.test.ts` already holds the existing eight to.
+  `tests/registry/registry-corpus.test.ts` already holds the existing eight to.
 - `storage.search` exists and `kubernetes-import`'s `elasticsearch`/`opensearch` hints
-  point at it instead of `storage.nosql`, with `tests/kubernetes-component-mapping.test.ts`
+  point at it instead of `storage.nosql`, with `tests/design/kubernetes-component-mapping.test.ts`
   updated the same way Phase 10 updated it for the SQL/NoSQL split.
 - `storage.vector`'s import hints (image names, and `db.system(.name)` values if any exist)
   are checked against source — OpenTelemetry semantic conventions and each project's own

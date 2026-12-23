@@ -101,7 +101,7 @@ export default defineConfig({
           setupFiles: ["tests/setup-git-env.ts", "tests/setup-workspace-key.ts"],
           testTimeout: TEST_TIMEOUT_MS,
           // `next-auth` imports `next/server` with no extension, which Node cannot resolve and Vite
-          // can. `tests/ended-session.test.ts` runs the real one.
+          // can. `tests/app/ended-session.test.ts` runs the real one.
           server: { deps: { inline: ["next-auth"] } },
         },
       },
@@ -113,7 +113,7 @@ export default defineConfig({
          * Its own project for the reason `stories` has one: it is slow, it is
          * machine-dependent, and a number that varies with what else the
          * machine is doing has no business failing a pull request. What DOES
-         * guard against a regression is `tests/solver-scaling.test.ts`, which
+         * guard against a regression is `tests/simulation/solver-scaling.test.ts`, which
          * asserts a shape rather than a duration and runs with everything else.
          *
          * `*.bench.ts` rather than `*.test.ts`, so `node`'s include cannot

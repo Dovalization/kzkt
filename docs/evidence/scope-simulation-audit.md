@@ -157,7 +157,7 @@ its threshold served everything and was called a shedder.
 once the first saturates it is capped at 95% of a capacity the second also has, so the second
 lands on `0.9500000000` and sheds `0.0000000000%`, unchanged at 3×, 4×, 8× and 16×. Any pair
 where the upstream's shed cap equals the downstream's capacity times its own threshold does this,
-permanently. The reproduction is now `tests/solve.test.ts`, "does not call a node shedding while
+permanently. The reproduction is now `tests/simulation/solve.test.ts`, "does not call a node shedding while
 it serves every request", and reverting the fix fails it.
 
 **N2 — `skewPenalty` breaks its promise under writes (medium; FIXED with N1, see §4).** `storage.nosql` × 8, keySkew
@@ -382,7 +382,7 @@ was the only thing stopping the rule from ever explaining it.
 
 **The guard was re-anchored rather than removed, and the corpus caught the difference.** Dropping it
 outright made the rule fire on a node blocked AND at 89% of its own ceiling, where "not busy" is a
-lie; `tests/rule-corpus.test.ts` had that case pinned. It is `utilisation < 0.7` now, which is a
+lie; `tests/simulation/rule-corpus.test.ts` had that case pinned. It is `utilisation < 0.7` now, which is a
 claim about throughput headroom rather than a margin below a threshold that no longer exists. The
 rule fires on `checkout`'s orders, `feed`'s feed and `ingest`'s ingest, blocked with a third of
 their throughput unused and saying nothing until now.
@@ -478,10 +478,10 @@ What moved, measured across the full ladder on all four scenarios:
 
 **Nothing in the suite caught any of it.** All 1,927 tests passed through both changes before the
 guards were written, so three tests were added and each mutation run separately: the drain branch
-(`tests/solve.test.ts`, the shedding-versus-capacity pair), the write charge on throughput (the same
+(`tests/simulation/solve.test.ts`, the shedding-versus-capacity pair), the write charge on throughput (the same
 store serving 7,200 as reads and 3,600 as writes), and the write charge on **congestion**, which
 survived the first two mutations and needed a fixture below the shed threshold where a write can
-only cost queueing. `tests/scenario-solve.test.ts` pins the 6× rung.
+only cost queueing. `tests/scenario/scenario-solve.test.ts` pins the 6× rung.
 
 **The shedding threshold, strict (N9).** `toStatus` now reads `utilisation > shedAbove` where it
 read `>=`, so it agrees with `servedFraction` about a node sitting on its threshold. One

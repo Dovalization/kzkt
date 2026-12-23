@@ -150,18 +150,18 @@ at build rather than in review.
 **Widen `Finding.subjects` to `{ kind: "node" | "edge"; id: string }[]`.** Below the "Solver
 output" divider, so it is a plain interface with no runtime cost and no Zod change. Touches
 the seven findings in `solver/findings.ts` and the one `subjects.length` assertion in
-`tests/solve.test.ts`.
+`tests/simulation/solve.test.ts`.
 
 **Export a named `Severity`** and use it in `Rule`, so the rank order in step 4 has somewhere
 to be defined rather than being an inline enum indexed through `Rule["severity"]`.
 
 **Done when:** `pnpm check` is green with the schema changed and nothing else, and
-`tests/solver-parity.test.ts` has not moved a digit. — **Met.** 303 tests, parity literals
+`tests/simulation/solver-parity.test.ts` has not moved a digit. — **Met.** 303 tests, parity literals
 untouched.
 
 Three notes from doing it.
 
-`tests/solve.test.ts` needed no change after all. Its one assertion is
+`tests/simulation/solve.test.ts` needed no change after all. Its one assertion is
 `subjects.length > 0`, which is true of both shapes — so the test that exists to check a
 finding names something survived the reshaping without noticing it. Left as is.
 
@@ -172,7 +172,7 @@ a handful of built-ins that swallow a type change silently, and no amount of `st
 Found by reading the call sites rather than by the build, which is the argument for doing
 that before trusting a green typecheck on a widened type.
 
-`tests/rule-schema.test.ts` was not planned and is added, because these types are imported
+`tests/registry/rule-schema.test.ts` was not planned and is added, because these types are imported
 by nothing: a wrong change to `Matcher` or `NumericPredicate` would have passed the entire
 suite. It pins what the shape itself decides — the empty-comparison rejection, that a `path`
 document now fails loudly rather than parsing into nothing, that `from`/`to` bottom out —
@@ -661,7 +661,7 @@ pattern, after `Rule`, `Derivation.contributors` and `Rule.title`.
 
 Fixed by discriminating on `resolved.rpsPerReplica`, exactly as `statusFor` already does:
 whether a thing has a throughput limit at all is a property of the component, not of how many
-copies are running. `tests/solver-parity.test.ts` did not move a digit — the only behaviour
+copies are running. `tests/simulation/solver-parity.test.ts` did not move a digit — the only behaviour
 that changes is a case that was previously incoherent.
 
 ### The answer is in errors, not in status
@@ -827,7 +827,7 @@ through the functions that return them. Every exported **function** in `engine/r
 ## The identity constraint
 
 **No number moves.** `solve()` is untouched except for the shape of `Finding.subjects`, so
-`tests/solver-parity.test.ts` stays green to six decimal places with its literals unchanged.
+`tests/simulation/solver-parity.test.ts` stays green to six decimal places with its literals unchanged.
 
 Rules read the solution and never feed it. That is the same boundary invariant 10 draws around
 the language layer, applied one layer down: a rule can say a datastore is a single point of
@@ -925,7 +925,7 @@ counterfactual finally did, it turned out **a node the solver reported as dead w
 `rpsPerReplica` and is a traffic source, and for a node scaled to zero replicas, which is
 dead; `servedFrom`'s guard was `effectiveRps > 0` and read both as "no ceiling". A
 declared-and-never-driven branch agreeing with the rest of the model turns out to be a
-coincidence. `tests/solver-parity.test.ts` did not move a digit when it was fixed — the only
+coincidence. `tests/simulation/solver-parity.test.ts` did not move a digit when it was fixed — the only
 behaviour that changed had never been coherent.
 
 #### Absence is not emptiness

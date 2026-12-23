@@ -141,7 +141,7 @@ today has no `test.fail` marker. Section 6 of `JOURNEYS.md` is the only record o
 
 ### The parity test and its sign-off
 
-`tests/solver-parity.test.ts` holds solver output, captured, not calculated by hand. The tests in
+`tests/simulation/solver-parity.test.ts` holds solver output, captured, not calculated by hand. The tests in
 `tests/event-simulation/` read the error table in `docs/reference/MODEL.md` §9. Both run in
 `pnpm test`.
 

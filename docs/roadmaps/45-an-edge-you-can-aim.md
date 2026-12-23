@@ -195,7 +195,7 @@ registry's declared ports and puts every `in` on the left and every `out` on the
 all. Both are live — but `portAnchors` no longer draws anything. It survives as a **name
 lookup wearing a geometry function's shape**: `picking.ts` borrows the single out-port's key
 to stamp on a new edge, and `board.tsx` uses it for the rubber-band start point.
-`edgeAnchorPoint` is dead in `src` and called only from `tests/picking.test.ts`.
+`edgeAnchorPoint` is dead in `src` and called only from `tests/board/picking.test.ts`.
 
 So `Edge.from.port` travels from the registry into the document and stops. Every drawn edge
 carries one; nothing reads it back.

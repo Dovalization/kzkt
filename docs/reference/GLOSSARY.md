@@ -932,7 +932,7 @@ The Board renames reach `src/render` where it imports from `src/board`: `getName
   the first two "name" rows above reverse it.
 - **The icons are found by the words on the face.** `FIGURE_ICON` and `FIGURE_ICON_SCALE` use
   "usage", "held", "waiting" and "skew" as keys. Item 90 changes those words, so the keys, the
-  words in `node-figures.ts` and the tests in `tests/node-figures.test.ts` change in one commit.
+  words in `node-figures.ts` and the tests in `tests/board/node-figures.test.ts` change in one commit.
   A test finds a row with no icon, so a missed key fails the suite and does not fail silently.
 - **Two constants named `CORNER_RADIUS` had one value in two units.** Both are 10. The one in
   `graph-layer.ts` was in screen pixels, and it is `CORNER_RADIUS_PX` now. The one in

@@ -34,7 +34,7 @@ registry lookup of its own (invariant 1). In order:
    inspector also clamps to.
    Each value that the solve reads differently gives the finding `solve.value-out-of-range`, with
    the value given and the value used. A design with no such value is not changed.
-   `tests/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
+   `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
    or a finding that names the value.
 1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
@@ -57,7 +57,7 @@ Rules run afterwards, against the design and this output, and are not part of th
 node that a walk computes and does not read from its memo. `fitCount` counts each retried call that the
 solve fits. `trialCount` counts each trial of a ceiling search. It is test instrumentation: only the
 tests and the bench give it, and it does not change a figure.
-`tests/solver-scaling.test.ts` sets bounds on these counts, because a machine cannot change a count.
+`tests/simulation/solver-scaling.test.ts` sets bounds on these counts, because a machine cannot change a count.
 
 Load is a vector per request class from the first line (invariant 2). Everything below is stated per
 node per request class unless it says otherwise.
@@ -118,7 +118,7 @@ The default target is 0.7, where teams usually hold an autoscaler, with room for
 
 **Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
 rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
-reads. `tests/node.test.ts` pins the identity. Every reader of a rate charges writes this way
+reads. `tests/simulation/node.test.ts` pins the identity. Every reader of a rate charges writes this way
 (§1.4).
 
 ### 1.3 The picture of one node
@@ -396,7 +396,7 @@ arrivals and service. `node.ts` `getStretchFactor`, `getNodeStretchFactor`.
 Exact for M/M/1, M/D/1, M/G/1 and M/M/c; approximate for the general multi-server case.
 Measured against a run: Erlang-C alone is 84% high on a deterministic single server and 56%
 LOW on a heavy-tailed one; with the variability term both land near one percent.
-`tests/queueing-closed-form.test.ts` is the instrument, seeded and deterministic.
+`tests/simulation/queueing-closed-form.test.ts` is the instrument, seeded and deterministic.
 
 **And it is the only one.** A literature assessment went looking for a published error envelope
 for this exact combination — a two-moment wait distribution, ρ to 0.99, `c` to 200, log-normal
@@ -733,7 +733,7 @@ has. The engine selects the form, so the app does not compare two figures to fin
 | `callerWaitMs.p99` | `min(network + targetWait, timeout)` when no retry is live and there is no `fail` fallback. `targetWait` is the target's quantile that the solver reads for the fan-out and the breaker. At a fan-out of 1, the breaker does not move it (§8 item 56). Otherwise the inputs that the solver inverts numerically (§3.4), because that wait has no closed form | `deriveCallerWaitP99`                |
 
 The caller wait is the wait of the request class that sets it. Each form gives its figure from
-its own terms, to rounding, and `tests/derivation-arithmetic.test.ts` checks this on each starter.
+its own terms, to rounding, and `tests/simulation/derivation-arithmetic.test.ts` checks this on each starter.
 
 ---
 
@@ -1828,7 +1828,7 @@ rounding in the table.
 The tests in `tests/event-simulation/` read this table, and run each design at the seed above. A
 solver change that moves a figure by more than its tolerance makes them fail. The row then changes
 in the same commit, with the sign-off of the product owner in the header of
-`tests/solver-parity.test.ts`. The control rows must also stay inside the error that §2.3 states.
+`tests/simulation/solver-parity.test.ts`. The control rows must also stay inside the error that §2.3 states.
 
 `pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts` prints the detail behind
 each row: the rate that each service gets, and the timeline of a stall.
@@ -2013,7 +2013,7 @@ station. The event simulation agrees with it within 0.2%, and within 0.3% for lo
 
 ### 10.3 The metamorphic relations
 
-`tests/solver-relations.test.ts` solves the trees of `tests/bench/designs.ts`, with 13 and 40
+`tests/simulation/solver-relations.test.ts` solves the trees of `tests/bench/designs.ts`, with 13 and 40
 nodes, and checks two kinds of relation on each.
 
 - **A change that names nothing new changes no figure.** There are six such changes: new ids,
@@ -2052,7 +2052,7 @@ traffic:
 (§1.2, §4). The utilisation of the node falls, and its queueing wait falls with it (§2). The p50
 and the p99 fall by that wait and by no more.
 
-Example: the App Server fleet of `tests/solver-relations.test.ts` gets 2,000 rps. It goes from 2
+Example: the App Server fleet of `tests/simulation/solver-relations.test.ts` gets 2,000 rps. It goes from 2
 to 3 replicas from 2.10× to 2.15×. Its queueing wait in the p99 falls from 0.0675 ms to 0. The
 p50 of the design falls by 0.018 ms, from 12.018 ms to 12.000 ms. The fall is small, because a
 wide fleet waits little until its utilisation is high. The tolerance of the relations is 10⁻⁶

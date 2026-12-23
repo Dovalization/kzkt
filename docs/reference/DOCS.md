@@ -60,13 +60,13 @@ The row "A person has one word" in `GLOSSARY.md` decides the names for a person:
 
 ## 6. Change the doc in the same commit
 
-| When a commit…                                   | …it also changes                               |
-| ------------------------------------------------ | ---------------------------------------------- |
-| adds a sign-off to `tests/solver-parity.test.ts` | a line in the changelog                        |
-| raises a format version                          | the version passage of `FORMAT.md`             |
-| changes `src/proxy-exemptions.ts`                | the route list of `SECURITY.md`                |
-| starts a phase                                   | its row in the phase table of `ROADMAP.md`     |
-| adds a file to a folder that a doc lists         | that list, or the list becomes the folder name |
+| When a commit…                                              | …it also changes                               |
+| ----------------------------------------------------------- | ---------------------------------------------- |
+| adds a sign-off to `tests/simulation/solver-parity.test.ts` | a line in the changelog                        |
+| raises a format version                                     | the version passage of `FORMAT.md`             |
+| changes `src/proxy-exemptions.ts`                           | the route list of `SECURITY.md`                |
+| starts a phase                                              | its row in the phase table of `ROADMAP.md`     |
+| adds a file to a folder that a doc lists                    | that list, or the list becomes the folder name |
 
 ## 7. Language
 

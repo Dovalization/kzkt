@@ -17,7 +17,7 @@ import { benchWorkload, fullPoolTree, layeredWithCycle, retriedTree, tree } from
  * project quote a per-frame cost that left two thirds of the path out.
  *
  * Reported rather than asserted. These numbers are machine-dependent, so the
- * guard against a regression is `tests/solver-scaling.test.ts`, which asserts a
+ * guard against a regression is `tests/simulation/solver-scaling.test.ts`, which asserts a
  * SHAPE instead.
  */
 

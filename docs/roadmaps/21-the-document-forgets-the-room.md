@@ -114,7 +114,7 @@ the re-gating inside `select`.
 `CURSOR_COLOURS`, `cursorColourFor`, ten custom properties.
 
 **Tests** — the `rollbackDenied`, `confirmRemote` and `pendingRemote` blocks in
-`tests/design-store.test.ts`; the `applyRemotePreview` test in `tests/autosave.test.ts`. The
+`tests/design/design-store.test.ts`; the `applyRemotePreview` test in `tests/autosave.test.ts`. The
 rebase and reseed blocks stay **verbatim**, and cutting the wrong side loses the coverage
 protecting the one thing the arc says survives.
 

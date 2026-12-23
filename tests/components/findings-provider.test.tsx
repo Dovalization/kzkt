@@ -14,7 +14,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * The gate, through the provider rather than through its predicate.
  *
- * `tests/findings-gate.test.ts` covers `shouldWithholdFindings` — the decision.
+ * `tests/scenario/findings-gate.test.ts` covers `shouldWithholdFindings` — the decision.
  * What it cannot reach is whether `FindingsProvider` asks it, and whether the
  * answer survives four layers of context to the consumers that read it. That is
  * the half Phase 4.5 step 4 asks for, and the half a pure function cannot

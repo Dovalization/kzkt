@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
  * A manifest set that maps cleanly — a Deployment, a StatefulSet, and the
  * Service that names it.
  *
- * Lifted from `tests/kubernetes-import-manifests.test.ts` rather than written
+ * Lifted from `tests/design/kubernetes-import-manifests.test.ts` rather than written
  * here, so the story and the importer's own tests describe the same input.
  */
 const MANIFESTS = [

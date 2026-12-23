@@ -20,7 +20,7 @@ staged_code=$(printf '%s\n' "$staged" | grep -E '\.tsx?$' || true)
 staged_other=$(printf '%s\n' "$staged" | grep -vE '\.(tsx?|md)$' | grep -v '^$' || true)
 deleted_other=$(printf '%s\n' "$deleted" | grep -vE '\.(tsx?|md)$' | grep -v '^$' || true)
 changed_markdown=$(printf '%s\n%s\n' "$staged" "$deleted" | grep -E '\.md$' || true)
-markdown_tests="tests/docs-links.test.ts tests/docs-citations.test.ts tests/event-simulation/error-table.test.ts scripts/check-code-style.test.ts scripts/check-ste-terms.test.ts"
+markdown_tests="tests/docs/docs-links.test.ts tests/docs/docs-citations.test.ts tests/event-simulation/error-table.test.ts scripts/check-code-style.test.ts scripts/check-ste-terms.test.ts"
 
 # Whole-project, not per-file. A type error and a broken layer fence are both
 # things a staged file can cause in a file it does not touch.

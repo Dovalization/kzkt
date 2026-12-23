@@ -13,7 +13,7 @@ import { FIXTURE_SCENARIO } from "./scenario-fixture";
 /**
  * The whole mechanic, end to end: withheld, submitted, revealed, closed again.
  *
- * `tests/verdict.test.ts` grades an attempt and `tests/db/attempts.db.test.ts`
+ * `tests/scenario/verdict.test.ts` grades an attempt and `tests/db/attempts.db.test.ts`
  * stores one; neither can say whether clicking the button does either, nor
  * whether the gate actually reopens. That is this file, and it is the only
  * place the milestone's "a second attempt shows both, and starting a fresh

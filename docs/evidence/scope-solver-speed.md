@@ -282,7 +282,7 @@ is not measured yet.
   the ceiling searches ask again for the same pools at the same load. Of 57,627 pool waits in a
   solve at 2×, 14,792 are distinct. Of the 195 outputs of the snapshot, 0 values differ. The solve
   at 2× takes 873 ms, and not 969 ms.
-- `tests/solver-scaling.test.ts` fails when that solve takes more than 14 rounds, or when it costs
+- `tests/simulation/solver-scaling.test.ts` fails when that solve takes more than 14 rounds, or when it costs
   20 times the plain tree or more. The bench reports and does not assert, so no test failed on the
   slowdown.
 

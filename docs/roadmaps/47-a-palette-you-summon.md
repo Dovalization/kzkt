@@ -267,7 +267,7 @@ place land on coordinates that agree, and a burst of presses coalesces into one 
 
 **Up was down for a round.** `projection.ts` maps world `y` to `centerY - …`, so the
 board's axis runs the maths way, and a screen-space habit writes both keys inverted.
-`tests/placement-gesture.test.ts` asserts it through the projector rather than against a
+`tests/board/placement-gesture.test.ts` asserts it through the projector rather than against a
 constant. What it pins is that a press of up moves the node up the screen.
 
 ## Still open

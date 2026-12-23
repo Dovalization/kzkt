@@ -36,7 +36,7 @@
 
 ## Risk
 
-- [ ] No solver figure moves (if one does: the sign-off in the header of `tests/solver-parity.test.ts`)
+- [ ] No solver figure moves (if one does: the sign-off in the header of `tests/simulation/solver-parity.test.ts`)
 - [ ] No change to the file format (if there is one: `FORMAT.md` and a migration)
 - [ ] No data migration
 - [ ] No public name changes (a rule id, CLI output, a key in a file)

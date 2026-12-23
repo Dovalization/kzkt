@@ -158,7 +158,7 @@ moving with the extent as a real cost of item 1, with figures (175 → ~184) tha
 144-tall card. Measured: **0 of 30 edges flip** across the corpus. What actually broke is that
 every authored starter fell from 41 units of clearance to 9, under N4's margin, the moment
 the card grew — the auto-layout re-spaced itself because it reserves `drawnNodeExtent()`, the
-hand-written YAML did not. All five are re-laid at 264, and `tests/clearance.test.ts` now
+hand-written YAML did not. All five are re-laid at 264, and `tests/board/clearance.test.ts` now
 pins the shipped corpus against the rule. **Its absence is why a 41 → 9 drop passed 2,336
 tests.**
 

@@ -57,7 +57,7 @@ specifically: `appeared`/`disappeared` were added because a design diff is _abou
 arriving and leaving (lines 56-70). `compareFindings`
 (`src/simulation/rules/findings-pipeline.ts:162`) returns `{ cleared, appeared }` keyed by
 `ruleId` — that is the findings-delta, already written, already tested
-(`tests/rule-findings-pipeline.test.ts:400`).
+(`tests/simulation/rule-findings-pipeline.test.ts:400`).
 
 **So the differentiator — board diff + solve diff + findings delta — is three existing pure
 functions plus a forge read path.** That is the single most important finding in this
@@ -437,7 +437,7 @@ _"Nothing. Whatever happened between these two points cancelled out — this is 
 design."_ (`design-diff.tsx:299`) — which that component's own doc comment calls _"the one
 answer this panel must never get wrong"_ (line 293).
 
-The guard was supposed to catch this. `tests/design-diff.test.ts:188` is titled _"covers every
+The guard was supposed to catch this. `tests/design/design-diff.test.ts:188` is titled _"covers every
 command arm that touches the design"_ and reasons: _"a ninth command added without a case here
 would ship with the diff blind to it, and this file would still read as complete."_ But `arms`
 (line 197) is a **hand-written string literal list of 11**, and `Command`

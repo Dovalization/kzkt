@@ -84,7 +84,7 @@ service time that is `measured` can take a tail below exponential (MODEL §2). `
 
 **A node can hold what production shows.** `observed` has `rps`, `latencyP50Ms`,
 `latencyP50LowMs`, `latencyP50HighMs`, `latencyP99Ms` and `requestCount`. The solver never reads
-it, and `tests/solve.test.ts` holds a solve that is the same with it and without it. The board
+it, and `tests/simulation/solve.test.ts` holds a solve that is the same with it and without it. The board
 shows the figures beside its own.
 
 ## The solve is a fixed point

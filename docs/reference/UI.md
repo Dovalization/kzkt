@@ -151,7 +151,7 @@ Four of the five starters were re-laid at 264 between rows, against a node that 
 which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. They were at 240 for the 199-tall node before the face landed, and every
 one of them fell to 9 — under the margin — the moment the card grew. `auto-layout` reserves
 `getExtentSize()` and re-spaced itself; the authored YAML is hand-written and did not, and
-`tests/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
+`tests/board/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
 change cannot do that silently.
 
 The footer of 2026-12-13 made the extent 232 tall, so the space between rows is now 32, and 56
@@ -170,7 +170,7 @@ for `region-split`.
 
 **Each component has its own mark.** The registry's `icon` field names a lucide icon. The
 crest, the palette row and the Issues panel show that icon. A component whose `icon` names no
-mark gets the mark of its archetype. `tests/component-icons.test.ts` makes sure that no two
+mark gets the mark of its archetype. `tests/shared/component-icons.test.ts` makes sure that no two
 components in the corpus have the same mark.
 
 The reading beside the meter gives the rate that the node works on against the rate that it can take

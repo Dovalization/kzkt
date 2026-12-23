@@ -14,7 +14,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * The prop is `PublicConnection`, and taking the summary rather
  * than the connection is the component's whole safety story: the credential
  * never leaves the server, so this could not leak a token if it tried. That is
- * asserted in `tests/git-provider-identity.test.ts`; here it just means the
+ * asserted in `tests/git-provider/git-provider-identity.test.ts`; here it just means the
  * fixtures below are the real shape rather than a redacted stand-in.
  *
  * **Three states, because they need three different actions.** Connected with

@@ -52,7 +52,7 @@ const nodeP99 = Math.min(
 Its own comment says so: _"`walkNode`'s own congestion multiplier and bounded-queue drain cap
 (`graph.ts`), replayed for a candidate."_ Two rules resolve fixes through this path
 (`retry-without-timeout`, `sync-no-timeout-into-saturated`, plus `breaker-would-trip` on
-`to.replicas`), and `tests/resolve-fix.test.ts` is 925 lines.
+`to.replicas`), and `tests/design/resolve-fix.test.ts` is 925 lines.
 
 **So O3 and O5 both touch two places, not one.** A congestion change applied only in `graph.ts`
 makes `resolveFix` prove a number the solver then disagrees with — which is worse than either
@@ -406,7 +406,7 @@ Laplace transform. Three ways out, each with a cost:
 
 **3. It lands in two places.** `design/fix.ts:383` replays this arithmetic to prove a rule's
 replica count clears a timeout. Solver and replay diverging means the fix button proves a number
-the board disagrees with — see §0. `tests/resolve-fix.test.ts` is 925 lines.
+the board disagrees with — see §0. `tests/design/resolve-fix.test.ts` is 925 lines.
 
 **4. The drain plateau needs rethinking.** `min(service × congestion, service + drainMs)` caps
 both tracks with one expression today. With two factors, what a bounded queue does to the median

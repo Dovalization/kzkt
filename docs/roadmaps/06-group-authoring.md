@@ -33,7 +33,7 @@ for the dirty set, and upserts by id. `removeNode` already auto-evicts a deleted
 any group's `children`. `DesignDiff` already carries `groupsAdded` /
 `groupsRemoved` / `groupsChanged`, typed and diffed
 (`src/design/diff.ts`) — `groupsRemoved` has never fired once, because
-nothing that produces one exists yet. `tests/design-diff.test.ts` says why `setGroup`
+nothing that produces one exists yet. `tests/design/design-diff.test.ts` says why `setGroup`
 was built at all, and it wasn't for this: _"`setGroup` is a working command with no UI,
 so nobody would have remembered it"_ — it exists for `DesignDiff` completeness, Phase 3.5's
 own concern, not because authoring was scoped.
@@ -56,7 +56,7 @@ group nested in a trust zone is not treated as being in the trust zone... When g
 authoring lands, decide nesting then — with a design that has nesting in it to decide
 against."_ `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` are wired into
 `matchesNode`/`matchesEdge` and have been since Phase 3. Zero shipped rules use either.
-Zero tests in `tests/rule-predicates.test.ts` exercise either, even in isolation — the
+Zero tests in `tests/simulation/rule-predicates.test.ts` exercise either, even in isolation — the
 predicate pair itself is untested, not just unused.
 
 **Board and render have exactly zero group-related code.** Not stubbed, not half-built —
@@ -149,7 +149,7 @@ Confirmed at the Phase 6 gate. Four landed as proposed; nesting landed narrower.
   `removeGroup` gap named above.
 - At least one shipped rule declares `inGroup` or `crossesGroup`, naming one of the
   suggested tags, and fires on a real corpus design — the reason this phase exists.
-- `tests/rule-predicates.test.ts` gains direct coverage of both predicates, closing the
+- `tests/simulation/rule-predicates.test.ts` gains direct coverage of both predicates, closing the
   "implemented and never exercised" gap independent of whether a shipped rule uses them.
 - `pnpm check` is green. No hashing change is needed — `groups` already counts toward
   `content-hash` — only confirmation that authoring a group behaves like any other
@@ -260,7 +260,7 @@ arbitrate which one a node's face should show. Shipping it also retired a stale 
 `groupFrom`'s own doc comment said no shipped rule would ever declare `inGroup`, and it
 was wrong the moment this one did.
 
-11 rules, up from 10. `tests/rule-predicates.test.ts` gained direct coverage of both
+11 rules, up from 10. `tests/simulation/rule-predicates.test.ts` gained direct coverage of both
 `inGroup` and `crossesGroup`, in isolation, closing the "implemented and never
 exercised" gap independent of whether a shipped rule used either — which, now, one does.
 

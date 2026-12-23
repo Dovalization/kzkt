@@ -6,7 +6,7 @@
 // It gives the levels where a starter does not settle, as bands, and how many of them are
 // positions of the traffic slider. The slider takes 64 positions, and the sign-off harness of
 // `concurrency-ceiling/` solves 9 of them. Run this on a prototype before its sign-off.
-// `tests/scenario-solve.test.ts` guards the positions of the slider.
+// `tests/scenario/scenario-solve.test.ts` guards the positions of the slider.
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";

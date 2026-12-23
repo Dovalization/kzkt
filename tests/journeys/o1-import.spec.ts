@@ -17,8 +17,8 @@ import type { Page } from "@playwright/test";
  * workspace in `afterAll`. O1.3 and O1.5 have no test: no importer reads infrastructure code, and
  * nothing puts two imports into one design.
  *
- * What an importer reads from a file has its tests in `tests/kubernetes-import-manifests.test.ts`,
- * `tests/otel-import-traces.test.ts` and `tests/components/import-form.test.tsx`: O1.1, O1.2 and O1.4.
+ * What an importer reads from a file has its tests in `tests/design/kubernetes-import-manifests.test.ts`,
+ * `tests/design/otel-import-traces.test.ts` and `tests/components/import-form.test.tsx`: O1.1, O1.2 and O1.4.
  * O1.6 has its test in `tests/components/change-component.test.tsx`.
  *
  * O2.2 has its test here and not in a file of its own, because it reads the observed figures

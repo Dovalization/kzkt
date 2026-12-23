@@ -7,7 +7,7 @@ import type { CallSpec, Regime, ServiceSpec } from "./regimes";
 /**
  * The event simulation: a seeded simulation with a clock, of the designs in
  * `regimes.ts`. It is a test instrument and never answers for the solver
- * (ADR-010). `tests/queueing-closed-form.test.ts` does the same for one node.
+ * (ADR-010). `tests/simulation/queueing-closed-form.test.ts` does the same for one node.
  *
  * Each service has parallel servers for its own work and request slots for
  * the requests that it holds. A request takes a slot, waits for a server, does
@@ -102,7 +102,7 @@ const createClock = () => {
   };
 };
 
-/** mulberry32, the generator that `tests/queueing-closed-form.test.ts` uses. */
+/** mulberry32, the generator that `tests/simulation/queueing-closed-form.test.ts` uses. */
 const createRandom = (seed: number): (() => number) => {
   const state = { value: seed };
   return () => {

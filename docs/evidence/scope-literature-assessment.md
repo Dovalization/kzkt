@@ -21,7 +21,7 @@ section numbers in the table lead to the record of how each answer was reached.
 | Congestion as Kingman in the Allen–Cunneen form (Q1) | The standard two-moment approximation                                                                                                                      | It is the formula. `docs/reference/MODEL.md` §2.1                                                                                                                            |
 | Per-replica queues, not one pooled queue (Q5)        | A balanced fleet is near the pooled ideal, so separate queues overstate congestion: the safe direction                                                     | The default stays. `docs/reference/MODEL.md` §2.2                                                                                                                            |
 | Moment matching inside each fixed-`k` sum (Q7)       | Fenton–Wilkinson is accurate in the upper tail and blind to multimodality across a whole sum                                                               | That is the use in `retry-wait.ts`                                                                                                                                           |
-| A published error envelope for this regime           | None exists, for a two-moment wait, ρ to 0.99, `c` to 200 and log-normal service (§6b)                                                                     | `tests/queueing-closed-form.test.ts` is the instrument. `docs/reference/MODEL.md` §2.1                                                                                       |
+| A published error envelope for this regime           | None exists, for a two-moment wait, ρ to 0.99, `c` to 200 and log-normal service (§6b)                                                                     | `tests/simulation/queueing-closed-form.test.ts` is the instrument. `docs/reference/MODEL.md` §2.1                                                                            |
 | Tail quantiles from one mean-wait factor (Q2)        | Round one named an atom-plus-exponential reader. Round two found that it does not hold for log-normal service, and that no source covers our σ range (§6b) | Not adopted. The p50 understatement stays open: `docs/reference/MODEL.md` §2.3 and §8 item 12                                                                                |
 | A fixed point exists (§2a)                           | Tarski: a monotone map on a complete lattice has a least fixed point                                                                                       | Added to `docs/reference/MODEL.md` §4 on 2026-09-02. Withdrawn there on 2026-12-08, because a scaler makes the map not monotone. §8 item 30 is a design with no steady state |
 | A zero-width pair read by `exceedance` (§2b)         | It errs in the unsafe direction                                                                                                                            | Fixed. `docs/reference/MODEL.md` §3.5 and §8 item 4                                                                                                                          |
@@ -58,7 +58,7 @@ programme we already had.
 **And the most useful sentence in it is the last caveat**, not the recommendations: no
 authoritative source gives a numeric error envelope for this specific combination — two-moment
 waiting-time distribution, ρ to 0.99, `c` to 200, log-normal service. The literature can say what
-shape the right answer has and cannot say how wrong we are. So `tests/queueing-closed-form.test.ts`
+shape the right answer has and cannot say how wrong we are. So `tests/simulation/queueing-closed-form.test.ts`
 is not a stopgap until better sources turn up; it is the only instrument that can answer a
 KZKT-specific accuracy question, and it should be treated as an asset rather than as scaffolding.
 
@@ -371,7 +371,7 @@ inaccurate for typical x values of interest"_ — which is the region we read, n
 from exponential behaviour.** Our corpus runs σ ≈ 0.5–0.8 (p99/p50 of 3.3 to 6) and the literature
 is silent exactly there. Both closed-form tail routes are therefore unsupported in our regime, which
 is the second independent confirmation of §2.1's note in `docs/reference/MODEL.md` that
-`tests/queueing-closed-form.test.ts` is the only instrument.
+`tests/simulation/queueing-closed-form.test.ts` is the only instrument.
 
 ### 6c. Q12 is confirmed on both counts, and the derivation appears to be novel
 

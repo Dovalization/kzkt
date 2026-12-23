@@ -25,7 +25,7 @@ arithmetic, and one shared object for the pair made `exp` 2.4 times faster.
 
 ## 2. How it is tested
 
-`tests/correctly-rounded.test.ts` has three checks for each function.
+`tests/simulation/correctly-rounded.test.ts` has three checks for each function.
 
 1. **1,757 cases against decimal arithmetic.** `testbeds/correctly-rounded/cases.py` computes each
    result at 60 and at 120 digits, and stops if the two round differently. None did. The cases
@@ -144,7 +144,7 @@ The special values cost as much as the power. The first version tested them on e
 
 ### 5.5 How it is tested
 
-`tests/correctly-rounded.test.ts` holds `pow` to 2,019 cases from `cases.py`. A case with an integer
+`tests/simulation/correctly-rounded.test.ts` holds `pow` to 2,019 cases from `cases.py`. A case with an integer
 `y` is an exact fraction, rounded once. The cases include 19 exact and midpoint powers, among them
 `134217727^2`, `3^34`, `10^23`, `0.5^1075` and `(-2)^-1075`, which rounds to `-0`. The exact path
 alone matches each case that it decides, and the fast path matches the exact path on 20,000 more
@@ -185,7 +185,7 @@ at most 2 × 10⁻¹⁴.
 
 ### 6.2 One test found a difference between engines on `main`
 
-`tests/edge.test.ts` asks for the median wait behind a `shed` fallback, on a target whose p50 and
+`tests/simulation/edge.test.ts` asks for the median wait behind a `shed` fallback, on a target whose p50 and
 p99 are equal. The answer is 0, because half the callers fail fast. With the correctly rounded
 functions the solver gave 200 ms.
 
