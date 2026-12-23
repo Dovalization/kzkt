@@ -377,7 +377,10 @@ describe("a malformed rule", () => {
   it("rejects a matcher arm that no longer exists", () => {
     // `path` was removed in favour of `EdgePredicate.from`/`.to`. Silently
     // accepting one would produce a rule that validates and never matches.
-    expect(() => parseBrokenRule("rule-path-matcher.yaml")).toThrow(/match/);
+    // The field and the reason: the file's own name holds "match".
+    expect(() => parseBrokenRule("rule-path-matcher.yaml")).toThrow(
+      /match\.kind\s+Invalid discriminator value/,
+    );
   });
 
   it("rejects a rule that asks for a figure its match does not say is missing", () => {
@@ -385,7 +388,9 @@ describe("a malformed rule", () => {
   });
 
   it("rejects a severity outside the scale the ranking depends on", () => {
-    expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(/severity/);
+    expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(
+      /severity\s+Invalid option/,
+    );
   });
 });
 
