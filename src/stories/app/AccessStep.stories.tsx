@@ -49,11 +49,11 @@ export const NotListed: Story = {
       kind: "choose-repositories",
       gitProvider: "github",
       host: "github.com",
-      label: "Choose repositories",
+      label: "Add repositories",
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("link", { name: "Choose repositories" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Add repositories" })).toBeVisible();
   },
 };
 
