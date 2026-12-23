@@ -1,3 +1,4 @@
+# Node, pnpm and the installed dependencies, for each workflow of this repository.
 name: setup
 description: Node, pnpm and the installed dependencies, and Chromium when a job needs a browser.
 
@@ -5,6 +6,9 @@ inputs:
   browser:
     description: "true to install Chromium for Playwright and vitest's browser mode"
     default: "false"
+  cache:
+    description: "false to keep the pnpm store out of the cache, for a workflow that can publish"
+    default: "true"
 
 runs:
   using: composite
@@ -16,7 +20,8 @@ runs:
     - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
       with:
         node-version: 24
-        cache: pnpm
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+        package-manager-cache: ${{ inputs.cache == 'true' }}
 
     - run: pnpm install --frozen-lockfile
       shell: bash

@@ -1,17 +1,7 @@
-# KZKT gating KZKT.
-#
-# The wedge, pointed at this repository: `kzkt/checkout.design.yaml` is a real design
-# committed here, and this job fails a pull request that makes it worse. It is
-# the same command a stranger runs, reading the same `kzkt.config.yaml`, with no
-# account, no credentials and no network — which is the claim the whole
-# open-source decision rests on, tested here rather than described.
-#
-# Scoped to `kzkt/` rather than the repository root on purpose. Discovery is
-# content-based (FORMAT §2), so a bare run also finds the golden
-# fixtures under `tests/format/golden/` — which are corpus, not architecture,
-# and some of them are deliberately broken. `designs-template/` is the folder a
-# team copies into a new designs repository, so its example design is checked here
-# too: a template whose first run fails is worse than none.
+# Runs on each pull request and each push to main, to fail a change that makes a design in
+# `kzkt/` or `designs-template/` worse. It is the command a user runs, with no account and no
+# network. Not the repository root: the golden fixtures under `tests/format/golden/` are corpus,
+# and some of them are broken on purpose.
 name: design
 
 on:
@@ -51,13 +41,7 @@ jobs:
           # `kzkt diff` compares against a base worktree, so the history has to
           # be here. The default depth of 1 has no base ref to add one from.
           fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       # The registry compiles to a typed module, so the engine needs it built
       # before it can say anything. A published `kzkt` ships it already built;
