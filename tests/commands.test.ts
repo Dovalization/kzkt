@@ -185,6 +185,18 @@ describe("setReplicas", () => {
   });
 });
 
+describe("setNodeOwners", () => {
+  it("drops a blank name from the list", () => {
+    const { design } = apply(chain(), {
+      op: "setNodeOwners",
+      nodeId: "api",
+      owners: ["Payments", "  "],
+    });
+
+    expect(design.nodes.find((each) => each.id === "api")?.owners).toEqual(["Payments"]);
+  });
+});
+
 describe("addEdge", () => {
   it("dirties both ends, because a connected port draws differently", () => {
     const { dirty } = apply(chain(), {
