@@ -12,12 +12,7 @@ import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  formatCostUnits,
-  formatCount,
-  formatErrorRate,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { formatCostUnits, formatErrorRate, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
@@ -231,7 +226,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const hasFleet = !isSource && component.fixedReplicas !== true;
   const runningFigure: FleetFigureWords[] =
     state && node.autoscale
-      ? [{ label: "Running", value: `${formatCount(state.replicas)} replicas` }]
+      ? [{ label: "Running", value: plural(state.replicas, "replica", "replicas") }]
       : [];
   const costFigure: FleetFigureWords[] = state
     ? [
