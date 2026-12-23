@@ -43,6 +43,8 @@ interface SubjectLinkProps {
   subject: LinkedSubject;
   /** Runs after the click has selected the subject, for a panel that closes on it. */
   onSelect?: () => void;
+  /** The name on one line with no icon, cut where it does not fit, for a list with an icon column. */
+  isOneLine?: boolean;
   className?: string;
 }
 
@@ -53,6 +55,18 @@ interface NodeNameProps {
 
 interface GroupNameProps {
   groupId: string;
+}
+
+interface SubjectIconProps {
+  subject: LinkedSubject;
+  design: Pick<Design, "nodes">;
+}
+
+interface NamesOnOneLineProps {
+  /** The one name of a node or a group, or the names of the two ends of an edge. */
+  ends: readonly string[];
+  /** What tells an edge from another one between the same ends. */
+  qualifier?: string | undefined;
 }
 
 interface EdgeNameProps {
@@ -88,7 +102,7 @@ const focusTheNewPanel = (): void => {
  * marker and the card by it are `aria-hidden`: a screen reader gets the figures from the
  * inspector after the click.
  */
-export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) {
+export function SubjectLink({ subject, onSelect, isOneLine = false, className }: SubjectLinkProps) {
   const interaction = useInteractionStore();
   const nodes = useDesign((state) => state.design.nodes);
   const edges = useDesign((state) => state.design.edges);
@@ -131,19 +145,25 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
     focusTheNewPanel();
   };
 
-  const content: ReactNode =
-    subject.kind === "node" ? (
-      <NodeName nodeId={subject.nodeId} design={design} />
-    ) : subject.kind === "edge" ? (
-      <EdgeName edgeId={subject.edgeId} design={design} />
-    ) : (
-      <GroupName groupId={subject.groupId} />
-    );
+  const names = useSubjectNames(subject, design);
+  // The cut names are boxes of their own, which a screen reader would read with no space between.
+  const spokenName = [names.ends.join(" to "), names.qualifier].filter(Boolean).join(" · ");
+
+  const content: ReactNode = isOneLine ? (
+    <NamesOnOneLine {...names} />
+  ) : subject.kind === "node" ? (
+    <NodeName nodeId={subject.nodeId} design={design} />
+  ) : subject.kind === "edge" ? (
+    <EdgeName edgeId={subject.edgeId} design={design} />
+  ) : (
+    <GroupName groupId={subject.groupId} />
+  );
 
   return (
     <button
       type="button"
       data-slot="subject-link"
+      aria-label={isOneLine ? spokenName : undefined}
       onPointerEnter={handlePointer}
       onPointerMove={handlePointer}
       onPointerLeave={handleLeave}
@@ -151,7 +171,8 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
       onBlur={handleLeave}
       onClick={select}
       className={cn(
-        "group/subject inline rounded-sm text-left font-medium text-foreground outline-none focus-ring",
+        "group/subject rounded-sm text-left font-medium text-foreground outline-none focus-ring",
+        isOneLine ? "inline-flex max-w-full min-w-0" : "inline",
         className,
       )}
     >
@@ -172,12 +193,74 @@ const NAME_UNDERLINE =
 
 /**
  * The same line under an edge, from its first name to its last. It is a border because an
- * underline stops at the arrow, which is an svg.
+ * underline stops at the arrow, which is an svg. A name on one line has it too.
  */
 const EDGE_UNDERLINE =
   "border-b border-dotted border-canvas-node-selected/50 group-hover/subject:border-solid group-hover/subject:border-canvas-node-selected group-focus-visible/subject:border-solid group-focus-visible/subject:border-canvas-node-selected";
 
 const SUBJECT_ICON_CLASS = "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge";
+
+const useSubjectNames = (
+  subject: LinkedSubject,
+  design: Pick<Design, "nodes" | "edges">,
+): NamesOnOneLineProps => {
+  const requestClasses = useDesign((state) => state.workload.requestClasses);
+  const groups = useDesign((state) => state.design.groups);
+
+  if (subject.kind === "node") {
+    return { ends: [getNodeDisplayName(subject.nodeId, design, components)] };
+  }
+  if (subject.kind === "group") {
+    const label = groups?.find((group) => group.id === subject.groupId)?.label;
+    return { ends: [label ?? subject.groupId.slice(0, 8)] };
+  }
+  const edge = getEdge(design, subject.edgeId);
+  if (!edge) return { ends: [subject.edgeId.slice(0, 8)] };
+  const parts = getEdgeDisplayNameParts(subject.edgeId, design, components, requestClasses);
+  return {
+    ends: [edge.from.nodeId, edge.to.nodeId].map((nodeId) =>
+      getNodeDisplayName(nodeId, design, components),
+    ),
+    qualifier: parts?.qualifier?.text,
+  };
+};
+
+/** The icon of a node's component, or the one icon of every edge or group. */
+export function SubjectIcon({ subject, design }: SubjectIconProps) {
+  if (subject.kind === "group") return <Group aria-hidden />;
+  if (subject.kind === "edge") return <EdgeIcon aria-hidden />;
+
+  const component = components.get(getNode(design, subject.nodeId)?.componentId ?? "");
+  return component && createElement(TYPE_ICON[typeIconName(component)], { "aria-hidden": true });
+}
+
+/** Each name is cut at its own end, so a long one leaves the other to read. The hover text is whole. */
+function NamesOnOneLine({ ends, qualifier }: NamesOnOneLineProps) {
+  const wholeName = [ends.join(" → "), qualifier].filter(Boolean).join(" · ");
+
+  return (
+    <span title={wholeName} className="flex min-w-0 items-baseline">
+      <span className={cn("flex min-w-0 items-baseline leading-5", EDGE_UNDERLINE)}>
+        {ends.map((end, index) => (
+          <Fragment key={`${String(index)}:${end}`}>
+            {index > 0 && (
+              <span className="shrink-0 whitespace-pre">
+                <ArrowTo />
+              </span>
+            )}
+            <span className="min-w-0 truncate">{end}</span>
+          </Fragment>
+        ))}
+      </span>
+      {qualifier && (
+        <span className="shrink-0 font-normal whitespace-pre text-muted-foreground">
+          {" "}
+          · {qualifier}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** The group's label after the group icon, which the selection bar's Group action also wears. */
 function GroupName({ groupId }: GroupNameProps) {
