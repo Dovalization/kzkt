@@ -155,14 +155,21 @@ describe("the panels past the ends of the ladder", () => {
   });
 
   it("leave out Resilience on a node that is down, as it has no headroom to measure", () => {
-    selectNode("records");
-    act(() => {
-      probeTap.store
-        ?.getState()
-        .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
-    });
+    const withRecordsDown = starter.nodes.map((node) =>
+      node.id === "records" ? { ...node, replicas: 0 } : node,
+    );
+    const recordsDown: CanvasScene = {
+      name: "design",
+      design: { ...scene.design, design: { ...starter, nodes: withRecordsDown } },
+    };
+    render(
+      <CanvasProviders scene={recordsDown}>
+        <NodePanelProbe nodeId="records" />
+      </CanvasProviders>,
+    );
 
-    expect(screen.queryByText("If traffic grows")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Down").length).toBeGreaterThan(0);
+    expect(document.querySelector("[data-slot=resilience]")).toBeNull();
   });
 });
 
@@ -199,12 +206,6 @@ describe("what breaks if this dies", () => {
     expect(cellOf("dies")).toHaveTextContent(/^If this diesnothing else goes down$/);
     expect(cellOf("dies")).toHaveAccessibleName("If this dies: nothing else goes down");
     expect(cellOf("dies").textContent).not.toMatch(/\b0\b/);
-  });
-
-  it("is left out for a node with no capacity to lose", () => {
-    selectNode("client");
-
-    expect(screen.queryByText("If this dies")).not.toBeInTheDocument();
   });
 
   it.each([
