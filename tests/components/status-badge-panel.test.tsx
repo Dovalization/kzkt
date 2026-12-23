@@ -95,7 +95,7 @@ describe("the panel of a full pool's mark", () => {
     // The errors lead the row, so the status mark is the second group.
     hoverBadgeGroup(1);
 
-    expect(await screen.findByText(/Each thread of this node waits on a call/)).toBeInTheDocument();
+    expect(await screen.findByText(/Every thread waits on a call/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
     expect(panelText()).toContain("Pool exhausted");
     expect(panelText()).not.toContain("Thread pool full");
