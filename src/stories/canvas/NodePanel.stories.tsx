@@ -973,3 +973,115 @@ export const NoPoolRateWhileThePoolHolds: Story = {
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
   },
 };
+
+const inTwoScrollers = (args: ComponentProps<typeof NodePanel>) => (
+  <div className="flex flex-col gap-4">
+    {/* Only measures the two forms of the header, so nobody reaches it. */}
+    <div aria-hidden inert data-slot="sidebar-content" className="h-40 overflow-auto">
+      <NodePanel {...args} />
+    </div>
+    <div data-slot="sidebar-content" className="overflow-auto">
+      <NodePanel {...args} />
+    </div>
+  </div>
+);
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve();
+    });
+  });
+
+const STILL_FRAMES = 10;
+
+/** Waits until the height of the content has stayed the same for ten frames. */
+const waitUntilTheContentIsStill = async (scroller: HTMLElement): Promise<void> => {
+  const still = { frames: 0, height: scroller.scrollHeight };
+  while (still.frames < STILL_FRAMES) {
+    await nextFrame();
+    const height = scroller.scrollHeight;
+    still.frames = height === still.height ? still.frames + 1 : 0;
+    still.height = height;
+  }
+};
+
+const SCROLL_STEP_PX = 4;
+/** What the content leaves to scroll once the header shrinks: too little to stay, and enough. */
+const ROOMS_AFTER_SHRINKING_PX = [10, 40, 80] as const;
+/** The scroll past which the header turns compact. */
+const COMPACT_AFTER_PX = 24;
+
+/**
+ * Scrolls slowly down and up again, at three heights of the panel, and counts each change of form
+ * that a frame shows. The first sweep starts on a header that has never measured its compact form.
+ */
+const sweepThroughTheChange = async (canvasElement: HTMLElement): Promise<void> => {
+  const [measuring, sweeping] = canvasElement.querySelectorAll<HTMLElement>(
+    "[data-slot=sidebar-content]",
+  );
+  if (!measuring || !sweeping) throw new Error("the story should mount two scrollers");
+  const headerIn = (scroller: HTMLElement): HTMLElement => {
+    const header = scroller.querySelector<HTMLElement>("section[aria-label$=', now']");
+    if (!header) throw new Error("each panel should have a header");
+    return header;
+  };
+  const isCompactIn = (scroller: HTMLElement): boolean =>
+    headerIn(scroller).hasAttribute("data-compact");
+
+  await waitUntilTheContentIsStill(sweeping);
+  const wholeHeight = headerIn(measuring).offsetHeight;
+  const contentHeight = sweeping.scrollHeight;
+  measuring.scrollTop = 60;
+  await waitFor(() => expect(isCompactIn(measuring)).toBe(true));
+  const shrink = wholeHeight - headerIn(measuring).offsetHeight;
+  await expect(shrink).toBeGreaterThan(0);
+
+  for (const room of ROOMS_AFTER_SHRINKING_PX) {
+    sweeping.style.height = `${String(contentHeight - shrink - room)}px`;
+    await nextFrame();
+    const maxScroll = sweeping.scrollHeight - sweeping.clientHeight;
+    const targets = Array.from(
+      { length: Math.floor(maxScroll / SCROLL_STEP_PX) + 1 },
+      (_, index) => index * SCROLL_STEP_PX,
+    );
+    const forms: boolean[] = [];
+    const scrollsMoved: number[] = [];
+    for (const target of [...targets, ...[...targets].reverse()]) {
+      sweeping.scrollTop = target;
+      await nextFrame();
+      await nextFrame();
+      const isCompact = isCompactIn(sweeping);
+      forms.push(isCompact);
+      if (!isCompact && sweeping.scrollTop !== target) scrollsMoved.push(target);
+    }
+    const down = forms.filter((isCompact, index) => isCompact && forms[index - 1] === false).length;
+    const up = forms.filter((isCompact, index) => !isCompact && forms[index - 1] === true).length;
+    const expected = room > COMPACT_AFTER_PX ? 1 : 0;
+
+    await expect({ room, down, up, scrollsMoved }).toEqual({
+      room,
+      down: expected,
+      up: expected,
+      scrollsMoved: [],
+    });
+  }
+};
+
+/** A client's panel is short, so the header changes form once each way or not at all. */
+export const HeaderChangesOnceOnAClient: Story = {
+  args: argsFor(NODE.client, 1),
+  render: inTwoScrollers,
+  play: async ({ canvasElement }) => {
+    await sweepThroughTheChange(canvasElement);
+  },
+};
+
+/** A queue's panel is long, and its header changes form once each way or not at all. */
+export const HeaderChangesOnceOnAQueue: Story = {
+  args: argsFor(NODE.notify, 1),
+  render: inTwoScrollers,
+  play: async ({ canvasElement }) => {
+    await sweepThroughTheChange(canvasElement);
+  },
+};
