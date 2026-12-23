@@ -192,6 +192,23 @@ spec:
     );
   });
 
+  it("reads an Ingress rule that names a host and states no path", () => {
+    const ingress = `
+kind: Ingress
+metadata:
+  name: checkout-ingress
+spec:
+  rules:
+    - host: checkout.example.com
+`;
+    const { design } = importManifests(
+      createIdFactory(),
+      [ORDERS_DB, ORDERS_DB_SERVICE, ingress].join("\n---\n"),
+    );
+
+    expect(nodeByLabel(design, "orders-db")).toBeDefined();
+  });
+
   it("stays valid and simulable with no Service anywhere in the set — topology-only, invariant 6", () => {
     // Two recognized workloads and no Service, no Ingress, no env var
     // naming either — nothing here can be connected to anything else. The
