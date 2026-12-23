@@ -2,7 +2,7 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { TrafficBar } from "@/components/canvas/traffic-bar";
 
-import { canvasHarness, designScene, scenarioScene } from "./harness";
+import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -48,10 +48,12 @@ export const SaysWhatShareIsAnswered: Story = {
     const canvas = within(canvasElement);
 
     // The traffic factor is applied by an effect, so the share arrives a render after the bar.
-    await waitFor(() =>
-      expect(canvas.getByTitle(/The share of requests that are answered/)).toHaveTextContent(
-        /^of the \d+(\.\d)?% answered$/,
-      ),
+    await waitFor(
+      () =>
+        expect(canvas.getByTitle(/The share of requests that are answered/)).toHaveTextContent(
+          /^of the \d+(\.\d)?% answered$/,
+        ),
+      AFTER_THE_SOLVE,
     );
     // The row keeps the shape it has below the floor: the p50, then the p99 with its share.
     await expect(canvas.getByText(/^p50/)).toBeVisible();
@@ -182,7 +184,10 @@ const readBar = (canvasElement: HTMLElement) => {
 export const AtFullWidth: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1500px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).answeredWords).toBeVisible());
+    await waitFor(
+      () => expect(readBar(canvasElement).answeredWords).toBeVisible(),
+      AFTER_THE_SOLVE,
+    );
     const bar = readBar(canvasElement);
 
     await expectOnScreen(bar.slowestClass);
@@ -200,7 +205,10 @@ export const AtFullWidth: Story = {
 export const WithoutTheSlowestClass: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1350px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).answeredWords).toBeVisible());
+    await waitFor(
+      () => expect(readBar(canvasElement).answeredWords).toBeVisible(),
+      AFTER_THE_SOLVE,
+    );
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.slowestClass);
@@ -220,7 +228,7 @@ export const WithoutTheSlowestClass: Story = {
 export const WithoutTheWordsOfTheShare: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1180px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible());
+    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible(), AFTER_THE_SOLVE);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.slowestClass);
@@ -236,7 +244,7 @@ export const WithoutTheWordsOfTheShare: Story = {
 export const WithoutTheP50: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1020px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible());
+    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible(), AFTER_THE_SOLVE);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.answeredWords);
@@ -251,7 +259,7 @@ export const WithoutTheP50: Story = {
 export const WithoutTheWordErrors: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[880px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible());
+    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible(), AFTER_THE_SOLVE);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.answeredWords);
@@ -267,7 +275,7 @@ export const WithoutTheWordErrors: Story = {
 export const WithTheGapClosed: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[800px]" })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible());
+    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible(), AFTER_THE_SOLVE);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.errorsWord);

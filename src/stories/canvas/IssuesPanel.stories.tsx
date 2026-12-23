@@ -2,7 +2,7 @@ import { expect, screen, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
-import { canvasHarness, designScene, scenarioScene } from "./harness";
+import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -152,9 +152,11 @@ export const Fixing: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
     // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
-    const [wrench] = await canvas.findAllByRole("button", {
-      name: /^preview fix for waiting with no timeout on a saturated node/i,
-    });
+    const [wrench] = await canvas.findAllByRole(
+      "button",
+      { name: /^preview fix for waiting with no timeout on a saturated node/i },
+      AFTER_THE_SOLVE,
+    );
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 

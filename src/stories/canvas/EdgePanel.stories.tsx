@@ -276,9 +276,11 @@ export const Retrying: Story = {
   args: argsFor(EDGE.ordersToLedger, 8),
   decorators: [canvasHarness({ trafficFactor: 8 })],
   play: async ({ canvasElement }) => {
-    const status = await within(canvasElement).findByRole("button", {
-      name: "Retrying, 1.16× amplification, 1.16× calls to Order ledger",
-    });
+    const status = await within(canvasElement).findByRole(
+      "button",
+      { name: "Retrying, 1.16× amplification, 1.16× calls to Order ledger" },
+      AFTER_THE_SOLVE,
+    );
     await expect(status).toBeVisible();
 
     const carries = await openSource(canvasElement, "Carries");
@@ -313,9 +315,11 @@ export const TimingOut: Story = {
   args: { edge: timingOut, state: solveTimingOut().edges[timingOut.id] },
   decorators: [canvasHarness({ scene: timingOutScene, trafficFactor: 8 })],
   play: async ({ canvasElement }) => {
-    const status = await within(canvasElement).findByRole("button", {
-      name: "Failing, 87% errors, timed out at 250ms",
-    });
+    const status = await within(canvasElement).findByRole(
+      "button",
+      { name: "Failing, 87% errors, timed out at 250ms" },
+      AFTER_THE_SOLVE,
+    );
     await expect(status).toBeVisible();
 
     const errors = await openSource(canvasElement, "Errors");
