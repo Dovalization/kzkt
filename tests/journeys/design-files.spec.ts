@@ -281,7 +281,8 @@ test.describe("local designs kept before they were encrypted", () => {
     expect(designFile).toBeDefined();
     expect(readFileSync(join(folder, designFile ?? ""), "utf8")).toContain("Kept before");
 
-    await expect(offer).toBeHidden();
+    // The section, not the button: the button is renamed while the encryption still runs.
+    await expect(designs.getByRole("heading", { name: "Encrypt your local designs" })).toBeHidden();
     await designs.reload();
     await expect(designs.getByRole("link", { name: "Kept before" })).toBeVisible();
     await expect(offer).toBeHidden();
