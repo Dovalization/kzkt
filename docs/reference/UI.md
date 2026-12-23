@@ -1493,12 +1493,15 @@ The inspector shows three groups, in this order:
      of the board, the panel stays there and goes past the edge of the window.
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
-     - The panel of the status has the status as its heading, after its icon. The errors of a
-       failing node and the cause come first, as "Errors" and "Errors from" or "Waits on". A meter shows the
-       utilisation, with a tick where the node starts to shed and a tick at 100%. The rows under
-       the meter are its legend: "Utilisation", "Sheds above" and "Saturates at", each in its
-       tone. A component with no ceiling has no meter and no thresholds. A node that is down has
-       one line: "It answers no requests, so there is no utilisation to show."
+     - The panel of the status is a card. Its title bar has the status icon and word, in the
+       tint of the status. The node's load bar is under the title bar, from edge to edge, and its
+       tick shows where the node starts to shed. Then come the "Utilisation" row, and "Errors"
+       for a failing node. One sentence says what the status means for this node.
+     - The cause follows as a sentence, with its node inline as a link: "Waits on Payments",
+       "From Event store". No row gives the thresholds, because the bar shows them. A pool that is
+       full adds "What its threads can serve", with its formula.
+     - A component with no ceiling has no bar. A node that is down has one line: "It answers no
+       requests, so there is no utilisation to show."
      - The Headroom panel has the heading "Headroom 2.5×". Its rows are "Holds at", "What
        happens" and "Traffic". When a limit stops the node before its utilisation is full, the
        footer says so: "The concurrency limit is reached first, at 43% utilisation." The footer

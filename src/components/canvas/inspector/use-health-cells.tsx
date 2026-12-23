@@ -9,6 +9,7 @@ import {
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
 
+import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -32,7 +33,7 @@ import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { findTakenWithIt } from "./blast-radius";
-import { CauseLine, formatCause, NodeCausePanelRow, toNodeCauseWords } from "./cause-line";
+import { CauseLine, formatCause, NodeCauseSentence, toNodeCauseWords } from "./cause-line";
 import { WorkingSweep } from "./health-card";
 import {
   describeImpactOutcome,
@@ -46,13 +47,7 @@ import {
   formatTakenName,
   type ImpactOutcome,
 } from "./health-card-words";
-import {
-  PanelFooter,
-  PanelGroupHeading,
-  PanelLine,
-  PanelRow,
-  UtilisationMeter,
-} from "./health-panel";
+import { PanelFooter, PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
 import { FAILING_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
@@ -82,12 +77,18 @@ export interface HealthCellsInput {
   blastRadius: BlastRadiusWork;
 }
 
+interface StatusDetailInput {
+  status: NodeStatus;
+  limits: StatusLimits;
+  /** The share of requests that fail, coloured, when they fail behind a quiet status. */
+  failure: ReactNode;
+  cause: NodeCause | undefined;
+}
+
 export interface StatusLimits {
   utilisation: number;
   /** Where it starts to shed, as a share. Absent when it sheds nothing before it saturates. */
   shedAbove: number | undefined;
-  /** A component that states neither a rate nor a pool has no ceiling, as a third-party API. */
-  hasCeiling: boolean;
   /** Where a stated rate limit starts to refuse, as a sentence. */
   rateLimitNote: string | undefined;
 }
@@ -129,6 +130,11 @@ const NO_HEADROOM_WORDS = "nothing to measure";
 
 const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
 
+const POOL_WAITS_MEANING =
+  "Every thread waits on a call, so it refuses requests while it still has capacity.";
+const POOL_BUSY_MEANING =
+  "Every thread is busy or waiting on a call, so it refuses the requests that do not fit.";
+
 const renderMuted = (text: string): ReactNode => (
   <span className="text-muted-foreground-subtle">{text}</span>
 );
@@ -137,33 +143,40 @@ const renderMuted = (text: string): ReactNode => (
 const getStatusTone = (status: NodeStatus): string | undefined =>
   QUIET_STATUSES.includes(status) ? undefined : TEXT_TONE[STATUS_COLOUR[status]];
 
-/** The Now panel: the meter, and its legend of where the node sheds and saturates. */
-const buildStatusDetail = (status: NodeStatus, limits: StatusLimits): ReactNode => {
-  if (status === "down") return <PanelLine>{DOWN_LINE}</PanelLine>;
+/** What the status means for this node, in one sentence, in the panel of the status. */
+const getStatusMeaning = (status: NodeStatus, cause: NodeCause | undefined): string => {
+  if (status === "queueing" && cause?.kind === "waits-on") return POOL_WAITS_MEANING;
+  return status === "queueing" ? POOL_BUSY_MEANING : STATUS_MEANING[status];
+};
 
-  const { utilisation, shedAbove, hasCeiling, rateLimitNote } = limits;
-  const statusTone = getStatusTone(status);
+/**
+ * The panel of the status: the utilisation, what the status means, and the cause with its node
+ * inline. The bar above it shows where the node sheds, so no row repeats the thresholds.
+ */
+const buildStatusDetail = ({ status, limits, failure, cause }: StatusDetailInput): ReactNode => {
+  const causeSentence = cause && <NodeCauseSentence cause={cause} />;
+  if (status === "down") {
+    return (
+      <>
+        <PanelLine>{DOWN_LINE}</PanelLine>
+        {causeSentence}
+      </>
+    );
+  }
+
+  const { utilisation, shedAbove, rateLimitNote } = limits;
   const utilisationText = formatUtilisation(utilisation, shedAbove);
+  const meaning = failure ? FAILING_MEANING : getStatusMeaning(status, cause);
+  const utilisationTone = getStatusTone(status);
   return (
     <>
-      {hasCeiling && <UtilisationMeter utilisation={utilisation} shedAbove={shedAbove} />}
-      <PanelRow label="Utilisation" value={<span className={statusTone}>{utilisationText}</span>} />
-      {hasCeiling && shedAbove !== undefined && (
-        <PanelRow
-          label="Sheds above"
-          value={
-            <span className={TEXT_TONE[STATUS_COLOUR.shedding]}>
-              {formatUtilisation(shedAbove)}
-            </span>
-          }
-        />
-      )}
-      {hasCeiling && (
-        <PanelRow
-          label="Saturates at"
-          value={<span className={TEXT_TONE[STATUS_COLOUR.saturated]}>100%</span>}
-        />
-      )}
+      <PanelRow
+        label="Utilisation"
+        value={<span className={utilisationTone}>{utilisationText}</span>}
+      />
+      {failure && <PanelRow label="Errors" value={failure} />}
+      <PanelLine>{meaning}</PanelLine>
+      {causeSentence}
       {rateLimitNote && <PanelLine>{rateLimitNote}</PanelLine>}
     </>
   );
@@ -194,14 +207,13 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
     caption: input.hasNoAnswers ? "utilisation" : input.statusValue.split(" ").slice(1).join(" "),
     name: `${input.statusLabel}, ${value}`,
     heading: <span className={figureTone}>{input.statusLabel}</span>,
-    detail: buildStatusDetail(input.status, input.limits),
   };
 };
 
 /** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
 const withCause = (
   now: HealthCellWords,
-  { failedShare, cause }: HealthCellsInput,
+  { failedShare, cause, status, limits }: HealthCellsInput,
   design: Design,
 ): HealthCellWords => {
   const failure = failedShare && (
@@ -223,13 +235,7 @@ const withCause = (
     }),
     name: causeWords ? `${name}, ${formatCause(causeWords, design)}` : name,
     cause: causeWords && <CauseLine {...causeWords} />,
-    detail: (
-      <>
-        {failure && <PanelRow label="Errors" value={failure} />}
-        {cause && <NodeCausePanelRow cause={cause} />}
-        {now.detail}
-      </>
-    ),
+    detail: buildStatusDetail({ status, limits, failure, cause }),
   };
 };
 

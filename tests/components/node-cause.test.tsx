@@ -83,6 +83,22 @@ describe("the cause of a loud status", () => {
     expect(wayOut).toHaveTextContent(/^waits onOrder ledger$/);
   });
 
+  it("is a sentence in the panel of the status, with the node it waits on as a link", async () => {
+    const { now } = open({ scenarioId: "checkout.fan-out", nodeId: "orders", trafficFactor: 8 });
+    if (!now) throw new Error("the status should be a button");
+
+    await userEvent.click(now);
+    const panel = within(await screen.findByRole("dialog", { name: "Status" }));
+
+    expect(
+      panel.getByText(
+        "Every thread waits on a call, so it refuses requests while it still has capacity.",
+      ),
+    ).toBeInTheDocument();
+    const link = panel.getByRole("button", { name: "Order ledger" });
+    expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
+  });
+
   it("is one hot shard, which names no node", () => {
     const { now, wayOut } = open({
       scenarioId: "feed.read-path",

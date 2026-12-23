@@ -6,7 +6,7 @@ import {
   type HealthCellWords,
   WorkingSweep,
 } from "@/components/canvas/inspector/health-card";
-import { PanelRow, UtilisationMeter } from "@/components/canvas/inspector/health-panel";
+import { PanelLine, PanelRow } from "@/components/canvas/inspector/health-panel";
 import { NodeHeader } from "@/components/canvas/inspector/node-header";
 import { TEXT_TONE } from "@/shared/lib/colours";
 
@@ -40,13 +40,8 @@ const NOW: HealthCellWords = {
   heading: "Healthy",
   detail: (
     <>
-      <UtilisationMeter utilisation={0.22} shedAbove={0.9} />
       <PanelRow label="Utilisation" value="22%" />
-      <PanelRow label="Sheds above" value={toned("90%")} />
-      <PanelRow
-        label="Saturates at"
-        value={<span className={TEXT_TONE["status-saturated"]}>100%</span>}
-      />
+      <PanelLine>Inside every limit it declares.</PanelLine>
     </>
   ),
 };
@@ -463,7 +458,7 @@ export const PanelsOpenBesideTheCard: Story = {
     };
 
     await userEvent.hover(cell(canvasElement, /^Healthy/));
-    await waitFor(() => expect(openPanels()[0]).toHaveTextContent(/^Healthy.*Sheds above90%/));
+    await waitFor(() => expect(openPanels()[0]).toHaveTextContent(/^Healthy.*Utilisation22%/));
     await expectBesideTheCard(openPanels()[0] ?? card);
 
     await userEvent.hover(cell(canvasElement, /^Headroom 4\.25×/));
