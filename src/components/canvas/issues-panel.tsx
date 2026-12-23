@@ -64,6 +64,8 @@ interface SubjectGroupProps {
 interface IssueRowProps {
   finding: Finding;
   onShow: () => void;
+  /** What the fix reaches, where the row stands under one subject of several: "on 3 nodes". */
+  reach?: string | undefined;
 }
 
 /** Selects what a finding is about, which the inspector then shows. */
@@ -245,7 +247,7 @@ export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * the claim selects the subjects, pressing the rule id opens the reasoning, and
  * a button inside a button is neither valid nor operable by keyboard.
  */
-export function IssueRow({ finding, onShow }: IssueRowProps) {
+export function IssueRow({ finding, onShow, reach }: IssueRowProps) {
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
 
   return (
@@ -259,6 +261,7 @@ export function IssueRow({ finding, onShow }: IssueRowProps) {
       >
         {finding.title}
       </button>
+      {reach && <span className="shrink-0 text-xs text-muted-foreground-subtle">{reach}</span>}
 
       <RuleReference finding={finding} />
     </div>
