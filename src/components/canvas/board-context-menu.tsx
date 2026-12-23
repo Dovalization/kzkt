@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import {
   ArrowLeftRight,
   BringToFront,
@@ -213,12 +215,27 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     interaction.getState().setSelection(buildNodeSelection([]));
   };
 
+  /*
+   * Where the focus was when the menu was asked for, which is where it goes back. The board takes no
+   * focus of its own, so without this a keyboard that opened the menu would start again at the top
+   * of the page.
+   */
+  const openerRef = useRef<Element | null>(null);
+  const handleOpenChange = (open: boolean) => {
+    if (open) openerRef.current = document.activeElement;
+  };
+  const findFocusAfterClose = () => {
+    // "Add node" opens the palette, which takes the focus for its search field.
+    if (interaction.getState().isPaletteOpen) return false;
+    return openerRef.current instanceof HTMLElement ? openerRef.current : true;
+  };
+
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={handleOpenChange}>
       <ContextMenuTrigger render={<div className="board" ref={hostRef} />}>
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent>
+      <ContextMenuContent finalFocus={findFocusAfterClose}>
         {selectedNodeCount > 0 && (
           <>
             <ContextMenuItem onClick={duplicate}>
