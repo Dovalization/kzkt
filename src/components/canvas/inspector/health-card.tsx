@@ -46,6 +46,8 @@ export interface HealthCellWords {
   detail?: ReactNode;
   /** Announced once when it changes: the start of a run, and its answer. */
   announcement?: string | undefined;
+  /** The answer as one phrase, on its row of Resilience: "capacity at 2×", "4 nodes go down". */
+  answer?: ReactNode;
 }
 
 interface HealthCardProps {
@@ -152,7 +154,7 @@ function CellPanel({ cell, cardRef }: CellPanelProps) {
  * A cell is a button so that a keyboard reaches it, and its panel opens on a focus as on a hover.
  * It does nothing when pressed: everything it has to say is in the panel.
  */
-function CellTrigger({ cell, cardRef, className, children }: CellTriggerProps) {
+export function CellTrigger({ cell, cardRef, className, children }: CellTriggerProps) {
   const descriptionId = useId();
   const describedBy = cell.detail ? descriptionId : undefined;
 
