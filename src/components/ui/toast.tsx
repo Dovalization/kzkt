@@ -140,14 +140,16 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
         "z-[calc(50-var(--toast-index))]",
         "h-(--toast-frontmost-height) data-expanded:h-(--toast-height)",
         "translate-y-[calc(var(--toast-index)*0.65rem)] scale-[calc(1-0.04*var(--toast-index))]",
-        "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none",
+        // Tailwind writes `translate-*` and `scale-*` to the properties of those names, not to
+        // `transform`, so the transition has to name them or they jump.
+        "transition-[translate,scale,height,opacity] duration-380 ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
         // Hovering the pile fans it out to the real per-toast offsets the
         // primitive measures, so every card is readable and clickable.
         "data-expanded:translate-y-[calc(var(--toast-offset-y)+var(--toast-index)*0.75rem)] data-expanded:scale-100",
         // Bridges the gap between two cards, or the pile would close as the pointer crosses it.
         "data-expanded:before:absolute data-expanded:before:inset-x-0 data-expanded:before:bottom-full data-expanded:before:h-3 data-expanded:before:content-['']",
-        "data-starting-style:-translate-y-2 data-starting-style:opacity-0",
-        "data-ending-style:pointer-events-none data-ending-style:opacity-0",
+        "data-starting-style:-translate-y-5 data-starting-style:scale-96 data-starting-style:opacity-0",
+        "data-ending-style:pointer-events-none data-ending-style:scale-94 data-ending-style:opacity-0 data-ending-style:duration-220",
         // Past the limit a card is inert, so it must not show.
         "data-limited:pointer-events-none data-limited:opacity-0",
         className,
@@ -210,9 +212,9 @@ function ToastAction({
 }
 
 /**
- * Half outside the corner, and drawn only while the pointer or the keyboard is in its toast. It
- * stays for a moment after the pointer leaves, so that a slip off the edge does not lose it. A
- * pointer that cannot hover always has it.
+ * Half outside the upper left corner, and drawn only while the pointer or the keyboard is in its
+ * toast. It stays for a moment after the pointer leaves, so that a slip off the edge does not lose
+ * it. A pointer that cannot hover always has it.
  */
 function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
   return (
@@ -222,14 +224,15 @@ function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
       // Base UI hides it from a screen reader while no pointer is on the pile.
       aria-hidden={false}
       className={cn(
-        "absolute -top-2.5 -right-2.5 flex size-5 items-center justify-center rounded-full border border-foreground/28 bg-accent text-muted-foreground outline-none after:absolute after:-inset-1 after:content-['']",
+        "absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full border border-foreground/28 bg-accent text-muted-foreground outline-none after:absolute after:-inset-1 after:content-['']",
         "hover:border-foreground/55 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
-        "focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90",
-        "opacity-0 transition-[opacity,scale] delay-300 duration-100 motion-reduce:duration-0",
-        "group-hover/toast:opacity-100 group-hover/toast:delay-0",
-        "group-focus-visible/toast:opacity-100 group-focus-visible/toast:delay-0",
-        "group-has-focus-visible/toast:opacity-100 group-has-focus-visible/toast:delay-0",
-        "pointer-coarse:opacity-100",
+        "focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90!",
+        // It grows as it fades, both ways, and waits a moment before it leaves.
+        "scale-70 opacity-0 transition-[opacity,scale] delay-300 duration-200 motion-reduce:duration-0",
+        "group-hover/toast:scale-100 group-hover/toast:opacity-100 group-hover/toast:delay-0",
+        "group-focus-visible/toast:scale-100 group-focus-visible/toast:opacity-100 group-focus-visible/toast:delay-0",
+        "group-has-focus-visible/toast:scale-100 group-has-focus-visible/toast:opacity-100 group-has-focus-visible/toast:delay-0",
+        "pointer-coarse:scale-100 pointer-coarse:opacity-100",
         className,
       )}
       {...props}
