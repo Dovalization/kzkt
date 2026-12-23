@@ -37,6 +37,7 @@ import {
 } from "./edge-fields";
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
+import { EdgeRouteRow } from "./edge-route-row";
 import { EdgeStatusSection } from "./edge-status";
 import { CompactHealthCard } from "./health-card";
 import { CompactHeader, InspectorHeader } from "./inspector-header";
@@ -632,6 +633,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
               </div>
             </SettingLine>
           )}
+          <EdgeRouteRow edgeId={edge.id} />
         </SettingGrid>
       </SettingGroup>
 

@@ -1784,6 +1784,11 @@ much, how long and how it fails.
   a share of the calls, after their retries. A call that the node refuses gets no answer, so it is in
   the second only as "Fails at". The first can then be 100% while the second is 45%.
 
+**The route of an edge.** The Route row is under Network and Direction, only where the user drew
+the route: a bend, or a port that the user chose. It reads "drawn by you, 2 bends", or "drawn by
+you" when only a port is the user's. Reset gives the route back to the board, and the row goes. A
+side alone is what the board chose, so it gets no row.
+
 **The fields of an edge.** The fields stand on a grid of three equal columns, with a gap of
 12 px. The label of a field is above the field, at 12 px, and the mark of its source is after
 the label, as on a node. Each field in a column starts at the same
