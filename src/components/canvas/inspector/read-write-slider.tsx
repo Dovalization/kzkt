@@ -1,8 +1,8 @@
 "use client";
 
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { cn } from "@/shared/utils/cn";
 
-import { RequestClassKindTag } from "./request-class-kind-tag";
 import { useLineDescription } from "./setting-line";
 
 import type { RequestClassKind } from "kzkt/simulation/workload";

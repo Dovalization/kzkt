@@ -14,6 +14,7 @@ import {
   getFlowTracks,
 } from "@/board/edge-badges";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { getTrackLevel } from "@/render/edge-layer";
 import {
   MODE_COLOUR,
@@ -27,7 +28,6 @@ import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
-import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";

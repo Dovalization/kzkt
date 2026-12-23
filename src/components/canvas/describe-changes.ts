@@ -21,6 +21,10 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
   return "per request class";
 };
 
+/** `assumed` in a file is the import's figure, and a line of history says so. */
+const getSourceWords = (source: string): string =>
+  source === "assumed" ? "filled in by the import" : source;
+
 /**
  * What changed between two designs, as lines somebody can read. A plain module: no React, no hooks, no
  * store. `commit-log.tsx` is the caller.
@@ -29,10 +33,6 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
  * the node actually exists on: a removed node is not in the current design, and looking it up there
  * would print a truncated id for the one case the line is about.
  */
-/** `assumed` in a file is the import's figure, and a line of history says so. */
-const getSourceWords = (source: string): string =>
-  source === "assumed" ? "filled in by the import" : source;
-
 export const describeChanges = (
   diff: DesignDiff,
   beforeDesign: Design,

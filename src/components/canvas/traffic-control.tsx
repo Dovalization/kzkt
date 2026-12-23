@@ -5,9 +5,9 @@ import { Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
-import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { useSolution, useSolveInput } from "./solution-provider";

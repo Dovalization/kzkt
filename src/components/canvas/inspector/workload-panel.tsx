@@ -14,6 +14,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { sharePercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -24,7 +25,6 @@ import { BaseRateInput } from "./base-rate-input";
 import { BaseRatePanel } from "./base-rate-panel";
 import { buildRequestClassId } from "./build-request-class-id";
 import { FieldSelect } from "./field-select";
-import { RequestClassKindTag } from "./request-class-kind-tag";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
