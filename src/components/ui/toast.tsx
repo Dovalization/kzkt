@@ -242,6 +242,46 @@ function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
   );
 }
 
+/** How long after the toast before it each one closes, when all of them are cleared. */
+const CLEAR_STEP_MS = 60;
+
+/**
+ * The button that closes every toast, above the upper right corner of the pile. It is a small round
+ * ✕ that opens into its words while the pointer or the keyboard is on it, and it is drawn only
+ * while the pile is spread. The strip that holds it belongs to the pile, so that the pointer can
+ * reach the button without closing the pile on the way.
+ */
+function ToastClearAll({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 -top-9.5 z-60 h-9.5 group-data-expanded/pile:pointer-events-auto">
+      <button
+        type="button"
+        data-slot="toast-clear-all"
+        aria-label="Clear all"
+        onClick={onClear}
+        className={cn(
+          "group/clear absolute top-0.5 right-0 flex h-6.5 w-6.5 origin-right items-center justify-center overflow-hidden rounded-full border border-foreground/28 bg-accent text-xs font-medium whitespace-nowrap text-muted-foreground outline-none",
+          "hover:w-19 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
+          "focus-visible:w-19 focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+          "scale-70 opacity-0 transition-[opacity,scale,width] duration-[200ms,200ms,260ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
+          "group-data-expanded/pile:scale-100 group-data-expanded/pile:opacity-100",
+        )}
+      >
+        <X
+          aria-hidden
+          className="absolute size-3 transition-opacity duration-150 group-hover/clear:opacity-0 group-focus-visible/clear:opacity-0 motion-reduce:transition-none"
+        />
+        <span
+          aria-hidden
+          className="absolute opacity-0 transition-opacity duration-150 group-hover/clear:opacity-100 group-focus-visible/clear:opacity-100 motion-reduce:transition-none"
+        >
+          Clear all
+        </span>
+      </button>
+    </div>
+  );
+}
+
 /** One flat tint for the whole card, and its edge in the same tone. */
 const TOAST_TONE: Record<ToastType, string> = {
   success: "bg-muted ring-foreground/18",
@@ -281,6 +321,17 @@ const SAID_BY_ITS_ALERT = { "aria-hidden": false, "aria-live": "off" } as const;
 function ToastPile() {
   const { toasts, update, close } = ToastPrimitive.useToastManager();
   const closedAtMs = useRef(Number.NEGATIVE_INFINITY);
+  const openToasts = toasts.filter((item) => item.transitionStatus !== "ending");
+
+  // From the back of the pile to the front, so that the card under the pointer goes last.
+  const clearAll = () => {
+    [...openToasts].reverse().forEach(({ id }, position) => {
+      setTimeout(() => {
+        close(id);
+      }, position * CLEAR_STEP_MS);
+    });
+  };
+
   const closingIds = toasts
     .filter((item) => item.transitionStatus === "ending")
     .map((item) => item.id)
@@ -311,6 +362,7 @@ function ToastPile() {
 
   return (
     <ToastViewport
+      className="group/pile"
       onMouseLeave={restartTimes}
       onBlur={restartTimesOnLeave}
       onClickCapture={handleEarlyPress}
@@ -338,6 +390,7 @@ function ToastPile() {
           </ToastContent>
         </Toast>
       ))}
+      {openToasts.length > 1 && <ToastClearAll onClear={clearAll} />}
     </ToastViewport>
   );
 }
