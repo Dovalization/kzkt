@@ -453,6 +453,26 @@ describe("one client's read/write split", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("keeps the order and all else of the two classes, where the write stands first", () => {
+    const writeFirst: WorkloadInput = {
+      rps: 1000,
+      requestClasses: [
+        {
+          id: "checkout",
+          label: "Checkout",
+          entryNodeId: "web",
+          kind: "write",
+          traffic: { share: 0.3 },
+        },
+        { id: "status", label: "Order status", entryNodeId: "web", traffic: { share: 0.7 } },
+      ],
+    };
+
+    const next = withClientWriteShare(writeFirst, "web", 0.3);
+
+    expect(next).toEqual(writeFirst);
+  });
+
   it("returns the workload unchanged for a client that sends nothing on a share", () => {
     expect(withClientWriteShare(twoClients, "nobody", 0.5)).toBe(twoClients);
   });

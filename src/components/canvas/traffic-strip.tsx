@@ -4,7 +4,12 @@ import { useEffect, useId, useRef } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
-import { readWriteRequestClassesFrom, toSimpleWorkload, withRps } from "kzkt/simulation/workload";
+import {
+  toSimpleWorkload,
+  withClientWriteShare,
+  withEntryNode,
+  withRps,
+} from "kzkt/simulation/workload";
 import { ChevronDown, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -143,20 +148,13 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     const current = store.getState().workload;
     const currentSimple = toSimpleWorkload(current);
     if (!currentSimple) return;
-    store.getState().setWorkload({
-      ...current,
-      requestClasses: readWriteRequestClassesFrom(currentSimple.source, share),
-    });
+    store.getState().setWorkload(withClientWriteShare(current, currentSimple.source, share));
   };
 
   const setSource = (source: string): void => {
     const current = store.getState().workload;
-    const currentSimple = toSimpleWorkload(current);
-    if (!currentSimple) return;
-    store.getState().setWorkload({
-      ...current,
-      requestClasses: readWriteRequestClassesFrom(source, currentSimple.writeShare),
-    });
+    if (!toSimpleWorkload(current)) return;
+    store.getState().setWorkload(withEntryNode(current, source));
   };
 
   return (

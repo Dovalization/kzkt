@@ -76,8 +76,8 @@ describe("a client's traffic in its inspector", () => {
       requestClass.traffic,
     ]);
     expect(shares).toEqual([
-      ["browse", { share: 0.8 }],
       ["orders", { share: 0.2 }],
+      ["browse", { share: 0.8 }],
     ]);
   });
 

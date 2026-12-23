@@ -286,15 +286,25 @@ const toFreeId = (wanted: string, taken: ReadonlySet<string>): string => {
   return free ?? wanted;
 };
 
+/** Every request class enters at this node, and is otherwise as it was. */
+export const withEntryNode = (workload: WorkloadInput, entryNodeId: string): WorkloadInput => ({
+  ...workload,
+  requestClasses: workload.requestClasses.map((requestClass) => ({
+    ...requestClass,
+    entryNodeId,
+  })),
+});
+
 /**
  * The workload with one client's read/write split set, and every other request class as it was.
  *
  * The client's request classes on a share become one read class and one write class, in the place
  * of the first of them, and their two shares add up to what the client's shares did, so the
- * client's rate and every other client's rate do not move. The read keeps the id, `payloadBytes`
- * and `color` of the client's first read class, and the write those of its first write class. A
- * request class on a fixed rate is not part of the split and stays. A client with no request
- * class on a share sends nothing to split, and the workload comes back unchanged.
+ * client's rate and every other client's rate do not move. The read is the client's first read
+ * class with a new share, and the write its first write class: the id, the name and all else stay,
+ * and so does their order, so an edge that names a class still names it. A request class on a
+ * fixed rate is not part of the split and stays. A client with no request class on a share sends
+ * nothing to split, and the workload comes back unchanged.
  */
 export const withClientWriteShare = (
   workload: WorkloadInput,
@@ -321,30 +331,19 @@ export const withClientWriteShare = (
   );
   const readId = firstRead?.id ?? toFreeId(`${clientId}-read`, keptIds);
   const writeId = firstWrite?.id ?? toFreeId(`${clientId}-write`, new Set([...keptIds, readId]));
-  const getCarriedFields = (requestClass: RequestClass | undefined) => ({
-    ...(requestClass?.payloadBytes === undefined
-      ? {}
-      : { payloadBytes: requestClass.payloadBytes }),
-    ...(requestClass?.color === undefined ? {} : { color: requestClass.color }),
-  });
-  const pair: RequestClass[] = [
-    {
-      id: readId,
-      label: firstRead?.label ?? "Reads",
-      entryNodeId: clientId,
-      kind: "read",
-      traffic: { share: clientShare * (1 - writeShare) },
-      ...getCarriedFields(firstRead),
-    },
-    {
-      id: writeId,
-      label: firstWrite?.label ?? "Writes",
-      entryNodeId: clientId,
-      kind: "write",
-      traffic: { share: clientShare * writeShare },
-      ...getCarriedFields(firstWrite),
-    },
-  ];
+  // Each class keeps all that it has but its entry and its share.
+  const read: RequestClass = {
+    ...(firstRead ?? { id: readId, label: "Reads", kind: "read" }),
+    entryNodeId: clientId,
+    traffic: { share: clientShare * (1 - writeShare) },
+  };
+  const write: RequestClass = {
+    ...(firstWrite ?? { id: writeId, label: "Writes", kind: "write" }),
+    entryNodeId: clientId,
+    traffic: { share: clientShare * writeShare },
+  };
+  const isWriteFirst = replaced[0]?.kind === "write";
+  const pair = isWriteFirst ? [write, read] : [read, write];
 
   const firstReplaced = replaced[0];
   return {
