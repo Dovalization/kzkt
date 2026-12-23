@@ -60,6 +60,12 @@ const nextConfig: NextConfig = {
    */
   async headers() {
     return [
+      // Only the app itself may put one of its pages in a frame. Not `'none'`: Storybook is served
+      // from this origin, and its manager frames its own preview.
+      {
+        source: "/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }],
+      },
       {
         source: "/storybook/assets/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
