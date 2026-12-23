@@ -102,7 +102,7 @@ interface NoteGroupProps {
 }
 
 /**
- * The ceiling a fleet gets when autoscaling is switched on.
+ * The ceiling that a fleet gets when autoscaling is switched on.
  *
  * Turning it on has to write a number, because `maxReplicas` is required —
  * "an autoscaler with no ceiling is not a thing anyone deploys". Four times the
