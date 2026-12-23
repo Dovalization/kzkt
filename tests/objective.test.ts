@@ -292,6 +292,15 @@ describe("a design that carries none of its traffic", () => {
 
     expect(carriesItsTraffic(design([client, server], [elsewhere]), workload)).toBe(false);
     expect(carriesItsTraffic(design([client, server], [edge]), workload)).toBe(true);
+
+    // One class of two carried is traffic carried: the design does something with it.
+    const writes = { id: "writes", label: "Writes", entryNodeId: "client", kind: "write" as const };
+    const both = {
+      ...workload,
+      requestClasses: [...workload.requestClasses, { ...writes, traffic: { share: 1 } }],
+    };
+    const readsOnly = { ...edge, carries: ["reads"] };
+    expect(carriesItsTraffic(design([client, server], [readsOnly]), both)).toBe(true);
   });
 
   it("an edge INTO the entry node is not the entry carrying anything", () => {
