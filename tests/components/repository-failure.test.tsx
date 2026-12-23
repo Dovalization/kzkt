@@ -1,12 +1,19 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
 
 const binding = vi.hoisted(() => ({
-  snapshot: { state: "saved", failure: undefined as string | undefined, branch: "main" },
+  snapshot: {
+    state: "saved",
+    failure: undefined as string | undefined,
+    branch: "main",
+    commitsAhead: 1,
+  },
+  home: {},
   sync: vi.fn(() => Promise.resolve("current")),
+  push: vi.fn(() => Promise.resolve(true)),
   bundle: vi.fn(() => Promise.resolve(undefined)),
 }));
 
@@ -15,7 +22,7 @@ vi.mock("@/components/canvas/design-provider", () => ({
 }));
 
 const showWith = (state: string, failure?: string) => {
-  binding.snapshot = { state, failure, branch: "main" };
+  binding.snapshot = { state, failure, branch: "main", commitsAhead: 1 };
   render(<RepositoryFailure />);
 };
 
@@ -24,18 +31,21 @@ describe("what the repository popover says when something is wrong", () => {
     vi.clearAllMocks();
   });
 
-  it("offers to try again, and keeps the provider's words, when it cannot reach the repository", async () => {
+  it("offers to try again, which syncs and then pushes what was not sent", async () => {
     showWith("unreachable", "HTTP Error: 502 Bad Gateway");
 
     expect(screen.getByText(/Your changes are safe in this browser/)).toBeVisible();
     expect(screen.getByText("HTTP Error: 502 Bad Gateway")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
+    await waitFor(() => {
+      expect(binding.push).toHaveBeenCalled();
+    });
     expect(binding.sync).toHaveBeenCalled();
   });
 
-  it("offers the choice of a version where the edits were not reapplied", async () => {
-    showWith("conflicted", "main is at 1a2b3c4 on the remote and this clone has work of its own.");
+  it("offers the choice of a version after a push that the remote refused", async () => {
+    showWith("behind", "main is at 1a2b3c4 on the remote and this clone has work of its own.");
 
     await userEvent.click(screen.getByRole("button", { name: "Choose a version" }));
 

@@ -5,9 +5,8 @@ import { needsAttention } from "@/workspace/local-repository-state";
 
 import { useRepositoryBinding } from "./design-provider";
 import { downloadBackup } from "./download-backup";
-
-/** How the binding begins a failure to write, which a backup answers and a second try does not. */
-const STORAGE_FAILURE_START = "Could not write to this browser's storage";
+import { STORAGE_FAILURE_START } from "./repository-snapshot";
+import { syncAndSend } from "./sync-repository";
 
 interface ProblemProps {
   text: string;
@@ -28,19 +27,26 @@ export function RepositoryFailure() {
   const { state, failure } = repository.snapshot;
   const isSaidElsewhere = state === "not-connected" || state === "absent";
   if (isSaidElsewhere) return null;
-  if (!needsAttention(state)) return failure ? <p className="text-xs">{failure}</p> : null;
+  // A push that the remote refused: it holds work this copy does not, and the user chooses.
+  const isChoiceOpen = state === "behind";
+  if (!needsAttention(state) && !isChoiceOpen) {
+    return failure ? <p className="text-xs">{failure}</p> : null;
+  }
 
   const sync = (): void => {
     void repository.sync();
+  };
+  const handleTryAgain = (): void => {
+    void syncAndSend(repository);
   };
   const handleBackup = (): void => {
     downloadBackup(repository);
   };
 
-  if (state === "conflicted") {
+  if (isChoiceOpen) {
     return (
       <Problem
-        text={failure ?? "Edits not reapplied"}
+        text={failure ?? "The repository has work that this browser does not."}
         actionName="Choose a version"
         onAction={sync}
       />
@@ -56,7 +62,7 @@ export function RepositoryFailure() {
       text="Cannot reach the repository. Your changes are safe in this browser."
       detail={failure}
       actionName="Try again"
-      onAction={sync}
+      onAction={handleTryAgain}
     />
   );
 }
