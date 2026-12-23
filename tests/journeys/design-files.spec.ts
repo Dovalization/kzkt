@@ -35,8 +35,8 @@ const exportedDesignFile = async (page: Page): Promise<DesignFile> => {
 /**
  * A design file into the app and out of it again.
  *
- * The three tests share one seeded design, so they run in order in one worker, and the suite empties
- * the workspace when it ends.
+ * The tests share one seeded design, so they run in order in one worker, and the suite empties the
+ * workspace when it ends.
  */
 test.describe("a design file", () => {
   test.describe.configure({ mode: "default" });
@@ -56,45 +56,23 @@ test.describe("a design file", () => {
     await page.context().close();
   });
 
-  test("opens with the workload that the file carries", async () => {
+  test("goes in by the form, and comes out the same by the board and by the list", async () => {
     const { page, seeded } = suite.get();
     await page.goto(seeded.address);
     await waitForBoard(page);
-
     const workload = await page.evaluate(() => window.designStore?.getState().workload);
-    const shares = Object.fromEntries(
-      (workload?.requestClasses ?? []).map((segment) => [
-        segment.id,
-        "share" in segment.traffic ? segment.traffic.share : undefined,
-      ]),
-    );
-
     expect(workload?.rps).toBe(source.workload.rps);
-    expect(shares).toEqual({ checkout: 0.3, status: 0.7 });
-  });
-
-  test("the board exports the file that it opened", async () => {
-    const { page, seeded } = suite.get();
-    await page.goto(seeded.address);
-    await waitForBoard(page);
 
     await page.getByRole("button", { name: /— main$/ }).click();
     await page.getByRole("button", { name: "Export design file" }).click();
-    const exported = await exportedDesignFile(page);
+    const fromBoard = await exportedDesignFile(page);
+    expect(Object.keys(fromBoard.nodes)).toEqual(Object.keys(source.nodes));
+    expect(fromBoard.workload).toEqual(source.workload);
 
-    expect(Object.keys(exported.nodes)).toEqual(Object.keys(source.nodes));
-    expect(exported.workload).toEqual(source.workload);
-  });
-
-  test("the designs list exports the same file", async () => {
-    const { page, seeded } = suite.get();
     await page.goto("/designs");
-
     await page.getByRole("button", { name: `Export ${seeded.name}` }).click();
-    const exported = await exportedDesignFile(page);
-
-    expect(Object.keys(exported.nodes)).toEqual(Object.keys(source.nodes));
-    expect(exported.workload).toEqual(source.workload);
+    const fromList = await exportedDesignFile(page);
+    expect(fromList).toEqual(fromBoard);
   });
 
   test("keeps the design encrypted in this browser's storage", async () => {

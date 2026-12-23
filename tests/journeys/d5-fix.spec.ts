@@ -46,6 +46,10 @@ test.describe("a visitor with a warning", () => {
   };
 
   test("D5.2: the fix is one step, and one undo reverts it", async ({ page }) => {
+    // A new design from the scenario's starter, so nothing grades it.
+    await expect(page).toHaveURL(/\/designs\/local\/public\/[a-z]+-[a-z]+$/);
+    await expect(page.getByText("Objectives")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
     const edgesBefore = await edgesOfTheDesign(page);
 
     await openFixPreview(page);

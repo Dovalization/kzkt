@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 
 const SCENARIO = "/scenarios/checkout.fan-out";
 const SCENARIO_TITLE = "The checkout that retries itself down";
+const FINDING_TITLE = "Retries with no timeout";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -44,7 +45,7 @@ test.describe("a visitor", () => {
     await emptyWorkspace(page);
   });
 
-  test("opens a scenario from the menu", async ({ page }) => {
+  test("opens a scenario from the menu, submits it, and then sees the issues", async ({ page }) => {
     await page.goto("/");
     await page
       .getByRole("listitem")
@@ -55,6 +56,14 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
     await expect(page.getByRole("button", { name: /open Issues/i })).toHaveCount(0);
+    await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: new RegExp(`^${SCENARIO_TITLE}`), expanded: false })
+      .click();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+
+    await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
   });
 
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({
@@ -77,34 +86,5 @@ test.describe("a visitor", () => {
     await waitForBoard(other);
     await expect.poll(() => firstNodeReplicas(other)).toBe(before + 2);
     await other.close();
-  });
-
-  test("submits an attempt, and the findings show", async ({ page }) => {
-    await page.goto(SCENARIO);
-    await waitForBoard(page);
-    await expect(page.getByText("Retries with no timeout")).toHaveCount(0);
-
-    await page
-      .getByRole("button", { name: new RegExp(`^${SCENARIO_TITLE}`), expanded: false })
-      .click();
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-
-    await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
-  });
-
-  test("opens the starter as a new design, with findings and no objectives", async ({ page }) => {
-    await page.goto(SCENARIO);
-    await waitForBoard(page);
-    await page.getByRole("link", { name: "New design from this starter" }).click();
-
-    await expect(page).toHaveURL(/\/designs\/local\/public\/[a-z]+-[a-z]+$/);
-    await waitForBoard(page);
-    const description = await page.evaluate(
-      () => window.designStore?.getState().design.meta?.description,
-    );
-    expect(description).toBe(SCENARIO_TITLE);
-    await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
-    await expect(page.getByText("Objectives")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
   });
 });
