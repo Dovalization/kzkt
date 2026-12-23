@@ -13,7 +13,12 @@ import {
   listBranches,
   readCurrentBranch,
 } from "@/workspace/storage/refs";
-import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
+import {
+  findBranchesHolding,
+  initRepository,
+  readFile,
+  writeFile,
+} from "@/workspace/storage/working-tree";
 
 /**
  * Branching, moving, and undoing — the step that is thin because git is doing it.
@@ -78,6 +83,20 @@ describe("branching", () => {
     expect(await readLog(workspace, repo)).toHaveLength(2);
     await checkoutBranch(workspace, repo, "main");
     expect(await readLog(workspace, repo)).toHaveLength(1);
+  });
+});
+
+describe("finding the branches that hold a design", () => {
+  it("names only the branch where the file was committed", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, "ledger.design.yaml", "replicas: 1\n");
+    await commit(workspace, repo, "add ledger", AUTHOR);
+    await checkoutBranch(workspace, repo, "main");
+
+    expect(
+      await findBranchesHolding(workspace, repo, "ledger.design.yaml", ["main", "scale-up"]),
+    ).toEqual(["scale-up"]);
   });
 });
 
