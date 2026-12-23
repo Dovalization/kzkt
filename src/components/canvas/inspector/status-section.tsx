@@ -1,5 +1,7 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
+
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -7,7 +9,7 @@ import { splitFigure } from "./inspector-header";
 import { NoValue } from "./reading";
 
 import type { Tone } from "@/shared/lib/colours";
-import type { ReactNode } from "react";
+import type { FocusEvent, ReactNode } from "react";
 
 export type StatusSize = "inspector" | "card";
 
@@ -166,6 +168,24 @@ export function StatusSection({
   const sizes = SIZE[size];
   const isText = nameAs === "text";
   const hasMeasures = Boolean(bar) || figures.length > 0;
+  const wordRef = useRef<HTMLSpanElement>(null);
+  const measuresRef = useRef<HTMLDivElement>(null);
+
+  const isFocusInMeasures = useRef(false);
+  const recordWhereTheFocusIs = (event: FocusEvent<HTMLDivElement>): void => {
+    isFocusInMeasures.current = measuresRef.current?.contains(event.target) ?? false;
+  };
+
+  // A name that folds away with the focus, or that the fold replaces, would leave the keyboard on
+  // the page, so the status word takes the focus.
+  useLayoutEffect(() => {
+    if (!isCompact || !isFocusInMeasures.current) return;
+    isFocusInMeasures.current = false;
+    const focused = document.activeElement;
+    const isFocusLost = focused === null || focused === document.body;
+    if (!isFocusLost && !measuresRef.current?.contains(focused)) return;
+    wordRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus();
+  }, [isCompact]);
 
   return (
     <div
@@ -174,11 +194,15 @@ export function StatusSection({
       data-name-as={nameAs}
       data-compact={isCompact}
       inert={isText}
+      onFocus={recordWhereTheFocusIs}
       className="flex flex-col py-3"
     >
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2", sizes.margin)}>
         <span className={cn("flex h-6 items-center", sizes.icon)}>{icon}</span>
-        <span className={cn("flex h-6 min-w-0 items-center text-foreground", sizes.word)}>
+        <span
+          ref={wordRef}
+          className={cn("flex h-6 min-w-0 items-center text-foreground", sizes.word)}
+        >
           {word}
         </span>
         {corner ? (
@@ -215,6 +239,7 @@ export function StatusSection({
 
       {hasMeasures && (
         <div
+          ref={measuresRef}
           data-slot="status-measures"
           inert={isCompact}
           className={cn(
