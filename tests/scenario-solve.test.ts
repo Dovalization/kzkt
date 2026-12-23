@@ -85,16 +85,14 @@ describe("solving the feed scenario", () => {
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
   });
 
-  it("scales with the slider and keeps the split", () => {
+  // The split at 4× is in the table of the declared loads, below.
+  it("solves four times the total at 4× on the slider", () => {
     const result = solve(
       { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 4 },
       { components: COMPONENTS },
     );
 
     expect(result.system.totalRps).toBe(16000);
-    expect(toRequestClassEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual([
-      15200, 800,
-    ]);
   });
 
   it("holds to four times its load, and gives way at eight", () => {

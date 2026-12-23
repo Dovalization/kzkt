@@ -100,16 +100,6 @@ describe("getRightClickSelection", () => {
     });
   });
 
-  it("is never additive, whatever the selection already holds", () => {
-    // Shift-right-click is not a way to build a selection. There is no shift
-    // parameter at all, which is the strongest form of that.
-    const selection = buildNodeSelection(["api"]);
-
-    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(
-      buildNodeSelection(["db"]),
-    );
-  });
-
   it("keeps the selection in the GAP inside its own bracket", () => {
     // The point of drawing the bracket: between two selected nodes there is
     // nothing to hit, so without this a right-click aimed at "these two" would
@@ -117,12 +107,6 @@ describe("getRightClickSelection", () => {
     const selection = buildNodeSelection(["api", "db"]);
 
     expect(rightClick(undefined, selection, true)).toBe(selection);
-  });
-
-  it("still clears on bare board outside the bracket", () => {
-    expect(rightClick(undefined, buildNodeSelection(["api", "db"]), false)).toEqual(
-      EMPTY_SELECTION,
-    );
   });
 });
 

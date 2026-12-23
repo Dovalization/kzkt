@@ -101,21 +101,7 @@ describe("a local design", () => {
     );
   });
 
-  it("says so when no repository in the store holds the name", async () => {
-    render(
-      <LocalDesign
-        accountStore={undefined}
-        workspaceId="local-design-none"
-        design="checkout"
-        author={AUTHOR}
-        account={null}
-      />,
-    );
-
-    expect(await screen.findByText("This browser has no design called checkout.")).toBeVisible();
-  });
-
-  it("gives that page a main landmark and a heading for its sentence", async () => {
+  it("says in a heading of a main landmark that no repository in the store holds the name", async () => {
     render(
       <LocalDesign
         accountStore={undefined}
