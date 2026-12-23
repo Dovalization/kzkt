@@ -140,7 +140,11 @@ describe("what publishing says when it ends", () => {
     render(<Toaster />);
     await openWithTargets([DESIGNS]);
     await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
-    const toast = (await screen.findByText(title)).closest<HTMLElement>("[data-slot=toast]");
+    // An error's title stands twice: in its card, and in the alert that says it.
+    const titles = await screen.findAllByText(title);
+    const toast = titles
+      .map((node) => node.closest<HTMLElement>("[data-slot=toast]"))
+      .find(Boolean);
     if (!toast) throw new Error("the message should be in a toast");
     return { text: toast.textContent, icon: toast.querySelector("[data-slot=toast-icon] svg") };
   };
@@ -160,6 +164,6 @@ describe("what publishing says when it ends", () => {
     const { text, icon } = await publishAndReadToast("That could not be published");
 
     expect(text).toContain("Commit your changes first, then publish.");
-    expect(icon).toHaveClass("lucide-octagon-x");
+    expect(icon).toHaveClass("lucide-x");
   });
 });
