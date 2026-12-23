@@ -378,8 +378,8 @@ export interface FindingSubject {
  *
  * `title` names the finding in three or four words — what a collapsed row shows
  * and what someone scanning reads. `message` is the specific claim about this
- * design. `explain` is the paragraph that teaches, shown when the user asks
- * why.
+ * design. `meaning` and `howToFix` teach, under the headings "What it means" and
+ * "How to fix it", and show when the user asks why.
  */
 export interface Finding {
   ruleId: string;
@@ -387,5 +387,6 @@ export interface Finding {
   subjects: FindingSubject[];
   title: string;
   message: string;
-  explain: string;
+  meaning: string;
+  howToFix: string;
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * `kzkt explain` gives the person who met a finding's id on a pull request the
- * paragraphs the board shows when they ask why. Every id a finding can carry
+ * two texts the board shows when they ask why. Every id a finding can carry
  * has to explain, or the command fails the one person it exists for.
  */
 
@@ -40,7 +40,8 @@ describe("kzkt explain", () => {
 
       expect(exitCode).toBe(OK);
       expect(output).toContain(`${rule.id}\n${rule.title} (${rule.severity}, a rule)`);
-      expect(output).toContain(opening(rule.explain));
+      expect(output).toContain(`What it means\n${opening(rule.meaning)}`);
+      expect(output).toContain(`How to fix it\n${opening(rule.howToFix)}`);
     });
   });
 
@@ -52,7 +53,8 @@ describe("kzkt explain", () => {
       expect(output).toContain(
         `${finding.ruleId}\n${finding.title} (${finding.severity}, from the solver)`,
       );
-      expect(output).toContain(opening(finding.explain));
+      expect(output).toContain(`What it means\n${opening(finding.meaning)}`);
+      expect(output).toContain(`How to fix it\n${opening(finding.howToFix)}`);
     });
   });
 

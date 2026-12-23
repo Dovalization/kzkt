@@ -4,26 +4,31 @@ import type { Fix, Rule, Severity } from "kzkt/registry/rule";
 
 /**
  * What a finding means, for the person who met its id on a pull request and
- * has no app open. The same paragraphs the board shows when they ask why.
+ * has no app open. The same two texts the board shows when they ask why.
  */
 
 export interface SolverFindingText {
   ruleId: string;
   severity: Severity;
   title: string;
-  explain: string;
+  meaning: string;
+  howToFix: string;
 }
 
 /** One paragraph broken into lines at a word, never inside one. */
 const wrapParagraph = (paragraph: string): string => wrap(paragraph, "");
 
-const formatParagraphs = (text: string): string =>
-  text
-    .split("\n")
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "")
-    .map(wrapParagraph)
-    .join("\n\n");
+/** The two texts of a finding, under the headings that the board gives them. */
+const formatExplanation = (
+  { meaning, howToFix }: Pick<Rule, "meaning" | "howToFix">,
+  paint: Paint,
+): readonly string[] => [
+  paint("What it means", "bold"),
+  wrapParagraph(meaning),
+  "",
+  paint("How to fix it", "bold"),
+  wrapParagraph(howToFix),
+];
 
 /** The id, then the title in bold and the severity in its colour. */
 const formatHeading = (
@@ -46,7 +51,7 @@ const formatRuleText = (rule: Rule, paint: Paint): string =>
   [
     ...formatHeading(rule.id, rule.title, rule.severity, "a rule", paint),
     "",
-    formatParagraphs(rule.explain),
+    ...formatExplanation(rule, paint),
     ...(rule.fix === undefined
       ? []
       : ["", wrapParagraph(FIX_SENTENCES[rule.fix.kind](rule.fix.field))]),
@@ -65,7 +70,7 @@ const formatSolverText = (finding: SolverFindingText, paint: Paint): string =>
   [
     ...formatHeading(finding.ruleId, finding.title, finding.severity, "from the solver", paint),
     "",
-    formatParagraphs(finding.explain),
+    ...formatExplanation(finding, paint),
   ].join("\n");
 
 const formatListing = (

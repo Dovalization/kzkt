@@ -218,9 +218,9 @@ export function useEdgePanelContent(
           tone={SEVERITY_COLOUR[finding.severity]}
           icon={<StatusIcon severity={finding.severity} aria-hidden className="size-4" />}
           title={finding.title}
-          // `message`, not `explain`. The claim about THIS design is what a
-          // hover is for; the paragraph that teaches is four lines long and the
-          // Issues panel already has a disclosure for it.
+          // `message`, not `meaning`. The claim about THIS design is what a
+          // hover is for; the texts that teach have a disclosure in the Issues
+          // panel.
           body={finding.message}
         />
       )}

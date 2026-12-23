@@ -8,13 +8,13 @@ message: >-
   This fleet has grown to its max replicas and still cannot serve what arrives.
   The traffic above its capacity is refused.
 
-explain: >-
-  At its max replicas, an autoscaling fleet is a fixed fleet again. The design
-  says the fleet grows, so the reading looks safe when it is not.
+meaning: >-
+  The design says that this fleet grows with the traffic, so it looks safer
+  than it is. From here on, more traffic only means more refused requests.
 
-  If your platform allows more replicas, raise the max replicas to match. If the
-  max replicas is a budget, the refused traffic is its price at this load: make
-  each replica do more, or send the fleet less.
+howToFix: >-
+  Raise Max replicas if your platform allows it. If the limit is a budget,
+  make each replica do more, or send the fleet fewer requests.
 
 # The partner of `scale.fixed-fleet-saturated`, which matches `autoscales:
 # false`. No archetype list here: a policy to grow is something the design

@@ -7,19 +7,14 @@ message: >-
   One cache serves most of these reads. If it goes, every one of them lands on
   the store behind it at once.
 
-explain: >-
-  At an 85% hit rate it holds back about seven times the load the store sees
-  now.
+meaning: >-
+  The store now gets at most one in five of the reads that reach this cache.
+  If the cache stops, the store gets all of them at once: at least five times
+  as many.
 
-  Restart it, deploy it or lose its host, and that load lands on the store at
-  once, with no change in traffic. The data is safe, so this is not "One
-  replica holding state": the risk is to the store behind the cache.
-
-  Add replicas, so a loss is partial. Or give the store enough room to take
-  the traffic cold.
-
-  Cache warming and request coalescing are real answers too, and the model
-  does not show them.
+howToFix: >-
+  Add a replica, so that the loss of one is only a partial loss. Or give the
+  store enough capacity for all of these reads.
 
 match:
   kind: edge

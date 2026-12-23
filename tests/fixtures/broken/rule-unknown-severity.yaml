@@ -5,7 +5,8 @@ id: retry.broken-severity
 severity: critical
 title: Retry with no timeout
 message: This edge retries a call that can wait forever.
-explain: Attempts multiply the load without bounding the wait.
+meaning: Attempts multiply the load without bounding the wait.
+howToFix: Repair it.
 match:
   kind: edge
   where:

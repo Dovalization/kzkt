@@ -97,7 +97,8 @@ describe("Rule", () => {
       severity: "error",
       title: "Retry with no timeout",
       message: "This edge retries a call that can wait forever.",
-      explain: "Attempts multiply the load without bounding the wait.",
+      meaning: "Attempts multiply the load without bounding the wait.",
+      howToFix: "Set a timeout.",
       match: {
         kind: "edge",
         where: { edge: { hasRetry: true, hasTimeout: false } },
@@ -116,7 +117,8 @@ describe("Rule", () => {
       severity: "error",
       title: "Retry storm",
       message: "Retries pile load onto a saturated node.",
-      explain: "Retries land on a node that is already full.",
+      meaning: "Retries land on a node that is already full.",
+      howToFix: "Add replicas to it.",
       match: { kind: "edge", where: { edge: { hasRetry: true } } },
     });
 

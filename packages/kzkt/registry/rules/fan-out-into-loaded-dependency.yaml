@@ -7,15 +7,14 @@ message: >-
   Each request on this edge becomes several calls, and its target is close to
   its limit or past it.
 
-explain: >-
-  The fan-out is where this load comes from, and it grows with the traffic. The
-  formula of the called node's utilisation shows this edge's share. The ⓘ after
-  its status opens it.
+meaning: >-
+  The target gets the traffic of this edge times the fan-out. It is at 80% of
+  its capacity or more, so a small rise in traffic can fill it.
 
-  Two levers, and removing calls is usually the cheaper one. Scaling the
-  dependency buys capacity in steps. Removing a call, by batching the calls,
-  caching one or storing the second read with the first, removes it at every
-  traffic level at once.
+howToFix: >-
+  Make fewer calls for each request: batch them, cache one, or store the data
+  together. Or add replicas to the target. The suggested fix sets the fan-out
+  to 1, so your code must then make only one call.
 
 # 0.8 sits deliberately below every registry component's `shedAbove` (0.9-0.99):
 # the dependency is under real strain but not yet actively shedding, which fits

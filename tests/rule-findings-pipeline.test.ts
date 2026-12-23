@@ -89,7 +89,8 @@ const rule = (id: string, severity: Rule["severity"], match: Matcher, rest: Part
     severity,
     title: id,
     message: `${id} fired`,
-    explain: `why ${id} fired`,
+    meaning: `why ${id} fired`,
+    howToFix: `what to do about ${id}`,
     match,
     ...rest,
   }) satisfies Rule;
@@ -132,7 +133,8 @@ describe("evaluateRules", () => {
 
     expect(finding?.title).toBe("r");
     expect(finding?.message).toBe("r fired");
-    expect(finding?.explain).toBe("why r fired");
+    expect(finding?.meaning).toBe("why r fired");
+    expect(finding?.howToFix).toBe("what to do about r");
   });
 
   it("names subjects of both kinds when a rule matches both", () => {
@@ -358,7 +360,8 @@ describe("buildWorstFindingBySubject", () => {
     subjects: edges.map((id) => ({ kind: "edge", id })),
     title: ruleId,
     message: `${ruleId} fired`,
-    explain: `why ${ruleId} fired`,
+    meaning: `why ${ruleId} fired`,
+    howToFix: `what to do about ${ruleId}`,
   });
 
   it("keeps the first finding naming an edge, not the last", () => {
@@ -424,7 +427,8 @@ describe("compareFindings", () => {
     subjects: edges.map((id) => ({ kind: "edge", id })),
     title: ruleId,
     message: `${ruleId} fired`,
-    explain: `why ${ruleId} fired`,
+    meaning: `why ${ruleId} fired`,
+    howToFix: `what to do about ${ruleId}`,
   });
 
   it("names a finding cleared when its ruleId is gone after", () => {

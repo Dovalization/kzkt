@@ -7,16 +7,14 @@ message: >-
   Key skew fills one shard while the others have room, so this store saturates
   far below what an even key could serve.
 
-explain: >-
-  Key skew sends far more than an even share of the traffic to one shard. That
-  shard fills while the rest of the store has room.
+meaning: >-
+  The store can serve only what its hottest shard lets through, and not the
+  sum of all shards. So it refuses requests while other shards have room.
 
-  The store's capacity is the hot shard's, not the total. So the store
-  saturates early, and its utilisation looks better than what its callers get.
-
-  Change the key. More shards do not help, because a hot key stays on one
-  shard. More replicas help the hot shard only past one machine for each shard,
-  where each new machine adds a share of a copy of it.
+howToFix: >-
+  Choose a key that spreads the traffic more evenly. More replicas help only
+  past one for each shard, because the extra ones hold copies of the hot
+  shard. More shards help only a little, because a hot key stays on one shard.
 
 # 1.5 is a judgement: skew costing a third of the reachable capacity is worth
 # a finding; less is tuning. It lives here rather than in the solver because

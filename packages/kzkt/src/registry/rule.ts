@@ -336,12 +336,12 @@ export const Rule = SchemaFileBase.extend({
   }),
   severity: Severity,
   title: z.string(),
-  /**
-   * Shown when the user asks why. Should teach, not scold. A line break starts a new paragraph,
-   * which in a folded YAML block is a blank line, and the issues panel shows each one on its own.
-   */
-  explain: z.string(),
+  /** The one line about this design. */
   message: z.string(),
+  /** What the finding means for the system, in one or two sentences. It does not repeat `message`. */
+  meaning: z.string(),
+  /** What a person can do about it, in one to three sentences, with what each way costs. */
+  howToFix: z.string(),
   match: Matcher,
   /** Suppress when another rule already fired — avoids nagging pile-ups. */
   supersededBy: z.array(z.string()).optional(),

@@ -8,16 +8,13 @@ message: >-
   backlog grows until the queue is full, or until a stream drops its oldest
   messages.
 
-explain: >-
-  The queue reads healthy, so the eye goes to the wrong node. And a consumer
-  past its limit never catches up. A service at 104% sheds 4% and continues.
-  A consumer at 104% adds 4% to its backlog for as long as the load holds.
+meaning: >-
+  The queue itself looks healthy, so the problem is easy to miss. A consumer
+  past its capacity never catches up while this load lasts.
 
-  Scale the consumer, make its work cheaper, or send it less. A deeper queue
-  only delays the refusal.
-
-  The model has no clock, so it shows the surplus as loss at the consumer, not
-  as a backlog that grows.
+howToFix: >-
+  Add replicas to the consumer, make each message cheaper to process, or send
+  fewer messages. A deeper queue only delays the moment when it is full.
 
 match:
   kind: edge

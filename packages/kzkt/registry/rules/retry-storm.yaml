@@ -7,15 +7,14 @@ message: >-
   Retries pile load onto a node that is already saturated, so it fails
   more and draws more retries.
 
-explain: >-
-  A saturated node fails a request because it is full. The retry then lands on
-  the same full node.
+meaning: >-
+  A refused call comes back as one more call to the same full node. This edge
+  already sends more than 1.5 calls for each one that it needs.
 
-  Attempts are limited, so the load settles, but at several times what one try
-  would send.
-
-  Give the target room, or set a timeout. What bounds a storm in production is
-  a retry budget: set this edge's Retry budget.
+howToFix: >-
+  Add replicas to the target, so that it stops refusing calls. Set a Retry
+  budget too, because it limits the load that retries can add. A tight timeout
+  makes a storm worse, because more calls fail.
 
 # Amplification is attempted over base, so anything above 1 is retry traffic.
 # 1.5 sits past "a little" while still catching real multiplication well before

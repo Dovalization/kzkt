@@ -7,16 +7,13 @@ message: >-
   This timeout is no longer than the network hop, so the target never has time
   to respond. Every call times out.
 
-explain: >-
-  The caller's timer starts when it sends, so the far end gets only the time
-  the hop leaves, and here that is none.
+meaning: >-
+  The timer starts when the caller sends the request, and the network uses all
+  of it. The target still does the work, but its response comes too late.
 
-  Every call fails, whatever the far end could do. A tight timeout trades errors
-  for latency, and this one has no success to trade. It often comes from a
-  timeout set in one region and then deployed across an ocean.
-
-  Raise Timeout (ms) above Network (ms). Or make the call asynchronous, so the
-  caller does not wait on the hop.
+howToFix: >-
+  Raise Timeout above Network, with enough time left for the target's own
+  latency.
 
 # Deliberately `lte: 0` and not a margin. A budget one millisecond clear of the
 # wire is a terrible configuration and a DIFFERENT finding: it can still

@@ -7,17 +7,14 @@ message: >-
   At least a fifth of the calls on this edge time out, so its circuit breaker
   would be open. These figures assume it never trips.
 
-explain: >-
-  An open breaker fails fast: the caller's latency drops, its error rate
-  rises, and less load reaches what it calls.
+meaning: >-
+  An open breaker refuses calls at once. The caller then waits less and gets
+  more errors, and the target gets less load.
 
-  Give the dependency room, so its latency comes back under the timeout. The
-  fix computes how much.
-
-  The model has no clock, so it cannot show a breaker trip, probe or recover.
-  An open share, set on the edge in the inspector or in the design file, makes
-  the other figures honest about a breaker that is already open. It does not
-  clear this finding.
+howToFix: >-
+  Add replicas to the target, so that it responds within the timeout. If the
+  target is slow with capacity to spare, raise the timeout, or find the slow
+  call behind it.
 
 # Real breaker defaults trip around a 50% error rate (Hystrix, resilience4j);
 # latency-sensitive configs commonly go lower, 20-25%. 0.2 sits at the

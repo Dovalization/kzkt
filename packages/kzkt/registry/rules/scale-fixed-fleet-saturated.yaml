@@ -7,17 +7,13 @@ message: >-
   This fleet is out of capacity and does not autoscale, so the traffic above its
   limit is refused.
 
-explain: >-
-  A fixed fleet that saturates first sheds load by accident. Everything behind
-  it reads healthy, because it never gets the traffic this node turns away.
-  More traffic will not show which store gives way next.
+meaning: >-
+  The nodes behind this one never see the traffic that it refuses, so they
+  look healthy. The design does not show which of them gives way next.
 
-  If the fleet really is fixed, add replicas. If it is not, tick Autoscales with
-  load and set the Max replicas your platform allows. The next node to give way is
-  then the one that gives way in production.
-
-  The model cannot know how far your platform lets the fleet grow, so this
-  finding has no fix.
+howToFix: >-
+  If your platform does not scale this fleet, add replicas. If it does, turn
+  on Autoscales and set the most replicas that it allows.
 
 # No `fix`. Every other capacity rule can name the number that clears it,
 # because the number is a property of the component; this one cannot, because
