@@ -157,7 +157,7 @@ describe("the cause of a loud status", () => {
         "Every thread waits on a call, so it refuses requests while it still has capacity.",
       ),
     ).toBeInTheDocument();
-    expect(panel.queryByText(/while it has spare capacity/)).not.toBeInTheDocument();
+    expect(panel.queryByText(/while it still has capacity/)).not.toBeInTheDocument();
   });
 
   it("is one hot shard, which names no node", () => {
