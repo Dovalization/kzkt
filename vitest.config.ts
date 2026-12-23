@@ -100,6 +100,9 @@ export default defineConfig({
           exclude: ["**/node_modules/**", ".next/**", ".claude/worktrees/**", ".local/**"],
           setupFiles: ["tests/setup-git-env.ts", "tests/setup-workspace-key.ts"],
           testTimeout: TEST_TIMEOUT_MS,
+          // `next-auth` imports `next/server` with no extension, which Node cannot resolve and Vite
+          // can. `tests/ended-session.test.ts` runs the real one.
+          server: { deps: { inline: ["next-auth"] } },
         },
       },
       {

@@ -310,4 +310,47 @@ test.describe("a sign-out in another tab", () => {
     await menu.close();
     await emptyWorkspace(page);
   });
+
+  /**
+   * Auth.js writes the session cookie on each answer. So an answer that the server gave just before
+   * a sign-out, and that arrives just after it, puts the cookie back.
+   */
+  test("ends the session, also where an answer from before it arrives after it", async ({
+    page,
+  }) => {
+    await emptyWorkspace(page);
+    const opened = await newDesign(page, "Signed out");
+    const menu = await page.context().newPage();
+    const signedOut = menu.waitForResponse(
+      (answer) => answer.request().method() === "POST" && answer.url().endsWith("/designs"),
+    );
+    const late = { hasArrived: false };
+    await menu.route("**/api/workspace-key", async (route) => {
+      const answer = await route.fetch();
+      await signedOut;
+      await route.fulfill({ response: answer });
+      late.hasArrived = true;
+    });
+    // The start page waits, so that the late answer arrives while the old page is still there.
+    await menu.route(
+      (url) => url.pathname === "/",
+      async (route) => {
+        await expect.poll(() => late.hasArrived).toBe(true);
+        await route.continue();
+      },
+    );
+
+    await menu.goto("/designs");
+    await menu.getByRole("button", { name: /^Account:/ }).click();
+    await menu.getByRole("menuitem", { name: "Sign out" }).click();
+    await menu.waitForURL((url) => url.pathname === "/");
+    expect(late.hasArrived).toBe(true);
+
+    await menu.goto(opened.address);
+    await expect(menu.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await menu.goto("/");
+    await expect(menu.getByText("Sign in with GitHub")).toBeVisible();
+    await menu.close();
+    await emptyWorkspace(page);
+  });
 });

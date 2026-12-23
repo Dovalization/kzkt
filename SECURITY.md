@@ -41,6 +41,10 @@ The encryption does not cover two lists in `localStorage`: the recent designs, a
 each design opens on. These lists hold the names of repositories and designs, not their contents.
 A sign-out deletes the lists of the account, so a reader with no session cannot see the names.
 
+A sign-out also leaves a mark with its time, in a cookie of its own. The server refuses each
+session that began before the mark. So an answer that was on its way during the sign-out cannot
+bring the session back. A person who can change the cookies of the profile can delete the mark.
+
 A session can also end without a sign-out: it expires, or its cookie goes. An open tab then keeps
 the key in memory. So a signed-in tab asks `/api/auth/session` each time it becomes visible, and
 each time a server answers 401. If the session ended, the tab deletes the key and the lists, and

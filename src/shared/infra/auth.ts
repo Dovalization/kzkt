@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
@@ -8,6 +9,8 @@ import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infr
 import { env } from "@/shared/infra/env";
 import { readingJwtCallback, refreshingJwtCallback } from "@/shared/infra/session-jwt";
 import { canRefreshInRequest } from "@/shared/infra/session-read";
+import { markSignOut } from "@/shared/infra/session-token";
+import { readSignOutMark, withSignOutMark } from "@/shared/infra/sign-out-mark";
 import { isEntitled } from "@/shared/infra/sso";
 
 import type { GitProviderConnection, PublicConnection } from "@/git-provider/identity";
@@ -72,13 +75,15 @@ const developerProviders = devSignInEnabled(env)
     ]
   : [];
 
-export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth((request) => {
+export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth(async (request) => {
   // A refresh rotates the refresh token, so it runs only where the new cookie is written. ADR-051.
   const canRefresh = canRefreshInRequest(request);
+  const jwt = canRefresh ? refreshingJwtCallback : readingJwtCallback;
+  const signedOutAtMs = readSignOutMark(await cookies());
   return {
     ...authConfig,
     providers: [...authConfig.providers, ...developerProviders],
-    session: { strategy: "jwt" },
+    events: { signOut: markSignOut },
     callbacks: {
       /**
        * The only gate this app applies, and it applies it to one provider.
@@ -96,7 +101,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth((re
         if (account?.provider !== "sso") return true;
         return isEntitled(profile, env.SSO_REQUIRED_GROUP);
       },
-      jwt: canRefresh ? refreshingJwtCallback : readingJwtCallback,
+      jwt: withSignOutMark(jwt, signedOutAtMs),
       /**
        * `session` is Auth.js's CLIENT-facing shape, so a provider CREDENTIAL is
        * deliberately not on it. Nothing sends a session to the browser today —

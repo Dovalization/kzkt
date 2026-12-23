@@ -4,6 +4,7 @@ import { CONNECT_SCOPES, findClientHost, toGitProviderClient } from "@/git-provi
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
+import { SESSION_MAX_AGE_S } from "@/shared/infra/sign-out-mark";
 import { toSsoConfig } from "@/shared/infra/sso";
 
 import type { NextAuthConfig } from "next-auth";
@@ -71,4 +72,5 @@ const ssoProviders = (() => {
 export default {
   providers: [...githubProviders, ...ssoProviders],
   pages: { signIn: "/sign-in" },
+  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_S },
 } satisfies NextAuthConfig;

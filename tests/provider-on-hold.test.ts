@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { headersOfAnEmptyRequest } from "./fixtures/next-headers";
+
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type { JWT } from "next-auth/jwt";
 
@@ -88,7 +90,7 @@ describe("a provider on hold, elsewhere in the session", () => {
 
   it("gives the git proxy and the repository lists no connection", async () => {
     const token = await sessionOf(GITHUB, GITLAB);
-    vi.doMock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+    vi.doMock("next/headers", headersOfAnEmptyRequest);
     vi.doMock("next-auth/jwt", () => ({ getToken: () => Promise.resolve(token) }));
     const { findConnectionByHost, readCurrentConnections } =
       await import("@/git-provider/storage/connections");

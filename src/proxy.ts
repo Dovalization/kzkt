@@ -4,6 +4,13 @@ import NextAuth from "next-auth";
 import { toSignInReturn } from "@/git-provider/connect-return";
 import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
 import authConfig from "@/shared/infra/auth.config";
+import { readSignOutMark, withSignOutMark } from "@/shared/infra/sign-out-mark";
+
+import type { NextFetchEvent, NextRequest } from "next/server";
+import type { NextAuthConfig, NextAuthRequest } from "next-auth";
+
+/** With the event, Auth.js reads this as a middleware and not as a route. */
+type Gate = (request: NextAuthRequest, event: NextFetchEvent) => NextResponse;
 
 /**
  * Next 16's name for middleware.
@@ -21,9 +28,7 @@ import authConfig from "@/shared/infra/auth.config";
  * either has a session or doesn't. See `proxy-exemptions.ts` for which routes
  * skip the gate and why.
  */
-const { auth } = NextAuth(authConfig);
-
-export const proxy = auth((request) => {
+const requireSession: Gate = (request) => {
   const { pathname, search } = request.nextUrl;
   if (isExemptRoute(pathname)) return NextResponse.next();
   if (request.auth) return NextResponse.next();
@@ -48,7 +53,20 @@ export const proxy = auth((request) => {
   const signInUrl = new URL("/sign-in", request.url);
   signInUrl.searchParams.set("callbackUrl", toSignInReturn(pathname, search));
   return NextResponse.redirect(signInUrl);
+};
+
+/** The config of one request, which knows when this browser signed out. */
+const toRequestConfig = (request: NextRequest): NextAuthConfig => ({
+  ...authConfig,
+  callbacks: {
+    jwt: withSignOutMark(({ token }) => token, readSignOutMark(request.cookies)),
+  },
 });
+
+const answerRequest = (request: NextRequest, event: NextFetchEvent) =>
+  NextAuth(toRequestConfig(request)).auth(requireSession)(request, event);
+
+export const proxy = answerRequest;
 
 export const config = {
   // Skip static assets and the auth routes themselves.
