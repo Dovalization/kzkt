@@ -1,15 +1,19 @@
 "use client";
 
+import { Fragment, type Ref, useRef } from "react";
+
 import { CircleX, EyeOff, TriangleExclamationPoint, Wrench } from "lucide-react";
 
+import { toLinkedSubject } from "@/board/subject-links";
+import { Button } from "@/components/ui/button";
 import { InfoPopover } from "@/components/ui/info-hint";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { RING_TONE, SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { useInteractionStore } from "./interaction-provider";
+import { IssueExplanation } from "./issue-explanation";
 import { rules } from "./registry";
 import { SubjectLink } from "./subject-link";
 
@@ -59,6 +63,29 @@ const buildIssueGroups = (findings: readonly Finding[]): IssueGroup[] => {
 interface SubjectGroupProps {
   group: IssueGroup;
   onShow: (finding: Finding) => void;
+}
+
+interface SeverityOrFixProps {
+  finding: Finding;
+  /** Absent for a finding of the solver, which has no rule. */
+  rule: Rule | undefined;
+  fixRef: Ref<HTMLButtonElement>;
+}
+
+interface RuleReferenceProps {
+  finding: Finding;
+  /** The words of the fix, where the rule offers one. */
+  fixLabel: string | undefined;
+  onFix: () => void;
+}
+
+interface RowExplanationProps extends RuleReferenceProps {
+  onClose: () => void;
+}
+
+interface IssuePlaceProps {
+  finding: Finding;
+  onSelect: () => void;
 }
 
 interface IssueRowProps {
@@ -195,7 +222,7 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
  * One slot, two meanings: at rest the severity, and with the pointer on the row what can be done about
  * it. They are the same 16 pixels, so nothing shifts when the wrench appears.
  */
-function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undefined }) {
+function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
   const Icon = SEVERITY_ICON[finding.severity];
   const severity = (
     <Icon
@@ -216,6 +243,7 @@ function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undef
         rule={rule}
         trigger={
           <button
+            ref={fixRef}
             type="button"
             aria-label={`${fixLabel} for ${finding.title.toLowerCase()}`}
             className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
@@ -249,10 +277,17 @@ export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  */
 export function IssueRow({ finding, onShow, reach }: IssueRowProps) {
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
+  const fixLabel = getFixLabel(rule);
+  // The row's wrench owns the fix, so its dialog outlives the popover that also offers it.
+  const fixRef = useRef<HTMLButtonElement>(null);
+  const handleFix = () => {
+    fixRef.current?.focus();
+    fixRef.current?.click();
+  };
 
   return (
     <div className="group/row flex w-full items-center gap-2 py-1 pr-3 pl-6 hover:bg-accent/40">
-      <SeverityOrFix finding={finding} rule={rule} />
+      <SeverityOrFix finding={finding} rule={rule} fixRef={fixRef} />
 
       <button
         type="button"
@@ -263,36 +298,66 @@ export function IssueRow({ finding, onShow, reach }: IssueRowProps) {
       </button>
       {reach && <span className="shrink-0 text-xs text-muted-foreground-subtle">{reach}</span>}
 
-      <RuleReference finding={finding} />
+      <RuleReference finding={finding} fixLabel={fixLabel} onFix={handleFix} />
     </div>
   );
 }
 
-function RuleReference({ finding }: { finding: Finding }) {
+/** The ⓘ of a row: what the issue is, where, what it means, how to fix it and its fix. */
+function RuleReference({ finding, fixLabel, onFix }: RuleReferenceProps) {
+  const ring = RING_TONE[SEVERITY_COLOUR[finding.severity]];
+
   return (
     <InfoPopover
       buttonLabel={`Why ${finding.title.toLowerCase()}`}
       popoverLabel={finding.title}
-      popoverClassName="w-[min(56ch,90vw)] gap-2"
+      popoverClassName={cn("max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0", ring)}
     >
-      <SectionHeading>{finding.title}</SectionHeading>
-      <span className="font-mono text-xs text-muted-foreground-subtle">{finding.ruleId}</span>
-      <span className="text-sm leading-snug text-foreground">{finding.message}</span>
-      {/*
-        `tabIndex` because it scrolls: axe's `scrollable-region-focusable`
-        caught the version without it, and the catch is the point of this
-        whole surface — a user who opened the panel from the keyboard could
-        not have reached past the fold of the one thing it exists to show.
-      */}
-      <div
-        tabIndex={0}
-        className="focus-ring flex max-h-56 flex-col gap-2 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
-      >
-        <h3 className="font-medium text-foreground">What it means</h3>
-        <p>{finding.meaning}</p>
-        <h3 className="font-medium text-foreground">How to fix it</h3>
-        <p>{finding.howToFix}</p>
-      </div>
+      {(close) => (
+        <RowExplanation finding={finding} fixLabel={fixLabel} onFix={onFix} onClose={close} />
+      )}
     </InfoPopover>
   );
+}
+
+/** The explanation in the popover, where a link and the fix both close it. */
+function RowExplanation({ finding, fixLabel, onFix, onClose }: RowExplanationProps) {
+  const place = <IssuePlace finding={finding} onSelect={onClose} />;
+  const handleFixPress = () => {
+    onClose();
+    onFix();
+  };
+  const fix =
+    fixLabel === undefined ? undefined : (
+      <Button variant="outline" size="sm" onClick={handleFixPress}>
+        {fixLabel}
+      </Button>
+    );
+
+  return (
+    <IssueExplanation
+      severity={finding.severity}
+      title={finding.title}
+      message={finding.message}
+      place={place}
+      meaning={finding.meaning}
+      howToFix={finding.howToFix}
+      fix={fix}
+    />
+  );
+}
+
+/** The nodes and edges that an issue is on, each as a link. */
+function IssuePlace({ finding, onSelect }: IssuePlaceProps) {
+  const subjects = finding.subjects.map((subject) => ({
+    key: `${subject.kind}:${subject.id}`,
+    linked: toLinkedSubject(subject.kind, subject.id),
+  }));
+
+  return subjects.map(({ key, linked }, index) => (
+    <Fragment key={key}>
+      {index > 0 && ", "}
+      <SubjectLink subject={linked} onSelect={onSelect} />
+    </Fragment>
+  ));
 }
