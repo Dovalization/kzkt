@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
+import { DesignNameTakenError } from "@/workspace/design-name-taken";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 
 import type { Repository } from "@/git-provider/repository";
@@ -50,7 +51,8 @@ export function NewDesignInRepository({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  /** `isNameTaken` marks a fault of the field, which keeps the title bar neutral. */
+  const [failure, setFailure] = useState<{ reason: string; isNameTaken: boolean } | null>(null);
   const [isCreating, startCreating] = useTransition();
 
   const designPath = toDesignPathFromTitle(title);
@@ -75,7 +77,10 @@ export function NewDesignInRepository({
       try {
         await createDesignInRepository({ workspaceId, origin, branch, designPath, title, author });
       } catch (error) {
-        setFailure(error instanceof Error ? error.message : "That design could not be created.");
+        setFailure({
+          reason: error instanceof Error ? error.message : "That design could not be created.",
+          isNameTaken: error instanceof DesignNameTakenError,
+        });
         return;
       }
 
@@ -95,7 +100,10 @@ export function NewDesignInRepository({
       <DialogTrigger render={<Button size="sm" variant="outline" />}>New design</DialogTrigger>
 
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader icon={<FilePlus aria-hidden />} tone={failure ? "destructive" : "neutral"}>
+        <DialogHeader
+          icon={<FilePlus aria-hidden />}
+          tone={failure && !failure.isNameTaken ? "destructive" : "neutral"}
+        >
           <DialogTitle>New design in this repository</DialogTitle>
         </DialogHeader>
 
@@ -106,6 +114,7 @@ export function NewDesignInRepository({
               setTitle(event.target.value);
             }}
             aria-label="Title"
+            aria-invalid={failure?.isNameTaken}
             placeholder="Checkout write path"
             autoFocus
           />
@@ -114,7 +123,7 @@ export function NewDesignInRepository({
             <span className="font-mono">{designPath}</span>. The layout and the workload are in that
             file too.
           </p>
-          {failure && <p className="text-sm text-destructive">{failure}</p>}
+          {failure && <p className="text-sm text-destructive">{failure.reason}</p>}
         </div>
 
         <DialogFooter>

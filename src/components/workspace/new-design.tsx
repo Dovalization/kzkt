@@ -25,6 +25,7 @@ import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
+import { DesignNameTakenError } from "@/workspace/design-name-taken";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
@@ -135,7 +136,8 @@ export function NewDesign({
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  /** `isNameTaken` marks a fault of the field, which keeps the title bar neutral. */
+  const [failure, setFailure] = useState<{ reason: string; isNameTaken: boolean }>();
   const isOpenRef = useRef(false);
 
   const onOpenChange = (open: boolean) => {
@@ -213,7 +215,10 @@ export function NewDesign({
       })
       .catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : undefined;
-        setFailure(reason ?? "That design could not be created.");
+        setFailure({
+          reason: reason ?? "That design could not be created.",
+          isNameTaken: error instanceof DesignNameTakenError,
+        });
         setIsCreating(false);
         // A dialog that was closed in the meantime cannot show it.
         if (!isOpenRef.current) {
@@ -264,7 +269,10 @@ export function NewDesign({
       </DialogTrigger>
 
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader icon={<FilePlus aria-hidden />} tone={failure ? "destructive" : "neutral"}>
+        <DialogHeader
+          icon={<FilePlus aria-hidden />}
+          tone={failure && !failure.isNameTaken ? "destructive" : "neutral"}
+        >
           <DialogTitle>New design</DialogTitle>
         </DialogHeader>
 
@@ -277,6 +285,7 @@ export function NewDesign({
                 setTitle(event.target.value);
               }}
               autoFocus
+              aria-invalid={failure?.isNameTaken}
               onKeyDown={onKeyDown}
             />
           </label>
@@ -374,7 +383,7 @@ export function NewDesign({
 
         {failure && (
           <p role="alert" className="text-sm text-destructive">
-            {failure}
+            {failure.reason}
           </p>
         )}
 
