@@ -7,7 +7,7 @@ import { CircleX, EyeOff, TriangleExclamationPoint, Wrench } from "lucide-react"
 import { toLinkedSubject } from "@/board/subject-links";
 import { Button } from "@/components/ui/button";
 import { InfoPopover } from "@/components/ui/info-hint";
-import { RING_TONE, SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { SEVERITY_COLOUR, TEXT_TONE, WINDOW_RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings, useFindingsWithheld } from "./findings-provider";
@@ -305,7 +305,7 @@ export function IssueRow({ finding, onShow, reach }: IssueRowProps) {
 
 /** The ⓘ of a row: what the issue is, where, what it means, how to fix it and its fix. */
 function RuleReference({ finding, fixLabel, onFix }: RuleReferenceProps) {
-  const ring = RING_TONE[SEVERITY_COLOUR[finding.severity]];
+  const ring = WINDOW_RING_TONE[SEVERITY_COLOUR[finding.severity]];
 
   return (
     <InfoPopover
