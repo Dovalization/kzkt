@@ -113,6 +113,22 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   absent: "status-saturated",
 };
 
+const PROBLEM_RING = {
+  "status-saturated": "ring-status-saturated/50",
+  warning: "ring-warning/50",
+} as const;
+
+const PROBLEM_ICON = {
+  "status-saturated": <StatusIcon aria-hidden label="errors" />,
+  warning: <TriangleExclamationPoint aria-hidden />,
+} as const;
+
+/** Red where the repository cannot be reached or written, yellow where a choice is open. */
+const toProblemTone = (state: LocalRepositoryState): "status-saturated" | "warning" | undefined => {
+  if (!needsAttention(state)) return undefined;
+  return state === "conflicted" || state === "absent" ? "warning" : "status-saturated";
+};
+
 const toneClass = (state: LocalRepositoryState): string | undefined => {
   const tone = TONE[state];
   return tone === undefined ? undefined : TEXT_TONE[tone];
@@ -287,7 +303,8 @@ export function GitControls() {
   };
 
   const isLineAboveForm = isListOpen && changes.length > 0;
-  const ringClass = needsAttention(state) ? "ring-status-saturated/50" : "ring-border";
+  const problemTone = toProblemTone(state);
+  const ringClass = problemTone === undefined ? "ring-border" : PROBLEM_RING[problemTone];
 
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
@@ -418,9 +435,9 @@ function GitPanel({
   remote,
   remoteBranches,
 }: GitPanelProps) {
-  const problemBar = needsAttention(state)
-    ? { tone: "status-saturated" as const, icon: <StatusIcon aria-hidden label="errors" /> }
-    : {};
+  const problemTone = toProblemTone(state);
+  const problemBar =
+    problemTone === undefined ? {} : { tone: problemTone, icon: PROBLEM_ICON[problemTone] };
 
   return (
     <div className="flex flex-col">
