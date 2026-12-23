@@ -7,7 +7,6 @@ import {
   Group,
   Replace,
   SendToBack,
-  Spline,
   Trash,
 } from "lucide-react";
 
@@ -20,6 +19,7 @@ import { planBringToFront, planSendToBack } from "@/board/interaction/layer-comm
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
+import { ResetRouteIcon } from "@/components/ui/icons";
 import { useKeyNames } from "@/components/ui/use-key-names";
 
 import { useDesign, useDesignStore } from "./design-provider";
@@ -159,7 +159,7 @@ export function useSelectionActions(): SelectionActions {
   };
 
   const routeAction: SelectionAction[] = routedEdge
-    ? [{ label: "Reset route", Icon: Spline, onSelect: resetRoute }]
+    ? [{ label: "Reset route", Icon: ResetRouteIcon, onSelect: resetRoute }]
     : [];
   const edgeActions: SelectionAction[] = aimedEdge
     ? [{ label: "Reverse direction", Icon: ArrowLeftRight, onSelect: reverseEdge }, ...routeAction]
