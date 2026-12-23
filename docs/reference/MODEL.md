@@ -824,7 +824,8 @@ an answer. `traffic-sweep.ts` `readLadder`.
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
 classifier accepted any positive score. `getDivergence` now names a node only at a utilisation of 1
-or more, and the message says "loop" only where the design has a cycle. Item 6 of §8.
+or more, and the message names a cycle only where the load of one still grows. The calls of that
+cycle can be async. The message says whether the cycle has a capacity limit. Item 6 of §8.
 
 ---
 

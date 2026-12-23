@@ -14,7 +14,13 @@ import {
   type UnknownRequestClassValue,
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
-import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
+import {
+  type DivergingCycle,
+  type Flow,
+  propagate,
+  type SolveStart,
+  withScaleFloors,
+} from "./graph";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
@@ -444,6 +450,9 @@ const formatMultiple = (ratio: number): string =>
 const formatPct = (fraction: number): string =>
   Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
 
+/** A growth that prints as "0%" says nothing, and the node that it names has settled. */
+const SMALLEST_QUOTED_GROWTH = 0.005;
+
 /**
  * "Moving" rather than "growing" for the second: it is the magnitude of the
  * round-over-round change, and under `oscillating` the load is not growing at
@@ -452,11 +461,27 @@ const formatPct = (fraction: number): string =>
  */
 const formatWorstClause = ({ flow }: SolveFacts): string => {
   if (!flow.divergence) return "";
+  if (
+    flow.divergence.kind === "growth-per-iteration" &&
+    flow.divergence.growthPerIteration < SMALLEST_QUOTED_GROWTH
+  ) {
+    return "";
+  }
 
   return flow.divergence.kind === "over-capacity"
     ? ` The worst is ${formatMultiple(flow.divergence.trafficIntensity)} its own capacity.`
     : ` The busiest is still moving ${formatPct(flow.divergence.growthPerIteration)} per iteration.`;
 };
+
+const GROWTH_CAUSE_OF_CYCLE: Record<DivergingCycle, string> = {
+  unlimited: "nothing in this cycle has a capacity limit",
+  limited: "a cycle feeds it back and has not reached a capacity limit yet",
+};
+
+const describeGrowthCause = ({ flow }: SolveFacts): string =>
+  flow.divergingCycle
+    ? GROWTH_CAUSE_OF_CYCLE[flow.divergingCycle]
+    : "the design is deeper than the solve's iteration limit";
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
@@ -464,11 +489,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load never settles",
     message: (facts) =>
-      `Load keeps growing on every iteration, because ${
-        facts.flow.cycleNodeIds.length > 0
-          ? "nothing in this cycle has a capacity limit"
-          : "the design is deeper than the solve's iteration limit"
-      }.${formatWorstClause(facts)}`,
+      `Load keeps growing on every iteration, because ${describeGrowthCause(facts)}.${formatWorstClause(facts)}`,
     explain: [
       "Load grows on every iteration and never settles. A cycle feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's iteration limit.",
       "The figures on the board are the last iteration, not an answer.",
