@@ -48,6 +48,7 @@ import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { usePublishReturn } from "@/components/workspace/publish-return";
 import { toBranchName } from "@/git-provider/commit-message";
 import { toProposal } from "@/git-provider/propose";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -136,6 +137,29 @@ interface GitPanelProps {
   remoteBranches: string[];
 }
 
+/** The address follows the canvas, so a reload lands on the branch, and a link carries it. */
+const switchBranch = async (
+  repository: BoundRepository,
+  name: string,
+  toAddress: ReturnType<typeof useBranchAddress>,
+): Promise<void> => {
+  try {
+    await repository.switchTo(name);
+    toAddress(name, repository.home);
+  } catch (error) {
+    const { reason } = readCaughtError(error);
+    toast.add({
+      ...toNamedMessage({
+        action: "Could not switch to",
+        name,
+        thing: "the branch",
+        sentence: reason,
+      }),
+      type: "error",
+    });
+  }
+};
+
 export function GitControls() {
   const repository = useRepositoryBinding();
   /*
@@ -201,19 +225,7 @@ export function GitControls() {
 
   const onSwitch = (name: string) => {
     setIsListOpen(false);
-    void repository
-      .switchTo(name)
-      // The address follows the canvas, so a reload lands where you left and a
-      // link carries the version. `branch-address.ts` has the rule.
-      .then(() => {
-        toAddress(name, repository.home);
-      })
-      .catch(() => {
-        toast.add({
-          ...toNamedMessage({ action: "Could not switch to", name, thing: "the branch" }),
-          type: "error",
-        });
-      });
+    void switchBranch(repository, name, toAddress);
   };
 
   /*
@@ -544,6 +556,9 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
     // rule a switch follows, for the same reason.
     toAddress(name, repository.home);
   };
+  const onSwitch = (name: string) => {
+    void switchBranch(repository, name, toAddress);
+  };
 
   return (
     <BranchDialog
@@ -552,6 +567,7 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
       isDirty={changes.length > 0}
       suggested={toBranchName(repository.draftMessage().subject)}
       onStart={onStartBranch}
+      onSwitch={onSwitch}
       trigger={<ActionRow icon={<GitBranchPlus className="size-3.5" />} label="Create branch" />}
     />
   );

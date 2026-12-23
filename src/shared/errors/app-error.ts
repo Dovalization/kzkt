@@ -10,6 +10,10 @@ export type AppErrorAction =
   | "sign-in"
   | "reconnect"
   | "add-repositories"
+  | "choose-repository"
+  | "commit"
+  | "switch-branch"
+  | "download"
   | "open-repository"
   | "open-on-git-provider";
 

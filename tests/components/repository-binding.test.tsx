@@ -983,6 +983,17 @@ describe("when the remote has moved", () => {
   });
 });
 
+describe("a switch of branch that fails", () => {
+  it("is told to the caller, and is no failure to write", async () => {
+    const { binding, seen } = await bound();
+
+    await expect(binding.switchTo("not-a-branch")).rejects.toThrow();
+
+    expect(seen.at(-1)?.failure).toBeUndefined();
+    binding.stop();
+  });
+});
+
 /**
  * Plan 4, step 2: a rename moves the file, so it needs a moment when the binding
  * has written everything it was given and writes nothing more.

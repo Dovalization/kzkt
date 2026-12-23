@@ -18,22 +18,29 @@ interface FailureActionProps {
   repository?: Repository | undefined;
   /** The page that this control is on shows that repository already. */
   isOnRepositoryPage?: boolean;
+  /** The steps that only this place can take, by the name of the step. */
+  controls?: Partial<Record<AppErrorAction, ReactNode>>;
+  /** Called when a person leaves the app for a step at the Git provider. */
+  onLeave?: (() => void) | undefined;
 }
 
 const LINK_CLASS = cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0");
 
 const listRepositoryControls = (
   { gitProvider, host, projectPath }: Repository,
-  { code }: AppError,
-  isOnRepositoryPage: boolean,
+  { error, isOnRepositoryPage, onLeave }: FailureActionProps,
 ): Partial<Record<AppErrorAction, ReactNode>> => {
   const name = GIT_PROVIDER_NAME[gitProvider];
   const repositoryHref = sceneHref.repository(host, projectPath);
-  const isFirstConnection = code === "not-connected";
+  const isFirstConnection = error.code === "not-connected";
 
   return {
     reconnect: (
-      <ConnectionLink action={{ kind: "connect", gitProvider, host }} className={LINK_CLASS}>
+      <ConnectionLink
+        action={{ kind: "connect", gitProvider, host }}
+        className={LINK_CLASS}
+        onClick={onLeave}
+      >
         {isFirstConnection ? "Connect" : "Reconnect"} {name}
       </ConnectionLink>
     ),
@@ -43,6 +50,7 @@ const listRepositoryControls = (
         <ConnectionLink
           action={{ kind: "choose-repositories", gitProvider, host }}
           className={LINK_CLASS}
+          onClick={onLeave}
         >
           Add repositories
         </ConnectionLink>
@@ -72,13 +80,10 @@ const listRepositoryControls = (
  * The control for the step that an error offers, beside its message. The first step that this place
  * can take is the one. "Try again" is not among them: the button of the window does it.
  */
-export function FailureAction({
-  error,
-  repository,
-  isOnRepositoryPage = false,
-}: FailureActionProps) {
+export function FailureAction(props: FailureActionProps) {
+  const { error, repository } = props;
   const signInHref = sceneHref.signIn(useReturnAddress());
-  const controls: Partial<Record<AppErrorAction, ReactNode>> = {
+  const allControls: Partial<Record<AppErrorAction, ReactNode>> = {
     "sign-in": (
       <Link href={signInHref} className={LINK_CLASS}>
         Sign in
@@ -95,11 +100,12 @@ export function FailureAction({
         Reload
       </Button>
     ),
-    ...(repository && listRepositoryControls(repository, error, isOnRepositoryPage)),
+    ...(repository && listRepositoryControls(repository, props)),
+    ...props.controls,
   };
   // The window's own button is the way out, so nothing stands in the message.
   if (error.actions[0] === "retry") return null;
 
-  const action = error.actions.find((each) => controls[each] !== undefined);
-  return action === undefined ? null : controls[action];
+  const action = error.actions.find((each) => allControls[each] !== undefined);
+  return action === undefined ? null : allControls[action];
 }

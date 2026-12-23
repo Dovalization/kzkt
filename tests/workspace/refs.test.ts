@@ -86,6 +86,31 @@ describe("branching", () => {
   });
 });
 
+describe("a branch from another start point", () => {
+  it("says that it was made where only the switch to it failed", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, DESIGN, "replicas: 9\n");
+    await commit(workspace, repo, "scale up", AUTHOR);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const disk = getWorkspaceFilesystem(workspace).promises;
+    const actual = disk.writeFile.bind(disk);
+    const refusal = vi.spyOn(disk, "writeFile").mockImplementation(async (...args) => {
+      if (args[0].endsWith(DESIGN)) throw new Error("The disk is full.");
+      await actual(...args);
+    });
+
+    await expect(createBranch(workspace, repo, "from-main", "main")).rejects.toMatchObject({
+      code: "branch-not-switched",
+      facts: { branch: "from-main" },
+    });
+    refusal.mockRestore();
+
+    expect(await listBranches(workspace, repo)).toContain("from-main");
+    expect(await readCurrentBranch(workspace, repo)).toBe("scale-up");
+  });
+});
+
 describe("finding the branches that hold a design", () => {
   it("names only the branch where the file was committed", async () => {
     const { workspace, repo } = await freshRepository();
