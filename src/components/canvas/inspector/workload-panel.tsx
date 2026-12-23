@@ -3,8 +3,8 @@ import { useId, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
-  readWriteRequestClassesFrom,
   toSimpleWorkload,
+  withEntryNode,
   withoutRpsSource,
   withRequestClassAdded,
   withRps,
@@ -112,7 +112,7 @@ export function WorkloadPanel() {
 
   const setSimpleSource = (source: string) => {
     if (!simple) return;
-    commit({ ...workload, requestClasses: readWriteRequestClassesFrom(source, simple.writeShare) });
+    commit(withEntryNode(workload, source));
   };
 
   const setRequestClassAt = (index: number, next: RequestClass) => {
