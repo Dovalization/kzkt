@@ -21,7 +21,11 @@ const call = (id: string, from: string, to: string): Design["edges"][number] => 
   fanout: 1,
 });
 
-const sceneOf = (rps: number, patch: Partial<NodeInstance> = {}): CanvasScene => ({
+const sceneOf = (
+  rps: number,
+  patch: Partial<NodeInstance> = {},
+  storeCallPatch: Partial<Design["edges"][number]> = {},
+): CanvasScene => ({
   name: "design",
   design: {
     id: "design-id",
@@ -36,7 +40,7 @@ const sceneOf = (rps: number, patch: Partial<NodeInstance> = {}): CanvasScene =>
       ],
       edges: [
         call("client-api", "client", "api"),
-        call("api-store", "api", "store"),
+        { ...call("api-store", "api", "store"), ...storeCallPatch },
         call("admin-store", "admin", "store"),
       ],
     },
@@ -139,5 +143,20 @@ describe("an edge that carries nothing", () => {
     expect(wayOut).toHaveTextContent(/^Shoppers\s*sends nothing$/);
     expect(corner).toBeNull();
     expect(measures).toHaveAttribute("inert");
+  });
+  it("keeps its full form and names the breaker when the breaker is always open", () => {
+    const breakerScene = sceneOf(100, {}, { circuitBreaker: { openShare: 1 } });
+    const { section, wayOut, corner } = sectionOf(
+      render(
+        <CanvasProviders scene={breakerScene}>
+          <EdgePanelOf edgeId="api-store" />
+        </CanvasProviders>,
+      ).container,
+    );
+
+    expect(section).not.toHaveAttribute("data-compact", "true");
+    expect(wayOut).toHaveTextContent(/^breaker open 100% of the time/);
+    expect(wayOut).not.toHaveTextContent(/sends nothing/);
+    expect(corner).toHaveTextContent(/^0/);
   });
 });

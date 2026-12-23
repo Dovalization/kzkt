@@ -77,10 +77,12 @@ export function EdgeStatusSection({
   const isCarrying = carried.readRps + carried.writeRps > 0;
   const bar = isCarrying && <LoadBar readRps={carried.readRps} writeRps={carried.writeRps} />;
   const carries = readings.all.find((reading) => reading.label === "Carries");
-  // An edge that carries nothing has nothing to measure, and its caller is the reason.
-  const corner = isCarrying
-    ? carries && { figure: carries.value, name: carries.source ?? carries.label }
-    : undefined;
+  // An edge that carries nothing and has no cause has nothing to measure, and its caller is the
+  // reason. A breaker that is always open carries nothing too, and it is the cause.
+  const isSilent = !isCarrying && now.cause == null;
+  const corner = isSilent
+    ? undefined
+    : carries && { figure: carries.value, name: carries.source ?? carries.label };
 
   const shownReadings = readings.all.filter((reading) => FIGURE_LABELS.includes(reading.label));
   const figures: StatusFigure[] = shownReadings.map((reading) => ({
@@ -95,11 +97,11 @@ export function EdgeStatusSection({
   const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
   // Where the second line names a cause or the silent caller, the panel gives the issues after it.
-  const hasIssuesBelow = !isWithheld && findings.length > 0 && (!isCarrying || now.cause != null);
-  const wayOut = isCarrying ? (
-    (now.cause ?? (isWithheld ? null : issues))
-  ) : (
+  const hasIssuesBelow = !isWithheld && findings.length > 0 && (isSilent || now.cause != null);
+  const wayOut = isSilent ? (
     <SilentCallers callerIds={[edge.from.nodeId]} />
+  ) : (
+    (now.cause ?? (isWithheld ? null : issues))
   );
 
   const icon = <CellIcon cell={now} className="shrink-0" />;
@@ -116,7 +118,7 @@ export function EdgeStatusSection({
       corner={corner}
       bar={bar}
       figures={figures}
-      isCompact={!isCarrying}
+      isCompact={isSilent}
     />
   );
 }
