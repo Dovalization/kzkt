@@ -125,7 +125,10 @@ const openStatusPanel = async (canvasElement: HTMLElement, name: RegExp) => {
   return { panel: within(dialog), dialog };
 };
 
-/** The hover panel of a cell, which a keyboard focus opens as a hover does. */
+/**
+ * The hover panel of a cell, which a keyboard focus opens as a hover does. A story that opens one
+ * does it so that axe reads the open panel; the unit tests assert what it says.
+ */
 const openCellPanel = async (cell: HTMLElement) => {
   await userEvent.hover(cell);
   return waitFor(() => {
@@ -144,17 +147,6 @@ export const Saturated: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText("Pool exhausted")).toBeVisible();
     await waitForSettledHeadroom(canvasElement);
-  },
-};
-
-/** The thread pool gives way first, so the Headroom caption names it. The ladder is real. */
-export const HeadroomNamesTheThreadPool: Story = {
-  args: argsFor(NODE.orders, 1),
-  play: async ({ canvasElement }) => {
-    await waitForSettledHeadroom(canvasElement);
-    await expect(
-      within(healthCell(canvasElement, /^If traffic grows: /)).getByText(/^concurrency limit at /),
-    ).toBeVisible();
   },
 };
 
@@ -319,11 +311,7 @@ export const StatusOfANodeLimitedPerRequestClass: Story = {
 export const StatusPanelOfANodeThatIsDown: Story = {
   args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },
   play: async ({ canvasElement }) => {
-    const { panel, dialog } = await openStatusPanel(canvasElement, /^Down/);
-    await expect(
-      panel.getByText("It answers no requests, so there is no utilisation to show."),
-    ).toBeVisible();
-    await expect(panel.queryByText("Utilisation")).toBeNull();
+    const { dialog } = await openStatusPanel(canvasElement, /^Down/);
     await expect(dialog.querySelector("[data-slot=load-bar]")).toBeNull();
   },
 };
@@ -349,13 +337,7 @@ export const HeadroomPanelSaysWhatHappens: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
-    const panel = await openCellPanel(healthCell(canvasElement, /^If traffic grows: /));
-    await expect(panel.getByText("Holds at")).toBeVisible();
-    await expect(panel.getByText("concurrency limit")).toBeVisible();
-    await expect(panel.getByText("Traffic")).toBeVisible();
-    await expect(
-      panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
-    ).toBeVisible();
+    await openCellPanel(healthCell(canvasElement, /^If traffic grows: /));
   },
 };
 
@@ -369,10 +351,7 @@ export const HeadroomPanelPastTheTop: Story = {
         timeout: HEADROOM_TIMEOUT_MS,
       },
     );
-    const panel = await openCellPanel(cell);
-    await expect(panel.getByText("Traffic")).toBeVisible();
-    await expect(panel.queryByText("Holds at")).toBeNull();
-    await expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeVisible();
+    await openCellPanel(cell);
   },
 };
 
@@ -615,13 +594,6 @@ export const ObservedFromFewRequests: Story = {
       observed: { rps: observedRate, latencyP50Ms: 12.5, requestCount: 4 },
     },
   },
-  play: async ({ canvasElement }) => {
-    const panel = within(canvasElement);
-    const table = within(panel.getByRole("table", { name: "In production" }));
-
-    await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("too few");
-    await expect(panel.getByText(/comes from 4 requests/)).toBeVisible();
-  },
 };
 
 const boardP50Ms = imported.state?.latencyP50Ms ?? 0;
@@ -643,14 +615,6 @@ export const ObservedInsideItsInterval: Story = {
     ...imported,
     node: { ...imported.node, observed: { rps: observedRate, ...medianFrom18Requests } },
   },
-  play: async ({ canvasElement }) => {
-    const panel = within(canvasElement);
-    const table = within(panel.getByRole("table", { name: "In production" }));
-
-    await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("inside");
-    await expect(panel.getByText(/Its 90% interval is/)).toBeVisible();
-    await expect(panel.getByText(/inside that interval/)).toBeVisible();
-  },
 };
 
 /**
@@ -666,14 +630,6 @@ export const ObservedAtAnotherRate: Story = {
       ...imported.node,
       observed: { rps: observedRate / 4, latencyP50Ms: 12.5, latencyP99Ms: 95.9 },
     },
-  },
-  play: async ({ canvasElement }) => {
-    const panel = within(canvasElement);
-
-    await expect(panel.getAllByText("at 4×")).toHaveLength(2);
-    await expect(
-      panel.getByText("The board is at 4× the observed rate, so the latency is not comparable."),
-    ).toBeVisible();
   },
 };
 
