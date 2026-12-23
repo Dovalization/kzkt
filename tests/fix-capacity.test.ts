@@ -6,6 +6,7 @@ import {
   buildRuleRegistry,
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -28,7 +29,7 @@ const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
 
 const ruleFor = (ruleId: string) => {
   const rule = RULES.find((candidate) => candidate.id === ruleId);
-  if (!rule) throw new Error(`fixture: no shipped rule named "${ruleId}"`);
+  if (!rule || !hasChangeFix(rule)) throw new Error(`fixture: no rule "${ruleId}" with a fix`);
   return rule;
 };
 

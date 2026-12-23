@@ -47,7 +47,7 @@ import type { Design, EdgePatch } from "kzkt/design/design";
 import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Rule } from "kzkt/registry/rule";
+import type { ChangeRule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
@@ -69,7 +69,7 @@ const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction"
 
 interface FixPreviewProps {
   finding: Finding;
-  rule: Rule;
+  rule: ChangeRule;
   /**
    * What opens it. Cloned with an `onClick`, so it has to be a single element
    * that takes one — the issues panel passes a wrench sharing the row's

@@ -8,7 +8,7 @@ import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings, useFindingsWithheld } from "./findings-provider";
-import { FixPreview } from "./fix-preview";
+import { FixAction, getFixLabel } from "./fix-action";
 import { useInteractionStore } from "./interaction-provider";
 import { rules } from "./registry";
 import { SubjectLink } from "./subject-link";
@@ -197,19 +197,20 @@ function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undef
     />
   );
 
-  if (!rule?.fix) return severity;
+  const fixLabel = getFixLabel(rule);
+  if (fixLabel === undefined) return severity;
 
   return (
     <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
       <span className="absolute transition-opacity group-hover/row:opacity-0">{severity}</span>
 
-      <FixPreview
+      <FixAction
         finding={finding}
         rule={rule}
         trigger={
           <button
             type="button"
-            aria-label={`Preview fix for ${finding.title.toLowerCase()}`}
+            aria-label={`${fixLabel} for ${finding.title.toLowerCase()}`}
             className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
           >
             <Wrench aria-hidden viewBox="2.17 1.08 20.75 20.75" className="size-3.5" />

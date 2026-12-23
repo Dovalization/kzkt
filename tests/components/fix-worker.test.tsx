@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildRuleRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StandInWorker } from "./stand-in-worker";
@@ -17,7 +18,7 @@ const { FixPreview } = await import("@/components/canvas/fix-preview");
 
 /** A timeout fix solves the design at 8×, so the dialog asks a worker for it (ADR-049). */
 
-const rules = buildRuleRegistry();
+const rules = buildRuleRegistry().filter(hasChangeFix);
 const RULE_ID = "retry.without-timeout";
 
 const scenario = buildScenarioRegistry().get("checkout.fan-out");

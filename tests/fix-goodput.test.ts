@@ -6,6 +6,7 @@ import {
   buildRuleRegistry,
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -94,7 +95,7 @@ describe("a fix that clears its finding and serves less", () => {
     const { design, input, solution } = saturatedCheckout();
     const finding = findSaturatedWait(design, solution, input.workload);
     if (!finding) throw new Error("the starter at 16x should be waiting on something saturated");
-    const rule = rules.find((each) => each.id === finding.ruleId);
+    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding.ruleId);
     if (!rule) throw new Error(`no rule \`${finding.ruleId}\``);
 
     expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(

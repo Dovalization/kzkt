@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildRuleRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +17,9 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const RULE_ID = "circuit-breaker.would-be-tripping";
 const findBreakerRule = () => {
-  const found = buildRuleRegistry().find((each) => each.id === RULE_ID);
+  const found = buildRuleRegistry()
+    .filter(hasChangeFix)
+    .find((each) => each.id === RULE_ID);
   if (!found) throw new Error("the registry should carry the breaker rule");
   return found;
 };

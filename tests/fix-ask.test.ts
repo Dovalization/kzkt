@@ -1,4 +1,5 @@
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -13,7 +14,9 @@ import type { SolveInput } from "kzkt/simulation/output";
  * preview on "Working out the fix…", because no reply ever comes.
  */
 
-const rule = buildRuleRegistry().find((each) => each.id === "circuit-breaker.would-be-tripping");
+const rule = buildRuleRegistry()
+  .filter(hasChangeFix)
+  .find((each) => each.id === "circuit-breaker.would-be-tripping");
 
 const design: Design = {
   title: "A provider that times out",

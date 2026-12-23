@@ -27,4 +27,5 @@ match:
       replicas: { eq: 1 }
 
 fix:
+  kind: change
   field: replicas

@@ -27,6 +27,7 @@ match:
       hasTimeout: false
 
 fix:
+  kind: change
   field: timeoutMs
   valueFrom:
     kind: callerWait
