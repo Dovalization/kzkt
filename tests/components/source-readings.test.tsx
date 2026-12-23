@@ -58,7 +58,7 @@ const open = (nodeId: string) =>
     </CanvasProviders>,
   );
 
-const CAPACITY_ROWS = ["Offered", "Cost"];
+const CAPACITY_ROWS = ["Utilisation", "Cost"];
 
 describe("the readings of a client, in the inspector", () => {
   it("shows what it sends and what it sees come back", () => {

@@ -1,10 +1,10 @@
 import { getEdge, getNode } from "kzkt/design/lookup";
-import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildPlacedNodes } from "@/board/layout";
+import { getNominalRps } from "@/board/node-figures";
 import { getStackCount, getStackedCardBounds, offersReplicaStepper } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
@@ -89,9 +89,7 @@ export const buildRenderableNodes = (
     // The SETTLED count, so a card never shows four while the solver ran
     // forty-eight. Falls back to the declared one before a solve exists.
     const replicas = state?.replicas ?? node.replicas;
-    const capacity = component && resolveCapacity(node, component);
-    const nominalRps =
-      capacity && !capacity.isRateFromConcurrency ? capacity.replicaCapacityRps * replicas : 0;
+    const nominalRps = component ? getNominalRps(node, component, replicas) : 0;
 
     return {
       id: node.id,

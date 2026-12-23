@@ -25,7 +25,7 @@ export interface HeaderReading {
 }
 
 /** The readings that can have a cause. */
-export type SourcedReading = "offered" | "p99" | "errors";
+export type SourcedReading = "p99" | "errors";
 
 interface NodeReadings {
   /** Every reading, in the order the full header lists them. */
@@ -102,7 +102,7 @@ const buildReadings = (
   const { inFlight, skewPenalty = 1 } = state;
   return {
     ...times,
-    offered: { label: capitaliseLabel("offered"), value: offeredText, source: sources.offered },
+    offered: { label: capitaliseLabel("offered"), value: offeredText },
     inQueue: {
       label: capitaliseLabel("in queue"),
       value: formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0),

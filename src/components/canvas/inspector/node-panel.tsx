@@ -35,11 +35,12 @@ import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
 import { NodeName, useNameEditing } from "./node-name";
 import { NodeOwners } from "./node-owners";
 import { buildNodeReadings } from "./node-readings";
+import { NodeStatusSection } from "./node-status";
 import { NotesFieldBody } from "./notes-field-body";
 import { ObservedSection } from "./observed-figures";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
-import { buildCostSource, buildReadingSources } from "./reading-sources";
+import { buildCostSource, buildReadingSources, OfferedRows } from "./reading-sources";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import {
   LineInput,
@@ -152,17 +153,22 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     state?.status === "limited"
       ? statusReading
       : formatUtilisation(state?.utilisation ?? 0, shedAbove);
-  const utilisationFormulaInfo = state?.derivation && (
-    <FormulaInfo
-      subject="Formula for utilisation"
-      formula={{
-        derivation: state.derivation,
-        resultUnit: "percent",
-        component,
-        statedParams: node.params,
-      }}
-    />
-  );
+  const buildUtilisationName = (label: string): ReactNode =>
+    state?.derivation ? (
+      <FormulaInfo
+        subject="Formula for utilisation"
+        label={label}
+        after={<OfferedRows state={state} />}
+        formula={{
+          derivation: state.derivation,
+          resultUnit: "percent",
+          component,
+          statedParams: node.params,
+        }}
+      />
+    ) : (
+      label
+    );
 
   const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
   const solution = useSolution();
@@ -212,6 +218,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
   const hasCard = state !== undefined && !isSource;
+  const nowCell = healthCells.find((cell) => cell.kind === "now");
+  const laterCells = healthCells.filter((cell) => cell.kind !== "now");
   const noteSpecs = component.params.filter((spec) => spec.kind === "text");
   const settingItems = toSettingItems(component, node);
   const fleetItems = toSectionItems(component, settingItems, "node");
@@ -242,9 +250,23 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactName={compactName}
         actions={actionsMenu}
         subtitle={componentLine}
-        card={hasCard && <HealthCard cells={healthCells} info={utilisationFormulaInfo} />}
+        status={
+          state &&
+          nowCell && (
+            <NodeStatusSection
+              node={node}
+              component={component}
+              state={state}
+              now={nowCell}
+              readings={readings?.all ?? []}
+              shedAbove={shedAbove}
+              hasCeiling={hasCeiling}
+              buildUtilisationName={buildUtilisationName}
+            />
+          )
+        }
+        card={hasCard && <HealthCard cells={laterCells} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
-        readings={readings?.all ?? []}
         compactReadings={readings?.compact ?? []}
       />
 

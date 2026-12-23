@@ -142,9 +142,9 @@ const meta = {
       <NodeHeader
         title="Order ledger"
         subtitle="SQL store · Storage"
+        status={<p className="p-4 text-sm text-muted-foreground">The status of the node</p>}
         card={<HealthCard cells={cells} />}
         compactCard={<CompactHealthCard cells={cells} />}
-        readings={readings}
         compactReadings={readings}
       />
       <div className="h-[60rem]" />

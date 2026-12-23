@@ -6,7 +6,6 @@ import {
   formatCount,
   formatErrorRate,
   formatLatency,
-  formatRps,
   roundedErrorPercent,
 } from "@/shared/lib/format";
 
@@ -49,41 +48,49 @@ const describeOwnErrors = ({ state, cause }: ReadingSourcesInput): string => {
   return isAtCapacity ? "Refused here, no capacity left" : "Fails here";
 };
 
-const buildOfferedPanel = ({ node, component, state }: ReadingSourcesInput): ReactNode => {
-  const { offeredRps, throughputRps, rateLimit, ceilingDerivation } = state;
+interface OfferedRowsProps {
+  state: NodeState;
+}
+
+interface CeilingFormulaProps extends Pick<ReadingSourcesInput, "node" | "component" | "state"> {
+  onSelectEdge: () => void;
+}
+
+/** What a node was offered and what became of it, under the formula of its utilisation. */
+export function OfferedRows({ state }: OfferedRowsProps) {
+  const { offeredRps, throughputRps, rateLimit } = state;
   const admittedRps = rateLimit?.conformingRps ?? offeredRps;
   const limitedRps = offeredRps - admittedRps;
   const refusedHereRps = Math.max(0, admittedRps - throughputRps);
-  const isRefusing = limitedRps + refusedHereRps >= offeredRps * ERROR_FLOOR;
-  if (!isRefusing && !ceilingDerivation) return undefined;
-  const offeredText = `${formatRps(offeredRps)} rps`;
 
   return (
-    <SourcePanel reading="Offered" value={offeredText}>
-      {(close) => (
-        <>
-          <RateRow label="Served" rps={throughputRps} />
-          {limitedRps > 0 && <RateRow label="Refused by the rate limit" rps={limitedRps} />}
-          {refusedHereRps > 0 && <RateRow label="Refused here" rps={refusedHereRps} />}
-          {ceilingDerivation && (
-            <>
-              <RateRow label="Serves up to" rps={ceilingDerivation.result} />
-              <div className="mt-2 border-t border-border pt-2">
-                <Formula
-                  derivation={ceilingDerivation}
-                  resultUnit="rps"
-                  component={component}
-                  statedParams={node.params}
-                  onSelectEdge={close}
-                />
-              </div>
-            </>
-          )}
-        </>
-      )}
-    </SourcePanel>
+    <div data-slot="offered-rows" className="flex flex-col">
+      <RateRow label="Offered" rps={offeredRps} />
+      <RateRow label="Served" rps={throughputRps} />
+      {limitedRps > 0 && <RateRow label="Refused by the rate limit" rps={limitedRps} />}
+      {refusedHereRps > 0 && <RateRow label="Refused here" rps={refusedHereRps} />}
+    </div>
   );
-};
+}
+
+/** A pool serves up to what its threads can turn round, which the panel of the status works out. */
+export function CeilingFormula({ node, component, state, onSelectEdge }: CeilingFormulaProps) {
+  const { ceilingDerivation } = state;
+  if (!ceilingDerivation) return null;
+
+  return (
+    <div data-slot="ceiling-formula" className="flex flex-col gap-1">
+      <span className="text-sm font-semibold text-foreground">What its threads can serve</span>
+      <Formula
+        derivation={ceilingDerivation}
+        resultUnit="rps"
+        component={component}
+        statedParams={node.params}
+        onSelectEdge={onSelectEdge}
+      />
+    </div>
+  );
+}
 
 const buildP99Panel = ({ state, waitSources }: ReadingSourcesInput): ReactNode => {
   const split = state.latencyP99BreakdownMs;
@@ -170,7 +177,6 @@ export const buildCostSource = ({
 export const buildReadingSources = (
   input: ReadingSourcesInput,
 ): Partial<Record<SourcedReading, ReactNode>> => ({
-  offered: buildOfferedPanel(input),
   p99: buildP99Panel(input),
   errors: buildErrorsPanel(input),
 });
