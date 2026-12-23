@@ -715,7 +715,11 @@ export const bindRepository = (
     async commit(message: string) {
       await ready;
 
-      const oid = await commit(workspaceId, repositoryId, message, author);
+      // A commit is several files, and a page that goes in the middle of them loses it.
+      const markCommitLanded = markWritePending();
+      const oid = await commit(workspaceId, repositoryId, message, author).finally(
+        markCommitLanded,
+      );
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.
       if (oid === undefined) return false;

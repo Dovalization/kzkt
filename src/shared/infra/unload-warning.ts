@@ -6,11 +6,16 @@
  * after somebody has used the page.
  */
 
-const pendingWrites = { count: 0 };
+const pendingWrites = { count: 0, isWarningDropped: false };
 const waitingForLanding: Array<() => void> = [];
 
 const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
-  event.preventDefault();
+  if (!pendingWrites.isWarningDropped) event.preventDefault();
+};
+
+/** For a page that must go, whatever is pending. It cannot be taken back. */
+export const removeUnloadWarning = (): void => {
+  pendingWrites.isWarningDropped = true;
 };
 
 /** Says a write is pending, and returns what says it landed. Calling that twice counts once. */

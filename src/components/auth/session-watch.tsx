@@ -4,11 +4,10 @@ import { useEffect } from "react";
 
 import { z } from "zod";
 
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { openHomeAfterSignOut } from "@/components/auth/open-home-after-sign-out";
 import { SESSION_READ_PATH } from "@/shared/infra/session-read";
 import { announceSignOut, subscribeToSignOut } from "@/workspace/storage/sign-out";
 import { subscribeToUnauthorized } from "@/workspace/storage/unauthorized";
-import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
 
 /** Auth.js answers `null` when there is no session. */
 const SessionAnswer = z.object({ user: z.object({}) }).nullable();
@@ -42,7 +41,7 @@ export function SessionWatch({ workspaceId }: SessionWatchProps) {
     const forgetAccountIfSignedOut = async () => {
       if (await askWhetherSignedIn()) return;
       announceSignOut(workspaceId);
-      openHomeFresh();
+      await openHomeAfterSignOut();
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") void forgetAccountIfSignedOut();
@@ -54,10 +53,7 @@ export function SessionWatch({ workspaceId }: SessionWatchProps) {
     const unsubscribeFromUnauthorized = subscribeToUnauthorized(
       () => void forgetAccountIfSignedOut(),
     );
-    const unsubscribeFromSignOut = subscribeToSignOut(() => {
-      clearWorkspaceKeys();
-      openHomeFresh();
-    });
+    const unsubscribeFromSignOut = subscribeToSignOut(() => void openHomeAfterSignOut());
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       unsubscribeFromUnauthorized();
