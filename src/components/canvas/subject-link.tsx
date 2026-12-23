@@ -167,9 +167,15 @@ export const buildSubjectSelection = (subject: LinkedSubject): Selection => {
     : buildGroupSelection(subject.groupId);
 };
 
-/** Under a name only, so the spaces beside an edge's arrow carry no underline. */
 const NAME_UNDERLINE =
   "underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 group-hover/subject:decoration-canvas-node-selected group-hover/subject:decoration-solid group-focus-visible/subject:decoration-canvas-node-selected group-focus-visible/subject:decoration-solid";
+
+/**
+ * The same line under an edge, from its first name to its last. It is a border because an
+ * underline stops at the arrow, which is an svg.
+ */
+const EDGE_UNDERLINE =
+  "border-b border-dotted border-canvas-node-selected/50 group-hover/subject:border-solid group-hover/subject:border-canvas-node-selected group-focus-visible/subject:border-solid group-focus-visible/subject:border-canvas-node-selected";
 
 const SUBJECT_ICON_CLASS = "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge";
 
@@ -199,13 +205,9 @@ function NodeName({ nodeId, design }: NodeNameProps) {
   return (
     <>
       {icon}
-      <EndName nodeId={nodeId} design={design} />
+      <span className={NAME_UNDERLINE}>{getNodeDisplayName(nodeId, design, components)}</span>
     </>
   );
-}
-
-function EndName({ nodeId, design }: NodeNameProps) {
-  return <span className={NAME_UNDERLINE}>{getNodeDisplayName(nodeId, design, components)}</span>;
 }
 
 /** The edge icon, the two ends with the arrow between them, and what tells it from another edge. */
@@ -219,12 +221,14 @@ function EdgeName({ edgeId, design }: EdgeNameProps) {
   return (
     <>
       <EdgeIcon aria-hidden className={SUBJECT_ICON_CLASS} />
-      {ends.map((nodeId, index) => (
-        <Fragment key={`${String(index)}:${nodeId}`}>
-          {index > 0 && <ArrowTo />}
-          <EndName nodeId={nodeId} design={design} />
-        </Fragment>
-      ))}
+      <span className={EDGE_UNDERLINE}>
+        {ends.map((nodeId, index) => (
+          <Fragment key={`${String(index)}:${nodeId}`}>
+            {index > 0 && <ArrowTo />}
+            {getNodeDisplayName(nodeId, design, components)}
+          </Fragment>
+        ))}
+      </span>
       {displayName.qualifier && (
         <>
           {" "}

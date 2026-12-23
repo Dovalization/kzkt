@@ -33,23 +33,20 @@ type Story = StoryObj<typeof meta>;
  * retries two calls with no timeout, so a freshly seeded board already has
  * something to say, and the heading names both calls.
  *
- * Each heading wears the marks the board draws its endpoints with, resolved
- * through `shared/lib/component-icons.ts` so the panel cannot call a cache
- * something the card face does not. It is the type as an icon rather than as a
- * second dim string, for the reason `nodeLabel` makes that string redundant.
+ * A heading of an edge wears the edge mark before its two ends.
  */
 export const OneFindingTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, canvasElement }) => {
-    // The arrow separates the endpoints, so its parent is the heading holding
-    // both of them: the edge's mark, and the arrow.
+    // Each link to an edge holds one arrow, the edge's mark, and no mark for its ends.
     await canvas.findAllByText("Retries with no timeout");
     const arrows = [...canvasElement.querySelectorAll("svg.lucide-arrow-right")];
 
     await expect(arrows).toHaveLength(2);
     arrows.forEach((arrow) => {
-      expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(2);
-      expect(arrow.parentElement?.querySelector("svg.lucide-kzkt-edge")).not.toBeNull();
+      const link = arrow.closest("[data-slot='subject-link']");
+      expect(link?.querySelectorAll("svg")).toHaveLength(2);
+      expect(link?.querySelector("svg.lucide-kzkt-edge")).not.toBeNull();
     });
     await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
   },
