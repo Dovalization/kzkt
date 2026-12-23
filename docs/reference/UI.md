@@ -1615,6 +1615,10 @@ The inspector shows three groups, in this order:
 
 The status stays at the top when the form under it scrolls. The node's name above it is 20 px, 600.
 
+The name, the component and the owners have the ground of the token `--muted`. The title bars of
+the panels and the dialogs have the same ground. No divider is between them and the status. The
+compact header keeps that ground when the form scrolls.
+
 **The name is a button in the header.** A pencil shows at its right end on hover
 and on keyboard focus. The pencil keeps its room when it does not show, so nothing moves. At rest
 the name has no background and no ring. They show only while the name is edited. A click or Enter changes the button to a field of the same size, with the

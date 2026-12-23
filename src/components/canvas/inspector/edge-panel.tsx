@@ -565,7 +565,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const actionsMenu = <SelectionActionsMenu />;
   const wholeHeader = (
     <>
-      <header className="flex flex-col gap-1 p-4">
+      <header data-slot="title-strip" className="flex flex-col gap-1 bg-muted p-4">
         <div className="flex items-center gap-2">
           <h2 data-flip="name" className="min-w-0 flex-1 text-base font-semibold">
             <TextWithArrows text={headerTitle} />
@@ -592,10 +592,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <SecondEdgeOffer edgeId={edge.id} />
       </header>
       {readings && (
-        <>
-          <Separator />
-          <HeaderReadings card={<HealthCard cells={statusCells} />} readings={readings.all} />
-        </>
+        <HeaderReadings card={<HealthCard cells={statusCells} />} readings={readings.all} />
       )}
     </>
   );

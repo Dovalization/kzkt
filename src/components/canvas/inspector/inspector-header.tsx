@@ -2,6 +2,8 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { cn } from "@/shared/utils/cn";
+
 import { NoValue, Reading } from "./reading";
 
 import type { HeaderReading } from "./node-readings";
@@ -188,7 +190,10 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       <div
         aria-hidden
         data-header-background
-        className="absolute inset-0 -z-10 origin-top bg-sidebar shadow-[0_1px_0_var(--color-border)]"
+        className={cn(
+          "absolute inset-0 -z-10 origin-top shadow-[0_1px_0_var(--color-border)]",
+          isCompact ? "bg-muted" : "bg-sidebar",
+        )}
       />
       {isCompact ? compact : whole}
     </section>
