@@ -44,9 +44,11 @@ interface ExportDesignDialogProps {
 export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesignDialogProps) {
   const [read, setRead] = useState<FileRead>({ kind: "reading" });
   const designFileRef = useRef<HTMLTextAreaElement>(null);
+  const [isCopyRefused, setIsCopyRefused] = useState(false);
 
   const onOpenChange = (isOpen: boolean) => {
     if (!isOpen) return;
+    setIsCopyRefused(false);
     setRead({ kind: "reading" });
     void readText().then((text) => {
       setRead(text === undefined ? { kind: "unreadable" } : { kind: "read", text });
@@ -76,18 +78,14 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     if (text === undefined) return;
     void navigator.clipboard.writeText(text).then(
       () => {
+        setIsCopyRefused(false);
         toast.add({
           ...toNamedMessage({ action: "Copied", name: fileName, thing: "the file" }),
           type: "success",
         });
       },
       () => {
-        toast.add({
-          title: "Could not copy the file",
-          description: "Download it instead.",
-          type: "error",
-          actionProps: { children: "Download", onClick: onDownload },
-        });
+        setIsCopyRefused(true);
       },
     );
   };
@@ -96,7 +94,10 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-2xl">
-        <DialogHeader icon={<FileCode aria-hidden />}>
+        <DialogHeader
+          icon={<FileCode aria-hidden />}
+          tone={isCopyRefused || read.kind === "unreadable" ? "destructive" : "neutral"}
+        >
           <DialogTitle>Export {fileName}</DialogTitle>
         </DialogHeader>
         <DialogDescription>
@@ -111,6 +112,12 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
           placeholder={placeholder}
           value={text ?? ""}
         />
+
+        {isCopyRefused && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not copy. Download the file instead.
+          </p>
+        )}
 
         <DialogFooter>
           <Button variant="outline" disabled={!isReady} onClick={onCopy}>

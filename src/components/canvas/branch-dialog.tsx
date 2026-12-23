@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { GitBranchPlus } from "lucide-react";
 
@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { toBranchName } from "@/git-provider/commit-message";
 
 import type { ChangeEvent, KeyboardEvent, ReactElement } from "react";
@@ -27,6 +28,12 @@ import type { ChangeEvent, KeyboardEvent, ReactElement } from "react";
  * From another branch than the current one, a checkout needs a clean tree: `git branch` only moves HEAD
  * and leaves the files on disk, but anywhere else the files have to be rewritten.
  */
+
+/** git refuses a name that is taken, and that is a fault of the field and not of the whole action. */
+const findNameRefusal = (name: string, branches: string[]): string | undefined =>
+  branches.includes(name)
+    ? `There is already a branch called ${name}. Give this one another name.`
+    : undefined;
 
 interface BranchDialogProps {
   /**
@@ -42,7 +49,13 @@ interface BranchDialogProps {
   isDirty: boolean;
   /** The name derived from the draft commit subject — what the field opens with. */
   suggested: string;
-  onStart: (name: string, from: string) => void;
+  onStart: (name: string, from: string) => Promise<void>;
+}
+
+interface BranchFailure {
+  reason: string;
+  /** False where the name is wrong, which is a fault of one field. */
+  isWhole: boolean;
 }
 
 export function BranchDialog({
@@ -56,6 +69,9 @@ export function BranchDialog({
   const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState(suggested);
   const [from, setFrom] = useState(current);
+  const [failure, setFailure] = useState<BranchFailure>();
+  const [isCreating, setIsCreating] = useState(false);
+  const isOpenRef = useRef(false);
 
   /*
    * Reseeded on every open, not once.
@@ -68,15 +84,37 @@ export function BranchDialog({
     if (open) {
       setTyped(suggested);
       setFrom(current);
+      setFailure(undefined);
     }
     setIsOpen(open);
+    isOpenRef.current = open;
   };
 
   const name = toBranchName(typed);
 
   const onSubmit = () => {
-    setIsOpen(false);
-    onStart(name, from);
+    if (isCreating) return;
+    const refusal = findNameRefusal(name, branches);
+    if (refusal !== undefined) {
+      setFailure({ reason: refusal, isWhole: false });
+      return;
+    }
+    setFailure(undefined);
+    setIsCreating(true);
+    void onStart(name, from)
+      .then(() => {
+        onOpenChange(false);
+      })
+      .catch((error: unknown) => {
+        const title = `Could not create ${name}`;
+        const detail = error instanceof Error ? error.message : undefined;
+        setFailure({ reason: detail ? `${title}. ${detail}` : `${title}.`, isWhole: true });
+        // A dialog that was closed in the meantime cannot show it.
+        if (!isOpenRef.current) toast.add({ title, description: detail, type: "error" });
+      })
+      .finally(() => {
+        setIsCreating(false);
+      });
   };
 
   const onFromChange = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -92,7 +130,10 @@ export function BranchDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
-        <DialogHeader icon={<GitBranchPlus aria-hidden />}>
+        <DialogHeader
+          icon={<GitBranchPlus aria-hidden />}
+          tone={failure?.isWhole ? "destructive" : "neutral"}
+        >
           <DialogTitle>Create branch</DialogTitle>
         </DialogHeader>
         <DialogDescription>
@@ -159,9 +200,17 @@ export function BranchDialog({
           </label>
         </div>
 
+        {failure && (
+          <p role="alert" className="text-sm text-destructive">
+            {failure.reason}
+          </p>
+        )}
+
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-          <Button onClick={onSubmit}>Create branch</Button>
+          <Button onClick={onSubmit} isPending={isCreating} pendingLabel="Creating…">
+            Create branch
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
