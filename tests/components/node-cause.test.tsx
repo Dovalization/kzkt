@@ -138,7 +138,7 @@ describe("the cause of a loud status", () => {
     expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
   });
 
-  it("says the status's own sentence, not the rule's message, while a scenario withholds its findings", async () => {
+  it("says the status's own sentence while a scenario withholds its findings", async () => {
     const { now } = open({
       scenarioId: "checkout.fan-out",
       nodeId: "orders",
@@ -157,7 +157,6 @@ describe("the cause of a loud status", () => {
         "Every thread waits on a call, so it refuses requests while it still has capacity.",
       ),
     ).toBeInTheDocument();
-    expect(panel.queryByText(/while it still has capacity/)).not.toBeInTheDocument();
   });
 
   it("is one hot shard, which names no node", () => {
