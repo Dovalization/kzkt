@@ -1,4 +1,5 @@
 import { TextWithArrows } from "@/components/ui/arrow-to";
+import { Noted } from "@/components/ui/noted";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -55,9 +56,9 @@ export function Reading({ label, value, isWorse = false, noValueReason, mark }: 
 /** A muted "—" for a figure the model does not stand behind, with its reason in words. */
 export function NoValue({ reason }: NoValueProps) {
   return (
-    <span className="text-muted-foreground-subtle" title={reason}>
+    <Noted note={reason} className="text-muted-foreground-subtle">
       <span aria-hidden>—</span>
       <span className="sr-only">{reason}</span>
-    </span>
+    </Noted>
   );
 }

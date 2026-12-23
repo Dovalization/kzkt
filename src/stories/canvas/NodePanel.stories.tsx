@@ -239,8 +239,8 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
     await expect(nowCell).toHaveAccessibleName("Down, no utilisation to show");
     for (const figure of ["p50", "p99"]) {
       const reason = `It answers no requests, so there is no ${figure} to show.`;
-      await expect(canvas.getByText(reason)).toBeInTheDocument();
-      await expect(canvas.getByTitle(reason)).toHaveTextContent("—");
+      const words = canvas.getByText(reason, { selector: ".sr-only" });
+      await expect(words.parentElement).toHaveTextContent("—");
     }
     await expect(canvas.getByText("Offered").nextSibling).not.toHaveTextContent("—");
   },

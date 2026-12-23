@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 
+import { Noted } from "@/components/ui/noted";
 import { cn } from "@/shared/utils/cn";
 
 import { isChosenSource, listSources, SOURCE } from "./figure-source";
@@ -81,25 +82,29 @@ export function SourceChoice({
           };
 
           return (
-            <button
+            <Noted
               key={each}
-              ref={isCurrent ? entryRef : undefined}
-              type="button"
-              tabIndex={isCurrent ? 0 : -1}
-              aria-pressed={isCurrent}
-              aria-disabled={!isChoosable}
-              title={SOURCE[each].explains}
-              onClick={handleClick}
-              className={cn(
-                "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
-                isCurrent
-                  ? "bg-accent text-foreground"
-                  : "text-muted-foreground hover:bg-accent/60",
-                isDimmed && "cursor-default opacity-50 hover:bg-transparent",
-              )}
+              note={SOURCE[each].explains}
+              render={
+                <button
+                  ref={isCurrent ? entryRef : undefined}
+                  type="button"
+                  tabIndex={isCurrent ? 0 : -1}
+                  aria-pressed={isCurrent}
+                  aria-disabled={!isChoosable}
+                  onClick={handleClick}
+                  className={cn(
+                    "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
+                    isCurrent
+                      ? "bg-accent text-foreground"
+                      : "text-muted-foreground hover:bg-accent/60",
+                    isDimmed && "cursor-default opacity-50 hover:bg-transparent",
+                  )}
+                />
+              }
             >
               {SOURCE[each].label}
-            </button>
+            </Noted>
           );
         })}
       </div>
