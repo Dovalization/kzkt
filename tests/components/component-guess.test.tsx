@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -152,6 +152,18 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(written().node.componentId).toBe("app-server");
     expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
     expect(screen.queryByRole("button", { name: "Guessed" })).toBeNull();
+  });
+
+  it("gives the focus to the next control after Accept, as the tag goes", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(guessTag());
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add owner" })).toHaveFocus();
+    });
   });
 
   it("changes a guessed component from the palette, and the tag goes with the guess", async () => {
