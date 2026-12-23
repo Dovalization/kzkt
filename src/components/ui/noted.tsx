@@ -22,7 +22,7 @@ interface NotedProps {
   children: ReactNode;
 }
 
-const passEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEventDetails) => {
+const allowEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEventDetails) => {
   if (details.reason === "escape-key") details.allowPropagation();
 };
 
@@ -45,7 +45,7 @@ export function Noted({ note, render, shouldPassEscape, className, children }: N
 
   return (
     <TooltipProvider>
-      <Tooltip {...(shouldPassEscape === true && { onOpenChange: passEscape })}>
+      <Tooltip {...(shouldPassEscape === true && { onOpenChange: allowEscape })}>
         <TooltipTrigger render={trigger} aria-describedby={noteId}>
           {children}
         </TooltipTrigger>
