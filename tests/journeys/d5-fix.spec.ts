@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge } from "./board";
+import { selectEdge, waitUntilStill } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -90,19 +90,9 @@ test.describe("a visitor with a warning", () => {
   });
 
   // The pointer moves as a person's does, because a panel that a hover opened closes when it leaves.
-  const STILL_MS = 250;
-
   const movePointerTo = async (page: Page, target: Locator): Promise<void> => {
-    // The inspector slides in, so the button is measured once it stands still. On a slow machine
-    // two measures a few milliseconds apart can fall between two frames of the slide.
-    const measured = { box: await target.boundingBox() };
-    await expect(async () => {
-      const before = measured.box;
-      await page.waitForTimeout(STILL_MS);
-      measured.box = await target.boundingBox();
-      expect(measured.box).toEqual(before);
-    }).toPass();
-    const { box } = measured;
+    await waitUntilStill(target);
+    const box = await target.boundingBox();
     if (!box) throw new Error("the target should be on the page");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 25 });
   };

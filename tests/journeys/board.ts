@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * What a journey does on the board that the DOM does not hold: the board is drawn in Pixi, so a
@@ -55,3 +55,30 @@ export const openTrafficDetails = async (page: Page) => {
   await expect(details).toBeVisible();
   return details;
 };
+
+/** How many frames in a row an element keeps its box before it counts as still. */
+const STILL_FRAMES = 5;
+
+/**
+ * Waits until an element keeps its box for some frames in a row, as the inspector does once it has
+ * slid in. It counts frames and not milliseconds, so a slow machine waits as long as it needs.
+ */
+export const waitUntilStill = (target: Locator): Promise<void> =>
+  target.evaluate(
+    (element, stillFrames) =>
+      new Promise<void>((resolve) => {
+        const measure = (previousBox: string, stillCount: number) => {
+          const box = JSON.stringify(element.getBoundingClientRect());
+          const count = box === previousBox ? stillCount + 1 : 0;
+          if (count >= stillFrames) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(() => {
+            measure(box, count);
+          });
+        };
+        measure("", 0);
+      }),
+    STILL_FRAMES,
+  );
