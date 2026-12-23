@@ -23,6 +23,7 @@ const CARD: CardSlots = {
 };
 
 const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
+  stubLayout();
   const position = { top: 0 };
   const view = render(
     <div data-slot="sidebar-content">
@@ -38,7 +39,13 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
   );
   const scroller = view.container.querySelector<HTMLElement>("[data-slot=sidebar-content]");
   if (!scroller) throw new Error("the scroller should be mounted");
-  Object.defineProperty(scroller, "scrollTop", { get: () => position.top, configurable: true });
+  Object.defineProperty(scroller, "scrollTop", {
+    get: () => position.top,
+    set: (next: number) => {
+      position.top = next;
+    },
+    configurable: true,
+  });
   const scrollTo = (next: number) => {
     position.top = next;
     act(() => {
@@ -129,6 +136,21 @@ describe("the node header once scrolled", () => {
     scrollTo(19);
     expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.queryByText("The compact status")).toBeNull();
+  });
+
+  it("stays whole where the panel cannot stay scrolled under the compact form", () => {
+    const { scrollTo } = mountScrolled();
+    // The compact form is 200 px shorter, and leaves 20 px to scroll: under the 24 px it needs.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() =>
+      document.querySelector("[data-compact]") ? 20 : 220,
+    );
+
+    scrollTo(25);
+    expect(screen.getByText("The status")).toBeInTheDocument();
+    expect(screen.queryByText("The compact status")).toBeNull();
+
+    scrollTo(30);
+    expect(screen.getByText("The status")).toBeInTheDocument();
   });
 });
 

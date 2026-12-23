@@ -38,8 +38,6 @@ interface CompactFigureProps {
 const COMPACT_AFTER_PX = 24;
 /** Back under this, it is whole again. The 4 px gap stops it flickering at the edge. */
 const WHOLE_BELOW_PX = 20;
-/** The height of the compact header, which a panel too short to scroll past it must not enter. */
-const COMPACT_HEIGHT_PX = 130;
 const DURATION_MS = 180;
 const EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
@@ -77,6 +75,9 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
   const firstHeight = useRef(0);
   const isCompactRef = useRef(false);
   const [isCompact, setCompact] = useState(false);
+  // Measured each time the compact form is drawn. Until then, the first compact form checks itself.
+  const compactHeight = useRef<number | undefined>(undefined);
+  const scrollBeforeTheTry = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const header = headerRef.current;
@@ -99,20 +100,22 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       const scrolled = scroller.scrollTop;
       const wasCompact = isCompactRef.current;
       // A panel that cannot stay scrolled once the header shrinks would bounce between the two.
-      const roomAfterShrinking =
-        scroller.scrollHeight - scroller.clientHeight - (header.offsetHeight - COMPACT_HEIGHT_PX);
+      const shrink = header.offsetHeight - (compactHeight.current ?? header.offsetHeight);
+      const roomAfterShrinking = scroller.scrollHeight - scroller.clientHeight - shrink;
       const next = wasCompact
         ? scrolled >= WHOLE_BELOW_PX
         : scrolled > COMPACT_AFTER_PX && roomAfterShrinking > COMPACT_AFTER_PX;
       if (next === wasCompact) return;
 
       recordFirst();
+      if (next && compactHeight.current === undefined) scrollBeforeTheTry.current = scrolled;
       isCompactRef.current = next;
       setCompact(next);
     };
 
     const resizeObserver = new ResizeObserver(() => {
       scroller.style.scrollPaddingTop = `${String(header.offsetHeight)}px`;
+      if (isCompactRef.current) compactHeight.current = header.offsetHeight;
     });
     resizeObserver.observe(header);
     // The browser would keep the content in view as the header shrinks, which scrolls it back to
@@ -140,9 +143,34 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
 
   useLayoutEffect(() => {
     const header = headerRef.current;
+    if (!header) return;
+    const scroller = header.closest<HTMLElement>("[data-slot=sidebar-content]");
+    const scrollToRestore = scrollBeforeTheTry.current;
+    scrollBeforeTheTry.current = undefined;
+
+    // The first compact form is measured before it is painted. Where the panel cannot stay scrolled
+    // under it, the header is whole again before anything is drawn, and the scroll is as it was.
+    if (isCompact) compactHeight.current = header.offsetHeight;
+    const room = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
+    const cannotStayCompact =
+      isCompact && scrollToRestore !== undefined && room <= COMPACT_AFTER_PX;
+    if (cannotStayCompact) {
+      firstRects.current = null;
+      isCompactRef.current = false;
+      scrollBeforeTheTry.current = scrollToRestore;
+      setCompact(false);
+      return;
+    }
+    const isBackFromTheTry = !isCompact && scrollToRestore !== undefined;
+    if (isBackFromTheTry) {
+      firstRects.current = null;
+      if (scroller) scroller.scrollTop = scrollToRestore;
+      return;
+    }
+
     const first = firstRects.current;
     firstRects.current = null;
-    if (!header || !first) return;
+    if (!first) return;
     if (prefersReducedMotion()) return;
 
     const timing = { duration: DURATION_MS, easing: EASING };
