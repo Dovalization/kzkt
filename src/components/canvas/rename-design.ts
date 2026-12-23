@@ -17,7 +17,9 @@ import { findDesignRepository } from "@/workspace/storage/workspace";
 import type { RepositoryHome } from "@/app/scenes";
 
 export type RenameResult =
-  { kind: "renamed"; address: string } | { kind: "retitled" } | { kind: "refused"; reason: string };
+  | { kind: "renamed"; address: string }
+  | { kind: "retitled" }
+  | { kind: "refused"; reason: string; isTitleTaken?: boolean };
 
 const LOCAL_DESIGN_ADDRESS = /^\/designs\/local\/[^/]+\/[^/]+$/;
 
@@ -79,6 +81,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
       return {
         kind: "refused",
         reason: `There is already a design called ${to} here. Give this one another title.`,
+        isTitleTaken: true,
       };
     }
 

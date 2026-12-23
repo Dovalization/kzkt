@@ -14,6 +14,13 @@ const router = {
 // One router for the life of the page, as in `design-home.test.tsx`.
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+const moveFile = vi.hoisted(() => vi.fn());
+vi.mock("@/workspace/storage/working-tree", async (importOriginal) => {
+  const actual = await importOriginal<typeof WorkingTree>();
+  moveFile.mockImplementation(actual.moveFile);
+  return { ...actual, moveFile };
+});
+
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -28,6 +35,7 @@ import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { LocalStore } from "@/workspace/local-store";
+import type * as WorkingTree from "@/workspace/storage/working-tree";
 
 const StoredTitle = () => (
   <output aria-label="stored title">{useDesign((state) => state.design.title)}</output>
@@ -123,6 +131,40 @@ describe("the title and location dialog", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
     expect(window.location.pathname).toBe("/designs/local/public/x");
+  });
+
+  const barTone = () =>
+    screen
+      .getByRole("dialog")
+      .querySelector("[data-slot=dialog-header]")
+      ?.getAttribute("data-tone");
+
+  const saveAs = async (title: string) => {
+    const field = screen.getByRole("textbox", { name: "Title" });
+    await userEvent.clear(field);
+    if (title !== "") await userEvent.type(field, title);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  };
+
+  it("keeps its title bar neutral where only the field is wrong", async () => {
+    await openDialog("unnamed", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+
+    await saveAs("");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A design needs a title.");
+    expect(barTone()).toBe("neutral");
+  });
+
+  it("turns its title bar red where the change failed as a whole", async () => {
+    // The address names the design, so a rename moves its file.
+    window.history.replaceState(null, "", "/designs/local/public/stuck");
+    await openDialog("stuck", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+    moveFile.mockRejectedValueOnce(new Error("The disk is full."));
+
+    await saveAs("unstuck");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed.");
+    expect(barTone()).toBe("destructive");
   });
 
   describe("the Regenerate name button", () => {
