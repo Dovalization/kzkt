@@ -1,6 +1,6 @@
 import { expect, fireEvent, screen, waitFor } from "storybook/test";
 
-import { HelpText, InfoHint, InfoPopover } from "@/components/ui/info-hint";
+import { InfoHint, InfoPopover } from "@/components/ui/info-hint";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -162,20 +162,5 @@ export const OneSentenceHasNoButton: Story = {
   ),
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("button")).toBeNull();
-  },
-};
-
-export const FirstSentenceThenTheButton: Story = {
-  render: (args) => (
-    <HelpText
-      subject={args.subject}
-      text={args.text}
-      className="max-w-72 p-16 text-sm text-muted-foreground"
-    />
-  ),
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText(/Replicas spread its reads, not its writes\./)).toBeVisible();
-    await expect(canvas.queryByText(/Every replica applies every write/)).toBeNull();
-    await expect(canvas.getByRole("button", { name: "More about Shards" })).toBeVisible();
   },
 };

@@ -5,6 +5,7 @@ import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { HeadroomProvider } from "./headroom-provider";
 import { InteractionProvider } from "./interaction-provider";
+import { KeptMarkKeeper } from "./kept-mark-keeper";
 import { SelectionKeeper } from "./selection-keeper";
 import { SolutionProvider } from "./solution-provider";
 
@@ -47,6 +48,7 @@ export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
         <SolutionProvider>
           <AttemptProvider>
             <FindingsProvider>
+              <KeptMarkKeeper />
               <HeadroomProvider>{children}</HeadroomProvider>
             </FindingsProvider>
           </AttemptProvider>

@@ -51,7 +51,7 @@ export const openTrafficDetails = async (page: Page) => {
     .getByRole("region", { name: "Traffic" })
     .getByRole("button", { name: "Details" })
     .click();
-  const details = page.getByRole("dialog", { name: "Details" });
+  const details = page.getByRole("dialog", { name: "Traffic details" });
   await expect(details).toBeVisible();
   return details;
 };

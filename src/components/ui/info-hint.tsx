@@ -167,21 +167,3 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
     </InfoPopover>
   );
 }
-
-interface HelpTextProps {
-  /** What the full text explains, for the button that opens it. */
-  subject: string;
-  text: string;
-  className?: string;
-}
-
-/** The first sentence of a help text, with the button that opens the rest after it. */
-export function HelpText({ subject, text, className }: HelpTextProps) {
-  const { first } = splitFirstSentence(text);
-
-  return (
-    <p className={className}>
-      {first} <InfoHint subject={subject} text={text} />
-    </p>
-  );
-}

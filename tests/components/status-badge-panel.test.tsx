@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -111,11 +111,12 @@ describe("the panel of a full pool's mark", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
+        badge: "errors",
         isFromKeyboard: true,
       });
     });
 
-    const panel = await screen.findByRole("dialog");
+    const panel = await screen.findByRole("dialog", { name: "Errors" });
     expect(panel).toContainElement(document.activeElement as HTMLElement);
 
     await userEvent.keyboard("{Escape}");
@@ -133,6 +134,7 @@ describe("the panel of a full pool's mark", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
+        badge: "errors",
         isFromKeyboard: false,
       });
     });
@@ -143,5 +145,25 @@ describe("the panel of a full pool's mark", () => {
     });
 
     expect(tap.store?.getState().kept).toBeUndefined();
+  });
+
+  it("closes a kept panel whose mark is gone, so other marks can show theirs", async () => {
+    open();
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "badgeGroup",
+          nodeId: "api",
+          index: 0,
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+        },
+        badge: "saturated",
+        isFromKeyboard: false,
+      });
+    });
+
+    await waitFor(() => {
+      expect(tap.store?.getState().kept).toBeUndefined();
+    });
   });
 });

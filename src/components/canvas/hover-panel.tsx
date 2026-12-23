@@ -34,6 +34,8 @@ interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "sid
 }
 
 export interface KeptPanel {
+  /** What a screen reader calls the panel. */
+  name: string;
   /** A panel that a key opened takes the focus, so that the key can reach what is in it. */
   isFromKeyboard: boolean;
   onDismiss: () => void;
@@ -114,6 +116,7 @@ export function MarkTooltip({
           align={align}
           className={shell}
           initialFocus={kept.isFromKeyboard}
+          aria-label={kept.name}
         >
           {children}
         </PopoverContent>

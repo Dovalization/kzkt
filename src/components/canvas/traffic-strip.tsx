@@ -285,7 +285,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               <ChevronDown aria-hidden className="size-3.5 shrink-0" />
             </PopoverTrigger>
             <PopoverContent
-              aria-label="Details"
+              aria-label="Traffic details"
               align="end"
               className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0"
             >
@@ -295,7 +295,8 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               <div className="p-4 empty:hidden">
                 <RequestClassLatencies />
               </div>
-              <div className="border-t border-border p-4">
+              {/* A line parts two sections, so there is none directly under the title bar. */}
+              <div className="p-4 [div:not(:empty)+&]:border-t [div:not(:empty)+&]:border-border">
                 <HeadroomPanel headroom={headroom} />
               </div>
             </PopoverContent>
