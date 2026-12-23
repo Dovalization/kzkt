@@ -66,6 +66,18 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
   ).map((finding) => finding.ruleId);
 };
 
+/** The solve that `firedOn` reads, for a test that shows its set-up reaches the condition it names. */
+const solvedOn = (subject: Design, trafficFactor: number) =>
+  solve(
+    {
+      design: subject,
+      workload: buildDefaultWorkload(subject.nodes[0]?.id ?? ""),
+      registryVersion: "test",
+      trafficFactor,
+    },
+    { components: COMPONENTS },
+  );
+
 const CLIENT = { id: "client", componentId: "client", replicas: 1 };
 const api = (replicas: number) => ({ id: "api", componentId: "app-server", replicas });
 const store = (replicas: number, params?: Record<string, number>) => ({
@@ -930,6 +942,7 @@ describe("what the rules deliberately do not say", () => {
     // headline caveat — so advising a policy to grow would be advice to do the
     // thing the registry says does not work. `spof.single-instance-store`
     // speaks for a store instead.
+    expect(solvedOn(chain(40, 1), 8).nodes["db"]?.status).toBe("saturated");
     const found = firedOn(chain(40, 1), 8);
 
     expect(found).not.toContain("scale.fixed-fleet-saturated");
@@ -1111,6 +1124,9 @@ describe("what the rules deliberately do not say", () => {
     // Six replicas at 8x is 89% — genuinely working, and blocked on the slow
     // store as well. The rule has to tell those apart or it is a second
     // saturation chip.
+    const busy = solvedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8).nodes["api"];
+    expect(busy?.status).toBe("queueing");
+    expect(busy?.utilisation).toBeGreaterThanOrEqual(0.7);
     expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).not.toContain(
       "service.thread-pool-full-utilisation-low",
     );
@@ -1135,14 +1151,16 @@ describe("what the rules deliberately do not say", () => {
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {
     // The discriminator. Without it this is another way of saying "busy".
-    const even = design([CLIENT, store(1, { keySkew: 0 })], [edge("client-db", "client", "db")]);
+    const even = design([CLIENT, store(2, { keySkew: 0 })], [edge("client-db", "client", "db")]);
 
-    expect(firedOn(even, 4)).not.toContain("datastore.hot-shard");
+    expect(solvedOn(even, 8).nodes["db"]?.status).toBe("healthy");
+    expect(firedOn(even, 8)).not.toContain("datastore.hot-shard");
   });
 
   it("hot-partition: nothing about a skewed store nobody is using", () => {
-    const idle = design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]);
+    const idle = design([CLIENT, store(2, { keySkew: 0.8 })], [edge("client-db", "client", "db")]);
 
+    expect(solvedOn(idle, 0).nodes["db"]?.skewPenalty).toBeGreaterThanOrEqual(1.5);
     expect(firedOn(idle, 0)).not.toContain("datastore.hot-shard");
   });
 
@@ -1164,10 +1182,11 @@ describe("what the rules deliberately do not say", () => {
     // With an even key the hottest shard's ceiling is the fleet's own, so the
     // penalty stays 1 however overloaded the store is.
     const evenlyKeyed = design(
-      [CLIENT, store(12, { keySkew: 0 })],
+      [CLIENT, store(2, { keySkew: 0 })],
       [edge("client-db", "client", "db")],
     );
 
+    expect(solvedOn(evenlyKeyed, 16).nodes["db"]?.status).toBe("saturated");
     expect(firedOn(evenlyKeyed, 16)).not.toContain("datastore.hot-shard");
   });
 
@@ -1180,6 +1199,7 @@ describe("what the rules deliberately do not say", () => {
   it("retry-storm: nothing when no edge is actually amplifying", () => {
     // The discriminator. Amplification is 1 with no retry declared, so without
     // this the rule would be a third way of saying "the store is full".
+    expect(solvedOn(chain(6, 1), 8).nodes["db"]?.status).toBe("saturated");
     expect(firedOn(chain(6, 1), 8)).not.toContain("retry.storm");
   });
 
