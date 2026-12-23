@@ -1,3 +1,4 @@
+import { AppFailure } from "@/shared/errors/app-failure";
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
@@ -92,7 +93,13 @@ export const createBranch = async (
     checkout: isFromHead,
   });
 
-  if (!isFromHead) await checkoutBranch(workspaceId, id, name);
+  if (!isFromHead) {
+    // The branch is made by now, so what fails from here on is the switch alone.
+    await checkoutBranch(workspaceId, id, name).catch((error: unknown) => {
+      console.error(error);
+      throw new AppFailure("branch-not-switched", { branch: name });
+    });
+  }
   await flushWorkspace(workspaceId);
 };
 

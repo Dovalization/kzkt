@@ -113,6 +113,9 @@ export interface BindOptions {
   keepsStore?: boolean;
 }
 
+const toThrown = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
+
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
@@ -795,12 +798,20 @@ export const bindRepository = (
      */
     switchTo: async (name: string) => {
       await ready;
+      const outcome: { refusal?: Error } = {};
       await enqueue(async () => {
-        await checkoutBranch(workspaceId, repositoryId, name);
+        try {
+          await checkoutBranch(workspaceId, repositoryId, name);
+        } catch (error) {
+          outcome.refusal = toThrown(error);
+          return;
+        }
         const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
         if (adopted) store.getState().load(adopted.design, adopted.workload);
         await refresh();
       });
+      // The caller moves the address to the branch, so it has to know that the board is on it.
+      if (outcome.refusal !== undefined) throw outcome.refusal;
     },
 
     startBranch: async (name: string, from?: string) => {
@@ -815,10 +826,9 @@ export const bindRepository = (
         try {
           await createBranch(workspaceId, repositoryId, name, from);
         } catch (error) {
-          // An Error has its message for the person; anything else has none to show.
-          outcome.refusal = error instanceof Error ? error : new Error(undefined, { cause: error });
-          return;
+          outcome.refusal = toThrown(error);
         }
+        // Also after a refusal: a branch that was made and not switched to is in the list.
         await refresh();
       });
       // The caller moves the address to the branch, so it has to know that there is one.

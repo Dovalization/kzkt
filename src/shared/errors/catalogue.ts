@@ -96,6 +96,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Try again to start from them.",
     actions: ["retry"],
   },
+  /** A design is published to a repository that has a history of its own. */
+  "repository-in-use": {
+    writeReason: ({ branch }) => `The repository has commits on ${branch} already.`,
+    writeNextStep: () => "Choose an empty repository.",
+    actions: ["choose-repository"],
+  },
   /** The Git provider took the push and refused the change, as a rule of the branch does. */
   "change-refused": {
     writeReason: ({ gitProviderName }) => `${gitProviderName} refused the change.`,
@@ -105,12 +111,33 @@ export const CATALOGUE = {
   "uncommitted-changes": {
     writeReason: ({ branch }) => `Your changes on ${branch} are not committed.`,
     writeNextStep: () => "Commit them first, then try again.",
-    actions: ["open-repository"],
+    actions: ["commit", "open-repository"],
   },
   "branches-differ": {
     writeReason: ({ branch }) => `You and the repository both have new commits on ${branch}.`,
     writeNextStep: () => "Open a design on that branch and sync first.",
     actions: ["open-repository"],
+  },
+  "branch-not-switched": {
+    writeReason: ({ branch }) => `${branch} was created, but this browser could not switch to it.`,
+    writeNextStep: () => "Switch to it now, or later in the list of branches.",
+    actions: ["switch-branch"],
+  },
+  /** A rename or a move of the design is not finished, and the two cannot run at once. */
+  "change-in-progress": {
+    writeReason: () => "Another change to where this design is kept is not finished.",
+    writeNextStep: WAIT,
+    actions: ["retry"],
+  },
+  "file-missing": {
+    writeReason: () => "The file of this design is not in this browser.",
+    writeNextStep: () => "Reload the page to see what is there now.",
+    actions: ["reload"],
+  },
+  "copy-refused": {
+    writeReason: () => "This browser did not allow the copy.",
+    writeNextStep: () => "Download the file instead.",
+    actions: ["download"],
   },
   "name-taken": {
     writeReason: ({ designName }) => `There is a design called ${designName} already.`,

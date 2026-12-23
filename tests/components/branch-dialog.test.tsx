@@ -3,6 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { BranchDialog } from "@/components/canvas/branch-dialog";
+import { AppFailure } from "@/shared/errors/app-failure";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/designs/local/public/checkout",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const onSwitch = vi.fn();
 
 const open = async (onStart: (name: string, from: string) => Promise<void>) => {
   const user = userEvent.setup();
@@ -13,6 +21,7 @@ const open = async (onStart: (name: string, from: string) => Promise<void>) => {
       isDirty={false}
       suggested="more-replicas"
       onStart={onStart}
+      onSwitch={onSwitch}
       trigger={<button type="button">New branch</button>}
     />,
   );
@@ -39,16 +48,33 @@ describe("BranchDialog", () => {
     });
   });
 
-  it("stays open, red, with the reason, when the branch cannot be made", async () => {
+  it("stays open with the reason when the branch cannot be made, and its title bar is neutral", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const user = await open(vi.fn(async () => Promise.reject(new Error("The disk is full."))));
 
     await submit(user);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not create more-replicas. The disk is full.",
-    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not create the branch");
+    expect(alert).toHaveTextContent("The disk is full.");
     expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue("more-replicas");
-    expect(barTone()).toBe("destructive");
+    expect(barTone()).toBe("neutral");
+  });
+
+  it("offers the switch where the branch was made and only the switch failed", async () => {
+    const notSwitched = new AppFailure("branch-not-switched", { branch: "more-replicas" });
+    const user = await open(vi.fn(async () => Promise.reject(notSwitched)));
+
+    await submit(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not switch to the branchmore-replicas was created",
+    );
+    await user.click(screen.getByRole("button", { name: "Switch branch" }));
+
+    expect(onSwitch).toHaveBeenCalledWith("more-replicas");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 
   it("refuses a name that is taken as a fault of the field", async () => {

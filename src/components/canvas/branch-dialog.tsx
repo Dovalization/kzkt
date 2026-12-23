@@ -16,10 +16,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { toBranchName } from "@/git-provider/commit-message";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { ChangeEvent, KeyboardEvent, ReactElement } from "react";
 
 /**
@@ -50,12 +54,15 @@ interface BranchDialogProps {
   /** The name derived from the draft commit subject — what the field opens with. */
   suggested: string;
   onStart: (name: string, from: string) => Promise<void>;
+  /** For a branch that was made and not switched to. */
+  onSwitch: (name: string) => void;
 }
 
 interface BranchFailure {
-  reason: string;
-  /** False where the name is wrong, which is a fault of one field. */
-  isWhole: boolean;
+  title: string;
+  error: AppError;
+  /** The one that was asked for. The field can have another name by now. */
+  branch: string;
 }
 
 export function BranchDialog({
@@ -65,13 +72,20 @@ export function BranchDialog({
   isDirty,
   suggested,
   onStart,
+  onSwitch,
 }: BranchDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState(suggested);
   const [from, setFrom] = useState(current);
+  const [nameFault, setNameFault] = useState<string>();
   const [failure, setFailure] = useState<BranchFailure>();
   const [isCreating, setIsCreating] = useState(false);
   const isOpenRef = useRef(false);
+
+  const clearFaults = () => {
+    setNameFault(undefined);
+    setFailure(undefined);
+  };
 
   /*
    * Reseeded on every open, not once.
@@ -84,7 +98,7 @@ export function BranchDialog({
     if (open) {
       setTyped(suggested);
       setFrom(current);
-      setFailure(undefined);
+      clearFaults();
     }
     setIsOpen(open);
     isOpenRef.current = open;
@@ -92,27 +106,32 @@ export function BranchDialog({
 
   const name = toBranchName(typed);
   const nameErrorId = useId();
-  const isNameWrong = failure?.isWhole === false;
+  const isNameWrong = nameFault !== undefined;
 
   const onSubmit = () => {
     if (isCreating) return;
+    clearFaults();
     const refusal = findNameRefusal(name, branches);
     if (refusal !== undefined) {
-      setFailure({ reason: refusal, isWhole: false });
+      setNameFault(refusal);
       return;
     }
-    setFailure(undefined);
     setIsCreating(true);
     void onStart(name, from)
       .then(() => {
         onOpenChange(false);
       })
-      .catch((error: unknown) => {
-        const title = `Could not create ${name}`;
-        const detail = error instanceof Error ? error.message : undefined;
-        setFailure({ reason: detail ? `${title}. ${detail}` : `${title}.`, isWhole: true });
+      .catch((thrown: unknown) => {
+        const error = readCaughtError(thrown);
+        const title =
+          error.code === "branch-not-switched"
+            ? "Could not switch to the branch"
+            : "Could not create the branch";
+        setFailure({ title, error, branch: name });
         // A dialog that was closed in the meantime cannot show it.
-        if (!isOpenRef.current) toast.add({ title, description: detail, type: "error" });
+        if (!isOpenRef.current) {
+          toast.add({ title, description: error.reason, type: "error" });
+        }
       })
       .finally(() => {
         setIsCreating(false);
@@ -128,14 +147,21 @@ export function BranchDialog({
     if (event.key === "Enter") onSubmit();
   };
 
+  const handleSwitch = () => {
+    onOpenChange(false);
+    if (failure) onSwitch(failure.branch);
+  };
+  const switchControl = (
+    <Button variant="outline" size="sm" onClick={handleSwitch}>
+      Switch branch
+    </Button>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
-        <DialogHeader
-          icon={<GitBranchPlus aria-hidden />}
-          tone={failure?.isWhole ? "destructive" : "neutral"}
-        >
+        <DialogHeader icon={<GitBranchPlus aria-hidden />}>
           <DialogTitle>Create branch</DialogTitle>
         </DialogHeader>
         <DialogDescription>
@@ -162,7 +188,7 @@ export function BranchDialog({
             </label>
             {isNameWrong && (
               <p id={nameErrorId} role="alert" className="text-sm text-destructive">
-                {failure.reason}
+                {nameFault}
               </p>
             )}
             {/* Only when it differs, so the ordinary case says nothing. */}
@@ -211,10 +237,14 @@ export function BranchDialog({
           </label>
         </div>
 
-        {failure?.isWhole && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure.reason}
-          </p>
+        {failure && (
+          <FailureMessage
+            title={failure.title}
+            error={failure.error}
+            action={
+              <FailureAction error={failure.error} controls={{ "switch-branch": switchControl }} />
+            }
+          />
         )}
 
         <DialogFooter>
