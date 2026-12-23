@@ -4,16 +4,25 @@ import { describe, expect, it } from "vitest";
 
 import { LegendPopover } from "@/components/canvas/legend-popover";
 
+const openHelp = async () => {
+  render(<LegendPopover />);
+  await userEvent.click(screen.getByRole("button", { name: "Help" }));
+};
+
+const openShortcuts = async () => {
+  await openHelp();
+  await userEvent.click(await screen.findByRole("tab", { name: "Shortcuts" }));
+};
+
 /**
  * A drag on open board draws a marquee, and the wheel pans. Neither was in the legend, so a
  * first user who dragged to pan got a rectangle and had nowhere to read why.
  */
 describe("the shortcuts in the legend", () => {
   it("name the marquee and the pan, in the glossary's words", async () => {
-    render(<LegendPopover />);
-    await userEvent.click(screen.getByRole("button"));
+    await openShortcuts();
 
-    const marqueeRow = (await screen.findByText("Marquee select")).parentElement;
+    const marqueeRow = (await screen.findByText("Select several")).parentElement;
     const panRow = screen.getByText("Pan").parentElement;
 
     expect(marqueeRow).toHaveTextContent("Drag on open board");
@@ -25,10 +34,9 @@ describe("the shortcuts in the legend", () => {
      * The board reads Ctrl or Cmd with the wheel, and a pinch, as a zoom about the pointer. Ctrl or
      * Cmd with + or − zooms about the middle. The wheel alone pans. No row calls the wheel "Scroll".
      */
-    render(<LegendPopover />);
-    await userEvent.click(screen.getByRole("button"));
+    await openShortcuts();
 
-    const pointerRow = (await screen.findByText("Zoom at the pointer")).parentElement;
+    const pointerRow = (await screen.findByText("Zoom")).parentElement;
     const middleRow = screen.getByText("Zoom at the middle").parentElement;
     const trackpadRow = screen.getByText("Zoom on a trackpad").parentElement;
 
@@ -39,13 +47,12 @@ describe("the shortcuts in the legend", () => {
   });
 });
 
-/** The board draws these, and the legend is where a user looks to decode them (UI-33). */
-describe("the marks in the legend", () => {
-  it.each(["Failing", "Retrying", "Losing requests", "Finding", "Asynchronous", "Awaited"])(
+/** The board draws these, and Help is where a user looks to decode them (UI-33). */
+describe("the marks in the help", () => {
+  it.each(["Retrying", "Error", "Warning", "Asynchronous", "Awaited"])(
     "name %s, with a sentence behind it",
     async (mark) => {
-      render(<LegendPopover />);
-      await userEvent.click(screen.getByRole("button"));
+      await openHelp();
 
       const row = await screen.findByRole("button", { name: mark });
       await userEvent.click(row);
@@ -54,4 +61,19 @@ describe("the marks in the legend", () => {
       expect(row.parentElement?.querySelector("p")?.textContent).toMatch(/\w+\./);
     },
   );
+
+  it("name what fails twice, once for a node and once for an edge", async () => {
+    await openHelp();
+
+    expect(await screen.findAllByRole("button", { name: "Failing" })).toHaveLength(2);
+  });
+
+  it("show the shortcuts as soon as an arrow key reaches their tab", async () => {
+    await openHelp();
+
+    (await screen.findByRole("tab", { name: "Marks" })).focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(await screen.findByText("Add a component")).toBeVisible();
+  });
 });
