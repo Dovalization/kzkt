@@ -1601,7 +1601,14 @@ The inspector shows three groups, in this order:
    - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
      the name opens its panel. A healthy node has no dotted names on its readings.
      - Utilisation: its formula, then what the node was offered, what it served, what its rate
-       limit refused and what the node refused.
+       limit refused and what the node refused. Then each edge that brought the load, with its share.
+   - A formula has two lines. The first line is the formula in words: "threads / (mean own work +
+     mean call wait)". The second line is the same with the figures and the result: "512 / (14.1ms +
+     211ms) = 2.3k rps". The figures must give the result as the panel prints it. Where the rounding
+     of the app does not, each figure gets one more digit. A time is a mean, and its name says so.
+   - A term can rest on a soft figure of the registry. Then a footer with the wavy mark says so:
+     "Capacity per replica is a rule of thumb: good for comparing designs, not for sizing one."
+     With no such term, the panel has no footer.
      - p99: the node's own work, its queue and the longest wait on a call. The queue is a cause from
        a tenth of the p99. A wait on a call is one too, when the node that it goes to is at a limit.
      - Errors: the share of each source, from 1% errors. The node's own error rate is one of them,

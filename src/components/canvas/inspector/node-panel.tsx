@@ -155,12 +155,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         subject="Formula for utilisation"
         label={label}
         after={<OfferedRows state={state} />}
-        formula={{
-          derivation: state.derivation,
-          resultUnit: "percent",
-          component,
-          statedParams: node.params,
-        }}
+        derivation={state.derivation}
+        resultUnit="percent"
+        component={component}
+        statedParams={node.params}
       />
     ) : (
       label

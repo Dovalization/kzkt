@@ -15,24 +15,18 @@ const TERM_TITLES: Readonly<Record<string, string>> = {
   shards: "Shards",
   hottestShardShare: "Hottest shard share",
   threads: "Threads",
-  ownWork: "Own work",
-  callWait: "Call wait",
-  poolWait: "Pool wait",
+  ownWork: "Mean own work",
+  callWait: "Mean call wait",
+  poolWait: "Mean pool wait",
 };
 
 export const toTermTitle = (label: string): string => TERM_TITLES[label] ?? label;
 
-const toLowercaseFirstLetter = (text: string): string =>
-  text.charAt(0).toLowerCase() + text.slice(1);
-
-const LABELS_LONGEST_FIRST = Object.keys(TERM_TITLES).sort(
-  (left, right) => right.length - left.length,
-);
-const LABEL_PATTERN = new RegExp(`\\b(${LABELS_LONGEST_FIRST.join("|")})\\b`, "g");
-
-/** An equation with each label of its terms in words, in lower case inside the sentence. */
-export const toTitledEquation = (equation: string): string =>
-  equation.replace(LABEL_PATTERN, (label) => toLowercaseFirstLetter(toTermTitle(label)));
+/** A term's words inside a sentence, in lower case: "capacity per replica". */
+export const toTermWords = (label: string): string => {
+  const title = toTermTitle(label);
+  return title.charAt(0).toLowerCase() + title.slice(1);
+};
 
 const BREAKS_AFTER = new Set(["=", "/", "÷", "×", "+", "−"]);
 const NO_BREAK_SPACE = "\u00a0";
