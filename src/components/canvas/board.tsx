@@ -36,6 +36,7 @@ import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
+import { buildNodeMarks } from "@/board/status-explanations";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
 import { buildRevealedCamera, getRevealAnchor } from "@/board/subject-links";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
@@ -453,11 +454,10 @@ export function Board() {
   /**
    * The worst finding naming each NODE, for the badge row under its card.
    *
-   * Resolved here for the same reason the edge half is: the row is packed, so
-   * its order is what makes a slot mean a mark, and the renderer, the pointer
-   * and the tooltip all have to be reading one list.
+   * Resolved here as the edge half is: the row is packed, so its order makes a slot
+   * mean a mark, and the renderer, the pointer and the tooltip read one list.
    */
-  const nodeFindings = useMemo(() => buildWorstFindingBySubject(findings, "node"), [findings]);
+  const nodeFindings = useMemo(() => buildNodeMarks(findings, solution), [findings, solution]);
 
   /**
    * The marks each edge draws, resolved ONCE and handed to both the renderer and

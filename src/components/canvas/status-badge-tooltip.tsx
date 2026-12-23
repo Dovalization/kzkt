@@ -3,11 +3,11 @@
 import { type ReactNode, type RefObject } from "react";
 
 import { findErrorSources } from "kzkt/simulation/figure-sources";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
-import { buildStatusBadgeGroups, type StatusBadge } from "@/board/node-badges";
+import { buildStatusBadgeGroups, STATUS_MEANING, type StatusBadge } from "@/board/node-badges";
 import { findNodeCause, type NodeCause } from "@/board/node-cause";
 import { getMeterReading } from "@/board/node-figures";
+import { buildNodeMarks, findStatusExplanation } from "@/board/status-explanations";
 import { LoadBar } from "@/components/ui/load-bar";
 import {
   PanelCardBody,
@@ -22,18 +22,21 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { useFindings } from "./findings-provider";
+import { FixPreview } from "./fix-preview";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { components } from "./registry";
+import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
 
-import type { NodeState } from "kzkt/simulation/output";
+import type { Finding, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
   state: NodeState;
+  /** The finding that the status mark stands for too. */
+  explanation: Finding | undefined;
   cause: NodeCause | undefined;
   nominalRps: number;
   shedAbove: number;
@@ -43,6 +46,10 @@ interface BadgeSectionProps {
   badge: StatusBadge;
   tone: Tone;
   context: BadgeContext;
+}
+
+interface ExplanationFixProps {
+  finding: Finding;
 }
 
 interface PoolReadingProps {
@@ -90,7 +97,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const state = solution.nodes[hovered.nodeId];
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
-  const finding = buildWorstFindingBySubject(findings, "node").get(hovered.nodeId);
+  const finding = buildNodeMarks(findings, solution).get(hovered.nodeId);
   const group = buildStatusBadgeGroups(state, finding)[hovered.index];
 
   // The row is packed, so an index that resolved a moment ago can resolve to nothing
@@ -106,6 +113,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const mainErrorSource = findErrorSources(hovered.nodeId, { design, workload }, solution).main;
   const context: BadgeContext = {
     state,
+    explanation: findStatusExplanation(findings, hovered.nodeId, state.status),
     cause: findNodeCause({ state, edges: design.edges, shedAbove, mainErrorSource }),
     nominalRps: node?.nominalRps ?? 0,
     shedAbove,
@@ -180,7 +188,7 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
 
 /** What stands under a badge's title: the reading that explains it, then where it comes from. */
 const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => {
-  const { cause } = context;
+  const { cause, explanation } = context;
   const meaning = <p className="text-muted-foreground">{badge.description}</p>;
   if (badge.severity !== undefined) return meaning;
 
@@ -194,7 +202,15 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
     );
   }
 
-  if (isPoolWait) return <PoolReading context={context} />;
+  const isStatusMark = badge.status !== undefined;
+  if (isPoolWait) {
+    return (
+      <>
+        <PoolReading context={context} />
+        {isStatusMark && explanation && <ExplanationFix finding={explanation} />}
+      </>
+    );
+  }
   // A failing node's own limits are not the story: where its errors come from is.
   if (cause?.kind === "errors") return <CauseSentence cause={cause} />;
 
@@ -208,7 +224,8 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
 
 /** A full thread pool: the meter that stays low, why, and the node that the threads wait on. */
 function PoolReading({ context }: PoolReadingProps) {
-  const { state, cause, nominalRps, shedAbove } = context;
+  const { state, cause, explanation, nominalRps, shedAbove } = context;
+  const meaning = explanation?.message ?? STATUS_MEANING[state.status];
   const reading = getMeterReading(state, nominalRps);
   const utilisation = formatUtilisation(state.utilisation, shedAbove);
 
@@ -224,11 +241,21 @@ function PoolReading({ context }: PoolReadingProps) {
       <PanelCardRows>
         <PanelCardRow label="Utilisation">{utilisation}</PanelCardRow>
       </PanelCardRows>
-      <p className="text-muted-foreground">
-        Every thread waits on a call, so it refuses requests while it still has capacity.
-      </p>
+      <p className="text-muted-foreground">{meaning}</p>
       <CauseSentence cause={cause} />
     </>
+  );
+}
+
+/** The fix of the finding that the mark stands for, at the right. */
+function ExplanationFix({ finding }: ExplanationFixProps) {
+  const rule = rules.find((each) => each.id === finding.ruleId);
+  if (!rule?.fix) return null;
+
+  return (
+    <div className="flex justify-end">
+      <FixPreview finding={finding} rule={rule} />
+    </div>
   );
 }
 
