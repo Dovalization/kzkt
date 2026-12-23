@@ -42,8 +42,9 @@ export interface StatusIconProps extends SVGProps<SVGSVGElement> {
  * their own copy of this branching before — a `BADGE_ICON` map, a severity ternary, a
  * bare-icon fallback, each drifting slightly — which is what this replaced.
  *
- * `error` takes `X`, the same shape the generic "failing, no matching status" case wears,
- * and `warn` takes the triangle of the Issues panel. `info` takes
+ * `error` takes `X`, the same shape the generic "failing, no matching status" case wears.
+ * `warn` is the one place where the panel and the disc differ on purpose: a panel has room for
+ * the triangle of the Issues panel, and a disc draws only its "!". `info` takes
  * `FlagTriangleRight` — see `type-icons.ts` for why. The `errors` fault reuses that same
  * `X`; `saturated` keeps its own `ArrowBigDownDash` rather than reusing either.
  */
