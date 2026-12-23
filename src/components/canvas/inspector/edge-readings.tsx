@@ -98,15 +98,12 @@ const buildStatusCell = (
 ): HealthCellWords => {
   const label = EDGE_STATUS_LABEL[status];
   const tone = EDGE_STATUS_TONE[status];
-  // The compact card of an edge has one tile, so the tile has room for the word.
-  const word = <span className="font-sans">{label}</span>;
   const base = { kind: "now" as const, label, tone };
   if (status === "healthy") {
     return {
       ...base,
       figure: undefined,
       caption: undefined,
-      compactFigure: word,
       name: label,
       heading: label,
     };
@@ -126,12 +123,6 @@ const buildStatusCell = (
     isFailing,
     icon: RotateCw,
     figure,
-    compactFigure: (
-      <>
-        {word} {figure}{" "}
-        <span className="font-sans text-xs text-muted-foreground-subtle">{caption}</span>
-      </>
-    ),
     caption,
     cause: <CauseLine {...cause} />,
     name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,

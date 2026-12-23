@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
@@ -7,7 +7,7 @@ import { StandInWorker } from "./stand-in-worker";
 import type { SolveRequest } from "@/components/canvas/solve-protocol";
 
 /**
- * The rows of Resilience and the compact card while their answers are worked out (ADR-053). After an edit, and on the first load,
+ * The rows of Resilience while their answers are worked out (ADR-053). After an edit, and on the first load,
  * both cells show the sweep until the ladder settles and the blast radius answers, and then both
  * answers show together. The sweep shows only after 150 ms, and no cell shows loading words: those
  * are the cell's name.
@@ -103,7 +103,6 @@ describe("the Headroom cell while the ladder runs", () => {
     });
 
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
-    expect(workingSweepsIn(cellOf("headroom", "compact"))).toBe(1);
     expect(visibleWithText("Trying traffic up to 16×")).toHaveLength(0);
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: Trying traffic up to 16×");
     expect(announced()).toContain("Updating headroom");
@@ -131,9 +130,6 @@ describe("the Headroom cell while the ladder runs", () => {
     answerBoth();
 
     expect(cellOf("headroom")).toHaveTextContent(/^If traffic growsconcurrency limit at 4\.25×$/);
-    // A failure at a higher traffic is not here yet, so the figure takes no colour.
-    const compactFigure = within(cellOf("headroom", "compact")).getByText("4.25×");
-    expect(compactFigure.className).not.toMatch(/\btext-status-/);
   });
 
   it("keeps the figure for a run shorter than the delay, and shows no old figure after it", () => {
@@ -168,14 +164,8 @@ describe("a node that gives way at today's traffic", () => {
     replyTo("impact");
     answerEveryRung(() => {
       expect(cellOf("headroom").textContent).not.toMatch(underOne);
-      expect(cellOf("headroom", "compact").textContent).not.toMatch(underOne);
     });
 
-    // The failure is already here, so this figure alone wears the tone of the status now.
-    expect(within(cellOf("headroom", "compact")).getByText("≤1×").className).toMatch(
-      /\btext-status-/,
-    );
-    expect(cellOf("headroom", "compact")).toHaveAccessibleName(/^Headroom at most 1×, \w/);
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
     // Its panel says what happens, and has no traffic to give: the failure is at today's.
@@ -190,13 +180,10 @@ describe("a node that recovers", () => {
     answerBoth();
     edit("serviceTimeP50Ms", 5000);
     answerBoth();
-    expect(cellOf("headroom", "compact")).toHaveAccessibleName(/^Headroom at most 1×/);
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
     edit("serviceTimeP50Ms", 12);
 
-    expect(cellOf("headroom", "compact")).not.toHaveAccessibleName(/^Headroom at most 1×/);
-    expect(within(cellOf("headroom", "compact")).queryByText("≤1×")).not.toBeInTheDocument();
     expect(cellOf("headroom")).not.toHaveTextContent(/at its limit now/);
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
   });
@@ -210,7 +197,6 @@ describe("the If this dies cell while the blast radius runs", () => {
     waitForTheDelay();
 
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
-    expect(workingSweepsIn(cellOf("dies", "compact"))).toBe(1);
     expect(visibleWithText("Checking what breaks")).toHaveLength(0);
     expect(cellOf("dies")).toHaveAccessibleName("If this dies: checking what breaks");
     expect(announced()).toContain("Checking what breaks");
@@ -275,7 +261,7 @@ describe("the two answers of an edit", () => {
     rerender(probeFor("ledger"));
     waitForTheDelay();
 
-    expect(cellOf("headroom", "compact")).toHaveAccessibleName("Headroom 4.25×, shed threshold");
+    expect(cellOf("headroom")).toHaveTextContent(/4\.25×$/);
     expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });

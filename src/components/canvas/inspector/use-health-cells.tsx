@@ -67,8 +67,6 @@ export interface HealthCellsInput {
   statusLabel: string;
   /** "22% utilisation". */
   statusValue: string;
-  /** "22%". */
-  compactStatusValue: string;
   /** Where the node's states start, which the Now panel draws and lists. */
   limits: StatusLimits;
   /** Offered traffic and none of it answered, so its utilisation has no basis. */
@@ -208,11 +206,6 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
   ) : (
     <span className={figureTone}>{input.statusValue.split(" ")[0]}</span>
   );
-  const compactFigure = input.hasNoAnswers ? (
-    renderMuted("—")
-  ) : (
-    <span className={figureTone}>{input.compactStatusValue}</span>
-  );
   const value = input.hasNoAnswers ? NO_UTILISATION_WORDS : input.statusValue;
 
   return {
@@ -221,7 +214,6 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
     status: input.status,
     tone,
     figure,
-    compactFigure,
     caption: input.hasNoAnswers ? "utilisation" : input.statusValue.split(" ").slice(1).join(" "),
     name: `${input.statusLabel}, ${value}`,
     heading: <span className={figureTone}>{input.statusLabel}</span>,
@@ -248,7 +240,6 @@ const withCause = (
       isFailing: true,
       tone: STATUS_COLOUR.saturated,
       figure: failure,
-      compactFigure: failure,
       caption: "errors",
       heading: <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{FAILING_LABEL}</span>,
     }),
@@ -311,7 +302,6 @@ const buildNoHeadroomCell = (
       label: "Headroom",
       tone,
       figure: shownFigure,
-      compactFigure: shownFigure,
       caption,
       name: caption ? `${name}, ${caption}` : name,
       heading: <span className={figureTone}>No headroom</span>,
@@ -353,7 +343,6 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           ...base,
           tone: STATUS_COLOUR.healthy,
           figure,
-          compactFigure: figure,
           caption: NO_LIMIT_REACHED,
           name: `Headroom ${spokenFigure}, ${NO_LIMIT_REACHED}`,
           answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : `no limit up to ${CEILING}`,
@@ -389,7 +378,6 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         ...base,
         tone: STATUS_COLOUR[point.status],
         figure,
-        compactFigure: figure,
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
         answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : formatLimitAnswer(point.status, figure),
@@ -426,14 +414,13 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       kind: "headroom",
       label: "Headroom",
       tone: STATUS_COLOUR.idle,
-      figure: <WorkingSweep size="full" />,
+      figure: <WorkingSweep />,
       isFigureWide: true,
-      compactFigure: <WorkingSweep size="compact" />,
       caption: undefined,
       name: `Headroom: ${TRYING_WORDS}`,
       heading: "Headroom",
       announcement: "Updating headroom",
-      answer: <WorkingSweep size="full" />,
+      answer: <WorkingSweep />,
       spokenAnswer: TRYING_WORDS,
     };
   }
@@ -445,7 +432,6 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       label: "Headroom",
       tone: STATUS_COLOUR.idle,
       figure: undefined,
-      compactFigure: undefined,
       caption: undefined,
       name: "Headroom",
       heading: "Headroom",
@@ -520,7 +506,6 @@ function useBlastRadiusCell(
       ...base,
       tone: STATUS_COLOUR.idle,
       figure: renderMuted("—"),
-      compactFigure: renderMuted("—"),
       caption: undefined,
       name: "If this dies: not checked, it has no capacity of its own",
       heading: "If this dies",
@@ -539,14 +524,13 @@ function useBlastRadiusCell(
     return {
       ...base,
       tone: STATUS_COLOUR.idle,
-      figure: wait.isShown && <WorkingSweep size="full" />,
+      figure: wait.isShown && <WorkingSweep />,
       isFigureWide: true,
-      compactFigure: wait.isShown && <WorkingSweep size="compact" />,
       caption: undefined,
       name: "If this dies: checking what breaks",
       heading: "If this dies",
       announcement: wait.isShown ? "Checking what breaks" : undefined,
-      answer: wait.isShown && <WorkingSweep size="full" />,
+      answer: wait.isShown && <WorkingSweep />,
       spokenAnswer: "checking what breaks",
     };
   }
@@ -563,7 +547,6 @@ function useBlastRadiusCell(
         </span>
       ),
       isFigureWide: true,
-      compactFigure: renderMuted("—"),
       caption: undefined,
       name,
       heading: "Nothing else goes down",
@@ -589,7 +572,6 @@ function useBlastRadiusCell(
     ...base,
     tone,
     figure: <span className={TEXT_TONE[tone]}>{count}</span>,
-    compactFigure: <span className={TEXT_TONE[tone]}>{count}</span>,
     caption,
     name,
     announcement: name,
