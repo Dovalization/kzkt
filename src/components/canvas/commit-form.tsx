@@ -17,6 +17,11 @@ import { useBottomPanel } from "./bottom-panel";
 import type { BoundRepository } from "./design-provider";
 import type { DraftCommitMessage } from "@/git-provider/commit-message";
 
+interface AbsentBranchProps {
+  branch: string;
+  onOpenHistory: (() => void) | undefined;
+}
+
 interface CommitFormProps {
   repository: BoundRepository;
   /**
@@ -24,6 +29,8 @@ interface CommitFormProps {
    * committing here pushes, so the two are one action with two outcomes.
    */
   onCommitted?: (reached: boolean) => void;
+  /** The user left for History, so a surface over the board closes. */
+  onOpenHistory?: () => void;
 }
 
 /**
@@ -34,7 +41,7 @@ interface CommitFormProps {
  * working tree is visible at all, since everywhere else in this app a design is
  * a picture.
  */
-export function CommitForm({ repository, onCommitted }: CommitFormProps) {
+export function CommitForm({ repository, onCommitted, onOpenHistory }: CommitFormProps) {
   /*
    * The draft as its two parts, which is how it is edited and how it is
    * displayed. `buildCommitMessage` is the only thing that knows git joins them with
@@ -63,7 +70,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
       });
   };
 
-  if (state === "absent") return <AbsentBranch branch={branch} />;
+  if (state === "absent") return <AbsentBranch onOpenHistory={onOpenHistory} branch={branch} />;
 
   // Nothing to say when there is nothing to commit: an absent list is the answer. A line saying
   // so was the prose this panel exists to have removed.
@@ -137,10 +144,11 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
  * A branch without this design has nothing to commit. Its own component, so that only it asks for
  * the bottom panel, which History is in.
  */
-function AbsentBranch({ branch }: { branch: string }) {
+function AbsentBranch({ branch, onOpenHistory }: AbsentBranchProps) {
   const { select } = useBottomPanel();
   const openHistory = (): void => {
     select("history");
+    onOpenHistory?.();
   };
 
   return (

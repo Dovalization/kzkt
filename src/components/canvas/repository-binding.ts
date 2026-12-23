@@ -57,7 +57,7 @@ import {
 } from "./design-file";
 import { toPushFailure } from "./push-failure";
 import { components } from "./registry";
-import { initialSnapshot } from "./repository-snapshot";
+import { initialSnapshot, STORAGE_FAILURE_START } from "./repository-snapshot";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -313,7 +313,7 @@ export const bindRepository = (
       const isSilence = error instanceof RepositorySilentError;
       publish({
         lastPush: "unreachable",
-        failure: isSilence ? said : `Could not write to this browser's storage: ${said}`,
+        failure: isSilence ? said : `${STORAGE_FAILURE_START}: ${said}`,
       });
     });
     return queue.tail;

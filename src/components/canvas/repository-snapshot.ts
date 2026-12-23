@@ -110,6 +110,9 @@ export interface LocalRepositorySnapshot {
   failure: string | undefined;
 }
 
+/** How a failure to write begins. A backup answers it, and a second try does not. */
+export const STORAGE_FAILURE_START = "Could not write to this browser's storage";
+
 export const initialSnapshot = (
   headSha: string,
   branch: string,
