@@ -23,8 +23,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/shared/lib/format";
+import { findMovedLimits, type MovedLimit } from "@/simulation/moved-limits";
 
-import { useDesignStore } from "./design-provider";
+import { useDesign, useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { TIMEOUT_FIELD } from "./inspector/edge-fields";
 import { Reading } from "./inspector/reading";
@@ -64,6 +65,8 @@ import type { ReactElement } from "react";
  * still crashes loudly, on purpose.
  */
 
+const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
 interface FixPreviewProps {
   finding: Finding;
   rule: Rule;
@@ -90,6 +93,8 @@ interface Preview {
    */
   currentSystem: SolveResult["system"];
   resultingSystem: SolveResult["system"];
+  /** Where the fix moves the limit to. Empty where nothing new refuses requests. */
+  movedLimits: readonly MovedLimit[];
   /** The design now and the design the fix makes, to solve again above the slider. */
   loadCheck: LoadCheckRequest;
 }
@@ -357,6 +362,12 @@ const describeNoFix = (
   return { message, action };
 };
 
+/** The nodes that a fix gives another size. */
+const listSizedNodeIds = (command: Command): ReadonlySet<string> => {
+  const commands = command.op === "batch" ? command.commands : [command];
+  return new Set(commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : [])));
+};
+
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
 const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
   if (work.kind === "none") return undefined;
@@ -381,6 +392,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
       findings: compareFindings(pending.currentFindings, candidateFindings),
       currentSystem: solution.system,
       resultingSystem: after.system,
+      movedLimits: findMovedLimits(solution, after, listSizedNodeIds(command)),
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },
   };
@@ -494,6 +506,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
               </p>
             )}
 
+            <MovedLimitNote limits={outcome.preview.movedLimits} />
             <RegressionNote preview={outcome.preview} />
             <HigherLoadNote check={loadCheck} />
 
@@ -574,11 +587,28 @@ function ApplyButton({
   const isLossAtHigherLoad = loadCheck.kind === "checked" && loadCheck.loss !== undefined;
   const regresses =
     servesLess(preview.currentSystem, preview.resultingSystem) || isLossAtHigherLoad;
+  const isPartial = preview.movedLimits.length > 0;
 
   return (
     <Button onClick={onApply} variant={regresses ? "destructive" : "default"}>
-      {regresses ? "Apply anyway" : "Apply fix"}
+      {regresses || isPartial ? "Apply anyway" : "Apply fix"}
     </Button>
+  );
+}
+
+/** Where the added capacity only lets the load through to the next limit, and which one that is. */
+function MovedLimitNote({ limits }: { limits: readonly MovedLimit[] }) {
+  const nodes = useDesign((state) => state.design.nodes);
+  if (limits.length === 0) return null;
+
+  const named = limits.map(({ nodeId, refusedShare }) => {
+    const name = getNodeDisplayName(nodeId, { nodes }, components);
+    return `${name} then refuses ${formatErrorRate(refusedShare)} of its requests`;
+  });
+  return (
+    <p className="text-sm text-destructive">
+      This moves the limit and does not remove it. {NAME_LIST.format(named)}.
+    </p>
   );
 }
 
