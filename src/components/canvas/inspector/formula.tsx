@@ -136,7 +136,8 @@ export const buildFormulaCaveat = (
 export function FormulaBlock({ derivation, resultUnit }: FormulaBlockProps) {
   const parts = toWordsParts(toWrappableEquation(toEquationSide(derivation.equation)));
   const numbers = buildNumbersLine(derivation, resultUnit);
-  const wrappableNumbers = numbers && toWrappableEquation(numbers);
+  // The sign and the result hold together, so a line breaks before "=" and never after it.
+  const [figures, result] = numbers?.split(" = ") ?? [];
 
   return (
     <div data-slot="formula-block" className="flex flex-col gap-1 font-mono text-sm leading-6">
@@ -151,7 +152,11 @@ export function FormulaBlock({ derivation, resultUnit }: FormulaBlockProps) {
           ),
         )}
       </p>
-      {wrappableNumbers && <p className="text-foreground tabular-nums">{wrappableNumbers}</p>}
+      {figures && result && (
+        <p className="text-foreground tabular-nums">
+          {toWrappableEquation(figures)} <span className="whitespace-nowrap">= {result}</span>
+        </p>
+      )}
     </div>
   );
 }
