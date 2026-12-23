@@ -1,4 +1,5 @@
 import { Gauge } from "lucide-react";
+import { expect } from "storybook/test";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
@@ -153,6 +154,20 @@ export const WithTheLoadBar: Story = {
       ))}
     </Section>
   ),
+};
+
+/** In the card of a node link the meter is shorter, and no one passes it a size. */
+export const LoadBarInACard: Story = {
+  render: () => (
+    <div data-size="card" className="w-72">
+      <LoadBar reading="3.0k / 12k rps" utilisation={0.25} status="queueing" shedAbove={0.95} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('[data-slot="load-bar"]');
+
+    await expect(bar?.clientHeight).toBe(16);
+  },
 };
 
 export const NotesAndTags: Story = {
