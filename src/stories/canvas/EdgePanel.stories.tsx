@@ -153,9 +153,9 @@ export const RouteDrawnByHand: Story = {
 
 /** The board's own route needs no row. */
 export const RouteOfTheBoard: Story = {
-  args: argsFor(EDGE.ordersToLedger, 1),
+  args: argsFor(EDGE.ordersToRecords, 1),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole("button", { name: /^Why Carries is/ }, AFTER_THE_SOLVE);
+    await within(canvasElement).findByText("Wait p99", {}, AFTER_THE_SOLVE);
     await expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull();
   },
 };
@@ -205,14 +205,14 @@ export const BreakerAndFallback: Story = {
 /** The traffic of a story is a new solve, which a busy machine delays. */
 const AFTER_THE_SOLVE = { timeout: 20000 } as const;
 
-const openSource = async (canvasElement: HTMLElement, reading: string) => {
+const openSource = async (canvasElement: HTMLElement, reading: string, panelName = reading) => {
   const mark = await within(canvasElement).findByRole(
     "button",
     { name: new RegExp(`^Why ${reading} is`) },
     AFTER_THE_SOLVE,
   );
   mark.focus();
-  return within(await screen.findByRole("dialog", { name: reading }));
+  return within(await screen.findByRole("dialog", { name: panelName }));
 };
 
 /**
@@ -233,7 +233,7 @@ export const Retrying: Story = {
     await expect(carries.getByText("Sent in all").nextSibling).toHaveTextContent("2.0k rps");
 
     await userEvent.keyboard("{Escape}");
-    const wait = await openSource(canvasElement, "Wait p99");
+    const wait = await openSource(canvasElement, "Wait p99", "Caller wait p99");
     await expect(wait.getByText("Attempts, at most").nextSibling).toHaveTextContent("3");
     await expect(wait.getByText(/waits longest on this call for Orders\.$/)).toBeVisible();
   },
