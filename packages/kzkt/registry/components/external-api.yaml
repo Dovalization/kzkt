@@ -21,6 +21,14 @@ products:
   - SendGrid
   - Google Maps Platform
 
+searchTerms:
+  - vendor
+  - payment
+  - saas
+  - email
+  - sms
+  - auth
+
 caveats:
   - "You do not run this. State the rate limit that the provider documents:
     without one, the board assumes none."

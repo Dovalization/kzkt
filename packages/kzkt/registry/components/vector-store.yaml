@@ -17,6 +17,12 @@ products:
   - Milvus
   - Qdrant
 
+searchTerms:
+  - embeddings
+  - rag
+  - db
+  - database
+
 caveats:
   - Does not give exact results — approximate nearest-neighbour search trades
     recall for speed by design, not by accident

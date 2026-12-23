@@ -28,20 +28,15 @@ import type { Design } from "kzkt/design/design";
  * Three things are worth seeing here. The list is grouped by the registry's own
  * `category`, so storage sits with storage. Choosing a row places the component
  * at the camera focus — the world point under the middle of the viewport — and
- * dismisses. And pointing at a row and pressing ⇧⏎ stars it, which is
- * remembered in this browser rather than in the design.
- *
- * **There is no star to click**, which is a design decision and also the only
- * shape `cmdk` allows: its rows are `role="option"` inside a `role="listbox"`,
- * which may contain no focusable element at all. The component's own docblock
- * has the three attempts that proved it.
+ * dismisses. And the components added most often in this browser come first,
+ * under "Frequently used".
  *
  * It renders through a portal, so these stories query `screen` rather than the
  * story's own canvas — the dialog is not inside it.
  *
- * The stars are CLEARED at the start of every play function. The stars are
- * real and they persist, so a story that assumed an empty list would pass alone
- * and fail after the one before it starred something.
+ * The additions are CLEARED at the start of every play function. They are real
+ * and they persist, so a story that assumed no "Frequently used" would pass
+ * alone and fail after one that added something.
  */
 const meta = {
   title: "Canvas/ComponentPalette",
@@ -57,23 +52,27 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The word the palette gives the starred list, as a title and as a heading. */
-const FAVOURITES = "Favourites";
+const FREQUENTLY_USED = "Frequently used";
+const ADDITIONS_KEY = "kzkt.palette.added";
 
 /**
- * Back to nothing starred, for a story that must not inherit the one before it.
+ * As though this browser had added these components this often, or nothing.
  *
- * `localStorage.clear()` alone is not enough and the reason is worth knowing:
- * `component-preferences.ts` caches the parsed set, because `useSyncExternalStore`
- * compares snapshots by reference and a fresh `Set` per read would re-render
- * forever. Nothing invalidates that cache except a write through the module or
- * a `storage` event — which the browser fires in OTHER tabs only. Dispatching
- * one by hand is the module's own documented path, not a back door.
+ * Before the palette opens, in a story's `beforeEach`, so that it opens on them as it would in use.
+ * An open palette reads them again on a `storage` event, which the browser fires in OTHER tabs only,
+ * so this dispatches one by hand.
  */
-const clearStarred = () => {
+const storeAdditions = (additions: [componentId: string, count: number][] = []) => {
   localStorage.clear();
-  window.dispatchEvent(new StorageEvent("storage", { key: "kzkt.palette.starred" }));
+  if (additions.length > 0) localStorage.setItem(ADDITIONS_KEY, JSON.stringify(additions));
+  window.dispatchEvent(new StorageEvent("storage", { key: ADDITIONS_KEY }));
 };
+
+const THREE_ADDED: [string, number][] = [
+  ["load-balancer", 2],
+  ["sql-store", 3],
+  ["app-server", 5],
+];
 
 /**
  * What the board has, since the board itself is Pixi and leaves no DOM.
@@ -118,10 +117,9 @@ function PlacedNodes() {
 /** Every component, under the category the registry files it in. */
 export const Grouped: Story = {
   play: async () => {
-    clearStarred();
+    storeAdditions();
 
-    // The field, not the star beside the title — the palette is opened to be
-    // typed in, and the first focusable element in the dialog is not it.
+    // The field, not the × of the title bar — the palette is opened to be typed in.
     await expect(await screen.findByRole("combobox", { name: "Search components" })).toHaveFocus();
 
     const categories = new Set([...components.values()].map((each) => each.category));
@@ -129,9 +127,8 @@ export const Grouped: Story = {
       await expect(await screen.findByText(CATEGORY_LABELS[category])).toBeVisible();
     }
 
-    // Nothing is starred, so the group above the categories is not there — an
-    // empty Starred title is a promise with nothing under it.
-    await expect(screen.queryByText(FAVOURITES)).toBeNull();
+    // Nothing was added, so the group above the categories is not there.
+    await expect(screen.queryByText(FREQUENTLY_USED)).toBeNull();
   },
 };
 
@@ -148,7 +145,7 @@ export const Grouped: Story = {
  */
 export const HighlightsTheRowUnderTheCursor: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     const rows = await screen.findAllByRole("option");
     const [first, second] = rows;
@@ -173,7 +170,7 @@ export const HighlightsTheRowUnderTheCursor: Story = {
  */
 export const ActiveDescendantNamesTheHighlightedRow: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
     const search = await screen.findByRole("combobox", { name: "Search components" });
     const highlightedId = (): string | undefined =>
       document.querySelector('[cmdk-item][data-selected="true"]')?.id;
@@ -212,7 +209,7 @@ export const ActiveDescendantNamesTheHighlightedRow: Story = {
 /** Typing narrows it, on the name and on the category together. */
 export const Searched: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -226,7 +223,7 @@ export const Searched: Story = {
 /** "Async" was the label of the group that is now Messaging, and still finds it. */
 export const SearchedByAnOldCategoryWordAsync: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -240,7 +237,7 @@ export const SearchedByAnOldCategoryWordAsync: Story = {
 /** A product finds the component that stands for it, and the row names the product (A41). */
 export const SearchedByProduct: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -256,7 +253,7 @@ export const SearchedByProduct: Story = {
 /** A product equal to the search lists before a product that only holds it as a word. */
 export const SearchedByAnEqualProduct: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -288,7 +285,7 @@ export const Armed: Story = {
     </>
   ),
   play: async ({ canvas, userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     const placed = canvas.getByTestId("placed");
     // Read rather than written down: the seeded starter has nine nodes today
@@ -314,102 +311,109 @@ export const Armed: Story = {
 };
 
 /**
- * Point at a row, press ⇧⏎, and it gains a star.
- *
- * It stays exactly where it was. A Starred group fixed above the categories
- * was the first shape and it listed the component twice; the star marks it in
- * place instead, and ⌥S is what gathers them.
- *
- * ⇧⏎ rather than a letter, and it has to be caught on the field: `cmdk` handles
- * Enter on its root without checking `shiftKey`, so an unstopped ⇧⏎ would star
- * a component AND place it.
+ * The three components added most often in this browser come first, and stay in their own
+ * categories too. The first of them is highlighted, so Return adds it. The count counts
+ * components, not rows.
  */
-export const Favourites: Story = {
-  play: async ({ userEvent }) => {
-    clearStarred();
-
-    await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
-    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
-
-    // The row says so twice over: a drawn star, and its own accessible name.
-    // The star is queried through the DOM because it is `aria-hidden` — a
-    // listbox row may hold no control, so the mark is decoration.
-    const row = await screen.findByRole("option", { name: "Cache, favourite" });
-    await expect(row.querySelector(".lucide-star")).not.toBeNull();
-    await expect(
-      screen.getByRole("option", { name: "Object store" }).querySelector(".lucide-star"),
-    ).toBeNull();
-
-    // Once, under Storage. Nothing is copied to the top of the list.
-    await expect(screen.getAllByRole("option", { name: /^Cache/ })).toHaveLength(1);
-    await expect(screen.queryByText(FAVOURITES)).toBeNull();
+export const FrequentlyUsed: Story = {
+  beforeEach: () => {
+    storeAdditions(THREE_ADDED);
+  },
+  play: async () => {
+    await expect(await screen.findByText(FREQUENTLY_USED)).toBeVisible();
+    const [first, second, third] = screen.getAllByRole("option");
+    await expect(first).toHaveAccessibleName("App server");
+    await expect(second).toHaveAccessibleName("SQL store");
+    await expect(third).toHaveAccessibleName("Load balancer");
+    await waitFor(() => expect(first).toHaveAttribute("aria-selected", "true"));
+    await expect(screen.getAllByRole("option", { name: "SQL store" })).toHaveLength(2);
+    await expect(screen.getByText("20 of 20 components")).toBeInTheDocument();
   },
 };
 
 /**
- * ⌥S scopes to the starred, and Backspace on an empty field pops back out.
- *
- * The star on the toggle is filled and accented while it is on, the placeholder
- * reads "Search favourites", and the title names the list — three signals for
- * one mode, none of them a chip floating in the field.
+ * With fewer than three different components added, there is no group and no space for one: the
+ * first category starts right below the field.
  */
-export const Scoped: Story = {
-  play: async ({ userEvent }) => {
-    clearStarred();
+export const FewerThanThreeAddedHasNoGroup: Story = {
+  beforeEach: () => {
+    storeAdditions([
+      ["sql-store", 3],
+      ["app-server", 5],
+    ]);
+  },
+  play: async () => {
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+    await expect(screen.queryByText(FREQUENTLY_USED)).toBeNull();
+    const [firstRow] = screen.getAllByRole("option");
+    await expect(firstRow).toHaveAccessibleName("Client");
 
-    await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
-    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
-    await screen.findByRole("option", { name: "Cache, favourite" });
-
-    // Read BEFORE the key, and compared inside `waitFor`. The button carries
-    // `transition-all`, so a colour sampled the instant the attribute flips is
-    // a frame of the animation rather than either end of it.
-    const toggle = screen.getByRole("button", { name: "Show favourites only" });
-    const atRest = getComputedStyle(toggle).backgroundColor;
-
-    await userEvent.keyboard("{Alt>}s{/Alt}");
-
-    // The attribute AND the paint. `button.tsx` styles the pressed state on the
-    // ghost variant, and Tailwind's `data-*` variants match on the attribute
-    // being present rather than on its value — a trap this palette has already
-    // been bitten by once, one component over.
-    await waitFor(() => {
-      expect(toggle).toHaveAttribute("aria-pressed", "true");
-      expect(getComputedStyle(toggle).backgroundColor).not.toBe(atRest);
-    });
-    await expect(screen.getAllByRole("option")).toHaveLength(1);
-
-    await userEvent.keyboard("{Backspace}");
-    await waitFor(() => {
-      expect(toggle).toHaveAttribute("aria-pressed", "false");
-    });
-    await expect(screen.getAllByRole("option").length).toBeGreaterThan(1);
+    const heading = screen.getByText(CATEGORY_LABELS.external);
+    const gapPx = heading.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    await expect(gapPx).toBeLessThan(24);
   },
 };
 
 /**
- * With no pointer at all: the arrows pick the row, ⇧⏎ stars it.
- *
- * The list is walked without focus ever leaving the search field, which is
- * every state this dialog is ever in — so the keys are bound there.
+ * An abbreviation finds its component, and the row says which product it stands for. The count
+ * says how many of the components the list shows, and the × in the field clears the search.
  */
-export const FavouriteFromTheKeyboard: Story = {
+export const SearchedByAnAbbreviation: Story = {
   play: async ({ userEvent }) => {
-    clearStarred();
-
+    storeAdditions(THREE_ADDED);
     const field = await screen.findByRole("combobox", { name: "Search components" });
 
-    // A bare Enter would PLACE. Nothing is starred without the modifier.
-    await userEvent.click(field);
-    await expect(screen.queryByRole("option", { name: /favourite$/ })).toBeNull();
-    // Down highlights a row without moving focus out of the field, which is
-    // every state this dialog is ever in.
-    await userEvent.keyboard("{ArrowDown}");
-    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await userEvent.type(field, "pg");
 
-    // `findBy`, not `getBy`: the row is re-rendered by an external store the
-    // key writes to, and the assertion can outrun that commit.
-    await expect(await screen.findByRole("option", { name: /, favourite$/ })).toBeVisible();
+    const [onlyRow, ...others] = screen.getAllByRole("option");
+    await expect(others).toHaveLength(0);
+    await expect(onlyRow).toHaveTextContent("SQL store · PostgreSQL");
+    await expect(screen.queryByText(FREQUENTLY_USED)).toBeNull();
+    await expect(screen.getByText("1 of 20 components")).toBeInTheDocument();
+    await expect(screen.getByRole("button", { name: "Clear search" })).toBeVisible();
+  },
+};
+
+/** The × shows our tooltip, clears the search, and leaves the focus in the field. */
+export const ClearSearch: Story = {
+  play: async ({ step, userEvent }) => {
+    storeAdditions();
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+    await userEvent.type(field, "redis");
+
+    await step("the tooltip names the ×", async () => {
+      await userEvent.hover(screen.getByRole("button", { name: "Clear search" }));
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+          "Clear search",
+        ),
+      );
+    });
+
+    await step("a click clears, and typing goes on in the field", async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      await expect(field).toHaveValue("");
+      await expect(field).toHaveFocus();
+      await expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    });
+  },
+};
+
+/** Escape clears a search first, and closes the palette at the second press. */
+export const EscapeClearsThenCloses: Story = {
+  play: async ({ userEvent }) => {
+    storeAdditions();
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+    await userEvent.type(field, "kafka");
+
+    await userEvent.keyboard("{Escape}");
+    await expect(field).toHaveValue("");
+    await expect(field).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("combobox", { name: "Search components" })).toBeNull(),
+    );
   },
 };
 
@@ -434,7 +438,7 @@ export const PreviewsInTheInspector: Story = {
     </>
   ),
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -461,7 +465,7 @@ export const PreviewFollowsTheHighlight: Story = {
     </>
   ),
   play: async ({ userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
     await expect(await screen.findByText(/A read cache in front of a datastore/)).toBeVisible();
@@ -504,7 +508,7 @@ export const OutsideClickAbandonsTheEdge: Story = {
     </>
   ),
   play: async ({ canvas, userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await expect(canvas.getByTestId("gesture")).toHaveTextContent("newEdge");
 
@@ -541,7 +545,7 @@ export const ArmedFromAPort: Story = {
     }),
   ],
   play: async () => {
-    clearStarred();
+    storeAdditions();
 
     const field = await screen.findByRole("combobox", { name: "Search components" });
     await expect(field).toHaveAttribute("placeholder", expect.stringContaining("Search to follow"));
@@ -602,7 +606,7 @@ export const LandsWherePointed: Story = {
     </>
   ),
   play: async ({ args, canvas, userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -628,7 +632,7 @@ export const PlacementStartsFromAPointWithNoRoom: Story = {
     </>
   ),
   play: async ({ args, canvas, userEvent }) => {
-    clearStarred();
+    storeAdditions();
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -658,70 +662,34 @@ const expectFieldNamesTheHighlightedRow = async (field: HTMLElement) => {
 };
 
 /**
- * Turning the favourites scope on or off swaps every row for a new element with a new id. The search field
- * must name the row that is highlighted now, or nothing when no row is. A stale id fails axe
+ * A search and its clearing replace every row with new elements with new ids. The search field must
+ * name the row that is highlighted now, or nothing when no row is. A stale id fails axe
  * (`aria-valid-attr-value`) and a screen reader announces a row that is not on screen.
  */
-export const ScopeKeepsTheFieldNamingTheHighlightedRow: Story = {
+export const SearchKeepsTheFieldNamingTheHighlightedRow: Story = {
+  beforeEach: () => {
+    storeAdditions(THREE_ADDED);
+  },
   play: async ({ step, userEvent }) => {
-    clearStarred();
     const field = await screen.findByRole("combobox", { name: "Search components" });
 
     await step("the palette opens with the first row highlighted", async () => {
       await expectFieldNamesTheHighlightedRow(field);
     });
 
-    await step("scope on with nothing starred: no row, and no active row", async () => {
-      await userEvent.keyboard("{Alt>}s{/Alt}");
-      await screen.findByText(/Nothing in favourites yet/);
-      await expectFieldNamesTheHighlightedRow(field);
-    });
-
-    await step("scope off again: the field names the new first row", async () => {
-      await userEvent.keyboard("{Backspace}");
-      await waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
-      await expectFieldNamesTheHighlightedRow(field);
-    });
-  },
-};
-
-/**
- * With one favourite and the highlight on a row outside it, turning the scope on must highlight the favourite,
- * so Enter places it. Before, no row was highlighted and Enter did nothing.
- */
-export const ScopeWithOneFavouriteHighlightsItAndEnterPlacesIt: Story = {
-  render: () => (
-    <>
-      <ComponentPalette onPlace={() => undefined} />
-      <BoardGesture />
-    </>
-  ),
-  play: async ({ canvas, step, userEvent }) => {
-    clearStarred();
-    const field = await screen.findByRole("combobox", { name: "Search components" });
-
-    await step("star Cache, then move the highlight to the first row", async () => {
-      await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
-      await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
-      await screen.findByRole("option", { name: "Cache, favourite" });
-      await userEvent.keyboard("{Home}");
-      await waitFor(() =>
-        expect(screen.getByRole("option", { selected: true })).not.toHaveAccessibleName(/^Cache/),
-      );
-    });
-
-    await step("scope on: the one favourite is highlighted and named", async () => {
-      await userEvent.keyboard("{Alt>}s{/Alt}");
+    await step("a search: the field names its first row", async () => {
+      await userEvent.type(field, "pg");
       await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));
-      await waitFor(() =>
-        expect(screen.getByRole("option", { selected: true })).toHaveAccessibleName(/^Cache/),
-      );
       await expectFieldNamesTheHighlightedRow(field);
     });
 
-    await step("Enter arms the placement", async () => {
-      await userEvent.keyboard("{Enter}");
-      await waitFor(() => expect(canvas.getByTestId("gesture")).toHaveTextContent("placement"));
+    await step("cleared: the field names the first row of Frequently used", async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      await waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
+      await waitFor(() =>
+        expect(screen.getByRole("option", { selected: true })).toHaveAccessibleName("App server"),
+      );
+      await expectFieldNamesTheHighlightedRow(field);
     });
   },
 };
@@ -733,7 +701,7 @@ export const ScopeWithOneFavouriteHighlightsItAndEnterPlacesIt: Story = {
  */
 export const EmptyListHoldsOneDisabledOption: Story = {
   play: async ({ step, userEvent }) => {
-    clearStarred();
+    storeAdditions();
     const field = await screen.findByRole("combobox", { name: "Search components" });
 
     await step("a search that matches nothing", async () => {
@@ -741,13 +709,6 @@ export const EmptyListHoldsOneDisabledOption: Story = {
       const message = await screen.findByRole("option", { name: "No component matches." });
       await expect(message).toHaveAttribute("aria-disabled", "true");
       await expect(field).not.toHaveAttribute("aria-activedescendant");
-    });
-
-    await step("the scope on with nothing starred", async () => {
-      await userEvent.clear(field);
-      await userEvent.keyboard("{Alt>}s{/Alt}");
-      const message = await screen.findByRole("option", { name: /^Nothing in favourites yet/ });
-      await expect(message).toHaveAttribute("aria-disabled", "true");
     });
   },
 };
@@ -765,7 +726,7 @@ export const ChangesANode: Story = {
     </>
   ),
   play: async ({ canvas, userEvent }) => {
-    clearStarred();
+    storeAdditions();
     const dialog = await screen.findByRole("dialog", { name: "Change Checkout API to…" });
 
     const current = within(dialog).getByRole("option", { name: "App server, now" });

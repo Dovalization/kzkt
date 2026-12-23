@@ -346,6 +346,13 @@ export const componentDefBase = SchemaFileBase.extend({
    */
   products: z.array(z.string()).optional(),
 
+  /**
+   * Short names and general words that find this component in the palette, beside its name and its
+   * products: "pg" and "database" find the SQL store. The palette matches each as a whole word, and
+   * of two components that list the same term, the one that lists it earlier comes first.
+   */
+  searchTerms: z.array(z.string()).optional(),
+
   icon: z.string().optional(),
 
   /**
@@ -402,6 +409,18 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
       message: "declares no ports — drag-from-port insertion has nothing to filter on",
     });
   }
+
+  const namedAlready = new Set(
+    [component.title, ...(component.products ?? [])].map((name) => name.toLowerCase()),
+  );
+  (component.searchTerms ?? []).forEach((term, index) => {
+    if (!namedAlready.has(term.toLowerCase())) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["searchTerms", index],
+      message: `search term "${term}" repeats the name or a product, which the palette already matches`,
+    });
+  });
 
   const cited = component.baseline.confidence ?? {};
 

@@ -16,6 +16,12 @@ products:
   - KeyDB
   - Dragonfly
 
+searchTerms:
+  - kv
+  - keyvalue
+  - db
+  - database
+
 caveats:
   - Does not absorb reads the way a cache does — there is no hit rate, because there is no miss to forward
   - Does not model durability, so "this data exists only here" is a fact about your design the board cannot show you

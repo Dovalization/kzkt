@@ -16,6 +16,11 @@ products:
   - ActiveMQ
   - Azure Service Bus
 
+searchTerms:
+  - mq
+  - rmq
+  - broker
+
 caveats:
   - Does not make the consumer faster — it changes a rejection into a delay
   - Does not bound that delay; a backlog that never drains is unbounded latency, not resilience

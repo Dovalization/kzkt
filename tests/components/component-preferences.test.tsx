@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** A fresh module per test, because the starred set is cached for the life of the page. */
+/** A fresh module per test, because the snapshot is cached for the life of the page. */
 const loadPreferences = async () => {
   vi.resetModules();
   return await import("@/components/canvas/component-preferences");
@@ -10,14 +10,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe("palette favourites kept under the format's earlier component ids", () => {
-  it("gives a component starred under its old id back under its new id", async () => {
-    localStorage.setItem("kzkt.palette.starred", JSON.stringify(["cache.redis", "worker"]));
-    const { getFavouritesSnapshot } = await loadPreferences();
-
-    expect([...getFavouritesSnapshot()].sort()).toEqual(["cache", "worker"]);
-  });
-
+describe("palette insertions kept under the format's earlier component ids", () => {
   it("counts insertions under the new id, and adds an old id's count to the new one's", async () => {
     localStorage.setItem(
       "kzkt.palette.insertions",
@@ -35,11 +28,50 @@ describe("palette favourites kept under the format's earlier component ids", () 
       service: { "app-server": 6, sidecar: 1 },
     });
   });
+});
 
-  it("keeps an id that the format never renamed", async () => {
-    localStorage.setItem("kzkt.palette.starred", JSON.stringify(["someone.elses"]));
-    const { getFavouritesSnapshot } = await loadPreferences();
+describe("the components frequently used in this browser", () => {
+  it("lists none before three different components were added", async () => {
+    const { getFrequentlyUsedSnapshot, recordAddition } = await loadPreferences();
 
-    expect([...getFavouritesSnapshot()]).toEqual(["someone.elses"]);
+    recordAddition("cache");
+    recordAddition("cache");
+    recordAddition("worker");
+
+    expect(getFrequentlyUsedSnapshot()).toEqual([]);
+  });
+
+  it("lists the three added most often, and of two with the same count the later one first", async () => {
+    const { getFrequentlyUsedSnapshot, recordAddition } = await loadPreferences();
+
+    ["cache", "worker", "cache", "queue", "cdn", "app-server", "app-server"].forEach(
+      recordAddition,
+    );
+
+    expect(getFrequentlyUsedSnapshot()).toEqual(["app-server", "cache", "cdn"]);
+  });
+
+  it("reads the counts that another page of this browser stored", async () => {
+    localStorage.setItem(
+      "kzkt.palette.added",
+      JSON.stringify([
+        ["worker", 1],
+        ["cache", 4],
+        ["queue", 1],
+      ]),
+    );
+    const { getFrequentlyUsedSnapshot } = await loadPreferences();
+
+    expect(getFrequentlyUsedSnapshot()).toEqual(["cache", "queue", "worker"]);
+  });
+
+  it("removes the favourites that the palette had before, once a page reads the store", async () => {
+    localStorage.setItem("kzkt.palette.starred", JSON.stringify(["cache"]));
+    const { subscribeToFrequentlyUsed } = await loadPreferences();
+
+    const unsubscribe = subscribeToFrequentlyUsed(() => undefined);
+    unsubscribe();
+
+    expect(localStorage.getItem("kzkt.palette.starred")).toBeNull();
   });
 });

@@ -18,6 +18,9 @@ products:
   - Linkerd
   - Consul Connect
 
+searchTerms:
+  - proxy
+
 caveats:
   - Does not come for free at scale — one is nothing, and one per hop of a deep
     chain is path latency you did not plan for

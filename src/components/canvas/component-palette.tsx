@@ -3,11 +3,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
-import { defaultFilter } from "cmdk";
 import { toComponentChange } from "kzkt/design/change-component";
 import { getEdge, getNode } from "kzkt/design/lookup";
-import { CATEGORY_LABELS, CATEGORY_ORDER, CATEGORY_SEARCH_ALIASES } from "kzkt/registry/component";
-import { Lightbulb, SquarePlus, Star, X } from "lucide-react";
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "kzkt/registry/component";
+import { Lightbulb, SquarePlus, X } from "lucide-react";
 
 import { findNearestClearSpot } from "@/board/arrange";
 import { isClearSpot } from "@/board/clearance";
@@ -25,22 +24,23 @@ import {
 } from "@/components/ui/command";
 import { DialogClose } from "@/components/ui/dialog";
 import { TYPE_ICON } from "@/components/ui/icons";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Kbd } from "@/components/ui/kbd";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import {
-  getFavouritesServerSnapshot,
-  getFavouritesSnapshot,
-  subscribeToFavourites,
-  toggleStar,
+  getFrequentlyUsedServerSnapshot,
+  getFrequentlyUsedSnapshot,
+  subscribeToFrequentlyUsed,
 } from "./component-preferences";
 import { readInsertionCounts } from "./component-preferences";
 import { useDesign, useDesignStore } from "./design-provider";
 import { SELECTION_ACTIONS_ATTRIBUTE } from "./inspector/selection-actions-menu";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
+import { findMatchedProduct, findMatchingComponents } from "./palette-search";
 import { components } from "./registry";
 
 import type { Point } from "@/board/projection";
@@ -79,15 +79,9 @@ import type { KeyboardEvent, ReactNode } from "react";
  *
  * A node arrives UNCONNECTED, which is legal: incompleteness lowers confidence, never availability
  * (invariant 6).
- *
- * Starring is a key, not a control in the row. `Command` is `cmdk`, whose list is `role="listbox"` and
- * whose every row is `role="option"`, both written AFTER the caller's props are spread. A listbox may
- * contain no focusable element anywhere, so an inline star fails axe `nested-interactive` inside a row
- * and `aria-required-children` beside it. The row says whether it is starred twice over: the drawn star,
- * and its own accessible name.
  */
 
-const FAVOURITES = "Favourites";
+const FREQUENTLY_USED = "Frequently used";
 
 const CHANGE_NOTE =
   "Keeps its name and connections. Settings that the new component doesn't have are dropped; undo brings them back.";
@@ -104,14 +98,6 @@ const useChangingNode = () => {
   return { node, name };
 };
 
-/**
- * What a row is called in `cmdk`'s own index.
- *
- * The name, so typing "sql" finds the SQL Store rather than matching an id
- * nobody sees; the category rides along, so "storage" finds all of them. Unique
- * per row, which `cmdk` needs — it keys both the highlight and its mounted-item
- * registry by value.
- */
 /** The component behind the node an edge is being pulled from. */
 const sourceComponent = (
   nodeId: string,
@@ -122,65 +108,13 @@ const sourceComponent = (
   return component ? { component } : undefined;
 };
 
-export const rowValue = (component: ComponentDefinition): string =>
-  `${component.title} ${CATEGORY_LABELS[component.category]} ${CATEGORY_SEARCH_ALIASES[component.category]}`.trim();
-
 /**
- * The product a search found this component by, when its name did not. A row that answers
- * "Postgres" with "SQL Store" has to say why, or it reads as a wrong match (A41).
+ * What a row is called in `cmdk`'s own index, which keys both the highlight and its mounted-item
+ * registry by it. A component listed twice, in "Frequently used" and in its category, needs a value
+ * for each row, or both rows light up together.
  */
-const matchedProduct = (component: ComponentDefinition, search: string): string | undefined => {
-  const query = search.trim().toLowerCase();
-  if (query === "" || component.title.toLowerCase().includes(query)) return undefined;
-  return component.products?.find((product) => product.toLowerCase().includes(query));
-};
-
-/** Below a close match on the name, so "Redis" still lists Cache above a looser name match. */
-const PRODUCT_MATCH_SCORE = 0.5;
-
-/**
- * Above every loose letter match on a name, and below an exact name. "SQS" is a whole word of
- * "Amazon SQS", and it scored under "SQL store", whose letters it also spells in order.
- */
-const WHOLE_WORD_PRODUCT_MATCH_SCORE = 0.95;
-
-/** Equal to an exact name, so "Kafka" lists the Event stream above the Worker's "Kafka consumer". */
-const EQUAL_PRODUCT_MATCH_SCORE = 1;
-
-const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
-
-/**
- * `cmdk`'s own fuzzy score on the name and the category, and a product only by substring, or by
- * a whole word of it. The default filter reads keywords as a loose subsequence too, and across
- * nineteen lists of products that matched "queue" to the Worker through
- * "BullMQ … Temporal worker … consumer".
- */
-export const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
-  const query = search.trim().toLowerCase();
-  const products = (keywords ?? []).map((keyword) => keyword.toLowerCase());
-  const isEqualProductMatch = query !== "" && products.includes(query);
-  const isWholeWordProductMatch =
-    query !== "" && products.some((product) => splitIntoWords(product).includes(query));
-  const isProductMatch = query !== "" && products.some((product) => product.includes(query));
-  const productScore = isEqualProductMatch
-    ? EQUAL_PRODUCT_MATCH_SCORE
-    : isWholeWordProductMatch
-      ? WHOLE_WORD_PRODUCT_MATCH_SCORE
-      : isProductMatch
-        ? PRODUCT_MATCH_SCORE
-        : 0;
-  return Math.max(defaultFilter(value, search), productScore);
-};
-
-/** Highest score first. The sort is stable, so equal scores keep the order they came in. */
-const buildSearchRanking = (list: ComponentDefinition[], search: string): ComponentDefinition[] =>
-  list
-    .map((component) => ({
-      component,
-      score: paletteFilter(rowValue(component), search, component.products ?? []),
-    }))
-    .sort((left, right) => right.score - left.score)
-    .map((row) => row.component);
+export const rowValue = (component: ComponentDefinition, group = ""): string =>
+  `${group === FREQUENTLY_USED ? `${FREQUENTLY_USED}: ` : ""}${component.title}`;
 
 /** Registry order within a category, categories in the order of `CATEGORY_ORDER`. */
 const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] =>
@@ -254,54 +188,28 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const changing = useChangingNode();
-  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const keys = useKeyNames();
-  const [isScoped, setScoped] = useState(false);
-  // `cmdk` keeps a highlight whose row is gone and chooses the first row only when the highlight
-  // is empty, so a change of scope clears it. Otherwise the new list opens with nothing highlighted.
   // A change starts on the node's own component, so the palette opens where the node is now.
   const currentComponent = changing ? components.get(changing.node.componentId) : undefined;
   const [highlightedValue, setHighlightedValue] = useState(
     currentComponent ? rowValue(currentComponent) : "",
   );
-  const handleScopeChange = (scoped: boolean) => {
-    setScoped(scoped);
-    setHighlightedValue("");
-  };
-  // Controlled only so Backspace can tell an empty field from a typed one.
-  // `cmdk` filters on this value either way.
   const [search, setSearch] = useState("");
 
-  // `localStorage` is an external system, so this is the primitive for reading
-  // one: no effect, no hydration mismatch, and a second tab's star arrives here
-  // rather than sitting stale. See `component-preferences.ts`.
-  const favourites = useSyncExternalStore(
-    subscribeToFavourites,
-    getFavouritesSnapshot,
-    getFavouritesServerSnapshot,
+  // `localStorage` is an external system, so this is the primitive for reading one: no effect, no
+  // hydration mismatch, and an addition in a second tab arrives here. See `component-preferences.ts`.
+  const frequentlyUsedIds = useSyncExternalStore(
+    subscribeToFrequentlyUsed,
+    getFrequentlyUsedSnapshot,
+    getFrequentlyUsedServerSnapshot,
   );
 
   const all = [...components.values()];
-  const favouriteComponents = all.filter((component) => favourites.has(component.id));
-  /*
-   * Either the whole catalogue by category, or the scope — never both.
-   *
-   * A Starred GROUP fixed above the categories was the first shape, and it
-   * listed a component twice: once starred, once where it has always lived. Two
-   * rows for one component is noise in a nineteen-row list, and it cost real
-   * correctness — `cmdk` keys both the highlight and its mounted-item registry
-   * by value, so the two rows fought over which was selected.
-   *
-   * The scope replaces it. Nothing is duplicated, the catalogue keeps its full
-   * height, and the star marks a component in place, which is the question the
-   * group could not answer from inside a category.
-   */
-  // Keyed by the `value` each row hands `cmdk`, which is what the brief reads
-  // the highlight back as — one spelling, written once.
-  const byValue = new Map(all.map((component) => [rowValue(component), component]));
-  const matchedProducts = new Map(
-    all.map((component) => [component.id, matchedProduct(component, search)]),
-  );
+  const frequentlyUsed = frequentlyUsedIds.flatMap((componentId) => {
+    const component = components.get(componentId);
+    return component ? [component] : [];
+  });
 
   /*
    * Opened FROM a port, the list answers a narrower question.
@@ -404,92 +312,59 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   // Armed from a port, the field names the node the edge came out of, because the headings do not.
   const searchPlaceholder = source
     ? `Search to follow ${source.component.title}`
-    : isScoped
-      ? "Search favourites"
-      : "Search components";
-
-  const listedGroups: [string, ComponentDefinition[]][] = source
-    ? suggested.filter(([, list]) => list.length > 0)
-    : isScoped
-      ? [[FAVOURITES, favouriteComponents]]
-      : byCategory(all);
+    : "Search components";
 
   /*
-   * A search is one list, in score order. `cmdk` ranks the rows of a group and leaves the groups
-   * where they are, so with the headings kept, a CDN that matched exactly sat under "Everything
-   * else" and Return took the first row of "Suggested" instead. It also sorts only the rows already
-   * in the DOM: a row that a pasted search makes visible keeps React's order.
+   * "Frequently used" comes first, and its components stay in their own categories too. A pull has
+   * none: "Suggested" already orders that list by what was added after this kind of component.
    */
-  const isSearching = search.trim() !== "";
-  const groups: [string, ComponentDefinition[]][] = isSearching
-    ? [
-        [
-          "",
-          buildSearchRanking(
-            listedGroups.flatMap(([, list]) => list),
-            search,
-          ),
-        ],
-      ]
-    : listedGroups;
+  const listedGroups: [string, ComponentDefinition[]][] = source
+    ? suggested.filter(([, list]) => list.length > 0)
+    : [
+        ...(frequentlyUsed.length > 0
+          ? [[FREQUENTLY_USED, frequentlyUsed] as [string, ComponentDefinition[]]]
+          : []),
+        ...byCategory(all),
+      ];
 
-  /**
-   * The row a key acts on: the one under the pointer, else the highlighted one.
-   *
-   * Read out of the DOM rather than from a second copy of state. `:hover` is
-   * the row under the pointer, exactly; `aria-selected` is the row the arrows
-   * reached, which is what makes the keys work with no pointer at all.
+  /*
+   * A search is one list, in the order of the match, with no headings and no component twice. The
+   * palette filters and orders the rows itself: `cmdk` ranks the rows of a group and leaves the
+   * groups where they are, and sorts only the rows already in the DOM.
    */
-  const toRowLabel = (component: ComponentDefinition): string =>
-    [
-      component.title,
-      favourites.has(component.id) ? "favourite" : undefined,
-      component.id === changing?.node.componentId ? "now" : undefined,
-    ]
-      .filter((part) => part !== undefined)
-      .join(", ");
+  const buildGroups = (text: string): [string, ComponentDefinition[]][] =>
+    text.trim() === "" ? listedGroups : [["", findMatchingComponents(all, text)]];
+  const groups = buildGroups(search);
+  const shownCount = new Set(groups.flatMap(([, list]) => list.map((component) => component.id)))
+    .size;
 
-  const targetComponent = (): string | undefined => {
-    const row =
-      listRef.current?.querySelector("[cmdk-item]:hover") ??
-      listRef.current?.querySelector('[cmdk-item][aria-selected="true"]');
-    return row?.getAttribute("data-component") ?? undefined;
+  // The value each row hands `cmdk`, which is what the brief reads the highlight back as.
+  const byValue = new Map(
+    listedGroups.flatMap(([heading, list]) =>
+      list.map((component) => [rowValue(component, heading), component] as const),
+    ),
+  );
+
+  /** A new search highlights its first row, which Return then adds. */
+  const handleSearchChange = (text: string) => {
+    setSearch(text);
+    const [firstGroup] = buildGroups(text);
+    const firstComponent = firstGroup?.[1][0];
+    setHighlightedValue(firstComponent ? rowValue(firstComponent, firstGroup[0]) : "");
   };
 
-  /**
-   * Every key the palette adds, on the field, because the field always has it.
-   *
-   * **On the INPUT and not the window, and that is what makes ⇧⏎ possible at all.** `cmdk` handles Enter
-   * on its root and does not check `shiftKey`: it prevents the default and selects whatever is
-   * highlighted. The input is a descendant of that root, so a handler here runs first and
-   * `stopPropagation` stops one keystroke both starring a component and placing it.
-   *
-   * `⌥S` shows only the starred. A modifier, because the field owns every unmodified character.
-   * `Backspace` leaves the scope, but only on an EMPTY field.
-   */
+  /** The × in the field clears the search, and the focus stays in the field. */
+  const clearSearch = () => {
+    handleSearchChange("");
+    inputRef.current?.focus();
+  };
+
+  /** Escape clears a search first, and closes the palette at the second press. */
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && event.shiftKey) {
-      const componentId = targetComponent();
-      if (!componentId) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      toggleStar(componentId);
-      return;
-    }
-
-    // `event.code`, because ⌥S does not deliver `key` "s" — a Mac layout makes
-    // it "ß". The physical key is the thing being pressed either way, which is
-    // the trap `keyboard-controls.ts` records for Cmd+Shift+P.
-    if (event.code === "KeyS" && event.altKey && !event.metaKey && !event.ctrlKey) {
-      event.preventDefault();
-      handleScopeChange(!isScoped);
-      return;
-    }
-
-    if (event.key !== "Backspace" || search !== "" || !isScoped) return;
+    if (event.key !== "Escape" || search === "") return;
     event.preventDefault();
-    handleScopeChange(false);
+    event.stopPropagation();
+    handleSearchChange("");
   };
 
   /**
@@ -552,7 +427,8 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       loop
       value={highlightedValue}
       onValueChange={setHighlightedValue}
-      filter={paletteFilter}
+      // The palette filters and orders the rows itself, with `findMatchingComponents`.
+      shouldFilter={false}
       // The field's accessible name, and it has to come from here: `cmdk`
       // points the input's `aria-labelledby` at a hidden label it renders from
       // this prop, and an `aria-label` on the input loses to it — silently,
@@ -570,54 +446,20 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           below it: `Command` pads by 1 and `CommandGroup` pads by 1 again. */}
       <KeepActiveDescendantCurrent />
       <PaletteTitleBar component={currentComponent} changing={changing?.name} />
-      <div className="mx-1 flex items-center gap-1">
+      <div className="mx-1 flex items-center">
         <CommandInput
           /*
-           * `autoFocus`, because every key the palette adds is bound to this
-           * field and the dialog's own initial focus lands a tick later. Without
-           * it, a ⇧⏎ pressed straight after opening reaches the popup instead
-           * and stars nothing — which is a race, so it passed by hand and failed
-           * in the story suite.
+           * `autoFocus`, because every key the palette adds is bound to this field and the dialog's
+           * own initial focus lands a tick later.
            */
           autoFocus
+          ref={inputRef}
           value={search}
-          onValueChange={setSearch}
+          onValueChange={handleSearchChange}
           onKeyDown={onFieldKeyDown}
           placeholder={searchPlaceholder}
-          // `outline`, so the count reads as a fact about the list rather than
-          // as something to press. A filled chip is a second surface inside the
-          // field's own, and `default` is the canvas blue, which on a field
-          // somebody is typing in looks like an action.
-          trailing={
-            <Badge
-              variant="outline"
-              className="shrink-0 font-mono text-muted-foreground tabular-nums"
-            >
-              <MatchCount />
-            </Badge>
-          }
+          trailing={search === "" ? undefined : <ClearSearchButton onClear={clearSearch} />}
         />
-
-        <Button
-          type="button"
-          variant="ghost"
-          // `icon`, not `icon-sm`: `size-8` is the field's own `h-8`, so the
-          // two sit as one row rather than as a control floating beside a box.
-          size="icon"
-          aria-pressed={isScoped}
-          aria-label="Show favourites only"
-          onClick={() => {
-            handleScopeChange(!isScoped);
-          }}
-          className="shrink-0"
-        >
-          {/* Always filled — solid is the CONTROL, outline is the mark a row
-              wears. What the scope changes is the colour, not the weight. */}
-          <Star
-            aria-hidden
-            className={cn("fill-current", isScoped ? "text-starred" : "text-foreground")}
-          />
-        </Button>
       </div>
 
       {/* Two columns under the one field: the list, and the entry for whatever
@@ -625,12 +467,8 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           squeezed the list on a narrow viewport would cost the palette the
           thing it is for. */}
       <div className="flex min-h-0 flex-1">
-        <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
-          <EmptyListOption>
-            {isScoped && favouriteComponents.length === 0
-              ? `Nothing in favourites yet. ${keys.shift}${keys.enter} on a component adds it.`
-              : "No component matches."}
-          </EmptyListOption>
+        <CommandList className="max-h-none min-h-0 flex-1">
+          <EmptyListOption>No component matches.</EmptyListOption>
 
           {groups.map(([heading, list]) => (
             <CommandGroup
@@ -639,16 +477,14 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
               className="py-0.5 **:[[cmdk-group-heading]]:pt-1 **:[[cmdk-group-heading]]:pb-0.5"
             >
               {list.map((component) => {
-                const rowLabel = toRowLabel(component);
+                const isCurrent = component.id === changing?.node.componentId;
+                const rowLabel = isCurrent ? `${component.title}, now` : component.title;
+                const matchedProduct = findMatchedProduct(component, search);
                 return (
                   <CommandItem
                     key={`${heading}:${component.id}`}
-                    value={rowValue(component)}
-                    keywords={component.products ?? []}
-                    // What Q reads back off the row under the pointer.
+                    value={rowValue(component, heading)}
                     data-component={component.id}
-                    // What the star says visually. A screen reader gets it here
-                    // rather than from the mark, since the mark is decoration.
                     aria-label={rowLabel}
                     className="text-muted-foreground"
                     onSelect={() => {
@@ -658,31 +494,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                     <ComponentRowIcon component={component} />
                     <span className="min-w-0 flex-1 truncate">
                       {component.title}
-                      {matchedProducts.get(component.id) !== undefined && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {matchedProducts.get(component.id)}
-                        </span>
+                      {matchedProduct !== undefined && (
+                        <span className="text-muted-foreground"> · {matchedProduct}</span>
                       )}
                     </span>
-
-                    {/*
-                  A MARK, never a control — an `<svg>` inside a `role="option"`
-                  is legal where a button is not, which is the whole reason this
-                  is drawn rather than pressed. It answers "is this one starred"
-                  from inside a category, where the ⌥S list is somewhere the
-                  user is not looking.
-
-                  Outlined and grey rather than the toggle's filled amber:
-                  nineteen rows with a bright mark on some of them is a list
-                  that looks like it is reporting a problem. The control that
-                  CHANGES what is listed pops; the marks it leaves behind are
-                  drawn the way a hairline is.
-                */}
-                    {favourites.has(component.id) && (
-                      <Star aria-hidden className="size-3.5 text-muted-foreground" />
-                    )}
-                    {component.id === changing?.node.componentId && (
+                    {isCurrent && (
                       <span aria-hidden className="text-xs text-muted-foreground">
                         now
                       </span>
@@ -703,24 +519,17 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       {changing ? (
-        <p className="-mx-1 -mb-1 flex shrink-0 items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
+        <div className="-mx-1 -mb-1 flex shrink-0 items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
           <Lightbulb aria-hidden className="mt-px size-3.5 shrink-0" />
-          {CHANGE_NOTE}
-        </p>
+          <p className="flex-1">{CHANGE_NOTE}</p>
+          <FoundCount found={shownCount} total={all.length} />
+        </div>
       ) : (
-        <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 bg-muted px-4 py-2 text-xs text-muted-foreground [&_[data-slot=kbd]]:bg-accent">
-          <Kbd>{keys.enter}</Kbd> {landsAt ? "add" : "place"}{" "}
-          <KbdGroup>
-            <Kbd>{keys.shift}</Kbd>
-            <Kbd>{keys.enter}</Kbd>
-          </KbdGroup>{" "}
-          favourite{" "}
-          <KbdGroup>
-            <Kbd>{keys.alt}</Kbd>
-            <Kbd>S</Kbd>
-          </KbdGroup>{" "}
-          {FAVOURITES.toLowerCase()}
-        </p>
+        <div className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 bg-muted px-4 py-2 text-xs text-muted-foreground [&_[data-slot=kbd]]:bg-accent">
+          <Kbd>{keys.enter}</Kbd>
+          <span className="flex-1">Add</span>
+          <FoundCount found={shownCount} total={all.length} />
+        </div>
       )}
     </Command>
   );
@@ -766,8 +575,52 @@ function ComponentRowIcon({ component }: { component: ComponentDefinition }) {
   return <Icon aria-hidden className="text-muted-foreground" />;
 }
 
-function MatchCount() {
-  return <>{useCommandState((state) => state.filtered.count)}</>;
+/** How many components the list shows, of how many there are. A component listed twice counts once. */
+function FoundCount({ found, total }: { found: number; total: number }) {
+  return (
+    <Badge variant="outline" className="shrink-0 font-mono tabular-nums">
+      <span aria-hidden>
+        <span className="text-foreground">{found}</span>
+        <span className="text-muted-foreground"> / {total}</span>
+      </span>
+      <span className="sr-only">
+        {found} of {total} components
+      </span>
+    </Badge>
+  );
+}
+
+const CLEAR_SEARCH = "Clear search";
+
+/** A plain ×, alone at the end of the field, only while there is text. */
+function ClearSearchButton({ onClear }: { onClear: () => void }) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={CLEAR_SEARCH}
+              className="shrink-0 text-muted-foreground"
+              // A click keeps the focus in the field, so typing goes on at once.
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={onClear}
+              onKeyDown={keepReturnFromTheList}
+            />
+          }
+        >
+          <X aria-hidden />
+        </TooltipTrigger>
+        {/* Below, because above it would cover the × that closes the palette. */}
+        <TooltipContent side="bottom">{CLEAR_SEARCH}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }
 
 /**

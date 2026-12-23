@@ -200,11 +200,8 @@
     "src/components/canvas/component-palette.tsx": {
       "byCategory": 1,
       "byUse": 1,
-      "matchedProduct": 1,
-      "paletteFilter": 1,
       "rowValue": 1,
-      "sourceComponent": 1,
-      "targetComponent": 1
+      "sourceComponent": 1
     },
     "src/components/canvas/conflict-resolution.ts": {
       "branch": 1,
@@ -489,9 +486,6 @@
     },
     "src/components/canvas/commit-log.tsx": {
       "select": 1
-    },
-    "src/components/canvas/component-palette.tsx": {
-      "onFieldKeyDown": 2
     },
     "src/components/canvas/inspector/node-panel.tsx": {
       "commitHold": 1,

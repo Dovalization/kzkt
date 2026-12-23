@@ -19,6 +19,13 @@ products:
   - Envoy
   - Google Cloud Load Balancing
 
+searchTerms:
+  - proxy
+  - lb
+  - alb
+  - elb
+  - nlb
+
 caveats:
   - Does not add capacity — it distributes load, it does not serve it
   - Does not fix an overloaded backend pool; it spreads the same traffic over the same replicas

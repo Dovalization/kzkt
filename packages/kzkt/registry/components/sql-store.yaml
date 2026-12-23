@@ -20,6 +20,14 @@ products:
   - MariaDB
   - Cloud SQL
 
+searchTerms:
+  - db
+  - database
+  - pg
+  - postgres
+  - relational
+  - rdbms
+
 caveats:
   - Does not serve more writes when you add replicas — they all apply the same write; only reads spread
   - Does not shard across machines — scaling writes further means a bigger box,

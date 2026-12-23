@@ -15,6 +15,10 @@ products:
   - Azure Archive Storage
   - Google Cloud Archive Storage
 
+searchTerms:
+  - archive
+  - backup
+
 caveats:
   - Does not answer in milliseconds, or in seconds — a restore takes
     MINUTES, and the cheaper retrieval tiers take hours

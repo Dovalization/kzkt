@@ -10,6 +10,13 @@ summary: >-
   Every request class names the node it enters at. A new design is seeded with
   one of these because contextual insertion cannot place the first node.
 
+searchTerms:
+  - user
+  - browser
+  - mobile
+  - web
+  - frontend
+
 caveats:
   - Does not have a capacity limit — a client is a source, never a bottleneck
   - Does not retry on its own; retry policy lives on the edge

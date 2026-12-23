@@ -16,6 +16,14 @@ products:
   - Temporal worker
   - Kafka consumer
 
+searchTerms:
+  - job
+  - cron
+  - background
+  - fn
+  - lambda
+  - batch
+
 caveats:
   - Does not accept client-facing requests — it has no route in from
     outside; everything it does starts from a queue or a stream
