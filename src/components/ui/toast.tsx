@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-react";
+import { Broom, CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -251,7 +251,7 @@ const CLEAR_STEP_MS = 60;
 
 /**
  * The button that closes every toast, above the upper right corner of the pile. It is a small round
- * ✕ that opens into its words while the pointer or the keyboard is on it, and it is drawn only
+ * broom that opens into its words while the pointer or the keyboard is on it, and it is drawn only
  * while the pile is spread.
  */
 function ToastClearAll({ onClear }: { onClear: () => void }) {
@@ -269,9 +269,9 @@ function ToastClearAll({ onClear }: { onClear: () => void }) {
         "group-data-expanded/pile:scale-100 group-data-expanded/pile:opacity-100",
       )}
     >
-      <X
+      <Broom
         aria-hidden
-        className="absolute size-3 transition-opacity duration-150 group-hover/clear:opacity-0 group-focus-visible/clear:opacity-0 motion-reduce:transition-none"
+        className="absolute size-3.5 transition-opacity duration-150 group-hover/clear:opacity-0 group-focus-visible/clear:opacity-0 motion-reduce:transition-none"
       />
       <span
         aria-hidden
