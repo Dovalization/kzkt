@@ -230,7 +230,7 @@ export interface StatusBadge extends CardRow {
  * from originates here, and a track's or a finding's borrowing of the same
  * colour does not get its own meaning.
  */
-export const FAILING_MEANING = "Requests through this node are not getting an answer.";
+export const FAILING_MEANING = "Requests through this node are not getting a response.";
 
 export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
