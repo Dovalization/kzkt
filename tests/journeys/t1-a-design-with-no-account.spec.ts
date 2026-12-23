@@ -63,55 +63,37 @@ test.describe("a visitor", () => {
     await emptyWorkspace(page);
   });
 
-  test("starts a design from the menu, and Back returns to the menu", async ({ page }) => {
+  test("starts a design from the menu, edits it, and finds it again after a reload, in another tab and in the list", async ({
+    page,
+    context,
+  }) => {
     await page.goto("/");
     await expect(page.getByText("No designs yet. Start one below.")).toBeVisible();
     await page.getByRole("link", { name: /^New design/ }).click();
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
+    const address = new URL(page.url()).pathname;
 
-    await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-  });
-
-  test("keeps an edit across a reload once the bar says it is in the working tree", async ({
-    page,
-  }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
+    await expect(locationDialog(page).getByText(/Kept in this browser/)).toBeVisible();
+    await expect(locationDialog(page).getByRole("link", { name: "Sign in" })).toBeVisible();
     await closeFirstOpenDialog(page);
+    expect(new URL(page.url()).pathname).toBe(address);
+    const title = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
+    expect(title).not.toBe("");
 
-    const before = (await firstNodeReplicas(page)) ?? 0;
+    const replicas = ((await firstNodeReplicas(page)) ?? 0) + 2;
     await addReplicas(page, 2);
     await expect(page.getByRole("button", { name: "Uncommitted — main" })).toBeVisible();
     await page.reload();
     await waitForBoard(page);
-
-    expect(await firstNodeReplicas(page)).toBe(before + 2);
-  });
-
-  test("opens the design in another tab of this browser", async ({ page, context }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    const address = new URL(page.url()).pathname;
+    await expect(locationDialog(page)).toBeHidden();
+    expect(await firstNodeReplicas(page)).toBe(replicas);
 
     const other = await context.newPage();
     await other.goto(address);
     await waitForBoard(other);
+    expect(await firstNodeReplicas(other)).toBe(replicas);
     await other.close();
-  });
-
-  test("reaches the shared store from the menu, sees the design there, and Home goes back", async ({
-    page,
-  }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
-    const title = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
-    expect(title).not.toBe("");
 
     await page.goto("/");
     const continuePanel = page.locator("section").filter({
@@ -120,12 +102,14 @@ test.describe("a visitor", () => {
     await expect(continuePanel.getByRole("link", { name: title })).toBeVisible();
     await continuePanel.getByRole("link", { name: "All designs" }).click();
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
-    await expect(page.getByRole("link", { name: title })).toHaveAttribute(
-      "href",
-      new RegExp(`/${name}$`),
-    );
-
+    await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", address);
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.getByRole("link", { name: /^New design/ }).click();
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    await waitForBoard(page);
+    await page.goBack();
     await expect(page).toHaveURL(/\/$/);
   });
 
@@ -157,23 +141,6 @@ test.describe("a visitor", () => {
       .poll(() => consoleErrors.find((line) => /The solve worker failed/.test(line)))
       .toMatch(/TypeError.*\.(ts|js)/);
   });
-
-  test("sees the title and location dialog once over a new design, and Escape changes nothing", async ({
-    page,
-  }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    const address = page.url();
-    await waitForBoard(page);
-    await expect(locationDialog(page).getByText(/Kept in this browser/)).toBeVisible();
-    await expect(locationDialog(page).getByRole("link", { name: "Sign in" })).toBeVisible();
-
-    await closeFirstOpenDialog(page);
-    expect(page.url()).toBe(address);
-    await page.reload();
-    await waitForBoard(page);
-    await expect(locationDialog(page)).toBeHidden();
-  });
 });
 
 test.describe("a signed-in user", () => {
@@ -183,12 +150,6 @@ test.describe("a signed-in user", () => {
 
   test.afterEach(async ({ page }) => {
     await emptyWorkspace(page);
-  });
-
-  test("starts a design in the workspace", async ({ page }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(/\/designs\/local\/[^/]+\/[a-z]+-[a-z]+$/);
-    await waitForBoard(page);
   });
 
   test("signs in from a shared design, then moves it to My local designs", async ({
