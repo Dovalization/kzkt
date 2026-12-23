@@ -12,7 +12,12 @@ import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { formatErrorRate, formatUtilisation } from "@/shared/lib/format";
+import {
+  formatCostUnits,
+  formatCount,
+  formatErrorRate,
+  formatUtilisation,
+} from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
@@ -24,6 +29,7 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { toSourceMark } from "./edge-fields";
 import { FormulaInfo } from "./formula-info";
 import { CompactHealthCard, HealthCard } from "./health-card";
+import { splitFigure } from "./inspector-header";
 import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
 import { NodeName, useNameEditing } from "./node-name";
@@ -33,7 +39,7 @@ import { NotesFieldBody } from "./notes-field-body";
 import { ObservedSection } from "./observed-figures";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
-import { buildReadingSources } from "./reading-sources";
+import { buildCostSource, buildReadingSources } from "./reading-sources";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import {
   LineInput,
@@ -54,6 +60,7 @@ import type { NodeInstance } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
+import type { ReactNode } from "react";
 
 interface NodePanelProps {
   node: NodeInstance;
@@ -69,6 +76,18 @@ interface NodeGroupProps {
 interface FleetGroupProps extends NodeGroupProps {
   /** The settings of the whole node, after its replicas. */
   items: readonly SettingItem[];
+  /** What the fleet runs and costs now, after its settings. */
+  figures: readonly FleetFigureWords[];
+}
+
+interface FleetFigureWords {
+  label: string;
+  /** With its unit: "5 replicas", "12 units". */
+  value: string;
+  /** A mark after the label, as how good the cost weight is. */
+  mark?: ReactNode;
+  /** The label as a dotted name, which opens why the figure is what it is. */
+  source?: ReactNode;
 }
 
 interface SettingCellsProps extends NodeGroupProps {
@@ -161,7 +180,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const readings =
     state &&
     buildNodeReadings(component.archetype, state, {
-      costMark: costTier && <ConfidenceMark {...costTier} />,
       ...(hasSources && {
         sources: buildReadingSources({
           node,
@@ -200,6 +218,21 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const performanceItems = toSectionItems(component, settingItems, "replica");
   // A client is a crowd and a third-party API is someone else's fleet: their replicas move no figure.
   const hasFleet = !isSource && component.fixedReplicas !== true;
+  const runningFigure: FleetFigureWords[] =
+    state && node.autoscale
+      ? [{ label: "Running", value: `${formatCount(state.replicas)} replicas` }]
+      : [];
+  const costFigure: FleetFigureWords[] = state
+    ? [
+        {
+          label: "Cost",
+          value: formatCostUnits(state.costUnits),
+          mark: costTier && <ConfidenceMark {...costTier} />,
+          source: buildCostSource({ node, state }),
+        },
+      ]
+    : [];
+  const fleetFigures = [...runningFigure, ...costFigure];
 
   return (
     <div className="flex flex-col">
@@ -225,7 +258,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       {hasFleet && (
         <>
           <Separator />
-          <FleetGroup node={node} component={component} items={fleetItems} />
+          <FleetGroup node={node} component={component} items={fleetItems} figures={fleetFigures} />
         </>
       )}
       {performanceItems.length > 0 && (
@@ -430,7 +463,25 @@ const buildParamFigure = (
   };
 };
 
-function FleetGroup({ node, component, items }: FleetGroupProps) {
+/** A figure of the fleet that the solve gives, beside the fields that set it. */
+function FleetFigure({ label, value, mark, source }: FleetFigureWords) {
+  const { figure, unit } = splitFigure(value);
+
+  return (
+    <div data-slot="fleet-figure" className="col-span-2 flex min-w-0 flex-col gap-1.5">
+      <span className="flex items-baseline gap-1 text-xs text-muted-foreground [&_svg]:size-3">
+        {source ?? label}
+        {mark}
+      </span>
+      <span className="whitespace-nowrap">
+        <span className="font-mono text-base text-foreground tabular-nums">{figure}</span>
+        {unit && <span className="ml-1 text-sm text-muted-foreground-subtle">{unit}</span>}
+      </span>
+    </div>
+  );
+}
+
+function FleetGroup({ node, component, items, figures }: FleetGroupProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
   const replicasId = useId();
@@ -633,6 +684,9 @@ function FleetGroup({ node, component, items }: FleetGroupProps) {
           </SettingLine>
         )}
         <SettingCells node={node} component={component} items={items} />
+        {figures.map((figure) => (
+          <FleetFigure key={figure.label} {...figure} />
+        ))}
       </SettingGrid>
     </SettingGroup>
   );

@@ -146,7 +146,10 @@ const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
 };
 
 /** A fleet that grew costs more than the replicas that the design states. */
-const buildCostPanel = ({ node, state }: ReadingSourcesInput): ReactNode => {
+export const buildCostSource = ({
+  node,
+  state,
+}: Pick<ReadingSourcesInput, "node" | "state">): ReactNode => {
   if (!node.autoscale || state.replicas === node.replicas) return undefined;
 
   const costText = formatCostUnits(state.costUnits);
@@ -170,5 +173,4 @@ export const buildReadingSources = (
   offered: buildOfferedPanel(input),
   p99: buildP99Panel(input),
   errors: buildErrorsPanel(input),
-  cost: buildCostPanel(input),
 });

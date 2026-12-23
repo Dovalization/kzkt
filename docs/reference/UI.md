@@ -1550,9 +1550,12 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. The tile has no room for a cause, so only its name says it. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
-   - The readings are one row each, in the order how much, how long, how it fails and what it
-     costs. The rows are "Hit rate" for a cache, "Offered", "p50", "p99", "Errors" and "Cost". A
-     client has "Sends", "p50", "p99" and "Errors".
+   - The readings are one row each, in the order how much, how long and how it fails. The rows
+     are "Hit rate" for a cache, "Offered", "p50", "p99" and "Errors". A client has "Sends", "p50",
+     "p99" and "Errors".
+   - Fleet ends with what the fleet costs now, "Cost", after its fields. A fleet that autoscales
+     also shows "Running", the replicas that run now, before "Cost". A client and a third-party API
+     have no Fleet, so they show no cost.
    - Three rows show only when they say something, after "Offered". "In flight" is for a component
      whose limit is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog"
      is for a queue or a stream that holds one message or more.
@@ -1837,7 +1840,7 @@ name for a screen reader and its hover text. A "0" that means "nothing" never sh
 A node that gets traffic and answers none of it has no answered requests. Its utilisation, p50, p99,
 call wait and queue time then have no value. The card on the board, the Now row of the health
 card and the inspector show a muted "—" for each. The name of the Now row is "Down, no utilisation
-to show". Offered, Errors and Cost keep their figures.
+to show". Offered, Errors and the Cost in Fleet keep their figures.
 
 A node that gets no traffic keeps its
 figures too. A fleet with a scaler at zero replicas keeps its figures, because the scaler runs a

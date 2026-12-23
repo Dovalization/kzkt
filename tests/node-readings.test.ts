@@ -33,14 +33,13 @@ const readingsOf = ({ scenarioId, nodeId, trafficFactor = 1, patch }: NodeCase) 
 const labelsOf = (nodeCase: NodeCase): string[] =>
   readingsOf(nodeCase).all.map((reading) => reading.label);
 
-describe("the readings of a node: how much, how long, how it fails, what it costs", () => {
-  it("are five on a healthy service", () => {
+describe("the readings of a node: how much, how long and how it fails", () => {
+  it("are four on a healthy service", () => {
     expect(labelsOf({ scenarioId: "checkout.fan-out", nodeId: "orders" })).toEqual([
       "Offered",
       "p50",
       "p99",
       "Errors",
-      "Cost",
     ]);
   });
 
@@ -51,7 +50,6 @@ describe("the readings of a node: how much, how long, how it fails, what it cost
       "p50",
       "p99",
       "Errors",
-      "Cost",
     ]);
   });
 
@@ -62,7 +60,6 @@ describe("the readings of a node: how much, how long, how it fails, what it cost
       "p50",
       "p99",
       "Errors",
-      "Cost",
     ]);
     expect(labelsOf({ scenarioId: "feed.read-path", nodeId: "graph" })).not.toContain("Skew");
   });
@@ -104,7 +101,7 @@ describe("the readings of a node: how much, how long, how it fails, what it cost
       patch: { componentId: "realtime-server", replicas: 1, autoscale: undefined },
     });
 
-    expect(all.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors", "Cost"]);
+    expect(all.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors"]);
     expect(all[1]?.value).toMatch(/^\d+k\/50k$/);
     expect(compact.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors"]);
   });
