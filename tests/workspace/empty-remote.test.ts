@@ -10,10 +10,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
-import { readCurrentBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
+import {
+  listBranches,
+  readCurrentBranch,
+  readRemoteTrackingOid,
+} from "@/workspace/storage/refs";
 import { cloneRepository, fetchRemote, pushBranch } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
-import { publishTo, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, publishTo, pullBranch } from "@/workspace/storage/workspace";
 
 import type { AddressInfo } from "node:net";
 
@@ -252,18 +256,29 @@ const expectSilence = async (
   stoppedAnswer.address = undefined;
 };
 
+const withTwoBranches = async (name: string) => {
+  const remote = emptyRemote(name, "main");
+  await create(`ws-${name}-owner`, remote.origin, "main", "Checkout");
+  remote.branch("sale", "main");
+  return { remote, id: toRepositoryId(remote.origin) };
+};
+
+describe("a repository with more than one branch", () => {
+  it("keeps the local branch when the copy is opened at a branch that only the remote has", async () => {
+    const { remote, id } = await withTwoBranches("opened-again");
+    await ensureClone("ws-opened-again", id, remote.origin, "main");
+
+    await ensureClone("ws-opened-again", id, remote.origin, "sale");
+
+    expect(await listBranches("ws-opened-again", id)).toEqual(["main"]);
+  });
+});
+
 /*
  * `isomorphic-git` takes an error in the middle of a body for the end of it, so each of these read
  * as an answer: an empty repository, fewer branches, a push refused with no words.
  */
 describe("an answer that stops half way", () => {
-  const withTwoBranches = async (name: string) => {
-    const remote = emptyRemote(name, "main");
-    await create(`ws-${name}-owner`, remote.origin, "main", "Checkout");
-    remote.branch("sale", "main");
-    return { remote, id: toRepositoryId(remote.origin) };
-  };
-
   // Nothing at all, the first line, and part of the branches.
   it.each([0, 40, 200])("fails a clone whose list stops after %i bytes", async (afterBytes) => {
     const { remote, id } = await withTwoBranches(`clone-${String(afterBytes)}`);
