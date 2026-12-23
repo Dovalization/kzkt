@@ -27,7 +27,6 @@ import { DialogClose } from "@/components/ui/dialog";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import { CATEGORY_TEXT } from "@/shared/lib/colours";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
@@ -735,7 +734,8 @@ const keepReturnFromTheList = (event: KeyboardEvent) => {
 /** What the palette is for, in the title bar that a dialog has. */
 function PaletteTitleBar({ component, changing }: PaletteTitleBarProps) {
   const Icon = component ? TYPE_ICON[typeIconName(component)] : SquarePlus;
-  const tone = component ? CATEGORY_TEXT[component.category] : "text-muted-foreground";
+  // A component's icon has the colour that it has in every link to a node.
+  const tone = component ? "text-canvas-edge" : "text-muted-foreground";
   const title = changing === undefined ? "Add a component" : `Change ${changing} to…`;
 
   return (
