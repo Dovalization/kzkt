@@ -201,7 +201,6 @@ describe("addEdge", () => {
       /no node `ghost`/,
     );
   });
-});
 
 describe("patchEdge", () => {
   const withTimeout = () =>
@@ -295,6 +294,16 @@ describe("setGroup", () => {
   it("refuses a child that is not in the design", () => {
     expect(() =>
       apply(chain(), { op: "setGroup", group: { ...zone, childIds: ["ghost"] } }),
+    ).toThrow(/child `ghost`/);
+  });
+
+  it("refuses a child that is not in the design when the design has a group already", () => {
+    expect(() =>
+      apply(
+        chain(),
+        { op: "setGroup", group: zone },
+        { op: "setGroup", group: { ...zone, childIds: ["ghost"] } },
+      ),
     ).toThrow(/child `ghost`/);
   });
 });
