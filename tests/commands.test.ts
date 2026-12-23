@@ -197,6 +197,14 @@ describe("setNodeOwners", () => {
   });
 });
 
+describe("setNodeLabel", () => {
+  it("refuses a label that is only whitespace", () => {
+    expect(() => apply(chain(), { op: "setNodeLabel", nodeId: "api", label: "   " })).toThrow(
+      CommandError,
+    );
+  });
+});
+
 describe("addEdge", () => {
   it("dirties both ends, because a connected port draws differently", () => {
     const { dirty } = apply(chain(), {
