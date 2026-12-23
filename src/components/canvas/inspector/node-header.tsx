@@ -48,7 +48,11 @@ export function NodeHeader({
           <h2 data-flip="name" className="min-w-0 flex-1 text-xl font-semibold">
             {name ?? title}
           </h2>
-          {actions}
+          {actions && (
+            <span data-flip="menu" className="flex">
+              {actions}
+            </span>
+          )}
         </div>
         <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           {subtitle}

@@ -74,7 +74,8 @@ interface StatusFiguresProps {
 interface StatusFigureBlockProps {
   figure: StatusFigure;
   size: StatusSize;
-  className: string;
+  /** A fixed width, where the figures do not stand on columns. */
+  className: string | undefined;
 }
 
 export interface StatusCorner {
@@ -143,11 +144,15 @@ export function StatusLine({ icon, word, bar }: StatusLineProps) {
         data-slot="status-line"
         className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground [grid-area:status] [&_svg]:size-4"
       >
-        {icon}
-        {word}
+        <span data-flip="icon" className="flex">
+          {icon}
+        </span>
+        <span data-flip="word" className="flex min-w-0">
+          {word}
+        </span>
       </span>
       {bar && (
-        <div data-size="edge" className="-mx-4 [grid-area:bar]">
+        <div data-size="edge" data-flip="bar" className="-mx-4 [grid-area:bar]">
           {bar}
         </div>
       )}
@@ -204,12 +209,18 @@ export function StatusSection({
       className="flex flex-col py-3"
     >
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2", sizes.margin)}>
-        <span className={cn("flex h-6 items-center", sizes.icon)}>{icon}</span>
+        <span className={cn("flex h-6 items-center", sizes.icon)}>
+          <span data-flip="icon" className="flex">
+            {icon}
+          </span>
+        </span>
         <span
           ref={wordRef}
           className={cn("flex h-6 min-w-0 items-center text-foreground", sizes.word)}
         >
-          {word}
+          <span data-flip="word" className="flex min-w-0">
+            {word}
+          </span>
         </span>
         {corner ? (
           <span
@@ -254,7 +265,7 @@ export function StatusSection({
           )}
         >
           <div className="flex min-h-0 flex-col gap-3 overflow-hidden pt-3">
-            {bar}
+            {bar && <div data-flip="bar">{bar}</div>}
             {figures.length > 0 && <StatusFigures figures={figures} size={size} />}
           </div>
         </div>
@@ -303,17 +314,25 @@ function CutText({ text }: CutTextProps) {
 
 function StatusFigures({ figures, size }: StatusFiguresProps) {
   const sizes = SIZE[size];
+  // Three figures in the inspector stand on the three columns of the fields under them.
+  const isOnTheFieldColumns = size === "inspector" && figures.length === 3;
   return (
-    <dl className={cn("flex justify-between", sizes.margin)}>
+    <dl
+      className={cn(
+        isOnTheFieldColumns ? "grid grid-cols-3 gap-3" : "flex justify-between",
+        sizes.margin,
+      )}
+    >
       {figures.map((figure, index) => {
         const isLast = index === figures.length - 1;
         const width = figures.length > 3 ? sizes.blockOfFour : sizes.block;
+        const blockWidth = isLast ? LAST_BLOCK : width;
         return (
           <StatusFigureBlock
             key={figure.label}
             figure={figure}
             size={size}
-            className={isLast ? LAST_BLOCK : width}
+            className={isOnTheFieldColumns ? undefined : blockWidth}
           />
         );
       })}

@@ -60,8 +60,9 @@ describe("the notes of an edge", () => {
     mount();
     expect(readNotes()).toBeUndefined();
 
+    await user.click(screen.getByRole("button", { name: "Add a note" }));
     await user.type(
-      screen.getByLabelText("Notes"),
+      screen.getByRole("textbox", { name: "Notes" }),
       "From the load test{Enter}p99 from the dashboard",
     );
     expect(readNotes()).toBe("From the load test\np99 from the dashboard");
@@ -76,10 +77,11 @@ describe("the notes of an edge", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.type(screen.getByLabelText("Notes"), "Why");
+    await user.click(screen.getByRole("button", { name: "Add a note" }));
+    await user.type(screen.getByRole("textbox", { name: "Notes" }), "Why");
     expect(readNotes()).toBe("Why");
 
-    await user.clear(screen.getByLabelText("Notes"));
+    await user.clear(screen.getByRole("textbox", { name: "Notes" }));
     expect(readNotes()).toBeUndefined();
     expect(screen.getByLabelText("written").textContent).not.toContain("notes");
   });

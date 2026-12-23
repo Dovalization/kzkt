@@ -142,10 +142,17 @@ const openCellPanel = async (cell: HTMLElement) => {
  * The same node at twelve times the traffic, where the readings turn. The headroom is a fact of the
  * ladder, not of the slider, so the row stays: it is where it helps most.
  */
+/** The whole form of the header: the compact one is drawn too, out of reach until it folds. */
+const inTheWholeHeader = (canvasElement: HTMLElement) => {
+  const form = canvasElement.querySelector<HTMLElement>("[data-header-form=whole]");
+  if (!form) throw new Error("the header should have its whole form");
+  return within(form);
+};
+
 export const Saturated: Story = {
   args: argsFor(NODE.orders, 12),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Pool exhausted")).toBeVisible();
+    await expect(inTheWholeHeader(canvasElement).getByText("Pool exhausted")).toBeVisible();
     await waitForSettledHeadroom(canvasElement);
   },
 };
@@ -325,7 +332,7 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
     await expect(nowCell).toHaveAccessibleName("Down, no utilisation to show");
     for (const figure of ["p50", "p99"]) {
       const reason = `It answers no requests, so there is no ${figure} to show.`;
-      const words = canvas.getByText(reason, { selector: ".sr-only" });
+      const words = inTheWholeHeader(canvasElement).getByText(reason, { selector: ".sr-only" });
       await expect(words.parentElement).toHaveTextContent("—");
     }
     await expect(canvas.getByText("no replicas running")).toBeVisible();
@@ -714,6 +721,16 @@ const scrollTheInspector = async (canvasElement: HTMLElement, to: number): Promi
   scroller.scrollTop = to;
 };
 
+/** Far enough that the header has folded all the way. */
+const FOLDED_PX = 300;
+
+/** The form of the header that has the pointer and the keys: both are drawn while it folds. */
+const inTheLiveForm = (header: HTMLElement) => {
+  const form = header.querySelector<HTMLElement>("[data-header-form]:not([inert])");
+  if (!form) throw new Error("the header should have one live form");
+  return within(form);
+};
+
 /**
  * Nothing scrolled, so the header is whole: the name and the kind, then the status with its
  * utilisation in the corner, and the figures that its bar does not state.
@@ -723,7 +740,7 @@ export const HeaderAtRest: Story = {
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+    const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await expect(
       header().getByRole("button", { name: "App server", expanded: false }),
@@ -743,6 +760,40 @@ export const HeaderAtRest: Story = {
       await expect(header().getByText(label)).toBeVisible();
     }
     await expect(header().queryByText("Offered")).toBeNull();
+
+    // p50, p99 and Errors stand on the columns of the fields under them.
+    const leftOf = (element: Element | undefined) => element?.getBoundingClientRect().left ?? NaN;
+    const figureLefts = [
+      ...canvasElement.querySelectorAll("[data-header-form=whole] [data-slot=status-figure]"),
+    ].map(leftOf);
+    const replicas = panel.getByRole("textbox", { name: "Replicas" });
+    const maxReplicas = panel.getByRole("textbox", { name: "Max replicas" });
+    await expect(figureLefts[0]).toBeCloseTo(leftOf(replicas), 0);
+    await expect(figureLefts[1]).toBeCloseTo(leftOf(maxReplicas), 0);
+    const columnStep = leftOf(maxReplicas) - leftOf(replicas);
+    await expect((figureLefts[2] ?? NaN) - (figureLefts[1] ?? NaN)).toBeCloseTo(columnStep, 0);
+  },
+};
+
+/**
+ * Notes with none written are one line: the heading, and an offer to add one. The offer opens the
+ * field with the focus in it, and a field left empty folds back.
+ */
+export const NotesOfferedWhenThereAreNone: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const notes = within(panel.getByRole("region", { name: "Notes" }));
+    await expect(notes.queryByRole("textbox")).toBeNull();
+
+    await userEvent.click(notes.getByRole("button", { name: "Add a note" }));
+    const field = notes.getByRole("textbox", { name: "Notes" });
+    await expect(field).toHaveFocus();
+    await expect(notes.queryByRole("button", { name: "Add a note" })).toBeNull();
+
+    await userEvent.tab();
+    await expect(notes.queryByRole("textbox")).toBeNull();
+    await expect(notes.getByRole("button", { name: "Add a note" })).toBeVisible();
   },
 };
 
@@ -792,17 +843,17 @@ export const ComponentOnHover: Story = {
 };
 
 /**
- * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Errors stay. The
- * kind and p50 fold away. It grows back whole under 20 px.
+ * Scrolled past the fold: the name and the status share a line, and p99 and Errors stay. The kind
+ * and p50 fold away. Back at the top it is whole again.
  */
 export const HeaderCompact: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+    const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
 
-    await scrollTheInspector(canvasElement, 60);
+    await scrollTheInspector(canvasElement, FOLDED_PX);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
     const status = header().getByRole("button", { name: "Healthy, 10% utilisation" });
@@ -819,7 +870,7 @@ export const HeaderCompact: Story = {
       .querySelector<HTMLElement>("[data-size=edge] [data-slot=load-bar]");
     await expect(bar?.getBoundingClientRect().height).toBe(4);
 
-    await scrollTheInspector(canvasElement, 10);
+    await scrollTheInspector(canvasElement, 0);
     await waitFor(() => expect(header().getByText("p50")).toBeVisible());
   },
 };
@@ -831,9 +882,9 @@ export const HeaderCompactFailing: Story = {
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = () => within(panel.getByRole("region", { name: "History cache, now" }));
+    const header = () => inTheLiveForm(panel.getByRole("region", { name: "History cache, now" }));
 
-    await scrollTheInspector(canvasElement, 60);
+    await scrollTheInspector(canvasElement, FOLDED_PX);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     const status = await header().findByRole(
       "button",
@@ -856,9 +907,9 @@ export const HeaderCompactPoolExhausted: Story = {
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+    const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
 
-    await scrollTheInspector(canvasElement, 60);
+    await scrollTheInspector(canvasElement, FOLDED_PX);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     const status = header().getByRole("button", { name: /^Pool exhausted, / });
     const line = status.closest("[data-slot=status-line]");
@@ -869,34 +920,39 @@ export const HeaderCompactPoolExhausted: Story = {
   },
 };
 
-/** Under reduced motion the header changes at once: nothing in it is animated. */
+/** Under reduced motion the header still follows the scroll, and changes form without a fade. */
 export const HeaderCompactUnderReducedMotion: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
-    const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
+    const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
     const originalMatchMedia = window.matchMedia.bind(window);
-    const originalAnimate = HTMLElement.prototype.animate;
-    const animations = { count: 0 };
     window.matchMedia = (query: string) => {
       const list = originalMatchMedia(query);
       return query.includes("prefers-reduced-motion")
         ? Object.create(list, { matches: { value: true } })
         : list;
     };
-    HTMLElement.prototype.animate = function (...parameters: Parameters<Element["animate"]>) {
-      animations.count += 1;
-      return originalAnimate.apply(this, parameters);
-    };
+    const region = panel.getByRole("region", { name: "Checkout API, now" });
+    // A part of the whole form that fades as it folds.
+    const wayOut = region.querySelector<HTMLElement>(
+      "[data-header-form=whole] [data-slot=status-way-out]",
+    );
 
     try {
-      await scrollTheInspector(canvasElement, 60);
+      // A quarter of the fold: the whole form, as it is, with no fade.
+      await scrollTheInspector(canvasElement, 40);
+      // The browser writes the inset in its shortest form: top, the sides, and the bottom.
+      await waitFor(() => expect(region.style.clipPath).toBe("inset(0px 0px 39px)"));
+      await expect(wayOut?.style.opacity).toBe("1");
+      await expect(wayOut?.style.transform).toBe("");
+
+      await scrollTheInspector(canvasElement, FOLDED_PX);
       await waitFor(() => expect(header().queryByText("p50")).toBeNull());
-      await expect(animations.count).toBe(0);
+      await expect(wayOut?.style.opacity).toBe("0");
     } finally {
       window.matchMedia = originalMatchMedia;
-      HTMLElement.prototype.animate = originalAnimate;
     }
   },
 };
@@ -1004,114 +1060,40 @@ export const NoPoolRateWhileThePoolHolds: Story = {
   },
 };
 
-const inTwoScrollers = (args: ComponentProps<typeof NodePanel>) => (
-  <div className="flex flex-col gap-4">
-    {/* Only measures the two forms of the header, so nobody reaches it. */}
-    <div aria-hidden inert data-slot="sidebar-content" className="h-40 overflow-auto">
-      <NodePanel {...args} />
-    </div>
-    <div data-slot="sidebar-content" className="overflow-auto">
-      <NodePanel {...args} />
-    </div>
-  </div>
-);
-
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      resolve();
-    });
-  });
-
-const STILL_FRAMES = 10;
-
-/** Waits until the height of the content has stayed the same for ten frames. */
-const waitUntilTheContentIsStill = async (scroller: HTMLElement): Promise<void> => {
-  const still = { frames: 0, height: scroller.scrollHeight };
-  while (still.frames < STILL_FRAMES) {
-    await nextFrame();
-    const height = scroller.scrollHeight;
-    still.frames = height === still.height ? still.frames + 1 : 0;
-    still.height = height;
-  }
-};
-
-const SCROLL_STEP_PX = 4;
-/** What the content leaves to scroll once the header shrinks: too little to stay, and enough. */
-const ROOMS_AFTER_SHRINKING_PX = [10, 40, 80] as const;
-/** The scroll past which the header turns compact. */
-const COMPACT_AFTER_PX = 24;
-
 /**
- * Scrolls slowly down and up again, at three heights of the panel, and counts each change of form
- * that a frame shows. The first sweep starts on a header that has never measured its compact form.
+ * The header folds as far as the panel scrolls: at each step its lower edge is where the content
+ * under it starts, so nothing jumps, until it is compact and the content passes under it.
  */
-const sweepThroughTheChange = async (canvasElement: HTMLElement): Promise<void> => {
-  const [measuring, sweeping] = canvasElement.querySelectorAll<HTMLElement>(
-    "[data-slot=sidebar-content]",
-  );
-  if (!measuring || !sweeping) throw new Error("the story should mount two scrollers");
-  const headerIn = (scroller: HTMLElement): HTMLElement => {
-    const header = scroller.querySelector<HTMLElement>("section[aria-label$=', now']");
-    if (!header) throw new Error("each panel should have a header");
-    return header;
-  };
-  const isCompactIn = (scroller: HTMLElement): boolean =>
-    headerIn(scroller).hasAttribute("data-compact");
+export const HeaderFollowsTheScroll: Story = {
+  args: argsFor(NODE.orders, 1),
+  render: inScroller,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const region = panel.getByRole("region", { name: "Checkout API, now" });
+    const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
+    if (!scroller) throw new Error("the story should mount the panel in its scroller");
+    const content = panel.getByRole("heading", { name: "Resilience" });
+    const wholeHeight = region.getBoundingClientRect().height;
+    const compactForm = region.querySelector("[data-header-form=compact]");
+    const foldRange = wholeHeight - (compactForm?.getBoundingClientRect().height ?? 0);
+    const readLowerEdge = (): number => {
+      const hidden = Number(/(-?[\d.]+)px\)$/.exec(region.style.clipPath)?.[1] ?? "-1");
+      return region.getBoundingClientRect().top + wholeHeight - hidden - 1;
+    };
+    const gapAtRest = content.getBoundingClientRect().top - readLowerEdge();
 
-  await waitUntilTheContentIsStill(sweeping);
-  const wholeHeight = headerIn(measuring).offsetHeight;
-  const contentHeight = sweeping.scrollHeight;
-  measuring.scrollTop = 60;
-  await waitFor(() => expect(isCompactIn(measuring)).toBe(true));
-  const shrink = wholeHeight - headerIn(measuring).offsetHeight;
-  await expect(shrink).toBeGreaterThan(0);
-
-  for (const room of ROOMS_AFTER_SHRINKING_PX) {
-    sweeping.style.height = `${String(contentHeight - shrink - room)}px`;
-    await nextFrame();
-    const maxScroll = sweeping.scrollHeight - sweeping.clientHeight;
-    const targets = Array.from(
-      { length: Math.floor(maxScroll / SCROLL_STEP_PX) + 1 },
-      (_, index) => index * SCROLL_STEP_PX,
-    );
-    const forms: boolean[] = [];
-    const scrollsMoved: number[] = [];
-    for (const target of [...targets, ...[...targets].reverse()]) {
-      sweeping.scrollTop = target;
-      await nextFrame();
-      await nextFrame();
-      const isCompact = isCompactIn(sweeping);
-      forms.push(isCompact);
-      if (!isCompact && sweeping.scrollTop !== target) scrollsMoved.push(target);
+    for (const to of [20, 60, 100, 140, FOLDED_PX]) {
+      scroller.scrollTop = to;
+      await waitFor(() => expect(scroller.scrollTop).toBe(to));
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      const gap = content.getBoundingClientRect().top - readLowerEdge();
+      if (to > foldRange) {
+        await expect(gap).toBeLessThan(gapAtRest);
+      } else {
+        await expect(Math.abs(gap - gapAtRest)).toBeLessThanOrEqual(1);
+      }
     }
-    const down = forms.filter((isCompact, index) => isCompact && forms[index - 1] === false).length;
-    const up = forms.filter((isCompact, index) => !isCompact && forms[index - 1] === true).length;
-    const expected = room > COMPACT_AFTER_PX ? 1 : 0;
-
-    await expect({ room, down, up, scrollsMoved }).toEqual({
-      room,
-      down: expected,
-      up: expected,
-      scrollsMoved: [],
-    });
-  }
-};
-
-/** A client's panel is short, so the header changes form once each way or not at all. */
-export const HeaderChangesOnceOnAClient: Story = {
-  args: argsFor(NODE.client, 1),
-  render: inTwoScrollers,
-  play: async ({ canvasElement }) => {
-    await sweepThroughTheChange(canvasElement);
-  },
-};
-
-/** A queue's panel is long, and its header changes form once each way or not at all. */
-export const HeaderChangesOnceOnAQueue: Story = {
-  args: argsFor(NODE.notify, 1),
-  render: inTwoScrollers,
-  play: async ({ canvasElement }) => {
-    await sweepThroughTheChange(canvasElement);
   },
 };
