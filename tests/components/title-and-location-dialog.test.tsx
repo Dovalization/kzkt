@@ -12,7 +12,11 @@ const router = {
 };
 
 // One router for the life of the page, as in `design-home.test.tsx`.
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 const moveFile = vi.hoisted(() => vi.fn());
 vi.mock("@/workspace/storage/working-tree", async (importOriginal) => {
@@ -128,7 +132,7 @@ describe("the title and location dialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+      expect(onOpenChange).toHaveBeenCalledWith(false);
     });
     expect(window.location.pathname).toBe("/designs/local/public/x");
   });
@@ -158,7 +162,8 @@ describe("the title and location dialog", () => {
     expect(barTone()).toBe("neutral");
   });
 
-  it("turns its title bar red where the change failed as a whole", async () => {
+  it("says above its buttons why the design could not be renamed, and can be tried again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     // The address names the design, so a rename moves its file.
     window.history.replaceState(null, "", "/designs/local/public/stuck");
     await openDialog("stuck", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
@@ -166,8 +171,53 @@ describe("the title and location dialog", () => {
 
     await saveAs("unstuck");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed.");
-    expect(barTone()).toBe("destructive");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not rename the design");
+    expect(alert).toHaveTextContent("The disk is full.");
+    expect(barTone()).toBe("neutral");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("stays open while it saves", async () => {
+    window.history.replaceState(null, "", "/designs/local/public/slow");
+    const { onOpenChange } = await openDialog("slow", {
+      workspaceId: SHARED_WORKSPACE_ID,
+      accountStore: undefined,
+    });
+    const move: { fail: (error: Error) => void } = { fail: () => {} };
+    moveFile.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          move.fail = reject;
+        }),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await saveAs("slower");
+    await waitFor(() => {
+      expect(moveFile).toHaveBeenCalled();
+    });
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    move.fail(new Error("The disk is full."));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not rename the design");
+  });
+
+  it("puts a name that My local designs has under the field, before it changes anything", async () => {
+    await initRepository(MINE.workspaceId, "local-other");
+    await writeFile(MINE.workspaceId, "local-other", "twice.design.yaml", "title: twice\n");
+    await openDialog("twice", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
+
+    await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "There is already a design called twice in My local designs.",
+    );
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveAccessibleDescription(
+      /already a design called twice/,
+    );
   });
 
   describe("the Regenerate name button", () => {
@@ -253,7 +303,7 @@ describe("the title and location dialog", () => {
       await userEvent.keyboard("{Escape}");
 
       await waitFor(() => {
-        expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+        expect(onOpenChange).toHaveBeenCalledWith(false);
       });
       expect(screen.getByLabelText("stored title")).toHaveTextContent("dice-two");
       expect(window.location.pathname).toBe("/designs/local/public/x");

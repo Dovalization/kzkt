@@ -131,7 +131,7 @@ describe("a change of store for the design on the board", () => {
 
     const outcome = await changeStore("move");
 
-    expect(outcome.kind).toBe("refused");
+    expect(outcome).toMatchObject({ kind: "failed", error: { code: "name-taken" } });
     expect(window.location.pathname).toBe("/designs/local/public/taken");
     expect(await fileIn(SHARED_WORKSPACE_ID)).toContain("title: taken");
   });

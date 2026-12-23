@@ -2,6 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/designs",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 
 const DESIGN_TEXT = "schema: sdc/design@5\ntitle: Checkout\n";
@@ -70,7 +75,7 @@ describe("ExportDesignDialog", () => {
     await user.click(screen.getByRole("button", { name: "Copy" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not copy. Download the file instead.",
+      /Could not copy the file.*Download the file instead\./,
     );
     expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
   });
@@ -107,7 +112,25 @@ describe("ExportDesignDialog", () => {
     await waitFor(() => {
       expect(designFile()).toHaveAttribute("placeholder", "This design could not be read.");
     });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The file of this design is not in this browser.",
+    );
+    expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
+  });
+
+  it("does not read for ever where the storage refuses the read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderDialog(async () =>
+      Promise.reject(new DOMException("It is closed.", "InvalidStateError")),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Export" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This browser could not use its storage.",
+    );
   });
 });
