@@ -236,3 +236,72 @@ describe("one finding about two callers of one node", () => {
     expect(findingAfter("retry.storm", loaded, command)).toBeUndefined();
   });
 });
+
+describe("how far a search looks", () => {
+  /** Each solve reads the component of each node, so the reads of one node count the solves. */
+  const countSolves = (ruleId: string, loaded: Loaded): number => {
+    const { finding, input, solution } = findingOf(ruleId, loaded);
+    if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
+    const reads: string[] = [];
+    const counting = new Map(COMPONENTS);
+    counting.get = (componentId) => {
+      if (componentId === "client") reads.push(componentId);
+      return COMPONENTS.get(componentId);
+    };
+    solve(input, { components: counting });
+    const readsOfOneSolve = reads.splice(0).length;
+
+    expect(() =>
+      resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, counting, solution, input),
+    ).toThrow(FixUnreachable);
+    return reads.length / readsOfOneSolve;
+  };
+
+  it("stops once twice the size changes nothing, and does not go on to a hundred thousand", () => {
+    const design = designOf(
+      [node("api", "app-server", { replicas: 4 })],
+      [edge("client", "api", { timeoutMs: 5, circuitBreaker: BREAKER })],
+    );
+
+    expect(reasonFor(RULE, { design, trafficFactor: 1 }).reason).toBe("timeoutTooShort");
+    expect(countSolves(RULE, { design, trafficFactor: 1 })).toBeLessThanOrEqual(4);
+  });
+
+  it.each([
+    [
+      "a scaler already runs more replicas than the sizes tried first",
+      node("api", "app-server", { autoscale: { maxReplicas: 3 } }),
+      { timeoutMs: 40 },
+      12_000,
+    ],
+    [
+      "each thread is taken, so a figure stands still until the pool has room",
+      node("api", "app-server", { params: { concurrency: 8 } }),
+      { timeoutMs: 40 },
+      4000,
+    ],
+  ])("goes on where %s", (_name, target, call, rps) => {
+    const loaded: Loaded = {
+      design: designOf([target], [edge("client", "api", { ...call, circuitBreaker: BREAKER })]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps },
+    };
+
+    expect(findingAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
+  });
+
+  it("goes on where a hot shard has one machine at each of the sizes tried first", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("db", "nosql-store", { replicas: 4, params: { keySkew: 0.4, shards: 8 } })],
+        [edge("client", "db")],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 30_000 },
+    };
+    const command = resolveOn("datastore.hot-shard", loaded);
+
+    expect(command.op).toBe("setReplicas");
+    expect(findingAfter("datastore.hot-shard", loaded, command)).toBeUndefined();
+  });
+});
