@@ -870,9 +870,8 @@ const openFormula = async (canvasElement: HTMLElement, subject: string) => {
 };
 
 /**
- * The ⓘ after the status opens the formula of utilisation: the equation, its terms with the
- * figures they stand for, the result, and the calls that fed it. The Why sections it replaces are
- * gone from the panel.
+ * The name of utilisation opens its formula: the figure, the formula in words and with the figures,
+ * the rates, the calls that fed it, and a footer for a term that rests on a rule of thumb.
  */
 export const FormulaOnUtilisation: Story = {
   args: argsFor(NODE.orders, 1),
@@ -883,13 +882,13 @@ export const FormulaOnUtilisation: Story = {
     await expect(panel.queryByRole("heading", { name: "Why" })).toBeNull();
 
     const formula = await openFormula(canvasElement, "Formula for utilisation");
+    const [words, numbers] = document.querySelectorAll("[data-slot=formula-block] p");
 
-    await expect(formula.getByText(/^utilisation = offered/)).toBeVisible();
+    await expect(words).toHaveTextContent("offered / (replicas × capacity per replica)");
+    await expect(numbers).toHaveTextContent(/^1\.2k \/ \(4 × [\d.]+k\) = 10%$/);
+    await expect(document.querySelector("[data-slot=panel-card-figure]")).toHaveTextContent("10%");
     await expect(formula.getAllByText("Offered")[0]?.nextSibling).toHaveTextContent("1.2k rps");
-    await expect(formula.getByText("Replicas").nextSibling).toHaveTextContent("4");
-    await expect(formula.getByText("Capacity per replica")).toBeVisible();
-    await expect(formula.getByText("≈ rule of thumb")).toBeVisible();
-    await expect(formula.getByText("Result").nextSibling).toHaveTextContent("10%");
+    await expect(formula.getByText(/^Capacity per replica is a rule of thumb: /)).toBeVisible();
     await expect(formula.getByRole("heading", { name: "Where it came from" })).toBeVisible();
     // One edge, split by request class on a second line.
     await expect(formula.getAllByRole("button")).toHaveLength(1);
@@ -930,23 +929,13 @@ export const FormulaOnThePoolRate: Story = {
     const formula = within(await screen.findByRole("dialog", { name: "Status" }));
 
     await expect(formula.getByText("What its threads can serve")).toBeVisible();
-    await expect(formula.getByText(/^ceiling = threads/)).toBeVisible();
-    await expect(formula.getByText("Threads").nextSibling).toHaveTextContent("640");
-    await expect(formula.getByText("Result").nextSibling).toHaveTextContent("4.9k rps");
-    // A figure keeps its unit on its own line, however long the name beside it is.
-    const poolWait = formula.getByText(/^105 ms$/);
-    poolWait.previousElementSibling?.append(" and a name that is much too long for one line");
-    const lineCount = (element: Element) =>
-      element.getBoundingClientRect().height /
-      Number.parseFloat(getComputedStyle(element).lineHeight);
-    await expect(Math.round(lineCount(poolWait))).toBe(1);
-    // The pool has no contributors: its one edge is the term it names.
+    const [words, numbers] = document.querySelectorAll("[data-slot=formula-block] p");
+    await expect(words).toHaveTextContent(
+      "threads / (mean own work + mean call wait + mean pool wait)",
+    );
+    await expect(numbers).toHaveTextContent(/^640 \/ \(.+\) = 4\.9k rps$/);
+    // The pool has no contributors: the node it waits on is named in the panel already.
     await expect(formula.queryByRole("heading", { name: "Where it came from" })).toBeNull();
-
-    await userEvent.click(formula.getByRole("button", { name: "Checkout API to Order ledger" }));
-    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
-
-    await expect(panel.getByLabelText("Selected edges")).toHaveTextContent("orders-ledger");
   },
 };
 

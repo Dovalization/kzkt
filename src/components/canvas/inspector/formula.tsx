@@ -4,28 +4,32 @@ import { formatRps } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
-import { ConfidenceLabel, toTermSoftTier } from "./confidence-mark";
-import { toTermTitle, toTitledEquation, toWrappableEquation } from "./term-titles";
+import { toTermSoftTier } from "./confidence-mark";
+import { buildNumbersLine, toEquationSide } from "./formula-numbers";
+import { toTermTitle, toTermWords, toWrappableEquation } from "./term-titles";
 
+import type { ResultUnit } from "./formula-numbers";
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation, SolveResult } from "kzkt/simulation/output";
 
 type Contributor = NonNullable<Derivation["contributors"]>[number];
 
-interface FormulaProps {
+interface FormulaBlockProps {
   derivation: Derivation;
   /** What `result` is a figure of: the utilisation fraction, or a rate. */
-  resultUnit: "percent" | "rps";
-  /**
-   * For the tier beside a term that names a registry figure. The equation's
-   * inputs are where a user argues with the number, so it is where knowing
-   * that `replicaCapacityRps` is a rule of thumb actually changes what they do.
-   */
-  component: ComponentDefinition;
-  statedParams?: NodeInstance["params"];
+  resultUnit: ResultUnit;
+}
+
+interface WhereItCameFromProps {
+  derivation: Derivation;
   /** Called after a press has selected an edge, so the popover that holds this can close. */
-  onSelectEdge?: () => void;
+  onSelectEdge?: (() => void) | undefined;
+}
+
+interface WordsPart {
+  text: string;
+  isWord: boolean;
 }
 
 interface ClassContribution {
@@ -45,26 +49,6 @@ interface EdgeContribution {
 
 /** Under a hundredth of what an edge sent, its retries are not worth a line. */
 const SMALLEST_SHOWN_RETRIES = 0.01;
-
-const toRounded = (value: number) =>
-  Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2));
-
-/**
- * A `percent` term stores the same 0–1 fraction every status reading in the
- * inspector does (see `shared/lib/format.ts`'s `formatUtilisation`) — it is
- * not pre-scaled, so the renderer is what turns it into the number and the
- * `%` a user expects, the same way every other percent in this app is shown.
- *
- * An `rps` term goes through `formatRps` so the working quotes the same figure
- * the readings above it do. A derivation exists to be argued with, and one that
- * says `24000` beside a panel saying `24k` invites the user to wonder whether
- * they are the same number.
- */
-const formatTermValue = (term: Pick<Derivation["terms"][number], "value" | "unit">): string => {
-  if (term.unit === "percent") return `${toRounded(term.value * 100)}%`;
-  if (term.unit === "rps") return `${formatRps(term.value)} rps`;
-  return `${toRounded(term.value)}${term.unit && term.unit !== "count" ? ` ${term.unit}` : ""}`;
-};
 
 /**
  * One entry per edge, largest first, with the classes that crossed it.
@@ -94,109 +78,127 @@ const buildEdgeContributions = (
     .sort((first, second) => second.rps - first.rps);
 };
 
+const NO_BREAK_SPACE = "\u00a0";
+
+/** The side of the equation as words and symbols: a term's name in words, and the rest as it is. */
+const toWordsParts = (side: string): WordsPart[] =>
+  side
+    .split(/([A-Za-z]+)/)
+    .filter((text) => text !== "")
+    .map((text) => {
+      const isTerm = toTermTitle(text) !== text;
+      if (!isTerm) return { text, isWord: false };
+      return { text: toTermWords(text).replaceAll(" ", NO_BREAK_SPACE), isWord: true };
+    });
+
+const toNameList = (names: readonly string[]): string =>
+  names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+
+const toSentenceStart = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * The solver's working, which is the answer to "why is this 320%?".
- *
- * The equation is shown and never evaluated — it is a sentence about how the
- * number was reached, not an expression the tool computes. Showing the terms
- * beside it is what turns a percentage into something arguable: a user who
- * disagrees can see exactly which input they disagree with.
- *
- * It is the content of the Formula popover, which the ⓘ beside a figure opens.
+ * The words that say which terms rest on a soft figure, for the panel's footer: "Capacity per
+ * replica is a rule of thumb: good for comparing designs, not for sizing one."
  */
-export function Formula({
-  derivation,
-  resultUnit,
-  component,
-  statedParams,
-  onSelectEdge,
-}: FormulaProps) {
+export const buildFormulaCaveat = (
+  derivation: Derivation,
+  component: ComponentDefinition,
+  statedParams: NodeInstance["params"] | undefined,
+): string | undefined => {
+  const listNamesAt = (tier: string) =>
+    derivation.terms
+      .filter((term) => toTermSoftTier(component, term.label, statedParams)?.label === tier)
+      .map((term) => toTermWords(term.label));
+  const guesses = listNamesAt("rule of thumb");
+  const estimates = listNamesAt("estimate");
+
+  const sentences = [
+    guesses.length === 1 &&
+      `${toNameList(guesses)} is a rule of thumb: good for comparing designs, not for sizing one.`,
+    guesses.length > 1 &&
+      `${toNameList(guesses)} are rules of thumb: good for comparing designs, not for sizing one.`,
+    estimates.length === 1 &&
+      `${toNameList(estimates)} is an estimate: measure it before you rely on it.`,
+    estimates.length > 1 &&
+      `${toNameList(estimates)} are estimates: measure them before you rely on them.`,
+  ].filter((sentence): sentence is string => typeof sentence === "string");
+
+  return sentences.length === 0 ? undefined : sentences.map(toSentenceStart).join(" ");
+};
+
+/**
+ * The solver's working, which is the answer to "why is this figure what it is": the formula in
+ * words, and under it the same with the figures and the result. The equation is shown and never
+ * evaluated for its answer: the result is the solver's, and the figures are rounded to give it.
+ */
+export function FormulaBlock({ derivation, resultUnit }: FormulaBlockProps) {
+  const parts = toWordsParts(toWrappableEquation(toEquationSide(derivation.equation)));
+  const numbers = buildNumbersLine(derivation, resultUnit);
+  const wrappableNumbers = numbers && toWrappableEquation(numbers);
+
+  return (
+    <div data-slot="formula-block" className="flex flex-col gap-1 font-mono text-sm leading-6">
+      <p className="text-foreground">
+        {parts.map((part, index) =>
+          part.isWord ? (
+            <span key={index} className="font-sans text-muted-foreground">
+              {part.text}
+            </span>
+          ) : (
+            <span key={index}>{part.text}</span>
+          ),
+        )}
+      </p>
+      {wrappableNumbers && <p className="text-foreground tabular-nums">{wrappableNumbers}</p>}
+    </div>
+  );
+}
+
+/** Each edge that brought the traffic, largest first, with its share and its retries. */
+export function WhereItCameFrom({ derivation, onSelectEdge }: WhereItCameFromProps) {
   const { workload } = useSolveInput();
   const requestClassLabels = new Map(
     workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
   const { edges } = useSolution();
   const edgeContributions = buildEdgeContributions(derivation.contributors ?? [], edges);
+  if (edgeContributions.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">Formula</h3>
-
-      <p className="font-mono text-sm leading-relaxed text-foreground">
-        {toWrappableEquation(toTitledEquation(derivation.equation))}
-      </p>
-
-      <dl className="flex flex-col gap-1">
-        {derivation.terms.map((term) => {
-          const soft = toTermSoftTier(component, term.label, statedParams);
-          const { fromEdge } = term;
-
-          return (
-            <div key={term.label} className="flex items-baseline justify-between gap-3">
-              <dt className="flex min-w-0 items-baseline gap-2 text-sm text-muted-foreground">
-                {fromEdge === undefined ? (
-                  toTermTitle(term.label)
-                ) : (
-                  <span>
-                    {toTermTitle(term.label)} ·{" "}
-                    <SubjectLink
-                      subject={{ kind: "edge", edgeId: fromEdge }}
-                      {...(onSelectEdge && { onSelect: onSelectEdge })}
-                    />
-                  </span>
-                )}
-                {soft && <ConfidenceLabel label={soft.label} />}
-              </dt>
-              <dd className="shrink-0 font-mono text-sm whitespace-nowrap">
-                {formatTermValue(term)}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-
-      <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2">
-        <span className="text-sm text-muted-foreground">Result</span>
-        <span className="font-mono text-sm">
-          {formatTermValue({ value: derivation.result, unit: resultUnit })}
-        </span>
-      </div>
-
-      {edgeContributions.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="text-sm font-medium text-muted-foreground">Where it came from</h4>
-          {edgeContributions.map((edge) => (
-            <div key={edge.edgeId} className="flex flex-col gap-0.5 py-0.5">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 text-sm">
-                  <SubjectLink
-                    subject={{ kind: "edge", edgeId: edge.edgeId }}
-                    {...(onSelectEdge && { onSelect: onSelectEdge })}
-                  />
-                </span>
-                <span className="shrink-0 font-mono text-sm whitespace-nowrap">
-                  {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
-                </span>
-              </span>
-              {edge.byClass.length > 1 && (
-                <span className="text-xs text-muted-foreground-subtle">
-                  {edge.byClass
-                    .map(
-                      (contributor) =>
-                        `${requestClassLabels.get(contributor.requestClassId) ?? contributor.requestClassId} ${formatRps(contributor.rps)} rps`,
-                    )
-                    .join(" · ")}
-                </span>
-              )}
-              {edge.retriesRps >= edge.rps * SMALLEST_SHOWN_RETRIES && (
-                <span className="text-xs text-muted-foreground-subtle">
-                  {formatRps(edge.retriesRps)} rps are retries
-                </span>
-              )}
-            </div>
-          ))}
+    <div data-slot="where-it-came-from" className="flex flex-col gap-1 border-t border-border p-3">
+      <h4 className="text-sm font-medium text-muted-foreground">Where it came from</h4>
+      {edgeContributions.map((edge) => (
+        <div key={edge.edgeId} className="flex flex-col gap-0.5 py-0.5">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 text-sm">
+              <SubjectLink
+                subject={{ kind: "edge", edgeId: edge.edgeId }}
+                {...(onSelectEdge && { onSelect: onSelectEdge })}
+              />
+            </span>
+            <span className="shrink-0 font-mono text-sm whitespace-nowrap">
+              {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
+            </span>
+          </span>
+          {edge.byClass.length > 1 && (
+            <span className="text-xs text-muted-foreground-subtle">
+              {edge.byClass
+                .map(
+                  (contributor) =>
+                    `${requestClassLabels.get(contributor.requestClassId) ?? contributor.requestClassId} ${formatRps(contributor.rps)} rps`,
+                )
+                .join(" · ")}
+            </span>
+          )}
+          {edge.retriesRps >= edge.rps * SMALLEST_SHOWN_RETRIES && (
+            <span className="text-xs text-muted-foreground-subtle">
+              {formatRps(edge.retriesRps)} rps are retries
+            </span>
+          )}
         </div>
-      )}
+      ))}
     </div>
   );
 }

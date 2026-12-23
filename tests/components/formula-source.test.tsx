@@ -74,7 +74,7 @@ const RETRIED: Partial<Edge> = { timeoutMs: 0.01, retry: { attempts: 3 } };
 describe("the sources of a node's load, in the formula of its utilisation", () => {
   it("are the calls on each edge, the largest first", async () => {
     expect(await openFormula()).toMatch(
-      /Admin.*Stock.*500 rps · 56%.*Checkout API.*Stock.*400 rps · 44%Offered/,
+      /Served900 rpsWhere it came fromAdmin.*Stock.*500 rps · 56%.*Checkout API.*Stock.*400 rps · 44%/,
     );
   });
 
@@ -83,7 +83,7 @@ describe("the sources of a node's load, in the formula of its utilisation", () =
 
     expect(formula).toMatch(/Offered1\.7k rps/);
     expect(formula).toMatch(
-      /Checkout API.*Stock.*1\.2k rps · 71%800 rps are retries.*Admin.*Stock.*500 rps · 29%Offered/,
+      /Where it came fromCheckout API.*Stock.*1\.2k rps · 71%800 rps are retries.*Admin.*Stock.*500 rps · 29%/,
     );
   });
 });

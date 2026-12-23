@@ -1,23 +1,15 @@
 import { expect, within } from "storybook/test";
 
-import { Formula } from "@/components/canvas/inspector/formula";
-import { components } from "@/components/canvas/registry";
+import { FormulaBlock, WhereItCameFrom } from "@/components/canvas/inspector/formula";
 
 import { canvasHarness, NODE, solveSeeded } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
 
 /**
- * How a number was arrived at — the equation, its named terms, and the edges
- * that fed it.
- *
- * The solver emits one of these per node from the start rather than only the
- * final figure, because retrofitting a trace means re-running instrumented, by
- * which point the trace and the computation have already drifted apart. This
- * panel is what that buys: a user can disagree with a number and see exactly
- * which term to argue with.
+ * How a number was arrived at: the formula in words, and under it the same with the figures and the
+ * result. The edges that fed it follow, in the panel of utilisation.
  *
  * Every derivation here is a REAL one, lifted from a solve of the seeded
  * design. A hand-written equation would be the one thing this panel must never
@@ -25,12 +17,12 @@ import type { Derivation } from "kzkt/simulation/output";
  */
 const meta = {
   title: "Canvas/Inspector/Formula",
-  component: Formula,
+  component: FormulaBlock,
   tags: ["autodocs"],
   decorators: [
     canvasHarness({ className: "w-(--inspector-width) border border-border bg-card p-4" }),
   ],
-} satisfies Meta<typeof Formula>;
+} satisfies Meta<typeof FormulaBlock>;
 
 export default meta;
 
@@ -49,22 +41,11 @@ const ceilingDerivationOrThrow = (id: string, trafficFactor: number): Derivation
   return ceilingDerivation;
 };
 
-/**
- * The component behind a seeded node, for the confidence mark beside a term
- * that names one of its registry figures.
- */
-const componentOrThrow = (componentId: string): ComponentDefinition => {
-  const component = components.get(componentId);
-  if (!component) throw new Error(`the registry should carry \`${componentId}\``);
-  return component;
-};
-
 /** An app server keeping up. */
 export const Healthy: Story = {
   args: {
     derivation: traceOrThrow(NODE.orders, 1),
     resultUnit: "percent",
-    component: componentOrThrow("app-server"),
   },
 };
 
@@ -73,7 +54,6 @@ export const UnderLoad: Story = {
   args: {
     derivation: traceOrThrow(NODE.orders, 12),
     resultUnit: "percent",
-    component: componentOrThrow("app-server"),
   },
 };
 
@@ -86,46 +66,34 @@ export const Datastore: Story = {
   args: {
     derivation: traceOrThrow(NODE.records, 4),
     resultUnit: "percent",
-    component: componentOrThrow("nosql-store"),
   },
-};
-
-/**
- * `replicaCapacityRps` is the figure every bottleneck turns on and a rule of thumb
- * on fourteen of the sixteen components that state it, so the equation's own
- * inputs are where saying so changes what a user does with the answer.
- */
-export const ATermThatIsAGuess: Story = {
-  args: {
-    derivation: traceOrThrow(NODE.orders, 4),
-    resultUnit: "percent",
-    component: componentOrThrow("app-server"),
-  },
+  render: (args) => (
+    <>
+      <FormulaBlock {...args} />
+      <WhereItCameFrom derivation={args.derivation} />
+    </>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByText("≈ rule of thumb")).toBeInTheDocument();
+    await expect(canvas.getByRole("heading", { name: "Where it came from" })).toBeInTheDocument();
   },
 };
 
 /**
- * The rate a full thread pool lets through, where it binds. The pool wait names
- * the call that holds the most threads, and selects it: the ledger write, not
- * the history read that comes first in the file.
+ * The rate a full thread pool lets through, where it binds. Its times are means and say so, and the
+ * figures under the words give the result that the panel prints.
  */
 export const ThreadPoolCeiling: Story = {
   args: {
     derivation: ceilingDerivationOrThrow(NODE.orders, 12),
     resultUnit: "rps",
-    component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const [words, numbers] = canvasElement.querySelectorAll("[data-slot=formula-block] p");
 
-    await expect(canvas.getByRole("heading", { name: "Formula" })).toBeInTheDocument();
-    await expect(canvas.getByText("Result").nextSibling).toHaveTextContent("5.3k rps");
-    const edge = canvas.getByRole("button", { name: "Checkout API to Order ledger" });
-    await expect(edge.parentElement).toHaveTextContent("Pool wait · Checkout API to Order ledger");
+    await expect(words).toHaveTextContent(/^threads \/ \(mean own work \+ mean call wait/);
+    await expect(numbers).toHaveTextContent(/= 5\.3k rps$/);
   },
 };
 
@@ -147,13 +115,12 @@ const lineStartIndexes = (paragraph: HTMLElement): number[] => {
 
 /**
  * The panel at half its width, so that the formula has to wrap. A line ends after an
- * operator, never inside the words of a term.
+ * operator, never inside a figure or the words of a term.
  */
 export const FormulaWrapsAfterAnOperator: Story = {
   args: {
     derivation: traceOrThrow(NODE.orders, 1),
     resultUnit: "percent",
-    component: componentOrThrow("app-server"),
   },
   decorators: [
     (Story) => (
@@ -163,7 +130,10 @@ export const FormulaWrapsAfterAnOperator: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
-    const paragraph = within(canvasElement).getByText(/^utilisation/);
+    const paragraph = canvasElement.querySelector<HTMLElement>(
+      "[data-slot=formula-block] p:last-child",
+    );
+    if (!paragraph) throw new Error("the formula should have a line of figures");
     const content = paragraph.textContent ?? "";
     const starts = lineStartIndexes(paragraph);
 

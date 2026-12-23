@@ -95,9 +95,9 @@ test("D3.4: a node shows the calculation behind its figures", async ({ page }) =
     .first()
     .click();
   const formula = page.getByRole("dialog", { name: "Formula", exact: true });
-  await expect(formula.getByRole("heading", { name: "Formula", exact: true })).toBeVisible();
-  await expect(formula.locator("dl dt").first()).toBeVisible();
-  await expect(formula.getByText("Result", { exact: true })).toBeVisible();
+  const lines = formula.locator("[data-slot=formula-block] p");
+  await expect(lines.nth(0)).toBeVisible();
+  await expect(lines.nth(1)).toContainText(" = ");
 });
 
 test("D3.5: more replicas change the capacity and the cost in the same step", async ({ page }) => {
