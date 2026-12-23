@@ -117,3 +117,17 @@ test("a click on a link lights no link that the new panel draws under the still 
   await page.mouse.move(point.x + 3, point.y);
   await expect.poll(readLinked).toContain("provider");
 });
+
+test("a link that goes with its panel gives the focus to the name of the subject that it named", async ({
+  page,
+}) => {
+  await selectNode(page, "Checkout API");
+  const link = page.locator(`${INSPECTOR} [data-slot="subject-link"]`).first();
+  await expect(link).toHaveText("Payments");
+
+  await link.focus();
+  await page.keyboard.press("Enter");
+
+  const header = page.locator(`${INSPECTOR} section[aria-label="Payments, now"]`);
+  await expect(header.getByRole("button", { name: "Payments", exact: true })).toBeFocused();
+});
