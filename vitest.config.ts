@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+import { TimeSequencer } from "./scripts/ci/time-sequencer";
+
 /**
  * Vitest 4 resolves tsconfig `paths` natively, which is the whole reason this
  * file is short: the `@/` alias used to come from `vite.config.ts`, and
@@ -82,6 +84,7 @@ export default defineConfig({
      * `extends: true` inherits the `resolve` block above — the `@/` alias and
      * the `server-only` stub — which every project needs.
      */
+    sequence: { sequencer: TimeSequencer },
     projects: [
       {
         extends: true,
