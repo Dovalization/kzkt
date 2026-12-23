@@ -340,9 +340,9 @@ I am the decision maker, before my first sign-in.
 - The back control returns me to the menu.
 - Each route that is not for a visitor sends me to sign in.
 - Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu, and
-  Back returns to the menu", "starts from a starter, named by a drawn name, with the starter's title as its description", "sees the title and
-  location dialog once over a new design, and Escape changes nothing" and "is still sent to sign
-  in from every other route".
+  Back returns to the menu" and "sees the title and location dialog once over a new design, and
+  Escape changes nothing". `tests/starting-design.test.ts` has the name and the description of a
+  design from a starter. `tests/proxy.test.ts` has the routes that need an account.
 
 **D7.2. This browser keeps my design.**
 
@@ -365,11 +365,11 @@ I am the decision maker, before my first sign-in.
 - I submit the attempt, and the findings show.
 - I open the starter of a scenario as a new design, with its findings and with no objectives. It has a
   drawn name, and the title of the scenario is its description.
-- Tests: `tests/journeys/t2-a-scenario-and-an-import-with-no-account.spec.ts`, "opens a scenario from
-  the menu", "a scenario with no starter offers only the scenario, on its row and on its page",
-  "keeps an attempt across a reload once it is written, and another tab opens it",
-  "submits an attempt, and the findings show" and "opens the starter as a new design, with findings
-  and no objectives".
+- Tests: `tests/journeys/t2-a-scenario-with-no-account.spec.ts`, "opens a scenario from the menu,
+  submits it, and then sees the issues" and "keeps an attempt across a reload once it is written, and
+  another tab opens it". `tests/journeys/d5-fix.spec.ts` starts from the starter of a scenario.
+  `src/stories/app/ScenarioList.stories.tsx` and `src/stories/app/ScenarioCrests.stories.tsx` have the
+  rows, and `tests/components/scenario-page.test.tsx` has the page of a scenario with no starter.
 
 **D7.4. I import a design file with no account.**
 
