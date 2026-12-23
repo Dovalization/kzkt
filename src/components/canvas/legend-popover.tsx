@@ -185,7 +185,7 @@ export function LegendPopover() {
                   </EdgeMarker>
                 }
                 label="Failing"
-                meaning="Some calls on this edge time out, and those requests get no answer. Its hover panel gives the share."
+                meaning="Some calls on this edge time out, and those requests get no response. Its hover panel gives the share."
               />
               <ExplainedRow
                 markerColumn={EDGE_COLUMN}
