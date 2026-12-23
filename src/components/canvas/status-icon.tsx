@@ -6,6 +6,7 @@ import {
   Funnel,
   Layers,
   PowerOff,
+  TriangleExclamationPoint,
   X,
 } from "lucide-react";
 
@@ -41,13 +42,14 @@ export interface StatusIconProps extends SVGProps<SVGSVGElement> {
  * their own copy of this branching before — a `BADGE_ICON` map, a severity ternary, a
  * bare-icon fallback, each drifting slightly — which is what this replaced.
  *
- * `error` and `warn` share `X`, the same shape the generic "failing, no matching status"
- * case wears — severity colour carries how bad, this only says a rule fired. `info` takes
+ * `error` takes `X`, the same shape the generic "failing, no matching status" case wears,
+ * and `warn` takes the triangle of the Issues panel. `info` takes
  * `FlagTriangleRight` — see `type-icons.ts` for why. The `errors` fault reuses that same
  * `X`; `saturated` keeps its own `ArrowBigDownDash` rather than reusing either.
  */
 export function StatusIcon({ label, status, isFailing, severity, ...svgProps }: StatusIconProps) {
   if (severity === "info") return <FlagTriangleRight {...svgProps} />;
+  if (severity === "warn") return <TriangleExclamationPoint {...svgProps} />;
   if (severity) return <X {...svgProps} />;
 
   if (status) {
