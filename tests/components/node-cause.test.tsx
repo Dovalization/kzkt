@@ -132,7 +132,7 @@ describe("the cause of a loud status", () => {
 
     // The rule that explains a full pool says it, as the panel of the status on the board does.
     expect(
-      panel.getByText(/so it refuses requests while it has spare capacity\./),
+      panel.getByText(/so it refuses requests while it still has capacity\./),
     ).toBeInTheDocument();
     const link = panel.getByRole("button", { name: "Order ledger" });
     expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
