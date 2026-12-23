@@ -7,7 +7,7 @@ import { capitaliseLabel, plural } from "@/shared/lib/format";
 
 import { HoverPanel } from "../hover-panel";
 import { components } from "../registry";
-import { useSolvedDesign } from "../solution-provider";
+import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { PanelLine } from "./health-panel";
 
@@ -65,10 +65,12 @@ export function CauseLine({ words, nodeId }: CauseLineProps) {
 
 /**
  * Why a node or an edge carries nothing: nothing calls it, or what calls it sends nothing. One
- * caller is named, as a link; more are counted.
+ * caller is named, as a link; more are counted. A caller with traffic of its own sends nothing
+ * here, which is its share of this call.
  */
 export function SilentCallers({ callerIds }: SilentCallersProps) {
   const [onlyCaller] = callerIds;
+  const callerOfferedRps = useSolution().nodes[onlyCaller ?? ""]?.offeredRps ?? 0;
   if (onlyCaller === undefined) return <span className="shrink-0">nothing calls it</span>;
   if (callerIds.length > 1) {
     return <span className="shrink-0">{`${String(callerIds.length)} callers send nothing`}</span>;
@@ -76,7 +78,9 @@ export function SilentCallers({ callerIds }: SilentCallersProps) {
   return (
     <>
       <CauseLink nodeId={onlyCaller} />
-      <span className="shrink-0">sends nothing</span>
+      <span className="shrink-0">
+        {callerOfferedRps > 0 ? "sends nothing here" : "sends nothing"}
+      </span>
     </>
   );
 }
