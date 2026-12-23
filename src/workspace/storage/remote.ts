@@ -123,16 +123,20 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
 };
 
 /**
+ * A push that the remote's commits refuse, in the app's words: git's own tell a person to force it.
+ *
  * Git looks for the remote's commit in this copy before it sends, and where somebody else pushed
- * first the copy does not have it. That is a push refused, not a thing that is missing.
+ * first the copy does not have it. That is the same refusal, and not a thing that is missing.
  */
 const toRefusedPush = async (error: unknown): Promise<unknown> => {
   const { code, data } = (error ?? {}) as { code?: string; data?: { what?: string } };
   const isUnknownCommit = code === "NotFoundError" && /^[0-9a-f]{40}$/.test(data?.what ?? "");
-  if (!isUnknownCommit) return error;
+  if (code !== "PushRejectedError" && !isUnknownCommit) return error;
 
   const { Errors } = await loadGit();
-  return new Errors.PushRejectedError("not-fast-forward");
+  const refusal = new Errors.PushRejectedError("not-fast-forward");
+  refusal.message = "The repository has commits that this copy does not have.";
+  return refusal;
 };
 
 export const pushBranch = async (

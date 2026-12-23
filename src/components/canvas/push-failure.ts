@@ -23,8 +23,16 @@ export const toPushFailure = (error: unknown, branchName: string): PushFailure =
   const isNotConnected = code === "HttpError" && data?.response === "not-connected";
   if (isNotConnected) return { lastPush: "not-connected", failure: undefined };
 
+  // Sync stands beside the popover, and it shows the two versions to choose from.
+  if (code === "PushRejectedError") {
+    return {
+      lastPush: "rejected",
+      failure: "Somebody pushed a newer version. Press Sync to compare the two.",
+    };
+  }
+
   return {
-    lastPush: code === "PushRejectedError" ? "rejected" : "unreachable",
+    lastPush: "unreachable",
     failure:
       error instanceof Error ? error.message : `${branchName} could not be pushed to the remote.`,
   };
