@@ -1,5 +1,7 @@
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 
+import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
+import { PanelCardBody, PanelCardFooter, PanelCardSection } from "@/components/ui/panel";
 import {
   ERROR_FLOOR,
   formatCostUnits,
@@ -9,7 +11,7 @@ import {
   roundedErrorPercent,
 } from "@/shared/lib/format";
 
-import { Formula } from "./formula";
+import { buildFormulaCaveat, FormulaBlock } from "./formula";
 import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
 import {
   CallLabel,
@@ -52,9 +54,7 @@ interface OfferedRowsProps {
   state: NodeState;
 }
 
-interface CeilingFormulaProps extends Pick<ReadingSourcesInput, "node" | "component" | "state"> {
-  onSelectEdge: () => void;
-}
+type CeilingFormulaProps = Pick<ReadingSourcesInput, "node" | "component" | "state">;
 
 /** What a node was offered and what became of it, under the formula of its utilisation. */
 export function OfferedRows({ state }: OfferedRowsProps) {
@@ -73,22 +73,26 @@ export function OfferedRows({ state }: OfferedRowsProps) {
   );
 }
 
-/** A pool serves up to what its threads can turn round, which the panel of the status works out. */
-export function CeilingFormula({ node, component, state, onSelectEdge }: CeilingFormulaProps) {
+/**
+ * A pool serves up to what its threads can turn round, which the panel of the status works out. A
+ * term that rests on a soft figure says so in the panel's footer.
+ */
+export function CeilingFormula({ node, component, state }: CeilingFormulaProps) {
   const { ceilingDerivation } = state;
   if (!ceilingDerivation) return null;
+  const caveat = buildFormulaCaveat(ceilingDerivation, component, node.params);
 
   return (
-    <div data-slot="ceiling-formula" className="flex flex-col gap-1">
-      <span className="text-sm font-semibold text-foreground">What its threads can serve</span>
-      <Formula
-        derivation={ceilingDerivation}
-        resultUnit="rps"
-        component={component}
-        statedParams={node.params}
-        onSelectEdge={onSelectEdge}
-      />
-    </div>
+    <>
+      <PanelCardBody data-slot="ceiling-formula" className="border-t border-border">
+        <PanelCardSection heading="What its threads can serve">
+          <FormulaBlock derivation={ceilingDerivation} resultUnit="rps" />
+        </PanelCardSection>
+      </PanelCardBody>
+      {caveat && (
+        <PanelCardFooter icon={<SOFT_FIGURE_ICON aria-hidden />}>{caveat}</PanelCardFooter>
+      )}
+    </>
   );
 }
 

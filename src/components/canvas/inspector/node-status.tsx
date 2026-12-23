@@ -48,7 +48,7 @@ interface StatusWordProps {
   /** The node's load bar, under the title of the panel. */
   bar: ReactNode;
   /** What follows the meaning of the status, as the formula of what a pool can serve. */
-  buildAfter?: (close: () => void) => ReactNode;
+  after?: ReactNode;
 }
 
 interface StatusPanelProps {
@@ -160,9 +160,7 @@ export function NodeStatusSection({
         <StatusWord
           now={now}
           bar={panelBar}
-          buildAfter={(close) => (
-            <CeilingFormula node={node} component={component} state={state} onSelectEdge={close} />
-          )}
+          after={<CeilingFormula node={node} component={component} state={state} />}
         />
       }
       wayOut={wayOut}
@@ -174,7 +172,7 @@ export function NodeStatusSection({
 }
 
 /** The status word opens what the status means for this node. Its issues have their own panel. */
-export function StatusWord({ now, bar, buildAfter }: StatusWordProps) {
+export function StatusWord({ now, bar, after }: StatusWordProps) {
   return (
     <InfoPopover
       {...STATUS_PANEL_PLACE}
@@ -183,10 +181,7 @@ export function StatusWord({ now, bar, buildAfter }: StatusWordProps) {
       popoverLabel="Status"
       className="truncate"
     >
-      {(close) => {
-        const after = buildAfter?.(close);
-        return <StatusPanel now={now} bar={bar} after={after} />;
-      }}
+      <StatusPanel now={now} bar={bar} after={after} />
     </InfoPopover>
   );
 }
@@ -201,7 +196,7 @@ function StatusPanel({ now, bar, after }: StatusPanelProps) {
       </PanelCardHeader>
       {bar}
       {now.detail && <PanelCardBody>{now.detail}</PanelCardBody>}
-      {after && <PanelCardBody className="border-t border-border">{after}</PanelCardBody>}
+      {after}
     </PanelCard>
   );
 }
