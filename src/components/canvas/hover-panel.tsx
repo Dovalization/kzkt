@@ -41,9 +41,9 @@ export interface KeptPanel {
   onDismiss: () => void;
 }
 
-/** The shell of a panel, hovered or kept. */
+/** The shell of a panel, hovered or kept. It clips a title bar to its round corners. */
 const PANEL_SHELL =
-  "flex max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1";
+  "flex max-w-none flex-col items-stretch gap-0 overflow-hidden bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1";
 
 const HOVER_PANEL_WIDTH = {
   wide: "w-72",
