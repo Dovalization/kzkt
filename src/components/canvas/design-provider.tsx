@@ -16,6 +16,7 @@ import {
   writeAttempt,
 } from "@/scenario/storage/attempt";
 import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { env } from "@/shared/infra/env";
 import { plural } from "@/shared/lib/format";
 
@@ -27,6 +28,7 @@ import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
 import type { CanvasScene } from "@/app/scenes";
 import type { RepositoryHome } from "@/app/scenes";
+import type { AppError } from "@/shared/errors/app-error";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
 
@@ -72,7 +74,7 @@ export type HomeMove = (from: RepositoryHome) => Promise<RepositoryHome>;
 export type StoreMoveResult =
   | { kind: "moved"; home: RepositoryHome }
   | { kind: "held"; holder: string }
-  | { kind: "failed"; reason: string };
+  | { kind: "failed"; error: AppError };
 
 /**
  * The home the binding is on, and whether a move of home put it there. The first bind after a
@@ -412,7 +414,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   const moveToStore = async (holder: string, moveFiles: HomeMove): Promise<StoreMoveResult> => {
     const from = bindingHome.current;
     if (from === undefined) {
-      return { kind: "failed", reason: "This design is not in a repository." };
+      const noHome = new Error("This design is not in a repository.");
+      return { kind: "failed", error: toAppError(noHome) };
     }
     const { takeHold, hold } = store.getState();
     if (!takeHold(holder)) return { kind: "held", holder: hold ?? holder };
@@ -428,7 +431,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
       return { kind: "moved", home: to };
     } catch (error) {
       setBoundHome({ home: from, isAfterMove: true });
-      return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
+      return { kind: "failed", error: readCaughtError(error) };
     }
   };
 

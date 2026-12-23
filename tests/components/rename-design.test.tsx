@@ -164,7 +164,7 @@ describe("the rename of a design in this browser", () => {
 
     const outcome = await rename("Payments");
 
-    expect(outcome.kind).toBe("refused");
+    expect(outcome.kind).toBe("title-taken");
     expect(window.location.pathname).toBe(ADDRESS);
     expect(await fileAt("checkout.design.yaml")).toContain("title: Checkout");
   });
@@ -175,7 +175,7 @@ describe("the rename of a design in this browser", () => {
 
     const outcome = await rename("Payments");
 
-    expect(outcome).toEqual({ kind: "refused", reason: "The disk is full." });
+    expect(outcome).toMatchObject({ kind: "failed", error: { response: "The disk is full." } });
     expect(window.location.pathname).toBe(ADDRESS);
     // The board too: the file alone never held the new title.
     expect(held.title).toBe("Checkout");

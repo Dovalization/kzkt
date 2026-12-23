@@ -181,7 +181,7 @@ describe("a move of home", () => {
       }),
     );
 
-    expect(outcome).toEqual({ kind: "failed", reason: "The disk is full." });
+    expect(outcome).toMatchObject({ kind: "failed", error: { response: "The disk is full." } });
     await waitFor(async () => {
       expect(await fileAt("checkout.design.yaml")).toContain("replicas: 5");
     });

@@ -8,6 +8,7 @@ import {
   useDesignStore,
   useRepositoryBinding,
 } from "@/components/canvas/design-provider";
+import { toMoveError } from "@/components/canvas/move-error";
 import { toFileName } from "@/git-provider/design-path";
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
 import { renameRecent } from "@/workspace/storage/recent";
@@ -15,11 +16,14 @@ import { moveFile } from "@/workspace/storage/working-tree";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
+import type { AppError } from "@/shared/errors/app-error";
 
 export type RenameResult =
   | { kind: "renamed"; address: string }
   | { kind: "retitled" }
-  | { kind: "refused"; reason: string; isTitleTaken?: boolean };
+  /** A fault of the title, which another title clears. */
+  | { kind: "title-taken"; reason: string }
+  | { kind: "failed"; error: AppError };
 
 const LOCAL_DESIGN_ADDRESS = /^\/designs\/local\/[^/]+\/[^/]+$/;
 
@@ -79,9 +83,8 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
 
     if ((await findDesignRepository(home.workspaceId, to)) !== undefined) {
       return {
-        kind: "refused",
+        kind: "title-taken",
         reason: `There is already a design called ${to} here. Give this one another title.`,
-        isTitleTaken: true,
       };
     }
 
@@ -108,10 +111,6 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
 
     if (outcome.kind === "moved") return { kind: "renamed", address };
     if (store.getState().design.title !== previousTitle) setTitle(previousTitle);
-    const reason =
-      outcome.kind === "held"
-        ? "Another change to where this design is kept is not finished. Try again."
-        : outcome.reason;
-    return { kind: "refused", reason };
+    return { kind: "failed", error: toMoveError(outcome) };
   };
 };

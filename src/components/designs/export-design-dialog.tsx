@@ -15,12 +15,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { Textarea } from "@/components/ui/textarea";
 import { toast, toNamedMessage } from "@/components/ui/toast";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { ReactElement } from "react";
 
-type FileRead = { kind: "reading" } | { kind: "read"; text: string } | { kind: "unreadable" };
+/** The button "Download" stands under the message, so it needs no control of its own. */
+const COPY_REFUSED = toAppError(new AppFailure("copy-refused"));
+
+type FileRead =
+  { kind: "reading" } | { kind: "read"; text: string } | { kind: "unreadable"; error: AppError };
 
 interface ExportDesignDialogProps {
   /** What the download is called, `<name>.design.yaml`. */
@@ -50,9 +59,14 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     if (!isOpen) return;
     setIsCopyRefused(false);
     setRead({ kind: "reading" });
-    void readText().then((text) => {
-      setRead(text === undefined ? { kind: "unreadable" } : { kind: "read", text });
-    });
+    void readText()
+      .then((text) => {
+        if (text === undefined) throw new AppFailure("file-missing");
+        setRead({ kind: "read", text });
+      })
+      .catch((error: unknown) => {
+        setRead({ kind: "unreadable", error: readCaughtError(error) });
+      });
   };
 
   const text = read.kind === "read" ? read.text : undefined;
@@ -94,10 +108,7 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-2xl">
-        <DialogHeader
-          icon={<FileCode aria-hidden />}
-          tone={isCopyRefused || read.kind === "unreadable" ? "destructive" : "neutral"}
-        >
+        <DialogHeader icon={<FileCode aria-hidden />}>
           <DialogTitle>Export {fileName}</DialogTitle>
         </DialogHeader>
         <DialogDescription>
@@ -113,10 +124,13 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
           value={text ?? ""}
         />
 
-        {isCopyRefused && (
-          <p role="alert" className="text-sm text-destructive">
-            Could not copy. Download the file instead.
-          </p>
+        {isCopyRefused && <FailureMessage title="Could not copy the file" error={COPY_REFUSED} />}
+        {read.kind === "unreadable" && (
+          <FailureMessage
+            title="Could not read the design"
+            error={read.error}
+            action={<FailureAction error={read.error} />}
+          />
         )}
 
         <DialogFooter>

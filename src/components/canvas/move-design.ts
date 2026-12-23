@@ -5,11 +5,14 @@ import { toDesignName } from "kzkt/design/format/discover";
 import { sceneHref } from "@/app/scenes";
 import { buildDesignFile } from "@/components/canvas/design-file";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
+import { toMoveError } from "@/components/canvas/move-error";
+import { toAppError } from "@/shared/errors/to-app-error";
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
 import { removeRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { writeFile } from "@/workspace/storage/working-tree";
 import { copyRepository, removeRepository } from "@/workspace/storage/workspace";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 
 export type StoreChange = "copy" | "move";
@@ -17,7 +20,7 @@ export type StoreChange = "copy" | "move";
 export type StoreChangeOutcome =
   | { kind: "copied"; address: string }
   | { kind: "moved"; address: string; isSourceKept: boolean }
-  | { kind: "refused"; reason: string };
+  | { kind: "failed"; error: AppError };
 
 /**
  * Copies or moves the design on the board, with its repository and history, to another store of
@@ -36,14 +39,13 @@ export const useChangeDesignStore = (): ((
 
   return async (to, change) => {
     if (repository === null || repository.home.remote !== undefined) {
-      return {
-        kind: "refused",
-        reason: "Only a design in this browser with no remote moves here.",
-      };
+      const hasRemote = new Error("Only a design in this browser with no remote moves here.");
+      return { kind: "failed", error: toAppError(hasRemote) };
     }
     const { home } = repository;
     if (home.workspaceId === to.workspaceId) {
-      return { kind: "refused", reason: "This design is in that store already." };
+      const isThere = new Error("This design is in that store already.");
+      return { kind: "failed", error: toAppError(isThere) };
     }
     // Read from the home that the move is given, which a rename just before may have changed.
     const moved = { isSourceKept: false, address: "" };
@@ -73,13 +75,7 @@ export const useChangeDesignStore = (): ((
       return { ...from, workspaceId: to.workspaceId };
     });
 
-    if (outcome.kind === "failed") return { kind: "refused", reason: outcome.reason };
-    if (outcome.kind === "held") {
-      return {
-        kind: "refused",
-        reason: "Another change to where this design is kept is not finished. Try again.",
-      };
-    }
+    if (outcome.kind !== "moved") return { kind: "failed", error: toMoveError(outcome) };
     return change === "copy"
       ? { kind: "copied", address: moved.address }
       : { kind: "moved", address: moved.address, isSourceKept: moved.isSourceKept };

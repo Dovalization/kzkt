@@ -20,10 +20,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
@@ -33,6 +35,7 @@ import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { FormEvent } from "react";
 
@@ -95,25 +98,18 @@ interface TitleAndLocationDialogProps {
   onOpenChange: (isOpen: boolean) => void;
 }
 
-interface TitleAndLocationBodyProps {
-  title: string;
-  isOpen: boolean;
-  onDone: () => void;
-}
-
 interface TitleAndLocationFormProps {
   title: string;
+  isSaving: boolean;
+  onSavingChange: (isSaving: boolean) => void;
   onDone: () => void;
-  /** Says whether the whole change failed, which the title bar shows. */
-  onFailure: (isWholeFailure: boolean) => void;
 }
 
-interface SaveFailure {
-  reason: string;
-  /** False where one field is wrong, or where a part of the change was made. */
-  isWhole: boolean;
-  isTitleWrong?: boolean;
-}
+type SaveFailure =
+  /** The title is wrong, which stands under its field. */
+  | { kind: "title"; reason: string }
+  /** `title` says what could not be done. */
+  | { kind: "change"; title: string; error: AppError };
 
 /**
  * The title of a design and where it is kept, in one dialog over the board, which solves under it.
@@ -124,36 +120,40 @@ export function TitleAndLocationDialog({
   isOpen,
   onOpenChange,
 }: TitleAndLocationDialogProps) {
+  const [isSaving, setIsSaving] = useState(false);
+
+  /** The window stays for as long as the change is being made, so it can say how that ended. */
+  const handleOpenChange = (nextIsOpen: boolean) => {
+    if (!isSaving) onOpenChange(nextIsOpen);
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="flex flex-col gap-4">
-        <TitleAndLocationBody
-          title={title}
-          isOpen={isOpen}
-          onDone={() => {
-            onOpenChange(false);
-          }}
-        />
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogContent className="flex flex-col gap-4" isCloseDisabled={isSaving}>
+        <DialogHeader icon={<Pencil aria-hidden />}>
+          <DialogTitle>Title and location</DialogTitle>
+        </DialogHeader>
+        {isOpen && (
+          <TitleAndLocationForm
+            title={title}
+            isSaving={isSaving}
+            onSavingChange={setIsSaving}
+            onDone={() => {
+              onOpenChange(false);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** Inside the content, so that the next opening starts with a neutral title bar. */
-function TitleAndLocationBody({ title, isOpen, onDone }: TitleAndLocationBodyProps) {
-  const [hasFailed, setHasFailed] = useState(false);
-
-  return (
-    <>
-      <DialogHeader icon={<Pencil aria-hidden />} tone={hasFailed ? "destructive" : "neutral"}>
-        <DialogTitle>Title and location</DialogTitle>
-      </DialogHeader>
-      {isOpen && <TitleAndLocationForm title={title} onDone={onDone} onFailure={setHasFailed} />}
-    </>
-  );
-}
-
-function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationFormProps) {
+function TitleAndLocationForm({
+  title,
+  isSaving,
+  onSavingChange,
+  onDone,
+}: TitleAndLocationFormProps) {
   const store = useDesignStore();
   const repository = useRepositoryBinding();
   const location = useDesignLocation();
@@ -163,7 +163,6 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
   const [draft, setDraft] = useState(title);
   const [place, setPlace] = useState<Place>("shared");
   const [failure, setFailure] = useState<SaveFailure>();
-  const [isSaving, setIsSaving] = useState(false);
   const titleId = useId();
   const titleErrorId = useId();
 
@@ -172,22 +171,18 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
   const target = choice.kind === "shared" && place === "mine" ? choice.accountStore : undefined;
 
   const submitChange = async (change: StoreChange | undefined) => {
+    if (isSaving) return;
     const next = draft.trim();
     if (next === "") {
-      show({ reason: "A design needs a title.", isWhole: false, isTitleWrong: true });
+      setFailure({ kind: "title", reason: "A design needs a title." });
       return;
     }
-    setIsSaving(true);
-    show(undefined);
+    onSavingChange(true);
+    setFailure(undefined);
     const outcome = await writeTitleAndLocation(next, change);
-    setIsSaving(false);
+    onSavingChange(false);
     if (outcome === undefined) onDone();
-    else show(outcome);
-  };
-
-  const show = (next: SaveFailure | undefined) => {
-    setFailure(next);
-    onFailure(next?.isWhole === true);
+    else setFailure(outcome);
   };
 
   /** Gives the reason when something was refused, or nothing when it is done. */
@@ -196,35 +191,31 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
     change: StoreChange | undefined,
   ): Promise<SaveFailure | undefined> => {
     const isRenamed = next !== title;
-    if (target !== undefined && isRenamed) {
+    if (target !== undefined) {
       const isTaken =
         (await findDesignRepository(target.workspaceId, toFileName(next))) !== undefined;
       if (isTaken) {
         const reason = `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
-        return { reason, isWhole: false, isTitleWrong: true };
+        return { kind: "title", reason };
       }
     }
 
     if (isRenamed) {
       const renamed = await renameDesign(next);
-      if (renamed.kind === "refused") {
-        const isTitleWrong = renamed.isTitleTaken === true;
-        return {
-          reason: `${renamed.reason} Nothing was changed.`,
-          isWhole: !isTitleWrong,
-          isTitleWrong,
-        };
+      if (renamed.kind === "title-taken") return { kind: "title", reason: renamed.reason };
+      if (renamed.kind === "failed") {
+        return { kind: "change", title: "Could not rename the design", error: renamed.error };
       }
     }
     if (target === undefined || change === undefined) return undefined;
 
     await waitForHoldRelease(store);
     const changed = await changeDesignStore(target, change);
-    if (changed.kind === "refused") {
-      const kept = isRenamed
-        ? " The new name is kept, and the design stays where it was."
-        : " Nothing was changed.";
-      return { reason: `${changed.reason}${kept}`, isWhole: !isRenamed };
+    if (changed.kind === "failed") {
+      const title = isRenamed
+        ? `Renamed the design, but could not ${change} it`
+        : `Could not ${change} the design`;
+      return { kind: "change", title, error: changed.error };
     }
     if (changed.kind === "copied") {
       const copyAddress = changed.address;
@@ -285,6 +276,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
   const handleCopy = () => {
     void submitChange("copy");
   };
+  const isTitleWrong = failure?.kind === "title";
   const signInHref = `/sign-in?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
   const description = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
 
@@ -297,8 +289,8 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
             id={titleId}
             autoFocus
             className="pr-10"
-            aria-invalid={failure?.isTitleWrong}
-            aria-describedby={failure?.isTitleWrong ? titleErrorId : undefined}
+            aria-invalid={isTitleWrong}
+            aria-describedby={isTitleWrong ? titleErrorId : undefined}
             value={draft}
             onFocus={(event) => {
               event.currentTarget.select();
@@ -327,7 +319,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
             </Tooltip>
           </TooltipProvider>
         </div>
-        {failure?.isTitleWrong && (
+        {isTitleWrong && (
           <p id={titleErrorId} role="alert" className="text-destructive">
             {failure.reason}
           </p>
@@ -369,14 +361,18 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
         </div>
       )}
 
-      {failure !== undefined && !failure.isTitleWrong && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure.reason}
-        </p>
+      {failure?.kind === "change" && (
+        <FailureMessage
+          title={failure.title}
+          error={failure.error}
+          action={<FailureAction error={failure.error} />}
+        />
       )}
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />} disabled={isSaving}>
+          Cancel
+        </DialogClose>
         {target !== undefined && (
           <Button type="button" variant="outline" disabled={isSaving} onClick={handleCopy}>
             Save a copy
