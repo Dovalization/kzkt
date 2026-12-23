@@ -775,18 +775,19 @@ export const HeaderCompact: Story = {
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
-    await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
-    await expect(
-      within(header().getByRole("button", { name: "Healthy, 10% utilisation" })).getByText("10%"),
-    ).toBeVisible();
-    for (const label of ["Offered", "p99", "Errors"]) {
-      await expect(header().getByText(label)).toBeVisible();
+    const status = header().getByRole("button", { name: "Healthy, 10% utilisation" });
+    await expect(status).toHaveTextContent(/^Healthy$/);
+    for (const label of ["p99", "Errors"]) {
+      await expect(header().getByText(label, { selector: "dt" })).toBeVisible();
     }
+    await expect(header().queryByText("Offered")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
-    // The compact card shows no label, and names each cell in full.
-    await expect(header().queryByText("Healthy")).toBeNull();
-    await expect(header().queryByText("If this dies")).toBeNull();
-    await expect(header().getByRole("button", { name: /^If this dies/ })).toBeVisible();
+    await expect(header().queryByRole("button", { name: /^If this dies/ })).toBeNull();
+    // The bar is the lower edge of the header: thin, and with no words.
+    const bar = panel
+      .getByRole("region", { name: "Checkout API, now" })
+      .querySelector<HTMLElement>("[data-size=edge] [data-slot=load-bar]");
+    await expect(bar?.getBoundingClientRect().height).toBe(4);
 
     await scrollTheInspector(canvasElement, 10);
     await waitFor(() => expect(header().getByText("p50")).toBeVisible());
@@ -804,14 +805,18 @@ export const HeaderCompactFailing: Story = {
 
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
-    const tile = await header().findByRole(
+    const status = await header().findByRole(
       "button",
       { name: "Failing, 2.2% errors, from Order ledger" },
       AFTER_THE_SOLVE,
     );
-    await expect(tile).toHaveTextContent(/^2\.2%$/);
-    await expect(tile.querySelector("svg")).toHaveClass("lucide-x");
+    await expect(status).toHaveTextContent(/^Failing$/);
+    const line = status.closest("[data-slot=status-line]");
+    await expect(line?.querySelector("svg")).toHaveClass("lucide-x");
     await expect(header().getByText("Errors", { selector: "dt" })).toBeVisible();
+    await expect(header().getByText("2.2%", { selector: "dd span" })).toHaveClass(
+      "text-status-saturated",
+    );
   },
 };
 
@@ -826,7 +831,8 @@ export const HeaderCompactPoolExhausted: Story = {
     await scrollTheInspector(canvasElement, 60);
     await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     const status = header().getByRole("button", { name: /^Pool exhausted, / });
-    await expect(status.querySelector("svg")).toHaveClass("lucide-layers");
+    const line = status.closest("[data-slot=status-line]");
+    await expect(line?.querySelector("svg")).toHaveClass("lucide-layers");
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
   },
 };

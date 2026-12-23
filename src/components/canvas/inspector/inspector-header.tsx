@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { NoValue } from "./reading";
@@ -20,8 +21,9 @@ interface CompactHeaderProps {
   name: ReactNode;
   /** A control at the right end of the name's line, as the ⋯ menu. */
   actions?: ReactNode;
-  card?: ReactNode;
-  /** The three readings that stay. */
+  /** The status in its one-line form, with the bar as the lower edge. */
+  status?: ReactNode;
+  /** The two readings that stay, at the right of the status. */
   readings: readonly HeaderReading[];
 }
 
@@ -29,6 +31,7 @@ interface CompactFigureProps {
   value: string;
   noValueReason: string | undefined;
   isWords: boolean | undefined;
+  tone: Tone | undefined;
 }
 
 /** Past this scroll the header is compact. */
@@ -196,21 +199,24 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
   );
 }
 
-/** The header once it is compact: the name, the tiles of the card and three readings. */
-export function CompactHeader({ name, actions, card, readings }: CompactHeaderProps) {
+/**
+ * The header once it is compact: the name, then the status with the two readings at its right,
+ * and the bar as a thin lower edge.
+ */
+export function CompactHeader({ name, actions, status, readings }: CompactHeaderProps) {
   return (
-    <div className="flex flex-col gap-2 px-4 pt-3 pb-2.5">
-      <div className="flex items-center gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 pt-3 [grid-template-areas:'name_name'_'status_readings'_'bar_bar']">
+      <div className="flex items-center gap-2 [grid-area:name]">
         <h2 data-flip="name" className="min-w-0 flex-1 truncate text-base font-semibold">
           {name}
         </h2>
         {actions}
       </div>
-      {card}
+      {status}
 
-      <dl className="grid grid-cols-3 gap-x-3">
+      <dl className="flex h-7 items-center gap-4 pb-0.5 [grid-area:readings]">
         {readings.map((reading) => (
-          <div key={reading.label} className="flex min-w-0 flex-col">
+          <div key={reading.label} className="flex items-baseline gap-2">
             <dt className="flex items-baseline gap-1 text-xs text-muted-foreground">
               {reading.label}
               {reading.mark}
@@ -220,6 +226,7 @@ export function CompactHeader({ name, actions, card, readings }: CompactHeaderPr
                 value={reading.value}
                 noValueReason={reading.noValueReason}
                 isWords={reading.isWords}
+                tone={reading.tone}
               />
             </dd>
           </div>
@@ -229,7 +236,7 @@ export function CompactHeader({ name, actions, card, readings }: CompactHeaderPr
   );
 }
 
-function CompactFigure({ value, noValueReason, isWords }: CompactFigureProps) {
+function CompactFigure({ value, noValueReason, isWords, tone }: CompactFigureProps) {
   const { figure, unit } = splitFigure(value);
   if (isWords) return <span className="text-sm text-foreground">{value}</span>;
   if (noValueReason) {
@@ -242,7 +249,11 @@ function CompactFigure({ value, noValueReason, isWords }: CompactFigureProps) {
 
   return (
     <span className="whitespace-nowrap">
-      <span className="font-mono text-sm text-foreground tabular-nums">{figure}</span>
+      <span
+        className={cn("font-mono text-sm text-foreground tabular-nums", tone && TEXT_TONE[tone])}
+      >
+        {figure}
+      </span>
       {unit && <span className="ml-1 text-xs text-muted-foreground-subtle">{unit}</span>}
     </span>
   );

@@ -23,7 +23,7 @@ import { ComponentLine } from "./component-line";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { toSourceMark } from "./edge-fields";
 import { FormulaInfo } from "./formula-info";
-import { Announcements, CompactHealthCard } from "./health-card";
+import { Announcements } from "./health-card";
 import { splitFigure } from "./inspector-header";
 import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
@@ -238,6 +238,18 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     : [];
   const fleetFigures = [...runningFigure, ...costFigure];
 
+  const statusSection = state &&
+    nowCell && {
+      node,
+      component,
+      state,
+      now: nowCell,
+      readings: readings?.all ?? [],
+      shedAbove,
+      hasCeiling,
+      buildUtilisationName,
+    };
+
   return (
     <div className="flex flex-col">
       <NodeHeader
@@ -246,22 +258,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactName={compactName}
         actions={actionsMenu}
         subtitle={componentLine}
-        status={
-          state &&
-          nowCell && (
-            <NodeStatusSection
-              node={node}
-              component={component}
-              state={state}
-              now={nowCell}
-              readings={readings?.all ?? []}
-              shedAbove={shedAbove}
-              hasCeiling={hasCeiling}
-              buildUtilisationName={buildUtilisationName}
-            />
-          )
-        }
-        compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
+        status={statusSection && <NodeStatusSection {...statusSection} />}
+        compactStatus={statusSection && <NodeStatusSection {...statusSection} form="line" />}
         compactReadings={readings?.compact ?? []}
       />
       {hasCard && <Announcements cells={healthCells} />}

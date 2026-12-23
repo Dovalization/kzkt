@@ -345,10 +345,11 @@ export const HeaderCompact: Story = {
       panel.getByRole("button", {
         name: "Retrying, 1.16× amplification, 1.16× calls to Order ledger",
       }),
-    ).toHaveTextContent(/^Retrying 1\.16× amplification$/);
-    for (const label of ["Carries", "Wait p99", "Errors"]) {
+    ).toHaveTextContent(/^Retrying$/);
+    for (const label of ["Wait p99", "Errors"]) {
       await expect(panel.getByText(label, { selector: "dt" })).toBeVisible();
     }
+    await expect(panel.queryByText("Carries", { selector: "dt" })).toBeNull();
     await expect(panel.queryByRole("button", { name: /^Call: / })).toBeNull();
 
     scrollTo(canvasElement, 10);

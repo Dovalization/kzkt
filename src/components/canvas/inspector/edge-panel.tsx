@@ -39,7 +39,6 @@ import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
 import { EdgeRouteRow } from "./edge-route-row";
 import { EdgeStatusSection } from "./edge-status";
-import { CompactHealthCard } from "./health-card";
 import { CompactHeader, InspectorHeader } from "./inspector-header";
 import { NotesFieldBody } from "./notes-field-body";
 import { ClassLines, RequestClassSection } from "./request-class-section";
@@ -563,7 +562,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const waitedOnForClasses = state && getCriticalRequestClassLabel(state, requestClasses);
 
   const readings = useEdgeReadings({ edge, state, waitedOnForClasses });
-  const statusCells = readings ? [readings.statusCell] : [];
   const actionsMenu = <SelectionActionsMenu />;
   const wholeHeader = (
     <>
@@ -600,7 +598,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     <CompactHeader
       name={<EdgeEnds edge={edge} />}
       actions={actionsMenu}
-      card={<CompactHealthCard cells={statusCells} />}
+      status={
+        readings &&
+        state && <EdgeStatusSection edge={edge} state={state} readings={readings} form="line" />
+      }
       readings={readings?.compact ?? []}
     />
   );

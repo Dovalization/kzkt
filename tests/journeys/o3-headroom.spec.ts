@@ -61,19 +61,20 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   await expect(headroom).not.toContainText("2.5×");
 });
 
-test("O3.4: the compact header keeps the factor after the status figure", async ({ page }) => {
+test("O3.4: once the header is compact, the factor stays in Resilience under it", async ({
+  page,
+}) => {
   await selectNode(page, "Checkout API");
-  await expect(page.getByRole("button", { name: /^If traffic grows: / })).toContainText("2.5×");
+  const headroom = page.getByRole("button", { name: /^If traffic grows: / });
+  await expect(headroom).toContainText("2.5×");
 
   await page.locator("[data-slot=sidebar-content]").evaluate((scroller) => {
     scroller.scrollTop = 80;
   });
 
+  // The compact header keeps the status, the p99 and the errors. Headroom is not one of them.
   const header = page.getByRole("region", { name: "Checkout API, now" });
-  await expect(header.getByRole("button", { name: /^Headroom 2\.5×/ })).toContainText("2.5×");
-  // The compact card keeps the figure and leaves the caption to the full card.
-  const shownCaptions = header
-    .getByText("concurrency limit", { exact: true })
-    .filter({ visible: true });
-  await expect(shownCaptions).toHaveCount(0);
+  await expect(header.getByText("p99", { exact: true })).toBeVisible();
+  await expect(header.getByRole("button", { name: /^(Headroom|If traffic grows)/ })).toHaveCount(0);
+  await expect(headroom).toContainText("2.5×");
 });
