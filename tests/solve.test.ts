@@ -2976,6 +2976,61 @@ describe("a graph deeper than the iteration budget", () => {
     expect(finding?.message).toContain("deeper than the solve's iteration limit");
     expect(finding?.message).not.toContain("loop");
   });
+
+  const neverSettles = (design: Design): string | undefined =>
+    solve(at(1, design), components).findings.find(
+      (each) => each.ruleId === "solve.did-not-converge",
+    )?.message;
+  /** Two nodes with no capacity limit that call each other, through calls that nobody waits for. */
+  const endlessLoop = (fanout: number): Pick<Design, "nodes" | "edges"> => ({
+    nodes: [
+      { id: "a", componentId: "external-api", replicas: 1 },
+      { id: "b", componentId: "external-api", replicas: 1 },
+    ],
+    edges: [
+      edge("client-a", "client", "a"),
+      { ...edge("a-b", "a", "b", fanout), mode: "async" },
+      { ...edge("b-a", "b", "a"), mode: "async" },
+    ],
+  });
+
+  it.each([1, 2, 1e6])("names an endless cycle of async calls, at a fan-out of %d", (fanout) => {
+    expect(neverSettles(longChain(1, endlessLoop(fanout)))).toContain(
+      "nothing in this cycle has a capacity limit",
+    );
+  });
+
+  it("says that a cycle with limits has not reached one, where its load still climbs", () => {
+    const climbing: Pick<Design, "nodes" | "edges"> = {
+      nodes: quietLoop.nodes.map((node) => ({ ...node, replicas: 50 })),
+      edges: [
+        edge("client-a", "client", "a"),
+        { ...edge("a-b", "a", "b", 1.03), mode: "async" },
+        { ...edge("b-a", "b", "a"), mode: "async" },
+      ],
+    };
+
+    expect(neverSettles(longChain(1, climbing))).toContain(
+      "a cycle feeds it back and has not reached a capacity limit yet",
+    );
+  });
+
+  it("does not blame a cycle that settles, where its callers wait", () => {
+    const [clientCall, ...calls] = quietLoop.edges;
+    if (!clientCall) throw new Error("fixture: expected the call into the loop");
+    const waitingLoop = {
+      ...quietLoop,
+      edges: [clientCall, ...calls.map((each): Edge => ({ ...each, mode: "sync" }))],
+    };
+
+    expect(neverSettles(longChain(70, waitingLoop))).toContain(
+      "deeper than the solve's iteration limit",
+    );
+  });
+
+  it("leaves out a growth that rounds to nothing", () => {
+    expect(neverSettles(longChain(70, quietLoop))).toMatch(/iteration limit\.$/);
+  });
 });
 
 describe("what the solver never reads", () => {

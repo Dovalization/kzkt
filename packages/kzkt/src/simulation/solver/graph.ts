@@ -481,11 +481,54 @@ export const getDivergence = (
   };
 };
 
+/** A cycle whose load still grew when the solve stopped, by whether a capacity limit is on it. */
+export type DivergingCycle = "unlimited" | "limited";
+
+/**
+ * The cycle that feeds load back into itself, where there is one. Its calls can be async, so
+ * `cycleNodeIds`, which follows the calls that wait, cannot answer this.
+ *
+ * It reads the last growth, because a cycle that passes less load back each time settles. One node
+ * is enough: in a cycle of two, the load reaches each of them every second iteration.
+ */
+const findDivergingCycle = (
+  { nodes, edges }: DesignIndex,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  previousDelta: ReadonlyMap<string, RequestClassRates> | undefined,
+): DivergingCycle | undefined => {
+  const isDiverging = (nodeId: string): boolean => {
+    const offeredHere = sumRpsAt(nodeId, offered);
+    const moved = previousDelta ? Math.abs(sumRpsAt(nodeId, previousDelta)) : 0;
+    // An endless load can overflow, and then the ratio is not a number.
+    const isSteady = offeredHere <= 0 || moved / offeredHere <= GROWTH_THRESHOLD_RATIO;
+    return !isSteady;
+  };
+
+  // A node that sends to none of the others, or gets load from none of them, is on no cycle.
+  const keepOnCycles = (nodeIds: readonly string[]): readonly string[] => {
+    const remaining = new Set(nodeIds);
+    const between = edges.filter(
+      ({ from, to }) => remaining.has(from.nodeId) && remaining.has(to.nodeId),
+    );
+    const senders = new Set(between.map((edge) => edge.from.nodeId));
+    const receivers = new Set(between.map((edge) => edge.to.nodeId));
+    const kept = nodeIds.filter((nodeId) => senders.has(nodeId) && receivers.has(nodeId));
+    return kept.length === nodeIds.length ? kept : keepOnCycles(kept);
+  };
+
+  const unlimited = [...nodes]
+    .filter(([, entry]) => entry.resolved.replicaCapacityRps <= 0)
+    .map(([nodeId]) => nodeId);
+  if (keepOnCycles(unlimited).some(isDiverging)) return "unlimited";
+  return keepOnCycles([...nodes.keys()]).some(isDiverging) ? "limited" : undefined;
+};
+
 export interface LastIteration {
   offered: Map<string, RequestClassRates>;
   iterations: number;
   status: SolveStatus;
   divergence?: Divergence;
+  divergingCycle?: DivergingCycle;
   unsettledCycleNodeIds: readonly string[];
   scaleFloors: ReadonlyMap<string, number>;
 }
@@ -573,6 +616,7 @@ const settle = (
       nodeIds,
     );
     const divergence = getDivergence(designIndex, offered, state.previousDelta);
+    const divergingCycle = findDivergingCycle(designIndex, offered, state.previousDelta);
 
     return {
       settled: {
@@ -585,6 +629,7 @@ const settle = (
         unsettledCycleNodeIds: state.loadConvergedLastIteration
           ? (state.previousFacts?.cycleNodeIds ?? [])
           : [],
+        ...(divergingCycle ? { divergingCycle } : {}),
         ...(divergence ? { divergence } : {}),
         scaleFloors: new Map(),
       },
