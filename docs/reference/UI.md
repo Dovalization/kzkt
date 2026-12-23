@@ -1449,6 +1449,17 @@ The inspector shows three groups, in this order:
      capacity" for a saturated node, and "no issues" for the other nodes.
    - A scenario hides its findings. There the line has no words, because "no issues" can be
      false there.
+   - A node with no traffic and a node that is down have nothing to measure. Their bar and their
+     figures fold away in 200 ms, and at once with reduced motion. The part that folds takes no
+     focus. The way out then gives the reason:
+     - No traffic: one caller that sends nothing, as a link: "Load balancer sends nothing". More
+       than one caller is a count: "2 callers send nothing". A node that no edge reaches reads
+       "nothing calls it". A source with nothing in the workload reads "no traffic in the
+       workload". The corner gives the capacity, with the name "Capacity".
+     - Down: "no replicas running". The corner gives "100%", with the name "Errors", while
+       traffic comes to the node. With no traffic, the corner is empty.
+   - A status with no corner keeps the cell of the corner, so the word and the way out stay in one
+     column.
    - Under the two lines, the meter of the board goes from edge to edge: "2.0k / 9.0k rps". A
      client and a third-party API have no meter. Their corner gives the traffic that they send, or
      the traffic that comes to them: "Sends" or "Offered".
@@ -1457,8 +1468,9 @@ The inspector shows three groups, in this order:
      "Errors". Each block has a fixed width, and the last block ends at the right margin. The row
      has no "Offered", because the meter gives it.
    - The status word opens the panel of the status. For a full pool, that panel also has "What
-     its threads can serve", with its formula. The issues are not in that panel: they have their
-     own.
+     its threads can serve", with its formula. When the way out gives a cause or a silent caller,
+     the panel ends with the issues of the node, as "2 issues", which opens them. When the way out
+     gives the issues, the panel does not give them again.
    - Each row of Resilience is 32 px high. The label is at the left, quiet. The answer is at the
      right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
      limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
@@ -1541,14 +1553,14 @@ The inspector shows three groups, in this order:
      under the card repeats the reason, and the panel of the status gives the utilisation.
    - A node that holds at the top rung has the figure "≥16×" and the caption "no limit reached". The
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
-     reader says the sign in words: "Headroom at least 16×, no limit reached". The compact card and the
-     traffic strip also show "≥16×". The caption is the same when the node fails because of
+     reader says the sign in words: "Headroom at least 16×, no limit reached". The traffic strip also
+     shows "≥16×". The caption is the same when the node fails because of
      another node: the ladder reached none of its own limits.
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "≤1×", in the
      tone of the status that the node is in now. The ladder fails at its first rung, 1×, so the
      node gives way at 1× or below. The caption is the same limit as above, for example "shed
      threshold". The name for a screen reader says the sign in words: "Headroom at most 1×, shed
-     threshold". The compact card also shows "≤1×". A figure below 1× never shows.
+     threshold". A figure below 1× never shows.
    - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as its
      utilisation is, and the caption stays "no replicas running". The name for a screen reader is
      "Headroom, nothing to measure, no replicas running".
@@ -1566,10 +1578,11 @@ The inspector shows three groups, in this order:
      sweep. They show it until the ladder settles and the blast radius answers. Then the two
      answers show together. The card shows no partial range. A selection or the traffic slider
      runs only the blast radius, so the Headroom row keeps its figure.
-   - When the header is compact, the card is one line of three tiles: an icon and a figure each.
-     The status is its coloured icon, with no word. The word stays in the name for a screen
-     reader and in the hover text. The tile has no room for a cause, so only its name says it. In a working tile, the sweep fills the room after the icon.
-   - A client has no card. A node with no capacity has "—" in its third row.
+   - When the header is compact, it has the name and then one line. That line has the status icon
+     and word at 14 px, 600, and two readings at its right. Each reading has its label at 12 px and its value
+     at 14 px in the mono face. The word opens the same panel as in the whole form. The bar is the
+     lower edge of the header: 4 px high, from edge to edge, with no words. With nothing to
+     measure, there is no bar. Headroom and "If this dies" stay in Resilience, under the header.
    - Fleet ends with what the fleet costs now, "Cost", after its fields. A fleet that autoscales
      also shows "Running", the replicas that run now, before "Cost". A client and a third-party API
      have no Fleet, so they show no cost.
@@ -1579,9 +1592,8 @@ The inspector shows three groups, in this order:
    - A component whose limit is its connections has no "p50" and no "p99", as on the board. Its
      latency is the life of a connection. In the compact header, "In flight" takes the place of
      "p99". A store keeps both, because its caller waits that time.
-   - Three readings stay when the header is compact. A service, a proxy and a store keep "Offered",
-     "p99" and "Errors", and a cache keeps "Hit rate" in the place of "Offered". A queue and a stream
-     keep "Backlog", "In queue" and "Offered". A client keeps "Sends", "p99" and "Errors".
+   - Two readings stay when the header is compact: "p99" and "Errors". A queue and a stream keep "In
+     queue" in the place of "p99". "Errors" has the colour of a failure from 1%, as on the board.
    - The header keeps its form while something in it is edited: a name, a label, or a control
      whose panel or menu is open. It also keeps its form while a control in it has the focus of the
      keyboard. A change of form draws the field again, and the edit would lose its text, or the
@@ -1764,12 +1776,16 @@ the label.
 much, how long and how it fails.
 
 - The status is a section, as on a node, with the same sizes, the same line to the way out and the
-  same panel. It always shows, so the readings move only by the line of a cause.
+  same panel. It always shows, so the readings move only by the line of a cause or by a fold.
   - "Failing" starts at 1% errors. Its cause is the largest reason: "from Event store", "timed out
     at 250ms", or "breaker open 40% of the time" when the design gives the breaker's open share.
   - "Retrying" starts where the board draws an edge as retrying, at 1.05×. Its figure is the
     amplification, and its cause is the calls that go to the node: "1.16× calls to Order ledger".
   - An edge that fails and retries reads "Failing", because a lost call is worse than a retried one.
+  - An edge that carries nothing folds as a node with no traffic does. Its way out names its
+    caller: "Checkout API sends nothing". Its corner is empty.
+  - As on a node, the panel of the status ends with the issues when the way out gives a cause or
+    the silent caller.
   - "Healthy" has no figure and no cause. Its way out is "no issues", or the issues on the edge.
 - "Carries" and its rate are in the corner. The bar under the two lines gives the reads and the
   writes, each as wide as its share. R is at the left end and W at the right end. One kind is in
@@ -1787,10 +1803,10 @@ much, how long and how it fails.
     classes. The name then has its dotted line on a healthy edge too.
   - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
     refuses. The three add up to the figure.
-- The header folds on scroll, as the header of a node. It keeps the two names, the status and three
-  readings: "Carries", "Wait p99" and "Errors". The card has one tile, so the tile has the
-  word, the figure and its unit: "Failing 54% errors". When the names are too long, each one is cut
-  at its own end. The call and the label fold away, and a label in edit keeps its draft.
+- The header folds on scroll, as the header of a node. It keeps the two names, then the status with
+  "Wait p99" and "Errors". The bar of what the edge carries is its lower edge. When the names
+  are too long, each one is cut at its own end. The call and the label fold away, and a label in
+  edit keeps its draft.
 - "Answers later than 60ms" is a share of the answers. "Timed out at 60ms", in the panel of Errors, is
   a share of the calls, after their retries. A call that the node refuses gets no answer, so it is in
   the second only as "Fails at". The first can then be 100% while the second is 45%.
