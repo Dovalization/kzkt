@@ -365,7 +365,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
   const stormAssumption =
     recovery === undefined
       ? undefined
-      : "The storm figure assumes clients that keep sending without waiting for an answer.";
+      : "The storm figure assumes clients that keep sending without waiting for a response.";
   const footnote = [fixedRateNote, stormAssumption].filter(Boolean).join(" ");
   const holdingCount = String(holding.length);
   const holdingNoun = holding.length === 1 ? "node" : "nodes";
