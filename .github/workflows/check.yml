@@ -1,6 +1,6 @@
-# A pull request runs what its change can reach, in parallel jobs. A push to main runs every
-# suite whole, split over several machines. The job `check` is the one check the branch rule asks
-# for, under the name that the rule already has.
+# Runs on each pull request and each push to main, to keep main deployable. A pull request runs
+# what its change can reach, in parallel jobs (ADR-052). A push to main runs every suite whole,
+# split over several machines. The job `check` is the one check the branch rule asks for.
 name: check
 
 on:
@@ -25,6 +25,7 @@ env:
 
 jobs:
   select:
+    name: Select the checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -55,24 +56,37 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci/select-checks.ts "$BASE_SHA"
 
+  # One job, because the install takes as long as each check. Each check runs when one before it
+  # failed, so a pull request sees all of its faults at once, and the job fails if any did.
   static:
+    name: Lint, format and types
     needs: select
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
-      - run: pnpm build:registry
-      - run: pnpm format:check
-      - run: pnpm check:ste
-      - if: needs.select.outputs.prose-only != 'true'
+      - name: Build the registry
+        id: registry
+        run: pnpm build:registry
+      - name: Format (Prettier)
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' }}
+        run: pnpm format:check
+      - name: Prose (STE terms)
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' }}
+        run: pnpm check:ste
+      - name: Lint (ESLint)
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' && needs.select.outputs.prose-only != 'true' }}
         run: pnpm lint
-      - if: needs.select.outputs.prose-only != 'true'
+      - name: Types (tsc)
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' && needs.select.outputs.prose-only != 'true' }}
         run: pnpm typecheck
-      - if: needs.select.outputs.prose-only != 'true'
+      - name: Style rules
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' && needs.select.outputs.prose-only != 'true' }}
         run: pnpm check:style-rules
 
   unit:
+    name: Unit tests${{ needs.select.outputs.unit == 'all' && format(' ({0} of 3)', matrix.shard) || ', related' }}
     needs: select
     if: needs.select.outputs.unit != 'none'
     runs-on: ubuntu-latest
@@ -96,6 +110,7 @@ jobs:
         run: pnpm exec vitest related --run --passWithNoTests --project node --project dom $RELATED_FILES
 
   stories:
+    name: Stories${{ needs.select.outputs.stories == 'all' && format(' ({0} of 2)', matrix.shard) || ', related' }}
     needs: select
     if: needs.select.outputs.stories != 'none'
     runs-on: ubuntu-latest
@@ -119,25 +134,32 @@ jobs:
           RELATED_FILES: ${{ needs.select.outputs.related-files }}
         run: pnpm exec vitest related --run --passWithNoTests --project stories $RELATED_FILES
 
+  # A runner has no GPU, so the board draws on the CPU and the journeys are slow: three machines.
   journeys:
+    name: Journeys (${{ matrix.shard }} of 3)
     needs: select
     if: needs.select.outputs.journeys != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
         with:
           browser: "true"
-      - run: pnpm test:journeys
+      - run: pnpm test:journeys --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: journey-traces
+          name: journey-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
   build:
+    name: Build
     needs: select
     if: needs.select.outputs.build == 'true'
     runs-on: ubuntu-latest
