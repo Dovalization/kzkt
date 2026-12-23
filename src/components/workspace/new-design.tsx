@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { FilePlus, Plus } from "lucide-react";
@@ -139,6 +139,7 @@ export function NewDesign({
   /** `isNameTaken` marks a fault of the field, which keeps the title bar neutral. */
   const [failure, setFailure] = useState<{ reason: string; isNameTaken: boolean }>();
   const isOpenRef = useRef(false);
+  const titleErrorId = useId();
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
@@ -286,9 +287,15 @@ export function NewDesign({
               }}
               autoFocus
               aria-invalid={failure?.isNameTaken}
+              aria-describedby={failure?.isNameTaken ? titleErrorId : undefined}
               onKeyDown={onKeyDown}
             />
           </label>
+          {failure?.isNameTaken && (
+            <p id={titleErrorId} role="alert" className="text-sm text-destructive">
+              {failure.reason}
+            </p>
+          )}
 
           <div
             role="radiogroup"
@@ -381,7 +388,7 @@ export function NewDesign({
             ))}
         </div>
 
-        {failure && (
+        {failure && !failure.isNameTaken && (
           <p role="alert" className="text-sm text-destructive">
             {failure.reason}
           </p>

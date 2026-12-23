@@ -165,6 +165,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
   const [failure, setFailure] = useState<SaveFailure>();
   const [isSaving, setIsSaving] = useState(false);
   const titleId = useId();
+  const titleErrorId = useId();
 
   const home = repository?.home;
   const choice = findLocationChoice(location, home);
@@ -297,6 +298,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
             autoFocus
             className="pr-10"
             aria-invalid={failure?.isTitleWrong}
+            aria-describedby={failure?.isTitleWrong ? titleErrorId : undefined}
             value={draft}
             onFocus={(event) => {
               event.currentTarget.select();
@@ -325,6 +327,11 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
             </Tooltip>
           </TooltipProvider>
         </div>
+        {failure?.isTitleWrong && (
+          <p id={titleErrorId} role="alert" className="text-destructive">
+            {failure.reason}
+          </p>
+        )}
       </div>
 
       {choice.kind === "visitor" && (
@@ -362,7 +369,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
         </div>
       )}
 
-      {failure !== undefined && (
+      {failure !== undefined && !failure.isTitleWrong && (
         <p role="alert" className="text-sm text-destructive">
           {failure.reason}
         </p>

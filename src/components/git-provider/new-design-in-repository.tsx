@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { toDesignName } from "kzkt/design/format/discover";
@@ -50,6 +50,7 @@ export function NewDesignInRepository({
 }: NewDesignInRepositoryProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const titleErrorId = useId();
   const [title, setTitle] = useState("");
   /** `isNameTaken` marks a fault of the field, which keeps the title bar neutral. */
   const [failure, setFailure] = useState<{ reason: string; isNameTaken: boolean } | null>(null);
@@ -115,15 +116,25 @@ export function NewDesignInRepository({
             }}
             aria-label="Title"
             aria-invalid={failure?.isNameTaken}
+            aria-describedby={failure?.isNameTaken ? titleErrorId : undefined}
             placeholder="Checkout write path"
             autoFocus
           />
+          {failure?.isNameTaken && (
+            <p id={titleErrorId} role="alert" className="text-sm text-destructive">
+              {failure.reason}
+            </p>
+          )}
           <p className="text-sm leading-snug text-muted-foreground">
             Committed to <BranchName>{branch}</BranchName> as{" "}
             <span className="font-mono">{designPath}</span>. The layout and the workload are in that
             file too.
           </p>
-          {failure && <p className="text-sm text-destructive">{failure.reason}</p>}
+          {failure && !failure.isNameTaken && (
+            <p role="alert" className="text-sm text-destructive">
+              {failure.reason}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
