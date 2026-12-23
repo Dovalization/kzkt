@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { toDesignName } from "kzkt/design/format/discover";
+import { FilePlus } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { BranchName } from "@/components/ui/branch-name";
@@ -94,7 +95,7 @@ export function NewDesignInRepository({
       <DialogTrigger render={<Button size="sm" variant="outline" />}>New design</DialogTrigger>
 
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader>
+        <DialogHeader icon={<FilePlus aria-hidden />} tone={failure ? "destructive" : "neutral"}>
           <DialogTitle>New design in this repository</DialogTitle>
         </DialogHeader>
 

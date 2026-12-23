@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Plus } from "lucide-react";
+import { FilePlus, Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -254,7 +254,7 @@ export function NewDesign({
       </DialogTrigger>
 
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader>
+        <DialogHeader icon={<FilePlus aria-hidden />}>
           <DialogTitle>New design</DialogTitle>
         </DialogHeader>
 

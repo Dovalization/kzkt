@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Dices } from "lucide-react";
+import { Dices, Pencil } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
@@ -107,7 +107,7 @@ export function TitleAndLocationDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader>
+        <DialogHeader icon={<Pencil aria-hidden />}>
           <DialogTitle>Title and location</DialogTitle>
         </DialogHeader>
         {isOpen && (

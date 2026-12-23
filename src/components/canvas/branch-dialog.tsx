@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { GitBranchPlus } from "lucide-react";
+
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import {
@@ -90,16 +92,16 @@ export function BranchDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+        <DialogHeader icon={<GitBranchPlus aria-hidden />}>
           <DialogTitle>Create branch</DialogTitle>
-          <DialogDescription>
-            {from === current
-              ? "Uncommitted work comes with it, which is what a branch is for."
-              : "Starting somewhere else rewrites the files on disk, the way git checkout does."}
-          </DialogDescription>
         </DialogHeader>
+        <DialogDescription>
+          {from === current
+            ? "Uncommitted work comes with it, which is what a branch is for."
+            : "Starting somewhere else rewrites the files on disk, the way git checkout does."}
+        </DialogDescription>
 
-        <div className="flex flex-col gap-4 py-2">
+        <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">
             <span className="text-sm text-muted-foreground">Name</span>
             <Input
