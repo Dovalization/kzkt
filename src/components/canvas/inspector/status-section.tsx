@@ -272,9 +272,9 @@ function CutText({ text }: CutTextProps) {
   useLayoutEffect(() => {
     const shown = textRef.current;
     if (!shown) return;
-    const measure = () => setCut(shown.scrollWidth > shown.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
+    const handleResize = () => setCut(shown.scrollWidth > shown.clientWidth);
+    handleResize();
+    const observer = new ResizeObserver(handleResize);
     observer.observe(shown);
     return () => observer.disconnect();
   }, [text]);
