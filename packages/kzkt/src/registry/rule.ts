@@ -301,14 +301,15 @@ export const Fix = z.object({
         marginFactor: z.number(),
       }),
       /**
-       * The three capacity kinds size a node by solving the design at each candidate size, from
-       * the replicas it has now (and `shards`, where replicas alone cannot), until the figure
-       * that `match` states clears its boundary. None has an authored number. They differ in the
-       * figure: a node's own `utilisation`, or the `timeoutRate` or the `amplification` of the
-       * edge into it.
+       * The capacity kinds size a node by solving the design at each candidate size, from the
+       * replicas it has now (and `shards`, where replicas alone cannot), until what `match`
+       * states is gone. None has an authored number. They differ in what they read: a node's own
+       * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
+       * of an edge still refuses requests, for its rate or for its threads.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
+      z.object({ kind: z.literal("replicasThatRefuseNothing") }),
       z.object({ kind: z.literal("scaleOutSearch") }),
     ])
     .optional(),

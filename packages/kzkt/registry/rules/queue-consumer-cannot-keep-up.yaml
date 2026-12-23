@@ -34,9 +34,5 @@ supersededBy:
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
-# No `fix`, deliberately. The repair is consumer capacity and the three
-# capacity value sources cannot prove it here: `replicasForUtilisation` needs a
-# NODE subject and this names an edge, while `replicasForTimeoutRate` and
-# `scaleOutSearch` invert a numeric boundary this rule does not state — it
-# matches on `status`, which is a word. A rule that named a number it could not
-# prove would be worse than one that says what to do in a sentence.
+# No `fix`: more consumers are one repair of three. The others are cheaper messages and fewer of
+# them, and only the user knows which one the system can have.

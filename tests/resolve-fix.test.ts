@@ -39,6 +39,13 @@ const ruleFor = (id: string): Rule => {
   return rule;
 };
 
+/** A rule about a saturated target with the fix of `retry.without-timeout`, to test that fix there. */
+const withTimeoutFix = (rule: Rule): Rule => {
+  const { fix } = ruleFor("retry.without-timeout");
+  if (!fix) throw new Error("fixture: retry.without-timeout should have a fix");
+  return { ...rule, fix };
+};
+
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
   from: { nodeId: from },
@@ -464,8 +471,8 @@ describe("resolveFix", () => {
     ]);
   });
 
-  it("sync.without-timeout-into-saturated: counts the edge's network time once, inside the caller wait", () => {
-    const rule = ruleFor("sync.without-timeout-into-saturated");
+  it("a timeout from the caller wait counts the edge's network time once", () => {
+    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
     const design: Design = {
       title: "Saturated downstream across a hop",
       nodes: [
@@ -497,14 +504,14 @@ describe("resolveFix", () => {
     expect(atRest.edges["api-db"]?.timeoutRate).toBeLessThan(0.01);
   });
 
-  it("sync.without-timeout-into-saturated: sets timeoutMs from the saturated wait, so the timeout fails no call at 8×", () => {
+  it("a timeout from the wait of a saturated target fails no call at 8×", () => {
     /*
      * ADR-049 reverses Phase 12 here. The declared p99 of nosql-store (18 ms) gave 36 ms, and
      * at 8× the saturated store answers in 120 ms, so every call timed out. The solved wait is
      * "however slow it is while broken", and a margin above it stops a wait with no end and
      * fails no call that the store answers.
      */
-    const rule = ruleFor("sync.without-timeout-into-saturated");
+    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
     const design: Design = {
       title: "Saturated downstream",
       nodes: [

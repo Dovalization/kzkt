@@ -287,36 +287,43 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
 
 type CapacityFixKind = Exclude<NonNullable<Fix["valueFrom"]>["kind"], "callerWait">;
 
-/** The solved figure that each capacity search brings under the threshold of its rule. */
-const CAPACITY_READINGS: Record<
-  CapacityFixKind,
-  {
-    field: string;
-    subjectKind: FindingSubject["kind"];
-    read: (solution: SolveResult, subjectId: string) => number | undefined;
-  }
-> = {
+interface CapacitySearch {
+  subjectKind: FindingSubject["kind"];
+  /** The figure that the rule states a boundary for, where it states one. */
+  read: (solution: SolveResult, subjectId: string) => number | undefined;
+  isCleared: (trial: Pick<Trial, "reading" | "hasRoom">, rule: Rule) => boolean;
+}
+
+const isUnderThreshold = (reading: number | undefined, field: string, rule: Rule): boolean =>
+  reading !== undefined && reading < getPredicateThreshold(getPredicateAt(field, rule), field);
+
+const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
   replicasForUtilisation: {
-    field: "utilisation",
     subjectKind: "node",
-    read: (solution, nodeId) => solution.nodes[nodeId]?.utilisation,
+    read: ({ nodes }, nodeId) => nodes[nodeId]?.utilisation,
+    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "utilisation", rule),
   },
   replicasForTimeoutRate: {
-    field: "timeoutRate",
     subjectKind: "edge",
-    read: (solution, edgeId) => solution.edges[edgeId]?.timeoutRate,
+    read: ({ edges }, edgeId) => edges[edgeId]?.timeoutRate,
+    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "timeoutRate", rule),
+  },
+  replicasThatRefuseNothing: {
+    subjectKind: "edge",
+    read: () => undefined,
+    isCleared: ({ hasRoom }) => hasRoom,
   },
   scaleOutSearch: {
-    field: "amplification",
     subjectKind: "edge",
-    read: (solution, edgeId) => solution.edges[edgeId]?.amplification,
+    read: ({ edges }, edgeId) => edges[edgeId]?.amplification,
+    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "amplification", rule),
   },
 };
 
 /** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
 const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
   const { rule, subject, design } = context;
-  if (CAPACITY_READINGS[kind].subjectKind === "edge")
+  if (CAPACITY_SEARCHES[kind].subjectKind === "edge")
     return requireEdgeSubject(context, kind).toNode;
 
   if (subject.kind !== "node") {
@@ -346,7 +353,7 @@ const readUnreachableReason = (
 };
 
 /**
- * The smallest capacity that brings the rule's own figure under its threshold, from the replicas
+ * The smallest capacity at which the node no longer has what the rule states, from the replicas
  * the node has now: `replicas` alone at the current `shards` first, because each machine past one
  * for each shard adds a share of a copy of the hottest shard. Only if that never clears, which a
  * write charge that grows with each copy can cause, `replicas = shards = N` jointly.
@@ -356,10 +363,8 @@ const readUnreachableReason = (
  */
 const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): CapacityFix => {
   const { rule, subject, design, components, input } = context;
-  const { field, read } = CAPACITY_READINGS[kind];
+  const search = CAPACITY_SEARCHES[kind];
   const node = requireSizedNode(context, kind);
-  const threshold = getPredicateThreshold(getPredicateAt(field, rule), field);
-
   const component = components.get(node.componentId);
   if (component?.fixedReplicas) {
     throw new FixUnreachable(
@@ -379,12 +384,13 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     }
     const { design: candidate } = applyCommands(design, commands);
     const solution = solve({ ...input, design: candidate }, { components });
-    const reading = read(solution, subject.id);
+    const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
+    const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.status);
     return {
       solution,
-      clears: solution.status === "converged" && reading !== undefined && reading < threshold,
-      hasRoom: sized !== undefined && !REFUSING_STATUSES.has(sized.status),
+      clears: solution.status === "converged" && search.isCleared({ reading, hasRoom }, rule),
+      hasRoom,
       replicas: sized?.replicas ?? replicas,
       shards: atShards,
       utilisation: sized?.utilisation,
