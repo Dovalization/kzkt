@@ -1473,6 +1473,8 @@ The inspector shows three groups, in this order:
      right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
      limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
      or a focus on the row opens its panel.
+   - The accessible name of a row starts with the words that it shows: "If traffic grows: at its
+     limit now, concurrency limit at 4.25×". A user who says the visible words aloud finds the row.
    - The headroom comes from the design's own traffic, and the slider does not change it. A node
      that gives way at the traffic of now reads "at its limit now", and its panel keeps the factor.
    - A node that is down or has no traffic has no Resilience section. A component with no

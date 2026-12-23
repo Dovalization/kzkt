@@ -99,7 +99,7 @@ describe("the three cells", () => {
       .find((each) => each.dataset.cell === "headroom");
 
     expect(now).toHaveAccessibleName(/^Failing, /);
-    expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");
+    expect(headroom).toHaveAccessibleName("If traffic grows: no limit up to 16×");
     expect(headroom).not.toHaveTextContent(/fail/i);
   });
 });
