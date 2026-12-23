@@ -73,7 +73,7 @@ export const AllStates: Story = {
 
       <Section
         title="By severity"
-        hint="A rule that fired. `error` and `warn` share one glyph on purpose — colour carries how bad it is, the shape only says a rule spoke."
+        hint="A rule that fired. Each severity has its own glyph, the one of its disc on the board."
       >
         {SEVERITIES.map((severity) => (
           <Tile key={severity} name={severity}>
