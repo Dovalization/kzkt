@@ -5,7 +5,7 @@ import { InfoPopover } from "@/components/ui/info-hint";
 import { LoadBar } from "@/components/ui/load-bar";
 import { PanelCard, PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import { ERROR_FLOOR, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { ERROR_FLOOR, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
@@ -206,6 +206,20 @@ function StatusPanel({ now, bar, after }: StatusPanelProps) {
   );
 }
 
+/**
+ * Where a finding is about more than one thing, its fix reaches all of them: "on 3 nodes", "on 1 node
+ * and 2 edges". A finding about this one thing alone has nothing to say.
+ */
+const describeReach = (finding: Finding): string | undefined => {
+  if (finding.subjects.length < 2) return undefined;
+  const nodeCount = finding.subjects.filter((subject) => subject.kind === "node").length;
+  const edgeCount = finding.subjects.length - nodeCount;
+  const nodes = plural(nodeCount, "node", "nodes");
+  const edges = plural(edgeCount, "edge", "edges");
+  if (edgeCount === 0) return `on ${nodes}`;
+  return nodeCount === 0 ? `on ${edges}` : `on ${nodes} and ${edges}`;
+};
+
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
 export function Issues({ findings }: IssuesProps) {
   const show = useShowFinding();
@@ -219,15 +233,19 @@ export function Issues({ findings }: IssuesProps) {
       <Icon aria-hidden className="size-3.5 shrink-0 self-center text-muted-foreground" />
       <InfoPopover {...PANEL_PLACE} label={count} buttonLabel={count} popoverLabel="Issues">
         <div className="-mx-3 flex flex-col">
-          {findings.map((finding) => (
-            <IssueRow
-              key={finding.ruleId}
-              finding={finding}
-              onShow={() => {
-                show(finding);
-              }}
-            />
-          ))}
+          {findings.map((finding) => {
+            const reach = describeReach(finding);
+            return (
+              <IssueRow
+                key={finding.ruleId}
+                finding={finding}
+                reach={reach}
+                onShow={() => {
+                  show(finding);
+                }}
+              />
+            );
+          })}
         </div>
       </InfoPopover>
     </>
