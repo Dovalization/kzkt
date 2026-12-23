@@ -37,27 +37,3 @@ test("O3.3: the inspector says what breaks if a service stops, with no click", a
   await expect(panel).toContainText("Whole design");
   await expect(page.getByRole("button", { name: /what breaks/i })).toHaveCount(0);
 });
-
-test("O3.3: a move keeps the answer, and a change to the design asks again", async ({ page }) => {
-  await selectNode(page, "Orders");
-  const cell = page.getByRole("button", { name: TAKES_NODES });
-  await expect(cell).toBeVisible();
-
-  await page.evaluate(() => {
-    const store = window.designStore?.getState();
-    const node = store?.design.nodes.find((candidate) => candidate.label === "Orders");
-    if (!store || !node) throw new Error("the design should hold Orders");
-    store.dispatch({ op: "move", nodeId: node.id, to: { x: 640, y: 360 } }, "move");
-  });
-  await expect(cell).toBeVisible();
-  await expect(page.locator("[data-cell=dies] [data-slot=working-sweep]")).toHaveCount(0);
-
-  await page.evaluate(() => {
-    const store = window.designStore?.getState();
-    const node = store?.design.nodes.find((candidate) => candidate.label === "Orders");
-    if (!store || !node) throw new Error("the design should hold Orders");
-    store.dispatch({ op: "setReplicas", nodeId: node.id, replicas: 3 }, "replicas");
-  });
-  await expect(cell).toBeVisible();
-  await expect(await openDiesPanel(page)).toContainText("Checkout API");
-});

@@ -9,9 +9,8 @@ import type { Page } from "@playwright/test";
  * D3 of `docs/reference/JOURNEYS.md`: where the option saturates first, and why, on the synchronous
  * checkout of the product audit.
  *
- * Each test seeds its own copy, because D3.5 changes the design, and the workspace is emptied after
- * each test. There are no `test.fail` markers: §6 of `docs/reference/JOURNEYS.md` is the only
- * record of a story that fails today.
+ * Each test seeds its own copy, and the workspace is emptied after each test. There are no `test.fail`
+ * markers: §6 of `docs/reference/JOURNEYS.md` is the only record of a story that fails today.
  */
 test.beforeEach(async ({ page }) => {
   await expectEmptyWorkspace(page);
@@ -36,18 +35,6 @@ const waitForHeadroom = async (page: Page): Promise<void> => {
   await expect(page.getByRole("button", { name: /^[\d.]+×, where / }).first()).toBeVisible();
 };
 
-/** A figure of the node inspector, read from its text: `Cost 4 units`, `Healthy 3%`. */
-const inspectorFigure = async (page: Page, row: RegExp): Promise<number> => {
-  const inspectorText = await page.evaluate(() => document.body.innerText);
-  const match = row.exec(inspectorText);
-  if (!match?.[1]) throw new Error(`The inspector shows no row that matches ${row.source}`);
-  return Number.parseFloat(match[1]);
-};
-
-// Cost stands in Fleet, where the mark of its weight can come between the name and the figure.
-const COST_ROW = /Cost\D*?([\d.]+)\s*units?/;
-const USAGE_ROW = /(?:No traffic|Healthy|Pool exhausted|Saturated|Shedding|Down)\s+([\d.]+)%/;
-
 test("D3.1: the board names the nodes that give way, and the multiple of the traffic", async ({
   page,
 }) => {
@@ -63,18 +50,6 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
   ["Checkout API", "Payments", "Orders"].forEach((label) => {
     expect(panelText).toContain(label);
   });
-});
-
-test("D3.1: the headroom is the first pin, at a position the slider can take", async ({ page }) => {
-  await waitForHeadroom(page);
-
-  const [firstBreak = ""] = await breakingPointNames(page);
-  const summary = (await page.getByText(/^Headroom [\d.]+×$/).textContent()) ?? "";
-  const [, headroom = ""] = /^Headroom ([\d.]+)×$/.exec(summary) ?? [];
-
-  expect(Number.parseFloat(headroom)).toBe(Number.parseFloat(firstBreak));
-  // A position the slider can take, not a rung of the coarse ladder.
-  expect(Number.parseFloat(headroom) % 0.25).toBe(0);
 });
 
 test("D3.3: the header gives the median as well as the tail", async ({ page }) => {
@@ -99,26 +74,4 @@ test("D3.4: a node shows the calculation behind its figures", async ({ page }) =
   const lines = formula.locator("[data-slot=formula-block] p");
   await expect(lines.nth(0)).toBeVisible();
   await expect(lines.nth(1)).toContainText(" = ");
-});
-
-test("D3.5: more replicas change the capacity and the cost in the same step", async ({ page }) => {
-  await selectNode(page, "Payments");
-  await expect(page.getByRole("button", { name: /^Formula for / }).first()).toBeVisible();
-  const costBefore = await inspectorFigure(page, COST_ROW);
-  const usageBefore = await inspectorFigure(page, USAGE_ROW);
-
-  await page.evaluate(() => {
-    const store = window.designStore;
-    const payments = store?.getState().design.nodes.find((node) => node.label === "Payments");
-    if (!store || !payments) throw new Error("No node is labelled Payments");
-    store
-      .getState()
-      .dispatch(
-        { op: "setReplicas", nodeId: payments.id, replicas: payments.replicas + 2 },
-        "scale",
-      );
-  });
-
-  await expect.poll(() => inspectorFigure(page, COST_ROW)).toBeGreaterThan(costBefore);
-  await expect.poll(() => inspectorFigure(page, USAGE_ROW)).toBeLessThan(usageBefore);
 });

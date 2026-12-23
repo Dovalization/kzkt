@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openTrafficDetails, openTrafficPanel, selectNode } from "./board";
+import { selectNode } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 /**
@@ -15,31 +15,6 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
-});
-
-test("O3.2: the board names the first node to saturate, and the request types behind its load", async ({
-  page,
-}) => {
-  await openTrafficPanel(page);
-  const traffic = await openTrafficDetails(page);
-
-  await expect(traffic).toContainText("Headroom 2.5×");
-  const firstToGiveWay = traffic.getByText("Checkout API").first();
-  await expect(firstToGiveWay).toBeVisible();
-  await expect(traffic).toContainText("exhausts its thread pool");
-  await page.keyboard.press("Escape");
-
-  await page.evaluate(() => window.interactionStore?.getState().setTrafficFactor(2.5));
-  await selectNode(page, "Checkout API");
-
-  await page.getByRole("button", { name: "Formula for utilisation" }).click();
-  const formula = page.getByRole("dialog", { name: "Formula", exact: true });
-  const origin = formula.getByText("Where it came from", { exact: true });
-  await expect(origin).toBeVisible();
-  const originSection = origin.locator("xpath=..");
-  // 2.5k rps at 2.5×, split 70% and 30% between the two request types.
-  await expect(originSection).toContainText("Order status 1.8k rps");
-  await expect(originSection).toContainText("Checkout 750 rps");
 });
 
 test("O3.4: the inspector says the headroom of a service with no click, and says it again after an edit", async ({

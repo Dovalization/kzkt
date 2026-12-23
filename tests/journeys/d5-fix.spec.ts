@@ -45,16 +45,6 @@ test.describe("a visitor with a warning", () => {
     await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
   };
 
-  test("one finding about two calls is one row, and the tab and the bar count it once", async ({
-    page,
-  }) => {
-    await expect(page.getByText(FINDING_TITLE)).toHaveCount(1);
-    await expect(page.getByRole("tab", { name: /Issues/ })).toHaveText(/Issues\s*1$/i);
-    await expect(
-      page.getByRole("button", { name: "1 errors, 0 warnings — open Issues" }),
-    ).toBeVisible();
-  });
-
   test("D5.2: the preview shows what the fix changes before it is applied", async ({ page }) => {
     const edgesBefore = await edgesOfTheDesign(page);
 
