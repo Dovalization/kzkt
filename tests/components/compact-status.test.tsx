@@ -1,8 +1,10 @@
-import { render, within } from "@testing-library/react";
+import { useEffect } from "react";
+
+import { act, render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useDesign } from "@/components/canvas/design-provider";
+import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 import { useSolution } from "@/components/canvas/solution-provider";
 
@@ -52,6 +54,16 @@ const sceneOf = (
     },
   },
 });
+
+const storeTap: { store?: ReturnType<typeof useDesignStore> } = {};
+
+function StoreTap() {
+  const store = useDesignStore();
+  useEffect(() => {
+    storeTap.store = store;
+  }, [store]);
+  return null;
+}
 
 function EdgePanelOf({ edgeId }: { edgeId: string }) {
   const edge = useDesign((state) => state.design.edges.find((each) => each.id === edgeId));
@@ -126,6 +138,33 @@ describe("a node that is down", () => {
   it("has an empty corner when nothing is offered to it", () => {
     const { corner } = openNode("api", sceneOf(0, { replicas: 0 }));
     expect(corner).toBeNull();
+  });
+});
+
+describe("a fold while a name in it has the focus", () => {
+  it("gives the focus to the status word, and not to the page", () => {
+    const { container } = render(
+      <CanvasProviders scene={sceneOf(20_000)}>
+        <StoreTap />
+        <NodePanelProbe nodeId="api" />
+      </CanvasProviders>,
+    );
+    const { measures } = sectionOf(container);
+    const name = measures?.querySelector<HTMLElement>("button");
+    if (!name) throw new Error("the figures of a node under load should have a dotted name");
+    act(() => {
+      name.focus();
+    });
+
+    act(() => {
+      storeTap.store
+        ?.getState()
+        .dispatch({ op: "setReplicas", nodeId: "api", replicas: 0 }, "test");
+    });
+
+    const word = container.querySelector("[data-slot=status-section] button");
+    expect(sectionOf(container).section).toHaveAttribute("data-compact", "true");
+    expect(document.activeElement).toBe(word);
   });
 });
 
