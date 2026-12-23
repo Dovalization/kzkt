@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { splitFigure } from "@/components/canvas/inspector/inspector-header";
@@ -22,13 +22,14 @@ const CARD: CardSlots = {
   compactStatus: <p>The compact status</p>,
 };
 
-const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
+const mountScrolled = (slots: Partial<CardSlots> = CARD, name?: ReactNode) => {
   stubLayout();
   const position = { top: 0 };
   const view = render(
     <div data-slot="sidebar-content">
       <NodeHeader
         title="Checkout API"
+        {...(name === undefined ? {} : { name })}
         subtitle="App server · Compute"
         status={slots.status}
         compactStatus={slots.compactStatus}
@@ -53,50 +54,56 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
     });
   };
 
-  return { scrollTo };
+  return { scrollTo, scroller };
 };
 
-/** jsdom lays nothing out, so a name sits lower and the header is taller until it turns compact. */
+/** jsdom lays nothing out: the whole form is 330 px high and the compact one 130, so it folds over 200 px. */
 const stubLayout = () => {
-  const isCompactAt = (element: Element) => element.closest("[data-compact]") !== null;
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const top = isCompactAt(this) ? 0 : 20;
-    return new DOMRect(0, top, 100, 20);
-  });
-  vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(2000);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.hasAttribute("data-compact") ? 130 : 330;
+    const form = this.dataset.headerForm;
+    if (form === "whole") return 330;
+    return form === "compact" ? 130 : 0;
   });
 };
 
-const stubMotion = ({ isReduced }: { isReduced: boolean }) => {
-  const animate = vi.fn();
-  Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+const stubReducedMotion = () => {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: isReduced && query.includes("reduce"),
+    matches: query.includes("reduce"),
     media: query,
   }));
-  stubLayout();
-  return animate;
+};
+
+const getHeader = () => screen.getByRole("region", { name: "Checkout API, now" });
+const getForm = (form: "whole" | "compact") => {
+  const element = getHeader().querySelector<HTMLElement>(`[data-header-form=${form}]`);
+  if (!element) throw new Error(`the ${form} form should be mounted`);
+  return element;
+};
+/** A part of the whole form that fades as it folds. */
+const getStatus = () => screen.getByText("The status");
+const getReadings = () => {
+  const readings = getForm("compact").querySelector<HTMLElement>("[data-fold=appear]");
+  if (!readings) throw new Error("the compact form should have its readings");
+  return readings;
 };
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(HTMLElement.prototype, "animate");
 });
 
 describe("the node header at rest", () => {
-  it("shows the kind and the status", () => {
+  it("shows the kind and the status, and the compact form is out of reach", () => {
     mountScrolled();
 
     expect(screen.getByText("App server · Compute")).toBeInTheDocument();
     expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.queryByText("Offered")).toBeNull();
+    expect(getForm("whole")).not.toHaveAttribute("inert");
+    expect(getForm("compact")).toHaveAttribute("inert");
+    expect(getForm("compact")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getAllByRole("heading", { name: "Checkout API" })).toHaveLength(1);
   });
 
   it("puts the name and the kind on the muted ground, with the status straight under it", () => {
@@ -109,73 +116,88 @@ describe("the node header at rest", () => {
   });
 });
 
-describe("the node header once scrolled", () => {
-  it("turns compact past 24 px, and keeps the name, the status and two readings", () => {
+describe("the node header as the panel scrolls", () => {
+  it("folds as far as the panel scrolls, so its lower edge stays on the content", () => {
     const { scrollTo } = mountScrolled();
 
-    scrollTo(24);
-    expect(screen.getByText("The status")).toBeInTheDocument();
+    scrollTo(1);
+    expect(getHeader().style.clipPath).toBe("inset(0 0 0px 0)");
+    scrollTo(100);
+    expect(getHeader().style.clipPath).toBe("inset(0 0 99px 0)");
+    scrollTo(500);
+    expect(getHeader().style.clipPath).toBe("inset(0 0 199px 0)");
+  });
 
-    scrollTo(25);
-    expect(screen.queryByText("The status")).toBeNull();
-    expect(screen.queryByText("App server · Compute")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Checkout API" })).toBeInTheDocument();
-    expect(screen.getByText("The compact status")).toBeInTheDocument();
-    ["p99", "Errors"].forEach((label) => {
-      expect(screen.getByText(label)).toBeInTheDocument();
+  it("fades the whole form in the first half and shows the two readings in the second", () => {
+    const { scrollTo } = mountScrolled();
+
+    scrollTo(50);
+    expect(Number(getStatus().style.opacity)).toBeCloseTo(0.45);
+    expect(getReadings().style.opacity).toBe("0");
+
+    scrollTo(200);
+    expect(getStatus().style.opacity).toBe("0");
+    expect(getReadings().style.opacity).toBe("1");
+  });
+
+  it("gives the pointer and the keys to the compact form past the half of the fold", () => {
+    const { scrollTo } = mountScrolled();
+
+    scrollTo(99);
+    expect(getHeader()).not.toHaveAttribute("data-compact");
+    expect(getForm("compact")).toHaveAttribute("inert");
+
+    scrollTo(100);
+    expect(getHeader()).toHaveAttribute("data-compact");
+    expect(getForm("whole")).toHaveAttribute("inert");
+    expect(getForm("compact")).not.toHaveAttribute("inert");
+    expect(getForm("compact")).toHaveTextContent("The compact status");
+    expect(screen.getAllByRole("heading", { name: "Checkout API" })).toHaveLength(1);
+
+    scrollTo(0);
+    expect(getHeader()).not.toHaveAttribute("data-compact");
+  });
+
+  it("under reduced motion, still follows the scroll and changes form at the half without a fade", () => {
+    stubReducedMotion();
+    const { scrollTo } = mountScrolled();
+
+    scrollTo(50);
+    expect(getHeader().style.clipPath).toBe("inset(0 0 49px 0)");
+    expect(getStatus().style.opacity).toBe("1");
+    expect(getStatus().style.transform).toBe("");
+    expect(getReadings().style.opacity).toBe("0");
+
+    scrollTo(100);
+    expect(getStatus().style.opacity).toBe("0");
+    expect(getReadings().style.opacity).toBe("1");
+  });
+
+  it("keeps its form while a field in it is edited, and takes the scroll's form after", async () => {
+    const { scrollTo } = mountScrolled(CARD, <input aria-label="Name" />);
+    const field = screen.getByRole("textbox", { name: "Name" });
+
+    act(() => {
+      field.focus();
+    });
+    scrollTo(200);
+    expect(getHeader()).not.toHaveAttribute("data-compact");
+    expect(getStatus().style.opacity).toBe("1");
+
+    act(() => {
+      field.blur();
+    });
+    await waitFor(() => {
+      expect(getHeader()).toHaveAttribute("data-compact");
     });
   });
 
-  it("stays compact until it is under 20 px from the top", () => {
-    const { scrollTo } = mountScrolled();
-    scrollTo(40);
+  it("does not fold without a status, as before a solve", () => {
+    const { scrollTo } = mountScrolled({});
 
-    scrollTo(20);
-    expect(screen.queryByText("The status")).toBeNull();
-
-    scrollTo(19);
-    expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.queryByText("The compact status")).toBeNull();
-  });
-
-  it("stays whole where the panel cannot stay scrolled under the compact form", () => {
-    const { scrollTo } = mountScrolled();
-    // The compact form is 200 px shorter, and leaves 20 px to scroll: under the 24 px it needs.
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() =>
-      document.querySelector("[data-compact]") ? 20 : 220,
-    );
-
-    scrollTo(25);
-    expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.queryByText("The compact status")).toBeNull();
-
-    scrollTo(30);
-    expect(screen.getByText("The status")).toBeInTheDocument();
-  });
-});
-
-describe("the move between the two", () => {
-  it("plays over 180 ms on the curve of the decision", () => {
-    const animate = stubMotion({ isReduced: false });
-    const { scrollTo } = mountScrolled();
-
-    scrollTo(30);
-
-    expect(animate).toHaveBeenCalled();
-    expect(animate.mock.calls.every(([, timing]) => timing.duration === 180)).toBe(true);
-    expect(
-      animate.mock.calls.every(([, timing]) => timing.easing === "cubic-bezier(0.2, 0, 0, 1)"),
-    ).toBe(true);
-  });
-
-  it("is instant under reduced motion", () => {
-    const animate = stubMotion({ isReduced: true });
-    const { scrollTo } = mountScrolled();
-
-    scrollTo(30);
-
-    expect(screen.queryByText("The status")).toBeNull();
-    expect(animate).not.toHaveBeenCalled();
+    scrollTo(200);
+    expect(getHeader().style.clipPath).toBe("");
+    expect(getHeader().querySelector("[data-header-form=compact]")).toBeNull();
   });
 });
 

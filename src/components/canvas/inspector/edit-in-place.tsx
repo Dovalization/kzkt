@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 
 import { Pencil } from "lucide-react";
 
 import { cn } from "@/shared/utils/cn";
+
+import { LiveHeaderFormContext } from "./inspector-header";
 
 import type { KeyboardEvent, ReactNode } from "react";
 
@@ -54,10 +56,12 @@ export function EditInPlace({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isReturningFocusRef = useRef(false);
   const hintId = useId();
+  const isInLiveForm = useContext(LiveHeaderFormContext);
+  const isFieldShown = editing.isEditing && isInLiveForm;
 
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (editing.isEditing && input) {
+    if (isFieldShown && input) {
       // The field is in the header, which is always in view. A scroll would change its form.
       input.focus({ preventScroll: true });
       input.select();
@@ -66,7 +70,7 @@ export function EditInPlace({
     if (!isReturningFocusRef.current) return;
     isReturningFocusRef.current = false;
     buttonRef.current?.focus({ preventScroll: true });
-  }, [editing.isEditing]);
+  }, [isFieldShown]);
 
   const handleKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "Enter") {
@@ -80,7 +84,7 @@ export function EditInPlace({
     editing.cancel();
   };
 
-  if (editing.isEditing) {
+  if (isFieldShown) {
     return (
       <input
         ref={inputRef}

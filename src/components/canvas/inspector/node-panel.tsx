@@ -31,7 +31,7 @@ import { NodeName, useNameEditing } from "./node-name";
 import { NodeOwners } from "./node-owners";
 import { buildNodeReadings } from "./node-readings";
 import { NodeStatusSection } from "./node-status";
-import { NotesFieldBody } from "./notes-field-body";
+import { NotesSection } from "./notes-section";
 import { ObservedSection } from "./observed-figures";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
@@ -343,11 +343,7 @@ function NodeNotesField({ node }: { node: NodeInstance }) {
     });
   };
 
-  return (
-    <div className="p-4">
-      <NotesFieldBody text={text} onChange={commit} />
-    </div>
-  );
+  return <NotesSection text={text} onChange={commit} />;
 }
 
 /**

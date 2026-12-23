@@ -70,8 +70,10 @@ describe("the readings of a client, in the inspector", () => {
     expect(within(corner as HTMLElement).getByText("rps")).toHaveClass(
       "text-muted-foreground-subtle",
     );
+    // The whole form of the header: the compact one is drawn too, out of reach until it folds.
+    const wholeForm = document.querySelector<HTMLElement>("[data-header-form=whole]");
     ["p50", "p99", "Errors"].forEach((label) => {
-      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(within(wholeForm as HTMLElement).getByText(label)).toBeInTheDocument();
     });
   });
 

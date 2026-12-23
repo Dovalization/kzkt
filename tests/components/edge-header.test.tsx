@@ -135,7 +135,13 @@ describe("the edge inspector's header", () => {
   });
 });
 
-const readingsOf = (title: string) => within(screen.getByRole("region", { name: `${title}, now` }));
+/** The whole form of the header: the compact one is drawn too, out of reach until it folds. */
+const readingsOf = (title: string) => {
+  const header = screen.getByRole("region", { name: `${title}, now` });
+  const wholeForm = header.querySelector<HTMLElement>("[data-header-form=whole]");
+  if (!wholeForm) throw new Error("the header should have its whole form");
+  return within(wholeForm);
+};
 
 const labelsIn = (readings: ReturnType<typeof readingsOf>): string[] =>
   ["Carries", "Wait p50", "Wait p99", "Errors", "Amplification", "Timeout rate"].filter(

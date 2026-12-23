@@ -88,7 +88,7 @@ describe("the line under a node's name names its component and opens the compone
 
     componentButton().focus();
     await screen.findByRole("dialog", { name: "App server" });
-    screen.getByRole("textbox", { name: "Notes" }).focus();
+    screen.getByRole("button", { name: "Add a note" }).focus();
 
     await waitFor(() => {
       expect(panel()).toBeNull();

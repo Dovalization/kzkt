@@ -211,7 +211,10 @@ export const RouteDrawnByHand: Story = {
 export const RouteOfTheBoard: Story = {
   args: argsFor(EDGE.ordersToRecords, 1),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText("Wait p99", {}, AFTER_THE_SOLVE);
+    await waitFor(
+      () => expect(inTheLiveHeader(canvasElement).getByText("Wait p99")).toBeInTheDocument(),
+      AFTER_THE_SOLVE,
+    );
     await expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull();
   },
 };
@@ -364,8 +367,20 @@ const scrollTo = (canvasElement: HTMLElement, top: number): void => {
   scroller.scrollTop = top;
 };
 
+/** Far enough that the header has folded all the way. */
+const FOLDED_PX = 300;
+
+/** The form of the header that has the pointer and the keys: both are drawn while it folds. */
+const inTheLiveHeader = (canvasElement: HTMLElement) => {
+  const form = canvasElement.querySelector<HTMLElement>(
+    "section[aria-label$=', now'] [data-header-form]:not([inert])",
+  );
+  if (!form) throw new Error("the header should have one live form");
+  return within(form);
+};
+
 /**
- * Scrolled past 24 px, the header folds as the one of a node: the two names, the status with its
+ * Scrolled past the fold, the header folds as the one of a node: the two names, the status with its
  * figure, and three readings. The call, the label and the p50 fold away.
  */
 export const HeaderCompact: Story = {
@@ -376,8 +391,8 @@ export const HeaderCompact: Story = {
     const panel = within(canvasElement);
     await panel.findByRole("button", { name: /^Why Carries is/ }, AFTER_THE_SOLVE);
 
-    scrollTo(canvasElement, 60);
-    await waitFor(() => expect(panel.queryByText("Wait p50")).toBeNull());
+    scrollTo(canvasElement, FOLDED_PX);
+    await waitFor(() => expect(inTheLiveHeader(canvasElement).queryByText("Wait p50")).toBeNull());
     await expect(
       panel.getByRole("heading", { level: 2, name: "Checkout API to Order ledger" }),
     ).toBeVisible();
@@ -387,13 +402,17 @@ export const HeaderCompact: Story = {
       }),
     ).toHaveTextContent(/^Retrying$/);
     for (const label of ["Wait p99", "Errors"]) {
-      await expect(panel.getByText(label, { selector: "dt" })).toBeVisible();
+      await expect(
+        inTheLiveHeader(canvasElement).getByText(label, { selector: "dt" }),
+      ).toBeVisible();
     }
-    await expect(panel.queryByText("Carries", { selector: "dt" })).toBeNull();
+    await expect(
+      inTheLiveHeader(canvasElement).queryByText("Carries", { selector: "dt" }),
+    ).toBeNull();
     await expect(panel.queryByRole("button", { name: /^Call: / })).toBeNull();
 
-    scrollTo(canvasElement, 10);
-    await waitFor(() => expect(panel.getByText("Wait p50")).toBeVisible());
+    scrollTo(canvasElement, 0);
+    await waitFor(() => expect(inTheLiveHeader(canvasElement).getByText("Wait p50")).toBeVisible());
   },
 };
 
@@ -408,22 +427,24 @@ export const ALabelBeingTypedHoldsTheHeader: Story = {
     const field = panel.getByRole("textbox", { name: "Label" });
     await userEvent.type(field, " twice");
 
-    scrollTo(canvasElement, 60);
+    scrollTo(canvasElement, FOLDED_PX);
     await userEvent.type(field, " a day");
     await expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue(
       "record the sale twice a day",
     );
-    await expect(panel.getByText("Wait p50")).toBeVisible();
+    await expect(inTheLiveHeader(canvasElement).getByText("Wait p50")).toBeVisible();
 
     // The focus goes back to the label, so the header holds its form until the focus leaves it.
     await userEvent.keyboard("{Enter}");
     const label = panel.getByRole("button", { name: "record the sale" });
     await waitFor(() => expect(label).toHaveFocus());
-    await expect(panel.getByText("Wait p50")).toBeVisible();
-    await expect(canvasElement.querySelector("[data-slot=sidebar-content]")?.scrollTop).toBe(60);
+    await expect(inTheLiveHeader(canvasElement).getByText("Wait p50")).toBeVisible();
+    await expect(canvasElement.querySelector("[data-slot=sidebar-content]")?.scrollTop).toBe(
+      FOLDED_PX,
+    );
 
     label.blur();
-    await waitFor(() => expect(panel.queryByText("Wait p50")).toBeNull());
+    await waitFor(() => expect(inTheLiveHeader(canvasElement).queryByText("Wait p50")).toBeNull());
   },
 };
 

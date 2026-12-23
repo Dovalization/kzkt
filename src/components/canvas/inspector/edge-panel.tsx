@@ -40,7 +40,7 @@ import { useEdgeReadings } from "./edge-readings";
 import { EdgeRouteRow } from "./edge-route-row";
 import { EdgeStatusSection } from "./edge-status";
 import { CompactHeader, InspectorHeader } from "./inspector-header";
-import { NotesFieldBody } from "./notes-field-body";
+import { NotesSection } from "./notes-section";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
 import { SelectionActionsMenu } from "./selection-actions-menu";
@@ -570,7 +570,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <h2 data-flip="name" className="min-w-0 flex-1 text-base font-semibold">
             <TextWithArrows text={headerTitle} />
           </h2>
-          {actionsMenu}
+          <span data-flip="menu" className="flex">
+            {actionsMenu}
+          </span>
         </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
           <EdgeCallMenu
@@ -740,11 +742,7 @@ function EdgeNotesField({ edge }: { edge: Edge }) {
       );
   };
 
-  return (
-    <div className="p-4">
-      <NotesFieldBody text={text} onChange={commit} />
-    </div>
-  );
+  return <NotesSection text={text} onChange={commit} />;
 }
 
 /**

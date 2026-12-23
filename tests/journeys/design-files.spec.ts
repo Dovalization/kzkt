@@ -275,6 +275,7 @@ test.describe("a sign-out in another tab", () => {
         .setSelection({ nodes: new Set([node.id]), edges: new Set(), groups: new Set() });
     });
     // The field still has the focus, so nothing has written its text yet.
+    await page.getByRole("button", { name: "Add a note" }).click();
     await page.getByRole("textbox", { name: "Notes" }).fill("half a sentence");
     const connections = await page.context().newPage();
     await connections.goto("/connections");
