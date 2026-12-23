@@ -67,22 +67,25 @@ describe("the readings of a node: how much, how long and how it fails", () => {
   it("leave out a queue's backlog of zero, and a service's backlog always", () => {
     const queue = { scenarioId: "timeline.fan-out", nodeId: "fanout", trafficFactor: 2 };
     expect(labelsOf(queue)).not.toContain("Backlog");
-    expect(readingsOf(queue).compact.map((reading) => reading.label)).toContain("Backlog");
+    expect(readingsOf(queue).compact.map((reading) => reading.label)).toEqual([
+      "In queue",
+      "Errors",
+    ]);
     expect(
       labelsOf({ scenarioId: "checkout.fan-out", nodeId: "orders", trafficFactor: 8 }),
     ).not.toContain("Backlog");
   });
 
-  it("keep three when the header is compact, with the errors of all that answers a call", () => {
+  it("keep two when the header is compact: the p99, or a queue's time in queue, and the errors", () => {
     const compactOf = (nodeId: string) =>
       readingsOf({ scenarioId: "checkout.fan-out", nodeId }).compact.map((each) => each.label);
 
-    expect(compactOf("orders")).toEqual(["Offered", "p99", "Errors"]);
-    expect(compactOf("edge")).toEqual(["Offered", "p99", "Errors"]);
-    expect(compactOf("ledger")).toEqual(["Offered", "p99", "Errors"]);
-    expect(compactOf("history")).toEqual(["Hit rate", "p99", "Errors"]);
-    expect(compactOf("notify")).toEqual(["Backlog", "In queue", "Offered"]);
-    expect(compactOf("client")).toEqual(["Sends", "p99", "Errors"]);
+    expect(compactOf("orders")).toEqual(["p99", "Errors"]);
+    expect(compactOf("edge")).toEqual(["p99", "Errors"]);
+    expect(compactOf("ledger")).toEqual(["p99", "Errors"]);
+    expect(compactOf("history")).toEqual(["p99", "Errors"]);
+    expect(compactOf("notify")).toEqual(["In queue", "Errors"]);
+    expect(compactOf("client")).toEqual(["p99", "Errors"]);
   });
 
   it("have no cost and no capacity on a client", () => {
@@ -103,6 +106,6 @@ describe("the readings of a node: how much, how long and how it fails", () => {
 
     expect(all.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors"]);
     expect(all[1]?.value).toMatch(/^\d+k\/50k$/);
-    expect(compact.map((reading) => reading.label)).toEqual(["Offered", "In flight", "Errors"]);
+    expect(compact.map((reading) => reading.label)).toEqual(["In flight", "Errors"]);
   });
 });
