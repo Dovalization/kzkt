@@ -177,9 +177,9 @@ export const roundedErrorPercent = (errorRate: number): number => {
  * signal.
  */
 export const formatErrorRate = (errorRate: number): string => {
-  const percent = errorRate * 100;
+  // The precision is read from the rounded value, so a rate that rounds up to ten prints whole.
   const rounded = roundedErrorPercent(errorRate);
-  return `${percent < 10 ? rounded.toFixed(1) : rounded.toString()}%`;
+  return `${rounded < 10 ? rounded.toFixed(1) : rounded.toString()}%`;
 };
 
 /**
@@ -187,8 +187,9 @@ export const formatErrorRate = (errorRate: number): string => {
  * `98.8%` beside `1.2%`, and `14%` beside `86%`.
  */
 export const formatAnsweredRate = (errorRate: number): string => {
-  const answeredPercent = 100 - roundedErrorPercent(errorRate);
-  const hasDecimal = errorRate * 100 < 10;
+  const errorPercent = roundedErrorPercent(errorRate);
+  const answeredPercent = 100 - errorPercent;
+  const hasDecimal = errorPercent < 10;
   return `${hasDecimal ? answeredPercent.toFixed(1) : answeredPercent.toString()}%`;
 };
 
