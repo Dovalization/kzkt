@@ -235,10 +235,14 @@ const countFoldedFramesAfterAPress = (): Promise<number> =>
     viewport.addEventListener("pointerdown", startWatching, { once: true });
   });
 
-/** Spreads three messages with the real pointer, and gives the close button of one of them. */
-const spreadThree = async (input: BrowserInput, position: number): Promise<Element> => {
+/** Spreads three messages with the real pointer, and gives the card at a place in the pile. */
+const spreadThree = async (
+  input: BrowserInput,
+  position: number,
+  messages: ToastOptions[] = [COPIED, STAYING, NOT_SYNCED],
+): Promise<HTMLElement> => {
   await input.page.viewport(1280, 800);
-  await show(COPIED, STAYING, NOT_SYNCED);
+  await show(...messages);
   const [front] = findCards();
   if (!front) throw new Error("the pile should hold three cards");
   await input.userEvent.hover(front);
@@ -246,17 +250,20 @@ const spreadThree = async (input: BrowserInput, position: number): Promise<Eleme
   const card = findCards()[position];
   if (!card) throw new Error("the pile should hold three cards");
   await waitUntilStill(card);
-  return within(card).getByRole("button", { name: "Close toast" });
+  return card;
 };
+
+const findClose = (card: HTMLElement): HTMLElement =>
+  within(card).getByRole("button", { name: "Close toast" });
 
 /** The pointer stays where it is while the card under it goes, which only a real one does. */
 const closeWithTheRealPointer = async (position: number): Promise<void> => {
   const input = await importBrowserInput();
   if (!input) return;
-  const close = await spreadThree(input, position);
+  const card = await spreadThree(input, position);
   const foldedFrames = countFoldedFramesAfterAPress();
 
-  await input.userEvent.click(close);
+  await input.userEvent.click(findClose(card));
 
   await expect(await foldedFrames).toBe(0);
   await waitFor(() => expect(findCards()).toHaveLength(2));
@@ -278,15 +285,36 @@ export const StaysSpreadAsTheLastCloses: Story = {
   play: () => closeWithTheRealPointer(2),
 };
 
+/**
+ * The press is low on the last card, below the margin that the area has round the two cards that
+ * stay. Only the height that the pile keeps from the press holds the pointer in it.
+ */
+export const StaysSpreadAfterAPressLowOnTheLast: Story = {
+  render: () => <span />,
+  play: async () => {
+    const input = await importBrowserInput();
+    if (!input) return;
+    // The oldest message is the last card of the pile, and this one has a button.
+    const card = await spreadThree(input, 2, [STAYING, COPIED, NOT_SYNCED]);
+    const commit = within(card).getByRole("button", { name: "Commit" });
+    const lowInTheButton = { x: commit.offsetWidth / 2, y: commit.offsetHeight - 3 };
+    const foldedFrames = countFoldedFramesAfterAPress();
+
+    await input.userEvent.click(commit, { position: lowInTheButton });
+
+    await expect(await foldedFrames).toBe(0);
+    await waitFor(() => expect(findCards()).toHaveLength(2));
+  },
+};
+
 /** The area that held the pile spread goes with the pointer, so it covers nothing of the page. */
 export const FoldsWhenThePointerLeaves: Story = {
   render: () => <span />,
   play: async () => {
     const input = await importBrowserInput();
     if (!input) return;
-    const close = await spreadThree(input, 2);
-    const under = findCards()[2]?.getBoundingClientRect();
-    if (!under) throw new Error("the last card should have a place");
+    const card = await spreadThree(input, 2);
+    const under = card.getBoundingClientRect();
     const button = document.createElement("button");
     button.textContent = "Under the pile";
     button.style.cssText = `position:fixed;left:${String(under.x)}px;top:${String(under.y)}px;z-index:1`;
@@ -294,7 +322,7 @@ export const FoldsWhenThePointerLeaves: Story = {
     button.onclick = press;
     document.body.append(button);
 
-    await input.userEvent.click(close);
+    await input.userEvent.click(findClose(card));
     await waitFor(() => expect(findCards()).toHaveLength(2));
     const awayFromThePile = { position: { x: 20, y: 500 }, force: true };
     await input.userEvent.hover(document.documentElement, awayFromThePile);
