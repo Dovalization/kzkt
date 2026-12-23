@@ -11,7 +11,7 @@ import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { readCurrentBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
-import { cloneRepository, fetchRemote } from "@/workspace/storage/remote";
+import { cloneRepository, fetchRemote, pushBranch } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { publishTo, pullBranch } from "@/workspace/storage/workspace";
 
@@ -124,6 +124,13 @@ const emptyRemote = (name: string, defaultBranch: string) => {
     origin: { gitProvider: "github", host: "github.com", projectPath: `acme/${name}` },
     branches: () => git("-C", directory, "branch", "--format=%(refname:short)").split("\n"),
     branch: (name: string, from: string) => git("-C", directory, "branch", name, from),
+    /** Somebody else's commit on `branch`, with the files it had. */
+    move: (branch: string) => {
+      const identity = ["-c", "user.name=Else", "-c", "user.email=else@example.com"];
+      const commitTree = ["commit-tree", `${branch}^{tree}`, "-p", branch, "-m", "Their work"];
+      const made = git("-C", directory, ...identity, ...commitTree);
+      git("-C", directory, "update-ref", `refs/heads/${branch}`, made);
+    },
     files: (branch: string) =>
       git("-C", directory, "ls-tree", "-r", "--name-only", branch).split("\n"),
   };
@@ -284,6 +291,24 @@ describe("an answer that stops half way", () => {
     await expectSilence({ address: ".git/git-receive-pack", afterBytes: 0 }, () =>
       create("ws-pushed-again", remote.origin, "main", "Ledger"),
     );
+  });
+});
+
+describe("a push after somebody else pushed", () => {
+  // `isomorphic-git` asks this copy for their commit, does not find it, and said that an object was
+  // missing: the board then said that it could not reach the repository.
+  it("is a refused push", async () => {
+    const remote = emptyRemote("moved", "main");
+    const id = toRepositoryId(remote.origin);
+    await create("ws-moved-owner", remote.origin, "main", "Checkout");
+    await cloneRepository("ws-moved", id, remote.origin, "main");
+    remote.move("main");
+    await writeFile("ws-moved", id, "ledger.design.yaml", "title: Ledger\n");
+    await commit("ws-moved", id, "Add design: Ledger", AUTHOR);
+
+    await expect(pushBranch("ws-moved", id, "main")).rejects.toMatchObject({
+      code: "PushRejectedError",
+    });
   });
 });
 
