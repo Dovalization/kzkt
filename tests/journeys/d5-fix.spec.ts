@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -114,5 +115,20 @@ test.describe("a visitor with a warning", () => {
     await expect(timeout).toBeFocused();
     await expect(timeout).toBeInViewport({ ratio: 1 });
     await expect(timeout).toHaveValue("10");
+  });
+
+  test("D5.2: the fix applies from the issues in a node's status", async ({ page }) => {
+    const edgesBefore = await edgesOfTheDesign(page);
+    await selectNode(page, "Checkout API");
+
+    const status = page.locator("[data-slot=status-section]");
+    await status.getByRole("button", { name: "1 issue" }).click();
+    const issues = page.getByRole("dialog", { name: "Issues", exact: true });
+    await issues.getByRole("button", { name: /^Preview fix for retries with no timeout/i }).click();
+    await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
+    await page.getByRole("button", { name: /^Apply (fix|anyway)$/ }).click();
+
+    await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
+    expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
   });
 });
