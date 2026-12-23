@@ -7,6 +7,7 @@ import {
   findCallFailure,
   getEdgeStatus,
 } from "@/board/edge-cause";
+import { hasNoAnswers } from "@/board/node-figures";
 import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import {
   capitaliseLabel,
@@ -279,9 +280,17 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
 };
 
 /**
+ * The wait of a call that nobody waits on, or that gets no answer, is not a figure to read: the
+ * solver still gives one, and a number there would say that somebody waits that long.
+ */
+const getWaitWords = (edge: Edge, target: NodeState | undefined): string | undefined => {
+  if (edge.mode === "async" && edge.awaited !== true) return "none";
+  return target !== undefined && hasNoAnswers(target) ? "no response" : undefined;
+};
+
+/**
  * What an edge does: its status with the cause under it, then how much, how long and how it fails.
- *
- * An unawaited edge has no wait, because its caller is gone before the answer.
+ * Both forms of the header take their figures from here, so they say the same about the wait.
  */
 export const useEdgeReadings = ({
   edge,
@@ -301,14 +310,18 @@ export const useEdgeReadings = ({
     value: `${formatRps(state.baseRps)} rps`,
     source: buildCarriesPanel(input),
   };
-  const waitP50 = callerWaitMs && {
+  const waitWords = getWaitWords(edge, target);
+  const waitInWords: HeaderReading | undefined =
+    waitWords === undefined ? undefined : { label: "Wait", value: waitWords, isWords: true };
+  const waitFigures = waitWords === undefined ? callerWaitMs : undefined;
+  const waitP50 = waitFigures && {
     label: "Wait p50",
-    value: formatLatency(callerWaitMs.p50),
+    value: formatLatency(waitFigures.p50),
   };
-  const waitP99 = callerWaitMs && {
+  const waitP99 = waitFigures && {
     label: "Wait p99",
-    value: formatLatency(callerWaitMs.p99),
-    source: buildWaitPanel(input, callerWaitMs.p99),
+    value: formatLatency(waitFigures.p99),
+    source: buildWaitPanel(input, waitFigures.p99),
   };
   const errors = {
     label: "Errors",
@@ -318,7 +331,9 @@ export const useEdgeReadings = ({
 
   return {
     statusCell: buildStatusCell(input, design),
-    all: [carries, waitP50, waitP99, errors].filter((reading) => reading !== undefined),
-    compact: [carries, waitP99, errors].filter((reading) => reading !== undefined),
+    all: [carries, waitInWords, waitP50, waitP99, errors].filter(
+      (reading) => reading !== undefined,
+    ),
+    compact: [carries, waitInWords, waitP99, errors].filter((reading) => reading !== undefined),
   };
 };
