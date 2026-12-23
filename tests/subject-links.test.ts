@@ -429,5 +429,13 @@ describe("what a click on an edge's link brings into view", () => {
     const revealed = revealEdge(from, to);
 
     expect(isSubjectInView(getEdgeAnchor(from, to), revealed, SCREEN, withInspector)).toBe(true);
+    const isEachEndInView = [from, to].every((end) => {
+      const endAnchor = {
+        point: end,
+        rect: { minX: end.x, maxX: end.x, minY: end.y, maxY: end.y },
+      };
+      return isSubjectInView(endAnchor, revealed, SCREEN, withInspector);
+    });
+    expect(isEachEndInView).toBe(false);
   });
 });
