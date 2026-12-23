@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -82,8 +82,9 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
 
     await openRequestClasses(user);
 
+    const panel = await screen.findByRole("dialog", { name: "Request classes" });
     expect(
-      await screen.findByText(
+      within(panel).getByText(
         "The import chose this rate. A manifest states none. Type the rate of your system.",
       ),
     ).toBeVisible();

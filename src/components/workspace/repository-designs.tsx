@@ -7,6 +7,7 @@ import { RefreshCw } from "lucide-react";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 import { Button } from "@/components/ui/button";
+import { Noted } from "@/components/ui/noted";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { scanDesigns } from "@/git-provider/design-scan";
@@ -115,17 +116,21 @@ export function RepositoryDesigns({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onPull}
-          isPending={isPulling}
-          pendingLabel="Pulling…"
-          title="Pull the repository, and take its newer version when this clone has no work of its own."
+        <Noted
+          note="Pull the repository, and take its newer version when this clone has no work of its own."
+          render={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onPull}
+              isPending={isPulling}
+              pendingLabel="Pulling…"
+            />
+          }
         >
           <RefreshCw aria-hidden data-icon="inline-start" />
           Pull
-        </Button>
+        </Noted>
       </div>
       <DesignsInRepository scan={listing.scan} repository={repository} />
     </div>

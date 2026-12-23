@@ -12,6 +12,9 @@ import type { CanvasScene } from "@/app/scenes";
 
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
 
+const queryReading = (name: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-reading="${name}"]`);
+
 const buildStarterScene = (): CanvasScene => {
   const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
@@ -46,19 +49,17 @@ const buildEntryOnlyScene = (): CanvasScene => {
 };
 
 describe("the figures of the traffic bar, with no traffic on a server", () => {
-  it("explains each dash on hover", () => {
+  it("says why each figure is a dash, on the bar", () => {
     render(
       <CanvasProviders scene={buildEntryOnlyScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    const titled = screen.getAllByTitle(NO_TRAFFIC_TITLE).map((element) => element.textContent);
-
-    expect(titled).toHaveLength(3);
-    expect(titled[0]).toContain("p50 —");
-    expect(titled[1]).toContain("p99 —");
-    expect(titled[2]).toContain("— errors");
+    expect(screen.getByText(NO_TRAFFIC_TITLE)).toBeVisible();
+    expect(screen.getByText(/^p50/).textContent).toContain("p50 —");
+    expect(screen.getByText(/^p99/).textContent).toContain("p99 —");
+    expect(screen.getByText(/errors$/).parentElement?.textContent).toContain("— errors");
   });
 
   it("names no request class, since none is slower than another", () => {
@@ -68,7 +69,7 @@ describe("the figures of the traffic bar, with no traffic on a server", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.queryByTitle("The request class with the slowest p99")).toBeNull();
+    expect(queryReading("slowest-class")).toBeNull();
   });
 });
 
@@ -80,9 +81,7 @@ describe("the headline latency, with two request classes", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.getByTitle("The request class with the slowest p99").textContent).toMatch(
-      /^Slowest: \S/,
-    );
+    expect(queryReading("slowest-class")?.textContent).toMatch(/^Slowest: \S/);
   });
 });
 
@@ -94,13 +93,11 @@ describe("the errors figure, with traffic on a server", () => {
       </CanvasProviders>,
     );
 
-    const errors = screen.getByText(/errors$/).closest("[title]");
+    const errors = screen.getByText(/errors$/).closest("[aria-describedby]");
 
-    expect(errors?.getAttribute("title")).toMatch(/base error rate of each component/);
+    expect(errors).toHaveAccessibleDescription(/base error rate of each component/);
   });
 });
-
-const ANSWERED_TITLE = "The share of requests that are answered at this traffic";
 
 /** The starter with 16 times its traffic, which is past what its first store can answer. */
 const buildOverloadedScene = (): CanvasScene => {
@@ -125,7 +122,7 @@ describe("the share answered, beside the latency", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.getByTitle(ANSWERED_TITLE).textContent).toBe("of the 28% answered");
+    expect(queryReading("answered")?.textContent).toBe("of the 28% answered");
     expect(screen.getByText("72%")).toBeTruthy();
     expect(screen.getByText(/errors$/)).toBeTruthy();
   });
@@ -170,7 +167,7 @@ describe("the share answered, beside the latency", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.queryByTitle(ANSWERED_TITLE)).toBeNull();
+    expect(queryReading("answered")).toBeNull();
   });
 });
 
@@ -191,8 +188,8 @@ const readDropWidths = (container: HTMLElement): DropWidths => {
 
   return {
     p50: readWidth(screen.getByText(/^p50/)),
-    slowestClass: readWidth(screen.getByTitle("The request class with the slowest p99")),
-    answeredWords: readWidth(screen.getByTitle(ANSWERED_TITLE)),
+    slowestClass: readWidth(queryReading("slowest-class")),
+    answeredWords: readWidth(queryReading("answered")),
     errorsWord: readWidth(screen.getByText(/errors$/)),
     gap: readWidth(container.querySelector("header.traffic-bar > div")),
   };
@@ -222,11 +219,11 @@ describe("what the bar gives up as it narrows", () => {
     );
 
     expect(container.querySelector("header.traffic-bar")?.className).toContain("@container");
-    expect(screen.getByTitle(ANSWERED_TITLE).className).toMatch(/@max-\[\d+px\]:sr-only/);
+    expect(queryReading("answered")?.className).toMatch(/@max-\[\d+px\]:sr-only/);
     expect(screen.getByText(/errors$/).className).toMatch(/@max-\[\d+px\]:sr-only/);
   });
 
-  it("keeps in a title on the readings what it gives up, the class and the share answered", () => {
+  it("keeps in a note on the readings what it gives up, the class and the share answered", () => {
     render(
       <CanvasProviders scene={buildOverloadedScene()}>
         <TrafficBar />
@@ -234,19 +231,19 @@ describe("what the bar gives up as it narrows", () => {
     );
 
     expect(
-      screen.getByTitle(
+      screen.getByText(
         /^The request class with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that are answered\.$/,
       ),
     ).toBeTruthy();
   });
 
-  it("puts nothing about a share in that title while no request is refused", () => {
+  it("puts nothing about a share in that note while no request is refused", () => {
     render(
       <CanvasProviders scene={buildStarterScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    expect(screen.getByTitle(/^The request class with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
+    expect(screen.getByText(/^The request class with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
   });
 });

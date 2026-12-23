@@ -9,6 +9,7 @@ import { ChevronDown, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
+import { Noted } from "@/components/ui/noted";
 import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { formatFactor, formatRps } from "@/shared/lib/format";
@@ -172,12 +173,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
         <div className="flex h-8 flex-col justify-center text-sm leading-tight">
           <span className="text-xs text-muted-foreground">Traffic</span>
-          <span
+          <Noted
+            note="The multiple of the base rate, and the rps that enters the design at it."
             className="font-mono text-foreground"
-            title="The multiple of the base rate, and the rps that enters the design at it."
           >
             <LiveFigure width={16}>{readout}</LiveFigure>
-          </span>
+          </Noted>
         </div>
 
         <div className="relative flex h-8 items-center">
@@ -208,10 +209,10 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
             <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
               <label htmlFor={baseRateId}>Base rate</label>
               {isRateAssumed && (
-                <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
+                <Noted note={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
                   <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
                   filled in
-                </span>
+                </Noted>
               )}
             </span>
             <BaseRateField id={baseRateId} disabled={isLocked} />

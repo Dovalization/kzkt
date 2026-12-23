@@ -8,7 +8,6 @@ import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
-import { ASSUMED_RATE_NOTE } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -75,7 +74,7 @@ export function TrafficControl() {
           <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
         </span>
         {isRateAssumed && (
-          <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1 text-xs">
+          <span className="flex items-center gap-1 text-xs">
             <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
             filled in
           </span>
@@ -102,10 +101,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
   if (writePercent !== undefined) {
     const isAllWrites = writePercent === 100;
     return (
-      <span
-        title={`${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`}
-        className="flex items-center gap-1.5"
-      >
+      <span className="flex items-center gap-1.5">
         <span className="font-mono text-foreground">
           <LiveFigure width={4}>{`${String(isAllWrites ? 100 : 100 - writePercent)}%`}</LiveFigure>
         </span>

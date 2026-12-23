@@ -8,6 +8,7 @@ import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Noted } from "@/components/ui/noted";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { buildCommitMessage } from "@/git-provider/commit-message";
@@ -76,6 +77,10 @@ export function CommitForm({ repository, onCommitted, onOpenHistory }: CommitFor
   // so was the prose this panel exists to have removed.
   if (changes.length === 0) return null;
 
+  const commitNote = hasRemote
+    ? `Commits on ${branch} and pushes it.`
+    : `Commits on ${branch} — this repository has no remote, so it stays here.`;
+
   return (
     <div className="flex flex-col gap-2 px-3 pb-3">
       <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
@@ -121,21 +126,21 @@ export function CommitForm({ repository, onCommitted, onOpenHistory }: CommitFor
         className="text-sm"
       />
 
-      <Button
-        size="sm"
-        className="self-end"
-        onClick={onCommit}
-        isPending={isCommitting}
-        pendingLabel="Committing…"
-        title={
-          hasRemote
-            ? `Commits on ${branch} and pushes it.`
-            : `Commits on ${branch} — this repository has no remote, so it stays here.`
+      <Noted
+        note={commitNote}
+        render={
+          <Button
+            size="sm"
+            className="self-end"
+            onClick={onCommit}
+            isPending={isCommitting}
+            pendingLabel="Committing…"
+          />
         }
       >
         <GitCommitVertical aria-hidden data-icon="inline-start" />
         Commit on {branch}
-      </Button>
+      </Noted>
     </div>
   );
 }

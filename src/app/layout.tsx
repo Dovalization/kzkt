@@ -4,6 +4,7 @@ import { AppUpdateListener } from "@/components/app-update-listener";
 import { SignOutListener } from "@/components/auth/sign-out-listener";
 import { ConnectNoticeListener } from "@/components/git-provider/connect-notice-listener";
 import { Toaster } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { env } from "@/shared/infra/env";
 import { buildVersionMetadata } from "@/shared/lib/version";
 
@@ -53,7 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={fontVariables}>
       <body>
-        {children}
+        <TooltipProvider>{children}</TooltipProvider>
         <Toaster />
         <SignOutListener />
         <AppUpdateListener />
