@@ -1,12 +1,15 @@
+import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
 
 import { type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
+import { plural } from "@/shared/lib/format";
 
 import { getCallLabel } from "./inspector/edge-call-menu";
 
 import type { Design, Edge, EdgePatch, NodeInstance } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { SolveInput } from "kzkt/simulation/output";
 
 /** What a fix changes, as the lines of its preview. */
 
@@ -125,4 +128,47 @@ export const listSubjectChanges = (
     bySubject.set(key, { subject: change.subject, settings });
   });
   return [...bySubject.values()];
+};
+
+/** The kinds of setting that changed, as the start of a title. Three or more are "Settings". */
+const nameSettings = (changes: readonly SubjectChange[]): string => {
+  const labels = changes.flatMap((change) => change.settings.map((each) => each.label));
+  const [first, second, ...others] = [...new Set(labels)];
+  if (first === undefined || others.length > 0) return "Settings";
+  return second === undefined ? first : `${first} and ${second.toLowerCase()}`;
+};
+
+/** One subject by its name, more of them by their count: "3 nodes", "2 connections". */
+const nameSubjects = (
+  changes: readonly SubjectChange[],
+  { design, workload }: Pick<SolveInput, "design" | "workload">,
+  components: Components,
+): string => {
+  const [only] = changes;
+  if (changes.length === 1 && only) {
+    const { subject } = only;
+    if (subject.kind === "node") return getNodeDisplayName(subject.nodeId, design, components);
+    if (subject.kind === "edge") {
+      return getEdgeDisplayName(subject.edgeId, design, components, workload.requestClasses);
+    }
+  }
+  const nodeCount = changes.filter((change) => change.subject.kind === "node").length;
+  const edgeCount = changes.length - nodeCount;
+  return [
+    ...(nodeCount > 0 ? [plural(nodeCount, "node", "nodes")] : []),
+    ...(edgeCount > 0 ? [plural(edgeCount, "connection", "connections")] : []),
+  ].join(" and ");
+};
+
+/** The title of the toast after a fix: "Timeout added to 2 connections". */
+export const describeApplied = (
+  changes: readonly SubjectChange[],
+  input: Pick<SolveInput, "design" | "workload">,
+  components: Components,
+): string => {
+  const isAdded = changes.every((change) =>
+    change.settings.every((each) => each.before === NO_VALUE),
+  );
+  const verb = isAdded ? "added to" : "changed on";
+  return `${nameSettings(changes)} ${verb} ${nameSubjects(changes, input, components)}`;
 };

@@ -3,8 +3,6 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
-import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
-import { getNode } from "kzkt/design/lookup";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -20,19 +18,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PanelCardFooter } from "@/components/ui/panel";
-import { formatErrorRate, formatLatency, plural } from "@/shared/lib/format";
+import { plural } from "@/shared/lib/format";
 import { findLargeSizes } from "@/simulation/large-sizes";
 import { findMovedLimits } from "@/simulation/moved-limits";
 
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
-import { listSubjectChanges, type SubjectChange } from "./fix-changes";
+import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
 import {
   type FigureMove,
-  formatServedChange,
   listFigureMoves,
-  readHeadline,
-  SERVED_DECIMAL_COUNT,
 } from "./fix-figures";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
@@ -46,7 +41,6 @@ import { type LoadCheckRequest, useHigherLoadCheck } from "./use-higher-load-che
 import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { FixAsk, FixResolution } from "./solve-protocol";
-import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeRule } from "kzkt/registry/rule";
@@ -91,40 +85,17 @@ interface Preview {
 }
 
 /**
- * What the toast after "Apply fix" says moved: each headline that changes at the precision the
- * preview prints it, in the preview's order. Where none does, the findings it clears, so the
- * toast never claims a gain the preview does not show.
+ * What the toast after "Apply fix" says moved: the headlines that the preview prints as moved,
+ * without the cost. Nothing where none does, so the toast never claims a gain the preview does
+ * not show.
  */
 export const describeFixMoves = (
-  preview: Pick<FixEffects, "currentSystem" | "resultingSystem" | "findings">,
-): string => {
-  const before = readHeadline(preview.currentSystem);
-  const after = readHeadline(preview.resultingSystem);
-  const readings = [
-    { label: "p99", from: formatLatency(before.p99Ms), to: formatLatency(after.p99Ms) },
-    {
-      label: "errors",
-      from: formatErrorRate(before.errorRate),
-      to: formatErrorRate(after.errorRate),
-    },
-    {
-      label: "served",
-      change: formatServedChange(before.throughputRps, after.throughputRps),
-      from: before.throughputRps.toFixed(SERVED_DECIMAL_COUNT),
-      to: after.throughputRps.toFixed(SERVED_DECIMAL_COUNT),
-    },
-  ];
-  const moved = readings
-    .filter((reading) => reading.from !== reading.to)
-    .map(
-      (reading) =>
-        `${reading.label} ${"change" in reading ? reading.change : `${reading.from} → ${reading.to}`}`,
-    );
-  if (moved.length > 0) return `${moved.join(", ")}.`;
-
-  const cleared = preview.findings.cleared.map((finding) => `“${finding.title}”`);
-  const clears = cleared.length > 0 ? ` Clears ${cleared.join(", ")}.` : "";
-  return `No figure moves at this precision.${clears}`;
+  preview: Pick<FixEffects, "currentSystem" | "resultingSystem">,
+): string | undefined => {
+  const moved = listFigureMoves(preview.currentSystem, preview.resultingSystem)
+    .filter((move) => move.label !== "Cost")
+    .map((move) => `${move.label.toLowerCase()} ${move.before} → ${move.after}`);
+  return moved.length > 0 ? `${moved.join(", ")}.` : undefined;
 };
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
@@ -140,101 +111,6 @@ interface PendingFix {
   ask: FixAsk;
   currentFindings: Finding[];
 }
-
-/** A param's own authored label ("Shards", "Key skew") rather than its raw
- *  camelCase key — the same text the inspector already shows for this field. */
-const paramLabel = (
-  nodeId: string,
-  key: string,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  const node = getNode(design, nodeId);
-  const component = node ? components.get(node.componentId) : undefined;
-  return component?.params.find((param) => param.key === key)?.label ?? key;
-};
-
-/**
- * A `patchEdge`'s one changed field, phrased in full — a lookup rather than
- * an if-chain, since each field reads differently ("makes X asynchronous"
- * vs. "sets the timeout on X to Yms") and a shared template would fit none
- * of them well.
- */
-const EDGE_PATCH_PHRASES: Record<string, (target: string, value: unknown) => string> = {
-  mode: (target, value) => `makes ${target} ${value === "async" ? "asynchronous" : "synchronous"}`,
-  timeoutMs: (target, value) => `sets the timeout on ${target} to ${String(value)}ms`,
-  fanout: (target, value) => `sets fan-out on ${target} to ${String(value)}`,
-};
-
-/** For any field a fix hasn't used yet — a plain description rather than
- *  silence, so a future fix that patches something new still says what it did. */
-const describeUnknownPatchField = (key: string, target: string, value: unknown): string =>
-  `sets ${key} on ${target} to ${String(value)}`;
-
-const describeEdgePatch = (patch: EdgePatch, target: string): string => {
-  const [key, value] = Object.entries(patch)[0] ?? [];
-  if (key === undefined) return `changes ${target}`;
-
-  const phrase = EDGE_PATCH_PHRASES[key];
-  return phrase ? phrase(target, value) : describeUnknownPatchField(key, target, value);
-};
-
-/**
- * One `Command` this file's fixes ever build, as a sentence someone can read
- * without knowing what a `Command` is. Deliberately narrower than
- * `describe-changes.ts`: that one reads a structural DIFF, whose
- * `edgesChanged` carries only the field NAMES that moved, not their values
- * (`EdgePatch` is minimal by construction — `design/diff.ts` — so there is
- * no "from" to show). A fix's own `Command` already carries the exact new
- * value, so describing it directly says more than re-deriving a diff would.
- */
-/** What a sentence about a fix names its subjects from: the design, and the workload's classes. */
-type NamedInput = Pick<SolveInput, "design" | "workload">;
-
-const describeMutation = (
-  command: Command,
-  input: NamedInput,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  switch (command.op) {
-    case "setReplicas": {
-      const target = getNodeDisplayName(command.nodeId, input.design, components);
-      return `sets replicas on ${target} to ${command.replicas}`;
-    }
-    case "setParam": {
-      const target = getNodeDisplayName(command.nodeId, input.design, components);
-      const field = paramLabel(command.nodeId, command.key, input.design, components);
-      return `sets ${field} on ${target} to ${String(command.value)}`;
-    }
-    case "patchEdge": {
-      const target = getEdgeDisplayName(
-        command.edgeId,
-        input.design,
-        components,
-        input.workload.requestClasses,
-      );
-      return describeEdgePatch(command.patch, target);
-    }
-    // The three cases above are the only ops a fix ever builds — everything
-    // else in `Command`'s union is a real op elsewhere in the app, just not
-    // one this file's `describeMutation` needs to have an opinion about.
-    default:
-      return "applies a change";
-  }
-};
-
-const describeCommand = (
-  command: Command,
-  input: NamedInput,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  const clauses =
-    command.op === "batch"
-      ? command.commands.map((sub) => describeMutation(sub, input, components))
-      : [describeMutation(command, input, components)];
-  const sentence = clauses.join(", and ");
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-};
 
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
 const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
@@ -300,10 +176,11 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
   const apply = () => {
     if (outcome?.kind !== "preview") return;
-    const { command, effects } = outcome.preview;
+    const { command, changes, effects } = outcome.preview;
+    const description = describeFixMoves(effects);
     const message = {
-      title: `Applied: ${describeCommand(command, input, components)}.`,
-      description: describeFixMoves(effects),
+      title: describeApplied(changes, input, components),
+      ...(description === undefined ? {} : { description }),
     };
     runWithUndoToast(
       designStore,
