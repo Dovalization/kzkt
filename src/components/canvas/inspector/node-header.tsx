@@ -1,7 +1,5 @@
 "use client";
 
-import { Separator } from "@/components/ui/separator";
-
 import { CompactHeader, InspectorHeader } from "./inspector-header";
 
 import type { HeaderReading } from "./node-readings";
@@ -45,7 +43,7 @@ export function NodeHeader({
   const hasStatus = Boolean(status);
   const whole = (
     <>
-      <div className="flex flex-col gap-1 p-4">
+      <div data-slot="title-strip" className="flex flex-col gap-1 bg-muted p-4">
         <div className="flex items-center gap-2">
           <h2 data-flip="name" className="min-w-0 flex-1 text-xl font-semibold">
             {name ?? title}
@@ -57,7 +55,6 @@ export function NodeHeader({
           {subtitleTag}
         </div>
       </div>
-      {hasStatus && <Separator />}
       {status}
     </>
   );
