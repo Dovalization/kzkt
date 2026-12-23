@@ -60,7 +60,12 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
       actions={allDesigns}
     >
       {listing.kind === "reading" && (
-        <div className={BODY_CLASS} aria-busy="true" aria-label="Reading recent designs">
+        <div
+          role="status"
+          className={BODY_CLASS}
+          aria-busy="true"
+          aria-label="Reading recent designs"
+        >
           {[0, 1, 2].map((cell) => (
             <div key={cell} className="flex flex-col gap-1 px-4 py-3">
               <Skeleton className="h-5 w-32" />
