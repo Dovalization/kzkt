@@ -45,7 +45,6 @@ import {
   Snowflake,
   Target,
   TextSearch,
-  TriangleExclamationPoint,
   Users,
   X,
 } from "lucide";
@@ -80,6 +79,21 @@ const DEFAULT_STROKE_WIDTH = 2;
 // replaced, the real reason that kept happening. Badge resolvers (`getStatusBadgeIcon`,
 // `getFindingIcon`, `buildAsyncIcon`) set this; card-face ones leave it at the default.
 const BADGE_STROKE_WIDTH = 2.5;
+
+/** A badge's glyph is drawn at this share of its disc. */
+export const BADGE_ICON_SHARE = 0.6;
+
+/**
+ * A warning's disc carries the "!" alone: a triangle round it loses its shape at the size of a
+ * disc. It is drawn on the whole disc and not at `BADGE_ICON_SHARE`, so it is as tall as the disc
+ * allows. The dot is a ring too small for its stroke to leave a hole, because a glyph here is
+ * stroked and never filled.
+ */
+const WARNING_MARK: IconNode = [
+  ["path", { d: "M12 5.6v7.6" }],
+  ["circle", { cx: 12, cy: 18, r: 0.3 }],
+];
+const WARNING_STROKE_WIDTH = 2.9;
 
 /** The plus in a grown port dot — see `buildGrowIcon` for why it is not a hairline. */
 const GROW_STROKE_WIDTH = 2.75;
@@ -501,7 +515,11 @@ export const getFindingIcon = (severity: Severity): ResolvedIcon => {
   if (severity === "info")
     return buildBadgeIcon("flag-triangle-right", FlagTriangleRight as IconNode);
   if (severity === "warn")
-    return buildBadgeIcon("triangle-exclamation-point", TriangleExclamationPoint as IconNode);
+    return {
+      ...buildBadgeIcon("warning-mark", WARNING_MARK),
+      strokeWidth: WARNING_STROKE_WIDTH,
+      sizeRatio: 1 / BADGE_ICON_SHARE,
+    };
   return buildBadgeIcon("x", X as IconNode);
 };
 
