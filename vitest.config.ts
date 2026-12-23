@@ -162,10 +162,10 @@ export default defineConfig({
          * this one needs a Playwright browser on disk. CI runs it in a job of its
          * own (ADR-053).
          *
-         * No `setupFiles`: since Storybook 10.3 the addon applies the preview's
-         * annotations itself, and a `setProjectAnnotations` file alongside it
-         * makes the addon SKIP its own provisioning — so the file that looks
-         * like it is wiring the preview up is the file stopping it.
+         * No `setProjectAnnotations` in a setup file: since Storybook 10.3 the
+         * addon applies the preview's annotations itself, and such a file makes
+         * it SKIP its own provisioning — so the file that looks like it is
+         * wiring the preview up is the file stopping it.
          */
         plugins: [
           storybookTest({
@@ -176,6 +176,7 @@ export default defineConfig({
         optimizeDeps: { include: listPrebundledSpecifiers() },
         test: {
           name: "stories",
+          setupFiles: ["tests/setup-stories-pointer.ts"],
           /*
            * One file at a time: parallel files each want their own browser
            * context, and contend for it. Measured on eight cores, 16.97s
