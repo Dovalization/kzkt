@@ -1,0 +1,157 @@
+import type { AppErrorAction } from "./app-error";
+
+/** What a screen knows about the thing that failed, for the words. */
+export interface AppErrorFacts {
+  /** "GitHub". Without it, the words speak of the Git provider. */
+  gitProviderName?: string | undefined;
+  /** The branch that the words name. */
+  branch?: string | undefined;
+  /** The name that a new design asked for. */
+  designName?: string | undefined;
+}
+
+interface CatalogueEntry {
+  writeReason: (names: Required<AppErrorFacts>) => string;
+  writeNextStep: (names: Required<AppErrorFacts>) => string;
+  /** At least one, so an error without a way out does not compile. */
+  actions: readonly [AppErrorAction, ...AppErrorAction[]];
+}
+
+const WAIT = () => "Wait a moment, then try again.";
+
+/** The words and the steps of each error. The key is the code. */
+export const CATALOGUE = {
+  /** The Git provider answered with a 5xx. */
+  "repository-unavailable": {
+    writeReason: ({ gitProviderName }) => `${gitProviderName} is not available.`,
+    writeNextStep: WAIT,
+    actions: ["retry"],
+  },
+  /** Our server got no answer from the Git provider. */
+  "repository-unreachable": {
+    writeReason: ({ gitProviderName }) => `${gitProviderName} did not respond.`,
+    writeNextStep: WAIT,
+    actions: ["retry"],
+  },
+  /** A request went quiet for longer than `SILENCE_LIMIT_MS`. */
+  "repository-silent": {
+    writeReason: ({ gitProviderName }) => `${gitProviderName} took too long to respond.`,
+    writeNextStep: () => "Check your connection, then try again.",
+    actions: ["retry"],
+  },
+  /** Our own server failed, and the Git provider had no part in it. */
+  "server-error": {
+    writeReason: () => "The server had a problem.",
+    writeNextStep: WAIT,
+    actions: ["retry"],
+  },
+  /** The request did not leave the browser, or no server took it. */
+  "no-network": {
+    writeReason: () => "There is no connection to the server.",
+    writeNextStep: () => "Check your connection, then try again.",
+    actions: ["retry"],
+  },
+  "too-many-requests": {
+    writeReason: () => "There were too many requests in a short time.",
+    writeNextStep: () => "Wait a minute, then try again.",
+    actions: ["retry"],
+  },
+  "too-large": {
+    writeReason: () => "The change is too large to send.",
+    writeNextStep: () => "One push can hold 50 MB.",
+    actions: ["open-repository"],
+  },
+  "signed-out": {
+    writeReason: () => "You are signed out.",
+    writeNextStep: () => "Sign in, then try again.",
+    actions: ["sign-in"],
+  },
+  /** The session holds no live connection to the Git provider. */
+  "not-connected": {
+    writeReason: ({ gitProviderName }) => `Your account is not connected to ${gitProviderName}.`,
+    writeNextStep: () => "Connect it, then try again.",
+    actions: ["reconnect"],
+  },
+  /** The Git provider does not take the credential any more. */
+  "connection-refused": {
+    writeReason: ({ gitProviderName }) => `${gitProviderName} no longer accepts your connection.`,
+    writeNextStep: () => "Reconnect, then try again.",
+    actions: ["reconnect"],
+  },
+  /** A Git provider says the same for a repository that is not there and for one that is not yours. */
+  "repository-not-found": {
+    writeReason: ({ gitProviderName }) =>
+      `${gitProviderName} does not show this repository to you.`,
+    writeNextStep: () => "It may have a new name, or your connection may not include it.",
+    actions: ["add-repositories", "reconnect"],
+  },
+  "no-access": {
+    writeReason: () => "Your connection cannot write to this repository.",
+    writeNextStep: () => "Ask its owner for access, or choose another repository.",
+    actions: ["add-repositories", "reconnect"],
+  },
+  /** Somebody else pushed first. */
+  "newer-commits": {
+    writeReason: () => "The repository has newer commits.",
+    writeNextStep: () => "Try again to start from them.",
+    actions: ["retry"],
+  },
+  /** The Git provider took the push and refused the change, as a rule of the branch does. */
+  "change-refused": {
+    writeReason: ({ gitProviderName }) => `${gitProviderName} refused the change.`,
+    writeNextStep: () => "Check the rules of the branch.",
+    actions: ["open-on-git-provider"],
+  },
+  "uncommitted-changes": {
+    writeReason: ({ branch }) => `Your changes on ${branch} are not committed.`,
+    writeNextStep: () => "Commit them first, then try again.",
+    actions: ["open-repository"],
+  },
+  "branches-differ": {
+    writeReason: ({ branch }) => `You and the repository both have new commits on ${branch}.`,
+    writeNextStep: () => "Open a design on that branch and sync first.",
+    actions: ["open-repository"],
+  },
+  "name-taken": {
+    writeReason: ({ designName }) => `There is a design called ${designName} already.`,
+    writeNextStep: () => "Give this one another name.",
+    actions: ["retry"],
+  },
+  "storage-full": {
+    writeReason: () => "This browser has no space left.",
+    writeNextStep: () => "Free some space on this device, then try again.",
+    actions: ["retry"],
+  },
+  "storage-failed": {
+    writeReason: () => "This browser could not use its storage.",
+    writeNextStep: () => "Reload the page, then try again.",
+    actions: ["reload"],
+  },
+  /** Anything that no reader knows. The person sees its message, and the console has the error. */
+  "unexpected-error": {
+    writeReason: () => "Something unexpected went wrong.",
+    writeNextStep: () => "Try again, or reload the page.",
+    actions: ["retry", "reload"],
+  },
+} as const satisfies Record<string, CatalogueEntry>;
+
+export type AppErrorCode = keyof typeof CATALOGUE;
+
+export interface ErrorWords {
+  reason: string;
+  nextStep: string;
+}
+
+/** The two sentences of a code, with a general word for each name that the caller does not know. */
+export const writeErrorWords = (
+  code: AppErrorCode,
+  {
+    gitProviderName = "The Git provider",
+    branch = "this branch",
+    designName = "that",
+  }: AppErrorFacts = {},
+): ErrorWords => {
+  const { writeReason, writeNextStep }: CatalogueEntry = CATALOGUE[code];
+  const names = { gitProviderName, branch, designName };
+  return { reason: writeReason(names), nextStep: writeNextStep(names) };
+};
