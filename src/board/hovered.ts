@@ -14,6 +14,11 @@ import type { EdgeSide } from "kzkt/design/design";
  */
 export interface KeptMark {
   mark: Extract<Hovered, { kind: "badgeGroup" | "edge" | "edgeBadge" }>;
+  /**
+   * The label of a node's first badge in the kept group. The group is found again by it, because
+   * the row is packed and a slot can hold another mark after a solve.
+   */
+  badge?: string;
   isFromKeyboard: boolean;
 }
 

@@ -2,6 +2,7 @@
 
 import { type ReactNode, type RefObject } from "react";
 
+import { getEdgeDisplayName } from "kzkt/design/display-name";
 import { getEdge } from "kzkt/design/lookup";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
@@ -29,6 +30,7 @@ import { cn } from "@/shared/utils/cn";
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 
@@ -66,6 +68,8 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const kept = useInteraction((state) => state.kept);
   const interaction = useInteractionStore();
   const hovered = kept?.mark ?? resting;
+  const design = useSolvedDesign();
+  const { workload } = useSolveInput();
   // The declaration follows the selection, which is the signal for "this is the edge I am working on".
   // The panel lives only while hovering, so the screen anchor it was measured against is never stale.
   const selectedEdges = useInteraction((state) => state.selection.edges);
@@ -81,6 +85,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   if (!isEdgeHovered || !content) return null;
 
   const keptPanel = kept && {
+    name: getEdgeDisplayName(hovered.edgeId, design, components, workload.requestClasses),
     isFromKeyboard: kept.isFromKeyboard,
     onDismiss: () => {
       interaction.getState().setKept(undefined);
@@ -232,7 +237,7 @@ export function useEdgePanelContent(
               <RotateCwFadingClock aria-hidden className="size-4" />
             )
           }
-          title={modeMark === "awaited" ? "Asynchronous, awaited" : "Asynchronous"}
+          title={modeMark === "awaited" ? "Awaited" : "Asynchronous"}
           body={
             modeMark === "awaited"
               ? "The caller hands this off over a queue and then waits for the reply — so the caller waits on it exactly as it does on a synchronous call, and can be the thing the system's p99 is waiting on."

@@ -22,11 +22,10 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { useFindings } from "./findings-provider";
-import { FixPreview } from "./fix-preview";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { components, rules } from "./registry";
+import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
@@ -46,10 +45,6 @@ interface BadgeSectionProps {
   badge: StatusBadge;
   tone: Tone;
   context: BadgeContext;
-}
-
-interface ExplanationFixProps {
-  finding: Finding;
 }
 
 interface PoolReadingProps {
@@ -98,7 +93,11 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
   const finding = buildNodeMarks(findings, solution).get(hovered.nodeId);
-  const group = buildStatusBadgeGroups(state, finding)[hovered.index];
+  const groups = buildStatusBadgeGroups(state, finding);
+  // A kept panel is held by the badge it names, and a resting one by its slot in the row.
+  const group = kept
+    ? groups.find((each) => each.badges.some((badge) => badge.label === kept.badge))
+    : groups[hovered.index];
 
   // The row is packed, so an index that resolved a moment ago can resolve to nothing
   // now — a node recovering between the hover and this render drops a whole group out
@@ -123,6 +122,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   // discs was filled with, so the border and the badges that raised it agree.
   const level = BADGE_LEVEL_COLOUR[group.level];
   const keptPanel = kept && {
+    name: capitaliseLabel(group.badges[0]?.label ?? "Mark"),
     isFromKeyboard: kept.isFromKeyboard,
     onDismiss: () => {
       interaction.getState().setKept(undefined);
@@ -188,7 +188,7 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
 
 /** What stands under a badge's title: the reading that explains it, then where it comes from. */
 const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => {
-  const { cause, explanation } = context;
+  const { cause } = context;
   const meaning = <p className="text-muted-foreground">{badge.description}</p>;
   if (badge.severity !== undefined) return meaning;
 
@@ -202,15 +202,7 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
     );
   }
 
-  const isStatusMark = badge.status !== undefined;
-  if (isPoolWait) {
-    return (
-      <>
-        <PoolReading context={context} />
-        {isStatusMark && explanation && <ExplanationFix finding={explanation} />}
-      </>
-    );
-  }
+  if (isPoolWait) return <PoolReading context={context} />;
   // A failing node's own limits are not the story: where its errors come from is.
   if (cause?.kind === "errors") return <CauseSentence cause={cause} />;
 
@@ -247,30 +239,23 @@ function PoolReading({ context }: PoolReadingProps) {
   );
 }
 
-/** The fix of the finding that the mark stands for, at the right. */
-function ExplanationFix({ finding }: ExplanationFixProps) {
-  const rule = rules.find((each) => each.id === finding.ruleId);
-  if (!rule?.fix) return null;
-
-  return (
-    <div className="flex justify-end">
-      <FixPreview finding={finding} rule={rule} />
-    </div>
-  );
-}
-
 /** "Waits on Payments", with the node in the sentence as a link. */
 function CauseSentence({ cause }: CauseSentenceProps) {
+  const interaction = useInteractionStore();
   if (cause === undefined) return null;
   if (cause.kind === "hot-shard") return <p>One hot shard is full.</p>;
 
   const { words, nodeId } = toNodeCauseWords(cause);
   const sentence = capitaliseLabel(words);
   const subject = nodeId === undefined ? undefined : ({ kind: "node", nodeId } as const);
+  // The link leads away from the mark, so the kept panel closes.
+  const handleSelect = () => {
+    interaction.getState().setKept(undefined);
+  };
 
   return (
     <p>
-      {sentence} {subject && <SubjectLink subject={subject} />}
+      {sentence} {subject && <SubjectLink subject={subject} onSelect={handleSelect} />}
     </p>
   );
 }

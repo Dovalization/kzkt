@@ -8,6 +8,7 @@ import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
 import { collectHighlightedNodeIds, resolvePositions } from "@/board/layout";
+import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { findWaitsOnRowIndex } from "@/board/node-figures";
 import {
   buildBoardShowing,
@@ -391,13 +392,10 @@ export function attachViewportControls({
       buildCurrentBoardShowing(),
     );
 
-    // A press on a mark keeps its panel open, and neither selects nor drags what is under it.
-    const isMark = hit?.kind === "badgeGroup" || hit?.kind === "edgeBadge";
-    if (isMark && event.button === 0) {
-      keepPanel(hit, point, false);
-      return;
-    }
-    interaction.getState().setKept(undefined);
+    // A press on a mark keeps its panel open, and selects what the mark is on. It drags nothing.
+    const isMark = (hit?.kind === "badgeGroup" || hit?.kind === "edgeBadge") && event.button === 0;
+    if (isMark) keepPanel(hit, point, false);
+    else interaction.getState().setKept(undefined);
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -508,7 +506,7 @@ export function attachViewportControls({
       buildCurrentProjector().unproject(point),
     );
     setSelection(outcome.selection);
-    if (outcome.gesture) setGesture(outcome.gesture);
+    if (outcome.gesture && !isMark) setGesture(outcome.gesture);
   };
 
   const keepPanel = (hit: Hit, point: Point, isFromKeyboard: boolean) => {
@@ -524,8 +522,15 @@ export function attachViewportControls({
       mark?.kind === "badgeGroup" || mark?.kind === "edge" || mark?.kind === "edgeBadge";
     if (!isKeepable) return;
 
+    const badge = mark.kind === "badgeGroup" ? findFirstBadge(mark.nodeId, mark.index) : undefined;
     interaction.getState().setHovered(undefined);
-    interaction.getState().setKept({ mark, isFromKeyboard });
+    interaction.getState().setKept({ mark, isFromKeyboard, ...(badge !== undefined && { badge }) });
+  };
+
+  const findFirstBadge = (nodeId: string, index: number): string | undefined => {
+    const state = solution()?.nodes[nodeId];
+    const groups = buildStatusBadgeGroups(state, nodeFindings().get(nodeId));
+    return groups[index]?.badges[0]?.label;
   };
 
   /**
