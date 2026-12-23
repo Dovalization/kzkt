@@ -346,6 +346,9 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           caption: NO_LIMIT_REACHED,
           name: `Headroom ${spokenFigure}, ${NO_LIMIT_REACHED}`,
           answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : `no limit up to ${CEILING}`,
+          spokenAnswer: isPastItsLimitNow
+            ? `${AT_ITS_LIMIT_NOW}, no limit up to ${CEILING}`
+            : undefined,
           heading: (
             <>
               Headroom{" "}
@@ -379,6 +382,9 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
         answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : formatLimitAnswer(point.status, figure),
+        spokenAnswer: isPastItsLimitNow
+          ? `${AT_ITS_LIMIT_NOW}, ${formatLimitAnswer(point.status, figure)}`
+          : undefined,
         heading: (
           <>
             Headroom{" "}
@@ -417,6 +423,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       heading: "Headroom",
       announcement: "Updating headroom",
       answer: <WorkingSweep size="full" />,
+      spokenAnswer: TRYING_WORDS,
     };
   }
 
@@ -529,6 +536,7 @@ function useBlastRadiusCell(
       heading: "If this dies",
       announcement: wait.isShown ? "Checking what breaks" : undefined,
       answer: wait.isShown && <WorkingSweep size="full" />,
+      spokenAnswer: "checking what breaks",
     };
   }
 
@@ -558,6 +566,7 @@ function useBlastRadiusCell(
   const caption = formatTakenCaption(taken.length);
   const tone = STATUS_COLOUR.saturated;
   const name = formatTakenName(taken.length);
+  const goesDown = taken.length === 1 ? "node goes down" : "nodes go down";
   const { counted, verb } = formatTakenHeading(taken.length);
   const shownOutcomes = taken.slice(0, IMPACT_ROWS_SHOWN).map((impact) => ({
     nodeId: impact.nodeId,
@@ -575,10 +584,10 @@ function useBlastRadiusCell(
     announcement: name,
     answer: (
       <>
-        <span className={cn("font-mono", TEXT_TONE[tone])}>{count}</span>{" "}
-        {taken.length === 1 ? "node goes down" : "nodes go down"}
+        <span className={cn("font-mono", TEXT_TONE[tone])}>{count}</span> {goesDown}
       </>
     ),
+    spokenAnswer: `${count} ${goesDown}`,
     heading: (
       <>
         If this dies,{" "}

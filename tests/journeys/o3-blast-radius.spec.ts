@@ -19,7 +19,7 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
-const TAKES_NODES = /^If this dies, \d+ nodes? go(es)? down with it$/;
+const TAKES_NODES = /^If this dies: \d+ nodes? go(es)? down$/;
 
 /** The hover panel of the If this dies cell, which lists each node that a stop takes. */
 const openDiesPanel = async (page: Page) => {

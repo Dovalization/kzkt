@@ -103,7 +103,9 @@ describe("the row of more traffic in Resilience", () => {
     );
     const resilience = await waitForResilience();
 
-    const row = await within(resilience).findByRole("button", { name: /^Headroom 4\.25×/ });
+    const row = await within(resilience).findByRole("button", {
+      name: "If traffic grows: at its limit now, concurrency limit at 4.25×",
+    });
     expect(row).toHaveTextContent(/^If traffic growsat its limit now$/);
     expect(row).toHaveAccessibleDescription(/Holds at\s*4×/);
   });
