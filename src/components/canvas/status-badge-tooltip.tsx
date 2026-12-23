@@ -1,24 +1,56 @@
 "use client";
 
-import { type RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
 
+import { findErrorSources } from "kzkt/simulation/figure-sources";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import { buildStatusBadgeGroups, type StatusBadge } from "@/board/node-badges";
-import { BADGE_LEVEL_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { capitaliseLabel } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
+import { findNodeCause, type NodeCause } from "@/board/node-cause";
+import { getMeterReading } from "@/board/node-figures";
+import { LoadBar } from "@/components/ui/load-bar";
+import {
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardHeader,
+  PanelCardRow,
+  PanelCardRows,
+  PanelCardTitle,
+} from "@/components/ui/panel";
+import { buildRenderableNodes } from "@/render/graph-layer";
+import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
+import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
-import { useInteraction } from "./interaction-provider";
-import { useSolution } from "./solution-provider";
+import { toNodeCauseWords } from "./inspector/cause-line";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
+import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
+import { SubjectLink } from "./subject-link";
 
-interface StackedBadgeProps {
+import type { NodeState } from "kzkt/simulation/output";
+
+interface BadgeContext {
+  state: NodeState;
+  cause: NodeCause | undefined;
+  nominalRps: number;
+  shedAbove: number;
+}
+
+interface BadgeSectionProps {
   badge: StatusBadge;
-  /** The Tailwind class that paints this run, from its group's level. */
-  tone: string;
+  tone: Tone;
+  context: BadgeContext;
+}
+
+interface PoolReadingProps {
+  context: BadgeContext;
+}
+
+interface CauseSentenceProps {
+  cause: NodeCause | undefined;
 }
 
 interface StatusBadgeTooltipProps {
@@ -45,8 +77,12 @@ interface StatusBadgeTooltipProps {
  * virtual anchor for that.
  */
 export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
-  const hovered = useInteraction((state) => state.hovered);
+  const resting = useInteraction((state) => state.hovered);
+  const kept = useInteraction((state) => state.kept);
+  const interaction = useInteractionStore();
+  const hovered = kept?.mark ?? resting;
   const solution = useSolution();
+  const { design, workload } = useSolveInput();
   const findings = useFindings();
 
   if (hovered?.kind !== "badgeGroup") return null;
@@ -60,13 +96,30 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   // The row is packed, so an index that resolved a moment ago can resolve to nothing
   // now — a node recovering between the hover and this render drops a whole group out
   // from under it. Nothing, rather than a stale reading.
-  if (!group) return null;
+  if (!group || !state) return null;
 
   const { screen } = hovered;
+  const node = buildRenderableNodes(design, components, solution).find(
+    (candidate) => candidate.id === hovered.nodeId,
+  );
+  const shedAbove = node?.component?.baseline.shedAbove ?? 1;
+  const mainErrorSource = findErrorSources(hovered.nodeId, { design, workload }, solution).main;
+  const context: BadgeContext = {
+    state,
+    cause: findNodeCause({ state, edges: design.edges, shedAbove, mainErrorSource }),
+    nominalRps: node?.nominalRps ?? 0,
+    shedAbove,
+  };
 
   // ONE colour for the panel, from the group's level — the same value the run of
   // discs was filled with, so the border and the badges that raised it agree.
   const level = BADGE_LEVEL_COLOUR[group.level];
+  const keptPanel = kept && {
+    isFromKeyboard: kept.isFromKeyboard,
+    onDismiss: () => {
+      interaction.getState().setKept(undefined);
+    },
+  };
 
   return (
     <MarkTooltip
@@ -78,24 +131,22 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
       // anchoring to the badge's rect rather than the pointer's position buys.
       side="bottom"
       align="center"
+      kept={keptPanel}
     >
       {/*
         Every badge in the run, stacked, because the group is what was hovered.
         Three reds are one claim about the node and reading them meant pointing
         at each disc in turn; this is the whole answer in one panel.
-
-        Divided rather than spaced: they are separate badges, and a rule and a
-        fault can sit together in here.
       */}
       {group.badges.map((badge) => (
-        <StackedBadge key={badge.label} badge={badge} tone={TEXT_TONE[level]} />
+        <BadgeSection key={badge.label} badge={badge} tone={level} context={context} />
       ))}
     </MarkTooltip>
   );
 }
 
 /**
- * One badge inside a group's panel.
+ * One badge inside a group's panel: a title bar in the group's colour, and what it means.
  *
  * The ICON is per badge even though the colour is per group, matching the discs: the run
  * says how bad, and the shapes inside it say which things. `badge`'s own fields — label,
@@ -103,26 +154,96 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
  * fields `getStatusBadgeIcon` reads on the Pixi side; passed straight through rather than
  * re-derived, so the panel cannot show a different shape from the disc that raised it.
  */
-function StackedBadge({ badge, tone }: StackedBadgeProps) {
+function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
+  const icon = (
+    <StatusIcon
+      label={badge.label}
+      status={badge.status}
+      isFailing={badge.isFailing}
+      severity={badge.severity}
+      aria-hidden
+    />
+  );
+  const title = capitaliseLabel(badge.label);
+  const body = describeBadge(badge, context);
+
   return (
-    <span className="flex flex-col border-b border-border/60 last:border-b-0">
-      <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
-        <StatusIcon
-          label={badge.label}
-          status={badge.status}
-          isFailing={badge.isFailing}
-          severity={badge.severity}
-          aria-hidden
-          className={cn("mt-0.5 size-4 shrink-0", tone)}
-        />
-        <span className="font-medium">{capitaliseLabel(badge.label)}</span>
-        {badge.value !== undefined && (
-          <span className={cn("ml-auto font-mono", tone)}>{badge.value}</span>
-        )}
-      </span>
-      <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-        {badge.description}
-      </span>
-    </span>
+    <div className="flex flex-col">
+      <PanelCardHeader tone={tone} icon={icon}>
+        <PanelCardTitle>{title}</PanelCardTitle>
+        {badge.value !== undefined && <PanelCardFigure>{badge.value}</PanelCardFigure>}
+      </PanelCardHeader>
+      <PanelCardBody>{body}</PanelCardBody>
+    </div>
+  );
+}
+
+/** What stands under a badge's title: the reading that explains it, then where it comes from. */
+const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => {
+  const { cause } = context;
+  const meaning = <p className="text-muted-foreground">{badge.description}</p>;
+  if (badge.severity !== undefined) return meaning;
+
+  const isPoolWait = cause?.kind === "waits-on";
+  if (badge.label === "errors") {
+    return (
+      <>
+        {isPoolWait ? <p className="text-muted-foreground">Refused here, pool full</p> : meaning}
+        <CauseSentence cause={cause} />
+      </>
+    );
+  }
+
+  if (isPoolWait) return <PoolReading context={context} />;
+  // A failing node's own limits are not the story: where its errors come from is.
+  if (cause?.kind === "errors") return <CauseSentence cause={cause} />;
+
+  return (
+    <>
+      {meaning}
+      <CauseSentence cause={cause} />
+    </>
+  );
+};
+
+/** A full thread pool: the meter that stays low, why, and the node that the threads wait on. */
+function PoolReading({ context }: PoolReadingProps) {
+  const { state, cause, nominalRps, shedAbove } = context;
+  const reading = getMeterReading(state, nominalRps);
+  const utilisation = formatUtilisation(state.utilisation, shedAbove);
+
+  return (
+    <>
+      <LoadBar
+        reading={reading}
+        utilisation={state.utilisation}
+        status={state.status}
+        shedAbove={shedAbove}
+        className="-mx-3"
+      />
+      <PanelCardRows>
+        <PanelCardRow label="Utilisation">{utilisation}</PanelCardRow>
+      </PanelCardRows>
+      <p className="text-muted-foreground">
+        Every thread waits on a call, so it refuses requests while it still has capacity.
+      </p>
+      <CauseSentence cause={cause} />
+    </>
+  );
+}
+
+/** "Waits on Payments", with the node in the sentence as a link. */
+function CauseSentence({ cause }: CauseSentenceProps) {
+  if (cause === undefined) return null;
+  if (cause.kind === "hot-shard") return <p>One hot shard is full.</p>;
+
+  const { words, nodeId } = toNodeCauseWords(cause);
+  const sentence = capitaliseLabel(words);
+  const subject = nodeId === undefined ? undefined : ({ kind: "node", nodeId } as const);
+
+  return (
+    <p>
+      {sentence} {subject && <SubjectLink subject={subject} />}
+    </p>
   );
 }

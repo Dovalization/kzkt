@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { GRID_STEP, type SnapStep } from "@/board/grid";
-import { type Hovered } from "@/board/hovered";
+import { type Hovered, type KeptMark } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
@@ -359,6 +359,8 @@ export interface InteractionState {
    * `trafficFactor` — moving a pointer across a design does not change it.
    */
   hovered: Hovered | undefined;
+  /** The mark whose panel is kept open. See `KeptMark`. */
+  kept: KeptMark | undefined;
   /**
    * The traffic slider. Interaction state, not document state: turning the
    * traffic up asks a question about a design, it does not change one — which
@@ -480,6 +482,7 @@ export interface InteractionState {
   /** Select the edge already there, and offer the pull's ends as a second one. */
   offerSecondEdge: (edgeId: string, ends: ConnectionEnds) => void;
   setHovered: (hovered: Hovered | undefined) => void;
+  setKept: (kept: KeptMark | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
   /** Open or close the palette. `target` is the board point it was asked for. See `palettePoint`. */
@@ -571,6 +574,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       contextMenuAt: undefined,
       selection: EMPTY_SELECTION,
       hovered: undefined,
+      kept: undefined,
       trafficFactor: 1,
       sweep: undefined,
       usdPerCostUnit: undefined,
@@ -587,7 +591,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       isTrafficStripOpen: false,
       previewedComponent: undefined,
 
-      setCamera: (next) => set({ camera: next }),
+      // A kept panel stands at a point of the screen, so a move of the camera closes it.
+      setCamera: (next) => set({ camera: next, kept: undefined }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
       requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
       clearNameFocus: () => set({ nameFocusNodeId: undefined }),
@@ -648,6 +653,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       offerSecondEdge: (edgeId, ends) =>
         set({ selection: buildEdgeSelection(edgeId), secondEdgeOffer: { edgeId, ends } }),
       setHovered: (hovered) => set({ hovered }),
+      setKept: (kept) => set({ kept }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
 

@@ -432,6 +432,13 @@ export function attachKeyboardControls({
      */
     const gesture = interaction.getState().gesture;
 
+    // A kept panel is what Escape closes first. The selection under it stays.
+    if (event.key === "Escape" && interaction.getState().kept !== undefined) {
+      event.preventDefault();
+      interaction.getState().setKept(undefined);
+      return;
+    }
+
     /*
      * An edge end being held takes Escape and Delete, ahead of everything.
      *

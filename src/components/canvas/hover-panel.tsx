@@ -1,5 +1,6 @@
 "use client";
 
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -27,8 +28,20 @@ interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "sid
   hostRef: RefObject<HTMLElement | null>;
   /** The mark's own box in host coordinates, snapshotted when the hover began. */
   screen: ScreenRect;
+  /** A panel that a press or a key keeps open. Absent while the pointer only rests on the mark. */
+  kept?: KeptPanel | undefined;
   children: ReactNode;
 }
+
+export interface KeptPanel {
+  /** A panel that a key opened takes the focus, so that the key can reach what is in it. */
+  isFromKeyboard: boolean;
+  onDismiss: () => void;
+}
+
+/** The shell of a panel, hovered or kept. */
+const PANEL_SHELL =
+  "flex max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1";
 
 const HOVER_PANEL_WIDTH = {
   wide: "w-72",
@@ -39,12 +52,7 @@ const HOVER_PANEL_WIDTH = {
 export function HoverPanel({ tone, width = "wide", className, ...props }: HoverPanelProps) {
   return (
     <TooltipContent
-      className={cn(
-        "flex max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1",
-        HOVER_PANEL_WIDTH[width],
-        RING_TONE[tone],
-        className,
-      )}
+      className={cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width], RING_TONE[tone], className)}
       {...props}
     />
   );
@@ -70,6 +78,7 @@ export function MarkTooltip({
   width,
   side,
   align,
+  kept,
   children,
 }: MarkTooltipProps) {
   const anchor = {
@@ -84,6 +93,33 @@ export function MarkTooltip({
       );
     },
   };
+
+  if (kept) {
+    const shell = cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width ?? "wide"], RING_TONE[tone]);
+    // A press on the board is the board's to read: it keeps another mark's panel or closes this one.
+    const handleOpenChange = (open: boolean, details: { reason: string; event: Event }) => {
+      const { target } = details.event;
+      const isOnBoard = target instanceof Node && hostRef.current?.contains(target) === true;
+      const isDismissal =
+        details.reason === "escape-key" || (details.reason === "outside-press" && !isOnBoard);
+      if (!open && isDismissal) kept.onDismiss();
+    };
+
+    return (
+      <Popover open onOpenChange={handleOpenChange}>
+        <PopoverContent
+          anchor={anchor}
+          side={side}
+          sideOffset={6}
+          align={align}
+          className={shell}
+          initialFocus={kept.isFromKeyboard}
+        >
+          {children}
+        </PopoverContent>
+      </Popover>
+    );
+  }
 
   return (
     <TooltipProvider>
