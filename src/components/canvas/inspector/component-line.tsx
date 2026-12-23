@@ -156,7 +156,7 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
           initialFocus={false}
           finalFocus={false}
           aria-label={component.title}
-          className="w-96 gap-0 p-0"
+          className="w-96 gap-0 overflow-hidden p-0 ring-border"
           onPointerEnter={() => {
             window.clearTimeout(timerRef.current);
           }}

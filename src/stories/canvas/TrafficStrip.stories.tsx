@@ -209,7 +209,7 @@ export const DetailsNameEachClass: Story = {
       await expect(name.getBoundingClientRect().width).toBeGreaterThan(40);
     }
 
-    await details.findByText("Headroom by node", undefined, { timeout: LADDER_TIMEOUT_MS });
+    await details.findByText("If traffic grows", undefined, { timeout: LADDER_TIMEOUT_MS });
     const line = details.getByRole("dialog").querySelector("[aria-live=polite]");
     await expect(line?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
   },
@@ -232,7 +232,7 @@ export const PinsAtOneFactorShareAPin: Story = {
   },
 };
 
-/** Nothing gives way up to the top of the track: a cap that says "Headroom at least 16×", and no pin. */
+/** Nothing gives way up to the top of the track: a cap that says so, and no pin. */
 export const NothingBreaksHeadroomPast16: Story = {
   decorators: [canvasHarness({ scene: quietScene() })],
   play: async ({ canvas, userEvent }) => {
@@ -242,7 +242,7 @@ export const NothingBreaksHeadroomPast16: Story = {
     await expect(
       await within(strip).findByRole(
         "button",
-        { name: "Headroom at least 16×" },
+        { name: "If traffic grows: no limit up to 16×" },
         { timeout: LADDER_TIMEOUT_MS },
       ),
     ).toBeVisible();
@@ -344,14 +344,16 @@ export const APressOpensThePanelOfThePin: Story = {
     );
 
     await userEvent.click(pin);
-    const panel = await screen.findByRole("dialog", { name: /^Headroom 4\.25×/ });
+    const panel = await screen.findByRole("dialog", { name: /^If traffic grows: 4\.25×/ });
     await expect(within(panel).getByText("Order ledger")).toBeVisible();
     await expect(within(panel).getByText("Checkout API")).toBeVisible();
     await expect(within(panel).getByText("Bottlenecks")).toBeVisible();
     await expect(within(panel).getByText(/^refuses above/)).toBeVisible();
 
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Headroom / })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /^If traffic grows/ })).toBeNull(),
+    );
     await expect(pin).toHaveFocus();
 
     await userEvent.click(pin);
@@ -359,6 +361,8 @@ export const APressOpensThePanelOfThePin: Story = {
     await expect(within(strip).getByRole("slider", { name: "Traffic multiplier" })).toHaveValue(
       "4.25",
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Headroom / })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /^If traffic grows/ })).toBeNull(),
+    );
   },
 };

@@ -72,15 +72,14 @@ export const AnEdge: Story = {
     });
 
     await expect(await screen.findByRole("menuitem", { name: "Reverse direction" })).toBeVisible();
+    await expect(screen.queryByRole("menuitem", { name: "Add a component" })).toBeNull();
   },
 };
 
 /**
  * Add a component, which is a route to the palette rather than an edit.
  *
- * Always shown, because it is about the board rather than about whatever was
- * right-clicked. The snap step was the other such item until it moved to
- * Board settings on 2026-09-10.
+ * On the empty board only: the menu of a node or of an edge is about that thing.
  */
 export const AddNode: Story = {
   decorators: [canvasHarness({ scene: designScene() })],

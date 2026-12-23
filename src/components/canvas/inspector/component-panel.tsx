@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 
 import { SOFT_FIGURE_ICON, TYPE_ICON } from "@/components/ui/icons";
+import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Separator } from "@/components/ui/separator";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { formatCostUnits, formatRps, splitLatency } from "@/shared/lib/format";
@@ -66,13 +67,24 @@ export function ComponentPanel({ component, place }: ComponentPanelProps) {
 
   return (
     <div className="flex flex-col">
-      <header className="flex items-center gap-2 px-4 pt-4">
-        <Icon aria-hidden className="size-5 shrink-0 text-primary" />
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{component.title}</h2>
-        <span className="shrink-0 text-sm text-muted-foreground">
-          {CATEGORY_LABELS[component.category]}
-        </span>
-      </header>
+      {place === "header" ? (
+        <PanelCardHeader icon={<Icon aria-hidden />}>
+          <PanelCardTitle className="flex-1">
+            <h2 className="truncate">{component.title}</h2>
+          </PanelCardTitle>
+          <span className="shrink-0 text-sm text-muted-foreground">
+            {CATEGORY_LABELS[component.category]}
+          </span>
+        </PanelCardHeader>
+      ) : (
+        <header className="flex items-center gap-2 px-4 pt-4">
+          <Icon aria-hidden className="size-5 shrink-0 text-primary" />
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{component.title}</h2>
+          <span className="shrink-0 text-sm text-muted-foreground">
+            {CATEGORY_LABELS[component.category]}
+          </span>
+        </header>
+      )}
 
       <div className="flex flex-col gap-2 p-4 text-sm leading-relaxed">
         <p>

@@ -1,6 +1,5 @@
 "use client";
 
-import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { cn } from "@/shared/utils/cn";
 
 import { useLineDescription } from "./setting-line";
@@ -69,7 +68,7 @@ export function ReadWriteSlider({
   );
 }
 
-/** The slider alone, between its read and write tags, for a line that gives it its label. */
+/** The slider alone, for a line that gives it its label and its two figures. */
 export function ReadWriteRange({
   id,
   writeShare,
@@ -80,18 +79,14 @@ export function ReadWriteRange({
   const inputId = id === undefined ? {} : { id };
 
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
-      <RequestClassKindTag kind="read" className="text-muted-foreground" />
-      <SplitRange
-        {...inputId}
-        aria-describedby={descriptionId}
-        writeShare={writeShare}
-        disabled={disabled}
-        onWriteShareChange={onWriteShareChange}
-        className={cn(RANGE_CLASS, "h-1 bg-border accent-primary")}
-      />
-      <RequestClassKindTag kind="write" className="text-muted-foreground" />
-    </span>
+    <SplitRange
+      {...inputId}
+      aria-describedby={descriptionId}
+      writeShare={writeShare}
+      disabled={disabled}
+      onWriteShareChange={onWriteShareChange}
+      className={cn(RANGE_CLASS, "h-1 w-full bg-border accent-primary")}
+    />
   );
 }
 
@@ -118,11 +113,11 @@ function SplitRange({ writeShare, disabled, onWriteShareChange, ...inputProps }:
   );
 }
 
-function Share({ kind, percent }: ShareProps) {
+/** A figure and its word: "65% reads". */
+export function Share({ kind, percent }: ShareProps) {
   return (
-    <span className="flex items-center gap-1 font-mono text-foreground">
-      <RequestClassKindTag kind={kind} className="text-muted-foreground" />
-      {percent}%
+    <span className="whitespace-nowrap text-muted-foreground">
+      <span className="font-mono text-foreground">{percent}%</span> {kind}s
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { Gauge } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { expect } from "storybook/test";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
@@ -43,7 +43,12 @@ type Story = StoryObj<typeof meta>;
 
 /** A figure in the bar is the figure of the title. A toned bar has the icon of its status. */
 const TONES: readonly { tone: Tone; icon: ReactElement; title: string; figure: string }[] = [
-  { tone: "status-idle", icon: <Gauge aria-hidden />, title: "Headroom", figure: "≥16×" },
+  {
+    tone: "status-idle",
+    icon: <TrendingUp aria-hidden />,
+    title: "If traffic grows",
+    figure: "≥16×",
+  },
   {
     tone: "warning",
     icon: <StatusIcon aria-hidden severity="warn" />,
