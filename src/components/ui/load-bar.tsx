@@ -20,7 +20,10 @@ const FILL_OF_STATUS: Partial<Record<NodeStatus, string>> = {
 
 const METER_FILL = "bg-(--canvas-gauge)/55";
 
-/** The meter of a node's card, from edge to edge of a panel or of an inspector section. */
+/**
+ * The meter of a node's card, from edge to edge of a panel or of an inspector section. It is
+ * shorter inside an element with `data-size="card"`, which the card of a node link is.
+ */
 export function LoadBar({ reading, utilisation, status, shedAbove, className }: LoadBarProps) {
   const filledShare = Math.min(Math.max(utilisation, 0), 1);
   const fillStyle = { width: `${String(filledShare * 100)}%` };
@@ -31,7 +34,10 @@ export function LoadBar({ reading, utilisation, status, shedAbove, className }: 
   return (
     <div
       data-slot="load-bar"
-      className={cn("relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track)", className)}
+      className={cn(
+        "relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track) in-data-[size=card]:h-4",
+        className,
+      )}
     >
       <span
         aria-hidden
@@ -47,7 +53,7 @@ export function LoadBar({ reading, utilisation, status, shedAbove, className }: 
           style={tickStyle}
         />
       )}
-      <span className="relative block text-center font-mono text-xs leading-4.5 whitespace-nowrap text-canvas-label">
+      <span className="relative block text-center font-mono text-xs leading-4.5 whitespace-nowrap text-canvas-label in-data-[size=card]:leading-4">
         {reading}
       </span>
     </div>
