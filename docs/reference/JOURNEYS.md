@@ -339,9 +339,8 @@ I am the decision maker, before my first sign-in.
   is not saved until I confirm the dialog.
 - The back control returns me to the menu.
 - Each route that is not for a visitor sends me to sign in.
-- Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu, and
-  Back returns to the menu" and "sees the title and location dialog once over a new design, and
-  Escape changes nothing". `tests/starting-design.test.ts` has the name and the description of a
+- Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu,
+  edits it, and finds it again after a reload, in another tab and in the list". `tests/starting-design.test.ts` has the name and the description of a
   design from a starter. `tests/proxy.test.ts` has the routes that need an account.
 
 **D7.2. This browser keeps my design.**

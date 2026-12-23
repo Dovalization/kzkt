@@ -79,7 +79,8 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe("the pages a visitor reaches", () => {
-  test("fit a phone's width, so that nothing scrolls sideways", async ({ page }) => {
+  test("fit the width of a phone, and have no violation", async ({ page }) => {
+    const desktop = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
 
     for (const path of ["/", "/designs/import", "/scenarios", "/scenarios/checkout.fan-out"]) {
@@ -89,9 +90,8 @@ test.describe("the pages a visitor reaches", () => {
 
       expect.soft(scrollWidth, path).toBeLessThanOrEqual(390);
     }
-  });
+    if (desktop) await page.setViewportSize(desktop);
 
-  test("have no violation", async ({ page }) => {
     for (const path of ["/", "/designs/import", "/sign-in", "/scenarios"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
@@ -117,11 +117,7 @@ test.describe("the pages a visitor reaches", () => {
     await page.goto("/designs/local/public/does-not-exist");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("has no design called");
     await expectNoViolations(page, "a design that does not exist");
-  });
-});
 
-test.describe("the board", () => {
-  test("has no violation on the menu once Continue lists a design", async ({ page }) => {
     await page.goto("/designs/new");
     await waitForBoard(page);
     await closeFirstOpenDialog(page);
