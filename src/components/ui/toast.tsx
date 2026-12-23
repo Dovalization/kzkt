@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
@@ -85,6 +85,13 @@ interface NamedMessage {
   sentence?: string;
 }
 
+interface ToastHoldProps {
+  above: number;
+  /** From the top of the front card to the bottom of the last one. */
+  height: number;
+  onMove: () => void;
+}
+
 /** The title and body of a message about a thing that has a name. */
 function toNamedMessage({ action, name, thing, sentence }: NamedMessage) {
   if (name.length <= TITLE_NAME_MAX_LENGTH) {
@@ -146,8 +153,6 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
         // Hovering the pile fans it out to the real per-toast offsets the
         // primitive measures, so every card is readable and clickable.
         "data-expanded:translate-y-[calc(var(--toast-offset-y)+var(--toast-index)*0.75rem)] data-expanded:scale-100",
-        // Bridges the gap between two cards, or the pile would close as the pointer crosses it.
-        "data-expanded:before:absolute data-expanded:before:inset-x-0 data-expanded:before:bottom-full data-expanded:before:h-3 data-expanded:before:content-['']",
         "data-starting-style:-translate-y-5 data-starting-style:scale-96 data-starting-style:opacity-0",
         "data-ending-style:pointer-events-none data-ending-style:scale-94 data-ending-style:opacity-0 data-ending-style:duration-220",
         // Past the limit a card is inert, so it must not show.
@@ -247,37 +252,58 @@ const CLEAR_STEP_MS = 60;
 /**
  * The button that closes every toast, above the upper right corner of the pile. It is a small round
  * ✕ that opens into its words while the pointer or the keyboard is on it, and it is drawn only
- * while the pile is spread. The strip that holds it belongs to the pile, so that the pointer can
- * reach the button without closing the pile on the way.
+ * while the pile is spread.
  */
 function ToastClearAll({ onClear }: { onClear: () => void }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 -top-9.5 z-60 h-9.5 group-data-expanded/pile:pointer-events-auto">
-      <button
-        type="button"
-        data-slot="toast-clear-all"
-        aria-label="Clear all"
-        onClick={onClear}
-        className={cn(
-          "group/clear absolute top-0.5 right-0 flex h-6.5 w-6.5 origin-right items-center justify-center overflow-hidden rounded-full border border-foreground/28 bg-accent text-xs font-medium whitespace-nowrap text-muted-foreground outline-none",
-          "hover:w-19 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
-          "focus-visible:w-19 focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
-          "scale-70 opacity-0 transition-[opacity,scale,width] duration-[200ms,200ms,260ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
-          "group-data-expanded/pile:scale-100 group-data-expanded/pile:opacity-100",
-        )}
+    <button
+      type="button"
+      data-slot="toast-clear-all"
+      aria-label="Clear all"
+      onClick={onClear}
+      className={cn(
+        "group/clear pointer-events-none absolute -top-9 right-0 z-60 flex h-6.5 w-6.5 origin-right items-center justify-center overflow-hidden rounded-full border border-foreground/28 bg-accent text-xs font-medium whitespace-nowrap text-muted-foreground outline-none group-data-expanded/pile:pointer-events-auto",
+        "hover:w-19 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
+        "focus-visible:w-19 focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+        "scale-70 opacity-0 transition-[opacity,scale,width] duration-[200ms,200ms,260ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
+        "group-data-expanded/pile:scale-100 group-data-expanded/pile:opacity-100",
+      )}
+    >
+      <X
+        aria-hidden
+        className="absolute size-3 transition-opacity duration-150 group-hover/clear:opacity-0 group-focus-visible/clear:opacity-0 motion-reduce:transition-none"
+      />
+      <span
+        aria-hidden
+        className="absolute opacity-0 transition-opacity duration-150 group-hover/clear:opacity-100 group-focus-visible/clear:opacity-100 motion-reduce:transition-none"
       >
-        <X
-          aria-hidden
-          className="absolute size-3 transition-opacity duration-150 group-hover/clear:opacity-0 group-focus-visible/clear:opacity-0 motion-reduce:transition-none"
-        />
-        <span
-          aria-hidden
-          className="absolute opacity-0 transition-opacity duration-150 group-hover/clear:opacity-100 group-focus-visible/clear:opacity-100 motion-reduce:transition-none"
-        >
-          Clear all
-        </span>
-      </button>
-    </div>
+        Clear all
+      </span>
+    </button>
+  );
+}
+
+/** The space between two cards of a spread pile, as the cards' own offset writes it. */
+const CARD_GAP_PX = 12;
+/** How far round the cards the pile still is, and how far above them where "Clear all" sits. */
+const HOLD_MARGIN_PX = 14;
+const HOLD_ABOVE_WITH_CLEAR_ALL_PX = 38;
+
+/**
+ * An area behind a spread pile that is part of the pile, so that the pointer is never over nothing
+ * while it is in it: not between two cards, not on the way to "Clear all", and not where a card
+ * that closed was. Without it the pile folds as a card leaves, and spreads again as the next one
+ * arrives under the pointer.
+ */
+function ToastHold({ above, height, onMove }: ToastHoldProps) {
+  return (
+    <div
+      aria-hidden
+      data-slot="toast-hold"
+      onPointerMove={onMove}
+      className="pointer-events-none absolute -inset-x-3.5 z-0 group-data-expanded/pile:pointer-events-auto"
+      style={{ top: -above, height: above + height + HOLD_MARGIN_PX }}
+    />
   );
 }
 
@@ -321,6 +347,22 @@ function ToastPile() {
   const { toasts, update, close } = ToastPrimitive.useToastManager();
   const closedAtMs = useRef(Number.NEGATIVE_INFINITY);
   const openToasts = toasts.filter((item) => item.transitionStatus !== "ending");
+  const shownToasts = openToasts.filter((item) => !item.limited);
+  const pileHeight = shownToasts.reduce(
+    (total, { height = 0 }) => total + height,
+    Math.max(0, shownToasts.length - 1) * CARD_GAP_PX,
+  );
+
+  // The area keeps the height that the pile had at a press, so that it is still there when the
+  // cards have moved up. It lets go at the next move of the pointer outside them.
+  const [keptHeight, setKeptHeight] = useState(0);
+  const heldHeight = Math.max(keptHeight, pileHeight);
+  const keepHeight = () => {
+    setKeptHeight(heldHeight);
+  };
+  const clearKeptHeight = () => {
+    setKeptHeight(0);
+  };
 
   // From the back of the pile to the front, so that the card under the pointer goes last.
   const clearAll = () => {
@@ -348,6 +390,11 @@ function ToastPile() {
     });
   };
 
+  const handlePointerLeave = () => {
+    clearKeptHeight();
+    restartTimes();
+  };
+
   const restartTimesOnLeave = ({ currentTarget, relatedTarget }: FocusEvent) => {
     if (!currentTarget.contains(relatedTarget)) restartTimes();
   };
@@ -362,10 +409,18 @@ function ToastPile() {
   return (
     <ToastViewport
       className="group/pile"
-      onMouseLeave={restartTimes}
+      onMouseLeave={handlePointerLeave}
+      onPointerDownCapture={keepHeight}
       onBlur={restartTimesOnLeave}
       onClickCapture={handleEarlyPress}
     >
+      {openToasts.length > 0 && (
+        <ToastHold
+          above={openToasts.length > 1 ? HOLD_ABOVE_WITH_CLEAR_ALL_PX : HOLD_MARGIN_PX}
+          height={heldHeight}
+          onMove={clearKeptHeight}
+        />
+      )}
       {toasts.map((item) => (
         <Toast
           key={item.id}
