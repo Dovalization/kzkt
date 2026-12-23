@@ -80,7 +80,7 @@ export function LegendPopover() {
         { label: "Select all", keys: [keys.primary, "A"] },
         { label: "Bring to front", keys: ["]"] },
         { label: "Send to back", keys: ["["] },
-        { label: "Delete selection", keys: ["Delete"] },
+        { label: "Delete selection", keys: [keys.remove] },
         { label: "Undo", keys: [keys.primary, "Z"] },
         { label: "Redo", keys: [keys.primary, keys.shift, "Z"] },
       ],
@@ -213,7 +213,7 @@ export function LegendPopover() {
                   </EdgeMarker>
                 }
                 label="Awaited"
-                meaning="Asynchronous, and the caller waits for the reply."
+                meaning="Asynchronous, and the caller waits for a reply."
               />
             </LegendSection>
 

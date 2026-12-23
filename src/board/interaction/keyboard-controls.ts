@@ -609,6 +609,8 @@ export function attachKeyboardControls({
       const isDuplicateOrSelectAll = key === "d" || key === "a";
       if (isPlainAccel && isDuplicateOrSelectAll) {
         event.preventDefault();
+        // A held key would duplicate the copies, again and again, each a step of undo.
+        if (event.repeat) return;
         if (key === "d") onDuplicateKey();
         else onSelectAllKey();
         return;
