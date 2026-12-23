@@ -12,6 +12,7 @@ import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import {
   listBranches,
+  listRemoteTrackingBranches,
   readCurrentBranch,
   readRemoteTrackingOid,
 } from "@/workspace/storage/refs";
@@ -264,6 +265,14 @@ const withTwoBranches = async (name: string) => {
 };
 
 describe("a repository with more than one branch", () => {
+  it("is cloned with each branch of the remote", async () => {
+    const { remote, id } = await withTwoBranches("cloned-branches");
+
+    await ensureClone("ws-cloned-branches", id, remote.origin, "main");
+
+    expect(await listRemoteTrackingBranches("ws-cloned-branches", id)).toContain("sale");
+  });
+
   it("keeps the local branch when the copy is opened at a branch that only the remote has", async () => {
     const { remote, id } = await withTwoBranches("opened-again");
     await ensureClone("ws-opened-again", id, remote.origin, "main");
