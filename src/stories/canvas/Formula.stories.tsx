@@ -99,23 +99,26 @@ export const ThreadPoolCeiling: Story = {
 
 const BREAKS_AFTER = "=/÷×+−,";
 
+const listTexts = (node: Node): Text[] =>
+  node instanceof Text ? [node] : [...node.childNodes].flatMap(listTexts);
+
 /** The characters at which a line begins, found from where each one is drawn. */
 const lineStartIndexes = (paragraph: HTMLElement): number[] => {
-  const text = paragraph.firstChild;
-  if (!text || text.nodeType !== Node.TEXT_NODE) throw new Error("the equation should be one text");
   const range = document.createRange();
-  const tops = Array.from({ length: text.textContent?.length ?? 0 }, (_, index) => {
-    range.setStart(text, index);
-    range.setEnd(text, index + 1);
-    return range.getBoundingClientRect().top;
-  });
+  const tops = listTexts(paragraph).flatMap((text) =>
+    Array.from({ length: text.length }, (_, index) => {
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      return range.getBoundingClientRect().top;
+    }),
+  );
 
   return tops.flatMap((top, index) => (top > (tops[index - 1] ?? -Infinity) + 2 ? [index] : []));
 };
 
 /**
- * The panel at half its width, so that the formula has to wrap. A line ends after an
- * operator, never inside a figure or the words of a term.
+ * The panel at half its width, so that the formula has to wrap. A line ends after an operator, or
+ * before "=", never after it, inside a figure or inside the words of a term.
  */
 export const FormulaWrapsAfterAnOperator: Story = {
   args: {
@@ -140,7 +143,9 @@ export const FormulaWrapsAfterAnOperator: Story = {
     await expect(starts.length).toBeGreaterThan(1);
     for (const start of starts.slice(1)) {
       const lineEnd = content.slice(0, start).trimEnd().slice(-1);
-      await expect(BREAKS_AFTER).toContain(lineEnd);
+      const isBeforeTheResult = content.slice(start).trimStart().startsWith("=");
+      await expect(lineEnd).not.toBe("=");
+      if (!isBeforeTheResult) await expect(BREAKS_AFTER).toContain(lineEnd);
     }
   },
 };
