@@ -240,12 +240,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               <PopoverContent
                 aria-label="Request classes"
                 align="start"
-                className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0 ring-border"
+                className="max-h-(--available-height) w-96 gap-0 overflow-hidden p-0 ring-border"
               >
                 <PanelCardHeader>
                   <PopoverTitle render={<PanelCardTitle />}>Request classes</PopoverTitle>
                 </PanelCardHeader>
-                <PanelCardBody className="gap-4">
+                <PanelCardBody className="min-h-0 gap-4 overflow-y-auto">
                   {isLocked && (
                     <p className="text-muted-foreground">
                       Fixed by <span className="text-foreground">{scenario.title}</span> — not
@@ -287,17 +287,19 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
             <PopoverContent
               aria-label="Traffic details"
               align="end"
-              className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0"
+              className="max-h-(--available-height) w-96 gap-0 overflow-hidden p-0"
             >
               <PanelCardHeader>
                 <PanelCardTitle>Traffic details</PanelCardTitle>
               </PanelCardHeader>
-              <div className="p-4 empty:hidden">
-                <RequestClassLatencies />
-              </div>
-              {/* A line parts two sections, so there is none directly under the title bar. */}
-              <div className="p-4 [div:not(:empty)+&]:border-t [div:not(:empty)+&]:border-border">
-                <HeadroomPanel headroom={headroom} />
+              <div className="min-h-0 overflow-y-auto">
+                <div className="p-4 empty:hidden">
+                  <RequestClassLatencies />
+                </div>
+                {/* A line parts two sections, so there is none directly under the title bar. */}
+                <div className="p-4 [div:not(:empty)+&]:border-t [div:not(:empty)+&]:border-border">
+                  <HeadroomPanel headroom={headroom} />
+                </div>
               </div>
             </PopoverContent>
           </Popover>
