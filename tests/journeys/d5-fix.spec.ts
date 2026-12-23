@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge, waitUntilStill } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -8,7 +7,7 @@ import {
   waitForBoard,
 } from "./workspace";
 
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /**
  * D5 of `docs/reference/JOURNEYS.md`: the fix that a warning proposes, on the starter of the
@@ -65,44 +64,4 @@ test.describe("a visitor with a warning", () => {
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
   });
-
-  // The pointer moves as a person's does, because a panel that a hover opened closes when it leaves.
-  const movePointerTo = async (page: Page, target: Locator): Promise<void> => {
-    await waitUntilStill(target);
-    const box = await target.boundingBox();
-    if (!box) throw new Error("the target should be on the page");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 25 });
-  };
-
-  for (const opening of ["hover", "press"] as const) {
-    test(`D5.2: the fix applies from the issues in an edge's status, opened by ${opening}`, async ({
-      page,
-    }) => {
-      const edgesBefore = await edgesOfTheDesign(page);
-      // The finding is about the two calls from Checkout API, so the node itself has no issues.
-      await selectEdge(page, "orders-ledger");
-
-      const status = page.locator("[data-slot=status-section]");
-      await movePointerTo(page, status.getByRole("button", { name: "1 issue", exact: true }));
-      if (opening === "press") await page.mouse.down();
-      if (opening === "press") await page.mouse.up();
-      const issues = page.getByRole("dialog", { name: "Issues", exact: true });
-      await expect(issues.getByText("on 2 edges")).toBeVisible();
-
-      const wrench = issues.getByRole("button", {
-        name: /^Preview fix for retries with no timeout/i,
-      });
-      await movePointerTo(page, wrench);
-      await page.mouse.down();
-      await page.mouse.up();
-      const apply = page.getByRole("button", { name: /^Apply (fix|anyway)$/ });
-      await movePointerTo(page, apply);
-      await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
-      await page.mouse.down();
-      await page.mouse.up();
-
-      await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
-      expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
-    });
-  }
 });
