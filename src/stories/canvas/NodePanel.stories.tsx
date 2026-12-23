@@ -6,7 +6,14 @@ import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 import { components, registryVersion } from "@/components/canvas/registry";
 
-import { canvasHarness, designScene, NODE, seededDesign, solveSeeded } from "./harness";
+import {
+  AFTER_THE_SOLVE,
+  canvasHarness,
+  designScene,
+  NODE,
+  seededDesign,
+  solveSeeded,
+} from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -97,9 +104,7 @@ export const AutoscaleTargetPlaceholderFits: Story = {
   },
 };
 
-const HEADROOM_TIMEOUT_MS = 20000;
-/** A story that sets the traffic waits for the solve of that traffic, which a busy machine delays. */
-const AFTER_THE_SOLVE = { timeout: HEADROOM_TIMEOUT_MS } as const;
+const HEADROOM_TIMEOUT_MS = AFTER_THE_SOLVE.timeout;
 
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
@@ -250,10 +255,12 @@ export const StatusOfANodeWithNoTraffic: Story = {
     const section = canvasElement.querySelector("[data-slot=status-section]");
     await expect(section).toHaveAttribute("data-compact", "true");
     // The caller's own traffic comes from the solve at 0×, which a worker answers after the mount.
-    await waitFor(() =>
-      expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
-        /sends nothing$/,
-      ),
+    await waitFor(
+      () =>
+        expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+          /sends nothing$/,
+        ),
+      AFTER_THE_SOLVE,
     );
     await expect(section?.querySelector("[data-slot=status-corner-name]")).toHaveTextContent(
       "Capacity",

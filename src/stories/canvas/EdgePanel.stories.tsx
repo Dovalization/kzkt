@@ -4,7 +4,15 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 import { components, registryVersion } from "@/components/canvas/registry";
 
-import { canvasHarness, designScene, EDGE, NODE, seededDesign, solveSeeded } from "./harness";
+import {
+  AFTER_THE_SOLVE,
+  canvasHarness,
+  designScene,
+  EDGE,
+  NODE,
+  seededDesign,
+  solveSeeded,
+} from "./harness";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -61,10 +69,12 @@ export const CarriesNothing: Story = {
     const section = canvasElement.querySelector("[data-slot=status-section]");
     await expect(section).toHaveAttribute("data-compact", "true");
     // The caller's own traffic comes from the solve at 0×, which a worker answers after the mount.
-    await waitFor(() =>
-      expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
-        /sends nothing$/,
-      ),
+    await waitFor(
+      () =>
+        expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+          /sends nothing$/,
+        ),
+      AFTER_THE_SOLVE,
     );
     await expect(section?.querySelector("[data-slot=status-corner]")).toBeNull();
     // With no corner, the word and its way out still stand in one column.
@@ -247,9 +257,6 @@ export const BreakerAndFallback: Story = {
     ).toBeNull();
   },
 };
-
-/** The traffic of a story is a new solve, which a busy machine delays. */
-const AFTER_THE_SOLVE = { timeout: 20000 } as const;
 
 const openSource = async (canvasElement: HTMLElement, reading: string, panelName = reading) => {
   const mark = await within(canvasElement).findByRole(
