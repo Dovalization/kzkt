@@ -2,7 +2,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
 
-import { BoardHost, canvasHarness, designScene, markAt, NODE } from "./harness";
+import { AFTER_THE_SOLVE, BoardHost, canvasHarness, designScene, markAt, NODE } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -45,7 +45,7 @@ export const UnderLoad: Story = {
     // `role="tooltip"`, and this is the attribute `ui/tooltip.tsx` stamps.
     await waitFor(() => {
       expect(document.querySelector('[data-slot="tooltip-content"]')).not.toBeNull();
-    });
+    }, AFTER_THE_SOLVE);
   },
   decorators: [
     canvasHarness({
