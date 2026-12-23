@@ -1,13 +1,9 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
-import { SessionWatch } from "@/components/auth/session-watch";
-import { SignOutListener } from "@/components/auth/sign-out-listener";
-import { clearWorkspaceKeys, readWorkspaceKey } from "@/workspace/storage/workspace-key";
-
 vi.unmock("@/workspace/storage/workspace-key");
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
+const openHomeFresh = vi.fn();
+vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: () => openHomeFresh() }));
 
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url");
 const SESSION = { user: { name: "Ada" }, expires: "2027-01-01T00:00:00.000Z" };
@@ -26,17 +22,22 @@ const signOutInAnotherTab = async () => {
 };
 
 /** What every page of the app mounts, and what a page adds when it shows the account. */
-const openTab = ({ isForAccount }: { isForAccount: boolean }) =>
+const openTab = async ({ isForAccount }: { isForAccount: boolean }) => {
+  // A page leaves once, so each test has its own copy of the modules.
+  vi.resetModules();
+  const { SessionWatch } = await import("@/components/auth/session-watch");
+  const { SignOutListener } = await import("@/components/auth/sign-out-listener");
   render(
     <>
       {isForAccount && <SessionWatch workspaceId="1001" />}
       <SignOutListener />
     </>,
   );
+  return await import("@/workspace/storage/workspace-key");
+};
 
 beforeEach(() => {
-  clearWorkspaceKeys();
-  vi.mocked(openHomeFresh).mockClear();
+  openHomeFresh.mockClear();
   vi.stubGlobal("fetch", answerFetch);
 });
 
@@ -46,7 +47,7 @@ afterEach(() => {
 
 describe("a tab, when another tab signs out", () => {
   it("leaves where it shows the account, also with no key, as Connections has none", async () => {
-    openTab({ isForAccount: true });
+    await openTab({ isForAccount: true });
 
     await signOutInAnotherTab();
 
@@ -54,17 +55,17 @@ describe("a tab, when another tab signs out", () => {
   });
 
   it("leaves where it holds a key and does not show the account, as an error page", async () => {
-    openTab({ isForAccount: false });
+    const { holdsWorkspaceKey, readWorkspaceKey } = await openTab({ isForAccount: false });
     await readWorkspaceKey("1001");
 
     await signOutInAnotherTab();
 
     expect(openHomeFresh).toHaveBeenCalled();
-    expect(clearWorkspaceKeys()).toBe(false);
+    expect(holdsWorkspaceKey()).toBe(false);
   });
 
   it("stays where it is for a visitor, whose designs are not the account's", async () => {
-    openTab({ isForAccount: false });
+    await openTab({ isForAccount: false });
 
     await signOutInAnotherTab();
 

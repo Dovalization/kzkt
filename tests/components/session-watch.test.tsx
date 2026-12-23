@@ -1,12 +1,12 @@
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { openHomeAfterSignOut } from "@/components/auth/open-home-after-sign-out";
 import { SessionWatch } from "@/components/auth/session-watch";
 import { announceSignOut } from "@/workspace/storage/sign-out";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
+vi.mock("@/components/auth/open-home-after-sign-out", () => ({ openHomeAfterSignOut: vi.fn() }));
 vi.mock("@/workspace/storage/sign-out", () => ({
   announceSignOut: vi.fn(),
   subscribeToSignOut: () => () => undefined,
@@ -29,7 +29,7 @@ const showTab = () => {
 const waitForAnswer = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
-  vi.mocked(openHomeFresh).mockClear();
+  vi.mocked(openHomeAfterSignOut).mockClear();
   vi.mocked(announceSignOut).mockClear();
 });
 
@@ -52,7 +52,7 @@ describe("a tab whose session ended without the account menu", () => {
     render(<SessionWatch workspaceId="ada" />);
 
     await waitFor(() => {
-      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
     });
     expect(fetchSession).toHaveBeenCalledTimes(1);
   });
@@ -63,7 +63,7 @@ describe("a tab whose session ended without the account menu", () => {
     showTab();
 
     await waitFor(() => {
-      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
     });
     expect(announceSignOut).toHaveBeenCalledWith("ada");
     expect(fetchSession).toHaveBeenCalledWith("/api/auth/session", { cache: "no-store" });
@@ -75,7 +75,7 @@ describe("a tab whose session ended without the account menu", () => {
     announceIfUnauthorized(401);
 
     await waitFor(() => {
-      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
     });
   });
 });
@@ -88,7 +88,7 @@ describe("a tab whose session is still there", () => {
     showTab();
     await waitForAnswer();
 
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
     expect(announceSignOut).not.toHaveBeenCalled();
   });
 
@@ -99,7 +99,7 @@ describe("a tab whose session is still there", () => {
     await waitForAnswer();
 
     expect(fetchSession).toHaveBeenCalledTimes(1);
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
   });
 
   it("stays where it is when the question itself fails", async () => {
@@ -112,6 +112,6 @@ describe("a tab whose session is still there", () => {
     showTab();
     await waitForAnswer();
 
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
   });
 });

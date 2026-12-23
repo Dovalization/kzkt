@@ -18,7 +18,7 @@ const heldKey = vi.hoisted(() => ({ current: undefined as Promise<CryptoKey> | u
 
 vi.mock("@/workspace/storage/workspace-key", () => ({
   readWorkspaceKey: () => heldKey.current,
-  clearWorkspaceKeys: () => false,
+  clearWorkspaceKeys: () => {},
 }));
 
 vi.mock("@/components/designs/save-as-file", () => ({ saveAsFile: vi.fn() }));

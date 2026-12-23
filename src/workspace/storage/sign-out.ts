@@ -1,6 +1,5 @@
 import { clearRememberedBranches } from "@/workspace/storage/last-branch";
 import { clearRecentDesigns } from "@/workspace/storage/recent";
-import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
 
 const CHANNEL_NAME = "kzkt-sign-out";
 
@@ -8,11 +7,10 @@ const CHANNEL_NAME = "kzkt-sign-out";
 const PAGE_ID = crypto.randomUUID();
 
 /**
- * Forgets this tab's keys and the names of the account's designs, and tells the other tabs to
- * forget their keys. `null` is an account with no local designs.
+ * Forgets the names of the account's designs, and tells the other tabs that the session ended.
+ * `null` is an account with no local designs. Each tab forgets its own keys as it leaves.
  */
 export const announceSignOut = (workspaceId: string | null): void => {
-  clearWorkspaceKeys();
   if (workspaceId !== null) {
     clearRecentDesigns(workspaceId);
     clearRememberedBranches(workspaceId);

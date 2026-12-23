@@ -7,7 +7,10 @@ import { ChevronDown, FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import {
+  forgetKeysOnceWritten,
+  openHomeAfterSignOut,
+} from "@/components/auth/open-home-after-sign-out";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,12 +54,15 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
       // are forgotten even when the server could not be reached.
       try {
         await signOutOfAccount();
+      } catch (error) {
+        await forgetKeysOnceWritten();
+        throw error;
       } finally {
         announceSignOut(workspaceId);
       }
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's
       // open store and its index of the account's local designs in memory.
-      openHomeFresh();
+      await openHomeAfterSignOut();
     });
   };
 

@@ -45,15 +45,6 @@ describe("a sign-out in another tab", () => {
     expect(handleInOther).toHaveBeenCalledTimes(1);
     expect(handleInSigningOut).not.toHaveBeenCalled();
   });
-
-  it("makes the tab that signs out forget its own key too", async () => {
-    const tab = await openTab();
-    await tab.readWorkspaceKey("1001");
-    tab.announceSignOut("1001");
-    await tab.readWorkspaceKey("1001");
-
-    expect(fetchKey).toHaveBeenCalledTimes(2);
-  });
 });
 
 /** The node project has no `localStorage`, so a `Map` stands in for it. */

@@ -293,21 +293,46 @@ test.describe("local designs kept before they were encrypted", () => {
 });
 
 test.describe("a sign-out in another tab", () => {
-  test("sends a tab that shows a local design to the start page", async ({ page }) => {
+  test("sends each tab of the account to the start page, and keeps what was typed there", async ({
+    page,
+  }) => {
     await emptyWorkspace(page);
     const opened = await newDesign(page, "Open elsewhere");
+    await page.evaluate(() => {
+      const node = window.designStore?.getState().design.nodes[0];
+      if (!node) throw new Error("The design has no node");
+      window.interactionStore
+        ?.getState()
+        .setSelection({ nodes: new Set([node.id]), edges: new Set(), groups: new Set() });
+    });
+    // The field still has the focus, so nothing has written its text yet.
+    await page.getByRole("textbox", { name: "Notes" }).fill("half a sentence");
+    const connections = await page.context().newPage();
+    await connections.goto("/connections");
 
     const menu = await page.context().newPage();
     await menu.goto("/designs");
     await menu.getByRole("button", { name: /^Account:/ }).click();
     await menu.getByRole("menuitem", { name: "Sign out" }).click();
 
-    await page.waitForURL((url) => url.pathname === "/");
-    expect(new URL(page.url()).pathname).not.toBe(opened.address);
-    await expect(page.getByRole("button", { name: /^Account:/ })).toBeHidden();
-    await expect(page.getByText("Sign in with GitHub")).toBeVisible();
+    for (const tab of [page, connections]) {
+      await tab.waitForURL((url) => url.pathname === "/");
+      await expect(tab.getByRole("button", { name: /^Account:/ })).toBeHidden();
+      await expect(tab.getByText("Sign in with GitHub")).toBeVisible();
+    }
+
+    await page.goto("/sign-in");
+    await page.getByLabel("Sign in as this email address").fill("journeys@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+    await page.goto(opened.address);
+    await waitForBoard(page);
+    const notes = () =>
+      page.evaluate(() => window.designStore?.getState().design.nodes.map((node) => node.notes));
+    await expect.poll(notes).toEqual(["half a sentence"]);
     // An app page that is still open can hold a database, and the delete would wait on it.
     await menu.close();
+    await connections.close();
     await emptyWorkspace(page);
   });
 
