@@ -1752,27 +1752,32 @@ the label.
 **The readings of an edge.** They follow the rules of a node: the status with its cause, then how
 much, how long and how it fails.
 
-- The status is one row of the health card, with the same sizes, the same line to the cause and the
+- The status is a section, as on a node, with the same sizes, the same line to the way out and the
   same panel. It always shows, so the readings move only by the line of a cause.
   - "Failing" starts at 1% errors. Its cause is the largest reason: "from Event store", "timed out
-    at 250ms" or "breaker open".
+    at 250ms", or "breaker open 40% of the time" when the design gives the breaker's open share.
   - "Retrying" starts where the board draws an edge as retrying, at 1.05×. Its figure is the
-    amplification, and its cause is the node that the retries go to: "on Order ledger".
+    amplification, and its cause is the calls that go to the node: "1.16× calls to Order ledger".
   - An edge that fails and retries reads "Failing", because a lost call is worse than a retried one.
-  - "Healthy" has no figure and no cause.
-- The readings are "Carries", "Caller wait p50", "Caller wait p99" and "Errors". An async edge that
-  nobody waits on has only "Carries" and "Errors".
+  - "Healthy" has no figure and no cause. Its way out is "no issues", or the issues on the edge.
+- "Carries" and its rate are in the corner. The bar under the two lines gives the reads and the
+  writes, each as wide as its share. R is at the left end and W at the right end. One kind is in
+  the centre.
+- The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait keeps the
+  full name, "Caller wait p99". An async edge that nobody waits on reads "Wait: none" at the left. A
+  call to a node that answers nothing reads "Wait: no response", because the wait that the solver
+  gives there is for no answer.
 - A reading with a cause has a dotted name, as on a node.
   - Carries: the retries, the rate with them, the amplification and the answers that come later than
     the timeout. The name has its dotted line only when there are some.
-  - Caller wait p99: the p99 of the node at the other end, the network, the attempts and the
+  - Wait p99: the p99 of the node at the other end, the network, the attempts and the
     timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2
     calls". With retries the solver gives no such term, and the row is "Calls at once". When the caller waits longest on this call, the panel says so and names the request
     classes. The name then has its dotted line on a healthy edge too.
   - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
     refuses. The three add up to the figure.
 - The header folds on scroll, as the header of a node. It keeps the two names, the status and three
-  readings: "Carries", "Caller wait p99" and "Errors". The card has one tile, so the tile has the
+  readings: "Carries", "Wait p99" and "Errors". The card has one tile, so the tile has the
   word, the figure and its unit: "Failing 54% errors". When the names are too long, each one is cut
   at its own end. The call and the label fold away, and a label in edit keeps its draft.
 - "Answers later than 60ms" is a share of the answers. "Timed out at 60ms", in the panel of Errors, is

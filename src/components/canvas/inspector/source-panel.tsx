@@ -16,6 +16,8 @@ interface SourcePanelProps {
   /** The reading that it explains, as its row writes it: "p99". Its name opens the panel. */
   reading: string;
   value: string;
+  /** A shorter name for the trigger, where its row has less room: "Wait p99". */
+  label?: string | undefined;
   /** A function gets `close`, for content that closes the panel when it is used. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -42,12 +44,12 @@ interface CallLabelProps {
 }
 
 /** The dotted name of a figure that has a cause, and the panel that it opens. */
-export function SourcePanel({ reading, value, children }: SourcePanelProps) {
+export function SourcePanel({ reading, value, label = reading, children }: SourcePanelProps) {
   return (
     <span className="self-center">
       <InfoPopover
-        label={reading}
-        buttonLabel={`Why ${reading} is ${value}`}
+        label={label}
+        buttonLabel={`Why ${label} is ${value}`}
         popoverLabel={reading}
         side="left"
         sideOffset={12}

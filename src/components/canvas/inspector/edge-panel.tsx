@@ -37,8 +37,9 @@ import {
 } from "./edge-fields";
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
-import { CompactHealthCard, HealthCard } from "./health-card";
-import { CompactHeader, HeaderReadings, InspectorHeader } from "./inspector-header";
+import { EdgeStatusSection } from "./edge-status";
+import { CompactHealthCard } from "./health-card";
+import { CompactHeader, InspectorHeader } from "./inspector-header";
 import { NotesFieldBody } from "./notes-field-body";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
@@ -591,9 +592,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </div>
         <SecondEdgeOffer edgeId={edge.id} />
       </header>
-      {readings && (
-        <HeaderReadings card={<HealthCard cells={statusCells} />} readings={readings.all} />
-      )}
+      {readings && state && <EdgeStatusSection edge={edge} state={state} readings={readings} />}
     </>
   );
   const compactHeader = (

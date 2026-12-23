@@ -1,4 +1,3 @@
-import { getNodeDisplayName } from "kzkt/design/display-name";
 import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
 import { RotateCw } from "lucide-react";
 
@@ -18,7 +17,6 @@ import {
   formatRps,
 } from "@/shared/lib/format";
 
-import { components } from "../registry";
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { CauseLine, type CauseWords, formatCause } from "./cause-line";
@@ -48,7 +46,7 @@ interface EdgeReadingsInput {
   waitedOnForClasses: string | undefined;
 }
 
-interface EdgeReadings {
+export interface EdgeReadings {
   statusCell: HealthCellWords;
   /** Every reading, in the order how much, how long and how it fails. */
   all: HeaderReading[];
@@ -74,13 +72,21 @@ const formatAmplification = (state: EdgeState): string => `${state.amplification
 const describeTimeouts = (timeoutMs: number | undefined): string =>
   timeoutMs === undefined ? "timed out" : `timed out at ${formatLatency(timeoutMs)}`;
 
+/** The breaker's open share is a figure the design states, so the words can give it. */
+const describeBreaker = (edge: Edge): string => {
+  const openShare = edge.circuitBreaker?.openShare;
+  if (openShare === undefined) return "breaker open";
+  const openPercent = String(Math.round(openShare * 100));
+  return `breaker open ${openPercent}% of the time`;
+};
+
 const toFailureWords = (
   failure: CallFailure,
   edge: Edge,
   timeoutMs: number | undefined,
 ): CauseWords => {
   if (failure === "timeout") return { words: describeTimeouts(timeoutMs) };
-  if (failure === "breaker") return { words: "breaker open" };
+  if (failure === "breaker") return { words: describeBreaker(edge) };
   return { words: "from", nodeId: edge.to.nodeId };
 };
 
@@ -111,9 +117,8 @@ const buildStatusCell = (
   const captionLabel = capitaliseLabel(caption);
   const cause: CauseWords = isFailing
     ? toFailureWords(findCallFailure(state), edge, timeoutMs)
-    : { words: "on", nodeId: edge.to.nodeId };
+    : { words: `${formatAmplification(state)} calls to`, nodeId: edge.to.nodeId };
   const figure = <span className={TEXT_TONE[tone]}>{figureText}</span>;
-  const targetName = getNodeDisplayName(edge.to.nodeId, design, components);
 
   return {
     ...base,
@@ -133,11 +138,15 @@ const buildStatusCell = (
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />
-        {cause.nodeId === undefined ? (
-          <PanelLine>{capitaliseLabel(cause.words)}.</PanelLine>
-        ) : (
-          <PanelRow label={isFailing ? "Errors from" : "Retries on"} value={targetName} isWords />
-        )}
+        <PanelLine>
+          {capitaliseLabel(cause.words)}
+          {cause.nodeId !== undefined && (
+            <>
+              {" "}
+              <SubjectLink subject={{ kind: "node", nodeId: cause.nodeId }} />
+            </>
+          )}
+        </PanelLine>
       </>
     ),
   };
@@ -227,7 +236,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const attemptsText = String(attemptCount);
   const networkMs = edge.networkMs ?? 0;
   return (
-    <SourcePanel reading="Caller wait p99" value={waitText}>
+    <SourcePanel reading="Caller wait p99" label="Wait p99" value={waitText}>
       {target && (
         <LatencyRow
           label={<CallLabel verb="p99 of" nodeId={edge.to.nodeId} />}
@@ -299,11 +308,11 @@ export const useEdgeReadings = ({
     source: buildCarriesPanel(input),
   };
   const waitP50 = callerWaitMs && {
-    label: "Caller wait p50",
+    label: "Wait p50",
     value: formatLatency(callerWaitMs.p50),
   };
   const waitP99 = callerWaitMs && {
-    label: "Caller wait p99",
+    label: "Wait p99",
     value: formatLatency(callerWaitMs.p99),
     source: buildWaitPanel(input, callerWaitMs.p99),
   };

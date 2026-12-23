@@ -98,6 +98,33 @@ export const FromAnImport: Story = {
   },
 };
 
+/** The status of an edge is a section as a node's is: what it carries, its reads and writes, its waits. */
+export const StatusHasTheReadsAndWrites: Story = {
+  args: argsFor(EDGE.ordersToLedger, 1),
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector<HTMLElement>("[data-slot=status-section]");
+    if (!section) throw new Error("the edge should have a status section");
+    const status = within(section);
+    await expect(status.getByRole("img", { name: /^(Reads|Writes) [\d.]+k? rps/ })).toBeVisible();
+    for (const label of ["Carries", "Wait p50", "Wait p99", "Errors"]) {
+      await expect(status.getByText(label)).toBeVisible();
+    }
+  },
+};
+
+/** Nobody waits on an async call, so its wait is words rather than a figure. */
+export const AsyncSaysNobodyWaits: Story = {
+  args: argsFor(EDGE.ordersToNotify, 1),
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector<HTMLElement>("[data-slot=status-section]");
+    if (!section) throw new Error("the edge should have a status section");
+    const status = within(section);
+    await expect(status.getByText("Wait").nextSibling).toHaveTextContent(/^none$/);
+    await expect(status.queryByText("Wait p99")).toBeNull();
+    await expect(status.getByText("Errors")).toBeVisible();
+  },
+};
+
 const awaited = argsFor(EDGE.ordersToNotify, 1);
 
 /** An asynchronous call that the caller still waits on, as a request and its reply. */
@@ -162,7 +189,7 @@ export const Retrying: Story = {
   decorators: [canvasHarness({ trafficFactor: 8 })],
   play: async ({ canvasElement }) => {
     const status = await within(canvasElement).findByRole("button", {
-      name: "Retrying, 1.16× amplification, on Order ledger",
+      name: "Retrying, 1.16× amplification, 1.16× calls to Order ledger",
     });
     await expect(status).toBeVisible();
 
@@ -171,7 +198,7 @@ export const Retrying: Story = {
     await expect(carries.getByText("Sent in all").nextSibling).toHaveTextContent("2.0k rps");
 
     await userEvent.keyboard("{Escape}");
-    const wait = await openSource(canvasElement, "Caller wait p99");
+    const wait = await openSource(canvasElement, "Wait p99");
     await expect(wait.getByText("Attempts, at most").nextSibling).toHaveTextContent("3");
     await expect(wait.getByText(/waits longest on this call for Orders\.$/)).toBeVisible();
   },
@@ -233,20 +260,22 @@ export const HeaderCompact: Story = {
     await panel.findByRole("button", { name: /^Why Carries is/ }, AFTER_THE_SOLVE);
 
     scrollTo(canvasElement, 60);
-    await waitFor(() => expect(panel.queryByText("Caller wait p50")).toBeNull());
+    await waitFor(() => expect(panel.queryByText("Wait p50")).toBeNull());
     await expect(
       panel.getByRole("heading", { level: 2, name: "Checkout API to Order ledger" }),
     ).toBeVisible();
     await expect(
-      panel.getByRole("button", { name: "Retrying, 1.16× amplification, on Order ledger" }),
+      panel.getByRole("button", {
+        name: "Retrying, 1.16× amplification, 1.16× calls to Order ledger",
+      }),
     ).toHaveTextContent(/^Retrying 1\.16× amplification$/);
-    for (const label of ["Carries", "Caller wait p99", "Errors"]) {
+    for (const label of ["Carries", "Wait p99", "Errors"]) {
       await expect(panel.getByText(label, { selector: "dt" })).toBeVisible();
     }
     await expect(panel.queryByRole("button", { name: /^Call: / })).toBeNull();
 
     scrollTo(canvasElement, 10);
-    await waitFor(() => expect(panel.getByText("Caller wait p50")).toBeVisible());
+    await waitFor(() => expect(panel.getByText("Wait p50")).toBeVisible());
   },
 };
 
@@ -266,17 +295,17 @@ export const ALabelBeingTypedHoldsTheHeader: Story = {
     await expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue(
       "record the sale twice a day",
     );
-    await expect(panel.getByText("Caller wait p50")).toBeVisible();
+    await expect(panel.getByText("Wait p50")).toBeVisible();
 
     // The focus goes back to the label, so the header holds its form until the focus leaves it.
     await userEvent.keyboard("{Enter}");
     const label = panel.getByRole("button", { name: "record the sale" });
     await waitFor(() => expect(label).toHaveFocus());
-    await expect(panel.getByText("Caller wait p50")).toBeVisible();
+    await expect(panel.getByText("Wait p50")).toBeVisible();
     await expect(canvasElement.querySelector("[data-slot=sidebar-content]")?.scrollTop).toBe(60);
 
     label.blur();
-    await waitFor(() => expect(panel.queryByText("Caller wait p50")).toBeNull());
+    await waitFor(() => expect(panel.queryByText("Wait p50")).toBeNull());
   },
 };
 
