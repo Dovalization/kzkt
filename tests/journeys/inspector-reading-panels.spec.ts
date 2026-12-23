@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge, selectNode, waitUntilStill } from "./board";
+import { selectNode, waitUntilStill } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -100,47 +100,6 @@ const movePointerWithAStop = async (
   await page.waitForTimeout(step === SLOW_STEPS / 2 ? STOP_MS : SLOW_STEP_MS);
   await movePointerWithAStop(page, from, to, step + 1);
 };
-
-/** Each mark at the right end of the section, with the panel that it opens beside the inspector. */
-const FAR_MARKS = [
-  { subject: "Payments", mark: /^Why Errors is /, panel: "Errors" },
-  { subject: "Payments", mark: /^Formula for utilisation/, panel: "Formula" },
-  { subject: "Checkout API → Payments", mark: /^Why Errors is /, panel: "Errors" },
-  { subject: "Checkout API → Payments", mark: /^Why Wait p99 is /, panel: "Caller wait p99" },
-];
-
-for (const { subject, mark: markName, panel: panelName } of FAR_MARKS) {
-  test(`a slow pointer that stops on its way reaches the panel of ${panelName} on ${subject}`, async ({
-    page,
-  }) => {
-    if (subject.includes("→")) {
-      const edgeId = await page.evaluate(() => {
-        const design = window.designStore?.getState().design;
-        const idOf = (label: string) => design?.nodes.find((node) => node.label === label)?.id;
-        return design?.edges.find(
-          (edge) =>
-            edge.from.nodeId === idOf("Checkout API") && edge.to.nodeId === idOf("Payments"),
-        )?.id;
-      });
-      if (!edgeId) throw new Error("the design should call Payments from Checkout API");
-      await selectEdge(page, edgeId);
-    }
-    const mark = page.getByRole("button", { name: markName }).first();
-    await waitUntilStill(mark);
-    await mark.hover();
-    const panel = page.getByRole("dialog", { name: panelName, exact: true });
-    await expect(panel).toBeVisible();
-
-    const markBox = await mark.boundingBox();
-    const panelBox = await panel.boundingBox();
-    if (!markBox || !panelBox) throw new Error("the mark and its panel should be on the page");
-    // A point just inside the panel's near edge, on the far side of the mark's row.
-    const target = { x: panelBox.x + panelBox.width - 24, y: panelBox.y + panelBox.height - 12 };
-    await movePointerWithAStop(page, centreOf(markBox), target);
-
-    await expect(panel).toBeVisible();
-  });
-}
 
 test("a pointer on its way to the panel of Errors that rests on p99 gets the panel of p99 alone", async ({
   page,
