@@ -36,4 +36,5 @@ match:
           hitRate: { gte: 0.8 }
 
 fix:
+  kind: change
   field: from.replicas

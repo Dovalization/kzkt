@@ -38,5 +38,6 @@ supersededBy:
   - solve.sync-cycle-latency-unbounded
 
 fix:
+  kind: change
   field: to.replicas
   valueFrom: { kind: scaleOutSearch }

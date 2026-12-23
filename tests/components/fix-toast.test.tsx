@@ -8,6 +8,7 @@ import {
   buildRuleRegistry,
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -40,7 +41,7 @@ const previewFix = (starterId: string, ruleId: string) => {
   const solution = solve(input, { components });
   const findings = collectFindings(rules, buildRuleContext(design, solution, components, workload));
   const finding = findings.find((each) => each.ruleId === ruleId);
-  const rule = rules.find((each) => each.id === ruleId);
+  const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
   if (!finding || !rule) throw new Error(`${starterId} should raise ${ruleId}`);
 
   const command = resolveFixForFinding(rule, finding, design, components, solution, input);
@@ -118,7 +119,7 @@ const scene: CanvasScene = {
 
 function RetryFix() {
   const finding = useFindings().find((each) => each.ruleId === "retry.without-timeout");
-  const rule = rules.find((each) => each.id === "retry.without-timeout");
+  const rule = rules.filter(hasChangeFix).find((each) => each.id === "retry.without-timeout");
   const edges = useDesign((state) => state.design.edges);
   const timeouts = JSON.stringify(edges.map((edge) => edge.timeoutMs ?? null));
 

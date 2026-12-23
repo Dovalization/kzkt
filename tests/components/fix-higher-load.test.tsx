@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildRuleRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -9,11 +10,11 @@ import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { Rule } from "kzkt/registry/rule";
+import type { ChangeRule } from "kzkt/registry/rule";
 
 /** A fix preview also solves at 2× to 8×, and says where the fix starts to serve less. */
 
-const rules = buildRuleRegistry();
+const rules = buildRuleRegistry().filter(hasChangeFix);
 
 /** The starter as a plain design: a scenario's attempt withholds its findings until revealed. */
 const sceneOf = (starterId: string): CanvasScene => {
@@ -27,15 +28,16 @@ const sceneOf = (starterId: string): CanvasScene => {
  * A timeout from the caller wait at 1× with no margin. ADR-049 chose 8× and 4 because a fix
  * like this one fails calls at a busier hour, so it is the loss the note exists to show.
  */
-const withTightTimeout = (rule: Rule): Rule => ({
+const withTightTimeout = (rule: ChangeRule): ChangeRule => ({
   ...rule,
   fix: {
+    kind: "change",
     field: "timeoutMs",
     valueFrom: { kind: "callerWait", trafficFactor: 1, percentile: "p99", marginFactor: 1 },
   },
 });
 
-function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: Rule) => Rule }) {
+function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: ChangeRule) => ChangeRule }) {
   const finding = useFindings().find((each) => each.ruleId === ruleId);
   const shipped = rules.find((each) => each.id === ruleId);
   if (!finding || !shipped) return null;
@@ -46,7 +48,11 @@ function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: Rule) => R
   );
 }
 
-const preview = async (starterId: string, ruleId: string, adjust?: (rule: Rule) => Rule) => {
+const preview = async (
+  starterId: string,
+  ruleId: string,
+  adjust?: (rule: ChangeRule) => ChangeRule,
+) => {
   render(
     <CanvasProviders scene={sceneOf(starterId)}>
       <FixFor ruleId={ruleId} {...(adjust ? { adjust } : {})} />

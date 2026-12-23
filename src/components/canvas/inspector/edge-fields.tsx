@@ -136,6 +136,9 @@ export const toFieldAbout = (
 /** The timeout of the edge that the inspector shows. */
 export const TIMEOUT_FIELD = "[data-edge-field=timeoutMs]";
 
+/** The network time of the edge that the inspector shows. */
+export const NETWORK_FIELD = "[data-edge-field=networkMs]";
+
 export function RequestClassCell({
   field,
   requestClass,
@@ -413,6 +416,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
     >
       <LineInput
         id={inputId}
+        data-edge-field="networkMs"
         type="number"
         className="font-mono placeholder:font-sans"
         min={0}

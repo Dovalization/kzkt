@@ -10,7 +10,7 @@ import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
+import type { ChangeFix, ChangeRule, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -285,7 +285,7 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
   return { edge, toNode };
 };
 
-type CapacityFixKind = Exclude<NonNullable<Fix["valueFrom"]>["kind"], "callerWait">;
+type CapacityFixKind = Exclude<NonNullable<ChangeFix["valueFrom"]>["kind"], "callerWait">;
 
 interface CapacitySearch {
   subjectKind: FindingSubject["kind"];
@@ -426,7 +426,7 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
  */
 const getCallerWaitTimeoutMs = (
   context: FixContext,
-  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "callerWait" }>,
+  valueFrom: Extract<NonNullable<ChangeFix["valueFrom"]>, { kind: "callerWait" }>,
 ): number => {
   const { edge, toNode } = requireEdgeSubject(context, "callerWait");
   const atTraffic = context.solveAtTraffic(valueFrom.trafficFactor);
@@ -467,7 +467,7 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
  * rule names, and a capacity search may raise `shards` with it when replicas
  * alone cannot reach the answer.
  */
-const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
+const planNodeFix = (context: FixContext, fix: ChangeFix, nodeId: string): readonly Command[] => {
   const { rule } = context;
   const { bareField } = parseFieldPath(fix.field);
 
@@ -504,7 +504,7 @@ const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Co
 };
 
 /** What a fix on an edge changes, by the field it names. */
-const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Command[] => {
+const planEdgeFix = (context: FixContext, fix: ChangeFix, edgeId: string): readonly Command[] => {
   const { rule } = context;
   const { bareField } = parseFieldPath(fix.field);
 
@@ -516,14 +516,6 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
      */
     case "awaited":
       return [{ op: "patchEdge", edgeId, patch: { mode: "async", awaited: undefined } }];
-
-    case "mode": {
-      const stated = getPredicateAt(fix.field, rule);
-      if (stated !== "sync" && stated !== "async") {
-        throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
-      }
-      return [{ op: "patchEdge", edgeId, patch: { mode: stated === "sync" ? "async" : "sync" } }];
-    }
 
     case "fanout": {
       const stated = getPredicateAt(fix.field, rule);
@@ -576,7 +568,7 @@ const buildTrafficSolver = (
 };
 
 export const resolveFix = (
-  rule: Rule,
+  rule: ChangeRule,
   subject: FindingSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -585,8 +577,6 @@ export const resolveFix = (
   solveAtTraffic = buildTrafficSolver(design, input, components),
 ): readonly Command[] => {
   const { fix } = rule;
-  if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
-
   const context: FixContext = {
     rule,
     subject,
@@ -629,7 +619,7 @@ const keepLargestSize = (commands: readonly Command[]): Command[] => {
  * `shards` moves too, and two subjects can resolve to the identical `setReplicas`.
  */
 export const resolveFixForFinding = (
-  rule: Rule,
+  rule: ChangeRule,
   finding: Pick<Finding, "subjects">,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,

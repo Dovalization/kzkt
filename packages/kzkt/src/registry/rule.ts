@@ -283,10 +283,11 @@ export const Severity = z.enum(["info", "warn", "error"]);
 export type Severity = z.infer<typeof Severity>;
 
 /**
- * What clears this rule's own finding, expressed against the same `match` it
- * already declared rather than as a second, independent claim.
+ * A change that the engine works out, the board previews and the user applies. It is expressed
+ * against the same `match` the rule already declared rather than as a second, independent claim.
  */
-export const Fix = z.object({
+export const ChangeFix = z.object({
+  kind: z.literal("change"),
   field: z.string(),
   valueFrom: z
     .discriminatedUnion("kind", [
@@ -314,6 +315,17 @@ export const Fix = z.object({
     ])
     .optional(),
 });
+export type ChangeFix = z.infer<typeof ChangeFix>;
+
+/**
+ * A figure that only the user knows. The board takes them to the field and changes nothing. A
+ * closed list, because each entry needs a field that the inspector shows.
+ */
+export const AskFix = z.object({ kind: z.literal("ask"), field: z.enum(["networkMs"]) });
+export type AskFix = z.infer<typeof AskFix>;
+
+/** How the board helps with a finding: it can change the design, or it can ask the user. */
+export const Fix = z.discriminatedUnion("kind", [ChangeFix, AskFix]);
 export type Fix = z.infer<typeof Fix>;
 
 export const Rule = SchemaFileBase.extend({
@@ -340,5 +352,21 @@ export const Rule = SchemaFileBase.extend({
    */
   introducedIn: z.string().optional(),
   fix: Fix.optional(),
+}).superRefine(({ fix, match }, ctx) => {
+  if (fix?.kind !== "ask") return;
+
+  const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
+  if (isFieldMissing) return;
+  ctx.addIssue({
+    code: "custom",
+    path: ["fix"],
+    message:
+      "asks for `networkMs`, so `match` must be about an edge with `hasNetworkTime: false`. Else the board leads to a figure that is there already",
+  });
 });
 export type Rule = z.infer<typeof Rule>;
+
+/** A rule whose fix the engine can work out. */
+export type ChangeRule = Rule & { fix: ChangeFix };
+
+export const hasChangeFix = (rule: Rule): rule is ChangeRule => rule.fix?.kind === "change";

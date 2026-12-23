@@ -53,8 +53,10 @@ Copy the closest file in `packages/kzkt/registry/rules/`.
   `tests/rule-corpus.test.ts` gives the reason. The header of `scripts/check-code-style.ts`,
   "Before adding a rule: do not encode a proxy", lists six style rules of this repository that
   failed the same way.
-- **A `fix`, if the rule has one, is the rule's honest answer.** The preview shows what it does to
-  the served rate, and the user can always apply it.
+- **A `fix`, if the rule has one, is the rule's honest answer, and it states its kind.** `change` is
+  a change that the engine works out. The preview shows what it does to the served rate, and the
+  user can always apply it. `ask` is for a figure that only the user knows: the board leads to its
+  field and changes nothing. Do not change the system to answer a question about a missing figure.
 - **`supersededBy`** names a rule that says the same thing more strongly, so only one shows.
 - **A new rule sets `introducedIn`** to the kzkt version that ships it. `kzkt check` reports the
   rule in that version and does not block on it, so a team sees it for one release before it can

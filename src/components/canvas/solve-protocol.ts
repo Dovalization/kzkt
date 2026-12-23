@@ -7,7 +7,7 @@ import { components } from "./registry";
 
 import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
-import type { Rule } from "kzkt/registry/rule";
+import type { ChangeRule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { SolveStart } from "kzkt/simulation/solver/graph";
@@ -18,7 +18,7 @@ import type { SolveStart } from "kzkt/simulation/solver/graph";
  */
 export interface FixAsk {
   kind: "fix";
-  rule: Rule;
+  rule: ChangeRule;
   subjects: FindingSubject[];
   input: SolveInput;
   solution: SolveResult;

@@ -1,6 +1,6 @@
 import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
 
-import type { Rule, Severity } from "kzkt/registry/rule";
+import type { Fix, Rule, Severity } from "kzkt/registry/rule";
 
 /**
  * What a finding means, for the person who met its id on a pull request and
@@ -37,6 +37,11 @@ const formatHeading = (
   `${paint(title, "bold")} (${paint(severity, SEVERITY_TONE[severity])}, ${kind})`,
 ];
 
+const FIX_SENTENCES = {
+  change: (field: string) => `The board offers a fix: it sets \`${field}\` on the subject.`,
+  ask: (field: string) => `The app takes you to this field: \`${field}\`, on the edge.`,
+} satisfies Record<Fix["kind"], (field: string) => string>;
+
 const formatRuleText = (rule: Rule, paint: Paint): string =>
   [
     ...formatHeading(rule.id, rule.title, rule.severity, "a rule", paint),
@@ -44,10 +49,7 @@ const formatRuleText = (rule: Rule, paint: Paint): string =>
     formatParagraphs(rule.explain),
     ...(rule.fix === undefined
       ? []
-      : [
-          "",
-          wrapParagraph(`The board offers a fix: it sets \`${rule.fix.field}\` on the subject.`),
-        ]),
+      : ["", wrapParagraph(FIX_SENTENCES[rule.fix.kind](rule.fix.field))]),
     ...(rule.supersededBy === undefined || rule.supersededBy.length === 0
       ? []
       : [

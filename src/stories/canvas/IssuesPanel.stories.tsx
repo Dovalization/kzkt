@@ -141,7 +141,7 @@ export const Explained: Story = {
 };
 
 /**
- * The fix, from the slot the severity icon was in.
+ * The help, from the slot the severity icon was in.
  *
  * At rest the slot says how bad this is; with the pointer on the row it says
  * what can be done about it. They are the same 16 pixels, so nothing shifts —
@@ -152,19 +152,44 @@ export const Fixing: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
     // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
-    const [wrench] = await canvas.findAllByRole("button", {
-      name: /^preview fix for waiting with no timeout on a saturated node/i,
-    });
+    const [wrench] = await canvas.findAllByRole(
+      "button",
+      { name: /^preview fix for waiting with no timeout on a saturated node/i },
+      { timeout: 10_000 },
+    );
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 
     /*
-     * "Apply fix". At 12x the first fix on this board is a timeout four times the
-     * caller's wait at 8x (ADR-049), and it serves as much as the design does now.
-     * Before ADR-049 the timeout came from the declared p99, every call timed out,
-     * and this dialog read "Apply anyway". `fix-goodput.test.ts` keeps that case.
+     * At 12x each copy of the ledger takes each write, so no number of replicas is enough. The
+     * dialog says so, and its button leads to the ledger (ADR-052).
      */
-    await expect(await screen.findByRole("button", { name: /^apply fix$/i })).toBeVisible();
-    await expect(screen.queryByText(/serves fewer requests than the design does now/i)).toBeNull();
+    await expect(
+      await screen.findByText(
+        /^No number of replicas of Order ledger can serve this load/,
+        undefined,
+        {
+          timeout: 10_000,
+        },
+      ),
+    ).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Show Order ledger" })).toBeVisible();
+  },
+};
+
+/** A trust zone around the store: the hop into it has no network time, and only the user knows it. */
+export const AskingForAFigure: Story = {
+  decorators: [
+    canvasHarness({
+      scene: designScene({
+        groups: [{ id: "zone", label: "Payments", tags: ["trust-zone"], childIds: ["ledger"] }],
+      }),
+    }),
+  ],
+  play: async ({ canvas }) => {
+    const [ask] = await canvas.findAllByRole("button", {
+      name: /^set network time for sync call across a trust zone/i,
+    });
+    await expect(ask).toBeInTheDocument();
   },
 };

@@ -1,10 +1,12 @@
+import { hasChangeFix } from "kzkt/registry/rule";
+
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { rules } from "@/components/canvas/registry";
 
 import { canvasHarness, designScene, findingsAt } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { Rule } from "kzkt/registry/rule";
+import type { ChangeRule } from "kzkt/registry/rule";
 import type { Finding } from "kzkt/simulation/output";
 
 /**
@@ -32,10 +34,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The first finding the corpus raises that actually carries a fix. */
-const fixable = (trafficFactor: number): { finding: Finding; rule: Rule } => {
+const fixable = (trafficFactor: number): { finding: Finding; rule: ChangeRule } => {
   for (const finding of findingsAt(trafficFactor)) {
     const rule = rules.find((candidate) => candidate.id === finding.ruleId);
-    if (rule?.fix) return { finding, rule };
+    if (rule && hasChangeFix(rule)) return { finding, rule };
   }
   throw new Error("the corpus should raise at least one finding whose rule declares a fix");
 };

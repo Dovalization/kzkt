@@ -31,4 +31,5 @@ match:
           component: realtime-server
 
 fix:
+  kind: change
   field: awaited

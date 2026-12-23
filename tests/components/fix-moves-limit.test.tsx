@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildRuleRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -42,7 +43,9 @@ const inARow = (storeReplicas: number): Design => ({
 
 function WaitFix() {
   const finding = useFindings().find((each) => each.ruleId === RULE_ID);
-  const rule = buildRuleRegistry().find((each) => each.id === RULE_ID);
+  const rule = buildRuleRegistry()
+    .filter(hasChangeFix)
+    .find((each) => each.id === RULE_ID);
   if (!finding || !rule) return null;
   return (
     <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />

@@ -1,6 +1,7 @@
 import { applyCommand } from "kzkt/design/commands";
 import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -11,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
-import type { Rule } from "kzkt/registry/rule";
+import type { ChangeRule, Rule } from "kzkt/registry/rule";
 import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -33,18 +34,17 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
 const COMPONENTS = buildComponentRegistry();
 const RULES = buildRuleRegistry();
 
-const ruleFor = (id: string): Rule => {
+const ruleFor = (id: string): ChangeRule => {
   const rule = RULES.find((candidate) => candidate.id === id);
-  if (!rule) throw new Error(`fixture: no shipped rule named "${id}"`);
+  if (!rule || !hasChangeFix(rule)) throw new Error(`fixture: no shipped rule "${id}" with a fix`);
   return rule;
 };
 
 /** A rule about a saturated target with the fix of `retry.without-timeout`, to test that fix there. */
-const withTimeoutFix = (rule: Rule): Rule => {
-  const { fix } = ruleFor("retry.without-timeout");
-  if (!fix) throw new Error("fixture: retry.without-timeout should have a fix");
-  return { ...rule, fix };
-};
+const withTimeoutFix = (rule: ChangeRule): ChangeRule => ({
+  ...rule,
+  fix: ruleFor("retry.without-timeout").fix,
+});
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
@@ -262,43 +262,6 @@ describe("resolveFix", () => {
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
-  });
-
-  it("network.cross-zone-sync-call: flips mode to async, the other enum value", () => {
-    const rule = ruleFor("network.cross-zone-sync-call");
-    const design: Design = {
-      title: "Cross-zone",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "api", componentId: "app-server", replicas: 1 },
-        { id: "downstream", componentId: "app-server", replicas: 1 },
-      ],
-      edges: [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
-      groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
-      ],
-    };
-    const { input, solution } = solveDesign(design);
-
-    const [finding] = findingsAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      {
-        op: "patchEdge",
-        edgeId: "api-downstream",
-        patch: { mode: "async" },
-      },
-    ]);
-
-    const repaired = applyFix(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS, solution, input),
-    );
-    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("realtime.held-connection-sync: clears the awaited spelling, not just the sync one", () => {
@@ -744,27 +707,14 @@ describe("resolveFix", () => {
     expect(() => resolveHotShard(hotStore(0.5), 30_000, 1)).toThrow(/no capacity fix within reach/);
   });
 
-  it("throws rather than guessing when a rule declares no fix", () => {
-    const rule = ruleFor("ownership.crosses-into-datastore");
-    const design: Design = {
-      title: "Empty",
-      nodes: [],
-      edges: [],
-    };
-    const { input, solution } = solveDesign(design);
-
-    expect(() =>
-      resolveFix(rule, { kind: "edge", id: "whatever" }, design, COMPONENTS, solution, input),
-    ).toThrow(/declares no fix/);
-  });
-
   it("throws rather than guessing when a value source doesn't match the field it names", () => {
     // callerWait resolves timeoutMs, not replicas — every shipped rule that
     // fixes replicas uses one of the three capacity kinds instead, so this
     // mismatch is synthesized rather than real.
-    const rule: Rule = {
+    const rule: ChangeRule = {
       ...ruleFor("spof.single-instance-store"),
       fix: {
+        kind: "change",
         field: "replicas",
         valueFrom: { kind: "callerWait", trafficFactor: 8, percentile: "p99", marginFactor: 4 },
       },
@@ -791,9 +741,9 @@ describe("resolveFix", () => {
    * that has nothing to do with what it asked for.
    */
   it("refuses a node field it has no command for, rather than setting replicas", () => {
-    const rule: Rule = {
+    const rule: ChangeRule = {
       ...ruleFor("spof.single-instance-store"),
-      fix: { field: "concurrency" },
+      fix: { kind: "change", field: "concurrency" },
     };
     const design: Design = {
       title: "Solo store",
@@ -817,9 +767,9 @@ describe("resolveFix", () => {
    * `valueFrom`s was pointed at the wrong subject.
    */
   it("names the value source when one that needs an edge is given a node", () => {
-    const rule: Rule = {
+    const rule: ChangeRule = {
       ...ruleFor("spof.single-instance-store"),
-      fix: { field: "replicas", valueFrom: { kind: "replicasForTimeoutRate" } },
+      fix: { kind: "change", field: "replicas", valueFrom: { kind: "replicasForTimeoutRate" } },
     };
     const design: Design = {
       title: "Solo store",
@@ -1041,12 +991,12 @@ describe("the coverage this file claims", () => {
    * again: a list would be the thing it is guarding against, and a case that
    * never calls `ruleFor` is not a case.
    */
-  it("resolves a fix for every rule that declares one", () => {
+  it("resolves a fix for every rule with a change that the engine works out", () => {
     const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
     const covered = new Set(
       [...source.matchAll(/ruleFor\("([^"]+)"\)/g)].map(([, ruleId]) => ruleId),
     );
-    const declaring = RULES.filter((rule) => rule.fix).map((rule) => rule.id);
+    const declaring = RULES.filter(hasChangeFix).map((rule) => rule.id);
 
     expect(declaring.filter((ruleId) => !covered.has(ruleId))).toEqual([]);
   });

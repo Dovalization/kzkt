@@ -380,6 +380,10 @@ describe("a malformed rule", () => {
     expect(() => parseBrokenRule("rule-path-matcher.yaml")).toThrow(/match/);
   });
 
+  it("rejects a rule that asks for a figure its match does not say is missing", () => {
+    expect(() => parseBrokenRule("rule-ask-for-a-stated-figure.yaml")).toThrow(/hasNetworkTime/);
+  });
+
   it("rejects a severity outside the scale the ranking depends on", () => {
     expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(/severity/);
   });

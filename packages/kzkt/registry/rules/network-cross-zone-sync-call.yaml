@@ -28,5 +28,8 @@ match:
       crossesGroup: trust-zone
       hasNetworkTime: false
 
+# The missing thing is a figure that only the user knows. Making the call async would clear the finding
+# too, and it would change the system to answer a question about a number.
 fix:
-  field: mode
+  kind: ask
+  field: networkMs

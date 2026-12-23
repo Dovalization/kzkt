@@ -36,5 +36,6 @@ supersededBy:
 # Capacity and not a timeout, though the match reads `hasTimeout: false`. The timeout that never cuts
 # off a good call is longer than each wait of today, so it cleared the finding and moved no figure.
 fix:
+  kind: change
   field: to.replicas
   valueFrom: { kind: replicasThatRefuseNothing }

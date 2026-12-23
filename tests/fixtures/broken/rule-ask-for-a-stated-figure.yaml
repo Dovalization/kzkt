@@ -1,0 +1,17 @@
+schema: kzkt/rule@1
+id: network.asks-for-nothing
+severity: warn
+title: Asks for a figure that is there
+
+message: This call crosses a zone.
+explain: The match does not say that the figure is missing, so the button can lead to a full field.
+
+match:
+  kind: edge
+  where:
+    edge:
+      mode: sync
+
+fix:
+  kind: ask
+  field: networkMs

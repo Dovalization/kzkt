@@ -91,6 +91,13 @@ describe("kzkt explain", () => {
     expect(output).toMatch(/where retry\.storm\s+also fires/);
   });
 
+  it("says which field the app takes you to, where only you know the figure", () => {
+    const { output } = explain("network.cross-zone-sync-call");
+
+    expect(output).toContain("The app takes you to this field: `networkMs`, on the edge.");
+    expect(output).not.toContain("The board offers a fix");
+  });
+
   it("keeps each line inside 80 columns, for every id", () => {
     [
       ...RULES.map((rule) => rule.id),

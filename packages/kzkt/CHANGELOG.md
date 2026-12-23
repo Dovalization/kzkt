@@ -33,6 +33,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.
+- **A rule states the kind of its `fix`.** `change` is a change that the engine works out and the
+  app previews. `ask` names a figure that only you know, and the app takes you to its field.
+  `network.cross-zone-sync-call` now asks for `networkMs`. It proposed an async call before.
 - **The fix of `sync.without-timeout-into-saturated` adds replicas to the target.** It set a
   timeout before, which cleared the finding and moved no figure. The rule fires on the same designs.
 - **A retried call with the `fail` fallback keeps its wait under a very long timeout.** A timeout
