@@ -78,6 +78,7 @@ const PANEL_PLACE = {
 /** The status panel is a card of its own, so the popover around it draws no surface. */
 const STATUS_PANEL_PLACE = {
   ...PANEL_PLACE,
+  align: "start",
   popoverClassName: "w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0",
 } as const;
 

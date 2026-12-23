@@ -35,6 +35,8 @@ interface InfoPopoverProps {
    * pointer goes straight across to it.
    */
   anchorSelector?: string;
+  /** Beside `anchorSelector`'s element, a tall panel opens level with the top of the button. */
+  align?: "start" | "center";
   /** A function gets `close`, for content that closes the popover when it is used. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -68,6 +70,7 @@ export function InfoPopover({
   side = "top",
   sideOffset,
   anchorSelector,
+  align = anchorSelector === undefined ? "start" : "center",
   children,
 }: InfoPopoverProps) {
   const [isOpen, setOpen] = useState(false);
@@ -143,7 +146,7 @@ export function InfoPopover({
         ref={popupRef}
         anchor={anchorSelector === undefined ? triggerRef : besideTheButton}
         side={side}
-        align={anchorSelector === undefined ? "start" : "center"}
+        align={align}
         sideOffset={sideOffset}
         aria-label={popoverLabel}
         initialFocus={false}
