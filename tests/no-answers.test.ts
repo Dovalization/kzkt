@@ -85,10 +85,10 @@ describe("the figures of a node that answers nothing", () => {
     expect(byLabel.get("p50")).toMatchObject({ value: "—", noValueReason: expect.any(String) });
   });
 
-  it("keeps Offered, Errors and Cost as figures", () => {
+  it("keeps Offered and Errors as figures", () => {
     const { all } = buildNodeReadings("datastore", fixedFleetAtZero);
 
-    for (const label of ["Offered", "Errors", "Cost"]) {
+    for (const label of ["Offered", "Errors"]) {
       const reading = all.find((each) => each.label === label);
       expect(reading).toBeDefined();
       expect(reading?.noValueReason).toBeUndefined();

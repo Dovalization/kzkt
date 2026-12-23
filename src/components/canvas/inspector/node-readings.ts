@@ -1,7 +1,6 @@
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import {
   capitaliseLabel,
-  formatCostUnits,
   formatCount,
   formatErrorRate,
   formatLatency,
@@ -26,7 +25,7 @@ export interface HeaderReading {
 }
 
 /** The readings that can have a cause. */
-export type SourcedReading = "offered" | "p99" | "errors" | "cost";
+export type SourcedReading = "offered" | "p99" | "errors";
 
 interface NodeReadings {
   /** Every reading, in the order the full header lists them. */
@@ -36,7 +35,6 @@ interface NodeReadings {
 }
 
 interface NodeReadingOptions {
-  costMark?: ReactNode;
   sources?: Partial<Record<SourcedReading, ReactNode>>;
 }
 
@@ -50,10 +48,9 @@ type ReadingKey =
   | "p50"
   | "p99"
   | "errors"
-  | "cost"
   | "inQueue";
 
-/** How much, how long, how it fails, and what it costs. A reading with nothing to say is left out. */
+/** How much, how long and how it fails. A reading with nothing to say is left out. */
 const READING_ORDER: readonly ReadingKey[] = [
   "sends",
   "hitRate",
@@ -64,7 +61,6 @@ const READING_ORDER: readonly ReadingKey[] = [
   "p50",
   "p99",
   "errors",
-  "cost",
 ];
 
 /** The three readings that stay when the header is compact, by kind. */
@@ -88,7 +84,7 @@ const NO_ANSWERS_REASON = {
 const buildReadings = (
   archetype: Archetype,
   state: NodeState,
-  { costMark, sources = {} }: NodeReadingOptions,
+  { sources = {} }: NodeReadingOptions,
 ): Partial<Record<ReadingKey, HeaderReading>> => {
   const offeredText = `${formatRps(state.offeredRps)} rps`;
   const times = {
@@ -100,7 +96,7 @@ const buildReadings = (
       source: sources.errors,
     },
   };
-  // A source has no capacity, so nothing of it is offered, refused or paid for.
+  // A source has no capacity, so nothing of it is offered or refused.
   if (archetype === "client") return { sends: { label: "Sends", value: offeredText }, ...times };
 
   const { inFlight, skewPenalty = 1 } = state;
@@ -112,12 +108,6 @@ const buildReadings = (
       value: formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0),
     },
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
-    cost: {
-      label: capitaliseLabel("cost"),
-      value: formatCostUnits(state.costUnits),
-      mark: costMark,
-      source: sources.cost,
-    },
     ...(inFlight && {
       inFlight: {
         label: capitaliseLabel("in flight"),
