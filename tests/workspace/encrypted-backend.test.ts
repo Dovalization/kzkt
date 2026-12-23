@@ -104,6 +104,13 @@ describe("the seal record of an account's workspace", () => {
     expect(await createEncryptedBackend(storeName, () => createKey(2)).canReadSeal()).toBe(false);
   });
 
+  it("is found by a backend that did not write it", async () => {
+    const storeName = "kzkt-workspace-seal-found";
+    await createEncryptedBackend(storeName, () => createKey(1)).writeSeal("nothing-to-copy");
+
+    expect(await createEncryptedBackend(storeName, () => createKey(1)).isSealed()).toBe(true);
+  });
+
   it("is not a reason to refuse a store that has no seal yet", async () => {
     const unsealed = createEncryptedBackend("kzkt-workspace-no-seal", () => createKey(2));
 
