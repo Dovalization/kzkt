@@ -62,6 +62,12 @@ describe("a new class copies the first class's settings on each edge", () => {
     expect(copy(start, "checkout", "request-class-1")).toEqual([]);
   });
 
+  it("leaves a restricted path that does not carry the copied class", () => {
+    const start = design(edge("e", { carries: ["status"] }));
+
+    expect(copy(start, "checkout", "request-class-1")).toEqual([]);
+  });
+
   it("keeps the mark of an imported guess, because a copy states no figure", () => {
     const provenance = { fanout: { source: "assumed" as const } };
     const start = design(edge("e", { fanout: { byRequestClass: { checkout: 2 } }, provenance }));
