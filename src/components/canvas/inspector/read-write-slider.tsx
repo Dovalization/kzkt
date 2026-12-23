@@ -1,7 +1,5 @@
 "use client";
 
-import { cn } from "@/shared/utils/cn";
-
 import { useLineDescription } from "./setting-line";
 
 import type { RequestClassKind } from "kzkt/simulation/workload";
@@ -20,8 +18,6 @@ interface ReadWriteRangeProps extends ReadWriteSliderProps {
 interface SplitRangeProps extends ReadWriteRangeProps {
   "aria-describedby"?: string | undefined;
   "aria-label"?: string | undefined;
-  className: string;
-  style?: CSSProperties | undefined;
 }
 
 interface ShareProps {
@@ -30,7 +26,7 @@ interface ShareProps {
 }
 
 const RANGE_CLASS =
-  "min-w-0 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50";
+  "h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full accent-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 /** The reads in the blue of the meter and the writes a shade darker, as on an edge's bar. */
 const toTrackStyle = (readPercent: number): CSSProperties => {
@@ -50,7 +46,6 @@ export function ReadWriteSlider({
   onWriteShareChange,
 }: ReadWriteSliderProps) {
   const writePercent = Math.round(writeShare * 100);
-  const trackStyle = toTrackStyle(100 - writePercent);
 
   return (
     <div className="flex items-center gap-3">
@@ -60,8 +55,6 @@ export function ReadWriteSlider({
         writeShare={writeShare}
         disabled={disabled}
         onWriteShareChange={onWriteShareChange}
-        className={cn(RANGE_CLASS, "h-1.5 accent-foreground")}
-        style={trackStyle}
       />
       <Share kind="write" percent={writePercent} />
     </div>
@@ -78,15 +71,17 @@ export function ReadWriteRange({
   const descriptionId = useLineDescription();
   const inputId = id === undefined ? {} : { id };
 
+  // A row of its own: in a column, the slider would grow in height and not in width.
   return (
-    <SplitRange
-      {...inputId}
-      aria-describedby={descriptionId}
-      writeShare={writeShare}
-      disabled={disabled}
-      onWriteShareChange={onWriteShareChange}
-      className={cn(RANGE_CLASS, "h-1 w-full bg-border accent-primary")}
-    />
+    <span className="flex">
+      <SplitRange
+        {...inputId}
+        aria-describedby={descriptionId}
+        writeShare={writeShare}
+        disabled={disabled}
+        onWriteShareChange={onWriteShareChange}
+      />
+    </span>
   );
 }
 
@@ -94,11 +89,14 @@ export function ReadWriteRange({
 function SplitRange({ writeShare, disabled, onWriteShareChange, ...inputProps }: SplitRangeProps) {
   const writePercent = Math.round(writeShare * 100);
   const readPercent = 100 - writePercent;
+  const trackStyle = toTrackStyle(readPercent);
   const valueText = `${String(readPercent)}% reads, ${String(writePercent)}% writes`;
 
   return (
     <input
       {...inputProps}
+      className={RANGE_CLASS}
+      style={trackStyle}
       type="range"
       min={0}
       max={100}
