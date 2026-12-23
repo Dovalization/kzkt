@@ -109,7 +109,7 @@ describe("findDiskReaders", () => {
     expect(findDiskReaders(["docs/reference/MODEL.md"], testSources)).toContain(
       "tests/event-simulation/error-table.ts",
     );
-    expect(findDiskReaders(["docs/adr/052-checks.md"], testSources)).toContain(
+    expect(findDiskReaders(["docs/adr/053-checks.md"], testSources)).toContain(
       "tests/adr-tables.test.ts",
     );
   });

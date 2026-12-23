@@ -1,5 +1,5 @@
 # Runs on each pull request and each push to main, to keep main deployable. A pull request runs
-# what its change can reach, in parallel jobs (ADR-052). A push to main runs every suite whole,
+# what its change can reach, in parallel jobs (ADR-053). A push to main runs every suite whole,
 # split over several machines. The job `check` is the one check the branch rule asks for.
 name: check
 

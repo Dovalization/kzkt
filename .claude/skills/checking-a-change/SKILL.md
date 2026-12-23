@@ -18,7 +18,7 @@ and names the reason for every rule the style check reports.
   the unit tests, the stories, the journeys and the build, in parallel jobs. A pull request runs
   what its change can reach (`scripts/ci/select-checks.ts`). A push to `main` runs everything.
 - **By hand only**: `pnpm bench`, and the testbeds under `docs/evidence/testbeds/`. Why the
-  stories and the journeys run in CI: `docs/adr/052-ci-runs-every-check-and-a-pull-request-runs-what-its-change-can-reach.md`.
+  stories and the journeys run in CI: `docs/adr/053-ci-runs-every-check-and-a-pull-request-runs-what-its-change-can-reach.md`.
 - **After a dependency change**, check the lockfile with a frozen install. An offline install
   that is not frozen rewrites `pnpm-lock.yaml` and drops the optional packages of other
   platforms, and CI then fails. If an install cannot reach the network, edit the importer block

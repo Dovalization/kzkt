@@ -65,7 +65,7 @@ section 7, Placement, for what it does when you place things.
 - It also puts the font variables on the document root. A custom property resolves where it is
   declared, so on a descendant the typefaces fall back without an error.
 - Every story is also a test (`pnpm test:stories`, with axe). CI runs it:
-  `docs/adr/052-ci-runs-every-check-and-a-pull-request-runs-what-its-change-can-reach.md`.
+  `docs/adr/053-ci-runs-every-check-and-a-pull-request-runs-what-its-change-can-reach.md`.
 
 ## 5. Reading the board from a browser
 
