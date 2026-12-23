@@ -347,7 +347,7 @@ export interface InteractionState {
   revealRequest: { subject: LinkedSubject | undefined; count: number };
   /**
    * The snapped board point the open palette was asked for: the end of a pull, a double-click,
-   * or "Add node". The chosen card lands there when there is room, and a placement starts there
+   * or "Add a component". The chosen card lands there when there is room, and a placement starts there
    * when there is not (ADR-044). Absent when the palette opened from the keyboard or the toolbar.
    */
   palettePoint: Point | undefined;
@@ -409,7 +409,7 @@ export interface InteractionState {
    *
    * Here rather than in the palette's own `useState` because nothing that opens
    * it is anywhere near it in the tree — the Cmd/Ctrl+Shift+P shortcut lives on
-   * a window listener and Add node lives in the board's context menu. UI state
+   * a window listener and "Add a component" lives in the board's context menu. UI state
    * on the same carve-out `snapStep` sits in: which panel is open is not Design
    * data.
    */

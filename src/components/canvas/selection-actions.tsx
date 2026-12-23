@@ -20,6 +20,7 @@ import { planBringToFront, planSendToBack } from "@/board/interaction/layer-comm
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
+import { useKeyNames } from "@/components/ui/use-key-names";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -33,6 +34,10 @@ export interface SelectionAction {
   Icon: LucideIcon;
   onSelect: () => void;
   isDisabled?: boolean;
+  /** The keys the board takes for this action, as a menu draws them. */
+  keys?: readonly string[];
+  /** The same keys as `aria-keyshortcuts` writes them, for both platforms. */
+  ariaKeys?: string;
 }
 
 export interface SelectionActions {
@@ -52,6 +57,7 @@ export function useSelectionActions(): SelectionActions {
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
+  const keyNames = useKeyNames();
   const selectedNodeCount = selection.nodes.size;
   // One node and nothing else, since the palette's heading names the one it changes.
   const isOneNodeSelected =
@@ -170,11 +176,29 @@ export function useSelectionActions(): SelectionActions {
           ...changeAction,
           // The same `Copy` the `replicas` row wears on a card, where it means "there are several
           // of these". See `type-icons.ts`, `FIGURE_ICON`.
-          { label: "Duplicate", Icon: Copy, onSelect: duplicate },
+          {
+            label: "Duplicate",
+            Icon: Copy,
+            onSelect: duplicate,
+            keys: [keyNames.primary, "D"],
+            ariaKeys: "Meta+D Control+D",
+          },
           // Nodes only. An edge is drawn under every card already, and a group's panel under every
           // node: neither has a layer to move it between.
-          { label: "Bring to Front", Icon: BringToFront, onSelect: bringToFront },
-          { label: "Send to Back", Icon: SendToBack, onSelect: sendToBack },
+          {
+            label: "Bring to front",
+            Icon: BringToFront,
+            onSelect: bringToFront,
+            keys: ["]"],
+            ariaKeys: "]",
+          },
+          {
+            label: "Send to back",
+            Icon: SendToBack,
+            onSelect: sendToBack,
+            keys: ["["],
+            ariaKeys: "[",
+          },
           // Disabled below two rather than hidden: two or more matches Cmd/Ctrl+G, and a row that
           // is not there cannot teach that. It is never dead, since one more node is reachable.
           {
@@ -182,12 +206,20 @@ export function useSelectionActions(): SelectionActions {
             Icon: Group,
             onSelect: addGroup,
             isDisabled: selectedNodeCount < 2,
+            keys: [keyNames.primary, "G"],
+            ariaKeys: "Meta+G Control+G",
           },
         ];
 
   return {
     nodeActions,
     edgeActions,
-    deleteAction: { label: "Delete", Icon: Trash, onSelect: remove },
+    deleteAction: {
+      label: "Delete",
+      Icon: Trash,
+      onSelect: remove,
+      keys: [keyNames.remove],
+      ariaKeys: "Delete Backspace",
+    },
   };
 }

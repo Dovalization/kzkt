@@ -567,7 +567,7 @@ const atClearPoint = (): Point => CLEAR_POINT;
 const atOrders = (design: Design): Point =>
   resolvePositions(design).get(NODE.orders) ?? CLEAR_POINT;
 
-/** Opens the palette for a board point, as a pull end, a double-click or "Add node" does. */
+/** Opens the palette for a board point, as a pull end, a double-click or "Add a component" does. */
 function OpenPaletteAt({ at }: { at: (design: Design) => Point }) {
   const interaction = useInteractionStore();
   const designStore = useDesignStore();

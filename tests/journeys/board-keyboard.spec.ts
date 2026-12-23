@@ -64,3 +64,16 @@ test("with nothing selected it offers Select all, and Escape gives the focus bac
 
   await expect.poll(() => nodeCount(page)).toBe(before * 2);
 });
+
+test("the menu's keys duplicate and select all with no menu open", async ({ page }) => {
+  const before = (await nodeCount(page)) ?? 0;
+  await selectNode(page, "Orders");
+
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(() => nodeCount(page)).toBe(before + 1);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(() => nodeCount(page)).toBe((before + 1) * 2);
+});

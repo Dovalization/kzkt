@@ -19,7 +19,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * mechanism undo, diff and history are built on, which is why none of them is
  * an ad-hoc mutation with a bespoke inverse.
  *
- * One is not. **Add node opens the component palette** and adds nothing by
+ * One is not. **Add a component opens the component palette** and adds nothing by
  * itself; which component, and where, are questions a menu of nineteen entries
  * is the wrong shape for. Its story is also the one that opens the menu, which
  * is the only way axe sees what the menu holds.
@@ -76,7 +76,7 @@ export const AnEdge: Story = {
 };
 
 /**
- * Add node, which is a route to the palette rather than an edit.
+ * Add a component, which is a route to the palette rather than an edit.
  *
  * Always shown, because it is about the board rather than about whatever was
  * right-clicked. The snap step was the other such item until it moved to
@@ -91,6 +91,6 @@ export const AddNode: Story = {
       target: canvas.getByText(/right-click anywhere/i),
     });
 
-    await expect(await screen.findByRole("menuitem", { name: "Add node" })).toBeVisible();
+    await expect(await screen.findByRole("menuitem", { name: "Add a component" })).toBeVisible();
   },
 };
