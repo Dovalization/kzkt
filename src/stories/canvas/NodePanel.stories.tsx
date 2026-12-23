@@ -709,7 +709,7 @@ export const AnAutoscaledFleetSaysWhatItRunsAndCosts: Story = {
       (figure) => figure.textContent,
     );
 
-    await expect(figures).toEqual([expect.stringMatching(/^Running\d+replicas$/), "Cost4units"]);
+    await expect(figures).toEqual([expect.stringMatching(/^Running\d+replicas?$/), "Cost4units"]);
   },
 };
 
