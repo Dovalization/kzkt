@@ -84,6 +84,16 @@ describe("a link to a node, an edge or a group", () => {
     expect(icons[0]).toHaveClass("lucide-kzkt-edge");
   });
 
+  it("has one line under an edge, from the first name to the last, and none under its icon", () => {
+    mount({ kind: "edge", edgeId: "reads" });
+
+    const lines = screen.getByRole("button").querySelectorAll(".border-b");
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent("Checkout API to Orders DB");
+    expect(lines[0]?.querySelector(".lucide-kzkt-edge")).toBeNull();
+  });
+
   it("marks a node with the icon of its component", () => {
     mount({ kind: "node", nodeId: "api" });
 
