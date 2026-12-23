@@ -19,6 +19,11 @@ vi.mock("@/app/designs/actions", () => ({
   fetchPublishTargets: () => Promise.resolve(succeed({ kind: "unavailable" })),
 }));
 
+// A branch without this design offers the Issues panel, which lives outside this item.
+vi.mock("@/components/canvas/bottom-panel", () => ({
+  useBottomPanel: () => ({ open: () => undefined }),
+}));
+
 vi.mock("@/components/canvas/design-provider", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRepositoryBinding: () => bound.repository,
@@ -63,6 +68,25 @@ describe("the git item, asked for by a message", () => {
     });
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("the title bar of the repository popover", () => {
+  it.each([
+    ["unreachable", "status-saturated"],
+    ["not-connected", "status-saturated"],
+    ["conflicted", "warning"],
+    ["absent", "warning"],
+    ["saved", undefined],
+  ] as const)("takes its colour from a %s repository", async (state, tone) => {
+    const repository = toCleanRepository(false);
+    bound.repository = { ...repository, snapshot: { ...repository.snapshot, state } };
+    render(<GitControls />);
+
+    await userEvent.click(screen.getByRole("button", { name: / — main$/ }));
+
+    const bar = document.querySelector("[data-slot=panel-card-header]");
+    expect(bar?.getAttribute("data-tone") ?? undefined).toBe(tone);
   });
 });
 
