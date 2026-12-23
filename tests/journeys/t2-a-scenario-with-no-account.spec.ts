@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
+import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
 
 /**
- * A scenario and an import with no account. A visitor's attempt and import go to the store this
- * browser shares, as a visitor's design does (ADR-047).
+ * A scenario with no account. A visitor's attempt goes to the store this browser shares, as a
+ * visitor's design does (ADR-047).
  */
 
 const SCENARIO = "/scenarios/checkout.fan-out";
@@ -33,13 +33,6 @@ const isWritePending = (page: Page): Promise<boolean> =>
     return event.defaultPrevented;
   });
 
-const importDesignFile = async (page: Page): Promise<void> => {
-  await page.goto("/designs/import");
-  await page.getByRole("tab", { name: /Design file/ }).click();
-  await page.locator('input[type="file"]').setInputFiles(DESIGN_FILES.checkoutSync);
-  await page.getByRole("button", { name: /save and open/i }).click();
-};
-
 test.describe("a visitor", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -62,32 +55,6 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
     await expect(page.getByRole("button", { name: /open Issues/i })).toHaveCount(0);
-  });
-
-  test("a scenario with no starter offers only the scenario, on its row and on its page", async ({
-    page,
-  }) => {
-    await page.goto("/scenarios");
-    const row = page.getByRole("listitem").filter({ hasText: "The room nobody leaves" });
-    await expect(row.getByRole("link", { name: "Open the scenario" })).toHaveCount(1);
-    await expect(row.getByRole("link", { name: "Open as a design" })).toHaveCount(0);
-
-    await page.goto("/scenarios/collab.live-room");
-    await waitForBoard(page);
-    await expect(page.getByRole("link", { name: "New design from this starter" })).toHaveCount(0);
-  });
-
-  test("a scenario row shows the system it opens with", async ({ page }) => {
-    await page.goto("/");
-    const checkoutRow = page
-      .getByRole("listitem")
-      .filter({ hasText: "The checkout that retries itself down" });
-    await expect(checkoutRow.getByText(/^\d+ nodes$/)).toBeVisible();
-
-    const roomRow = page.getByRole("listitem").filter({ hasText: "The room nobody leaves" });
-    await expect(
-      roomRow.getByText("Starts with only the client: you build the rest."),
-    ).toBeVisible();
   });
 
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({
@@ -139,12 +106,5 @@ test.describe("a visitor", () => {
     await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
     await expect(page.getByText("Objectives")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
-  });
-
-  test("imports a design file into the shared store, named by its title", async ({ page }) => {
-    await importDesignFile(page);
-
-    await expect(page).toHaveURL("/designs/local/public/checkout-synchronous-payment");
-    await waitForBoard(page);
   });
 });

@@ -14,7 +14,7 @@ import type { NextResponse } from "next/server";
 vi.mock("next-auth", () => ({ default: () => ({ auth: (gate: unknown) => gate }) }));
 vi.mock("@/shared/infra/auth.config", () => ({ default: {} }));
 
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 const ORIGIN = "https://kzkt.example";
 type Gate = (request: NextRequest & { auth: unknown }) => NextResponse;
@@ -78,6 +78,21 @@ describe("a request with no session", () => {
 
     expect(new URL(back, ORIGIN).origin).toBe(ORIGIN);
     expect(new URL(back, ORIGIN).pathname).toBe("/designs");
+  });
+});
+
+describe("the paths that the gate sees", () => {
+  const isGated = (path: string): boolean =>
+    config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+
+  it("leaves out the icon that a browser asks for before it signs in", () => {
+    expect(isGated("/favicon.ico")).toBe(false);
+  });
+
+  it("has every page of the app, and the other icons", () => {
+    for (const path of ["/designs", "/connections", "/icon.svg", "/apple-icon.png"]) {
+      expect(isGated(path), path).toBe(true);
+    }
   });
 });
 

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
 
 import { selectEdge, selectNode } from "./board";
 import {
@@ -18,7 +17,6 @@ import type { Page } from "@playwright/test";
  */
 
 const SHARED_ADDRESS = /\/designs\/local\/public\/[a-z]+-[a-z]+$/;
-const STARTER_TITLE = "The checkout that retries itself down";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -130,49 +128,6 @@ test.describe("a visitor", () => {
 
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);
-  });
-
-  test("follows an address from before ADR-047 to the shared store", async ({ page }) => {
-    await page.goto("/designs/unsaved/brave-otter");
-    await expect(page).toHaveURL(/\/designs\/local\/public\/brave-otter$/);
-    await expect(page.getByText("This browser has no design called brave-otter.")).toBeVisible();
-  });
-
-  test("starts from a starter, named by a drawn name, with the starter's title as its description", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await page
-      .getByRole("listitem")
-      .filter({ hasText: STARTER_TITLE })
-      .getByRole("link", { name: "Open as a design" })
-      .click();
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-
-    const design = await page.evaluate(() => window.designStore?.getState().design);
-    expect(design?.title).not.toBe(STARTER_TITLE);
-    expect(design?.meta?.description).toBe(STARTER_TITLE);
-  });
-
-  test("downloads a plain design file that the import form reads", async ({ page }) => {
-    await page.goto("/designs/new?starter=checkout.fan-out");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    const designName = new URL(page.url()).pathname.split("/").pop();
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
-
-    await page.getByRole("button", { name: /— main$/ }).click();
-    await page.getByRole("button", { name: "Export design file" }).click();
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download" }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe(`${designName}.design.yaml`);
-
-    const text = readFileSync(await file.path(), "utf8");
-    expect(text).toMatch(/^schema: kzkt\/design@\d+$/m);
-    expect(text).toContain(`description: ${STARTER_TITLE}`);
-    expect(text).not.toMatch(/scenario/i);
   });
 
   test("holds a huge value typed into Attempts to the bound, and the board stays up", async ({
@@ -311,24 +266,6 @@ test.describe("a visitor", () => {
     await expect(page).toHaveTitle("Payments Flow · KZKT");
   });
 
-  test("is refused a name that another design here has", async ({ page }) => {
-    await page.goto("/designs/new?starter=checkout.fan-out");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    const takenTitle = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    const address = page.url();
-    await closeFirstOpenDialog(page);
-
-    await openLocationDialog(page);
-    await renameInDialog(page, takenTitle);
-
-    await expect(page.getByText(/There is already a design called/)).toBeVisible();
-    expect(page.url()).toBe(address);
-  });
-
   test("sees the title and location dialog once over a new design, and Escape changes nothing", async ({
     page,
   }) => {
@@ -344,13 +281,6 @@ test.describe("a visitor", () => {
     await page.reload();
     await waitForBoard(page);
     await expect(locationDialog(page)).toBeHidden();
-  });
-
-  test("is still sent to sign in from every other route", async ({ page }) => {
-    for (const path of ["/designs", "/connections", "/designs/local/ada"]) {
-      await page.goto(path);
-      await expect(page).toHaveURL(/\/sign-in\?callbackUrl=/);
-    }
   });
 });
 

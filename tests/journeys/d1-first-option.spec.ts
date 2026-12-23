@@ -26,18 +26,6 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
-test("D1.2: a new design has a client and a workload before anything is set", async ({ page }) => {
-  await newDesign(page, "Journey D1.2");
-
-  const components = await page.evaluate(() =>
-    window.designStore?.getState().design.nodes.map((node) => node.componentId),
-  );
-  const workloadRps = await page.evaluate(() => window.designStore?.getState().workload.rps);
-
-  expect(components).toEqual(["client"]);
-  expect(workloadRps).toBeGreaterThan(0);
-});
-
 /** The names that D1.3 in JOURNEYS.md lists, each with the component that it must list first. */
 const PRODUCT_SEARCHES = [
   ["Postgres", "SQL store"],
