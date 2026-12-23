@@ -2,7 +2,7 @@
 
 import { Separator } from "@/components/ui/separator";
 
-import { CompactHeader, HeaderReadings, InspectorHeader } from "./inspector-header";
+import { CompactHeader, InspectorHeader } from "./inspector-header";
 
 import type { HeaderReading } from "./node-readings";
 import type { ReactNode } from "react";
@@ -19,18 +19,19 @@ interface NodeHeaderProps {
   subtitleTag?: ReactNode;
   /** The line under the name, as the component a node is. */
   subtitle: ReactNode;
-  /** The health card: the status, the headroom and what a stop takes with it. */
+  /** The status, the bar and the figures, under the name. */
+  status?: ReactNode;
+  /** The health card: the headroom and what a stop takes with it. */
   card?: ReactNode;
   /** The card in the compact header. */
   compactCard?: ReactNode;
-  readings: readonly HeaderReading[];
   /** The three readings that stay when the header is compact. */
   compactReadings: readonly HeaderReading[];
 }
 
 /**
- * The top of a node's inspector. When it is compact, the kind and all but three readings fold away,
- * and the card becomes its compact form under the name.
+ * The top of a node's inspector: the name, then the status. When it is compact, the kind and all
+ * but three readings fold away, and the card becomes its compact form under the name.
  */
 export function NodeHeader({
   title,
@@ -39,12 +40,12 @@ export function NodeHeader({
   actions,
   subtitle,
   subtitleTag,
+  status,
   card,
   compactCard,
-  readings,
   compactReadings,
 }: NodeHeaderProps) {
-  const hasReadings = readings.length > 0;
+  const hasStatus = Boolean(status);
   const whole = (
     <>
       <div className="flex flex-col gap-1 p-4">
@@ -59,8 +60,9 @@ export function NodeHeader({
           {subtitleTag}
         </div>
       </div>
-      {hasReadings && <Separator />}
-      {hasReadings && <HeaderReadings card={card} readings={readings} />}
+      {hasStatus && <Separator />}
+      {status}
+      {card && <div className="px-4 pb-4">{card}</div>}
     </>
   );
   const compact = (
@@ -72,5 +74,5 @@ export function NodeHeader({
     />
   );
 
-  return <InspectorHeader title={title} canCompact={hasReadings} whole={whole} compact={compact} />;
+  return <InspectorHeader title={title} canCompact={hasStatus} whole={whole} compact={compact} />;
 }

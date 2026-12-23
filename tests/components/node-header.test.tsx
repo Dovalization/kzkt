@@ -7,24 +7,20 @@ import { NodeHeader } from "@/components/canvas/inspector/node-header";
 import type { HeaderReading } from "@/components/canvas/inspector/node-readings";
 import type { ReactNode } from "react";
 
-const readings: HeaderReading[] = [
+const compactReadings: HeaderReading[] = [
   { label: "Offered", value: "1.2k rps" },
   { label: "p99", value: "109ms" },
-  { label: "In queue", value: "0ms" },
-  { label: "Shed", value: "0.0%" },
-  { label: "Backlog", value: "0" },
-  { label: "Cost", value: "4 units" },
+  { label: "Errors", value: "0.0%" },
 ];
-const compactReadings = [readings[0], readings[1], readings[3]].flatMap((reading) =>
-  reading ? [reading] : [],
-);
 
 interface CardSlots {
+  status: ReactNode;
   card: ReactNode;
   compactCard: ReactNode;
 }
 
 const CARD: CardSlots = {
+  status: <p>The status</p>,
   card: <p>The card</p>,
   compactCard: <p>The compact card</p>,
 };
@@ -36,9 +32,9 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
       <NodeHeader
         title="Checkout API"
         subtitle="App server · Compute"
+        status={slots.status}
         card={slots.card}
         compactCard={slots.compactCard}
-        readings={readings}
         compactReadings={compactReadings}
       />
       <div>The form</div>
@@ -92,14 +88,13 @@ afterEach(() => {
 });
 
 describe("the node header at rest", () => {
-  it("lists every reading, with the kind and the card", () => {
+  it("shows the kind, the status and the card", () => {
     mountScrolled();
 
-    ["Offered", "p99", "In queue", "Shed", "Backlog", "Cost"].forEach((label) => {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    });
     expect(screen.getByText("App server · Compute")).toBeInTheDocument();
+    expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.getByText("The card")).toBeInTheDocument();
+    expect(screen.queryByText("Offered")).toBeNull();
   });
 });
 
@@ -108,16 +103,15 @@ describe("the node header once scrolled", () => {
     const { scrollTo } = mountScrolled();
 
     scrollTo(24);
-    expect(screen.getByText("In queue")).toBeInTheDocument();
+    expect(screen.getByText("The status")).toBeInTheDocument();
 
     scrollTo(25);
-    expect(screen.queryByText("In queue")).toBeNull();
-    expect(screen.queryByText("Cost")).toBeNull();
+    expect(screen.queryByText("The status")).toBeNull();
     expect(screen.queryByText("App server · Compute")).toBeNull();
     expect(screen.getByRole("heading", { name: "Checkout API" })).toBeInTheDocument();
     expect(screen.getByText("The compact card")).toBeInTheDocument();
     expect(screen.queryByText("The card")).toBeNull();
-    ["Offered", "p99", "Shed"].forEach((label) => {
+    ["Offered", "p99", "Errors"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
   });
@@ -127,10 +121,10 @@ describe("the node header once scrolled", () => {
     scrollTo(40);
 
     scrollTo(20);
-    expect(screen.queryByText("Cost")).toBeNull();
+    expect(screen.queryByText("The status")).toBeNull();
 
     scrollTo(19);
-    expect(screen.getByText("Cost")).toBeInTheDocument();
+    expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.getByText("The card")).toBeInTheDocument();
   });
 });
@@ -139,10 +133,10 @@ describe("the card in the header", () => {
   const follows = (earlier: HTMLElement, later: HTMLElement) =>
     Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it("puts the card first, then the readings", () => {
+  it("puts the status first, then the card", () => {
     mountScrolled();
 
-    expect(follows(screen.getByText("The card"), screen.getByText("Offered"))).toBe(true);
+    expect(follows(screen.getByText("The status"), screen.getByText("The card"))).toBe(true);
   });
 });
 
@@ -166,7 +160,7 @@ describe("the move between the two", () => {
 
     scrollTo(30);
 
-    expect(screen.queryByText("Cost")).toBeNull();
+    expect(screen.queryByText("The status")).toBeNull();
     expect(animate).not.toHaveBeenCalled();
   });
 });
