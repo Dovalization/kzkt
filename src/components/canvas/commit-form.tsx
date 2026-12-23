@@ -111,7 +111,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
         rows={3}
         aria-label="Details"
         placeholder="Details (optional)"
-        className="font-mono text-sm"
+        className="text-sm"
       />
 
       <Button

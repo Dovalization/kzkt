@@ -118,7 +118,7 @@ export function TrafficBar() {
               render={
                 <Button
                   aria-label={flowLabel}
-                  variant={isAnimating ? "secondary" : "outline"}
+                  variant="outline"
                   size="icon-sm"
                   className="shrink-0"
                   onClick={() => {
