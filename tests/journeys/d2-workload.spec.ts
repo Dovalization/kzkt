@@ -55,7 +55,7 @@ test("D2.1: the peak rate and the share of writes, and the board follows in the 
     .getByRole("spinbutton", { name: "Base rate" })
     .fill("10000");
   const requestClasses = await openRequestClasses(page);
-  await requestClasses.getByRole("slider", { name: /Reads \/ writes/ }).fill("2");
+  await requestClasses.getByRole("slider", { name: /Reads \/ writes/ }).fill("98");
 
   await expect.poll(async () => (await workloadShares(page))?.rps).toBe(10000);
   const { shares = [] } = (await workloadShares(page)) ?? {};

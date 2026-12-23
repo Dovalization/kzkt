@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -40,14 +40,20 @@ const openRequestClasses = async () => {
 };
 
 describe("what the traffic panel says about its two halves", () => {
-  it("says that the slider and the request classes are one control", async () => {
+  it("says behind the base rate that the slider multiplies it", async () => {
     const user = await openRequestClasses();
 
-    expect(await screen.findByText("The slider multiplies this rate.")).toBeVisible();
     await user.click(await screen.findByRole("button", { name: "More about Base rate" }));
-    expect(
-      await screen.findByText(/The slider and the request classes are one control/),
-    ).toBeVisible();
+    expect(await screen.findByText("The traffic at 1×. The slider multiplies it.")).toBeVisible();
+  });
+
+  it("moves the split to more reads as the slider goes right", async () => {
+    await openRequestClasses();
+
+    const split = await screen.findByRole("slider", { name: "Reads / writes" });
+    expect(split).toHaveAttribute("aria-valuetext", "100% reads, 0% writes");
+    fireEvent.change(split, { target: { value: "80" } });
+    expect(split).toHaveAttribute("aria-valuetext", "80% reads, 20% writes");
   });
 
   it("says, when a class is added, that its kind starts as Read", async () => {

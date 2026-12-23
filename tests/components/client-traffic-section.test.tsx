@@ -62,14 +62,14 @@ describe("a client's traffic in its inspector", () => {
     const baseRate = screen.getByRole("spinbutton", { name: "Base rate" });
     expect(baseRate).toHaveValue("1000");
     expect(baseRate).toHaveAccessibleDescription(/before the traffic multiplier/);
-    expect(screen.getByRole("slider", { name: "Reads / writes" })).toHaveValue("35");
+    expect(screen.getByRole("slider", { name: "Reads / writes" })).toHaveValue("65");
     expect(screen.getByText("65%")).toBeInTheDocument();
   });
 
   it("sets the split of this client's request classes and keeps their ids", () => {
     open("client", atClient);
 
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "20" } });
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "80" } });
 
     const shares = readRequestClasses().map((requestClass) => [
       requestClass.id,

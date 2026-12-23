@@ -1,7 +1,12 @@
 "use client";
 
+import { cn } from "@/shared/utils/cn";
+
 import { RequestClassKindTag } from "./request-class-kind-tag";
 import { useLineDescription } from "./setting-line";
+
+import type { RequestClassKind } from "kzkt/simulation/workload";
+import type { CSSProperties } from "react";
 
 interface ReadWriteSliderProps {
   writeShare: number;
@@ -13,6 +18,32 @@ interface ReadWriteRangeProps extends ReadWriteSliderProps {
   id?: string;
 }
 
+interface SplitRangeProps extends ReadWriteRangeProps {
+  "aria-describedby"?: string | undefined;
+  "aria-label"?: string | undefined;
+  className: string;
+  style?: CSSProperties | undefined;
+}
+
+interface ShareProps {
+  kind: RequestClassKind;
+  percent: number;
+}
+
+const RANGE_CLASS =
+  "min-w-0 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50";
+
+/** The reads in the blue of the meter and the writes a shade darker, as on an edge's bar. */
+const toTrackStyle = (readPercent: number): CSSProperties => {
+  const reads = "color-mix(in oklab, var(--canvas-gauge) 45%, transparent)";
+  const writes = "color-mix(in oklab, var(--canvas-gauge) 30%, transparent)";
+  const split = `${String(readPercent)}%`;
+
+  return {
+    background: `linear-gradient(to right, ${reads} 0 ${split}, ${writes} ${split} 100%)`,
+  };
+};
+
 /** The split of a simple workload between its read class and its write class. */
 export function ReadWriteSlider({
   writeShare,
@@ -20,21 +51,21 @@ export function ReadWriteSlider({
   onWriteShareChange,
 }: ReadWriteSliderProps) {
   const writePercent = Math.round(writeShare * 100);
+  const trackStyle = toTrackStyle(100 - writePercent);
 
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-        Reads / writes
-        <span className="font-mono text-foreground">
-          {100 - writePercent}% · {writePercent}%
-        </span>
-      </span>
-      <ReadWriteRange
+    <div className="flex items-center gap-3">
+      <Share kind="read" percent={100 - writePercent} />
+      <SplitRange
+        aria-label="Reads / writes"
         writeShare={writeShare}
         disabled={disabled}
         onWriteShareChange={onWriteShareChange}
+        className={cn(RANGE_CLASS, "h-1.5 accent-foreground")}
+        style={trackStyle}
       />
-    </label>
+      <Share kind="write" percent={writePercent} />
+    </div>
   );
 }
 
@@ -45,27 +76,53 @@ export function ReadWriteRange({
   disabled,
   onWriteShareChange,
 }: ReadWriteRangeProps) {
-  const writePercent = Math.round(writeShare * 100);
   const descriptionId = useLineDescription();
+  const inputId = id === undefined ? {} : { id };
 
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <RequestClassKindTag kind="read" className="text-muted-foreground" />
-      <input
-        id={id}
+      <SplitRange
+        {...inputId}
         aria-describedby={descriptionId}
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={writePercent}
+        writeShare={writeShare}
         disabled={disabled}
-        onChange={(event) => {
-          onWriteShareChange(event.target.valueAsNumber / 100);
-        }}
-        className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+        onWriteShareChange={onWriteShareChange}
+        className={cn(RANGE_CLASS, "h-1 bg-border accent-primary")}
       />
       <RequestClassKindTag kind="write" className="text-muted-foreground" />
+    </span>
+  );
+}
+
+/** The reads are the value, so the thumb goes to the right for more reads. */
+function SplitRange({ writeShare, disabled, onWriteShareChange, ...inputProps }: SplitRangeProps) {
+  const writePercent = Math.round(writeShare * 100);
+  const readPercent = 100 - writePercent;
+  const valueText = `${String(readPercent)}% reads, ${String(writePercent)}% writes`;
+
+  return (
+    <input
+      {...inputProps}
+      type="range"
+      min={0}
+      max={100}
+      step={1}
+      value={readPercent}
+      aria-valuetext={valueText}
+      disabled={disabled}
+      onChange={(event) => {
+        onWriteShareChange((100 - event.target.valueAsNumber) / 100);
+      }}
+    />
+  );
+}
+
+function Share({ kind, percent }: ShareProps) {
+  return (
+    <span className="flex items-center gap-1 font-mono text-foreground">
+      <RequestClassKindTag kind={kind} className="text-muted-foreground" />
+      {percent}%
     </span>
   );
 }
