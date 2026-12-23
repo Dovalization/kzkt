@@ -86,7 +86,7 @@ jobs:
         run: pnpm check:style-rules
 
   unit:
-    name: Unit tests${{ needs.select.outputs.unit == 'all' && format(' ({0} of 3)', matrix.shard) || ', related' }}
+    name: Unit tests (${{ matrix.shard }} of 3)${{ needs.select.outputs.unit == 'related' && ', related' || '' }}
     needs: select
     if: needs.select.outputs.unit != 'none'
     runs-on: ubuntu-latest
@@ -94,7 +94,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.select.outputs.unit == 'all' && '[1, 2, 3]' || '[1]') }}
+        # The related tests take the same machines: a change at the core reaches nearly all of them.
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
@@ -102,15 +103,15 @@ jobs:
       - name: The whole suite, a third of it
         if: needs.select.outputs.unit == 'all'
         run: pnpm exec vitest run --project node --project dom --shard=${{ matrix.shard }}/3
-      - name: The tests related to the change, and those that read the disk
+      - name: A third of the tests related to the change, and of those that read the disk
         if: needs.select.outputs.unit == 'related'
         env:
           RELATED_FILES: ${{ needs.select.outputs.unit-related-files }}
         # One path per word: no path in this repository has a space.
-        run: pnpm exec vitest related --run --passWithNoTests --project node --project dom $RELATED_FILES
+        run: pnpm exec vitest related --run --passWithNoTests --project node --project dom --shard=${{ matrix.shard }}/3 $RELATED_FILES
 
   stories:
-    name: Stories${{ needs.select.outputs.stories == 'all' && format(' ({0} of 3)', matrix.shard) || ', related' }}
+    name: Stories (${{ matrix.shard }} of 3)${{ needs.select.outputs.stories == 'related' && ', related' || '' }}
     needs: select
     if: needs.select.outputs.stories != 'none'
     runs-on: ubuntu-latest
@@ -118,21 +119,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.select.outputs.stories == 'all' && '[1, 2, 3]' || '[1]') }}
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
         with:
           browser: "true"
       - run: pnpm build:registry
-      - name: Every story, half of them
+      - name: A third of every story
         if: needs.select.outputs.stories == 'all'
         run: pnpm exec vitest run --project stories --shard=${{ matrix.shard }}/3
-      - name: The stories related to the change
+      - name: A third of the stories related to the change
         if: needs.select.outputs.stories == 'related'
         env:
           RELATED_FILES: ${{ needs.select.outputs.related-files }}
-        run: pnpm exec vitest related --run --passWithNoTests --project stories $RELATED_FILES
+        run: pnpm exec vitest related --run --passWithNoTests --project stories --shard=${{ matrix.shard }}/3 $RELATED_FILES
 
   # For the trial only: the journeys on two machines and the stories on three, to measure.
   journeys:
