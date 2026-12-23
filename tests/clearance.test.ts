@@ -176,8 +176,11 @@ describe("the room a splice makes", () => {
   it("moves them exactly far enough, and onto the ladder", () => {
     const room = withSpliceRoom(ARRANGED, BETWEEN, NEIGHBOURS, GRID_STEP);
 
+    expect(room.size).toBe(2);
     for (const moved of room.values()) {
-      expect(getClearanceBetween(BETWEEN, moved)).toBeGreaterThanOrEqual(MIN_CLEARANCE);
+      const clearance = getClearanceBetween(BETWEEN, moved);
+      expect(clearance).toBeGreaterThanOrEqual(MIN_CLEARANCE);
+      expect(clearance).toBeLessThan(MIN_CLEARANCE + GRID_STEP);
       expect(Math.abs(moved.y % GRID_STEP)).toBe(0);
     }
   });
