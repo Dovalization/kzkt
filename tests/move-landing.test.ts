@@ -59,6 +59,7 @@ describe("a moved selection keeps its shape", () => {
     const held = buildGrab({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
     const landed = buildLandingPositions(held, { x: GRID_STEP * 5, y: GRID_STEP }, GRID_STEP);
 
+    expect(landed.size).toBe(2);
     for (const point of landed.values()) {
       expect(point).toEqual(snapPoint(point, GRID_STEP));
     }
