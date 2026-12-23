@@ -40,11 +40,18 @@ interface StatusSectionProps {
   /** The bar from edge to edge, under the two lines. */
   bar?: ReactNode;
   figures: readonly StatusFigure[];
+  /** Nothing to measure: no traffic, or down. The bar and the figures fold away. */
+  isCompact?: boolean | undefined;
 }
 
 interface CornerFigureProps {
   figure: ReactNode;
   unitClassName: string;
+}
+
+interface StatusFiguresProps {
+  figures: readonly StatusFigure[];
+  size: StatusSize;
 }
 
 interface StatusFigureBlockProps {
@@ -122,30 +129,35 @@ export function StatusSection({
   corner,
   bar,
   figures,
+  isCompact = false,
 }: StatusSectionProps) {
   const sizes = SIZE[size];
   const isText = nameAs === "text";
+  const hasMeasures = Boolean(bar) || figures.length > 0;
 
   return (
     <div
       data-slot="status-section"
       data-size={size}
       data-name-as={nameAs}
+      data-compact={isCompact}
       inert={isText}
-      className="flex flex-col gap-3 py-3"
+      className="flex flex-col py-3"
     >
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2", sizes.margin)}>
         <span className={cn("flex h-6 items-center", sizes.icon)}>{icon}</span>
         <span className={cn("flex h-6 min-w-0 items-center text-foreground", sizes.word)}>
           {word}
         </span>
-        {corner && (
+        {corner ? (
           <span
             data-slot="status-corner"
             className={cn("flex h-6 items-center justify-end font-mono tabular-nums", sizes.corner)}
           >
             <CornerFigure figure={corner.figure} unitClassName={sizes.unit} />
           </span>
+        ) : (
+          <span />
         )}
         <span aria-hidden className="relative h-5">
           <span className="absolute -top-0.5 left-[8.5px] h-3 w-2.5 rounded-bl-[4px] border-b border-l border-muted-foreground-subtle" />
@@ -160,31 +172,51 @@ export function StatusSection({
           {wayOut}
         </span>
         {corner && (
-          <span className={cn("text-right whitespace-nowrap text-muted-foreground", sizes.second)}>
+          <span
+            data-slot="status-corner-name"
+            className={cn("text-right whitespace-nowrap text-muted-foreground", sizes.second)}
+          >
             {corner.name}
           </span>
         )}
       </div>
 
-      {bar}
-
-      {figures.length > 0 && (
-        <dl className={cn("flex justify-between", sizes.margin)}>
-          {figures.map((figure, index) => {
-            const isLast = index === figures.length - 1;
-            const width = figures.length > 3 ? sizes.blockOfFour : sizes.block;
-            return (
-              <StatusFigureBlock
-                key={figure.label}
-                figure={figure}
-                size={size}
-                className={isLast ? LAST_BLOCK : width}
-              />
-            );
-          })}
-        </dl>
+      {hasMeasures && (
+        <div
+          data-slot="status-measures"
+          inert={isCompact}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+            isCompact ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+          )}
+        >
+          <div className="flex min-h-0 flex-col gap-3 overflow-hidden pt-3">
+            {bar}
+            {figures.length > 0 && <StatusFigures figures={figures} size={size} />}
+          </div>
+        </div>
       )}
     </div>
+  );
+}
+
+function StatusFigures({ figures, size }: StatusFiguresProps) {
+  const sizes = SIZE[size];
+  return (
+    <dl className={cn("flex justify-between", sizes.margin)}>
+      {figures.map((figure, index) => {
+        const isLast = index === figures.length - 1;
+        const width = figures.length > 3 ? sizes.blockOfFour : sizes.block;
+        return (
+          <StatusFigureBlock
+            key={figure.label}
+            figure={figure}
+            size={size}
+            className={isLast ? LAST_BLOCK : width}
+          />
+        );
+      })}
+    </dl>
   );
 }
 
