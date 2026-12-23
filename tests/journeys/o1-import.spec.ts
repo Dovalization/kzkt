@@ -48,7 +48,8 @@ const uploadToImport = async (
   await page.goto("/designs/import");
   await page.getByRole("tab", { name: sourceName }).click();
   await page.getByLabel("Or upload a file").setInputFiles(file);
-  await expect(page.getByText(/^\d+ nodes?, \d+ edges?\.$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ nodes?$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ edges?$/)).toBeVisible();
 };
 
 /** Saves the previewed import, opens its board, and reads the design that the board holds. */
