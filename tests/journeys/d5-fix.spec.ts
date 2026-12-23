@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectNode } from "./board";
+import { selectEdge } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -8,7 +8,7 @@ import {
   waitForBoard,
 } from "./workspace";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * D5 of `docs/reference/JOURNEYS.md`: the fix that a warning proposes, on the starter of the
@@ -89,18 +89,49 @@ test.describe("a visitor with a warning", () => {
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
   });
 
-  test("D5.2: the fix applies from the issues in a node's status", async ({ page }) => {
-    const edgesBefore = await edgesOfTheDesign(page);
-    await selectNode(page, "Checkout API");
+  // The pointer moves as a person's does, because a panel that a hover opened closes when it leaves.
+  const movePointerTo = async (page: Page, target: Locator): Promise<void> => {
+    // The inspector slides in, so the button is measured once it stands still.
+    const measured = { box: await target.boundingBox() };
+    await expect(async () => {
+      const before = measured.box;
+      measured.box = await target.boundingBox();
+      expect(measured.box).toEqual(before);
+    }).toPass();
+    const { box } = measured;
+    if (!box) throw new Error("the target should be on the page");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 25 });
+  };
 
-    const status = page.locator("[data-slot=status-section]");
-    await status.getByRole("button", { name: "1 issue" }).click();
-    const issues = page.getByRole("dialog", { name: "Issues", exact: true });
-    await issues.getByRole("button", { name: /^Preview fix for retries with no timeout/i }).click();
-    await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
-    await page.getByRole("button", { name: /^Apply (fix|anyway)$/ }).click();
+  for (const opening of ["hover", "press"] as const) {
+    test(`D5.2: the fix applies from the issues in an edge's status, opened by ${opening}`, async ({
+      page,
+    }) => {
+      const edgesBefore = await edgesOfTheDesign(page);
+      // The finding is about the two calls from Checkout API, so the node itself has no issues.
+      await selectEdge(page, "orders-ledger");
 
-    await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
-    expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
-  });
+      const status = page.locator("[data-slot=status-section]");
+      await movePointerTo(page, status.getByRole("button", { name: "1 issue", exact: true }));
+      if (opening === "press") await page.mouse.down();
+      if (opening === "press") await page.mouse.up();
+      const issues = page.getByRole("dialog", { name: "Issues", exact: true });
+      await expect(issues.getByText("on 2 edges")).toBeVisible();
+
+      const wrench = issues.getByRole("button", {
+        name: /^Preview fix for retries with no timeout/i,
+      });
+      await movePointerTo(page, wrench);
+      await page.mouse.down();
+      await page.mouse.up();
+      const apply = page.getByRole("button", { name: /^Apply (fix|anyway)$/ });
+      await movePointerTo(page, apply);
+      await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
+      await page.mouse.down();
+      await page.mouse.up();
+
+      await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
+      expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
+    });
+  }
 });
