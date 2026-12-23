@@ -147,6 +147,7 @@ export function BranchDialog({
             <span className="text-sm text-muted-foreground">Name</span>
             <Input
               autoFocus
+              aria-invalid={failure?.isWhole === false}
               value={typed}
               placeholder="scale-up"
               onChange={(event) => {

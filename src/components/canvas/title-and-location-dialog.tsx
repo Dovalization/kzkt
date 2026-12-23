@@ -111,6 +111,7 @@ interface SaveFailure {
   reason: string;
   /** False where one field is wrong, or where a part of the change was made. */
   isWhole: boolean;
+  isTitleWrong?: boolean;
 }
 
 /**
@@ -171,7 +172,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
   const submitChange = async (change: StoreChange | undefined) => {
     const next = draft.trim();
     if (next === "") {
-      show({ reason: "A design needs a title.", isWhole: false });
+      show({ reason: "A design needs a title.", isWhole: false, isTitleWrong: true });
       return;
     }
     setIsSaving(true);
@@ -198,14 +199,19 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
         (await findDesignRepository(target.workspaceId, toFileName(next))) !== undefined;
       if (isTaken) {
         const reason = `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
-        return { reason, isWhole: false };
+        return { reason, isWhole: false, isTitleWrong: true };
       }
     }
 
     if (isRenamed) {
       const renamed = await renameDesign(next);
       if (renamed.kind === "refused") {
-        return { reason: `${renamed.reason} Nothing was changed.`, isWhole: !renamed.isTitleTaken };
+        const isTitleWrong = renamed.isTitleTaken === true;
+        return {
+          reason: `${renamed.reason} Nothing was changed.`,
+          isWhole: !isTitleWrong,
+          isTitleWrong,
+        };
       }
       if (target === undefined) {
         const where = renamed.kind === "renamed" ? ", at a new address" : "";
@@ -287,6 +293,7 @@ function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationForm
             id={titleId}
             autoFocus
             className="pr-10"
+            aria-invalid={failure?.isTitleWrong}
             value={draft}
             onFocus={(event) => {
               event.currentTarget.select();
