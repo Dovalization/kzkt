@@ -105,7 +105,7 @@ export function PanelCardTitle({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="panel-card-title"
-      className={cn("min-w-0 text-sm leading-5 font-semibold text-foreground", className)}
+      className={cn("min-w-0 text-base leading-6 font-semibold text-foreground", className)}
       {...props}
     />
   );
