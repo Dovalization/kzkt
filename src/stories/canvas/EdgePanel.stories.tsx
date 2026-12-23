@@ -287,6 +287,31 @@ export const TimingOut: Story = {
   },
 };
 
+const breaking: Edge = { ...edgeOrThrow(EDGE.ordersToLedger), timeoutMs: 10, circuitBreaker: {} };
+const breakingScene = designScene({
+  edges: seededDesign().edges.map((edge) => (edge.id === breaking.id ? breaking : edge)),
+});
+const solveBreaking = () => {
+  if (breakingScene.name !== "design" || !breakingScene.design.workload) {
+    throw new Error("the scene should carry a design and a workload");
+  }
+  const { design, workload } = breakingScene.design;
+  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+};
+
+/** The timeout takes the way out, so the panel of the status gives the issues after it. */
+export const TimingOutNamesItsIssuesInThePanel: Story = {
+  args: { edge: breaking, state: solveBreaking().edges[breaking.id] },
+  decorators: [canvasHarness({ scene: breakingScene, trafficFactor: 1 })],
+  play: async ({ canvasElement }) => {
+    const status = await within(canvasElement).findByRole("button", { name: /^Failing, / });
+    await userEvent.click(status);
+    const panel = await screen.findByRole("dialog", { name: "Status" });
+    const line = panel.querySelector<HTMLElement>("[data-slot=status-issues]");
+    await expect(line).toHaveTextContent(/^\d+ issues?$/);
+  },
+};
+
 const inScroller = (args: ComponentProps<typeof EdgePanel>) => (
   <div data-slot="sidebar-content" className="h-[30rem] overflow-auto">
     <EdgePanel {...args} />
