@@ -26,7 +26,7 @@ interface ShareProps {
 }
 
 const RANGE_CLASS =
-  "h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full accent-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full accent-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 /** The reads in the blue of the meter and the writes a shade darker, as on an edge's bar. */
 const toTrackStyle = (readPercent: number): CSSProperties => {
