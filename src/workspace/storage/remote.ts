@@ -8,6 +8,7 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { SILENCE_LIMIT_MS, toSilenceLimitedHttp } from "@/workspace/storage/silence-limit";
 import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
@@ -36,7 +37,11 @@ const sessionRead = { pending: undefined as Promise<void> | undefined };
  * One read at a time for each tab. A failed read changes nothing: the proxy still answers. ADR-051.
  */
 const refreshSession = (): Promise<void> => {
-  sessionRead.pending ??= fetch(SESSION_READ_PATH, { cache: "no-store" })
+  sessionRead.pending ??= fetch(SESSION_READ_PATH, {
+    cache: "no-store",
+    // Every git operation waits for this one read, so it has the same limit.
+    signal: AbortSignal.timeout(SILENCE_LIMIT_MS),
+  })
     .then(
       () => undefined,
       () => undefined,
@@ -50,7 +55,7 @@ const refreshSession = (): Promise<void> => {
 /** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. Once per operation. */
 const loadWebHttp = async () => {
   await refreshSession();
-  return (await import("isomorphic-git/http/web")).default;
+  return toSilenceLimitedHttp((await import("isomorphic-git/http/web")).default);
 };
 
 export const cloneRepository = async (
