@@ -319,6 +319,8 @@ const UNREACHABLE_SENTENCES: Record<
     `More replicas of ${node} do not help: with capacity to spare, too many calls still take longer than the timeout. Raise the timeout on ${subject}, or find what makes ${node} slow.`,
   failsWithCapacity: ({ node }) =>
     `More replicas of ${node} do not help: it fails calls with capacity to spare. Look first at the nodes that ${node} calls.`,
+  unsettled: ({ node }) =>
+    `KZKT cannot find a size for ${node}: with more replicas, the solve does not settle.`,
 };
 
 /**

@@ -8,6 +8,7 @@ import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
+import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -19,9 +20,10 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
  * - `fixedReplicas`: a provider runs the node, so the design has no replicas to add.
  * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
+ * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
  */
 export type FixUnreachableReason =
-  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity";
+  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity" | "unsettled";
 
 /**
  * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
@@ -134,38 +136,87 @@ const getPredicateThreshold = (value: unknown, field: string): number => {
   );
 };
 
-/**
- * The smallest integer `n ≥ from` for which `clears(n)` holds, given
- * `clears` is monotonic — false up to some point, true from then on. More
- * replicas of a node can also send more load to what it calls, so a capacity
- * fix is not always monotonic. The answer still clears, because each candidate
- * is tried, but a smaller one can exist. Doubles to find an upper bound, then
- * bisects within it.
- * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
- * a fix genuinely out of capacity's reach, not a failure of the search.
- */
-const findSmallestClearing = (
-  from: number,
-  clears: (candidate: number) => boolean,
-  giveUpAt: number,
-): number | undefined => {
-  if (clears(from)) return from;
+/** What one candidate size gives: whether it clears, and what tells that a larger one cannot. */
+interface Trial {
+  solution: SolveResult;
+  clears: boolean;
+  /** Whether the node refuses nothing at this size, for its rate or for its threads. */
+  hasRoom: boolean;
+  /** The replicas that run, which a scaler can hold above the size tried. */
+  replicas: number;
+  shards: number;
+  utilisation: number | undefined;
+  /** The figure that the rule states a boundary for. */
+  reading: number | undefined;
+}
 
-  const findUpperBound = (candidate: number): number =>
-    candidate >= giveUpAt || clears(candidate) ? candidate : findUpperBound(candidate * 2);
-  const upper = findUpperBound(from * 2);
-  if (!clears(upper)) return undefined;
+/** The outcome of a search: the size, or the last candidate tried where no size clears. */
+type SearchResult = { size: number } | { last: Trial };
+
+/** The statuses of a node that refuses requests because of its own size: its rate or its threads. */
+const REFUSING_STATUSES: ReadonlySet<NodeStatus> = new Set(["saturated", "shedding", "queueing"]);
+
+/** High enough that reaching it means out of capacity's reach, not gave up early. */
+const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
+
+/** A change below this between two sizes is no change: a figure prints with three digits. */
+const SAME_FIGURE = 1e-3;
+
+/** Each such solve runs to its iteration limit, so it costs the most and answers nothing. */
+const MAX_UNSETTLED_TRIALS = 3;
+
+const isSameFigure = (left: number | undefined, right: number | undefined): boolean =>
+  left !== undefined &&
+  right !== undefined &&
+  Math.abs(left - right) <= SAME_FIGURE * Math.max(Math.abs(left), Math.abs(right));
+
+/**
+ * Whether twice the size changed nothing, so twice that cannot either. With room at both sizes the
+ * figure itself says so. A full node has to be as full as before, which is a store where each copy
+ * takes each write: until then, its figure can stand still far from the size that clears.
+ *
+ * Two sizes say nothing where a scaler runs the same fleet at both, or where a hot shard has one
+ * machine at both, because a store has a second copy only past one replica for each shard.
+ */
+const isPastHelp = (smaller: Trial, larger: Trial): boolean => {
+  const isLargerFleet = larger.replicas > smaller.replicas;
+  const hasEachShardCovered = smaller.replicas >= smaller.shards;
+  if (!isLargerFleet || !hasEachShardCovered) return false;
+
+  return smaller.hasRoom && larger.hasRoom
+    ? isSameFigure(smaller.reading, larger.reading)
+    : isSameFigure(smaller.utilisation, larger.utilisation);
+};
+
+/**
+ * The smallest integer `n ≥ from` that clears, given that clearing is monotonic: false up to some
+ * point, true from then on. More replicas of a node can also send more load to what it calls, so a
+ * capacity fix is not always monotonic. The answer still clears, because each candidate is tried,
+ * but a smaller one can exist. Doubles to find an upper bound, then bisects within it.
+ */
+const findSmallestClearing = (from: number, tryAt: (candidate: number) => Trial): SearchResult => {
+  const first = tryAt(from);
+  if (first.clears) return { size: from };
 
   const bisect = (low: number, high: number): number => {
     if (high - low <= 1) return high;
     const mid = Math.floor((low + high) / 2);
-    return clears(mid) ? bisect(low, mid) : bisect(mid, high);
+    return tryAt(mid).clears ? bisect(low, mid) : bisect(mid, high);
   };
-  return bisect(from, upper);
-};
+  // `basis` is the last size that settled with an answer: an unsettled one has no figures to read.
+  const findAbove = (size: number, basis: Trial, unsettledTrials: number): SearchResult => {
+    const next = tryAt(size * 2);
+    if (next.clears) return { size: bisect(size, size * 2) };
 
-/** High enough that reaching it means out of capacity's reach, not gave up early. */
-const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
+    const isSettled = next.solution.status === "converged";
+    const unsettled = unsettledTrials + (isSettled ? 0 : 1);
+    if (unsettled >= MAX_UNSETTLED_TRIALS) return { last: basis.hasRoom ? basis : next };
+    if (isSettled && isPastHelp(basis, next)) return { last: next };
+    if (size * 2 >= CAPACITY_SEARCH_GIVE_UP_AT) return { last: next };
+    return findAbove(size * 2, isSettled ? next : basis, unsettled);
+  };
+  return findAbove(from, first, 0);
+};
 
 /**
  * What a capacity search concluded. The param key travels with the shard count
@@ -279,18 +330,19 @@ const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInsta
 };
 
 const readUnreachableReason = (
-  largest: SolveResult,
+  { solution, hasRoom }: Trial,
   nodeId: string,
   subject: FindingSubject,
   kind: CapacityFixKind,
 ): FixUnreachableReason => {
-  const node = largest.nodes[nodeId];
-  const isFull = node?.status === "saturated" || node?.status === "shedding";
-  if (isFull || kind === "replicasForUtilisation") return "beyondCapacity";
+  if (solution.status !== "converged") return "unsettled";
+  if (!hasRoom) return "beyondCapacity";
+  if (kind === "replicasForUtilisation") return "beyondCapacity";
   if (kind === "replicasForTimeoutRate") return "timeoutTooShort";
 
-  const timeoutRate = largest.edges[subject.id]?.timeoutRate ?? 0;
-  return timeoutRate > (node?.errorRate ?? 0) ? "timeoutTooShort" : "failsWithCapacity";
+  const timeoutRate = solution.edges[subject.id]?.timeoutRate ?? 0;
+  const nodeErrorRate = solution.nodes[nodeId]?.errorRate ?? 0;
+  return timeoutRate > nodeErrorRate ? "timeoutTooShort" : "failsWithCapacity";
 };
 
 /**
@@ -320,43 +372,41 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
   const shards = resolveCapacity(node, component).sharding.shards;
   const shardParamKey = findParamKeyFor(component, "shards");
 
-  const solveAt = (replicas: number, atShards: number): SolveResult => {
+  const tryAt = (replicas: number, atShards: number): Trial => {
     const commands: Command[] = [{ op: "setReplicas", nodeId: node.id, replicas }];
     if (shardParamKey !== undefined && atShards !== shards) {
       commands.push({ op: "setParam", nodeId: node.id, key: shardParamKey, value: atShards });
     }
     const { design: candidate } = applyCommands(design, commands);
-    return solve({ ...input, design: candidate }, { components });
-  };
-  const clearsAt = (replicas: number, atShards: number): boolean => {
-    const candidate = solveAt(replicas, atShards);
-    const reading = read(candidate, subject.id);
-    return candidate.status === "converged" && reading !== undefined && reading < threshold;
+    const solution = solve({ ...input, design: candidate }, { components });
+    const reading = read(solution, subject.id);
+    const sized = solution.nodes[node.id];
+    return {
+      solution,
+      clears: solution.status === "converged" && reading !== undefined && reading < threshold,
+      hasRoom: sized !== undefined && !REFUSING_STATUSES.has(sized.status),
+      replicas: sized?.replicas ?? replicas,
+      shards: atShards,
+      utilisation: sized?.utilisation,
+      reading,
+    };
   };
 
   const currentReplicas = Math.max(1, node.replicas);
-  const replicasAlone = findSmallestClearing(
-    currentReplicas,
-    (replicas) => clearsAt(replicas, shards),
-    CAPACITY_SEARCH_GIVE_UP_AT,
-  );
-  if (replicasAlone !== undefined) return { replicas: replicasAlone };
+  const alone = findSmallestClearing(currentReplicas, (replicas) => tryAt(replicas, shards));
+  if ("size" in alone) return { replicas: alone.size };
 
-  const joint =
-    shards > 1 && shardParamKey !== undefined
-      ? findSmallestClearing(
-          Math.max(shards + 1, currentReplicas),
-          (count) => clearsAt(count, count),
-          CAPACITY_SEARCH_GIVE_UP_AT,
-        )
-      : undefined;
-  if (joint !== undefined && shardParamKey !== undefined) {
-    return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
+  if (shards > 1 && shardParamKey !== undefined) {
+    const from = Math.max(shards + 1, currentReplicas);
+    const joint = findSmallestClearing(from, (count) => tryAt(count, count));
+    if ("size" in joint) {
+      return { replicas: joint.size, shard: { paramKey: shardParamKey, count: joint.size } };
+    }
   }
 
   throw new FixUnreachable(
     `resolveFix: "${rule.id}" has no capacity fix within reach for "${subject.id}"`,
-    readUnreachableReason(solveAt(CAPACITY_SEARCH_GIVE_UP_AT, shards), node.id, subject, kind),
+    readUnreachableReason(alone.last, node.id, subject, kind),
     subject,
   );
 };
