@@ -7,7 +7,7 @@ import { StandInWorker } from "./stand-in-worker";
 import type { SolveRequest } from "@/components/canvas/solve-protocol";
 
 /**
- * The health card while its answers are worked out (ADR-053). After an edit, and on the first load,
+ * The rows of Resilience and the compact card while their answers are worked out (ADR-053). After an edit, and on the first load,
  * both cells show the sweep until the ladder settles and the blast radius answers, and then both
  * answers show together. The sweep shows only after 150 ms, and no cell shows loading words: those
  * are the cell's name.
@@ -21,6 +21,9 @@ const { HealthCellsProbe, announced, cellOf, probeTap, visibleWithText, workingS
   await import("./health-cells-probe");
 
 const UPDATE_DELAY_MS = 150;
+
+/** The row of If this dies once the blast radius has answered for a node that others call. */
+const TAKES_NODES = /^If this dies\d+ (node goes|nodes go) down$/;
 
 const probeFor = (nodeId: string) => (
   <CanvasProviders scene={FIXTURE_SCENARIO}>
@@ -102,7 +105,7 @@ describe("the Headroom cell while the ladder runs", () => {
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
     expect(workingSweepsIn(cellOf("headroom", "compact"))).toBe(1);
     expect(visibleWithText("Trying traffic up to 16×")).toHaveLength(0);
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom: Trying traffic up to 16×");
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: Trying traffic up to 16×");
     expect(announced()).toContain("Updating headroom");
   });
 
@@ -119,7 +122,7 @@ describe("the Headroom cell while the ladder runs", () => {
     });
 
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom: Trying traffic up to 16×");
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: Trying traffic up to 16×");
     expect(visibleWithText("Holds at 1×")).toHaveLength(0);
   });
 
@@ -127,11 +130,10 @@ describe("the Headroom cell while the ladder runs", () => {
     mount();
     answerBoth();
 
-    const cell = within(cellOf("headroom"));
+    expect(cellOf("headroom")).toHaveTextContent(/^If traffic growsconcurrency limit at 4\.25×$/);
     // A failure at a higher traffic is not here yet, so the figure takes no colour.
-    expect(cell.getByText("4.25×").className).not.toMatch(/\btext-status-/);
-    expect(cell.getByText("concurrency limit")).toBeInTheDocument();
-    expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
+    const compactFigure = within(cellOf("headroom", "compact")).getByText("4.25×");
+    expect(compactFigure.className).not.toMatch(/\btext-status-/);
   });
 
   it("keeps the figure for a run shorter than the delay, and shows no old figure after it", () => {
@@ -144,10 +146,11 @@ describe("the Headroom cell while the ladder runs", () => {
         .dispatch({ op: "setReplicas", nodeId: "orders", replicas: 16 }, "spread wide");
     });
     replyTo("solve");
-    expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveTextContent(/4\.25×$/);
 
     waitForTheDelay();
 
+    expect(cellOf("headroom")).not.toHaveTextContent(/4\.25×/);
     expect(screen.queryByText("4.25×")).not.toBeInTheDocument();
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
   });
@@ -169,9 +172,11 @@ describe("a node that gives way at today's traffic", () => {
     });
 
     // The failure is already here, so this figure alone wears the tone of the status now.
-    expect(within(cellOf("headroom")).getByText("≤1×").className).toMatch(/\btext-status-/);
-    expect(within(cellOf("headroom", "compact")).getByText("≤1×")).toBeInTheDocument();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^Headroom at most 1×, \w/);
+    expect(within(cellOf("headroom", "compact")).getByText("≤1×").className).toMatch(
+      /\btext-status-/,
+    );
+    expect(cellOf("headroom", "compact")).toHaveAccessibleName(/^Headroom at most 1×, \w/);
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
     // Its panel says what happens, and has no traffic to give: the failure is at today's.
     expect(cellOf("headroom")).toHaveAccessibleDescription(/What happens/);
@@ -185,12 +190,14 @@ describe("a node that recovers", () => {
     answerBoth();
     edit("serviceTimeP50Ms", 5000);
     answerBoth();
-    expect(cellOf("headroom")).toHaveAccessibleName(/^Headroom at most 1×/);
+    expect(cellOf("headroom", "compact")).toHaveAccessibleName(/^Headroom at most 1×/);
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
     edit("serviceTimeP50Ms", 12);
 
-    expect(cellOf("headroom")).not.toHaveAccessibleName(/^Headroom at most 1×/);
-    expect(within(cellOf("headroom")).queryByText("≤1×")).not.toBeInTheDocument();
+    expect(cellOf("headroom", "compact")).not.toHaveAccessibleName(/^Headroom at most 1×/);
+    expect(within(cellOf("headroom", "compact")).queryByText("≤1×")).not.toBeInTheDocument();
+    expect(cellOf("headroom")).not.toHaveTextContent(/at its limit now/);
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
   });
 });
@@ -213,8 +220,7 @@ describe("the If this dies cell while the blast radius runs", () => {
     mount();
     answerBoth();
 
-    const cell = within(cellOf("dies"));
-    expect(cell.getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
+    expect(cellOf("dies")).toHaveTextContent(TAKES_NODES);
     expect(workingSweepsIn(cellOf("dies"))).toBe(0);
   });
 
@@ -228,7 +234,8 @@ describe("the If this dies cell while the blast radius runs", () => {
 
     waitForTheDelay();
 
-    expect(within(cellOf("dies")).queryByText(/with it$/)).not.toBeInTheDocument();
+    expect(answered).toMatch(TAKES_NODES);
+    expect(cellOf("dies")).not.toHaveTextContent(TAKES_NODES);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });
 });
@@ -243,8 +250,8 @@ describe("the two answers of an edit", () => {
     expect(workingSweepsIn(cellOf("headroom"))).toBe(1);
 
     answerEveryRung();
-    expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
-    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveTextContent(/4\.25×$/);
+    expect(cellOf("dies")).toHaveTextContent(TAKES_NODES);
   });
 
   it("holds a settled headroom until the blast radius answers, then shows both", () => {
@@ -257,8 +264,8 @@ describe("the two answers of an edit", () => {
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
 
     replyTo("impact");
-    expect(within(cellOf("headroom")).getByText("4.25×")).toBeInTheDocument();
-    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveTextContent(/4\.25×$/);
+    expect(cellOf("dies")).toHaveTextContent(TAKES_NODES);
   });
 
   it("leaves the Headroom figure alone on a selection, and shows the sweep in If this dies only", () => {
@@ -268,7 +275,7 @@ describe("the two answers of an edit", () => {
     rerender(probeFor("ledger"));
     waitForTheDelay();
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, shed threshold");
+    expect(cellOf("headroom", "compact")).toHaveAccessibleName("Headroom 4.25×, shed threshold");
     expect(workingSweepsIn(cellOf("headroom"))).toBe(0);
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
   });
