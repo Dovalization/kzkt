@@ -162,9 +162,13 @@ describe("a node that gives way at today's traffic", () => {
     edit("serviceTimeP50Ms", 5000);
     waitForTheDelay();
     replyTo("impact");
+    const readings: string[] = [];
     answerEveryRung(() => {
-      expect(cellOf("headroom").textContent).not.toMatch(underOne);
+      readings.push(cellOf("headroom").textContent ?? "");
     });
+
+    expect(readings.length).toBeGreaterThan(0);
+    for (const reading of readings) expect(reading).not.toMatch(underOne);
 
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
