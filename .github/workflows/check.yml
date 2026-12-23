@@ -45,6 +45,8 @@ jobs:
         if: github.event_name == 'pull_request'
         with:
           node-version: 24
+          # Otherwise it reads `packageManager` and looks for a pnpm that this job does not install.
+          package-manager-cache: false
       - name: Select the checks this change can reach
         if: github.event_name == 'pull_request'
         id: pull-request
