@@ -273,6 +273,25 @@ export const StatusOfARealtimeServer: Story = {
   },
 };
 
+/**
+ * A limit per request class has no one figure to name, so the line says only that it refuses, and
+ * the panel gives each class that arrives above its limit.
+ */
+export const StatusOfANodeLimitedPerRequestClass: Story = {
+  ...buildChangedNodeStory(NODE.orders, {
+    rateLimitRps: { byRequestClass: { orders: 200 }, default: 400 },
+  }),
+  play: async ({ canvasElement }) => {
+    const wayOut = canvasElement.querySelector("[data-slot=status-way-out]");
+    await expect(wayOut).toHaveTextContent(/^refuses above its limits$/);
+    const { panel } = await openStatusPanel(canvasElement, /^Rate limited/);
+    await expect(panel.getByText("Orders").nextSibling).toHaveTextContent(/^[\d.]+k? \/ 200 rps$/);
+    await expect(panel.getByText("Order history").nextSibling).toHaveTextContent(
+      /^[\d.]+k? \/ 400 rps$/,
+    );
+  },
+};
+
 /** A node with no replicas answers nothing, so its panel has one line and no meter. */
 export const StatusPanelOfANodeThatIsDown: Story = {
   args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },

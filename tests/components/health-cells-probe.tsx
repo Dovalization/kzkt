@@ -46,6 +46,7 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
       utilisation: solution.nodes[nodeId]?.utilisation ?? 0,
       shedAbove: 0.95,
       rateLimitNote: undefined,
+      classesAboveTheirLimit: [],
     },
     hasNoAnswers: nodeState !== undefined && hasNoAnswers(nodeState),
     failedShare: undefined,

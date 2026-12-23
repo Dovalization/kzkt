@@ -54,6 +54,7 @@ import { PanelFooter, PanelGroupHeading, PanelLine, PanelRow } from "./health-pa
 import { FAILING_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
+import type { ClassAboveItsLimit } from "./status";
 import type { BlastRadiusWork } from "./use-blast-radius";
 import type { NodeCause } from "@/board/node-cause";
 import type { Design } from "kzkt/design/design";
@@ -94,6 +95,7 @@ export interface StatusLimits {
   shedAbove: number | undefined;
   /** Where a stated rate limit starts to refuse, as a sentence. */
   rateLimitNote: string | undefined;
+  classesAboveTheirLimit: readonly ClassAboveItsLimit[];
 }
 
 export interface HealthCells {
@@ -180,7 +182,7 @@ const buildStatusDetail = ({
     );
   }
 
-  const { utilisation, shedAbove, rateLimitNote } = limits;
+  const { utilisation, shedAbove, rateLimitNote, classesAboveTheirLimit } = limits;
   const utilisationText = formatUtilisation(utilisation, shedAbove);
   const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
   const utilisationTone = getStatusTone(status);
@@ -194,6 +196,9 @@ const buildStatusDetail = ({
       <PanelLine>{meaning}</PanelLine>
       {causeSentence}
       {rateLimitNote && <PanelLine>{rateLimitNote}</PanelLine>}
+      {classesAboveTheirLimit.map(({ label, reading }) => (
+        <PanelRow key={label} label={label} value={reading} />
+      ))}
     </>
   );
 };
