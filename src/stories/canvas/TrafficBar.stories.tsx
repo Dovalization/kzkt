@@ -49,7 +49,7 @@ export const SaysWhatShareIsAnswered: Story = {
 
     // The traffic factor is applied by an effect, so the share arrives a render after the bar.
     await waitFor(() =>
-      expect(canvas.getByTitle(/The share of requests that are answered/)).toHaveTextContent(
+      expect(canvasElement.querySelector('[data-reading="answered"]')).toHaveTextContent(
         /^of the \d+(\.\d)?% answered$/,
       ),
     );
@@ -117,13 +117,10 @@ export const StillReportsWhenWired: Story = {
 /**
  * The bar gives up words as it narrows, in a fixed order, and keeps one row. The container query
  * answers to the width of the bar itself, so each story sets that width. What it gives up stays in
- * the title of the readings, and in the accessibility tree: a word that goes is `sr-only`, which
+ * the note of the readings, and in the accessibility tree: a word that goes is `sr-only`, which
  * takes no room and is still read aloud.
  */
 const ONE_ROW_MAX_HEIGHT_PX = 60;
-const SLOWEST_TITLE = "The request class with the slowest p99";
-const ANSWERED_TITLE = "The share of requests that are answered at this traffic";
-
 /** A word on the screen takes room. A word that the bar gave up takes none, and is still there. */
 const isOnScreen = (element: HTMLElement): boolean => element.getBoundingClientRect().width > 1;
 
@@ -156,6 +153,12 @@ const readSpaceBeforeShare = (answeredWords: HTMLElement): number => {
 
 const ONE_SPACE_MAX_PX = 12;
 
+const readReading = (canvasElement: HTMLElement, name: string): HTMLElement => {
+  const reading = canvasElement.querySelector<HTMLElement>(`[data-reading="${name}"]`);
+  if (!reading) throw new Error(`the bar has no ${name}`);
+  return reading;
+};
+
 const readBar = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
   const bar = canvasElement.querySelector<HTMLElement>("header.traffic-bar");
@@ -170,11 +173,11 @@ const readBar = (canvasElement: HTMLElement) => {
   return {
     bar,
     columnGap: getComputedStyle(row).columnGap,
-    slowestClass: canvas.getByTitle(SLOWEST_TITLE),
-    answeredWords: canvas.getByTitle(ANSWERED_TITLE),
+    slowestClass: readReading(canvasElement, "slowest-class"),
+    answeredWords: readReading(canvasElement, "answered"),
     errorsWord,
     errorsFigure,
-    readingsTitle: canvas.getByTitle(/^The request class with the slowest p99 is \S/),
+    readingsNote: canvas.getByText(/^The request class with the slowest p99 is \S/),
   };
 };
 
@@ -209,7 +212,7 @@ export const WithoutTheSlowestClass: Story = {
     await expectOnScreen(bar.errorsWord);
     await expect(readSpaceBeforeShare(bar.answeredWords)).toBeLessThan(ONE_SPACE_MAX_PX);
     await expectEveryWordAnnounced(bar.bar);
-    await expect(bar.readingsTitle.title).toMatch(
+    await expect(bar.readingsNote).toHaveTextContent(
       /The p50 and the p99 are of the \d+(\.\d)?% of the requests that are answered\.$/,
     );
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
@@ -286,7 +289,7 @@ export const CalmAtTheNarrowest: Story = {
     if (!bar) throw new Error("the story shows no traffic bar");
 
     await waitFor(() => expect(canvas.getByText(/^p50/)).toBeVisible());
-    await expect(canvas.queryByTitle(ANSWERED_TITLE)).toBeNull();
+    await expect(canvasElement.querySelector('[data-reading="answered"]')).toBeNull();
     await expectGivenUpButAnnounced(canvas.getByText(/^p50/));
     await expect(bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },

@@ -11,6 +11,7 @@ import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { DesignIcon } from "@/components/ui/icons";
 import { ListRow, RowMeta } from "@/components/ui/list-row";
+import { Noted } from "@/components/ui/noted";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { readFile } from "@/workspace/storage/working-tree";
 
@@ -102,13 +103,13 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
           )}
 
           {origin === undefined && isReadable && (
-            <span
+            <Noted
+              note="Nothing outside this browser has a copy of this."
               className="flex items-center gap-1.5 text-sm text-muted-foreground"
-              title="Nothing outside this browser has a copy of this."
             >
               <HardDrive aria-hidden className="size-3.5" />
               No remote
-            </span>
+            </Noted>
           )}
         </>
       }

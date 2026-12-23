@@ -43,6 +43,7 @@ import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { toast, toNamedMessage } from "@/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { usePublishReturn } from "@/components/workspace/publish-return";
 import { toBranchName } from "@/git-provider/commit-message";
@@ -58,6 +59,7 @@ import type { RemoteHome } from "@/app/scenes";
 import type { Tone } from "@/shared/lib/colours";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
 import type { FileChange } from "@/workspace/status";
+import type { ReactElement } from "react";
 
 /**
  * One git item on the status bar: what the repository is doing, and everything you can do to it.
@@ -448,9 +450,10 @@ function GitPanel({
             second focusable element inside a control.
           */}
           {branches.length > 1 ? (
-            <Badge
-              variant="outline"
-              /*
+            <Tooltip>
+              <Badge
+                variant="outline"
+                /*
                 Capped, not merely shrinkable.
                 
                 `min-w-0` alone lets the name grow until the row runs out and
@@ -460,30 +463,31 @@ function GitPanel({
                 are always in the same spot and the name is the only thing that
                 varies.
               */
-              className="max-w-40 min-w-0 cursor-pointer"
-              render={
-                <button
-                  type="button"
-                  onClick={onToggleBranches}
-                  aria-expanded={isListOpen}
-                  title="Branches"
+                className="max-w-40 min-w-0 cursor-pointer"
+                render={
+                  <TooltipTrigger
+                    render={
+                      <button type="button" onClick={onToggleBranches} aria-expanded={isListOpen} />
+                    }
+                  />
+                }
+              >
+                <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
+                <span className="truncate">
+                  {branch}
+                  {changes.length > 0 && "*"}
+                </span>
+                <ChevronDown
+                  aria-hidden
+                  data-icon="inline-end"
+                  className={cn(
+                    "shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+                    isListOpen && "rotate-180",
+                  )}
                 />
-              }
-            >
-              <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
-              <span className="truncate">
-                {branch}
-                {changes.length > 0 && "*"}
-              </span>
-              <ChevronDown
-                aria-hidden
-                data-icon="inline-end"
-                className={cn(
-                  "shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
-                  isListOpen && "rotate-180",
-                )}
-              />
-            </Badge>
+              </Badge>
+              <TooltipContent>Branches</TooltipContent>
+            </Tooltip>
           ) : (
             <Badge variant="outline" className="max-w-40 min-w-0">
               <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
@@ -722,29 +726,36 @@ export function SyncItem() {
       : `Sync ${branch} — ${said.join(", ")}`;
 
   return (
-    <StatusItem
-      className="gap-0.5"
-      onClick={onSync}
-      aria-label={isSyncing ? "Syncing…" : label}
-      title={isSyncing ? "Syncing…" : label}
-    >
-      {isSyncing ? (
-        <Spinner aria-hidden className="size-3.5" />
-      ) : (
-        <RefreshCw aria-hidden className="size-3.5" />
-      )}
-      {commitsAhead > 0 && (
-        <>
-          <MoveUp aria-hidden className="size-3" />
-          {commitsAhead}
-        </>
-      )}
-      {incoming > 0 && (
-        <span className={cn("flex items-center gap-0.5", TEXT_TONE["status-idle"])}>
-          <MoveDown aria-hidden className="size-3" />
-          {incoming}
-        </span>
-      )}
-    </StatusItem>
+    <SyncTag label={isSyncing ? "Syncing…" : label}>
+      <StatusItem className="gap-0.5" onClick={onSync} aria-label={isSyncing ? "Syncing…" : label}>
+        {isSyncing ? (
+          <Spinner aria-hidden className="size-3.5" />
+        ) : (
+          <RefreshCw aria-hidden className="size-3.5" />
+        )}
+        {commitsAhead > 0 && (
+          <>
+            <MoveUp aria-hidden className="size-3" />
+            {commitsAhead}
+          </>
+        )}
+        {incoming > 0 && (
+          <span className={cn("flex items-center gap-0.5", TEXT_TONE["status-idle"])}>
+            <MoveDown aria-hidden className="size-3" />
+            {incoming}
+          </span>
+        )}
+      </StatusItem>
+    </SyncTag>
+  );
+}
+
+/** The name of the sync control, as a tag. The status bar's items take no hover handlers. */
+function SyncTag({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" />}>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -60,16 +60,14 @@ export const Sides: Story = {
   ),
 };
 
-/**
- * The arrow's fill is baked to `bg-foreground`, so restyling it is not a
- * matter of a colour prop — `arrowClassName="hidden"` is the sanctioned way to
- * drop it when a panel supplies its own shape.
- */
-export const WithoutAnArrow: Story = {
+/** An explanation wraps and takes the body size. A name stays on one line. */
+export const Note: Story = {
   render: () => (
     <Tooltip open>
-      <TooltipTrigger render={<Button variant="outline" />}>No arrow</TooltipTrigger>
-      <TooltipContent arrowClassName="hidden">Flush against the trigger</TooltipContent>
+      <TooltipTrigger render={<Button variant="outline" />}>Errors</TooltipTrigger>
+      <TooltipContent variant="note">
+        The share of requests that fail. It includes the base error rate of each component.
+      </TooltipContent>
     </Tooltip>
   ),
 };

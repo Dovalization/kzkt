@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/shared/utils/cn";
 
 import type { ReactNode } from "react";
@@ -31,7 +32,7 @@ interface ActionRowProps {
   /**
    * The full phrase, which is the visible name only inside `NamedActions`.
    *
-   * Carried as `aria-label`, and as `title` where the icon is all that shows.
+   * Carried as `aria-label`, and as a tag where the icon is all that shows.
    */
   label: string;
   onClick?: (() => void) | undefined;
@@ -47,15 +48,12 @@ interface ActionRowProps {
 export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowProps) {
   const isNamed = useContext(NamedActions);
   const shape = isNamed ? "w-full gap-2.5 px-1.5 py-1 text-left text-sm" : "size-6 justify-center";
-  const title = isNamed ? undefined : label;
-
-  return (
+  const row = (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      title={title}
       className={cn(
         "focus-ring flex items-center rounded-sm transition-colors focus-visible:ring-inset",
         shape,
@@ -70,5 +68,13 @@ export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowPro
       {icon}
       {isNamed && <span className="text-foreground">{label}</span>}
     </button>
+  );
+  if (isNamed) return row;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger render={row} />
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
