@@ -5,8 +5,8 @@ introducedIn: "0.3.0"
 title: Thread pool full, near capacity
 
 message: >-
-  Each thread of this node waits on a call, and its utilisation is 70% or more.
-  Its thread pool is full, so it refuses the requests that do not fit.
+  Every thread is taken, by work and by calls that wait. The node refuses the
+  requests that do not fit, and it has little capacity left.
 
 explain: >-
   Read the node it waits on, which its card names.

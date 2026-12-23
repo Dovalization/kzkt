@@ -5,7 +5,8 @@ title: Consumer cannot keep up
 
 message: >-
   Work arrives faster than the consumer behind this queue can do it. The
-  backlog grows until the queue is full.
+  backlog grows until the queue is full, or until a stream drops its oldest
+  messages.
 
 explain: >-
   The queue reads healthy, so the eye goes to the wrong node. And a consumer

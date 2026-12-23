@@ -4,8 +4,8 @@ severity: warn
 title: Breaker would be open
 
 message: >-
-  A fifth of the calls on this edge time out, so its circuit breaker would be
-  open. These figures assume it never trips.
+  At least a fifth of the calls on this edge time out, so its circuit breaker
+  would be open. These figures assume it never trips.
 
 explain: >-
   An open breaker fails fast: the caller's latency drops, its error rate

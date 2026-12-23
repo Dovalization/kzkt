@@ -1,11 +1,11 @@
 schema: kzkt/rule@1
 id: ownership.crosses-into-datastore
 severity: warn
-title: Another team's datastore, called directly
+title: Datastore with no shared owner, called directly
 
 message: >-
-  This edge reaches straight into a datastore that another team owns, with no
-  service of theirs in between to own the contract.
+  This edge reaches straight into a datastore that shares no owner with this
+  caller, with no service in between.
 
 explain: >-
   A schema belongs to its team only while nothing outside the team reads it

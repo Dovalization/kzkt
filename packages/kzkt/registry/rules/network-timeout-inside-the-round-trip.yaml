@@ -4,8 +4,8 @@ severity: error
 title: Timeout shorter than the network hop
 
 message: >-
-  This timeout is no longer than the network hop, so the far end never has time
-  to answer. Every call times out.
+  This timeout is no longer than the network hop, so the target never has time
+  to respond. Every call times out.
 
 explain: >-
   The caller's timer starts when it sends, so the far end gets only the time

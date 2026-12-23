@@ -4,7 +4,7 @@ severity: warn
 title: Most reads rest on one cache
 
 message: >-
-  One cache answers most of these reads. If it goes, every one of them lands on
+  One cache serves most of these reads. If it goes, every one of them lands on
   the store behind it at once.
 
 explain: >-
