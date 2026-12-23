@@ -45,6 +45,7 @@ import {
   Snowflake,
   Target,
   TextSearch,
+  TriangleExclamationPoint,
   Users,
   X,
 } from "lucide";
@@ -484,7 +485,7 @@ export const getStatusBadgeIcon = (badge: {
     const notable = BY_STATUS[badge.status];
     if (notable) return buildBadgeIcon(notable.name, notable.node);
 
-    // The same icon `getFindingIcon` draws for `"warn"`: not a rule's graded claim, but still
+    // The same icon `getFindingIcon` draws for `"error"`: not a rule's graded claim, but still
     // "something is flagged, no more specific shape for it" — see `getFindingIcon`.
     return badge.isFailing ? buildBadgeIcon("x", X as IconNode) : undefined;
   }
@@ -499,6 +500,8 @@ export const getStatusBadgeIcon = (badge: {
 export const getFindingIcon = (severity: Severity): ResolvedIcon => {
   if (severity === "info")
     return buildBadgeIcon("flag-triangle-right", FlagTriangleRight as IconNode);
+  if (severity === "warn")
+    return buildBadgeIcon("triangle-exclamation-point", TriangleExclamationPoint as IconNode);
   return buildBadgeIcon("x", X as IconNode);
 };
 
