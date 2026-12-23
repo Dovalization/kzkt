@@ -1,3 +1,5 @@
+import { expect, waitFor } from "storybook/test";
+
 import type { page, userEvent } from "vitest/browser";
 
 /*
@@ -78,4 +80,22 @@ export const movePointerWithAStop = async (
   await input.userEvent.hover(document.documentElement, { position, force: true });
   await pause(step === SLOW_STEPS / 2 ? STOP_MS : SLOW_STEP_MS);
   await movePointerWithAStop(input, from, to, step + 1);
+};
+
+/**
+ * The whole page at the width of a laptop, with the board drawn and a subject selected. For a story
+ * that renders `Canvas` in a box of 1280 by 800 px. Nothing in Storybook, where the steps stop.
+ */
+export const openTheWholePage = async (select: () => void): Promise<BrowserInput | undefined> => {
+  const input = await importBrowserInput();
+  if (!input) return undefined;
+  await input.page.viewport(1280, 800);
+  await waitFor(
+    () => {
+      expect(document.querySelector(".board canvas")).not.toBeNull();
+    },
+    { timeout: 10_000 },
+  );
+  select();
+  return input;
 };

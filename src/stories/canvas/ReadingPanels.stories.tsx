@@ -7,13 +7,13 @@ import { buildCheckoutSyncScene } from "./checkout-sync";
 import { AFTER_THE_SOLVE } from "./harness";
 import {
   findCentre,
-  importBrowserInput,
   movePointerWithAStop,
+  openTheWholePage,
   pause,
   waitUntilStill,
 } from "./real-pointer";
 
-import type { BrowserInput, Point } from "./real-pointer";
+import type { Point } from "./real-pointer";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -69,21 +69,6 @@ const screen = within(document.body);
 
 const STOP_MS = 300;
 
-/** The page at the width of a laptop, with the board drawn and a subject selected. */
-const openThePage = async (select: () => void): Promise<BrowserInput | undefined> => {
-  const input = await importBrowserInput();
-  if (!input) return undefined;
-  await input.page.viewport(1280, 800);
-  await waitFor(
-    () => {
-      expect(document.querySelector(".board canvas")).not.toBeNull();
-    },
-    { timeout: 10_000 },
-  );
-  select();
-  return input;
-};
-
 /** The first mark of that name, once the solve has drawn it and the inspector has stopped moving. */
 const findStillMark = async (mark: RegExp): Promise<HTMLElement> => {
   const [markButton] = await screen.findAllByRole("button", { name: mark }, AFTER_THE_SOLVE);
@@ -94,7 +79,7 @@ const findStillMark = async (mark: RegExp): Promise<HTMLElement> => {
 
 /** Hovers a mark at the right end of the section, then goes slowly to the far side of its panel. */
 const reachThePanel = async ({ select, mark, panel }: FarMark): Promise<void> => {
-  const input = await openThePage(select);
+  const input = await openTheWholePage(select);
   if (!input) return;
   const markButton = await findStillMark(mark);
   await input.userEvent.hover(markButton);
@@ -145,7 +130,7 @@ const readSelectedNodes = (): string[] => [
 
 /** The panel opens level with its mark, and the pointer reaches the link in it and selects. */
 const reachTheLinkOfThePanel = async (reading: string): Promise<void> => {
-  const input = await openThePage(selectPayments);
+  const input = await openTheWholePage(selectPayments);
   if (!input) return;
   const markButton = await findStillMark(new RegExp(`^Why ${reading} is `));
   await input.userEvent.hover(markButton);
@@ -173,7 +158,7 @@ export const P99OpensLevelWithItsMark: Story = {
 /** On its way to the panel of Errors, the pointer rests on p99: the panel of p99 alone stands. */
 export const RestOnP99OnTheWay: Story = {
   play: async () => {
-    const input = await openThePage(selectPayments);
+    const input = await openTheWholePage(selectPayments);
     if (!input) return;
     const errorsMark = await findStillMark(/^Why Errors is /);
     const p99Mark = await findStillMark(/^Why p99 is /);
@@ -190,7 +175,7 @@ export const RestOnP99OnTheWay: Story = {
 /** While the panel of Errors is kept, a rest on p99 opens nothing, and a press on p99 switches. */
 export const KeptPanelAndARestOnP99: Story = {
   play: async () => {
-    const input = await openThePage(selectPayments);
+    const input = await openTheWholePage(selectPayments);
     if (!input) return;
     const errorsMark = await findStillMark(/^Why Errors is /);
     const p99Mark = await findStillMark(/^Why p99 is /);
@@ -212,7 +197,7 @@ export const KeptPanelAndARestOnP99: Story = {
 /** While the panel of Errors is kept, a rest on a row of Resilience opens nothing, and a focus switches. */
 export const KeptPanelAndARestOnResilience: Story = {
   play: async () => {
-    const input = await openThePage(selectPayments);
+    const input = await openTheWholePage(selectPayments);
     if (!input) return;
     const errorsMark = await findStillMark(/^Why Errors is /);
     const growthRow = await findStillMark(/^If traffic grows/);
@@ -257,7 +242,7 @@ const isPointInBox = (point: Point, box: DOMRect | undefined): boolean =>
 /** A click on a link draws the next subject's link under the still pointer, and it lights nothing. */
 export const ClickOnALinkLightsNoOther: Story = {
   play: async () => {
-    const input = await openThePage(selectTheCheckout);
+    const input = await openTheWholePage(selectTheCheckout);
     if (!input) return;
     await waitFor(() => {
       expect(findFirstSubjectLink()?.textContent).toBe("Payments");
@@ -297,7 +282,7 @@ export const ClickOnALinkLightsNoOther: Story = {
 /** A link that goes with its panel gives the focus to the name of the subject that it named. */
 export const LinkGivesTheFocusToTheName: Story = {
   play: async () => {
-    const input = await openThePage(selectTheCheckout);
+    const input = await openTheWholePage(selectTheCheckout);
     if (!input) return;
     const link = await waitFor(() => {
       const firstLink = findFirstSubjectLink();
