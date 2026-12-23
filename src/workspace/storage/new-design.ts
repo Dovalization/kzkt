@@ -7,6 +7,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
+import { DesignNameTakenError } from "@/workspace/design-name-taken";
 import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import {
@@ -81,7 +82,7 @@ export const createDesignInRepository = async ({
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
 
   if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
-    throw new Error(
+    throw new DesignNameTakenError(
       `This repository already has a design called ${toDesignName(designPath)}. Give this one another name.`,
     );
   }
