@@ -75,7 +75,7 @@ params:
     step: 1
     default: 128
     affects: [concurrency]
-    help: Max in-flight requests per replica. Bounded concurrency is where backpressure comes from.
+    help: How many requests one replica works on at the same time. When it is full, it refuses new ones.
 
   - key: replicaCapacityRps
     label: Capacity per replica
