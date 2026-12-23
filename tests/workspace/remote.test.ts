@@ -1,7 +1,10 @@
 import "fake-indexeddb/auto";
 
+import { getConfigAll } from "isomorphic-git";
 import { describe, expect, it, vi } from "vitest";
 
+import { toRepositoryRoot } from "@/workspace/repository";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
@@ -120,9 +123,9 @@ describe("where a working copy came from", () => {
 
   it("answers with nothing for a repository that has no remote", async () => {
     const workspace = freshWorkspace();
-    await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
+    await initRepository(workspace, "designs");
 
-    expect(await readOrigin(workspace, "absent")).toBeUndefined();
+    expect(await readOrigin(workspace, "designs")).toBeUndefined();
   });
 
   it("is idempotent, so a second open does not double anything", async () => {
@@ -130,6 +133,13 @@ describe("where a working copy came from", () => {
     await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
 
     await writeOrigin(workspace, "designs", ORIGIN);
+
+    const urls = await getConfigAll({
+      fs: getWorkspaceFilesystem(workspace),
+      dir: toRepositoryRoot("designs"),
+      path: "remote.origin.url",
+    });
+    expect(urls).toHaveLength(1);
     expect(await readOrigin(workspace, "designs")).toEqual(ORIGIN);
   });
 });
