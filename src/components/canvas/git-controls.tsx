@@ -92,8 +92,8 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
 };
 
 const PROBLEM_RING = {
-  "status-saturated": "ring-status-saturated/50",
-  warning: "ring-warning/50",
+  "status-saturated": "ring-status-saturated/45",
+  warning: "ring-warning/45",
 } as const;
 
 const PROBLEM_ICON = {
