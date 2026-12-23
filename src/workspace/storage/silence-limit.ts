@@ -36,23 +36,30 @@ const waitWithin = <T>(
     });
   });
 
-/** The body chunk by chunk, with the limit on each wait and not on the whole of it. */
-async function* readWithin(
+/**
+ * The whole body, with the limit on each wait and not on the whole of it.
+ *
+ * It is read here and not by `isomorphic-git`, which takes an error in the middle of a body for the
+ * end of it: a list of branches that stopped half way read as a repository with fewer branches, and
+ * a fetch then removed the others.
+ */
+const readWithin = async (
   body: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
   limitMs: number,
   controller: AbortController,
-): AsyncGenerator<Uint8Array> {
+): Promise<Uint8Array[]> => {
   const chunks =
     Symbol.asyncIterator in body ? body[Symbol.asyncIterator]() : body[Symbol.iterator]();
+  const read: Uint8Array[] = [];
 
   for (;;) {
     const next = await waitWithin(Promise.resolve(chunks.next()), limitMs, controller);
-    if (next.done === true) return;
-    yield next.value;
+    if (next.done === true) return read;
+    read.push(next.value);
   }
-}
+};
 
-/** The chunks of a request body again, once they were read. */
+/** The chunks of a body again, once they were read. */
 async function* replay(chunks: Uint8Array[]): AsyncIterableIterator<Uint8Array> {
   yield* chunks;
 }
@@ -84,7 +91,7 @@ export const toSilenceLimitedHttp = (http: HttpClient): HttpClient => ({
     return {
       ...response,
       ...(response.body !== undefined && {
-        body: readWithin(response.body, SILENCE_LIMIT_MS, controller),
+        body: replay(await readWithin(response.body, SILENCE_LIMIT_MS, controller)),
       }),
     };
   },
