@@ -127,7 +127,6 @@ describe("the panels past the ends of the ladder", () => {
       panel.getByText("It answers no requests, so there is no utilisation to show."),
     ).toBeInTheDocument();
     expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
-    expect(document.querySelector("[data-slot=utilisation-meter]")).toBeNull();
   });
 
   it("show a dash for the utilisation of a node that answers nothing, and name why", () => {
@@ -264,14 +263,15 @@ describe("the hover panels", () => {
     expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*Whole design/);
   });
 
-  it("draw the meter in the Now panel, with its legend of where the node sheds and saturates", async () => {
+  it("say in the Now panel the utilisation and what the status means, with no rows of thresholds", async () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("now"));
 
     expect(await findPanel()).toHaveTextContent(/^Healthy/);
-    expect(panel.getByText("Sheds above").nextSibling).toHaveTextContent("95%");
-    expect(panel.getByText("Saturates at").nextSibling).toHaveTextContent("100%");
-    expect(document.querySelector("[data-slot=shed-tick]")).toHaveStyle({ left: "95%" });
+    expect(panel.getByText("Utilisation")).toBeInTheDocument();
+    expect(panel.getByText("Inside every limit it declares.")).toBeInTheDocument();
+    expect(panel.queryByText("Sheds above")).not.toBeInTheDocument();
+    expect(panel.queryByText("Saturates at")).not.toBeInTheDocument();
   });
 
   it("say what the finished rungs prove and the traffic that reaches the limit", async () => {

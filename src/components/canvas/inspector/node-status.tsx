@@ -3,13 +3,13 @@
 import { getMeterReading, getNominalRps, hasNoAnswers } from "@/board/node-figures";
 import { InfoPopover } from "@/components/ui/info-hint";
 import { LoadBar } from "@/components/ui/load-bar";
+import { PanelCard, PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { ERROR_FLOOR, formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
 import { CellIcon } from "./health-card";
-import { PanelHeading } from "./health-panel";
 import { CeilingFormula } from "./reading-sources";
 import { StatusSection } from "./status-section";
 import { getQuietWayOut, getStatusWayOut } from "./status-way-out";
@@ -45,12 +45,15 @@ interface IssuesProps {
 
 interface StatusWordProps {
   now: HealthCellWords;
+  /** The node's load bar, under the title of the panel. */
+  bar: ReactNode;
   /** What follows the meaning of the status, as the formula of what a pool can serve. */
   buildAfter?: (close: () => void) => ReactNode;
 }
 
 interface StatusPanelProps {
   now: HealthCellWords;
+  bar: ReactNode;
   after?: ReactNode;
 }
 
@@ -70,6 +73,12 @@ const PANEL_PLACE = {
   sideOffset: 12,
   anchorSelector: "[data-slot=sidebar-container]",
   popoverClassName: "w-96 max-w-[90vw] p-3 text-sm text-popover-foreground",
+} as const;
+
+/** The status panel is a card of its own, so the popover around it draws no surface. */
+const STATUS_PANEL_PLACE = {
+  ...PANEL_PLACE,
+  popoverClassName: "w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0",
 } as const;
 
 /** Errors take the colour of a failure from the floor that the board reads them at. */
@@ -130,6 +139,16 @@ export function NodeStatusSection({
     findings.length > 0 ? <Issues findings={findings} /> : getQuietWayOut(state.status);
   // In a scenario the issues are the exercise, so the section claims none.
   const wayOut = now.cause ?? statusWayOut ?? (isWithheld ? null : issues);
+  const bar = hasBar && (
+    <LoadBar
+      reading={meterReading}
+      utilisation={state.utilisation}
+      status={state.status}
+      shedAbove={shedTick}
+    />
+  );
+  // A node that is down answers nothing, so its panel has no utilisation to draw.
+  const panelBar = state.status !== "down" && bar;
 
   return (
     <StatusSection
@@ -139,6 +158,7 @@ export function NodeStatusSection({
       word={
         <StatusWord
           now={now}
+          bar={panelBar}
           buildAfter={(close) => (
             <CeilingFormula node={node} component={component} state={state} onSelectEdge={close} />
           )}
@@ -146,26 +166,17 @@ export function NodeStatusSection({
       }
       wayOut={wayOut}
       corner={corner}
-      bar={
-        hasBar && (
-          <LoadBar
-            reading={meterReading}
-            utilisation={state.utilisation}
-            status={state.status}
-            shedAbove={shedTick}
-          />
-        )
-      }
+      bar={bar}
       figures={figures}
     />
   );
 }
 
 /** The status word opens what the status means for this node. Its issues have their own panel. */
-function StatusWord({ now, buildAfter }: StatusWordProps) {
+function StatusWord({ now, bar, buildAfter }: StatusWordProps) {
   return (
     <InfoPopover
-      {...PANEL_PLACE}
+      {...STATUS_PANEL_PLACE}
       label={now.label}
       buttonLabel={now.name}
       popoverLabel="Status"
@@ -173,22 +184,24 @@ function StatusWord({ now, buildAfter }: StatusWordProps) {
     >
       {(close) => {
         const after = buildAfter?.(close);
-        return <StatusPanel now={now} after={after} />;
+        return <StatusPanel now={now} bar={bar} after={after} />;
       }}
     </InfoPopover>
   );
 }
 
-function StatusPanel({ now, after }: StatusPanelProps) {
+/** The status as a card: its word in a bar of its tone, the node's load bar, and what it means. */
+function StatusPanel({ now, bar, after }: StatusPanelProps) {
+  const icon = <CellIcon cell={now} className="shrink-0" />;
   return (
-    <div data-slot="health-panel" className="flex flex-col gap-2">
-      <PanelHeading>
-        <CellIcon cell={now} className="size-4" />
-        <span className="min-w-0">{now.label}</span>
-      </PanelHeading>
-      {now.detail && <div className="flex flex-col">{now.detail}</div>}
-      {after}
-    </div>
+    <PanelCard data-slot="health-panel">
+      <PanelCardHeader tone={now.tone} icon={icon}>
+        <PanelCardTitle>{now.label}</PanelCardTitle>
+      </PanelCardHeader>
+      {bar}
+      {now.detail && <PanelCardBody>{now.detail}</PanelCardBody>}
+      {after && <PanelCardBody className="border-t border-border">{after}</PanelCardBody>}
+    </PanelCard>
   );
 }
 
