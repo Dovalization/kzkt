@@ -2,7 +2,7 @@ import { expect, screen, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
-import { canvasHarness, designScene, scenarioScene } from "./harness";
+import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -156,7 +156,7 @@ export const Fixing: Story = {
     const [wrench] = await canvas.findAllByRole(
       "button",
       { name: /^preview fix for waiting with no timeout on a saturated node/i },
-      { timeout: 10_000 },
+      AFTER_THE_SOLVE,
     );
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
