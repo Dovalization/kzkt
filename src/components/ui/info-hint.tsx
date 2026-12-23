@@ -20,6 +20,11 @@ interface InfoPopoverProps {
   buttonLabel: string;
   /** Names the popover itself. */
   popoverLabel: string;
+  /**
+   * The name of the figure, drawn as the trigger with a dotted line under it, in place of the ⓘ.
+   * The button's name must contain it, so that a person who says what they see reaches it.
+   */
+  label?: ReactNode;
   popoverClassName?: string | undefined;
   className?: string | undefined;
   /** The side of the button, or of `anchorSelector`'s element, that the popover opens on. */
@@ -34,11 +39,17 @@ interface InfoPopoverProps {
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
+const ICON_TRIGGER =
+  "focus-ring inline-flex size-4 shrink-0 items-center justify-center rounded-full align-text-bottom text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground";
+
+const NAME_TRIGGER =
+  "focus-ring cursor-default text-left underline decoration-muted-foreground-subtle decoration-dotted underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground data-[popup-open]:text-foreground data-[popup-open]:decoration-foreground";
+
 /** What Base UI writes on the invisible stops around a popover that is open. */
 const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
 
 /**
- * The ⓘ button and the popover it opens, for every ⓘ in the app.
+ * The ⓘ button, or a figure's dotted name, and the popover it opens, for every one in the app.
  *
  * A `Popover`, as `RuleReference` is, because a tooltip opens on neither a tap nor Enter. The
  * button opens it on hover, on keyboard focus and on a press or tap, and a press keeps it open.
@@ -51,6 +62,7 @@ const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
 export function InfoPopover({
   buttonLabel,
   popoverLabel,
+  label,
   popoverClassName,
   className,
   side = "top",
@@ -120,14 +132,11 @@ export function InfoPopover({
           <button
             type="button"
             aria-label={buttonLabel}
-            className={cn(
-              "focus-ring inline-flex size-4 shrink-0 items-center justify-center rounded-full align-text-bottom text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground",
-              className,
-            )}
+            className={cn(label === undefined ? ICON_TRIGGER : NAME_TRIGGER, className)}
           />
         }
       >
-        <Info aria-hidden className="size-3.5" />
+        {label ?? <Info aria-hidden className="size-3.5" />}
       </PopoverTrigger>
 
       <PopoverContent

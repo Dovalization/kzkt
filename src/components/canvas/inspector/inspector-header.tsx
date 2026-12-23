@@ -232,15 +232,10 @@ export function HeaderReadings({ card, readings }: HeaderReadingsProps) {
       {readings.map((reading) => (
         <Reading
           key={reading.label}
-          label={reading.label}
+          label={reading.source ?? reading.label}
           value={reading.value}
           noValueReason={reading.noValueReason}
-          mark={
-            <>
-              {reading.mark}
-              {reading.source}
-            </>
-          }
+          mark={reading.mark}
         />
       ))}
     </div>

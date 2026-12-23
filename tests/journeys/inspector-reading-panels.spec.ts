@@ -6,7 +6,7 @@ import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "
 import type { Page } from "@playwright/test";
 
 /**
- * The panel of a reading's ⓘ opens level with its mark, beside the inspector, as a setting's help
+ * The panel of a reading's dotted name opens level with it, beside the inspector, as a setting's help
  * does. A pointer then goes straight across to it, and the panel stays open on the way.
  */
 test.describe.configure({ mode: "serial" });

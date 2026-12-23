@@ -102,6 +102,25 @@ export const TabGoesThroughTheLinksInThePanel: Story = {
   },
 };
 
+/** A figure's name, dotted, opens its panel in the place of an ⓘ, and the button keeps the name. */
+export const AFiguresNameOpensItsPanel: Story = {
+  render: () => (
+    <div className="p-16 text-sm">
+      <InfoPopover label="p99" buttonLabel="Why p99 is 1.4 s" popoverLabel="p99">
+        <span>Waits on Order ledger</span>
+      </InfoPopover>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const name = canvas.getByRole("button", { name: "Why p99 is 1.4 s" });
+    await expect(name).toHaveTextContent("p99");
+
+    await userEvent.hover(name);
+
+    await expect(await screen.findByText("Waits on Order ledger")).toBeVisible();
+  },
+};
+
 /** Safari sends a click and no focus, so nothing blurs the button before the keyboard reaches it. */
 export const OpensOnFocusAfterAPressWithNoFocus: Story = {
   render: (args) => (

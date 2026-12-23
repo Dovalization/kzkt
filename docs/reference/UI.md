@@ -467,7 +467,7 @@ A provenance mark sits beside a figure's label. A ruler means measured. A sigma 
 
 Each setting of a node that is a figure has one ⋯ beside its label, also when it has no long help text. A press opens it, because it holds a control. It shows the rest of the help text, and under it the source of the figure: measured, stated or the default. The label keeps the provenance mark and loses the source word. When their figure has a source, these fields have the same ⋯: component, replicas, rate limit, base rate, and an edge's direction and call. The product owner chose this place for every source on 2026-12-17.
 
-**ⓘ: information only, opens on hover, focus or tap. ⋯: holds a choice, opens on a press.** A field with no source keeps a plain ⓘ.
+**ⓘ: information only, opens on hover, focus or tap. ⋯: holds a choice, opens on a press.** A field with no source keeps a plain ⓘ. A reading that has a cause has no ⓘ. Its name has a dotted line under it, and the name opens the panel in the same way as an ⓘ.
 
 One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
 
@@ -1558,8 +1558,8 @@ The inspector shows three groups, in this order:
      keyboard its place. When the focus leaves, the header takes the form of the scroll.
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
-   - A figure with a cause has an ⓘ after its label. A hover, a press or a keyboard focus opens its
-     panel. A healthy node has no ⓘ on its readings.
+   - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
+     the name opens its panel. A healthy node has no dotted names on its readings.
      - Offered: what the node served, what its rate limit refused and what the node refused. For a
        full pool, the panel also has "Serves up to" with the formula of that rate.
      - p99: the node's own work, its queue and the longest wait on a call. The queue is a cause from
@@ -1733,13 +1733,13 @@ much, how long and how it fails.
   - "Healthy" has no figure and no cause.
 - The readings are "Carries", "Caller wait p50", "Caller wait p99" and "Errors". An async edge that
   nobody waits on has only "Carries" and "Errors".
-- A reading with a cause has an ⓘ, as on a node.
+- A reading with a cause has a dotted name, as on a node.
   - Carries: the retries, the rate with them, the amplification and the answers that come later than
-    the timeout. The ⓘ shows only when there are some.
+    the timeout. The name has its dotted line only when there are some.
   - Caller wait p99: the p99 of the node at the other end, the network, the attempts and the
     timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2
     calls". With retries the solver gives no such term, and the row is "Calls at once". When the caller waits longest on this call, the panel says so and names the request
-    classes. The ⓘ then shows on a healthy edge too.
+    classes. The name then has its dotted line on a healthy edge too.
   - Errors: the calls that fail at the node, the calls that time out and the calls that the breaker
     refuses. The three add up to the figure.
 - The header folds on scroll, as the header of a node. It keeps the two names, the status and three

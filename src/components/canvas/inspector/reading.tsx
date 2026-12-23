@@ -5,7 +5,8 @@ import { cn } from "@/shared/utils/cn";
 import type { ReactNode } from "react";
 
 interface ReadingProps {
-  label: string;
+  /** The name, or the dotted name that opens why the figure is what it is. */
+  label: ReactNode;
   /** Pre-formatted, including its unit. This decides layout, never precision. */
   value: string;
   /** Draws the value as a consequence rather than a fact. */
