@@ -226,7 +226,7 @@ describe("ImportForm", () => {
     expect(guesses).toHaveTextContent(/the rate: \d+ rps/);
   });
 
-  it("lists each object that the import did not place, under the reason (A51)", async () => {
+  it("lists each object that the import did not place, under the reason (A51, O1.4)", async () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 
@@ -277,7 +277,7 @@ describe("ImportForm", () => {
     expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
   });
 
-  it("says why a service of a trace has no measured service time (A56)", async () => {
+  it("says why a service of a trace has no measured service time (A56, O1.4)", async () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);
 

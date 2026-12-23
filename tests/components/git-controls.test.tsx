@@ -1,5 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { buildSeedDesign } from "kzkt/design/new-design";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
 import { initialSnapshot } from "@/components/canvas/repository-snapshot";
@@ -10,6 +12,7 @@ import type { BoundRepository } from "@/components/canvas/design-provider";
 
 const bound = vi.hoisted(() => ({
   repository: null as BoundRepository | null,
+  document: {},
   selectPanel: vi.fn(),
 }));
 
@@ -30,8 +33,8 @@ vi.mock("@/components/canvas/bottom-panel", () => ({
 vi.mock("@/components/canvas/design-provider", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRepositoryBinding: () => bound.repository,
-  // The panel reads the design only to export it, which no test here does.
-  useDesignStore: () => ({ getState: () => ({}) }),
+  // The panel reads the design only to export it.
+  useDesignStore: () => ({ getState: () => bound.document }),
 }));
 
 import { GitControls } from "@/components/canvas/git-controls";
@@ -143,5 +146,40 @@ describe("the git item, after a trip to connect", () => {
     render(<GitControls />);
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the export of the design on the board", () => {
+  it("downloads it under the name of its file, and with no scenario in it", async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue("blob:design");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const downloadedNames: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedNames.push(this.download);
+    });
+    bound.repository = toCleanRepository(false);
+    bound.document = {
+      design: buildSeedDesign(() => "client", "Checkout"),
+      workload: buildDefaultWorkload("client"),
+    };
+    render(<GitControls />);
+
+    await user.click(screen.getByRole("button", { name: "Saved — main" }));
+    await user.click(await screen.findByRole("button", { name: "Export design file" }));
+    const download = await screen.findByRole("button", { name: "Download" });
+    await waitFor(() => {
+      expect(download).toBeEnabled();
+    });
+    await user.click(download);
+
+    expect(downloadedNames).toEqual(["checkout.design.yaml"]);
+    const [[savedBlob] = []] = createObjectURL.mock.calls;
+    const text = await savedBlob?.text();
+    expect(text).toMatch(/^schema: kzkt\/design@\d+$/m);
+    expect(text).toMatch(/^title: Checkout$/m);
+    expect(text).not.toMatch(/scenario/i);
   });
 });

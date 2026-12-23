@@ -118,7 +118,7 @@ describe("importTraces", () => {
     expect(inventoryOffered).toBeCloseTo(3 * checkoutServed, 6);
   });
 
-  it("places a client, both services and the store, connected in the right order", () => {
+  it("places a client, both services and the store, connected in the right order (O1.2)", () => {
     const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
@@ -296,7 +296,7 @@ describe("the measured pair, written onto the design", () => {
       }).flat(),
     );
 
-  it("writes both halves, and says they were measured", () => {
+  it("writes both halves, and says they were measured (O1.2)", () => {
     // Four hundred traces: 5ms of own work, with the slowest one percent at 41.
     const { design } = importTraces(
       createIdFactory(),
@@ -529,7 +529,7 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
     expect(edgeBetween(design, "inventory", "orders-db")?.mode).toBe("sync");
   });
 
-  it("on the traces of the OpenTelemetry demo, delivers from orders to accounting", () => {
+  it("on the traces of the OpenTelemetry demo, delivers from orders to accounting (O1.2)", () => {
     const { design } = importTraces(
       createIdFactory(),
       gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz")).toString(),
@@ -670,7 +670,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     }).flat(),
   );
 
-  it("gives the workload the rate of the spans, marked as measured", () => {
+  it("gives the workload the rate of the spans, marked as measured (O1.2)", () => {
     const { workload, measuredRate } = importTraces(createIdFactory(), WINDOW);
 
     // 21 requests. The last one starts at 20 s and takes 40 ms.

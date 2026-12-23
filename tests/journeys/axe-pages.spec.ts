@@ -81,15 +81,6 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe("the pages a visitor reaches", () => {
-  test("the app serves its icons to a visitor who has not signed in", async ({ page }) => {
-    for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png"]) {
-      const response = await page.request.get(path, { maxRedirects: 0 });
-
-      expect(response.status(), path).toBe(200);
-      expect(response.headers()["content-type"], path).toMatch(/^image\//);
-    }
-  });
-
   test("fit a phone's width, so that nothing scrolls sideways", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
 

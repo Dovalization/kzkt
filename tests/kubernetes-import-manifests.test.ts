@@ -116,7 +116,7 @@ describe("importManifests", () => {
     expect(design.edges).toHaveLength(2);
   });
 
-  it("reads replicas from the manifest", () => {
+  it("reads replicas from the manifest (O1.1)", () => {
     const { design } = importManifests(createIdFactory(), CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout-api")?.replicas).toBe(4);
@@ -443,7 +443,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
     readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),
   ).design;
 
-  it("makes Valkey a Cache (A53)", () => {
+  it("makes Valkey a Cache (A53, O1.1)", () => {
     expect(nodeByLabel(design, "valkey-cart")?.componentId).toBe("cache");
   });
 
@@ -691,7 +691,7 @@ describe("importManifests lists each object that it did not place (A51)", () => 
     expect(skippedOf(service("api"), ingressTo("api"))).toEqual([]);
   });
 
-  it("names the two objects of the fixture that it did not place", () => {
+  it("names the two objects of the fixture that it did not place (O1.4)", () => {
     const { skipped } = importManifests(
       createIdFactory(),
       readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),

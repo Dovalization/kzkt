@@ -17,6 +17,18 @@ const ids = (): (() => string) => {
 };
 
 describe("a blank design", () => {
+  it("has a client and a rate above zero before anything is set (D1.2)", () => {
+    const started = startingDesign({
+      starter: undefined,
+      isTaken: () => false,
+      drawRandom: () => 0,
+      newId: ids(),
+    });
+
+    expect(started.design.nodes.map((node) => node.componentId)).toEqual(["client"]);
+    expect(started.workload.rps).toBeGreaterThan(0);
+  });
+
   it("is titled by the name it drew", () => {
     const started = startingDesign({
       starter: undefined,
