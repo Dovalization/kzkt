@@ -2,6 +2,7 @@ import { Gauge } from "lucide-react";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
+import { LoadBar } from "@/components/ui/load-bar";
 import {
   PanelCard,
   PanelCardBody,
@@ -67,6 +68,30 @@ const TONES: readonly { tone: Tone; icon: ReactElement; title: string; figure: s
   },
 ];
 
+const METERS = [
+  {
+    tone: "status-shedding",
+    status: "queueing",
+    title: "Pool exhausted",
+    reading: "3.0k / 12k rps",
+    utilisation: 0.25,
+  },
+  {
+    tone: "status-shedding",
+    status: "shedding",
+    title: "Shedding",
+    reading: "11.6k / 12k rps",
+    utilisation: 0.97,
+  },
+  {
+    tone: "status-saturated",
+    status: "saturated",
+    title: "Saturated",
+    reading: "15k / 12k rps",
+    utilisation: 1.25,
+  },
+] as const;
+
 export const Cards: Story = {
   render: () => (
     <Section title="Card" hint="A title bar, rows or text, sections, and a foot that says why">
@@ -103,6 +128,29 @@ export const Cards: Story = {
           Rule of thumb. Practitioner experience. Good enough to reason with, not to size on.
         </PanelCardFooter>
       </PanelCard>
+    </Section>
+  ),
+};
+
+/** The node's meter stands directly under the title bar, from edge to edge. */
+export const WithTheLoadBar: Story = {
+  render: () => (
+    <Section title="Card with the load bar" hint="The meter of the node, under the title bar">
+      {METERS.map(({ tone, status, title, reading, utilisation }) => (
+        <PanelCard key={status} width="narrow">
+          <PanelCardHeader tone={tone} icon={<StatusIcon aria-hidden status={status} />}>
+            <PanelCardTitle>{title}</PanelCardTitle>
+          </PanelCardHeader>
+          <LoadBar reading={reading} utilisation={utilisation} status={status} shedAbove={0.95} />
+          <PanelCardBody>
+            <PanelCardRows>
+              <PanelCardRow label="Utilisation">
+                <PanelFigure>{Math.round(utilisation * 100)}%</PanelFigure>
+              </PanelCardRow>
+            </PanelCardRows>
+          </PanelCardBody>
+        </PanelCard>
+      ))}
     </Section>
   ),
 };
