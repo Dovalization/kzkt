@@ -116,7 +116,7 @@ export const NothingToReport: Story = {
  * The reasoning, opened from the rule that made the claim.
  *
  * Hovering previews it; pressing fixes it, so the pointer can travel into the
- * panel and scroll `explain` without it vanishing — which is the reason this is
+ * panel and scroll the two texts without them vanishing — which is the reason this is
  * a `Popover` and not one of the board's hover tooltips. Escape and a click
  * outside both dismiss.
  */
@@ -129,7 +129,8 @@ export const Explained: Story = {
 
     const dialog = await screen.findByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(within(dialog).getByRole("heading")).toBeVisible();
+    await expect(within(dialog).getByRole("heading", { name: "What it means" })).toBeVisible();
+    await expect(within(dialog).getByRole("heading", { name: "How to fix it" })).toBeVisible();
 
     const explanation = dialog.querySelector<HTMLElement>("[tabindex='0']");
     if (!explanation) throw new Error("expected the explanation to scroll");

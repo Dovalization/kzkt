@@ -33,6 +33,12 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
   title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
   must name the new id, or the finding comes back.
+- **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
+  and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
+  texts of all rules and of the solver's findings are new and shorter. A program that reads
+  `explain` must read the two fields.
+- **Eleven messages are clearer**, and `ownership.crosses-into-datastore` has a new title. No rule
+  fires on something different.
 - **A rule states the kind of its `fix`.** `change` is a change that the engine works out and the
   app previews. `ask` names a figure that only you know, and the app takes you to its field.
   `network.cross-zone-sync-call` now asks for `networkMs`. It proposed an async call before.

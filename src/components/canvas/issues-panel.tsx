@@ -231,7 +231,7 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
 /**
  * One line, and it stays one line.
  *
- * The claim, then the ⓘ named "Why", which opens the rule's `explain` and shows the rule id for
+ * The claim, then the ⓘ named "Why", which opens the rule's two texts and shows the rule id for
  * copying. Nothing is right-aligned: the panel is as wide as the board,
  * and `margin-left: auto` reads as alignment at 384px and as abandonment at
  * 1400.
@@ -261,8 +261,6 @@ function IssueRow({ finding, onShow }: IssueRowProps) {
 }
 
 function RuleReference({ finding }: { finding: Finding }) {
-  const paragraphs = finding.explain.split("\n").filter((paragraph) => paragraph.trim() !== "");
-
   return (
     <InfoPopover
       buttonLabel={`Why ${finding.title.toLowerCase()}`}
@@ -282,9 +280,10 @@ function RuleReference({ finding }: { finding: Finding }) {
         tabIndex={0}
         className="focus-ring flex max-h-56 flex-col gap-2 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
       >
-        {paragraphs.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
+        <h3 className="font-medium text-foreground">What it means</h3>
+        <p>{finding.meaning}</p>
+        <h3 className="font-medium text-foreground">How to fix it</h3>
+        <p>{finding.howToFix}</p>
       </div>
     </InfoPopover>
   );

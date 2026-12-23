@@ -46,8 +46,10 @@ Copy the closest file in `packages/kzkt/registry/components/` and change it.
 
 Copy the closest file in `packages/kzkt/registry/rules/`.
 
-- **State the finding as the user sees it.** `message` is the one line on the board. `explain`
-  says why it matters and what a fix costs.
+- **State the finding as the user sees it.** `message` is the one line on the board. `meaning`
+  says what it means for the system, in one or two sentences, and does not repeat the message.
+  `howToFix` says what a person can do, in one to three sentences. Check each claim against a solve:
+  an earlier text recommended a repair that made the defect worse.
 - **`match` must test the defect, not something that comes with it.** A rule that fires on the
   repaired design as loudly as on the broken one gets worked around. The header of
   `tests/rule-corpus.test.ts` gives the reason. The header of `scripts/check-code-style.ts`,

@@ -466,8 +466,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       everyClassNote: RETRY_EVERY_CLASS_NOTE,
     },
     {
-      // The industry term, because `retry.storm`'s explain tells the
-      // user "the thing that actually bounds it is a retry budget" — and a
+      // The industry term, because `retry.storm` tells the
+      // user to "set a Retry budget too" — and a
       // control named anything else leaves that advice pointing at nothing
       // somebody can find. Whether every user already knows the term is not
       // the question; the tool teaches it in the finding, and then has to be

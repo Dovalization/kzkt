@@ -4,7 +4,8 @@ severity: warn
 title: Asks for a figure that is there
 
 message: This call crosses a zone.
-explain: The match does not say that the figure is missing, so the button can lead to a full field.
+meaning: The match does not say that the figure is missing, so the button can lead to a full field.
+howToFix: Repair it.
 
 match:
   kind: edge

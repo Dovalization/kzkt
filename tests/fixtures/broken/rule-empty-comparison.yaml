@@ -5,7 +5,8 @@ id: spof.broken-empty-comparison
 severity: warn
 title: Single instance
 message: This node has one replica.
-explain: One replica is one restart away from an outage.
+meaning: One replica is one restart away from an outage.
+howToFix: Repair it.
 match:
   kind: node
   where:

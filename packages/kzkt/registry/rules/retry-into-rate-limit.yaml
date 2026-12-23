@@ -8,15 +8,13 @@ message: >-
   Retries on this edge go to a node that refuses above its rate limit, so each
   refused call that is retried spends the same limit again.
 
-explain: >-
-  The node at the far end states a rate limit, and it refuses the requests above
-  it at once with a 429. This edge retries what fails, so a refused call comes
-  back as one more request against the same limit. The limit does not move, so
-  the retries add load and refusals, and serve nothing more.
+meaning: >-
+  Retries do not raise the limit. They add calls and refusals, and no more
+  requests succeed.
 
-  Retry a 429 with backoff and a retry budget, so that the retries wait for the
-  limit instead of spending it. If the limit is too low for the traffic, ask the
-  provider for a higher one.
+howToFix: >-
+  Wait longer between attempts, and set a Retry budget. If the limit is too
+  low for the traffic, ask for a higher one or send fewer calls.
 
 match:
   kind: edge

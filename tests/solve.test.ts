@@ -1974,8 +1974,7 @@ describe("retries and timeouts", () => {
 });
 
 /**
- * `retry.storm`'s own `explain` ends "the thing that actually bounds it
- * is a retry budget", and until 2026-08-30 `RetryPolicy.budget` was declared,
+ * `retry.storm` tells the user to set a Retry budget, and until 2026-08-30 `RetryPolicy.budget` was declared,
  * written to disk by the format, and read by nothing — so a user who took
  * the advice saw no number move.
  *

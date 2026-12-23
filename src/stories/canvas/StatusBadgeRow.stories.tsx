@@ -63,7 +63,8 @@ const errorFinding: Finding = {
   subjects: [{ kind: "node", id: "api" }],
   title: "Waiting with no timeout on a saturated node",
   message: "A call with no timeout waits on a node past its capacity.",
-  explain: "Every thread that waits is a thread that cannot serve.",
+  meaning: "Every thread that waits is a thread that cannot serve.",
+  howToFix: "Give the target more capacity.",
 };
 
 interface Row {

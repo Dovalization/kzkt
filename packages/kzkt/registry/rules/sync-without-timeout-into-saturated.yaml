@@ -7,15 +7,14 @@ message: >-
   This synchronous call has no timeout, and its target is past capacity. The
   caller waits as long as the target takes.
 
-explain: >-
-  The saturation spreads: the caller's workers fill up holding requests open,
-  and its own callers queue behind it. This is how one overloaded node takes
-  down every caller above it.
+meaning: >-
+  The threads of the caller fill up with requests that wait, and then its own
+  callers wait too. So one full node can slow down every node that calls it.
 
-  Set a timeout on this edge. Giving the target room is the other repair.
-
-  Retries make it worse, and "Retries with no timeout" and "Retry storm" name
-  those cases. This finding fires with no retry at all.
+howToFix: >-
+  Give the target more capacity, because that makes the wait shorter. A
+  timeout is a safety limit for a target that hangs. It does not make today's
+  figures better.
 
 match:
   kind: edge

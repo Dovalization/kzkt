@@ -408,8 +408,9 @@ interface SolveFinding {
    * Entries with nothing to quote spell it `() =>`, which keeps one shape.
    */
   message: (facts: SolveFacts) => string;
-  /** The paragraphs that teach, one to a line. Static on purpose: it explains the CLASS. */
-  explain: string;
+  /** The two texts are static on purpose: they explain the CLASS. See `Finding`. */
+  meaning: string;
+  howToFix: string;
   /** Whether this applies at all. The firing test, and the only one. */
   when: (facts: SolveFacts) => boolean;
   /**
@@ -431,7 +432,7 @@ const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>
  *
  * A runaway loop reaches ratios like 4e18 by the iteration cap — the load is
  * doubling every round and the cap is 64. Printing those digits would claim a
- * precision the last pass does not have, in a finding whose own `explain` says
+ * precision the last pass does not have, in a finding whose own `meaning` says
  * the numbers are not a settled answer. "Past 1000×" is the honest amount of
  * detail, and it is the same thing a user would take from the digits anyway.
  */
@@ -490,12 +491,10 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Load never settles",
     message: (facts) =>
       `Load keeps growing on every iteration, because ${describeGrowthCause(facts)}.${formatWorstClause(facts)}`,
-    explain: [
-      "Load grows on every iteration and never settles. A cycle feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's iteration limit.",
-      "The figures on the board are the last iteration, not an answer.",
-      "Give a node in the cycle a capacity limit, or break the cycle. A cycle between nodes with limits settles on its own, into shared saturation.",
-      "Where a design has a cycle, load moves one hop per iteration, so a chain longer than the iteration limit runs out of iterations before the load reaches its end.",
-    ].join("\n"),
+    meaning:
+      "The figures on the board are only the last try of the solve, so do not rely on them. The load was still growing when the solve stopped.",
+    howToFix:
+      "If these nodes call each other in a cycle, break the cycle, or put a node with a capacity limit in it. If the design is a long chain with a cycle in it, make the chain shorter.",
     when: ({ flow }) => flow.status === "diverging",
     subjects: listDivergentSubjects,
   },
@@ -505,11 +504,10 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Traffic that enters nowhere",
     message: ({ unreachedRequestClassIds }) =>
       `${unreachedRequestClassIds.length === 1 ? "A request class enters" : `${String(unreachedRequestClassIds.length)} request classes enter`} at a node this design does not have, so ${unreachedRequestClassIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedRequestClassIds.join(", ")}.`,
-    explain: [
-      'A request class enters at the node its "Enters at" names. That node is not in this design, so the class adds no load.',
-      "Every headline figure then describes only the traffic that did enter, which is less than the workload declares. Removing a node does not move the traffic that entered at it.",
-      "In the traffic panel, point the request class at a node that exists, or remove it.",
-    ].join("\n"),
+    meaning:
+      "The traffic of this request class is not in any figure. So the design looks less busy than your traffic settings say.",
+    howToFix:
+      'Open the request classes, and under "Enters at" choose a node that is in this design. Or remove the request class.',
     when: ({ unreachedRequestClassIds }) => unreachedRequestClassIds.length > 0,
     subjects: () => [],
   },
@@ -519,10 +517,10 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Request class not declared",
     message: ({ unknownRequestClassValues }) =>
       unknownRequestClassValues.map(describeUnknownRequestClassValue).join(" "),
-    explain: [
-      "A value on a node or an edge can name a request class: the rate limit of a node for one class, the classes that an edge carries, or a fan-out, share, timeout or retry for one class. A name that the workload does not declare matches no traffic, so the solve does not read that value.",
-      "A change of the request classes in the traffic panel also changes the edges. A file that someone edited or merged can still name an old class. Change the name to a class that the workload declares, or remove the value.",
-    ].join("\n"),
+    meaning:
+      "The solve skips a value for a request class that does not exist. So the figures do not include that value.",
+    howToFix:
+      "Change the name to a request class of this design, or remove the value. The old name usually comes from a file that someone edited or merged.",
     when: ({ unknownRequestClassValues }) => unknownRequestClassValues.length > 0,
     subjects: ({ unknownRequestClassValues }) => [
       ...new Map(
@@ -536,11 +534,10 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Load oscillates",
     message: (facts) =>
       `Load keeps swinging between iterations instead of settling, so these figures are the last iteration.${formatWorstClause(facts)}`,
-    explain: [
-      "Load swings between iterations instead of settling, even after the solve damps it.",
-      "The figures on the board are the last iteration, not an answer.",
-      "Look for a Fan-out, Share or Carries that differs by request class on a node that sheds, where one class's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
-    ].join("\n"),
+    meaning:
+      "The solve jumps between states and does not settle. The figures on the board are only its last try, so do not rely on them.",
+    howToFix:
+      "Look for a node that autoscales, or for a Fan-out, a Share or a Carries that differs by request class. Change one of them and see if the load settles.",
     when: ({ flow }) => flow.status === "oscillating",
     subjects: listDivergentSubjects,
   },
@@ -550,11 +547,9 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Solve still converging",
     message: (facts) =>
       `The solve reached its iteration limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
-    explain: [
-      "The solve reached its iteration limit while the load was still closing in on an answer. The movement between iterations was small and shrinking.",
-      "The figures are close to converged, not exact. This is about the solve, not a problem in the design.",
-      "Nothing needs to change. A very deep design converges sooner with a shorter chain.",
-    ].join("\n"),
+    meaning:
+      "This is about the solve, and not a problem in your design. The figures are close to the final ones, but not exact.",
+    howToFix: "You do not need to change anything. A shorter chain of calls settles sooner.",
     // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
     // cap the same way and says something sharper about why. Load movement
     // genuinely was small in that case — the LATENCY is what kept climbing —
@@ -572,11 +567,10 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     // last iteration of something that has no last iteration.
     message: () =>
       "These services call each other in a synchronous cycle with no timeout, so the wait never ends.",
-    explain: [
-      "These services call each other synchronously in a cycle. A caller waits for a callee that waits for the caller.",
-      "Each iteration of the solve adds another trip round the cycle, so the latency has no bound. The figures on the board are the last iteration, not an answer.",
-      "Set a timeout on one edge in the cycle, which caps the wait at that timeout. Or break the cycle, so the call goes one way.",
-    ].join("\n"),
+    meaning:
+      "Each service waits for the next one, and the last waits for the first. So the latency on the board is only the last try of the solve.",
+    howToFix:
+      "Set a timeout on one call in the cycle, which limits the wait. Or break the cycle, so that the calls go one way.",
     when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
     subjects: ({ flow }) => toNodeSubjects(flow.unsettledCycleNodeIds),
   },
@@ -586,11 +580,8 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     title: "Value outside its range",
     message: ({ boundedValues }) =>
       `The solve read ${boundedValues.length === 1 ? "a value" : `${String(boundedValues.length)} values`} differently from the design: ${boundedValues.map(describeBoundedValue).join("; ")}.`,
-    explain: [
-      "Each setting has a range that the solve reads it within. A value outside that range is held to the nearest end of it, and a value that is not a number is replaced by the default.",
-      "The figures on the board use the value the solve used, not the one in the design.",
-      "Change the setting to a value inside its range.",
-    ].join("\n"),
+    meaning: "The figures use the value that the solve read, and not the one in your design.",
+    howToFix: "Change the setting to a value inside its range.",
     when: ({ boundedValues }) => boundedValues.length > 0,
     subjects: ({ boundedValues }) => listUniqueSubjects(boundedValues),
   },
@@ -637,22 +628,24 @@ const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubj
 
 /** What each of the solver's own findings is, with no solve: `kzkt explain` reads it. */
 export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
-  ({ ruleId, severity, title, explain }) => ({
+  ({ ruleId, severity, title, meaning, howToFix }) => ({
     ruleId,
     severity,
     title,
-    explain,
+    meaning,
+    howToFix,
   }),
 );
 
 const solveFindings = (facts: SolveFacts): Finding[] =>
   SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
-    ({ ruleId, severity, title, message, explain, subjects }) => ({
+    ({ ruleId, severity, title, message, meaning, howToFix, subjects }) => ({
       ruleId,
       severity,
       title,
       message: message(facts),
-      explain,
+      meaning,
+      howToFix,
       subjects: subjects(facts),
     }),
   );

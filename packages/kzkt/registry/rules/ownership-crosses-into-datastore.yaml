@@ -7,17 +7,14 @@ message: >-
   This edge reaches straight into a datastore that shares no owner with this
   caller, with no service in between.
 
-explain: >-
-  A schema belongs to its team only while nothing outside the team reads it
-  directly. This call skips the service that would own the contract, and the
-  validation, auth and rate limits that service would apply.
+meaning: >-
+  The other team can break this caller when it changes its schema. The call
+  also goes past the validation, access rules and rate limits of that team's
+  service.
 
-  Call the owning team's service instead. If one team owns both, give both
-  ends that owner.
-
-  The rule reads the owners of the two ends: the node's own, or else those of
-  the nearest group around it that names some. It does not read schemas or
-  access control. The finding is as true as the owners are.
+howToFix: >-
+  Call the service of the team that owns the data. If one team owns both ends,
+  give both ends the same owner.
 
 match:
   kind: edge

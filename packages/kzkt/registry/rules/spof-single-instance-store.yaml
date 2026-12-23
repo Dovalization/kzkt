@@ -7,17 +7,14 @@ message: >-
   This is the only replica, and it holds state. If it is lost, its data can be
   lost too, not only the capacity.
 
-explain: >-
-  Utilisation does not show this risk. A store at 10% utilisation is still one
-  restart, one bad deploy or one disk away from an outage that scaling
-  afterwards does not undo. A queue holds work that someone was told was accepted, and a stream
-  holds each consumer's place.
+meaning: >-
+  Utilisation does not show this risk: a store at 10% is still one failure
+  away from an outage. Replicas that you add after the failure do not bring
+  the data back.
 
-  Add replicas, so losing one replica does not lose the data.
-
-  Stateless services and caches are left out on purpose. One App Server is often
-  the right call, and a cache can be rebuilt from its source: "Most reads rest
-  on one cache" covers that case.
+howToFix: >-
+  Add a replica that holds a copy of the data. If your provider already keeps
+  copies, set Replicas to the number that it keeps.
 
 match:
   kind: node

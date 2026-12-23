@@ -8,18 +8,13 @@ message: >-
   Work arrives here and nothing reads it. A queue fills and then refuses, and a
   topic drops each message as it arrives.
 
-explain: >-
-  No edge leaves this queue or stream.
+meaning: >-
+  Nobody processes this work. The board still shows the node as healthy,
+  because it counts only the cost of accepting a message.
 
-  The board reads it as healthy, because a buffer is charged only for
-  accepting a message. In production a queue fills and then refuses, a log
-  keeps its messages until retention ends, and a topic delivers to no one.
-
-  Connect the consumer, or remove the buffer if nothing should read it. If a
-  system outside this design reads it, draw that reader as a node.
-
-  The model has no clock, so it cannot say how long the queue takes to fill,
-  only that it will.
+howToFix: >-
+  Connect a consumer. If a system outside this design reads the messages, draw
+  it as a node. If nothing reads them, remove this node.
 
 match:
   kind: node

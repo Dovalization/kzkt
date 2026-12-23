@@ -7,18 +7,14 @@ message: >-
   Every replica sits in one deployment group, so losing that group loses all of
   them at once.
 
-explain: >-
-  Whatever takes the group down, a bad rollout, a rack or a zone, takes all of
-  the replicas with it.
+meaning: >-
+  Replicas protect you only if one can fail while the others run. A bad
+  rollout or the loss of a zone takes all of these at once.
 
-  Replicas buy availability only if one can fail without the others. Here four
-  replicas fail like one.
-
-  Split the replicas across more than one deployment group, so one failure
-  takes only some of them.
-
-  The rule reads the deployment tag on the group, not real racks or zones. The
-  finding is as true as the tag is.
+howToFix: >-
+  Spread the replicas across zones or deployments that fail apart. Then remove
+  the deployment tag from this group, because the board shows all replicas of
+  a node in one place.
 
 match:
   kind: node

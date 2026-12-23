@@ -49,7 +49,8 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
         subjects: named,
         title: rule.title,
         message: rule.message,
-        explain: rule.explain,
+        meaning: rule.meaning,
+        howToFix: rule.howToFix,
       },
     ];
   });

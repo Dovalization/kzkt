@@ -7,20 +7,14 @@ message: >-
   This edge sends without waiting, and its target refuses work. Those
   messages are lost, and the caller never hears.
 
-explain: >-
-  The work that the target refuses is gone.
+meaning: >-
+  Nobody waits for the response, so no error reaches the caller. The loss
+  shows on this edge and at the target, and not in the caller's figures.
 
-  Nobody waits, so no error reaches the caller. Every figure at the callers
-  stays green while the data goes missing. The target's shed rate is the share
-  of these messages that are lost.
-
-  Give the target capacity, and the loss stops. Or have the caller wait for
-  the answer, so the failure joins its error rate, at the cost of the wait on
-  its latency. Or accept the loss on purpose, which is a fair answer for
-  telemetry and not for orders.
-
-  An edge out of a queue or a stream is left out, because the buffer keeps
-  what its consumer cannot take. "Consumer cannot keep up" names that case.
+howToFix: >-
+  Give the target more capacity. Or make the call awaited, so that the caller
+  sees the failure and also waits for the response. If you can afford to lose
+  these messages, as with telemetry, leave it.
 
 match:
   kind: edge

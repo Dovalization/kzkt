@@ -98,7 +98,8 @@ describe("where an annotation points", () => {
       subjects: [],
       title: "The solve did not settle",
       message: "This design does not reach a fixed point.",
-      explain: "",
+      meaning: "",
+      howToFix: "",
     };
 
     expect(annotations(wholeDesign, "kzkt/design.yaml", new Map(), undefined)).toEqual([
@@ -116,7 +117,8 @@ describe("where an annotation points", () => {
       ],
       title: "One of these and no more",
       message: "Two nodes, one claim.",
-      explain: "",
+      meaning: "",
+      howToFix: "",
     };
     const positions = new Map([
       ["nodes.alpha", { line: 11, column: 3 }],

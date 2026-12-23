@@ -485,7 +485,8 @@ describe("a finding on the badge row", () => {
     subjects: [{ kind: "node", id: "db" }],
     title: "One instance holding state",
     message: "This is the only instance, and it holds state.",
-    explain: "Utilisation says nothing about this.",
+    meaning: "Utilisation says nothing about this.",
+    howToFix: "Add a replica.",
   };
 
   it("leads the row, so the marks beside it append rather than shove", () => {
@@ -546,7 +547,8 @@ describe("badge groups", () => {
     subjects: [{ kind: "node", id: "db" }],
     title: "One instance holding state",
     message: "This is the only instance, and it holds state.",
-    explain: "Utilisation says nothing about this.",
+    meaning: "Utilisation says nothing about this.",
+    howToFix: "Add a replica.",
   };
 
   it("puts a finding and a fault of equal level in ONE run", () => {

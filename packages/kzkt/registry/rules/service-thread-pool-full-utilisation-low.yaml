@@ -7,19 +7,15 @@ message: >-
   Every thread waits on a call, so it refuses requests while it still has
   capacity.
 
-explain: >-
-  A synchronous call keeps its thread until the answer comes back. The thread
-  pool is full before the capacity is.
+meaning: >-
+  A thread is taken until the response to its call arrives. So the limit of
+  this node is the time that it waits, and not the work that it does.
 
-  Do not read the utilisation of this node. Read the node it waits on, which
-  its card names.
-
-  While that node has room, more threads help: add replicas, or let each
-  replica hold more requests at the same time. When that node is at its
-  capacity, give it room first, because more threads only wait behind it.
-
-  Or stop holding a thread on the call: make the call asynchronous, or move
-  the data nearer to this node.
+howToFix: >-
+  If the node that it waits on is full, give that node room first, because
+  more threads here only make the wait longer. If it has room, add replicas
+  here or raise Concurrency per replica. Or make the call async, so that no
+  thread waits.
 
 # `archetype: [service, proxy]` because both model bounded `concurrency` the same way — a
 # proxy holding synchronous calls open exhibits the identical symptom a service does.

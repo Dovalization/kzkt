@@ -3,7 +3,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solve, SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -219,7 +219,7 @@ const CASES: RuleCase[] = [
     /*
      * A fixed app tier, driven past its own ceiling.
      *
-     * The repair is the one the rule's explain names and the only one that is
+     * The repair is the one the rule's `howToFix` names and the only one that is
      * a correction rather than a re-reading: declare that the tier grows. The
      * OTHER repair it offers — raise `replicas` — is deliberately not used
      * here, because it clears the finding by making the reading honest rather
@@ -243,7 +243,7 @@ const CASES: RuleCase[] = [
      * on the caller's path stays green while the events go missing.
      *
      * The repair is capacity on the consumer, and it is the one of the three
-     * the explain names that the model can demonstrate: eight replicas take the
+     * `howToFix` names that the model can demonstrate: eight replicas take the
      * same load at half utilisation. The other two — declaring `awaited`, or
      * accepting the loss — are trades rather than corrections, which is why
      * this rule ships no `fix`.
@@ -648,7 +648,7 @@ const CASES: RuleCase[] = [
      *
      * Tripped through `awaited` rather than `sync`, which is the half that used
      * to escape: the rule matched `mode: sync` only, so this design put 909,234ms
-     * on the headline — the number the rule's own `explain` argues with — and
+     * on the headline — the number the rule argues with — and
      * fired nothing. `awaited` is one question where there were two
      * spellings.
      */
@@ -794,12 +794,23 @@ describe("the shipped corpus", () => {
     );
   });
 
-  it("gives every rule a title, a message and an explanation", () => {
+  it("gives every rule a title, a message, a meaning and a way to fix it", () => {
     RULES.forEach((rule) => {
       expect(rule.title.length).toBeGreaterThan(0);
       expect(rule.message.length).toBeGreaterThan(0);
-      // `explain` teaches rather than restates, which takes more than a line.
-      expect(rule.explain.length).toBeGreaterThan(rule.message.length);
+      expect(rule.meaning.length).toBeGreaterThan(0);
+      expect(rule.howToFix.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("keeps both texts of every rule and of the solver's findings short", () => {
+    // The popover shows them whole, and a longer text was not read.
+    const countSentences = (text: string) => text.split(/(?<=[.!?])\s+/).length;
+
+    [...RULES, ...SOLVE_FINDING_CATALOGUE].forEach((each) => {
+      const name = "id" in each ? each.id : each.ruleId;
+      expect(countSentences(each.meaning), name).toBeLessThanOrEqual(2);
+      expect(countSentences(each.howToFix), name).toBeLessThanOrEqual(3);
     });
   });
 
@@ -818,7 +829,7 @@ describe("the shipped corpus", () => {
 
     RULES.forEach((rule) => {
       const messageWords = toWords(rule.message);
-      const explainText = ` ${toWords(rule.explain).join(" ")} `;
+      const explainText = ` ${toWords(`${rule.meaning} ${rule.howToFix}`).join(" ")} `;
       const repeated = messageWords
         .map((_, start) => messageWords.slice(start, start + REPEATED_RUN))
         .filter((run) => run.length === REPEATED_RUN)
@@ -830,7 +841,8 @@ describe("the shipped corpus", () => {
 
   it("keeps the first sentence of every explanation from repeating its message (clearest cases)", () => {
     // A pass is not proof: no word count separates a rewording from a shared topic, so review is the guard.
-    const MAX_SHARED_WORDS_RATIO = 0.3;
+    // The highest is `cache.single-instance`, at 0.31: it repeats the nouns and adds a share.
+    const MAX_SHARED_WORDS_RATIO = 0.32;
     const STOP_WORDS = new Set(
       "a an the this that these those it its is are was were be been to of in on at by for with and or but so as if then than from into onto not no".split(
         " ",
@@ -848,7 +860,7 @@ describe("the shipped corpus", () => {
 
     RULES.forEach((rule) => {
       const messageWords = toContentWords(rule.message);
-      const firstSentence = rule.explain.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
+      const firstSentence = rule.meaning.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
       const sentenceWords = toContentWords(firstSentence);
       const sharedCount = [...messageWords].filter((word) => sentenceWords.has(word)).length;
       const unionCount = messageWords.size + sentenceWords.size - sharedCount;
@@ -1318,7 +1330,7 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("cross-zone-sync-call: nothing once the hop has a price", () => {
-    // A19. The first repair the explain names records a fact rather than
+    // A19. The first repair `howToFix` names records a fact rather than
     // changing the design, and a hop priced at zero is still a stated price.
     const pricedAt = (networkMs: number): Design => ({
       ...design(

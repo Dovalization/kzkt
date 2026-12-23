@@ -8,18 +8,15 @@ message: >-
   The shares that you set on this node's outgoing edges add up to more than
   100% for one request class.
 
-explain: >-
-  Each edge has its own share, so the shares do not have to add up to 100%.
+meaning: >-
+  Each edge has its own share of the requests, so more than 100% can be right.
+  If you meant to split the traffic, the nodes behind this one get more calls
+  than you meant.
 
-  Sometimes that is right, and the rule cannot tell. 80% of checkouts touch the
-  ledger and 80% touch orders, independently. Then 160% is two facts, not a
-  split.
-
-  If you meant to split the traffic of this node, bring the shares down to 100%.
-  If the calls are independent, the finding is a question you already answered.
-
-  An edge with no share sends the whole rate, and two such edges are the
-  ordinary case of a request that calls both. They count for nothing here.
+howToFix: >-
+  For a split, lower the shares until they add up to 100%. If the calls are
+  independent, leave them: 80% of the checkouts can call the ledger while 80%
+  call the orders.
 
 match:
   kind: node

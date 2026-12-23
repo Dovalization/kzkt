@@ -7,18 +7,14 @@ message: >-
   This edge sends writes into a cache, and every one still reaches the store
   behind it. The cache adds a hop and takes no load.
 
-explain: >-
-  A cache answers reads, and a write has nothing to hit. Each write on this
-  edge passes through to the store.
+meaning: >-
+  Each write waits for the cache and then for the store. A higher hit rate
+  does not help, because it counts only reads.
 
-  The cache adds a hop, and an invalidation you now have to get right, and it
-  takes no write load off the store. The store's load on this traffic does not
-  move with the hit rate.
-
-  Send the writes straight to the store and let the cache have the reads: on
-  this edge, untick the write request class under Carries. If the writes keep
-  the cache warm, that is write-through, a different design. Each write is
-  then only as durable as the slower of the two.
+howToFix: >-
+  Draw an edge from the caller to the store for the writes. Then untick the
+  write request class under Carries on this edge. If the writes keep the cache
+  warm on purpose, leave it.
 
 match:
   kind: edge
