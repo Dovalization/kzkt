@@ -60,7 +60,7 @@ const previewOn = async (design: Design): Promise<HTMLElement> => {
     </CanvasProviders>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
-  return screen.findByRole("dialog", { name: rule.title });
+  return screen.findByRole("dialog", { name: `Fix: ${rule.title}` });
 };
 
 describe("a fix that no number of replicas gives", () => {
