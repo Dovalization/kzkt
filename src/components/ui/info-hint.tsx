@@ -1,6 +1,6 @@
 "use client";
 
-import { type FocusEvent, type ReactNode, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Info } from "lucide-react";
 
@@ -57,7 +57,8 @@ const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
  * button opens it on hover, on keyboard focus and on a press or tap, and a press keeps it open.
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was. Focus that
- * moves into the popover keeps it open, and focus that leaves the button and the popover closes it. Focus that arrives by a press does not open it on its own: the press does,
+ * moves into the popover, or into a dialog opened from it, keeps it open, and focus that leaves them
+ * all closes it. Focus that arrives by a press does not open it on its own: the press does,
  * and opening it twice would close it. A press ends at its click, which Safari sends without any
  * focus, so the next focus is the keyboard's and opens it.
  */
@@ -77,11 +78,23 @@ export function InfoPopover({
   const isPressedByPointer = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | undefined>(undefined);
 
+  useEffect(
+    () => () => {
+      window.clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
+
+  const keepOpen = () => {
+    window.clearTimeout(closeTimerRef.current);
+  };
   const handlePointerDown = () => {
     isPressedByPointer.current = true;
   };
   const handleFocus = () => {
+    keepOpen();
     if (!isPressedByPointer.current) setOpen(true);
   };
   const handleClick = () => {
@@ -98,7 +111,12 @@ export function InfoPopover({
     const isInside =
       next instanceof Node &&
       (popupRef.current?.contains(next) === true || triggerRef.current?.contains(next) === true);
-    if (!isInside) setOpen(false);
+    if (isInside) return;
+    // A dialog or a popover that opens from inside this one is a portal: outside its element but
+    // inside its React tree, so the focus that lands in it reaches `keepOpen` and cancels the close.
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+    }, 0);
   };
   const handleClose = () => {
     setOpen(false);
@@ -151,6 +169,7 @@ export function InfoPopover({
         aria-label={popoverLabel}
         initialFocus={false}
         finalFocus={false}
+        onFocus={keepOpen}
         onBlur={handleBlur}
         className={popoverClassName}
       >
