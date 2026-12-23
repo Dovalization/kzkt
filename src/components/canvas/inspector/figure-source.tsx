@@ -16,11 +16,11 @@ export const toFigureSource = (
 ): FigureSource => provenance ?? (value === undefined ? "default" : "stated");
 
 export const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: LucideIcon }> = {
-  default: { label: "Default", explains: "The figure of the registry.", Icon: RotateCcw },
+  default: { label: "Default", explains: "A typical value for this component.", Icon: RotateCcw },
   stated: { label: "Assumed", explains: "You picked it. It is not measured.", Icon: Pencil },
   measured: {
     label: "Measured",
-    explains: "From your own system.",
+    explains: "You measured it in your own system.",
     Icon: PROVENANCE_ICON.measured,
   },
   derived: {
