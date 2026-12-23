@@ -268,6 +268,18 @@ describe("inferEdges and a message through a broker (A57)", () => {
     ]);
   });
 
+  it("keeps the call synchronous when only the called span is a message span", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("call", "checkout", "root", {}, "client"),
+      span("process", "accounting", "call", {}, "consumer"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "accounting", fanout: 1, mode: "sync" },
+    ]);
+  });
+
   it("still counts the consumer span as one entry into its service", () => {
     const spans = [
       span("root", "checkout"),
