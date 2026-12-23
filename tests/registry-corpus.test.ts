@@ -520,7 +520,7 @@ describe("a malformed scenario", () => {
     // or fails to solve; this one parses, solves, and reports zero traffic and
     // passing SLOs on a design nothing ever reached.
     expect(() => parseBrokenScenario("scenario-unreachable-source.yaml")).toThrow(
-      /workload\.requestClasses\.0\.entryNodeId[\s\S]*enters nowhere/,
+      /workload\.requestClasses\.0\.entryNodeId[\s\S]*enters nowhere[\s\S]*The starter has: api, db\./,
     );
   });
 
