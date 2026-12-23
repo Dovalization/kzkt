@@ -1,5 +1,6 @@
 # A pull request runs what its change can reach, in parallel jobs. A push to main runs every
-# suite whole, split over several machines. `required` is the one check the branch rule asks for.
+# suite whole, split over several machines. The job `check` is the one check the branch rule asks
+# for, under the name that the rule already has.
 name: check
 
 on:
@@ -151,7 +152,7 @@ jobs:
 
   # Green only when each job that ran is green. A job the selection skipped counts as passed, and
   # `always()` keeps this job from being skipped with it, which would leave the rule waiting.
-  required:
+  check:
     needs: [select, static, unit, stories, journeys, build]
     if: always()
     runs-on: ubuntu-latest
