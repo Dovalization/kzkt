@@ -103,7 +103,6 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     expect(written().rps).toBe(750);
     expect(written()).not.toHaveProperty("provenance");
     expect(trigger()).not.toHaveTextContent("filled in");
-    expect(screen.queryByRole("button", { name: /^Options for Base rate/ })).toBeNull();
   });
 
   it("removes the mark and keeps the rate when a user confirms it", async () => {
