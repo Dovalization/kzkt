@@ -7,6 +7,7 @@ import { CloudUpload, Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
+import { openGitPanel } from "@/components/canvas/git-panel-request";
 import { ConnectionLink, useReturnAddress } from "@/components/git-provider/connection-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -17,17 +18,25 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { toPublishObstacle } from "@/components/workspace/publish-obstacle";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { findListingError, toPublishObstacle } from "@/components/workspace/publish-obstacle";
 import { writePublishReturn } from "@/components/workspace/publish-return";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { cn } from "@/shared/utils/cn";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
 
 import type { PublishTarget } from "@/app/designs/actions";
 import type { PublishStep, Targets } from "@/components/workspace/publish-obstacle";
+import type { Repository } from "@/git-provider/repository";
+import type { AppError } from "@/shared/errors/app-error";
 import type { ReactElement } from "react";
+
+const PUBLISH_FAILED = "Could not publish the design";
 
 const LISTED_DESCRIPTION =
   "Every commit here is sent, in order, under the message it was written with. These are the repositories KZKT was installed on — nothing new is created.";
@@ -40,6 +49,8 @@ interface PublishDialogProps {
   trigger?: ReactElement;
   /** Opens at once, for a person who comes back from a step that this dialog sent them to. */
   isInitiallyOpen?: boolean | undefined;
+  /** What asks for the repositories. A story hands its own, because it has no server. */
+  fetchTargets?: typeof fetchPublishTargets;
 }
 
 interface TargetListProps {
@@ -54,31 +65,41 @@ interface PublishStepsProps {
   onLeave: () => void;
 }
 
+const readTargets = async (fetchTargets: typeof fetchPublishTargets): Promise<Targets> => {
+  try {
+    const answer = await fetchTargets();
+    if (answer.success) return { kind: "loaded", listing: answer.data };
+    announceIfUnauthorized(answer.statusCode);
+    return answer.statusCode === 401
+      ? { kind: "signed-out" }
+      : { kind: "failed", error: toAppError(new Error(answer.message)) };
+  } catch (error) {
+    return { kind: "failed", error: readCaughtError(error) };
+  }
+};
+
 export function PublishDialog({
   workspaceId,
   repositoryId,
   design,
   trigger,
   isInitiallyOpen = false,
+  fetchTargets = fetchPublishTargets,
 }: PublishDialogProps) {
   const router = useRouter();
   const [targets, setTargets] = useState<Targets>({
     kind: isInitiallyOpen ? "loading" : "unopened",
   });
   const [publishing, setPublishing] = useState<string | undefined>(undefined);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<{ error: AppError; repository: Repository }>();
 
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
   const isOpenRef = useRef(isInitiallyOpen);
   const returnTo = useReturnAddress();
 
-  const loadTargets = () => {
-    void fetchPublishTargets().then((answer) => {
-      if (!answer.success) announceIfUnauthorized(answer.statusCode);
-      if (answer.success) setTargets({ kind: "loaded", listing: answer.data });
-      else if (answer.statusCode === 401) setTargets({ kind: "signed-out" });
-      else setTargets({ kind: "failed", reason: answer.message });
-    });
+  const askAgain = () => {
+    setTargets({ kind: "loading" });
+    void readTargets(fetchTargets).then(setTargets);
   };
 
   /** Asked for when the dialog opens, not before: it is a provider round trip. */
@@ -86,16 +107,13 @@ export function PublishDialog({
     setIsOpen(open);
     isOpenRef.current = open;
     if (open) setFailure(undefined);
-    if (!open || targets.kind !== "unopened") return;
-
-    setTargets({ kind: "loading" });
-    loadTargets();
+    if (open && targets.kind === "unopened") askAgain();
   };
 
   // Once, on the mount that opens the dialog. No event opens it, so no handler asks.
   useEffect(() => {
-    if (isInitiallyOpen) loadTargets();
-  }, [isInitiallyOpen]);
+    if (isInitiallyOpen) void readTargets(fetchTargets).then(setTargets);
+  }, [isInitiallyOpen, fetchTargets]);
 
   const publish = (target: PublishTarget) => {
     setPublishing(target.projectPath);
@@ -136,15 +154,13 @@ export function PublishDialog({
        * The likeliest failure is a repository that already has commits on this
        * branch, which git refuses as a non-fast-forward and says so.
        */
-      const reason = error instanceof Error ? error.message : undefined;
-      setFailure(
-        reason === undefined
-          ? "That could not be published."
-          : `That could not be published. ${reason}`,
-      );
+      const caught = readCaughtError(error, {
+        gitProviderName: GIT_PROVIDER_NAME[origin.gitProvider],
+      });
+      setFailure({ error: caught, repository: origin });
       // A dialog that was closed in the meantime cannot show it.
       if (!isOpenRef.current) {
-        toast.add({ title: "That could not be published", description: reason, type: "error" });
+        toast.add({ title: PUBLISH_FAILED, description: caught.reason, type: "error" });
       }
       return;
     }
@@ -156,12 +172,22 @@ export function PublishDialog({
 
   const isWaiting = targets.kind === "loading" || targets.kind === "unopened";
   const obstacle = toPublishObstacle(targets);
-  const headerTone = obstacle?.isFailure || failure ? "destructive" : "neutral";
+  const listingError = findListingError(targets);
   const listed =
     targets.kind === "loaded" && targets.listing.kind === "listed" ? targets.listing.targets : [];
   const onLeave = () => {
     writePublishReturn(returnTo);
   };
+  // The commit form is in the panel that this window stands over.
+  const handleCommit = () => {
+    onOpenChange(false);
+    openGitPanel();
+  };
+  const commitControl = (
+    <Button variant="outline" size="sm" onClick={handleCommit}>
+      Commit
+    </Button>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -175,28 +201,42 @@ export function PublishDialog({
       )}
 
       <DialogContent className="flex max-h-[70vh] flex-col gap-4">
-        <DialogHeader icon={<CloudUpload aria-hidden />} tone={headerTone}>
+        <DialogHeader icon={<CloudUpload aria-hidden />}>
           <DialogTitle>Publish this design</DialogTitle>
         </DialogHeader>
-        {isWaiting ? (
+        {isWaiting && (
           // As tall as the shortest answer with a button, so that the answer does not move the dialog.
           <DialogDescription className="flex min-h-19 items-start gap-2">
             <Spinner aria-hidden className="mt-0.5 size-4" />
             Asking your Git provider…
           </DialogDescription>
-        ) : (
-          <DialogDescription className={obstacle?.isFailure ? "text-destructive" : undefined}>
-            {obstacle?.sentence ?? LISTED_DESCRIPTION}
-          </DialogDescription>
+        )}
+        {listingError && (
+          <FailureMessage
+            title="Could not list your repositories"
+            error={listingError}
+            action={
+              <Button variant="outline" size="sm" onClick={askAgain}>
+                Try again
+              </Button>
+            }
+          />
+        )}
+        {!isWaiting && !listingError && (
+          <DialogDescription>{obstacle?.sentence ?? LISTED_DESCRIPTION}</DialogDescription>
         )}
 
         {obstacle && obstacle.steps.length > 0 && (
           <PublishSteps steps={obstacle.steps} onLeave={onLeave} />
         )}
         {failure && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
+          <FailureMessage
+            title={PUBLISH_FAILED}
+            error={failure.error}
+            action={
+              <FailureAction {...failure} controls={{ commit: commitControl }} onLeave={onLeave} />
+            }
+          />
         )}
         {listed.length > 0 && (
           <TargetList targets={listed} publishing={publishing} onPublish={publish} />
