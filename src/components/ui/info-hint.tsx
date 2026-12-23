@@ -5,6 +5,11 @@ import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from "re
 import { Info } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  isAnotherPanelKept,
+  KEPT_ATTRIBUTE,
+  useOneOpenPanel,
+} from "@/components/ui/use-one-open-panel";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
 
@@ -48,12 +53,6 @@ const ICON_TRIGGER =
 
 const NAME_TRIGGER =
   "focus-ring cursor-default text-left underline decoration-muted-foreground-subtle decoration-dotted underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground data-[popup-open]:text-foreground data-[popup-open]:decoration-foreground";
-
-/** What a popover that opens tells the others, with its button, so that one a hover opened closes. */
-const POPOVER_OPENED_EVENT = "info-popover-opened";
-
-/** Marks the button of a popover that a press or a focus in it keeps open. */
-const KEPT_ATTRIBUTE = "data-kept";
 
 /** How far outside the box around a button and its panel the pointer may stray on its way. */
 const WAY_MARGIN_PX = 8;
@@ -106,34 +105,15 @@ export function InfoPopover({
     triggerRef.current?.toggleAttribute(KEPT_ATTRIBUTE, isNowHeld);
   };
 
-  // Base UI keeps a panel that a hover opened while the pointer stays level with it, also when the
-  // pointer rests on another mark and that one opens. While one is kept, a hover opens no other.
-  // So another popover that opens came by a hover past an open one, or by a press or a focus, and
-  // this one closes then.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const trigger = triggerRef.current;
-    const handleAnotherOpened = (event: Event) => {
-      if (!(event instanceof CustomEvent) || event.detail === trigger) return;
-      const isOpenedFromThisPanel =
-        event.detail instanceof Node && popupRef.current?.contains(event.detail) === true;
-      if (isOpenedFromThisPanel) return;
+  useOneOpenPanel({
+    isOpen,
+    triggerRef,
+    popupRef,
+    hideForAnother: () => {
       setCloseDeferred(false);
       setOpen(false);
-    };
-    document.addEventListener(POPOVER_OPENED_EVENT, handleAnotherOpened);
-    document.dispatchEvent(new CustomEvent(POPOVER_OPENED_EVENT, { detail: trigger }));
-    return () => {
-      document.removeEventListener(POPOVER_OPENED_EVENT, handleAnotherOpened);
-      trigger?.removeAttribute(KEPT_ATTRIBUTE);
-    };
-  }, [isOpen]);
-
-  const isAnotherKept = (): boolean => {
-    const kept = document.querySelector(`[${KEPT_ATTRIBUTE}]`);
-    const isInAPanel = triggerRef.current?.closest("[data-slot=popover-content]") != null;
-    return kept !== null && kept !== triggerRef.current && !isInAPanel;
-  };
+    },
+  });
 
   useEffect(
     () => () => {
@@ -204,7 +184,7 @@ export function InfoPopover({
   const handleOpenChange = (open: boolean, { reason, event }: PopoverRootChangeEventDetails) => {
     setCloseDeferred(false);
     if (open) {
-      if (reason === "trigger-hover" && isAnotherKept()) return;
+      if (reason === "trigger-hover" && isAnotherPanelKept(triggerRef.current)) return;
       setHeld(reason === "trigger-press");
       setOpen(true);
       return;

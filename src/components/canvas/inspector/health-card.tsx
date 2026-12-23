@@ -1,10 +1,11 @@
 "use client";
 
-import { type ReactNode, type RefObject, useId, useRef } from "react";
+import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 
 import { Activity, Gauge, Unplug } from "lucide-react";
 
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { isAnotherPanelKept, useOneOpenPanel } from "@/components/ui/use-one-open-panel";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -13,6 +14,7 @@ import { StatusIcon } from "../status-icon";
 import { PanelHeading } from "./health-panel";
 
 import type { Tone } from "@/shared/lib/colours";
+import type { TooltipRootChangeEventDetails } from "@base-ui/react/tooltip";
 import type { NodeStatus } from "kzkt/primitives";
 import type { LucideIcon } from "lucide-react";
 
@@ -159,11 +161,21 @@ function CellPanel({ cell, cardRef }: CellPanelProps) {
 export function CellTrigger({ cell, cardRef, className, children, name }: CellTriggerProps) {
   const descriptionId = useId();
   const describedBy = cell.detail ? descriptionId : undefined;
+  const [isOpen, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useOneOpenPanel({ isOpen, triggerRef, hideForAnother: () => setOpen(false) });
+
+  const handleOpenChange = (open: boolean, { reason }: TooltipRootChangeEventDetails) => {
+    const isHoverPastAKeptPanel =
+      open && reason === "trigger-hover" && isAnotherPanelKept(triggerRef.current);
+    if (!isHoverPastAKeptPanel) setOpen(open);
+  };
 
   return (
     <>
-      <Tooltip>
+      <Tooltip open={isOpen} onOpenChange={handleOpenChange}>
         <TooltipTrigger
+          ref={triggerRef}
           render={
             <button
               type="button"

@@ -189,6 +189,31 @@ test("while the panel of Errors is kept, a rest on p99 opens nothing, and a pres
   await expect(errorsPanel).toBeHidden();
 });
 
+test("while the panel of Errors is kept, a rest on a row of Resilience opens nothing, and its focus switches", async ({
+  page,
+}) => {
+  await page.waitForTimeout(1000);
+  const errorsMark = page.getByRole("button", { name: /^Why Errors is / });
+  const growthRow = page.getByRole("button", { name: /^If traffic grows/ });
+  const errorsPanel = page.getByRole("dialog", { name: "Errors", exact: true });
+  const growthPanel = page.locator("[data-slot=health-panel]");
+  await errorsMark.hover();
+  await expect(errorsPanel).toBeVisible();
+  await errorsMark.click();
+
+  await growthRow.hover();
+  await page.waitForTimeout(STOP_MS * 3);
+  await expect(growthPanel).toBeHidden();
+  await expect(errorsPanel).toBeVisible();
+
+  // A focus by script opens no tooltip: Base UI opens one on a keyboard focus only.
+  await growthRow.evaluate((row) => {
+    (row as HTMLElement).focus({ focusVisible: true } as FocusOptions);
+  });
+  await expect(growthPanel).toBeVisible();
+  await expect(errorsPanel).toBeHidden();
+});
+
 test("a click on a link lights no link that the new panel draws under the still pointer", async ({
   page,
 }) => {
