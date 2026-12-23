@@ -124,6 +124,28 @@ describe("the panel of a full pool's mark", () => {
     expect(tap.store?.getState().kept).toBeUndefined();
   });
 
+  it("keeps nothing for an edge that carries nothing", async () => {
+    open();
+    act(() => {
+      tap.store?.getState().setTrafficFactor(0);
+    });
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "edge",
+          edgeId: "out",
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+          panelSide: "top",
+        },
+        isFromKeyboard: true,
+      });
+    });
+
+    await waitFor(() => {
+      expect(tap.store?.getState().kept).toBeUndefined();
+    });
+  });
+
   it("closes a kept panel when the camera moves", () => {
     open();
     act(() => {

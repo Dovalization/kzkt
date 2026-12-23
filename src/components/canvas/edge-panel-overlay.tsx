@@ -52,6 +52,15 @@ const STATUS_DETAIL: Partial<Record<EdgeStatus, (track: FlowTrack) => string>> =
 };
 
 /**
+ * An edge that carries nothing has no track to describe, so it has no panel. The icon of a label
+ * that did not fit beside its edge is the one mark that still says something.
+ */
+export const hasEdgePanel = (
+  attemptedRps: number,
+  badge: EdgeBadgeKind | "label" | undefined,
+): boolean => attemptedRps > 0 || badge === "label";
+
+/**
  * What an edge is doing, and what it was told to do.
  *
  * The border has the colour of the edge's dashes, or of a finding that is worse.
@@ -172,7 +181,7 @@ export function useEdgePanelContent(
   // since it has no `byRequestClass` breakdown to find zero traffic in. Without
   // this, an idle single-request-class edge would raise a panel for a track nothing
   // drew.
-  if (state.attemptedRps <= 0 && !isLabelIcon) return undefined;
+  if (!hasEdgePanel(state.attemptedRps, hoveredBadge)) return undefined;
 
   // `attemptedRps > 0` here guarantees at least one kind's sum is positive —
   // every request class is either a read or a write, so the two kinds partition the
