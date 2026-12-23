@@ -171,6 +171,104 @@ export const ClosesOnEscape: Story = {
   },
 };
 
+const PANEL_WORDS = /Every replica applies every write/;
+const SETTLE_MS = 500;
+
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, SETTLE_MS);
+  });
+
+/** Enter on the button after a focus opened its panel keeps the panel, and a second Enter closes it. */
+export const EnterKeepsWhatAFocusOpened: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <button type="button">Before</button>
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ userEvent }) => {
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(await screen.findByText(PANEL_WORDS)).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    await settle();
+    await expect(screen.getByText(PANEL_WORDS)).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByText(PANEL_WORDS)).toBeNull());
+  },
+};
+
+/** A press after a hover opened the panel keeps it, so the pointer can leave without closing it. */
+export const APressKeepsWhatAHoverOpened: Story = {
+  render: (args) => (
+    <div className="flex flex-col items-start gap-24 p-16 text-sm">
+      <InfoHint {...args} />
+      <span>Elsewhere</span>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole("button", { name: "More about Shards" });
+    await userEvent.hover(button);
+    await expect(await screen.findByText(PANEL_WORDS)).toBeVisible();
+
+    await userEvent.click(button);
+    await userEvent.hover(canvas.getByText("Elsewhere"));
+    await settle();
+    await expect(screen.getByText(PANEL_WORDS)).toBeVisible();
+
+    await userEvent.click(button);
+    await waitFor(() => expect(screen.queryByText(PANEL_WORDS)).toBeNull());
+  },
+};
+
+/**
+ * A press in a panel that a hover opened keeps it, as the preview of a fix needs: it opens from a
+ * button in the panel, and the pointer then leaves for it. Escape still closes the panel.
+ */
+export const APressInThePanelKeepsIt: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-24 p-16 text-sm">
+      <InfoPopover buttonLabel="Issues of Checkout API" popoverLabel="Issues" label="1 issue">
+        <button type="button">Preview fix</button>
+      </InfoPopover>
+      <span>Elsewhere</span>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", { name: "Issues of Checkout API" }));
+    const preview = await screen.findByRole("button", { name: "Preview fix" });
+
+    await userEvent.click(preview);
+    await userEvent.hover(canvas.getByText("Elsewhere"));
+    await settle();
+    await expect(screen.getByRole("dialog", { name: "Issues" })).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Issues" })).toBeNull());
+  },
+};
+
+/** With nothing pressed, the pointer that leaves closes what a hover opened. */
+export const ThePointerThatLeavesClosesWhatAHoverOpened: Story = {
+  render: (args) => (
+    <div className="flex flex-col items-start gap-24 p-16 text-sm">
+      <InfoHint {...args} />
+      <span>Elsewhere</span>
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", { name: "More about Shards" }));
+    await expect(await screen.findByText(PANEL_WORDS)).toBeVisible();
+
+    await userEvent.hover(canvas.getByText("Elsewhere"));
+
+    await waitFor(() => expect(screen.queryByText(PANEL_WORDS)).toBeNull());
+  },
+};
+
 export const OneSentenceHasNoButton: Story = {
   args: { text: "How many shards the data is split across." },
   render: (args) => (

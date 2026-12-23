@@ -8,6 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
 
+import type { PopoverRootChangeEventDetails } from "@base-ui/react/popover";
+
 interface InfoHintProps {
   /** What the full text explains. It names the button: "More about Shards". */
   subject: string;
@@ -54,7 +56,9 @@ const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
  * The ⓘ button, or a figure's dotted name, and the popover it opens, for every one in the app.
  *
  * A `Popover`, as `RuleReference` is, because a tooltip opens on neither a tap nor Enter. The
- * button opens it on hover, on keyboard focus and on a press or tap, and a press keeps it open.
+ * button opens it on hover, on keyboard focus and on a press or tap. A press on the button, or a
+ * press or a focus in the popover, keeps it open: then the pointer that leaves does not close it,
+ * and only Escape, a press elsewhere or a second press on the button does.
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was. Focus that
  * moves into the popover, or into a dialog opened from it, keeps it open, and focus that leaves them
@@ -76,6 +80,9 @@ export function InfoPopover({
 }: InfoPopoverProps) {
   const [isOpen, setOpen] = useState(false);
   const isPressedByPointer = useRef(false);
+  // A press on the button, or a press or a focus in the panel, holds the panel: the pointer that
+  // leaves it, or a press on the button that a focus or a hover opened it for, then does not close it.
+  const isHeld = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | undefined>(undefined);
@@ -95,10 +102,34 @@ export function InfoPopover({
   };
   const handleFocus = () => {
     keepOpen();
-    if (!isPressedByPointer.current) setOpen(true);
+    if (isPressedByPointer.current || isOpen) return;
+    isHeld.current = false;
+    setOpen(true);
   };
   const handleClick = () => {
     isPressedByPointer.current = false;
+  };
+  const markHeld = () => {
+    isHeld.current = true;
+  };
+  const markHeldOnFocus = () => {
+    keepOpen();
+    markHeld();
+  };
+  const handleOpenChange = (open: boolean, { reason }: PopoverRootChangeEventDetails) => {
+    if (open) {
+      isHeld.current = reason === "trigger-press";
+      setOpen(true);
+      return;
+    }
+    const isPressToHold = reason === "trigger-press" && !isHeld.current;
+    if (isPressToHold) {
+      markHeld();
+      return;
+    }
+    if (reason === "trigger-hover" && isHeld.current) return;
+    isHeld.current = false;
+    setOpen(false);
   };
   const handleBlur = (event: FocusEvent) => {
     isPressedByPointer.current = false;
@@ -139,7 +170,7 @@ export function InfoPopover({
   const content = typeof children === "function" ? children(handleClose) : children;
 
   return (
-    <Popover open={isOpen} onOpenChange={setOpen}>
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         ref={triggerRef}
         openOnHover
@@ -169,8 +200,9 @@ export function InfoPopover({
         aria-label={popoverLabel}
         initialFocus={false}
         finalFocus={false}
-        onFocus={keepOpen}
+        onFocus={markHeldOnFocus}
         onBlur={handleBlur}
+        onPointerDown={markHeld}
         className={popoverClassName}
       >
         {content}
