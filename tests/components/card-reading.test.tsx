@@ -121,7 +121,7 @@ describe("what a screen reader has of a card", () => {
     expect(panel.querySelector("[inert]")).toBeNull();
     expect(words).toMatch(/Failing/);
     expect(words).toMatch(/from\s*Checkout API/);
-    expect(words).toMatch(/\d rps/);
+    expect(words).toMatch(/\d\s*rps/);
     expect(words).toMatch(/Wait p50\d/);
     expect(words).toMatch(/Wait p99\d/);
     expect(words).toMatch(/Errors\d/);
