@@ -154,6 +154,34 @@ export const Motion: Story = {
   },
 };
 
+const tabTo = async (target: Element, stops: number): Promise<void> => {
+  if (stops === 0 || document.activeElement === target) return;
+  await userEvent.tab();
+  await tabTo(target, stops - 1);
+};
+
+/**
+ * Drawn only while the pile is spread, which the keyboard does here. Each card is a stop, and so is
+ * each of its buttons, so the button that clears them all comes after the last of them.
+ */
+export const ClearAll: Story = {
+  render: () => <span />,
+  play: async () => {
+    await show(COPIED, STAYING);
+    const clearAll = screen.getByRole("button", { name: "Clear all" });
+    await expect(getComputedStyle(clearAll).opacity).toBe("0");
+
+    await userEvent.tab();
+    await waitFor(() => expect(getComputedStyle(clearAll).opacity).toBe("1"));
+    await expect(clearAll.offsetWidth).toBe(26);
+
+    // The keyboard on the button opens it into its words.
+    await tabTo(clearAll, 8);
+    await expect(clearAll).toHaveFocus();
+    await waitFor(() => expect(clearAll.offsetWidth).toBe(76));
+  },
+};
+
 /** The close button is not drawn at rest, and is there for the keyboard. */
 export const CloseByKeyboard: Story = {
   render: () => <span />,

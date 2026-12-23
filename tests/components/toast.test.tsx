@@ -157,3 +157,60 @@ describe("a message that names a thing", () => {
     expect(card).toHaveAccessibleDescription(expect.stringContaining(name));
   });
 });
+
+describe("the button that clears every toast", () => {
+  const findClearAll = () => screen.queryByRole("button", { name: "Clear all" });
+  const showTwo = () => {
+    show({ title: "First", type: "warning" });
+    show({ title: "Second", type: "warning" });
+  };
+
+  it("is there for two toasts and not for one", () => {
+    render(<Toaster />);
+    show({ title: "First", type: "warning" });
+    expect(findClearAll()).not.toBeInTheDocument();
+
+    show({ title: "Second", type: "warning" });
+    expect(findClearAll()).toBeInTheDocument();
+  });
+
+  it("closes them all, one after the other from the back", () => {
+    vi.useFakeTimers();
+    render(<Toaster />);
+    showTwo();
+
+    fireEvent.click(findClearAll() as HTMLElement, { detail: 1 });
+    passTime(30);
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    expect(screen.getByText("Second")).toBeInTheDocument();
+    passTime(100);
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("is reached by Tab after the last card, and Enter presses it", async () => {
+    const user = userEvent.setup();
+    render(<Toaster />);
+    showTwo();
+    const clearAll = findClearAll() as HTMLElement;
+    const tabToClearAll = async (stops: number): Promise<void> => {
+      if (stops === 0 || document.activeElement === clearAll) return;
+      await user.tab();
+      await tabToClearAll(stops - 1);
+    };
+
+    await tabToClearAll(6);
+    expect(clearAll).toHaveFocus();
+    // The newest card is the first stop and the oldest the last, so the button follows both.
+    const oldest = screen.getByText("First").closest("[data-slot=toast]") as HTMLElement;
+    expect(
+      oldest.compareDocumentPosition(clearAll) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(screen.queryByText("First")).not.toBeInTheDocument();
+      expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    });
+  });
+});
