@@ -568,10 +568,11 @@ describe("badge groups", () => {
     const failing = state({ status: "saturated", errorRate: 0.4, backlog: 12 });
     const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
 
-    // Whatever fired, `lost` cannot come after `call wait`.
+    // The errors and the status are lost, and the warning waits, so both levels are there.
     const lost = levels.indexOf("lost");
     const waiting = levels.indexOf("waiting");
-    if (lost !== -1 && waiting !== -1) expect(lost).toBeLessThan(waiting);
+    expect(lost).toBeGreaterThanOrEqual(0);
+    expect(lost).toBeLessThan(waiting);
   });
 
   it("emits no empty runs", () => {
