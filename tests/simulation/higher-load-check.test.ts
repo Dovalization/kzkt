@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeHigherLoadLoss } from "@/components/canvas/fix-preview";
+import { describeHigherLoadLoss } from "@/components/canvas/fix-message";
 import { findHigherLoadLoss, listCheckTrafficFactors } from "@/simulation/higher-load-check";
 
 import type { CheckedRung } from "@/simulation/higher-load-check";
@@ -35,13 +35,15 @@ describe("where a fix starts to serve less at higher traffic", () => {
     ]);
 
     expect(loss).toEqual({ fromTrafficFactor: 4, lossShareAtFrom: 0.41, worstLossShare: 0.72 });
-    expect(loss && describeHigherLoadLoss(loss)).toBe("From 4× this serves up to 72% less.");
+    expect(loss && describeHigherLoadLoss(loss)).toBe(
+      "Up to 72% fewer requests from 4× the traffic.",
+    );
   });
 
   it("says one figure where the loss is worst at the multiple it starts", () => {
     const loss = findHigherLoadLoss([rung(6, 1000, 700), rung(8, 1000, 800)]);
 
-    expect(loss && describeHigherLoadLoss(loss)).toBe("From 6× this serves 30% less.");
+    expect(loss && describeHigherLoadLoss(loss)).toBe("30% fewer requests from 6× the traffic.");
   });
 
   it("is nothing where no multiple loses 1%", () => {

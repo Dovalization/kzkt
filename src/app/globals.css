@@ -288,6 +288,9 @@
    */
   --diff-added: #34d399;
 
+  /* A figure that a fix makes better, and the issue that it clears, in its preview (UI.md §8.3). */
+  --improved: #54c6a5;
+
   /*
    * `--font-*-loaded` comes from `next/font` in `layout.tsx`, which mints a
    * hashed family name at build time -- so it cannot be written here directly.
@@ -371,6 +374,7 @@
   --color-status-shedding: var(--status-shedding);
   --color-status-saturated: var(--status-saturated);
   --color-status-down: var(--status-down);
+  --color-improved: var(--improved);
   --color-diff-added: var(--diff-added);
 
   /* Cursor identity, so a roster avatar and a pointer wear one class. */

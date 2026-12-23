@@ -70,17 +70,16 @@ describe("a fix that moves the limit", () => {
   it("names the node that is full next, and offers to apply it anyway", async () => {
     const dialog = await previewOn(inARow(1));
 
-    expect(dialog).toHaveTextContent(/Sets replicas on Checkout API to \d+/);
-    expect(dialog).toHaveTextContent(
-      /This moves the limit and does not remove it\. Orders then refuses \d+% of its requests\./,
-    );
+    expect(dialog).toHaveTextContent(/Checkout API.*Replicas 1 to \d+/);
+    expect(dialog).toHaveTextContent(/Orders is full next/);
+    expect(dialog).toHaveTextContent(/It then refuses \d+% of its requests\./);
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
   it("says nothing of the kind where the next node has room", async () => {
     const dialog = await previewOn(inARow(4));
 
-    expect(dialog).not.toHaveTextContent(/moves the limit/);
+    expect(dialog).not.toHaveTextContent(/is full next/);
     expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 
@@ -89,7 +88,7 @@ describe("a fix that moves the limit", () => {
     const dialog = await previewOn(inARow(100), workload);
 
     expect(dialog).toHaveTextContent(
-      /Checkout API gets \d+ times today's size, so look first at the traffic\./,
+      /Checkout API gets \d+ times larger\s*Look first at the traffic\./,
     );
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });

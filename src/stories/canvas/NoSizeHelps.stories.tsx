@@ -66,15 +66,11 @@ export const LeadsToTheTimeout: Story = {
     );
     wrench.focus();
     await input.userEvent.keyboard("{Enter}");
-    await screen.findByText(
-      /^More replicas of Order ledger do not help/,
-      undefined,
-      AFTER_THE_SOLVE,
-    );
+    await screen.findByText("More replicas do not help", undefined, AFTER_THE_SOLVE);
     await input.userEvent.click(screen.getByRole("button", { name: "Show timeout" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Fix: Breaker would be open" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Breaker would be open" })).toBeNull();
     });
     const timeout = await screen.findByRole("spinbutton", { name: "Timeout" });
     await waitFor(() => {

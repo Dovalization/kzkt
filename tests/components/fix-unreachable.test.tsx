@@ -77,7 +77,7 @@ const previewOn = async (
     </CanvasProviders>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
-  return screen.findByRole("dialog", { name: `Fix: ${rule.title}` });
+  return screen.findByRole("dialog", { name: rule.title });
 };
 
 describe("a fix that no number of replicas gives", () => {
@@ -85,7 +85,7 @@ describe("a fix that no number of replicas gives", () => {
     const dialog = await previewOn(callTo("app-server", "Checkout API", { timeoutMs: 5 }));
 
     expect(dialog).toHaveTextContent(
-      "More replicas of Checkout API do not help: with capacity to spare, too many calls still take longer than the timeout. Raise the timeout on Shoppers → Checkout API, or find what makes Checkout API slow.",
+      "Checkout API has room, and its calls still take longer than the timeout. Raise the timeout on Shoppers to Checkout API, or find what makes Checkout API slow.",
     );
   });
 
@@ -93,7 +93,7 @@ describe("a fix that no number of replicas gives", () => {
     const dialog = await previewOn(callTo("external-api", "Payments", { timeoutMs: 300 }));
 
     expect(dialog).toHaveTextContent(
-      "A provider runs Payments, so you cannot add replicas to it. Raise the timeout on Shoppers → Payments.",
+      "A provider runs Payments. Raise the timeout on Shoppers to Payments.",
     );
   });
 

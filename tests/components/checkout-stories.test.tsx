@@ -375,13 +375,12 @@ describe("a finding on the starter of a scenario", () => {
     await frame.user.click(
       await screen.findByRole("button", { name: /^Preview fix for retries with no timeout/i }),
     );
-    const preview = await screen.findByRole("dialog", { name: `Fix: ${FINDING}` });
+    const preview = await screen.findByRole("dialog", { name: FINDING });
 
-    expect(preview).toHaveTextContent(/timeout/i);
-    expect(preview).toHaveTextContent(/p99/i);
-    expect(preview).toHaveTextContent(/errors/i);
-    expect(preview).toHaveTextContent(/served/i);
-    expect(await within(preview).findByText(new RegExp(`Clears: ${FINDING}`))).toBeVisible();
+    expect(preview).toHaveTextContent(/Timeout None to 97ms/);
+    expect(preview).toHaveTextContent(/Timeout None to 3280ms/);
+    expect(preview).toHaveTextContent(/Whole design/);
+    expect(within(preview).getByText("Issue cleared")).toBeVisible();
     expect(frame.readDesign()).toBe(before);
   });
 });

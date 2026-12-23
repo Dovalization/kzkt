@@ -1,0 +1,329 @@
+import { useEffect } from "react";
+
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import {
+  buildComponentRegistry,
+  buildRuleRegistry,
+  buildScenarioRegistry,
+} from "kzkt/registry/loader";
+import { hasChangeFix } from "kzkt/registry/rule";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesign } from "@/components/canvas/design-provider";
+import { useFindings } from "@/components/canvas/findings-provider";
+import { listSubjectChanges } from "@/components/canvas/fix-changes";
+import { listFigureMoves } from "@/components/canvas/fix-figures";
+import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
+import { FixPreview } from "@/components/canvas/fix-preview";
+import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
+import { useSolveInput } from "@/components/canvas/solution-provider";
+
+import type { Design } from "kzkt/design/design";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { WorkloadInput } from "kzkt/simulation/workload";
+
+/** What the preview of a fix says: what changes and where, what the design does, and what is wrong. */
+
+const components = buildComponentRegistry();
+const rules = buildRuleRegistry().filter(hasChangeFix);
+
+const FULL_TARGET = "sync.without-timeout-into-saturated";
+const ONE_REPLICA = "spof.single-instance-store";
+
+interface FixOfProps {
+  ruleId: string;
+  trafficFactor: number;
+}
+
+function FixOf({ ruleId, trafficFactor }: FixOfProps) {
+  const interaction = useInteractionStore();
+  useEffect(() => {
+    interaction.getState().setTrafficFactor(trafficFactor);
+  }, [interaction, trafficFactor]);
+  const isSolved = useSolveInput().trafficFactor === trafficFactor;
+  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const rule = rules.find((each) => each.id === ruleId);
+  const design = useDesign((state) => JSON.stringify(state.design));
+  const selection = useInteraction((state) => state.selection);
+
+  return (
+    <>
+      <output aria-label="design">{design}</output>
+      <output aria-label="selected">{[...selection.nodes, ...selection.edges].join(" ")}</output>
+      {isSolved && finding && rule && <FixPreview finding={finding} rule={rule} />}
+    </>
+  );
+}
+
+const openPreview = async (
+  design: Design,
+  workload: WorkloadInput,
+  { ruleId, trafficFactor }: FixOfProps,
+): Promise<HTMLElement> => {
+  render(
+    <CanvasProviders scene={{ name: "design", design: { id: "design-id", design, workload } }}>
+      <FixOf ruleId={ruleId} trafficFactor={trafficFactor} />
+    </CanvasProviders>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("button", { name: /^Apply/ });
+  return dialog;
+};
+
+const asIs = (design: Design): Design => design;
+
+const withOneReplicaEach = (design: Design): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => ({ ...node, replicas: 1, autoscale: undefined })),
+});
+
+const openStarter = async (starterId: string, fix: FixOfProps, change = asIs) => {
+  const scenario = buildScenarioRegistry().get(starterId);
+  if (!scenario) throw new Error(`the registry should carry ${starterId}`);
+  // Without its scenario, or the design is an attempt and holds its issues back.
+  const design = { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
+  return openPreview(change(design), scenario.workload, fix);
+};
+
+describe("what a fix does to the issue of its window", () => {
+  it("says that the issue moves to the node that is full next, and claims nothing cleared", async () => {
+    const dialog = await openStarter(
+      "feed.read-path",
+      { ruleId: FULL_TARGET, trafficFactor: 4 },
+      withOneReplicaEach,
+    );
+
+    expect(dialog).toHaveTextContent(
+      "Author profiles is full nextIt then refuses 41% of its requests, so this issue moves there.",
+    );
+    expect(dialog).not.toHaveTextContent(/cleared/);
+    expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
+  });
+
+  it("names the node that the issue moves to where another node refuses more", async () => {
+    const dialog = await openStarter(
+      "timeline.fan-out",
+      { ruleId: FULL_TARGET, trafficFactor: 8 },
+      withOneReplicaEach,
+    );
+
+    expect(dialog).toHaveTextContent(
+      /Materialised timelines is full nextIt then refuses 25% of its requests, so this issue moves there\. 1 other node is full too\./,
+    );
+  });
+
+  it("says so in red where the design serves less, with the new issues", async () => {
+    const dialog = await openStarter(
+      "checkout.fan-out",
+      { ruleId: FULL_TARGET, trafficFactor: 4 },
+      withOneReplicaEach,
+    );
+
+    expect(dialog).toHaveTextContent(
+      "Serves fewer requests than nowOrder records is full next, and refuses 63% of its requests. This issue moves there. 1 other node is full too. This adds 2 issues.",
+    );
+    expect(dialog).not.toHaveTextContent(/cleared/);
+  });
+
+  it("counts what it clears, and says that the node it makes larger is still full", async () => {
+    const dialog = await openStarter("ingest.write-path", {
+      ruleId: ONE_REPLICA,
+      trafficFactor: 4,
+    });
+
+    expect(dialog).toHaveTextContent(/2 issues cleared/);
+    expect(dialog).toHaveTextContent(
+      "Event store is still fullIt still refuses 7.2% of its requests.",
+    );
+  });
+
+  it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: FULL_TARGET,
+      trafficFactor: 4,
+    });
+
+    expect(dialog).toHaveTextContent("This adds 1 issueFan-out into a loaded dependency.");
+    expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+  });
+});
+
+describe("the message of a fix", () => {
+  const system = (servedRps: number) =>
+    ({ p99: 100, errorRate: 0, totalRps: servedRps, costUnits: 1 }) as SolveResult["system"];
+  const issue = { ruleId: "a", title: "A", subjects: [{ kind: "node", id: "db" }] } as unknown;
+  const effects: FixEffects = {
+    design: { title: "", nodes: [], edges: [] },
+    currentSystem: system(1000),
+    resultingSystem: system(1000),
+    findings: { cleared: [], appeared: [] },
+    remainingIssue: undefined,
+    sizedNodeIds: new Set(),
+    movedLimits: [],
+    largeSizes: [],
+  };
+  const kindOf = (changed: Partial<FixEffects>) =>
+    findFixMessage({ ...effects, ...changed }, { kind: "none" })?.kind;
+  const limit = { nodeId: "db", refusedShare: 0.2 };
+  const large = { nodeId: "api", times: 12, cause: "traffic" as const };
+
+  it("is nothing where the fix does what a person expects", () => {
+    expect(kindOf({})).toBeUndefined();
+    expect(readApplyTone(undefined)).toBe("none");
+  });
+
+  it("is the worst one where a fix has more than one", () => {
+    const all = {
+      resultingSystem: system(900),
+      movedLimits: [limit],
+      largeSizes: [large],
+      remainingIssue: issue as Finding,
+    };
+
+    expect(kindOf(all)).toBe("servesLess");
+    expect(kindOf({ ...all, resultingSystem: system(1000) })).toBe("movesLimit");
+    expect(kindOf({ remainingIssue: all.remainingIssue, largeSizes: [large] })).toBe("keepsIssue");
+    expect(kindOf({ largeSizes: [large] })).toBe("makesLarge");
+  });
+
+  it("is never silent about an issue that stays", () => {
+    expect(kindOf({ remainingIssue: issue as Finding })).toBe("keepsIssue");
+    expect(readApplyTone({ kind: "keepsIssue", issue: issue as Finding })).toBe("warning");
+  });
+});
+
+describe("what a fix changes", () => {
+  const store = { id: "events", componentId: "nosql-store", replicas: 1 };
+
+  it("lists both settings of one node under one name, with the shards that the inspector shows", () => {
+    const changes = listSubjectChanges(
+      {
+        op: "batch",
+        label: "fix",
+        commands: [
+          { op: "setReplicas", nodeId: "events", replicas: 5 },
+          { op: "setParam", nodeId: "events", key: "shards", value: 5 },
+        ],
+      },
+      { title: "", nodes: [store], edges: [] },
+      components,
+    );
+
+    expect(changes).toEqual([
+      {
+        subject: { kind: "node", nodeId: "events" },
+        settings: [
+          { label: "Replicas", before: "1", after: "5" },
+          { label: "Shards", before: "4", after: "5" },
+        ],
+      },
+    ]);
+  });
+
+  it("names the call that a held connection gets, and why", async () => {
+    const design: Design = {
+      title: "Live scores",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1, label: "Fans" },
+        { id: "live", componentId: "realtime-server", replicas: 2, label: "Scores" },
+      ],
+      edges: [
+        {
+          id: "held",
+          from: { nodeId: "client" },
+          to: { nodeId: "live" },
+          mode: "async",
+          awaited: true,
+          fanout: 1,
+        },
+      ],
+    };
+    const dialog = await openPreview(
+      design,
+      { ...buildDefaultWorkload("client"), rps: 1 },
+      { ruleId: "realtime.held-connection-sync", trafficFactor: 1 },
+    );
+
+    expect(dialog).toHaveTextContent(/Fans to Scores.*Call Awaited to Asynchronous/);
+    expect(dialog).toHaveTextContent("Nobody waits for a connection that stays open.");
+  });
+});
+
+describe("the figures of the whole design", () => {
+  const system = (change: Partial<SolveResult["system"]> = {}) =>
+    ({
+      p99: 117,
+      errorRate: 0.001,
+      totalRps: 4790,
+      costUnits: 9.1,
+      ...change,
+    }) as SolveResult["system"];
+
+  it("lists only a figure that moves at the precision it is printed with", () => {
+    const after = system({ p99: 117.2, totalRps: 4790.1, costUnits: 14.05 });
+
+    expect(listFigureMoves(system(), after)).toEqual([
+      { label: "Cost", before: "9.1 units", after: "14.05 units", tone: "neutral" },
+    ]);
+  });
+
+  it("shows a small loss of requests, which the red message reads", () => {
+    const after = system({ totalRps: 4789 });
+
+    expect(listFigureMoves(system(), after)).toEqual([
+      { label: "Served", before: "4785 rps", after: "4784 rps", tone: "worse" },
+    ]);
+  });
+});
+
+describe("the names in the preview", () => {
+  it("select what they name and close the window, with the fix not applied", async () => {
+    const dialog = await openStarter("checkout.fan-out", {
+      ruleId: "retry.without-timeout",
+      trafficFactor: 1,
+    });
+    const designBefore = screen.getByLabelText("design").textContent;
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Checkout API to Order ledger" }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^orders-ledger$/);
+    expect(screen.getByLabelText("design").textContent).toBe(designBefore);
+  });
+
+  it("are links with their icon in a message and in the reason too, and close the window", async () => {
+    const dialog = await openStarter(
+      "feed.read-path",
+      { ruleId: FULL_TARGET, trafficFactor: 4 },
+      withOneReplicaEach,
+    );
+    const inTheMessage = within(dialog).getByRole("button", { name: "Author profiles" });
+    const ofTheChangedNode = within(dialog).getAllByRole("button", { name: "Feed API" });
+
+    expect(ofTheChangedNode).toHaveLength(2);
+    [inTheMessage, ofTheChangedNode[1]].forEach((link) => {
+      expect(link?.querySelector("svg")).not.toBeNull();
+    });
+
+    await userEvent.click(inTheMessage);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^\S+$/);
+  });
+
+  it("do not take the focus when the window opens, which would light the first one", async () => {
+    const dialog = await openStarter("checkout.fan-out", {
+      ruleId: "retry.without-timeout",
+      trafficFactor: 1,
+    });
+
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+  });
+});
