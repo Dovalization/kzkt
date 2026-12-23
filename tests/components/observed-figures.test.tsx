@@ -273,7 +273,10 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     expect(written().node.observed).toEqual({ rps: 100, latencyP50Ms: 14 });
   });
 
-  it("keeps the count and the interval when a user types the rate or the p99", async () => {
+  it.each([
+    { field: "Dashboard rate", change: { rps: 80 } },
+    { field: "Dashboard p99", change: { latencyP99Ms: 80 } },
+  ])("keeps the count and the interval when a user types in $field", async ({ field, change }) => {
     const user = userEvent.setup();
     const imported = {
       rps: 100,
@@ -284,9 +287,11 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     };
     open(design(imported));
 
-    await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "80");
+    const input = screen.getByRole("spinbutton", { name: field });
+    // Over what the field holds, so that the typed figure replaces the imported one.
+    await user.type(input, "80", { initialSelectionStart: 0, initialSelectionEnd: 99 });
 
-    expect(written().node.observed).toEqual({ ...imported, latencyP99Ms: 80 });
+    expect(written().node.observed).toEqual({ ...imported, ...change });
   });
 
   it("does not write a figure that is not above zero", async () => {
