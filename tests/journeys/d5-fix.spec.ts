@@ -54,7 +54,8 @@ test.describe("a visitor with a warning", () => {
     await openFixPreview(page);
     await page.getByRole("button", { name: /^Apply (fix|anyway)$/ }).click();
 
-    await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
+    // The exact title, because the message of the fix names what it clears.
+    await expect(page.getByText(FINDING_TITLE, { exact: true })).toHaveCount(0);
     expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
 
     await page.evaluate(() => {
