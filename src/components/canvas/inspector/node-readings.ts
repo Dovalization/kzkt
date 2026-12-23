@@ -1,6 +1,8 @@
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
+import { STATUS_COLOUR } from "@/shared/lib/colours";
 import {
   capitaliseLabel,
+  ERROR_FLOOR,
   formatCount,
   formatErrorRate,
   formatLatency,
@@ -8,6 +10,7 @@ import {
   formatUtilisation,
 } from "@/shared/lib/format";
 
+import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
@@ -24,6 +27,8 @@ export interface HeaderReading {
   noValueReason?: string;
   /** The value is words, as "no response", and is set as words rather than as a figure. */
   isWords?: boolean;
+  /** Errors take the colour of a failure from the floor that the board reads them at. */
+  tone?: Tone | undefined;
 }
 
 /** The readings that can have a cause. */
@@ -32,7 +37,7 @@ export type SourcedReading = "p99" | "errors";
 interface NodeReadings {
   /** Every reading, in the order the full header lists them. */
   all: HeaderReading[];
-  /** The three that stay when the header is compact. */
+  /** The two that stay when the header is compact. */
   compact: HeaderReading[];
 }
 
@@ -65,15 +70,15 @@ const READING_ORDER: readonly ReadingKey[] = [
   "errors",
 ];
 
-/** The three readings that stay when the header is compact, by kind. */
+/** The two readings that stay when the header is compact, by kind. A queue's wait is its time in queue. */
 const COMPACT_READINGS: Record<Archetype, readonly ReadingKey[]> = {
-  client: ["sends", "p99", "errors"],
-  service: ["offered", "p99", "errors"],
-  proxy: ["offered", "p99", "errors"],
-  datastore: ["offered", "p99", "errors"],
-  cache: ["hitRate", "p99", "errors"],
-  queue: ["backlog", "inQueue", "offered"],
-  stream: ["backlog", "inQueue", "offered"],
+  client: ["p99", "errors"],
+  service: ["p99", "errors"],
+  proxy: ["p99", "errors"],
+  datastore: ["p99", "errors"],
+  cache: ["p99", "errors"],
+  queue: ["inQueue", "errors"],
+  stream: ["inQueue", "errors"],
 };
 
 /** A node offered traffic that it answers none of has no served requests for these to describe. */
@@ -96,6 +101,7 @@ const buildReadings = (
       label: capitaliseLabel("errors"),
       value: formatErrorRate(state.errorRate),
       source: sources.errors,
+      ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
     },
   };
   // A source has no capacity, so nothing of it is offered or refused.

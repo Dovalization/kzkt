@@ -3,17 +3,16 @@
 import { toRequestClassKinds } from "kzkt/simulation/workload";
 
 import { LoadBar } from "@/components/ui/load-bar";
-import { ERROR_FLOOR } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { useSolveInput } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { Issues, IssuesLine, StatusWord } from "./node-status";
-import { StatusSection } from "./status-section";
+import { StatusLine, StatusSection } from "./status-section";
 
 import type { EdgeReadings } from "./edge-readings";
-import type { StatusFigure } from "./status-section";
+import type { StatusFigure, StatusForm } from "./status-section";
 import type { Edge } from "kzkt/design/design";
 import type { EdgeState, Finding } from "kzkt/simulation/output";
 import type { RequestClassKind } from "kzkt/simulation/workload";
@@ -22,6 +21,8 @@ interface EdgeStatusSectionProps {
   edge: Edge;
   state: EdgeState;
   readings: EdgeReadings;
+  /** The whole section, or the one line of a compact header. */
+  form?: StatusForm | undefined;
 }
 
 interface CarriedRates {
@@ -60,7 +61,12 @@ const splitCarried = (
  * The status of an edge at the top of its inspector, as a node's is: the word and why, what it
  * carries in the corner, its reads and writes as the bar, and what its caller waits.
  */
-export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionProps) {
+export function EdgeStatusSection({
+  edge,
+  state,
+  readings,
+  form = "section",
+}: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
   const findings = useFindings().filter(isOnThisEdge(edge.id));
   const isWithheld = useFindingsWithheld();
@@ -83,8 +89,7 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
     noValueReason: reading.noValueReason,
     source: reading.source,
     isWords: reading.isWords,
-    ...(reading.label === "Errors" &&
-      state.errorRate >= ERROR_FLOOR && { tone: "status-saturated" as const }),
+    tone: reading.tone,
   }));
 
   const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
@@ -97,16 +102,16 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
     <SilentCallers callerIds={[edge.from.nodeId]} />
   );
 
+  const icon = <CellIcon cell={now} className="shrink-0" />;
+  const word = (
+    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine findings={findings} />} />
+  );
+  if (form === "line") return <StatusLine icon={icon} word={word} bar={bar} />;
+
   return (
     <StatusSection
-      icon={<CellIcon cell={now} className="shrink-0" />}
-      word={
-        <StatusWord
-          now={now}
-          bar={bar}
-          after={hasIssuesBelow && <IssuesLine findings={findings} />}
-        />
-      }
+      icon={icon}
+      word={word}
       wayOut={wayOut}
       corner={corner}
       bar={bar}

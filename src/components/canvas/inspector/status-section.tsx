@@ -27,6 +27,8 @@ export interface StatusFigure {
   tone?: Tone | undefined;
 }
 
+export type StatusForm = "section" | "line";
+
 interface StatusSectionProps {
   size?: StatusSize | undefined;
   nameAs?: NameAs | undefined;
@@ -42,6 +44,13 @@ interface StatusSectionProps {
   figures: readonly StatusFigure[];
   /** Nothing to measure: no traffic, or down. The bar and the figures fold away. */
   isCompact?: boolean | undefined;
+}
+
+interface StatusLineProps {
+  icon: ReactNode;
+  word: ReactNode;
+  /** The bar of the whole form, drawn as a thin line. None while there is nothing to measure. */
+  bar?: ReactNode;
 }
 
 interface CornerFigureProps {
@@ -114,6 +123,29 @@ const splitStatusFigure = (value: string) =>
 
 /** The last block stands at the right edge, so that the figures end on the line of the corner. */
 const LAST_BLOCK = "w-15.5";
+
+/**
+ * The status on one line, for a compact header: the icon and the word, then the bar as the
+ * header's lower edge. It gives two cells to the header's grid, in the areas `status` and `bar`.
+ */
+export function StatusLine({ icon, word, bar }: StatusLineProps) {
+  return (
+    <>
+      <span
+        data-slot="status-line"
+        className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground [grid-area:status] [&_svg]:size-4"
+      >
+        {icon}
+        {word}
+      </span>
+      {bar && (
+        <div data-size="edge" className="-mx-4 [grid-area:bar]">
+          {bar}
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * The status of a node or an edge, as a section of the inspector: the status and why, a figure in

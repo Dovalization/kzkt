@@ -8,19 +8,18 @@ import type { HeaderReading } from "@/components/canvas/inspector/node-readings"
 import type { ReactNode } from "react";
 
 const compactReadings: HeaderReading[] = [
-  { label: "Offered", value: "1.2k rps" },
   { label: "p99", value: "109ms" },
   { label: "Errors", value: "0.0%" },
 ];
 
 interface CardSlots {
   status: ReactNode;
-  compactCard: ReactNode;
+  compactStatus: ReactNode;
 }
 
 const CARD: CardSlots = {
   status: <p>The status</p>,
-  compactCard: <p>The compact card</p>,
+  compactStatus: <p>The compact status</p>,
 };
 
 const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
@@ -31,7 +30,7 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
         title="Checkout API"
         subtitle="App server · Compute"
         status={slots.status}
-        compactCard={slots.compactCard}
+        compactStatus={slots.compactStatus}
         compactReadings={compactReadings}
       />
       <div>The form</div>
@@ -104,7 +103,7 @@ describe("the node header at rest", () => {
 });
 
 describe("the node header once scrolled", () => {
-  it("turns compact past 24 px, and keeps the name, the compact card and three readings", () => {
+  it("turns compact past 24 px, and keeps the name, the status and two readings", () => {
     const { scrollTo } = mountScrolled();
 
     scrollTo(24);
@@ -114,8 +113,8 @@ describe("the node header once scrolled", () => {
     expect(screen.queryByText("The status")).toBeNull();
     expect(screen.queryByText("App server · Compute")).toBeNull();
     expect(screen.getByRole("heading", { name: "Checkout API" })).toBeInTheDocument();
-    expect(screen.getByText("The compact card")).toBeInTheDocument();
-    ["Offered", "p99", "Errors"].forEach((label) => {
+    expect(screen.getByText("The compact status")).toBeInTheDocument();
+    ["p99", "Errors"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
   });
@@ -129,7 +128,7 @@ describe("the node header once scrolled", () => {
 
     scrollTo(19);
     expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.queryByText("The compact card")).toBeNull();
+    expect(screen.queryByText("The compact status")).toBeNull();
   });
 });
 

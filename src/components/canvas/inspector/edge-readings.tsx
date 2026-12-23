@@ -8,7 +8,7 @@ import {
   getEdgeStatus,
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
-import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
+import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
@@ -51,7 +51,7 @@ export interface EdgeReadings {
   statusCell: HealthCellWords;
   /** Every reading, in the order how much, how long and how it fails. */
   all: HeaderReading[];
-  /** The three that stay when the header is compact. */
+  /** The two that stay when the header is compact: the wait and the errors. */
   compact: HeaderReading[];
 }
 
@@ -323,10 +323,11 @@ export const useEdgeReadings = ({
     value: formatLatency(waitFigures.p99),
     source: buildWaitPanel(input, waitFigures.p99),
   };
-  const errors = {
+  const errors: HeaderReading = {
     label: "Errors",
     value: formatErrorRate(state.errorRate),
     source: buildErrorsPanel(input),
+    ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
   };
 
   return {
@@ -334,6 +335,6 @@ export const useEdgeReadings = ({
     all: [carries, waitInWords, waitP50, waitP99, errors].filter(
       (reading) => reading !== undefined,
     ),
-    compact: [carries, waitInWords, waitP99, errors].filter((reading) => reading !== undefined),
+    compact: [waitInWords, waitP99, errors].filter((reading) => reading !== undefined),
   };
 };
