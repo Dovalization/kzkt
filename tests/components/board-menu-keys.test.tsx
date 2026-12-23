@@ -67,6 +67,16 @@ describe("the keys that the board's menu shows", () => {
     expect(board.nodes()).toHaveLength(3);
   });
 
+  it("duplicates once for a key that is held", () => {
+    const board = open();
+    board.interaction.getState().setSelection(buildNodeSelection(["api"]));
+
+    board.press("d", { metaKey: true });
+    board.press("d", { metaKey: true, repeat: true });
+
+    expect(board.nodes()).toHaveLength(3);
+  });
+
   it("selects every node with the accelerator and A", () => {
     const board = open();
 
