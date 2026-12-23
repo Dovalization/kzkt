@@ -90,6 +90,35 @@ test("D2.2: a new request type takes a share of the same traffic", async ({ page
   await expect(carries.getByRole("checkbox", { name: "New request class" })).toBeChecked();
 });
 
+test("D2.2: two presses of Enter keep a request type, and undo brings back a removed one", async ({
+  page,
+}) => {
+  await openTrafficPanel(page);
+  await openRequestClasses(page);
+  await page.getByRole("button", { name: "Customise request classes" }).click();
+  const remove = page.getByRole("button", { name: "Remove Order status" });
+  const confirm = page.getByRole("dialog", { name: "Remove this request class?" });
+  const classCount = async () => (await workloadShares(page))?.shares.length;
+  const edges = () =>
+    page.evaluate(() => JSON.stringify(window.designStore?.getState().design.edges));
+
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(confirm).toBeHidden();
+  expect(await classCount()).toBe(2);
+
+  const edgesBefore = await edges();
+  await remove.click();
+  await expect(confirm.getByText("Undo brings it back.")).toBeVisible();
+  await confirm.getByRole("button", { name: "Remove request class" }).click();
+  await expect.poll(classCount).toBe(1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(classCount).toBe(2);
+  await expect.poll(edges).toBe(edgesBefore);
+});
+
 test("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async ({
   page,
 }) => {

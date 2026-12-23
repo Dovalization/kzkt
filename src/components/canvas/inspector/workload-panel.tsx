@@ -400,7 +400,7 @@ function RequestClassRow({
           }
           title="Remove this request class?"
           subject={{ name: requestClass.label || "Unnamed request class" }}
-          consequences="Every edge that carries this request class stops carrying it, and the figures it contributed are dropped. The workload is not part of the design, so undo will not bring it back."
+          consequences="Every edge that carries this request class stops carrying it, and the figures it contributed are dropped. Undo brings it back."
           confirmLabel="Remove request class"
           pendingLabel="Removing…"
           onConfirm={() => {
