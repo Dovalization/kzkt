@@ -53,7 +53,10 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
   await waitForHeadroom(page);
 
   const names = await breakingPointNames(page);
-  const panelText = await page.getByRole("dialog", { name: "Traffic details" }).innerText();
+  const details = page.getByRole("dialog", { name: "Traffic details" });
+  // The nodes that never give way are one line until it is opened.
+  await details.getByRole("button", { name: /no limit up to/ }).click();
+  const panelText = await details.innerText();
 
   expect(names[0]).toMatch(/^[\d.]+×, where \S/);
   ["Checkout API", "Payments", "Orders"].forEach((label) => {
