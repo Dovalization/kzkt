@@ -1552,6 +1552,10 @@ The inspector shows three groups, in this order:
    - Three readings stay when the header is compact. A service, a proxy and a store keep "Offered",
      "p99" and "Errors", and a cache keeps "Hit rate" in the place of "Offered". A queue and a stream
      keep "Backlog", "In queue" and "Offered". A client keeps "Sends", "p99" and "Errors".
+   - The header keeps its form while something in it is edited: a name, a label, or a control
+     whose panel or menu is open. It also keeps its form while a control in it has the focus of the
+     keyboard. A change of form draws the field again, and the edit would lose its text, or the
+     keyboard its place. When the focus leaves, the header takes the form of the scroll.
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
    - A figure with a cause has an ⓘ after its label. A hover, a press or a keyboard focus opens its
