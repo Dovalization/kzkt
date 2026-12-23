@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge, selectNode } from "./board";
+import { selectEdge, selectNode, waitUntilStill } from "./board";
 import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -125,9 +125,8 @@ for (const { subject, mark: markName, panel: panelName } of FAR_MARKS) {
       if (!edgeId) throw new Error("the design should call Payments from Checkout API");
       await selectEdge(page, edgeId);
     }
-    // The inspector slides in, so the mark is measured once it stands still.
-    await page.waitForTimeout(1000);
     const mark = page.getByRole("button", { name: markName }).first();
+    await waitUntilStill(mark);
     await mark.hover();
     const panel = page.getByRole("dialog", { name: panelName, exact: true });
     await expect(panel).toBeVisible();
@@ -146,8 +145,8 @@ for (const { subject, mark: markName, panel: panelName } of FAR_MARKS) {
 test("a pointer on its way to the panel of Errors that rests on p99 gets the panel of p99 alone", async ({
   page,
 }) => {
-  await page.waitForTimeout(1000);
   const errorsMark = page.getByRole("button", { name: /^Why Errors is / });
+  await waitUntilStill(errorsMark);
   const p99Mark = page.getByRole("button", { name: /^Why p99 is / });
   await errorsMark.hover();
   const errorsPanel = page.getByRole("dialog", { name: "Errors", exact: true });
@@ -166,8 +165,8 @@ test("a pointer on its way to the panel of Errors that rests on p99 gets the pan
 test("while the panel of Errors is kept, a rest on p99 opens nothing, and a press on p99 switches", async ({
   page,
 }) => {
-  await page.waitForTimeout(1000);
   const errorsMark = page.getByRole("button", { name: /^Why Errors is / });
+  await waitUntilStill(errorsMark);
   const p99Mark = page.getByRole("button", { name: /^Why p99 is / });
   const errorsPanel = page.getByRole("dialog", { name: "Errors", exact: true });
   const p99Panel = page.getByRole("dialog", { name: "p99", exact: true });
@@ -192,8 +191,8 @@ test("while the panel of Errors is kept, a rest on p99 opens nothing, and a pres
 test("while the panel of Errors is kept, a rest on a row of Resilience opens nothing, and its focus switches", async ({
   page,
 }) => {
-  await page.waitForTimeout(1000);
   const errorsMark = page.getByRole("button", { name: /^Why Errors is / });
+  await waitUntilStill(errorsMark);
   const growthRow = page.getByRole("button", { name: /^If traffic grows/ });
   const errorsPanel = page.getByRole("dialog", { name: "Errors", exact: true });
   const growthPanel = page.locator("[data-slot=health-panel]");
