@@ -1,5 +1,5 @@
 # The checks that a commit can break in a file it does not touch, and the tests related to what
-# it changes. The whole test suite runs before a push, and the full gate, with the build, is
+# it changes. CI runs the whole test suite (ADR-053), and the full gate, with the build, is
 # `pnpm check`.
 #
 # lint-staged first: it rewrites staged files with eslint --fix and prettier, so

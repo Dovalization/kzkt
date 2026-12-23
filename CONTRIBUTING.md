@@ -136,8 +136,8 @@ entry or raise a count. Only an edit by hand can do that, and review sees it.
 with `DEV_SIGN_IN=1`. If a server already runs on port 3000, Playwright uses it, and that server
 must also have `DEV_SIGN_IN=1`.
 
-The journeys are not in `pnpm check`, in a hook or in CI. A story that fails today has no
-`test.fail` marker. Section 6 of `JOURNEYS.md` is the only record of it.
+The journeys are not in `pnpm check` or in a hook. CI runs them (ADR-053). A story that fails
+today has no `test.fail` marker. Section 6 of `JOURNEYS.md` is the only record of it.
 
 ### The parity test and its sign-off
 
