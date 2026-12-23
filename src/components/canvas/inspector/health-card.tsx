@@ -48,6 +48,8 @@ export interface HealthCellWords {
   announcement?: string | undefined;
   /** The answer as one phrase, on its row of Resilience: "capacity at 2×", "4 nodes go down". */
   answer?: ReactNode;
+  /** The answer in words, where it is not plain words or says less than its panel. */
+  spokenAnswer?: string | undefined;
 }
 
 interface HealthCardProps {
@@ -75,6 +77,8 @@ interface CellTriggerProps {
   cardRef: RefObject<HTMLDivElement | null>;
   className: string;
   children: ReactNode;
+  /** A name in place of the cell's, where the trigger shows other words than the cell. */
+  name?: string | undefined;
 }
 
 interface CellPanelProps {
@@ -154,7 +158,7 @@ function CellPanel({ cell, cardRef }: CellPanelProps) {
  * A cell is a button so that a keyboard reaches it, and its panel opens on a focus as on a hover.
  * It does nothing when pressed: everything it has to say is in the panel.
  */
-export function CellTrigger({ cell, cardRef, className, children }: CellTriggerProps) {
+export function CellTrigger({ cell, cardRef, className, children, name }: CellTriggerProps) {
   const descriptionId = useId();
   const describedBy = cell.detail ? descriptionId : undefined;
 
@@ -165,7 +169,7 @@ export function CellTrigger({ cell, cardRef, className, children }: CellTriggerP
           render={
             <button
               type="button"
-              aria-label={cell.name}
+              aria-label={name ?? cell.name}
               aria-describedby={describedBy}
               data-cell={cell.kind}
               className={cn("cursor-default text-left focus-ring", className)}

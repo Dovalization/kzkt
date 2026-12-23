@@ -88,11 +88,11 @@ const AFTER_THE_SOLVE = { timeout: HEADROOM_TIMEOUT_MS } as const;
 const healthCell = (canvasElement: HTMLElement, name: RegExp) =>
   within(canvasElement).getByRole("button", { name });
 
-/** The ladder has settled: the Headroom cell is named with a factor, and no run is at work. */
+/** The ladder has settled: the row of more traffic is named with a factor, and no run is at work. */
 const waitForSettledHeadroom = (canvasElement: HTMLElement) =>
   waitFor(
     () => {
-      expect(healthCell(canvasElement, /^Headroom \d+(\.\d+)?×, /)).toBeVisible();
+      expect(healthCell(canvasElement, /^If traffic grows: (?!Trying).*\d×$/)).toBeVisible();
     },
     { timeout: HEADROOM_TIMEOUT_MS },
   );
@@ -132,7 +132,7 @@ export const HeadroomNamesTheThreadPool: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(healthCell(canvasElement, /^Headroom /)).getByText(/^concurrency limit at /),
+      within(healthCell(canvasElement, /^If traffic grows: /)).getByText(/^concurrency limit at /),
     ).toBeVisible();
   },
 };
@@ -260,7 +260,7 @@ export const HeadroomPanelSaysWhatHappens: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
-    const panel = await openCellPanel(healthCell(canvasElement, /^Headroom /));
+    const panel = await openCellPanel(healthCell(canvasElement, /^If traffic grows: /));
     await expect(panel.getByText("Holds at")).toBeVisible();
     await expect(panel.getByText("concurrency limit")).toBeVisible();
     await expect(panel.getByText("Traffic")).toBeVisible();
@@ -274,9 +274,12 @@ export const HeadroomPanelSaysWhatHappens: Story = {
 export const HeadroomPanelPastTheTop: Story = {
   args: argsFor(NODE.records, 1),
   play: async ({ canvasElement }) => {
-    const cell = await waitFor(() => healthCell(canvasElement, /^Headroom at least 16×/), {
-      timeout: HEADROOM_TIMEOUT_MS,
-    });
+    const cell = await waitFor(
+      () => healthCell(canvasElement, /^If traffic grows: no limit up to 16×/),
+      {
+        timeout: HEADROOM_TIMEOUT_MS,
+      },
+    );
     const panel = await openCellPanel(cell);
     await expect(panel.getByText("Traffic")).toBeVisible();
     await expect(panel.queryByText("Holds at")).toBeNull();
@@ -305,7 +308,7 @@ export const ResilienceSaysWhatHappensLater: Story = {
 export const IfThisDiesPanel: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
-    const cell = await waitFor(() => healthCell(canvasElement, /^If this dies, \d+ nodes/), {
+    const cell = await waitFor(() => healthCell(canvasElement, /^If this dies: \d+ nodes/), {
       timeout: HEADROOM_TIMEOUT_MS,
     });
     const panel = await openCellPanel(cell);
@@ -324,7 +327,7 @@ export const IfThisDiesPanelNothingElse: Story = {
   args: argsFor(NODE.mailer, 1),
   play: async ({ canvasElement }) => {
     const cell = await waitFor(
-      () => healthCell(canvasElement, /^If this dies, nothing else goes down$/),
+      () => healthCell(canvasElement, /^If this dies: nothing else goes down$/),
       { timeout: HEADROOM_TIMEOUT_MS },
     );
     const panel = await openCellPanel(cell);

@@ -46,7 +46,7 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   page,
 }) => {
   await selectNode(page, "Checkout API");
-  const headroom = page.getByRole("button", { name: /^Headroom/ });
+  const headroom = page.getByRole("button", { name: /^If traffic grows: / });
   await expect(headroom).toContainText("2.5×");
 
   await page.evaluate(() => {
@@ -57,13 +57,13 @@ test("O3.4: the inspector says the headroom of a service with no click, and says
   });
 
   await expect(headroom).toContainText("≥16×");
-  await expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");
+  await expect(headroom).toHaveAccessibleName("If traffic grows: no limit up to 16×");
   await expect(headroom).not.toContainText("2.5×");
 });
 
 test("O3.4: the compact header keeps the factor after the status figure", async ({ page }) => {
   await selectNode(page, "Checkout API");
-  await expect(page.getByRole("button", { name: /^Headroom/ })).toContainText("2.5×");
+  await expect(page.getByRole("button", { name: /^If traffic grows: / })).toContainText("2.5×");
 
   await page.locator("[data-slot=sidebar-content]").evaluate((scroller) => {
     scroller.scrollTop = 80;
