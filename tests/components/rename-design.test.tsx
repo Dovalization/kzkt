@@ -53,6 +53,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { buildDesignFile } from "@/components/canvas/design-file";
+import { useDesign } from "@/components/canvas/design-provider";
 import { type RenameResult, useRenameDesign } from "@/components/canvas/rename-design";
 import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -63,12 +64,16 @@ import type * as Workspace from "@/workspace/storage/workspace";
 
 const ADDRESS = "/designs/local/ada/checkout";
 
-const held: { rename: ((title: string) => Promise<RenameResult>) | null } = { rename: null };
+const held: { rename: ((title: string) => Promise<RenameResult>) | null; title?: string } = {
+  rename: null,
+};
 
 function Probe() {
   const rename = useRenameDesign();
+  const title = useDesign((state) => state.design.title);
   useEffect(() => {
     held.rename = rename;
+    held.title = title;
   });
   return null;
 }
@@ -172,6 +177,8 @@ describe("the rename of a design in this browser", () => {
 
     expect(outcome).toEqual({ kind: "refused", reason: "The disk is full." });
     expect(window.location.pathname).toBe(ADDRESS);
+    // The board too: the file alone never held the new title.
+    expect(held.title).toBe("Checkout");
     await waitFor(async () => {
       expect(await fileAt("checkout.design.yaml")).toContain("title: Checkout");
     });
