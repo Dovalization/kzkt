@@ -105,15 +105,7 @@ afterEach(() => {
 const LADDER_TIMEOUT_MS = 30_000;
 
 describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () => {
-  it("asks for the ladder as soon as the design is on screen, with no ask", () => {
-    mount();
-
-    expect(headroom()).toBe("working");
-    expect(poolWorkers().length).toBeGreaterThan(0);
-    expect(waiting().length).toBeGreaterThan(0);
-  });
-
-  it("asks one rung per request, says it is working meanwhile, and reads the ladder inline would", () => {
+  it("asks one rung per request with no ask, says it is working, and reads what inline would", () => {
     mount();
 
     expect(poolWorkers().length).toBeGreaterThan(0);
