@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  findSelectionCentre,
   getRightClickSelection,
+  isContextMenuKey,
   isInsideSelectionBounds,
 } from "@/board/interaction/context-target";
 import {
@@ -160,5 +162,40 @@ describe("isInsideSelectionBounds", () => {
     expect(isInsideSelectionBounds(design, new Set(["left", "right"]), { x: 3000, y: 0 })).toBe(
       false,
     );
+  });
+});
+
+describe("a menu that the keyboard asks for", () => {
+  const card = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
+  const design: Design = {
+    title: "Two cards",
+    nodes: [card("left"), card("right")],
+    edges: [
+      { id: "call", from: { nodeId: "left" }, to: { nodeId: "right" }, mode: "sync", fanout: 1 },
+    ],
+    layout: { left: { x: 0, y: 0 }, right: { x: 1000, y: 0 } },
+  };
+
+  it("is asked for by the menu key and by Shift+F10, and by no other", () => {
+    expect(isContextMenuKey({ key: "ContextMenu", shiftKey: false })).toBe(true);
+    expect(isContextMenuKey({ key: "F10", shiftKey: true })).toBe(true);
+    expect(isContextMenuKey({ key: "F10", shiftKey: false })).toBe(false);
+    expect(isContextMenuKey({ key: "Enter", shiftKey: true })).toBe(false);
+  });
+
+  it("stands at the middle of the selected cards", () => {
+    expect(findSelectionCentre(design, buildNodeSelection(["left"]))).toEqual({ x: 0, y: 0 });
+    expect(findSelectionCentre(design, buildNodeSelection(["left", "right"]))).toEqual({
+      x: 500,
+      y: 0,
+    });
+  });
+
+  it("stands between the ends of a selected edge", () => {
+    expect(findSelectionCentre(design, buildEdgeSelection("call"))).toEqual({ x: 500, y: 0 });
+  });
+
+  it("has no place of its own with nothing selected", () => {
+    expect(findSelectionCentre(design, EMPTY_SELECTION)).toBeUndefined();
   });
 });

@@ -28,7 +28,13 @@ import {
 import { type DesignStore } from "@/design/store";
 
 import { buildClickOutcome, MOVE_THRESHOLD_PX } from "./click-target";
-import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
+import {
+  findSelectionCentre,
+  getRightClickSelection,
+  isBoardMenuTarget,
+  isContextMenuKey,
+  isInsideSelectionBounds,
+} from "./context-target";
 import { createEdgeRelease } from "./edge-release";
 import { buildHoverTarget, getBoardCursorName } from "./hover-target";
 import { createMoveControls } from "./move-controls";
@@ -496,8 +502,17 @@ export function attachViewportControls({
     if (outcome.gesture) setGesture(outcome.gesture);
   };
 
+  /** The events that `onMenuKey` sends, which address the selection and hit nothing. */
+  const keyboardMenuEvents = new WeakSet<Event>();
+
   /** A right-click addresses what it lands on; `context-target` decides what that is. */
   const onContextMenu = (event: MouseEvent) => {
+    // The keyboard asks about what is selected already, so there is nothing to hit: a card under
+    // the menu changes nothing.
+    if (keyboardMenuEvents.has(event)) {
+      interaction.getState().setContextMenuAt(getSnappedWorldPoint(getLocalPoint(event)));
+      return;
+    }
     if (!onBoardSurface(event)) return;
 
     /*
@@ -539,6 +554,30 @@ export function attachViewportControls({
       ),
     );
     if (next) setSelection(next);
+  };
+
+  /**
+   * Shift+F10 and the menu key open the board's menu, by sending the board the event that a
+   * right-click sends: at the middle of the selection, or of the board.
+   */
+  const onMenuKey = (event: KeyboardEvent) => {
+    if (!isContextMenuKey(event) || !isBoardMenuTarget(event.target)) return;
+    if (interaction.getState().gesture.kind !== "idle") return;
+
+    event.preventDefault();
+    const { width, height } = getScreenSize();
+    const centre = findSelectionCentre(design.getState().design, interaction.getState().selection);
+    const at = centre ? buildCurrentProjector().project(centre) : { x: width / 2, y: height / 2 };
+    const bounds = host.getBoundingClientRect();
+    const menuEvent = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      // Inside the board, or a selection out of sight would put the menu out of sight too.
+      clientX: bounds.left + Math.min(Math.max(at.x, 0), width),
+      clientY: bounds.top + Math.min(Math.max(at.y, 0), height),
+    });
+    keyboardMenuEvents.add(menuEvent);
+    host.dispatchEvent(menuEvent);
   };
 
   /** Which node offers its ports with the pointer here, given the one that held them. */
@@ -799,6 +838,8 @@ export function attachViewportControls({
 
   host.addEventListener("pointerdown", onPointerDown);
   host.addEventListener("contextmenu", onContextMenu);
+  // The window, because nothing on the board can hold the focus.
+  window.addEventListener("keydown", onMenuKey);
   host.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     const { hovered, setHovered } = interaction.getState();
@@ -815,6 +856,7 @@ export function attachViewportControls({
   return () => {
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("contextmenu", onContextMenu);
+    window.removeEventListener("keydown", onMenuKey);
     host.removeEventListener("dblclick", onDoubleClick);
     host.removeEventListener("pointermove", onPointerMove);
     host.removeEventListener("pointerleave", onPointerLeave);

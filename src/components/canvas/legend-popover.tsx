@@ -131,6 +131,13 @@ export function LegendPopover() {
             </KbdGroup>
           </LegendRow>
           <LegendRow>
+            <span className="text-muted-foreground">Open the board menu</span>
+            <KbdGroup className="ml-auto">
+              <Kbd>{keys.shift}</Kbd>
+              <Kbd>F10</Kbd>
+            </KbdGroup>
+          </LegendRow>
+          <LegendRow>
             <span className="text-muted-foreground">Connect</span>
             <Kbd className="ml-auto">Drag from a dot</Kbd>
           </LegendRow>

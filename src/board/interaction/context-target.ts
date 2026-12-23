@@ -1,5 +1,10 @@
-import { getSelectionBounds } from "@/board/layout";
-import { containsPoint } from "@/board/node-geometry";
+import {
+  buildPlacedNodes,
+  collectHighlightedNodeIds,
+  getBoundsUnion,
+  getSelectionBounds,
+} from "@/board/layout";
+import { containsPoint, getCardBounds } from "@/board/node-geometry";
 import { getHitNodeId } from "@/board/picking";
 import { buildEdgeSelection, EMPTY_SELECTION } from "@/board/store";
 
@@ -102,4 +107,40 @@ export const getRightClickSelection = (
   // `buildSelectionAfterClick` is shared with the left-click path so that "clicked a
   // node already in a multi-selection" cannot mean two different things.
   return buildSelectionAfterClick(target, selection, false);
+};
+
+/** Shift+F10 and the menu key, which ask for a context menu wherever a keyboard has them. */
+export const isContextMenuKey = ({
+  key,
+  shiftKey,
+}: Pick<KeyboardEvent, "key" | "shiftKey">): boolean =>
+  key === "ContextMenu" || (shiftKey && key === "F10");
+
+/** A field, a panel over the board and a link each have their own use for the key. */
+const KEEPS_ITS_MENU_KEY =
+  "input, textarea, select, [contenteditable=true], a[href], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
+
+export const isBoardMenuTarget = (target: EventTarget | null): boolean =>
+  !(target instanceof Element && target.closest(KEEPS_ITS_MENU_KEY) !== null);
+
+/**
+ * The middle of what is selected, in the world, which is where a menu that a keyboard opens stands.
+ * An edge counts through the cards at its ends.
+ */
+export const findSelectionCentre = (design: Design, selection: Selection): Point | undefined => {
+  const edgeEnds = design.edges
+    .filter((edge) => selection.edges.has(edge.id))
+    .flatMap((edge) => [edge.from.nodeId, edge.to.nodeId]);
+  const nodeIds = new Set([
+    ...collectHighlightedNodeIds(design, selection.nodes, selection.groups),
+    ...edgeEnds,
+  ]);
+  const bounds = getBoundsUnion(
+    buildPlacedNodes(design)
+      .filter(({ node }) => nodeIds.has(node.id))
+      .map(({ position }) => getCardBounds(position)),
+  );
+  if (!bounds) return undefined;
+
+  return { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
 };
