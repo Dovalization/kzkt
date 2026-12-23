@@ -125,6 +125,41 @@ export const AsyncSaysNobodyWaits: Story = {
   },
 };
 
+const bentScene = designScene({
+  routes: {
+    [EDGE.ordersToLedger]: {
+      from: { side: "right", slot: 0 },
+      waypoints: [
+        { x: 480, y: 96 },
+        { x: 480, y: 240 },
+      ],
+    },
+  },
+});
+
+/** A route drawn by hand says so under the edge's direction, with the way back to the board's. */
+export const RouteDrawnByHand: Story = {
+  args: argsFor(EDGE.ordersToLedger, 1),
+  decorators: [canvasHarness({ scene: bentScene })],
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>("[data-slot=edge-route]");
+    if (!row) throw new Error("a route drawn by hand should have its row");
+    await expect(row).toHaveTextContent(/^Routedrawn by you, 2 bendsReset$/);
+
+    await userEvent.click(within(row).getByRole("button", { name: "Reset route" }));
+    await waitFor(() => expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull());
+  },
+};
+
+/** The board's own route needs no row. */
+export const RouteOfTheBoard: Story = {
+  args: argsFor(EDGE.ordersToLedger, 1),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole("button", { name: /^Why Carries is/ }, AFTER_THE_SOLVE);
+    await expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull();
+  },
+};
+
 const awaited = argsFor(EDGE.ordersToNotify, 1);
 
 /** An asynchronous call that the caller still waits on, as a request and its reply. */
