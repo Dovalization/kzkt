@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { getConfigAll } from "isomorphic-git";
+import { getConfigAll, setConfig } from "isomorphic-git";
 import { describe, expect, it, vi } from "vitest";
 
 import { toRepositoryRoot } from "@/workspace/repository";
@@ -124,6 +124,19 @@ describe("where a working copy came from", () => {
   it("answers with nothing for a repository that has no remote", async () => {
     const workspace = freshWorkspace();
     await initRepository(workspace, "designs");
+
+    expect(await readOrigin(workspace, "designs")).toBeUndefined();
+  });
+
+  it("answers with nothing for a remote address that names no Git provider", async () => {
+    const workspace = freshWorkspace();
+    await initRepository(workspace, "designs");
+    await setConfig({
+      fs: getWorkspaceFilesystem(workspace),
+      dir: toRepositoryRoot("designs"),
+      path: "remote.origin.url",
+      value: "https://github.com/acme/platform.git",
+    });
 
     expect(await readOrigin(workspace, "designs")).toBeUndefined();
   });
