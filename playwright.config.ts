@@ -36,8 +36,14 @@ export default defineConfig({
         storageState: "tests/journeys/.auth/developer.json",
         // Headless Chromium draws WebGL on SwiftShader, on the CPU. The flow animation then holds
         // the main thread, and each IndexedDB step of a commit waits for a frame: about 5 s a
-        // commit, against 0.3 s on the GPU. The flags are for macOS, as the perf suite's are.
-        launchOptions: { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] },
+        // commit, against 0.3 s on the GPU. The flags are for macOS, as the perf suite's are, and a
+        // Linux runner has no GPU to give them.
+        launchOptions: {
+          args:
+            process.platform === "darwin"
+              ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"]
+              : [],
+        },
       },
     },
   ],
