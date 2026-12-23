@@ -9,14 +9,20 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { components, registryVersion } from "@/components/canvas/registry";
 import { formatRps } from "@/shared/lib/format";
 
-import { cellOf, HealthCellsProbe, NodePanelProbe, probeTap } from "./health-cells-probe";
+import {
+  cellOf,
+  HealthCellsProbe,
+  NodePanelProbe,
+  probeTap,
+  statusWord,
+} from "./health-cells-probe";
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
 import type { CanvasScene } from "@/app/scenes";
 
 /**
- * The cells of a node once their answers land (ADR-052): the rows of Resilience, and the compact
- * card. With no `Worker` every solve is inline, so the cells are settled from the first render.
+ * The cells of a node once their answers land (ADR-052): the rows of Resilience, and the status
+ * word. With no `Worker` every solve is inline, so the cells are settled from the first render.
  */
 
 const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
@@ -43,6 +49,11 @@ const findPanel = () =>
     return panel;
   });
 
+const openStatusPanel = async () => {
+  await userEvent.click(statusWord());
+  return screen.findByRole("dialog", { name: "Status" });
+};
+
 const openPanel = async (cell: HTMLElement) => {
   await userEvent.hover(cell);
   return within(await findPanel());
@@ -52,7 +63,7 @@ describe("the three cells", () => {
   it("name each cell with its full words", () => {
     selectNode("orders");
 
-    expect(cellOf("now", "compact")).toHaveAccessibleName("Healthy, 10% utilisation");
+    expect(statusWord()).toHaveAccessibleName("Healthy, 10% utilisation");
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: concurrency limit at 4.25×");
     expect(cellOf("dies")).toHaveAccessibleName(/^If this dies: \d+ nodes? go(es)? down$/);
   });
@@ -67,20 +78,11 @@ describe("the three cells", () => {
     expect(document.querySelectorAll("[role=status]")).toHaveLength(3);
   });
 
-  it("show the status, the headroom and the count in the compact card", () => {
-    selectNode("orders");
-
-    expect(cellOf("now", "compact")).toHaveAccessibleName(/^Healthy, /);
-    expect(within(cellOf("headroom", "compact")).getByText("4.25×")).toBeInTheDocument();
-    expect(within(cellOf("dies", "compact")).getByText(/^\d+$/)).toBeInTheDocument();
-  });
-
   it("show ≥16× past the top rung, and say it in words to a screen reader", () => {
     selectNode("records");
 
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: no limit up to 16×");
     expect(cellOf("headroom")).toHaveTextContent("no limit up to 16×");
-    expect(within(cellOf("headroom", "compact")).getByText("≥16×")).toBeInTheDocument();
   });
 
   it("say that no limit was reached, not that nothing failed, on a node that fails because of another", () => {
@@ -131,16 +133,17 @@ describe("the panels past the ends of the ladder", () => {
         ?.getState()
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
-    const panel = await openPanel(cellOf("now", "compact"));
+    const dialog = await openStatusPanel();
+    const panel = within(dialog);
 
-    expect(await findPanel()).toHaveTextContent(/^Down/);
+    expect(dialog).toHaveTextContent(/^Down/);
     expect(
       panel.getByText("It answers no requests, so there is no utilisation to show."),
     ).toBeInTheDocument();
     expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
   });
 
-  it("show a dash for the utilisation of a node that answers nothing, and name why", () => {
+  it("name the utilisation of a node that answers nothing as none to show", () => {
     selectNode("records");
     act(() => {
       probeTap.store
@@ -148,34 +151,17 @@ describe("the panels past the ends of the ladder", () => {
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
 
-    expect(within(cellOf("now", "compact")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("now", "compact")).toHaveAccessibleName("Down, no utilisation to show");
-    expect(within(cellOf("now", "compact")).getByText("—")).toBeInTheDocument();
+    expect(statusWord()).toHaveAccessibleName("Down, no utilisation to show");
   });
 
-  it("say in one line that a node that is down has no headroom to measure", async () => {
+  it("leave out Resilience on a node that is down, as it has no headroom to measure", () => {
     selectNode("records");
     act(() => {
       probeTap.store
         ?.getState()
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
-    const panel = await openPanel(cellOf("headroom", "compact"));
 
-    expect(await findPanel()).toHaveTextContent(/^No headroom/);
-    expect(
-      panel.getByText("It answers no requests, so there is no headroom to measure."),
-    ).toBeInTheDocument();
-    expect(panel.queryByText("What happens")).not.toBeInTheDocument();
-    expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
-
-    // The cell gives no factor, as the status gives no utilisation, and its name keeps the cause.
-    // A node that is down has no Resilience section.
-    expect(within(cellOf("headroom", "compact")).getByText("—")).toBeInTheDocument();
-    expect(within(cellOf("headroom", "compact")).queryByText("≤1×")).not.toBeInTheDocument();
-    expect(cellOf("headroom", "compact")).toHaveAccessibleName(
-      "Headroom, nothing to measure, no replicas running",
-    );
     expect(screen.queryByText("If traffic grows")).not.toBeInTheDocument();
   });
 });
@@ -212,21 +198,13 @@ describe("what breaks if this dies", () => {
 
     expect(cellOf("dies")).toHaveTextContent(/^If this diesnothing else goes down$/);
     expect(cellOf("dies")).toHaveAccessibleName("If this dies: nothing else goes down");
-    expect(within(cellOf("dies", "compact")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("dies", "compact")).toHaveAccessibleName("If this dies, nothing else goes down");
-    [cellOf("dies"), cellOf("dies", "compact")].forEach((cell) => {
-      expect(cell.textContent).not.toMatch(/\b0\b/);
-    });
+    expect(cellOf("dies").textContent).not.toMatch(/\b0\b/);
   });
 
-  it("shows a muted dash for a node with no capacity to lose", () => {
+  it("is left out for a node with no capacity to lose", () => {
     selectNode("client");
 
-    // A node with no capacity has no Resilience section, so the compact card alone says it.
-    expect(within(cellOf("dies", "compact")).getByText("—")).toHaveClass(
-      "text-muted-foreground-subtle",
-    );
-    expect(cellOf("dies", "compact")).toHaveAccessibleName(/^If this dies: not checked/);
+    expect(screen.queryByText("If this dies")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -275,9 +253,10 @@ describe("the hover panels", () => {
 
   it("say in the Now panel the utilisation and what the status means, with no rows of thresholds", async () => {
     selectNode("orders");
-    const panel = await openPanel(cellOf("now", "compact"));
+    const dialog = await openStatusPanel();
+    const panel = within(dialog);
 
-    expect(await findPanel()).toHaveTextContent(/^Healthy/);
+    expect(dialog).toHaveTextContent(/^Healthy/);
     expect(panel.getByText("Utilisation")).toBeInTheDocument();
     expect(panel.getByText("Inside every limit it declares.")).toBeInTheDocument();
     expect(panel.queryByText("Sheds above")).not.toBeInTheDocument();

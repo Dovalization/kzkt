@@ -820,7 +820,7 @@ export const HeaderCompactFailing: Story = {
   },
 };
 
-/** The longest status word, at eight times the traffic: the compact card shows only its icon. */
+/** The longest status word, at eight times the traffic, fits whole beside p99 and Errors. */
 export const HeaderCompactPoolExhausted: Story = {
   args: argsFor(NODE.orders, 8),
   render: inScroller,
@@ -833,6 +833,8 @@ export const HeaderCompactPoolExhausted: Story = {
     const status = header().getByRole("button", { name: /^Pool exhausted, / });
     const line = status.closest("[data-slot=status-line]");
     await expect(line?.querySelector("svg")).toHaveClass("lucide-layers");
+    await expect(status).toHaveTextContent(/^Pool exhausted$/);
+    await expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth);
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
   },
 };
