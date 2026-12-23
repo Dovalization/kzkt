@@ -29,18 +29,6 @@ import type { NodeState } from "kzkt/simulation/output";
  */
 
 /**
- * The text on a card's meter: the rate that the node works on, against the rate it can take at
- * today's mix of requests. The first over the second is the utilisation, which is the fill, so the
- * two figures and the bar never disagree. The capacity comes from that quotient, because skew and the
- * charge of a write both already sit in the utilisation: a skewed store takes less than
- * `replicas × rate`, and a store that charges its writes takes less again.
- *
- * A rate limit refuses the rest before the node works on it, so only what conforms counts.
- *
- * A node with nothing to work on has no mix, so it falls back to the capacity the skew leaves it.
- * A node with no capacity has no total, so the rate stands alone.
- */
-/**
  * The rate that the meter reads a node against: its capacity per replica times the replicas that
  * run. Zero where the rate comes from a pool, which has no rate of its own to state.
  */
@@ -53,6 +41,18 @@ export const getNominalRps = (
   return capacity.isRateFromConcurrency ? 0 : capacity.replicaCapacityRps * replicas;
 };
 
+/**
+ * The text on a card's meter: the rate that the node works on, against the rate it can take at
+ * today's mix of requests. The first over the second is the utilisation, which is the fill, so the
+ * two figures and the bar never disagree. The capacity comes from that quotient, because skew and the
+ * charge of a write both already sit in the utilisation: a skewed store takes less than
+ * `replicas × rate`, and a store that charges its writes takes less again.
+ *
+ * A rate limit refuses the rest before the node works on it, so only what conforms counts.
+ *
+ * A node with nothing to work on has no mix, so it falls back to the capacity the skew leaves it.
+ * A node with no capacity has no total, so the rate stands alone.
+ */
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   const workedOnRps = state.rateLimit?.conformingRps ?? state.offeredRps;
   if (nominalRps <= 0) return `${formatRps(workedOnRps)} rps`;
