@@ -22,10 +22,11 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { useFindings } from "./findings-provider";
+import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { components } from "./registry";
+import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
@@ -36,6 +37,8 @@ interface BadgeContext {
   state: NodeState;
   /** The finding that the status mark stands for too. */
   explanation: Finding | undefined;
+  /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
+  pressable: Finding | undefined;
   cause: NodeCause | undefined;
   nominalRps: number;
   shedAbove: number;
@@ -113,6 +116,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const context: BadgeContext = {
     state,
     explanation: findStatusExplanation(findings, hovered.nodeId, state.status),
+    pressable: kept ? finding : undefined,
     cause: findNodeCause({ state, edges: design.edges, shedAbove, mainErrorSource }),
     nominalRps: node?.nominalRps ?? 0,
     shedAbove,
@@ -174,6 +178,10 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
   );
   const title = capitaliseLabel(badge.label);
   const body = describeBadge(badge, context);
+  const isFindingBadge = badge.severity !== undefined;
+  const { pressable } = context;
+  const rule = pressable && rules.find((each) => each.id === pressable.ruleId);
+  const hasFix = isFindingBadge && rule?.fix !== undefined;
 
   return (
     <div className="flex flex-col">
@@ -181,7 +189,14 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
         <PanelCardTitle>{title}</PanelCardTitle>
         {badge.value !== undefined && <PanelCardFigure>{badge.value}</PanelCardFigure>}
       </PanelCardHeader>
-      <PanelCardBody>{body}</PanelCardBody>
+      <PanelCardBody>
+        {body}
+        {pressable && hasFix && (
+          <div className="flex justify-end">
+            <FixAction finding={pressable} rule={rule} />
+          </div>
+        )}
+      </PanelCardBody>
     </div>
   );
 }

@@ -189,3 +189,56 @@ describe("the panel of a full pool's mark", () => {
     });
   });
 });
+
+/** One store with one replica, so the rule that offers a second replica takes its own mark. */
+const oneReplicaStore: CanvasScene = {
+  name: "design",
+  design: {
+    id: "design-id",
+    design: {
+      title: "One store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [
+        { id: "in", from: { nodeId: "client" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+      ],
+      layout: { client: { x: 0, y: 0 }, db: { x: 300, y: 0 } },
+    },
+    workload: {
+      rps: 10,
+      requestClasses: [
+        { id: "read", label: "Read", kind: "read", entryNodeId: "client", traffic: { share: 1 } },
+      ],
+    },
+  },
+};
+
+describe("the kept panel of an issue", () => {
+  it("previews the fix, and stays kept while the preview is open", async () => {
+    render(
+      <CanvasProviders scene={oneReplicaStore}>
+        <CaptureInteraction />
+        <StatusBadgeTooltip hostRef={hostRef} />
+      </CanvasProviders>,
+    );
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "badgeGroup",
+          nodeId: "db",
+          index: 0,
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+        },
+        badge: "One replica holding state",
+        isFromKeyboard: false,
+      });
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
+
+    expect(await screen.findByRole("dialog", { name: /^Fix:/ })).toBeInTheDocument();
+    expect(tap.store?.getState().kept).toBeDefined();
+  });
+});

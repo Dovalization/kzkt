@@ -28,11 +28,14 @@ import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
+import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { components } from "./registry";
+import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
+
+import type { Finding } from "kzkt/simulation/output";
 
 interface EdgeOverlayPanelProps {
   /** The board's host, for turning a host-relative rect into a client one. */
@@ -93,6 +96,15 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // A disc and a line raise the same panel: one component, one ring, one subject.
   if (!isEdgeHovered || !content) return null;
 
+  // A kept panel can be pressed, so it has the fix of the issue that it says.
+  const { finding } = content;
+  const rule = finding && rules.find((each) => each.id === finding.ruleId);
+  const fix = kept && finding && rule?.fix !== undefined && (
+    <div className="flex justify-end px-3 py-2">
+      <FixAction finding={finding} rule={rule} />
+    </div>
+  );
+
   const keptPanel = kept && {
     name: getEdgeDisplayName(hovered.edgeId, design, components, workload.requestClasses),
     isFromKeyboard: kept.isFromKeyboard,
@@ -122,6 +134,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
       kept={keptPanel}
     >
       {content.body}
+      {fix}
     </MarkTooltip>
   );
 }
@@ -130,6 +143,8 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
 export interface EdgePanelContent {
   tone: Tone;
   body: ReactNode;
+  /** The worst issue of the edge, which the panel says first. */
+  finding: Finding | undefined;
 }
 
 interface EdgePanelOptions {
@@ -262,7 +277,7 @@ export function useEdgePanelContent(
       {isSelected && <Declaration rows={declarationRows} />}
     </>
   );
-  return { tone, body };
+  return { tone, body, finding };
 }
 
 /**
