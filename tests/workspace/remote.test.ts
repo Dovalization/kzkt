@@ -1,13 +1,13 @@
 import "fake-indexeddb/auto";
 
-import { getConfigAll, setConfig } from "isomorphic-git";
+import { getConfigAll, setConfig, writeRef } from "isomorphic-git";
 import { describe, expect, it, vi } from "vitest";
 
 import { toRepositoryRoot } from "@/workspace/repository";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
-import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
+import { isPreMigration, readOrigin, writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { ensureClone } from "@/workspace/storage/workspace";
 
@@ -154,6 +154,23 @@ describe("where a working copy came from", () => {
     });
     expect(urls).toHaveLength(1);
     expect(await readOrigin(workspace, "designs")).toEqual(ORIGIN);
+  });
+});
+
+describe("a working copy from before the clone", () => {
+  it("is known by a ref under refs/kzkt", async () => {
+    const workspace = freshWorkspace();
+    const oid = await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
+    expect(await isPreMigration(workspace, "designs")).toBe(false);
+
+    await writeRef({
+      fs: getWorkspaceFilesystem(workspace),
+      dir: toRepositoryRoot("designs"),
+      ref: "refs/kzkt/remote/main",
+      value: oid,
+    });
+
+    expect(await isPreMigration(workspace, "designs")).toBe(true);
   });
 });
 
