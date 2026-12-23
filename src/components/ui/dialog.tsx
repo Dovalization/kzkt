@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { TriangleAlert, XIcon } from "lucide-react";
@@ -187,6 +187,7 @@ function DestructiveDialog({
 }: DestructiveDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const isArmed = confirmPhrase === undefined || typed === confirmPhrase;
   // Marked wrong only once there is something to be wrong ABOUT. An empty
@@ -221,7 +222,12 @@ function DestructiveDialog({
     <Dialog open={isOpen} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
 
-      <DialogContent className="sm:max-w-lg">
+      {/* With no name to type, the focus starts on Cancel: the Enter that opened the dialog, pressed
+          once more, must not be the one that destroys. */}
+      <DialogContent
+        className="sm:max-w-lg"
+        {...(confirmPhrase === undefined && { initialFocus: cancelRef })}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -285,7 +291,9 @@ function DestructiveDialog({
               easy to miss and easier to mis-hit. It sits last, which in this
               footer puts it rightmost — where the hand returning from the
               field lands. */}
-          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <DialogClose ref={cancelRef} render={<Button variant="outline" />}>
+            Cancel
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
