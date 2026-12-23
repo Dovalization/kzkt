@@ -1,8 +1,13 @@
 "use client";
 
+import { createContext, useContext } from "react";
+
 import { cn } from "@/shared/utils/cn";
 
 import type { ReactNode } from "react";
+
+/** Inside it, each action shows its name beside its icon, one to a row. */
+export const NamedActions = createContext(false);
 
 interface ActionRowProps {
   icon: ReactNode;
@@ -24,32 +29,36 @@ interface ActionRowProps {
    */
   disabled?: boolean;
   /**
-   * The full phrase, because the icon is the only visible label.
+   * The full phrase, which is the visible name only inside `NamedActions`.
    *
-   * Carried as both `aria-label` and `title`: read aloud for anyone who cannot
-   * see it, and on hover for anyone who can but does not recognise the glyph.
+   * Carried as `aria-label`, and as `title` where the icon is all that shows.
    */
   label: string;
   onClick?: (() => void) | undefined;
 }
 
 /**
- * One action, as an icon.
+ * One action, as an icon, or as a row with its name inside `NamedActions`.
  *
  * Small and quiet until hovered, because these sit on the same line as the
  * branch name and a row of lit buttons would out-shout the thing they are
  * about.
  */
 export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowProps) {
+  const isNamed = useContext(NamedActions);
+  const shape = isNamed ? "w-full gap-2.5 px-1.5 py-1 text-left text-sm" : "size-6 justify-center";
+  const title = isNamed ? undefined : label;
+
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      title={label}
+      title={title}
       className={cn(
-        "focus-ring flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:ring-inset",
+        "focus-ring flex items-center rounded-sm transition-colors focus-visible:ring-inset",
+        shape,
         "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
         disabled ? "text-muted-foreground" : "cursor-pointer",
         !disabled &&
@@ -59,6 +68,7 @@ export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowPro
       )}
     >
       {icon}
+      {isNamed && <span className="text-foreground">{label}</span>}
     </button>
   );
 }

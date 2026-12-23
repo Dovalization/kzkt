@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { buildCommitMessage } from "@/git-provider/commit-message";
 
+import { useBottomPanel } from "./bottom-panel";
+
 import type { BoundRepository } from "./design-provider";
 import type { DraftCommitMessage } from "@/git-provider/commit-message";
 
@@ -61,14 +63,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
       });
   };
 
-  if (state === "absent") {
-    return (
-      <p className="px-3 pb-3 text-sm leading-snug text-muted-foreground">
-        <BranchName>{branch}</BranchName> does not hold this design. History lists the branches that
-        do.
-      </p>
-    );
-  }
+  if (state === "absent") return <AbsentBranch branch={branch} />;
 
   // Nothing to say when there is nothing to commit: an absent list is the answer. A line saying
   // so was the prose this panel exists to have removed.
@@ -121,6 +116,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
 
       <Button
         size="sm"
+        className="self-end"
         onClick={onCommit}
         isPending={isCommitting}
         pendingLabel="Committing…"
@@ -132,6 +128,29 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
       >
         <GitCommitVertical aria-hidden data-icon="inline-start" />
         Commit on {branch}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * A branch without this design has nothing to commit. Its own component, so that only it asks for
+ * the bottom panel, which History is in.
+ */
+function AbsentBranch({ branch }: { branch: string }) {
+  const { select } = useBottomPanel();
+  const openHistory = (): void => {
+    select("history");
+  };
+
+  return (
+    <div className="flex flex-col gap-2 px-3 pb-3">
+      <p className="text-sm leading-snug text-muted-foreground">
+        <BranchName>{branch}</BranchName> does not hold this design. History lists the branches that
+        do.
+      </p>
+      <Button variant="outline" size="sm" className="self-end" onClick={openHistory}>
+        Open History
       </Button>
     </div>
   );
