@@ -230,7 +230,7 @@ describe("a new design whose push is taken and never answered", () => {
     expect(await readFile(workspaceId, id, "ledger.design.yaml")).toBeUndefined();
 
     await expect(create(workspaceId, remote.origin, "main", "Ledger")).rejects.toThrow(
-      "already has a design called ledger",
+      "There is a design called ledger already.",
     );
     expect(await readFile(workspaceId, id, "ledger.design.yaml")).toContain("Ledger");
     expect(await pullBranch(workspaceId, id)).toBe("current");

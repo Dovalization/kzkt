@@ -7,6 +7,7 @@ import { Broom, CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-re
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
+import { FAILURE_ICON, FAILURE_TINT } from "@/components/ui/failure-look";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
 
@@ -314,14 +315,14 @@ const TOAST_TONE: Record<ToastType, string> = {
   info: "bg-muted ring-foreground/18",
   loading: "bg-muted ring-foreground/18",
   warning: "bg-[color-mix(in_oklab,var(--warning)_10%,var(--popover))] ring-warning/32",
-  error: "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--popover))] ring-destructive/40",
+  error: FAILURE_TINT,
 };
 
 const TOAST_ICON: Record<ToastType, ReactNode> = {
   success: <CircleCheck aria-hidden className="size-5" />,
   info: <Info aria-hidden className="size-5" />,
   warning: <TriangleExclamationPoint aria-hidden className="size-5 text-warning" />,
-  error: <X aria-hidden className="size-5 text-destructive" />,
+  error: FAILURE_ICON,
   loading: <Spinner aria-hidden className="size-5" />,
 };
 

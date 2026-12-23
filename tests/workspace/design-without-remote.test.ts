@@ -157,7 +157,7 @@ describe("a design with no remote", () => {
 
     await expect(
       createDesignWithoutRemote(workspace, { title: "checkout", author: AUTHOR, createId }),
-    ).rejects.toThrow("This browser already has a design called checkout.");
+    ).rejects.toThrow("There is a design called checkout already.");
     expect(await readRepositories(workspace)).toHaveLength(1);
   });
 });

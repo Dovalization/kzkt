@@ -6,8 +6,8 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
+import { AppFailure } from "@/shared/errors/app-failure";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
-import { DesignNameTakenError } from "@/workspace/design-name-taken";
 import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import {
@@ -34,16 +34,12 @@ const bringUpToDate = async (
   await waitForPendingWrites();
   const current = await readCurrentBranch(workspaceId, id);
   if ((await ensureOnBranch(workspaceId, id, branch)) === "uncommitted") {
-    throw new Error(
-      `Commit your changes on ${current ?? "this branch"} first, then create a design.`,
-    );
+    throw new AppFailure("uncommitted-changes", { branch: current });
   }
 
   await pullBranch(workspaceId, id);
   if ((await countCommitsBehind(workspaceId, id, branch)) > 0) {
-    throw new Error(
-      `${branch} has newer commits in the repository, and work here that it does not have. Open a design in it and sync first.`,
-    );
+    throw new AppFailure("branches-differ", { branch });
   }
 };
 
@@ -82,9 +78,7 @@ export const createDesignInRepository = async ({
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
 
   if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
-    throw new DesignNameTakenError(
-      `This repository already has a design called ${toDesignName(designPath)}. Give this one another name.`,
-    );
+    throw new AppFailure("name-taken", { designName: toDesignName(designPath) });
   }
 
   const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");

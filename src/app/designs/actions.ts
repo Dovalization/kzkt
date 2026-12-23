@@ -15,7 +15,7 @@ import type { Result } from "@/shared/utils/result";
 
 /** One place a design could go, in the parts a client needs to name it. */
 export interface PublishTarget {
-  gitProvider: string;
+  gitProvider: GitProvider;
   host: string;
   projectPath: string;
   /** The branch a first publish lands on. */

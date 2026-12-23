@@ -4,7 +4,7 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { DesignNameTakenError } from "@/workspace/design-name-taken";
+import { AppFailure } from "@/shared/errors/app-failure";
 import { buildLocalRepositoryId, type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -90,9 +90,7 @@ export const createDesignWithoutRemoteFrom = async (
   const designPath = toDesignPath(name);
   // A design in this browser is addressed by its name, so two with one name would be one address.
   if ((await findDesignRepository(workspaceId, name)) !== undefined) {
-    throw new DesignNameTakenError(
-      `This browser already has a design called ${name}. Give this one another name.`,
-    );
+    throw new AppFailure("name-taken", { designName: name });
   }
   const repositoryId = buildLocalRepositoryId(documentRequest.createId());
 

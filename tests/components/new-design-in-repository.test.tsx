@@ -3,11 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
-import { DesignNameTakenError } from "@/workspace/design-name-taken";
+import { AppFailure } from "@/shared/errors/app-failure";
 
 const createDesignInRepository = vi.hoisted(() => vi.fn());
 vi.mock("@/workspace/storage/new-design", () => ({ createDesignInRepository }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/designs",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const createWith = async (error: Error) => {
   createDesignInRepository.mockRejectedValue(error);
@@ -23,7 +27,7 @@ const createWith = async (error: Error) => {
   await user.click(screen.getByRole("button", { name: "New design" }));
   await user.type(screen.getByRole("textbox", { name: "Title" }), "Checkout");
   await user.click(screen.getByRole("button", { name: "Create" }));
-  await screen.findByText(error.message);
+  await screen.findByRole("alert");
 };
 
 const barTone = () =>
@@ -31,21 +35,23 @@ const barTone = () =>
 
 describe("a new design in a repository that cannot be made", () => {
   it("keeps a neutral bar and marks the field where the name is taken", async () => {
-    await createWith(
-      new DesignNameTakenError("This repository already has a design called checkout."),
-    );
+    await createWith(new AppFailure("name-taken", { designName: "checkout" }));
 
     expect(barTone()).toBe("neutral");
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveAccessibleDescription(
-      /already has a design called checkout/,
+      /There is a design called checkout already/,
     );
   });
 
-  it("turns its bar red where the whole action failed", async () => {
+  it("says why the whole action failed above its buttons, its title bar neutral", async () => {
     await createWith(new Error("The repository cannot be reached."));
 
-    expect(barTone()).toBe("destructive");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not create the designSomething unexpected went wrong.Try again, or reload the page.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The repository cannot be reached.");
+    expect(barTone()).toBe("neutral");
     expect(screen.getByRole("textbox", { name: "Title" })).not.toHaveAttribute(
       "aria-invalid",
       "true",

@@ -44,7 +44,7 @@ describe("the key this tab holds", () => {
   it("refuses a key for another account's workspace", async () => {
     answer({ workspaceId: "1002", key: KEY });
 
-    await expect(readWorkspaceKey("1001")).rejects.toThrow(/not signed in/);
+    await expect(readWorkspaceKey("1001")).rejects.toThrow(/signed out/);
   });
 
   it("is forgotten, and asked for again", async () => {

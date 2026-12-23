@@ -45,9 +45,12 @@ function DialogContent({
   overlayClassName,
   children,
   showCloseButton = true,
+  isCloseDisabled = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  /** While an action runs that the dialog has to stay for. */
+  isCloseDisabled?: boolean | undefined;
   /** For a dialog that should not dim or blur what it sits over. */
   overlayClassName?: string | undefined;
 }) {
@@ -66,6 +69,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
+            disabled={isCloseDisabled}
             render={<Button variant="ghost" className="absolute top-1.5 right-2" size="icon-sm" />}
           >
             <XIcon />
