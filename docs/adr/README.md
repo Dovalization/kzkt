@@ -137,3 +137,4 @@ of a default.
 | 051 | A refresh token is spent only where the cookie is written                    | `accepted`                                |
 | 052 | A full target gets capacity, and not a timeout                               | `accepted`                                |
 | 053 | CI runs every check, and a pull request runs what its change can reach       | `accepted`                                |
+| 056 | An error is one object, and one function reads what was thrown               | `accepted`                                |
