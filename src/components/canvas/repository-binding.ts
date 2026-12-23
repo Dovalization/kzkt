@@ -806,7 +806,7 @@ export const bindRepository = (
     startBranch: async (name: string, from?: string) => {
       await ready;
       // The refusal comes out sideways, as `dropBranch`'s answer does, because the queue swallows.
-      const outcome: { refusal?: unknown } = {};
+      const outcome: { refusal?: Error } = {};
       await enqueue(async () => {
         // Branching from where you stand carries the working tree with it,
         // uncommitted work included — which is what somebody means by "not on
@@ -815,7 +815,8 @@ export const bindRepository = (
         try {
           await createBranch(workspaceId, repositoryId, name, from);
         } catch (error) {
-          outcome.refusal = error;
+          // An Error has its message for the person; anything else has none to show.
+          outcome.refusal = error instanceof Error ? error : new Error(undefined, { cause: error });
           return;
         }
         await refresh();

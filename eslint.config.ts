@@ -428,4 +428,11 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["src/**/*.{ts,tsx}", "packages/kzkt/src/**/*.ts"],
+    // Type information, for the one rule that needs it.
+    languageOptions: { parserOptions: { projectService: true } },
+    // A thrown `undefined` passes a `toThrow` given a pattern or a text, so no test sees it.
+    rules: { "@typescript-eslint/only-throw-error": "error" },
+  },
 ]);
