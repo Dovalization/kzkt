@@ -12,7 +12,7 @@ import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCostUnits, formatErrorRate, formatUtilisation, plural } from "@/shared/lib/format";
+import { formatCostUnits, formatErrorRate, plural } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
@@ -145,10 +145,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const owners = <NodeOwners node={node} />;
   const componentLine = <ComponentLine component={component} tag={componentGuess} end={owners} />;
 
-  const compactStatusReading =
-    state?.status === "limited"
-      ? statusReading
-      : formatUtilisation(state?.utilisation ?? 0, shedAbove);
   const buildUtilisationName = (label: string): ReactNode =>
     state?.derivation ? (
       <FormulaInfo
@@ -198,7 +194,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     status: state?.status ?? "idle",
     statusLabel: state ? STATUS_LABEL[state.status] : "",
     statusValue: statusReading,
-    compactStatusValue: compactStatusReading,
     limits: {
       utilisation: state?.utilisation ?? 0,
       shedAbove: shedAbove < 1 ? shedAbove : undefined,

@@ -4,8 +4,9 @@ import { screen, within } from "@testing-library/react";
 
 import { hasNoAnswers } from "@/board/node-figures";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
-import { Announcements, CompactHealthCard } from "@/components/canvas/inspector/health-card";
+import { Announcements } from "@/components/canvas/inspector/health-card";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { StatusWord } from "@/components/canvas/inspector/node-status";
 import { ResilienceSection } from "@/components/canvas/inspector/resilience-section";
 import { STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { useBlastRadius } from "@/components/canvas/inspector/use-blast-radius";
@@ -19,9 +20,9 @@ type DesignStore = ReturnType<typeof useDesignStore>;
 export const probeTap: { store?: DesignStore } = {};
 
 /**
- * The cells of one node, drawn as the node panel draws them: the rows of Resilience in the whole
- * form, the compact card in the compact header, and one set of live regions. A node with no
- * capacity, as a client, asks for no blast radius.
+ * The cells of one node, drawn as the node panel draws them: the status word with its panel, the
+ * rows of Resilience, and one set of live regions. A node with no capacity, as a client, asks for no
+ * blast radius.
  */
 export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
   const store = useDesignStore();
@@ -41,7 +42,6 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
     status,
     statusLabel: STATUS_LABEL[status],
     statusValue: "10% utilisation",
-    compactStatusValue: "10%",
     limits: {
       utilisation: solution.nodes[nodeId]?.utilisation ?? 0,
       shedAbove: 0.95,
@@ -53,6 +53,7 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
     blastRadius,
   });
 
+  const nowCell = cells.find((cell) => cell.kind === "now");
   const laterCells = cells.filter((cell) => cell.kind !== "now");
   // As the node panel: a node that is down or has no traffic has nothing to look ahead at.
   const hasResilience = hasCapacityToLose && status !== "down" && status !== "idle";
@@ -60,9 +61,7 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
   return (
     <>
       <div data-testid="full">{hasResilience && <ResilienceSection cells={laterCells} />}</div>
-      <div data-testid="compact">
-        <CompactHealthCard cells={cells} />
-      </div>
+      <div data-testid="status">{nowCell && <StatusWord now={nowCell} bar={null} />}</div>
       <Announcements cells={cells} />
     </>
   );
@@ -80,14 +79,18 @@ export function NodePanelProbe({ nodeId }: { nodeId: string }) {
 
 type CellKind = "now" | "headroom" | "dies";
 
-/** A row of Resilience, or a cell of the compact card. The status has a cell in the compact card only. */
-export const cellOf = (kind: CellKind, card: "full" | "compact" = "full"): HTMLElement => {
-  const cell = within(screen.getByTestId(card))
+/** A row of Resilience. */
+export const cellOf = (kind: Exclude<CellKind, "now">): HTMLElement => {
+  const cell = within(screen.getByTestId("full"))
     .getAllByRole("button")
     .find((each) => each.dataset.cell === kind);
-  if (!cell) throw new Error(`the ${card} card should have a ${kind} cell`);
+  if (!cell) throw new Error(`Resilience should have a ${kind} row`);
   return cell;
 };
+
+/** The status word, which opens the panel of the status. */
+export const statusWord = (): HTMLElement =>
+  within(screen.getByTestId("status")).getByRole("button");
 
 export const workingSweepsIn = (cell: HTMLElement): number =>
   cell.querySelectorAll("[data-slot=working-sweep]").length;

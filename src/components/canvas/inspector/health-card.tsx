@@ -4,7 +4,7 @@ import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 
 import { Activity, Gauge, Unplug } from "lucide-react";
 
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAnotherPanelKept, useOneOpenPanel } from "@/components/ui/use-one-open-panel";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -20,7 +20,7 @@ import type { LucideIcon } from "lucide-react";
 
 export type HealthCellKind = "now" | "headroom" | "dies";
 
-/** What one cell of the card says, the same in the full card and in the compact one. */
+/** What one cell of the card says. */
 export interface HealthCellWords {
   kind: HealthCellKind;
   label: string;
@@ -37,8 +37,6 @@ export interface HealthCellWords {
   figure: ReactNode;
   /** The figure is words or the working sweep, and takes the room of the caption too. */
   isFigureWide?: boolean | undefined;
-  /** The figure in a compact cell, where words do not fit. */
-  compactFigure: ReactNode;
   caption: ReactNode;
   /** The full words, for a screen reader. */
   name: string;
@@ -56,14 +54,6 @@ export interface HealthCellWords {
 
 interface AnnouncementsProps {
   cells: readonly HealthCellWords[];
-}
-
-interface CompactHealthCardProps {
-  cells: readonly HealthCellWords[];
-}
-
-interface WorkingSweepProps {
-  size: "full" | "compact";
 }
 
 interface CellIconProps {
@@ -88,13 +78,9 @@ interface CellPanelProps {
 
 const CELL_ICON = { now: Activity, headroom: Gauge, dies: Unplug } as const;
 
-const SWEEP_SIZE = { full: "h-[3px] w-full", compact: "h-0.5 w-full" } as const;
-
 /** The shape of an answer still at work, in the place of its figure. Its motion is in `globals.css`. */
-export function WorkingSweep({ size }: WorkingSweepProps) {
-  return (
-    <span aria-hidden data-slot="working-sweep" className={cn("working-sweep", SWEEP_SIZE[size])} />
-  );
+export function WorkingSweep() {
+  return <span aria-hidden data-slot="working-sweep" className="working-sweep h-[3px] w-full" />;
 }
 
 /** A healthy node has no badge on the board, so its cell keeps the neutral Activity icon. */
@@ -212,29 +198,4 @@ export function Announcements({ cells }: AnnouncementsProps) {
       {cell.announcement}
     </span>
   ));
-}
-
-/** The card in the compact header: an icon and a figure in each cell. The status is its icon. */
-export function CompactHealthCard({ cells }: CompactHealthCardProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  return (
-    <TooltipProvider closeDelay={0}>
-      <div ref={cardRef} data-slot="health-card" data-flip="health-card" className="flex gap-1.5">
-        {cells.map((cell, index) => (
-          <CellTrigger
-            key={cell.kind}
-            cell={cell}
-            cardRef={cardRef}
-            className="flex h-7 min-w-0 flex-auto items-center gap-1.5 rounded-md bg-muted px-2 whitespace-nowrap"
-          >
-            <CellIcon cell={cell} className="size-3" />
-            <span className={cn("font-mono text-sm", index > 0 && "min-w-0 flex-1")}>
-              {cell.compactFigure}
-            </span>
-          </CellTrigger>
-        ))}
-      </div>
-    </TooltipProvider>
-  );
 }
