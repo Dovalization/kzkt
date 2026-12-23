@@ -24,7 +24,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  # Not `check`: the branch rule asks for a check by its name, and two jobs of one name make the
+  # rule ambiguous.
+  design-files:
+    name: Design files
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
