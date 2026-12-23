@@ -39,18 +39,18 @@ App is necessary only to sign in with GitHub or to push to a repository there.
 
 ## The checks
 
-| Check                               | What runs it                                             |
-| ----------------------------------- | -------------------------------------------------------- |
-| `pnpm check`, the full gate         | you, and CI on each push to `main` and each pull request |
-| lint-staged                         | the pre-commit hook                                      |
-| the typecheck                       | the pre-commit hook, and `pnpm check`                    |
-| the style rules                     | the pre-commit hook, and `pnpm check`                    |
-| the tests of the change             | the pre-commit hook                                      |
-| the whole test suite                | the pre-push hook, and `pnpm check`                      |
-| the story suite, with axe           | the pre-push hook                                        |
-| the prose check                     | `pnpm check`                                             |
-| the journeys                        | you, with `pnpm test:journeys`                           |
-| the parity test and the error table | the test suite                                           |
+| Check                               | What runs it                                     |
+| ----------------------------------- | ------------------------------------------------ |
+| `pnpm check`, the full gate         | you                                              |
+| lint-staged                         | the pre-commit hook                              |
+| the typecheck                       | the pre-commit hook, and `pnpm check`            |
+| the style rules                     | the pre-commit hook, and `pnpm check`            |
+| the tests of the change             | the pre-commit hook, and CI on each pull request |
+| the whole test suite                | CI on each push to `main`, and `pnpm check`      |
+| the story suite, with axe           | CI                                               |
+| the prose check                     | CI, and `pnpm check`                             |
+| the journeys                        | CI, and you with `pnpm test:journeys`            |
+| the parity test and the error table | the test suite                                   |
 
 The hooks install with `pnpm install`.
 
@@ -67,7 +67,12 @@ order, and it stops at the first step that fails:
 6. `pnpm check:ste`: the prose check
 7. `pnpm build`: the registry, Storybook, then `next build`
 
-CI runs `pnpm check` in `.github/workflows/check.yml`, on Node 24, with a limit of 30 minutes.
+### In CI
+
+`.github/workflows/check.yml` runs each check in a job of its own, in parallel (ADR-052). A pull
+request runs only what its change can reach. `scripts/ci/select-checks.ts` makes the selection,
+and its header gives the rules. A push to `main` runs each suite whole, in shards. The job
+`check` is green only when each job that ran is green, and the branch rule asks for it.
 `.github/workflows/design.yml` runs `kzkt check` and `kzkt fmt --check` on the designs in `kzkt/` and
 `designs-template/`.
 
@@ -87,13 +92,11 @@ CI runs `pnpm check` in `.github/workflows/check.yml`, on Node 24, with a limit 
    - A deleted `.ts` or `.tsx` file runs no test, because the typecheck fails on each file that
      imports it.
 
-### Before a push
-
-`.husky/pre-push` runs the whole test suite, then the story suite.
+### The story suite
 
 The story suite, `pnpm test:stories`, renders each story in headless Chromium. Each `play`
 function becomes a test. Axe runs on each story at `"error"`, so an accessibility violation fails
-the suite. CI does not run this suite (ADR-043). It needs a Playwright browser on disk:
+the suite. CI runs it, and no hook does. To run it on your machine, install a Playwright browser:
 
 ```bash
 pnpm exec playwright install chromium

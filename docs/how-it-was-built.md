@@ -57,9 +57,10 @@ A change had to pass each of these before it could land. Each one is a file in t
   full Simplified Technical English checker is a separate tool. `tests/docs-links.test.ts` fails on
   a link or an anchor that leads nowhere.
 - **The tests.** 258 test files run under Vitest. The pre-commit hook (`.husky/pre-commit`) runs
-  the type check, the style rules, and the tests related to what changed. The pre-push hook runs
-  the whole suite and the story suite, which renders every Storybook story in Chromium with axe
-  at "error". CI runs `pnpm check`, which adds the format check, the lint and the build.
+  the type check, the style rules, and the tests related to what changed. CI runs the rest in
+  parallel jobs: the format check, the lint, the whole suite, the story suite, the journeys and
+  the build. The story suite renders every Storybook story in Chromium with axe at "error". A
+  pull request runs only the checks that its change can reach.
 - **The error table.** `tests/solver-parity.test.ts` and the event-simulation tests read the
   table in [MODEL.md §9.2](reference/MODEL.md#92-the-error-table). A solver change that moves a
   figure past its tolerance fails them.

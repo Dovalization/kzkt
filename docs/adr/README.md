@@ -126,7 +126,7 @@ of a default.
 | 040 | An import derives what its input shows, and marks each guess                 | `accepted`                                |
 | 041 | One licence, Apache-2.0, for the whole repository                            | `accepted`                                |
 | 042 | A public board that keeps nothing, with two ways in                          | `superseded` by ADR-046                   |
-| 043 | The story suite runs on the Mac, before each push, and not in CI             | `accepted`                                |
+| 043 | The story suite runs on the Mac, before each push, and not in CI             | `superseded` by ADR-052                   |
 | 044 | A card lands where the user points, when there is room                       | `accepted`                                |
 | 045 | The headroom ladder is a plan of solves, and a pool of workers runs them     | `accepted`                                |
 | 046 | A design starts with no account, and the tab keeps it until sign-in          | `superseded` by ADR-047                   |
@@ -135,3 +135,4 @@ of a default.
 | 049 | A timeout fix reads the caller wait at 8×, and not the declared p99          | `accepted`                                |
 | 050 | A change of request classes is one undo step, with its edges                 | `accepted`                                |
 | 051 | A refresh token is spent only where the cookie is written                    | `accepted`                                |
+| 052 | CI runs every check, and a pull request runs what its change can reach       | `accepted`                                |
