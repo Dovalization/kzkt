@@ -1,8 +1,12 @@
+import { getRequestClassValue } from "kzkt/simulation/solver/by-request-class";
+
 import { formatRps, formatUtilisation } from "@/shared/lib/format";
 
 import type { EdgeStatus } from "@/board/edge-cause";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
+import type { NodeState } from "kzkt/simulation/output";
+import type { RequestClass } from "kzkt/simulation/workload";
 
 /**
  * How the inspector says a status out loud.
@@ -52,6 +56,32 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
  */
 export const formatUtilisationReading = (utilisation: number, shedAbove?: number): string =>
   `${formatUtilisation(utilisation, shedAbove)} utilisation`;
+
+export interface ClassAboveItsLimit {
+  label: string;
+  /** What arrives over what the limit lets in, as the bar reads a rate: "420 / 200 rps". */
+  reading: string;
+}
+
+/** The request classes that arrive faster than their own limit, in the workload's order. */
+export const findClassesAboveTheirLimit = (
+  rateLimitRps: NodeInstance["rateLimitRps"],
+  byRequestClass: NodeState["byRequestClass"],
+  requestClasses: readonly RequestClass[],
+): ClassAboveItsLimit[] => {
+  if (rateLimitRps === undefined || typeof rateLimitRps === "number") return [];
+  return requestClasses.flatMap((requestClass) => {
+    const limitRps = getRequestClassValue(rateLimitRps, requestClass.id);
+    const offeredRps = byRequestClass?.[requestClass.id]?.offeredRps ?? 0;
+    if (limitRps === undefined || offeredRps <= limitRps) return [];
+    return [
+      {
+        label: requestClass.label,
+        reading: `${formatRps(offeredRps)} / ${formatRps(limitRps)} rps`,
+      },
+    ];
+  });
+};
 
 /** Where a node with a stated rate limit starts to refuse. */
 export const describeRateLimit = (

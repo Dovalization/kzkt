@@ -46,7 +46,12 @@ import {
   SettingLine,
   toMarkedLabel,
 } from "./setting-line";
-import { describeRateLimit, formatUtilisationReading, STATUS_LABEL } from "./status";
+import {
+  describeRateLimit,
+  findClassesAboveTheirLimit,
+  formatUtilisationReading,
+  STATUS_LABEL,
+} from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
 
@@ -163,6 +168,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
   const solution = useSolution();
   const { design, workload } = useSolveInput();
+  const classesAboveTheirLimit = findClassesAboveTheirLimit(
+    node.rateLimitRps,
+    state?.byRequestClass,
+    workload.requestClasses,
+  );
   const errorSources = findErrorSources(node.id, { design, workload }, solution);
   const cause =
     state &&
@@ -198,6 +208,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       utilisation: state?.utilisation ?? 0,
       shedAbove: shedAbove < 1 ? shedAbove : undefined,
       rateLimitNote: rateLimitCaption || undefined,
+      classesAboveTheirLimit,
     },
     hasNoAnswers: isAnsweringNothing,
     failedShare,
