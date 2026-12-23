@@ -159,8 +159,8 @@ export default defineConfig({
          * inheriting both would leave two answers to the same question.
          *
          * Allow-listed out of `pnpm test`, which runs with nothing but Node:
-         * this one needs a Playwright browser on disk. It runs before each push
-         * (`.husky/pre-push`) and not in CI (ADR-043).
+         * this one needs a Playwright browser on disk. CI runs it in a job of its
+         * own (ADR-053).
          *
          * No `setupFiles`: since Storybook 10.3 the addon applies the preview's
          * annotations itself, and a `setProjectAnnotations` file alongside it
