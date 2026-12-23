@@ -7,6 +7,7 @@ import { Cloud, GitBranch, HardDrive, Trash } from "lucide-react";
 import { ActionRow } from "@/components/canvas/action-row";
 import { BranchName } from "@/components/ui/branch-name";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/shared/utils/cn";
 
 import type { FileChange } from "@/workspace/status";
@@ -124,21 +125,27 @@ export function BranchList({
                 header has not.
               */}
                 {remote !== undefined && (
-                  <span
-                    title={
-                      onRemote.includes(each)
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span
+                          aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
+                          className="flex shrink-0 items-center text-muted-foreground-subtle"
+                        />
+                      }
+                    >
+                      {onRemote.includes(each) ? (
+                        <Cloud aria-hidden className="size-3" />
+                      ) : (
+                        <HardDrive aria-hidden className="size-3" />
+                      )}
+                    </TooltipTrigger>
+                    <TooltipContent variant="note">
+                      {onRemote.includes(each)
                         ? `${each} is on ${remote}.`
-                        : `${each} is in this browser only. Pushing it puts it on ${remote}.`
-                    }
-                    aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
-                    className="flex shrink-0 items-center text-muted-foreground-subtle"
-                  >
-                    {onRemote.includes(each) ? (
-                      <Cloud aria-hidden className="size-3" />
-                    ) : (
-                      <HardDrive aria-hidden className="size-3" />
-                    )}
-                  </span>
+                        : `${each} is in this browser only. Pushing it puts it on ${remote}.`}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
                 <span className="truncate">{each}</span>
               </button>

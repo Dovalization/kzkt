@@ -4,6 +4,7 @@ import { CONFIDENCE_KEY } from "kzkt/registry/component";
 
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { capitaliseLabel } from "@/shared/lib/format";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component";
@@ -23,11 +24,11 @@ import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component"
 const SOFT_TIER: Partial<Record<Cited["tier"], { label: string; explains: string }>> = {
   "rule-of-thumb": {
     label: "rule of thumb",
-    explains: "Practitioner experience. Good enough to reason with, not to size on.",
+    explains: "Good for comparing designs, not for sizing one.",
   },
   estimate: {
     label: "estimate",
-    explains: "A considered guess, labelled as one. The softest thing the registry states.",
+    explains: "A considered guess. Measure it before you rely on it.",
   },
 };
 
@@ -102,6 +103,8 @@ interface ConfidenceMarkProps {
 }
 
 export function ConfidenceMark({ label, explains }: ConfidenceMarkProps) {
+  const name = capitaliseLabel(label);
+
   return (
     <TooltipProvider>
       <Tooltip>
@@ -111,10 +114,12 @@ export function ConfidenceMark({ label, explains }: ConfidenceMarkProps) {
           <SOFT_FIGURE_ICON className="size-3.5" aria-hidden />
           <span className="sr-only">{label}</span>
         </TooltipTrigger>
-        <TooltipContent>
-          {label}
-          {" — "}
-          {explains}
+        <TooltipContent variant="note">
+          <span className="flex items-center gap-2 font-semibold text-foreground">
+            <SOFT_FIGURE_ICON aria-hidden className="size-4 shrink-0" />
+            {name}
+          </span>
+          <span>{explains}</span>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

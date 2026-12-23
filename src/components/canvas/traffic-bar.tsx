@@ -6,6 +6,7 @@ import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-r
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Noted } from "@/components/ui/noted";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
 import {
@@ -90,8 +91,7 @@ export function TrafficBar() {
   const slowestName = isMeasurable && latencies.length > 1 ? slowest?.label : undefined;
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
-  const noTrafficTitle = isMeasurable ? undefined : NO_TRAFFIC_TITLE;
-  const errorsTitle = isMeasurable ? ERRORS_TITLE : NO_TRAFFIC_TITLE;
+  const errorsTitle = isMeasurable ? ERRORS_TITLE : undefined;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
   const slowestClassDrop = hasVisibleErrors ? DROP_SLOWEST_CLASS_BESIDE_SHARE : DROP_SLOWEST_CLASS;
@@ -169,29 +169,27 @@ export function TrafficBar() {
           {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
             node's own P99 and errors rows — one vocabulary, learned once,
             whether the figure is about a node or about the system. */}
-          <span className="flex items-center gap-1.5" title={readingsTitle}>
+          {!isMeasurable && <span data-reading="no-traffic">{NO_TRAFFIC_TITLE}</span>}
+          <Noted note={readingsTitle} className="flex items-center gap-1.5">
             <Timer aria-hidden className="size-3.5" />
             {slowestName && (
               <span
                 className={cn("text-muted-foreground", slowestClassDrop)}
-                title="The request class with the slowest p99"
+                data-reading="slowest-class"
               >
                 Slowest: <span className="text-foreground">{slowestName}</span>
               </span>
             )}
-            <span title={noTrafficTitle} className={DROP_P50}>
+            <span className={DROP_P50}>
               p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
             </span>
-            <span title={noTrafficTitle}>
+            <span>
               p99{" "}
               {hasVisibleErrors ? (
                 // One phrase in one slot of 29 characters: the latency 7, " of the " 8, the share 5 and " answered" 9.
                 <LiveFigure width={29} className={SHRINK_LATENCY_SLOT}>
                   {p99Text}{" "}
-                  <span
-                    className={DROP_ANSWERED_WORDS}
-                    title="The share of requests that are answered at this traffic"
-                  >
+                  <span className={DROP_ANSWERED_WORDS} data-reading="answered">
                     <span className="font-sans">of the</span> {answeredText}{" "}
                     <span className="font-sans">answered</span>
                   </span>
@@ -200,23 +198,23 @@ export function TrafficBar() {
                 <LiveFigure width={7}>{p99Text}</LiveFigure>
               )}
             </span>
-          </span>
+          </Noted>
           {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
             base error rates a healthy system still carries. Red from 1%: a
             baseline 0.1% glowing red forever is the nagging an advisory must
             not do, and 1 in 100 requests failing is where a user should look
             up. */}
-          <span
+          <Noted
+            note={errorsTitle}
             className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
-            title={errorsTitle}
           >
             <X aria-hidden className="size-3.5" />
             <LiveFigure width={11} className={SHRINK_ERRORS_SLOT}>
               {isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED}
               <span className={cn("font-sans", DROP_ERRORS_WORD)}> errors</span>
             </LiveFigure>
-          </span>
+          </Noted>
         </div>
       </div>
     </header>

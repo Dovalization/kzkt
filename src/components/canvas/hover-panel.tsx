@@ -40,13 +40,11 @@ export function HoverPanel({ tone, width = "wide", className, ...props }: HoverP
   return (
     <TooltipContent
       className={cn(
-        "max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground shadow-md ring-1",
+        "flex max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1",
         HOVER_PANEL_WIDTH[width],
         RING_TONE[tone],
         className,
       )}
-      // No arrow. The primitive draws one, so it is hidden rather than absent.
-      arrowClassName="hidden"
       {...props}
     />
   );

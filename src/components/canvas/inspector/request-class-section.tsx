@@ -394,7 +394,7 @@ function LinkButton({
           <LinkOff aria-hidden className="size-3.5" />
         )}
       </TooltipTrigger>
-      <TooltipContent>{text}</TooltipContent>
+      <TooltipContent variant="note">{text}</TooltipContent>
     </Tooltip>
   );
 }
