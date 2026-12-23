@@ -250,22 +250,28 @@ export const HeaderCompact: Story = {
   },
 };
 
-/** A label that is being typed stays when the header folds, and comes back with it. */
-export const ALabelDraftOutlivesTheFold: Story = {
+/** A label that is being typed holds the header whole through a scroll. It folds when the edit ends. */
+export const ALabelBeingTypedHoldsTheHeader: Story = {
   args: argsFor(EDGE.ordersToLedger, 1),
   decorators: [canvasHarness({ className: "w-(--inspector-width)" })],
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     await userEvent.click(panel.getByRole("button", { name: "record the sale" }));
-    await userEvent.type(panel.getByRole("textbox", { name: "Label" }), " twice");
+    const field = panel.getByRole("textbox", { name: "Label" });
+    await userEvent.type(field, " twice");
 
     scrollTo(canvasElement, 60);
-    await waitFor(() => expect(panel.queryByRole("textbox", { name: "Label" })).toBeNull());
-    scrollTo(canvasElement, 0);
-    await waitFor(() =>
-      expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue("record the sale twice"),
+    await userEvent.type(field, " a day");
+    await expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue(
+      "record the sale twice a day",
     );
+    await expect(panel.getByText("Caller wait p50")).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(panel.queryByText("Caller wait p50")).toBeNull());
+    scrollTo(canvasElement, 0);
+    await waitFor(() => expect(panel.getByText("Caller wait p50")).toBeVisible());
   },
 };
 
