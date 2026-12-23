@@ -241,6 +241,34 @@ export const StatusOfANodeWithNoTraffic: Story = {
   },
 };
 
+/** The seeded design with one node changed, solved at 1×, with the scene that holds it. */
+const buildChangedNodeStory = (nodeId: string, patch: Partial<NodeInstance>) => {
+  const seeded = seededDesign();
+  const nodes = seeded.nodes.map((node) => (node.id === nodeId ? { ...node, ...patch } : node));
+  const design: Design = { ...seeded, nodes };
+  const scene = designScene({ nodes });
+  const workload = scene.name === "design" ? scene.design.workload : undefined;
+  if (!workload) throw new Error("the fixture scenario should carry a workload");
+  const node = nodeOrThrow(design, nodeId);
+  const state = solve({ design, workload, trafficFactor: 1, registryVersion }, { components })
+    .nodes[nodeId];
+  return {
+    args: { node, component: componentOrThrow(node.componentId), state },
+    decorators: [canvasHarness({ scene })],
+  };
+};
+
+/** A realtime server's limit is its connections: its bar counts them, and its rate goes under it. */
+export const StatusOfARealtimeServer: Story = {
+  ...buildChangedNodeStory(NODE.mailer, { componentId: "realtime-server", replicas: 10 }),
+  play: async ({ canvasElement }) => {
+    const measures = canvasElement.querySelector("[data-slot=status-measures]");
+    await expect(measures).toHaveTextContent(/ connections/);
+    const labels = [...(measures?.querySelectorAll("dt") ?? [])].map((term) => term.textContent);
+    await expect(labels).toEqual(["Offered", "Errors"]);
+  },
+};
+
 /** A node with no replicas answers nothing, so its panel has one line and no meter. */
 export const StatusPanelOfANodeThatIsDown: Story = {
   args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },
