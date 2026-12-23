@@ -92,7 +92,7 @@ export const FromAnImport: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("button", { name: "Call: Sync" })).toHaveAccessibleDescription(
-      expect.stringContaining("Source: Assumed."),
+      expect.stringContaining("Source: Filled in."),
     );
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },

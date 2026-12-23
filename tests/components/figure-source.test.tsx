@@ -85,12 +85,12 @@ const chooseSource = async (
 describe("the source of a figure, in the inspector", () => {
   it.each<[string, Partial<NodeInstance>, string]>([
     ["the default of the registry", {}, "Default"],
-    ["a figure that the design states", { params: { serviceTimeP50Ms: 20 } }, "Stated"],
+    ["a figure that the design states", { params: { serviceTimeP50Ms: 20 } }, "Assumed"],
     ["a measured figure", MEASURED, "Measured"],
     [
       "a figure that the import assumed",
       { params: { serviceTimeP50Ms: 20 }, provenance: { serviceTimeP50Ms: { source: "assumed" } } },
-      "Assumed",
+      "Filled in",
     ],
   ])("names %s", (_what, api, word) => {
     open(design(api));
@@ -106,7 +106,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.type(medianField(), "30");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 30 }, provenance: null }));
-    expect(medianField()).toHaveAccessibleDescription(/Source: Stated\./);
+    expect(medianField()).toHaveAccessibleDescription(/Source: Assumed\./);
   });
 
   it("lets a user mark a stated figure as measured (A14)", async () => {
@@ -133,7 +133,7 @@ describe("the source of a figure, in the inspector", () => {
     const user = userEvent.setup();
     open(design(MEASURED));
 
-    await chooseSource(user, medianField(), MEDIAN, "Stated");
+    await chooseSource(user, medianField(), MEDIAN, "Assumed");
 
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 20 }, provenance: null }));
   });
@@ -186,7 +186,7 @@ describe("the source of a figure, in the inspector", () => {
     const panel = await screen.findByRole("dialog", { name: MEDIAN });
 
     expect(within(panel).getByRole("button", { name: "Measured" })).toBeVisible();
-    expect(within(panel).queryByRole("button", { name: "Stated" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Assumed" })).toBeNull();
   });
 
   it("gives free text no source", async () => {

@@ -104,7 +104,7 @@ const chooseStated = async (
     field.focus();
   });
   const panel = await screen.findByRole("dialog", { name: panelName });
-  await user.click(within(panel).getByRole("button", { name: "Stated" }));
+  await user.click(within(panel).getByRole("button", { name: "Assumed" }));
 };
 
 // cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
@@ -199,7 +199,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     open();
 
     expect(replicasField()).toHaveValue("3");
-    expect(replicasField()).toHaveAccessibleDescription(/Source: Assumed\./);
+    expect(replicasField()).toHaveAccessibleDescription(/Source: Filled in\./);
 
     await chooseStated(user, replicasField(), "Replicas");
 

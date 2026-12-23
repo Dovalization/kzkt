@@ -34,13 +34,19 @@ describe("describeChanges, on the source of a figure", () => {
   it("names a source that a user wrote", () => {
     expect(
       linesAfter({ op: "setProvenance", nodeId: "api", field: "replicas", source: "measured" }),
-    ).toEqual(["Orders replicas — measured"]);
+    ).toEqual(["Orders replicas: measured"]);
+  });
+
+  it("says that the import filled a figure in, and not the key of the file", () => {
+    expect(
+      linesAfter({ op: "setProvenance", nodeId: "api", field: "replicas", source: "assumed" }),
+    ).toEqual(["Orders replicas: filled in by the import"]);
   });
 
   it("names a source that a user removed", () => {
     expect(
       linesAfter({ op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" }),
-    ).toEqual(["Orders replicaCapacityRps — no longer measured"]);
+    ).toEqual(["Orders replicaCapacityRps: no longer measured"]);
   });
 
   it("names each observed figure that a node now holds", () => {

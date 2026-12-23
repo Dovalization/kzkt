@@ -195,8 +195,10 @@ describe("kzkt solve", () => {
 
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);
 
-    expect(rowOf(rowsFor(text), "ledger").inputs).toBe("1 measured, 1 stated");
-    expect(asProse(output)).toContain("registry default, except on ledger (1 measured, 1 stated).");
+    expect(rowOf(rowsFor(text), "ledger").inputs).toBe("1 measured, 1 set by you");
+    expect(asProse(output)).toContain(
+      "registry default, except on ledger (1 measured, 1 set by you).",
+    );
   });
 
   it("lists nodes in the order traffic meets them", () => {
