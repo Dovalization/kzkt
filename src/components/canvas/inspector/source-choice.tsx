@@ -85,6 +85,8 @@ export function SourceChoice({
             <Noted
               key={each}
               note={SOURCE[each].explains}
+              // The panel of the figure takes Escape, and puts the focus back in the field.
+              shouldPassEscape
               render={
                 <button
                   ref={isCurrent ? entryRef : undefined}
