@@ -152,7 +152,7 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
 
     expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
     expect(design.rate.source).toBe("assumed");
-    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("assumed");
+    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("filled in");
   });
 
   test("O1.4: the import lists each object that it skipped", () => {

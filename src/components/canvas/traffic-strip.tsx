@@ -210,7 +210,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               {isRateAssumed && (
                 <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
                   <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
-                  assumed
+                  filled in
                 </span>
               )}
             </span>

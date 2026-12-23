@@ -203,7 +203,7 @@ export const TabReachesTheSource: Story = {
     await userEvent.click(canvas.getByRole("spinbutton", { name: "Service time (p50)" }));
     await userEvent.tab();
     const panel = await panelOf("Service time (p50)");
-    const assumed = within(panel).getByRole("button", { name: "Assumed" });
+    const assumed = within(panel).getByRole("button", { name: "Filled in" });
 
     await expect(assumed).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}");
@@ -226,7 +226,7 @@ export const EscapeReturnsThenCloses: Story = {
     await userEvent.click(field);
     await userEvent.tab();
     const panel = await panelOf("Service time (p50)");
-    await expect(within(panel).getByRole("button", { name: "Stated" })).toHaveFocus();
+    await expect(within(panel).getByRole("button", { name: "Assumed" })).toHaveFocus();
 
     await userEvent.keyboard("{Escape}");
     await expect(field).toHaveFocus();

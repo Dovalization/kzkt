@@ -111,7 +111,7 @@ describe("an edge's numeric field says what its figure rests on", () => {
   it("removes the mark with Stated, and keeps the figure", async () => {
     open({ timeoutMs: 300, provenance: { timeoutMs: { source: "measured" } } });
 
-    choose(await openPanel(field("Timeout"), "Timeout"), "Stated");
+    choose(await openPanel(field("Timeout"), "Timeout"), "Assumed");
 
     expect(readEdge().provenance).toBeUndefined();
     expect(readEdge().timeoutMs).toBe(300);
@@ -132,7 +132,7 @@ describe("an edge's numeric field says what its figure rests on", () => {
 
     const panel = await openPanel(field("Timeout"), "Timeout");
 
-    expect(within(panel).queryByRole("button", { name: "Stated" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Assumed" })).toBeNull();
     expect(within(panel).getByRole("button", { name: "Default" })).toHaveAttribute(
       "aria-pressed",
       "true",

@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt solve` says where a figure comes from in other words.** A figure that an import chose is
+  "filled in by the import", and a figure that you set is "set by you". The line read "assumed" and
+  "stated" before. The keys in a design file do not change.
 - **The command line writes each error to stderr.** It wrote them to stdout before. A script that
   reads an error from stdout must read stderr. The exit codes do not change.
 - **`--help`, `-h` and `--version` exit 0 after any command.**
