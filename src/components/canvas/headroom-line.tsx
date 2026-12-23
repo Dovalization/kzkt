@@ -8,7 +8,8 @@ import { useHeadroomReading } from "./use-headroom-reading";
 
 import type { HeadroomRange } from "kzkt/simulation/traffic-sweep";
 
-const HEADROOM_WORD = "Headroom ";
+/** Over the line stands its heading, so only a screen reader gets the words again. */
+const HEADROOM_WORD = <span className="sr-only">If traffic grows: </span>;
 
 interface HeadroomLineProps {
   range: HeadroomRange;
