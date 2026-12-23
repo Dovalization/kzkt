@@ -2,7 +2,7 @@
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
 
-import { formatLatency } from "@/shared/lib/format";
+import { ERROR_FLOOR, formatAnsweredRate, formatLatency } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "./solution-provider";
 
@@ -14,6 +14,10 @@ export interface RequestClassLatency {
   label: string;
   p50: number;
   p99: number;
+}
+
+interface LatencyRowProps {
+  row: RequestClassLatency;
 }
 
 /**
@@ -43,24 +47,59 @@ export function RequestClassLatencies() {
   const solution = useSolution();
   const { design, workload } = useSolveInput();
   const rows = carriesItsTraffic(design, workload)
-    ? requestClassLatencies(solution.system, workload).map((row) => ({
-        requestClassId: row.requestClassId,
-        label: row.label,
-        figures: `p50 ${formatLatency(row.p50)} · p99 ${formatLatency(row.p99)}`,
-      }))
+    ? requestClassLatencies(solution.system, workload)
     : [];
 
   if (rows.length < 2) return null;
 
+  const { errorRate } = solution.system;
+  const answeredShare = errorRate >= ERROR_FLOOR ? formatAnsweredRate(errorRate) : undefined;
+
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm text-muted-foreground">Latency by request class</span>
-      {rows.map((row) => (
-        <div key={row.requestClassId} className="flex items-baseline justify-between gap-2 text-sm">
-          <span className="min-w-0 truncate text-foreground">{row.label}</span>
-          <span className="shrink-0 font-mono text-muted-foreground">{row.figures}</span>
-        </div>
-      ))}
+      <table className="w-full border-collapse text-sm">
+        <caption className="pb-1 text-left font-semibold text-foreground">
+          Latency by request class
+        </caption>
+        <thead>
+          <tr className="font-mono text-xs text-muted-foreground">
+            <th className="font-normal">
+              <span className="sr-only">Request class</span>
+            </th>
+            <th scope="col" className="pl-4 text-right font-normal">
+              p50
+            </th>
+            <th scope="col" className="pl-4 text-right font-normal">
+              p99
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <LatencyRow key={row.requestClassId} row={row} />
+          ))}
+        </tbody>
+      </table>
+      {answeredShare && (
+        <p className="text-xs text-muted-foreground">
+          For the {answeredShare} of requests that get a response
+        </p>
+      )}
     </div>
+  );
+}
+
+function LatencyRow({ row }: LatencyRowProps) {
+  const p50 = formatLatency(row.p50);
+  const p99 = formatLatency(row.p99);
+
+  return (
+    <tr>
+      <th scope="row" className="max-w-0 truncate text-left font-normal text-muted-foreground">
+        {row.label}
+      </th>
+      <td className="pl-4 text-right font-mono text-foreground">{p50}</td>
+      <td className="pl-4 text-right font-mono text-foreground">{p99}</td>
+    </tr>
   );
 }
