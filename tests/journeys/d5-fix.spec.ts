@@ -118,11 +118,15 @@ test.describe("a visitor with a warning", () => {
   });
 
   // The pointer moves as a person's does, because a panel that a hover opened closes when it leaves.
+  const STILL_MS = 250;
+
   const movePointerTo = async (page: Page, target: Locator): Promise<void> => {
-    // The inspector slides in, so the button is measured once it stands still.
+    // The inspector slides in, so the button is measured once it stands still. On a slow machine
+    // two measures a few milliseconds apart can fall between two frames of the slide.
     const measured = { box: await target.boundingBox() };
     await expect(async () => {
       const before = measured.box;
+      await page.waitForTimeout(STILL_MS);
       measured.box = await target.boundingBox();
       expect(measured.box).toEqual(before);
     }).toPass();
