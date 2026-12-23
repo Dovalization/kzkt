@@ -194,6 +194,27 @@ export const AnAssumedRate: Story = {
 
 const LADDER_TIMEOUT_MS = 15_000;
 
+/** Each class is named beside its figures, and the figure over the list of nodes is not said twice. */
+export const DetailsNameEachClass: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Details" }));
+    const details = within(canvasElement.ownerDocument.body);
+
+    // Only a browser lays a table out: a name with no width is in the document and not on screen.
+    const names = await details.findAllByRole("rowheader");
+    await expect(names.length).toBeGreaterThan(1);
+    for (const name of names) {
+      await expect(name.getBoundingClientRect().width).toBeGreaterThan(40);
+    }
+
+    await details.findByText("Headroom by node", undefined, { timeout: LADDER_TIMEOUT_MS });
+    const line = details.getByRole("dialog").querySelector("[aria-live=polite]");
+    await expect(line?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  },
+};
+
 /** Two nodes give way at one multiple: one pin, one hit area, and both named in its label. */
 export const PinsAtOneFactorShareAPin: Story = {
   decorators: [canvasHarness({ scene: designScene() })],

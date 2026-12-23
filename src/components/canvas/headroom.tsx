@@ -342,8 +342,17 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
   const recovery = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
   const statusNow = firstPoint && solution.nodes[firstPoint.nodeId]?.status;
   const tone = failsAtBaseTraffic(designRange) && statusNow ? STATUS_COLOUR[statusNow] : undefined;
+  // Over the list of nodes, the line says its figure again. It stays for a screen reader, which it
+  // tells that the answer changed, and on screen while it has more than the figure to say.
+  const isRepeat = points !== undefined && !isRunning && recovery === undefined;
   const headroomLine = (
-    <HeadroomLine range={designRange} isRunning={isRunning} settledReason={recovery} tone={tone} />
+    <HeadroomLine
+      range={designRange}
+      isRunning={isRunning}
+      settledReason={recovery}
+      tone={tone}
+      className={cn(isRepeat && "sr-only min-h-0")}
+    />
   );
 
   if (points === undefined) return headroomLine;
