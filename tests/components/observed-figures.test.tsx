@@ -280,7 +280,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
       latencyP50Ms: 12.5,
       latencyP50LowMs: 9,
       latencyP50HighMs: 16,
-      requests: 18,
+      requestCount: 18,
     };
     open(design(imported));
 
