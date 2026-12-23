@@ -1374,7 +1374,7 @@ The frame uses five sizes:
 | 20 px | 600    | The name in the inspector        |
 | 24 px | 600    | Page titles                      |
 
-A page title is larger than a dialog title, so a dialog never reads as a page.
+A page title is larger than a dialog title, so a dialog never reads as a page. A dialog title is 16 px since 2026-12-23. Before, it was 20 px.
 
 The frame uses the weights 400, 500 and 600, and no other weight. The board keeps mono 700 for a
 node's name. Figures, units, comparison signs, maths symbols, formulas and code are mono, and words
