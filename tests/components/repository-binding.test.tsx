@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDesignStore } from "@/design/store";
 import { readHeadOid } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
+import { RepositorySilentError } from "@/workspace/storage/silence-limit";
 
 import type { DesignStore } from "@/design/store";
 import type * as RemoteModule from "@/workspace/storage/remote";
@@ -265,6 +266,17 @@ describe("binding a design to its repository", () => {
     // thrown push that is not a `PushRejectedError` is exactly that.
     expect(seen.at(-1)?.state).toBe("unreachable");
     expect(seen.at(-1)?.failure).toBe("network");
+  });
+
+  it("blames a silent repository, not this browser's storage, for what failed on open", async () => {
+    // The first thing a binding asks, standing in for any request that goes unanswered there.
+    isPreMigration.mockRejectedValue(new RepositorySilentError());
+
+    const { seen } = await bound();
+
+    await vi.waitFor(() =>
+      expect(seen.at(-1)?.failure).toBe("The repository took too long to respond."),
+    );
   });
 
   it("says not connected, with no raw error, when the git proxy finds no live connection", async () => {
