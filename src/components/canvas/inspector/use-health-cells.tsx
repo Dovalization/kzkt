@@ -21,6 +21,7 @@ import {
   formatUtilisation,
   isVisibleChange,
 } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 
 import { useHeadroom } from "../headroom-provider";
 import {
@@ -113,6 +114,13 @@ const NO_SOLVES_YET: HeadroomRange = { lowerFactor: 0, upperFactor: undefined };
 const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 const CEILING = formatFactor(CEILING_FACTOR);
 const NO_LIMIT_REACHED = "no limit reached";
+const AT_ITS_LIMIT_NOW = "at its limit now";
+
+/** "concurrency limit at 2.25×". A node that sheds refuses past its threshold. */
+const formatLimitAnswer = (status: NodeStatus, figure: string): string => {
+  const limit = status === "shedding" ? "refuses" : formatHeadroomCause(status);
+  return limit === undefined ? figure : `${limit} at ${figure}`;
+};
 
 /** The name and hover text of a Headroom cell at work. */
 const TRYING_WORDS = `Trying traffic up to ${CEILING}`;
@@ -297,6 +305,7 @@ const buildNoHeadroomCell = (
       name: caption ? `${name}, ${caption}` : name,
       heading: <span className={figureTone}>No headroom</span>,
       detail,
+      answer: AT_ITS_LIMIT_NOW,
     },
     detailKey,
     failsToday: true,
@@ -333,6 +342,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           compactFigure: figure,
           caption: NO_LIMIT_REACHED,
           name: `Headroom ${spokenFigure}, ${NO_LIMIT_REACHED}`,
+          answer: `no limit up to ${CEILING}`,
           heading: (
             <>
               Headroom{" "}
@@ -365,6 +375,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         compactFigure: figure,
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
+        answer: formatLimitAnswer(point.status, figure),
         heading: (
           <>
             Headroom{" "}
@@ -402,6 +413,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       name: `Headroom: ${TRYING_WORDS}`,
       heading: "Headroom",
       announcement: "Updating headroom",
+      answer: <WorkingSweep size="full" />,
     };
   }
 
@@ -513,6 +525,7 @@ function useBlastRadiusCell(
       name: "If this dies: checking what breaks",
       heading: "If this dies",
       announcement: wait.isShown ? "Checking what breaks" : undefined,
+      answer: wait.isShown && <WorkingSweep size="full" />,
     };
   }
 
@@ -534,6 +547,7 @@ function useBlastRadiusCell(
       heading: "Nothing else goes down",
       detail: <WholeDesignChanges comparison={comparison} />,
       announcement: name,
+      answer: "nothing else goes down",
     };
   }
 
@@ -556,6 +570,12 @@ function useBlastRadiusCell(
     caption,
     name,
     announcement: name,
+    answer: (
+      <>
+        <span className={cn("font-mono", TEXT_TONE[tone])}>{count}</span>{" "}
+        {taken.length === 1 ? "node goes down" : "nodes go down"}
+      </>
+    ),
     heading: (
       <>
         If this dies,{" "}

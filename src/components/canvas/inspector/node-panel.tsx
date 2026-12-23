@@ -28,7 +28,7 @@ import { ComponentLine } from "./component-line";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { toSourceMark } from "./edge-fields";
 import { FormulaInfo } from "./formula-info";
-import { CompactHealthCard, HealthCard } from "./health-card";
+import { CompactHealthCard } from "./health-card";
 import { splitFigure } from "./inspector-header";
 import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
@@ -41,6 +41,7 @@ import { ObservedSection } from "./observed-figures";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
 import { buildCostSource, buildReadingSources, OfferedRows } from "./reading-sources";
+import { ResilienceSection } from "./resilience-section";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import {
   LineInput,
@@ -219,6 +220,9 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const hasCard = state !== undefined && !isSource;
   const nowCell = healthCells.find((cell) => cell.kind === "now");
   const laterCells = healthCells.filter((cell) => cell.kind !== "now");
+  // A node that is down or has no traffic has nothing to look ahead at, and one with no capacity
+  // of its own has no limit for more traffic to reach.
+  const hasResilience = hasCard && hasCeiling && state.status !== "down" && state.status !== "idle";
   const noteSpecs = component.params.filter((spec) => spec.kind === "text");
   const settingItems = toSettingItems(component, node);
   const fleetItems = toSectionItems(component, settingItems, "node");
@@ -264,10 +268,16 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             />
           )
         }
-        card={hasCard && <HealthCard cells={laterCells} />}
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         compactReadings={readings?.compact ?? []}
       />
+
+      {hasResilience && (
+        <>
+          <Separator />
+          <ResilienceSection cells={laterCells} />
+        </>
+      )}
 
       {isSource && (
         <>

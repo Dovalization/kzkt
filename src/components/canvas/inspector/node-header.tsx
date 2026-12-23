@@ -21,8 +21,6 @@ interface NodeHeaderProps {
   subtitle: ReactNode;
   /** The status, the bar and the figures, under the name. */
   status?: ReactNode;
-  /** The health card: the headroom and what a stop takes with it. */
-  card?: ReactNode;
   /** The card in the compact header. */
   compactCard?: ReactNode;
   /** The three readings that stay when the header is compact. */
@@ -41,7 +39,6 @@ export function NodeHeader({
   subtitle,
   subtitleTag,
   status,
-  card,
   compactCard,
   compactReadings,
 }: NodeHeaderProps) {
@@ -62,7 +59,6 @@ export function NodeHeader({
       </div>
       {hasStatus && <Separator />}
       {status}
-      {card && <div className="px-4 pb-4">{card}</div>}
     </>
   );
   const compact = (

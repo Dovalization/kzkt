@@ -15,13 +15,11 @@ const compactReadings: HeaderReading[] = [
 
 interface CardSlots {
   status: ReactNode;
-  card: ReactNode;
   compactCard: ReactNode;
 }
 
 const CARD: CardSlots = {
   status: <p>The status</p>,
-  card: <p>The card</p>,
   compactCard: <p>The compact card</p>,
 };
 
@@ -33,7 +31,6 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD) => {
         title="Checkout API"
         subtitle="App server · Compute"
         status={slots.status}
-        card={slots.card}
         compactCard={slots.compactCard}
         compactReadings={compactReadings}
       />
@@ -88,12 +85,11 @@ afterEach(() => {
 });
 
 describe("the node header at rest", () => {
-  it("shows the kind, the status and the card", () => {
+  it("shows the kind and the status", () => {
     mountScrolled();
 
     expect(screen.getByText("App server · Compute")).toBeInTheDocument();
     expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.getByText("The card")).toBeInTheDocument();
     expect(screen.queryByText("Offered")).toBeNull();
   });
 });
@@ -110,7 +106,6 @@ describe("the node header once scrolled", () => {
     expect(screen.queryByText("App server · Compute")).toBeNull();
     expect(screen.getByRole("heading", { name: "Checkout API" })).toBeInTheDocument();
     expect(screen.getByText("The compact card")).toBeInTheDocument();
-    expect(screen.queryByText("The card")).toBeNull();
     ["Offered", "p99", "Errors"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
@@ -125,18 +120,7 @@ describe("the node header once scrolled", () => {
 
     scrollTo(19);
     expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.getByText("The card")).toBeInTheDocument();
-  });
-});
-
-describe("the card in the header", () => {
-  const follows = (earlier: HTMLElement, later: HTMLElement) =>
-    Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
-
-  it("puts the status first, then the card", () => {
-    mountScrolled();
-
-    expect(follows(screen.getByText("The status"), screen.getByText("The card"))).toBe(true);
+    expect(screen.queryByText("The compact card")).toBeNull();
   });
 });
 
