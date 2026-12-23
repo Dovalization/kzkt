@@ -19,6 +19,7 @@ import type { Page } from "@playwright/test";
  *
  * What an importer reads from a file has its tests in `tests/kubernetes-import-manifests.test.ts`,
  * `tests/otel-import-traces.test.ts` and `tests/components/import-form.test.tsx`: O1.1, O1.2 and O1.4.
+ * O1.6 has its test in `tests/components/change-component.test.tsx`.
  *
  * O2.2 has its test here and not in a file of its own, because it reads the observed figures
  * that the trace import wrote.
@@ -73,7 +74,7 @@ const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
   });
 };
 
-test.describe("O1.1 and O1.6: Kubernetes manifests", () => {
+test.describe("O1.1: Kubernetes manifests", () => {
   test.describe.configure({ mode: "default" });
 
   const suite = suiteState<{ page: Page; design: ImportedDesign }>();
@@ -102,27 +103,6 @@ test.describe("O1.1 and O1.6: Kubernetes manifests", () => {
     expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
     expect(design.rate.source).toBe("assumed");
     await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("filled in");
-  });
-
-  // The last test of the suite, because it changes the design that the others read.
-  test("O1.6: a user changes the kind of a node, and the node keeps its name and its edges", async () => {
-    const { page, design } = suite.get();
-    const edgesOfCart = design.edges.filter(({ from, to }) => [from, to].includes("cart")).length;
-
-    await selectNode(page, "cart");
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "Change component…" }).click();
-    await page.getByRole("option", { name: "Worker", exact: true }).click();
-
-    const changed = await page.evaluate(() => {
-      const held = window.designStore?.getState().design;
-      const node = held?.nodes.find((candidate) => candidate.label === "cart");
-      const edges = held?.edges.filter((edge) =>
-        [edge.from.nodeId, edge.to.nodeId].includes(node?.id ?? ""),
-      );
-      return { component: node?.componentId, edges: edges?.length };
-    });
-    expect(changed).toEqual({ component: "worker", edges: edgesOfCart });
   });
 });
 
@@ -157,35 +137,5 @@ test.describe("O2.2: an OpenTelemetry trace export", () => {
     await expect(observed.getByRole("spinbutton", { name: "Dashboard rate" })).toHaveValue("1.5");
     await expect(observed.getByRole("row", { name: /^Rate/ })).toContainText("0%");
     await expect(observed.getByRole("row", { name: /^p50/ })).toContainText(/[+−]\d+%/);
-  });
-
-  test("O2.2: a p50 from 4 requests shows no difference, and says why (T3)", async () => {
-    const { page } = suite.get();
-
-    await selectNode(page, "cart");
-    const observed = page.getByRole("table", { name: "In production" });
-
-    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText("too few");
-    await expect(observed.getByRole("row", { name: /^p50/ })).not.toContainText("%");
-    await expect(
-      page.getByText(
-        "The observed p50 comes from 4 requests. That is too few for an interval, so the board shows no difference.",
-      ),
-    ).toBeVisible();
-  });
-
-  test("O2.2: a p50 from 18 requests shows its interval, and no difference inside it (T3)", async () => {
-    const { page } = suite.get();
-
-    await selectNode(page, "product-catalog");
-    const observed = page.getByRole("table", { name: "In production" });
-
-    await expect(
-      page.getByText(
-        /^The observed p50 comes from 18 requests\. Its 90% interval is [\d.]+ to [\d.]+ ms\.$/,
-      ),
-    ).toBeVisible();
-    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText("inside");
-    await expect(page.getByText(/inside that interval/)).toBeVisible();
   });
 });

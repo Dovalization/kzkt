@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { buildStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
@@ -23,7 +23,7 @@ const type = (field: HTMLElement, value: string) => {
 
 const readHeaderP99 = (): string => {
   const [, p99] =
-    /p99\s*(\S+)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ?? [];
+    /p99\s*([\d.]+m?s)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ?? [];
   if (p99 === undefined) throw new Error("the header should show a p99");
   return p99;
 };
@@ -36,6 +36,11 @@ const rowFigure = (row: RegExp): number => {
 
 const COST = /Cost\D*?([\d.]+)\s*units?/;
 const USAGE = /(?:Healthy|Pool exhausted|Saturated|Shedding)\s*([\d.]+)%/;
+
+// cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined;
+});
 
 describe("an edit of a node, and the figures that follow", () => {
   it("D3.5: more replicas raise the cost and lower the utilisation in the same step", () => {
@@ -71,7 +76,96 @@ describe("an edit of a node, and the figures that follow", () => {
   });
 });
 
+describe("the calculation behind a figure", () => {
+  it("D3.4: gives the formula in words, and under it the same with its numbers and its result", async () => {
+    const frame = openFrame();
+    frame.selectNode("Payments");
+    await frame.user.click(screen.getByRole("button", { name: "Formula for utilisation" }));
+    const formula = await screen.findByRole("dialog", { name: "Formula" });
+    const [inWords, inNumbers] = formula.querySelectorAll("[data-slot=formula-block] p");
+
+    expect(inWords).toHaveTextContent(/[a-z]/);
+    expect(inNumbers).toHaveTextContent(/\d.* = [\d.]+%$/);
+  });
+});
+
+describe("a dependency that the team does not run", () => {
+  it("D1.6: takes a rate limit, and its status says that it refuses above it", async () => {
+    const frame = openFrame();
+    frame.selectNode("Payment provider");
+    await frame.user.click(screen.getByRole("button", { name: "More actions" }));
+    await frame.user.click(await screen.findByRole("menuitem", { name: "Change component…" }));
+    await frame.user.click(await screen.findByRole("option", { name: "Third-party API" }));
+    expect(screen.queryByRole("switch", { name: "Autoscales" })).toBeNull();
+
+    type(await screen.findByRole("spinbutton", { name: "Rate limit" }), "1");
+
+    expect(frame.findNode("Payment provider").rateLimitRps).toBe(1);
+    await frame.user.click(screen.getByRole("button", { name: /^Rate limited, \d+% refused$/ }));
+    expect(await screen.findByRole("dialog", { name: "Status" })).toHaveTextContent(
+      "Refuses above its rate limit of 1 rps.",
+    );
+  });
+});
+
+describe("the headroom of a node in the inspector", () => {
+  it("O3.4: is there with no click, and again after an edit", async () => {
+    const frame = openFrame();
+    frame.selectNode("Checkout API");
+    const readHeadroom = () => screen.findByRole("button", { name: /^If traffic grows: / });
+    expect(await readHeadroom()).toHaveTextContent("2.5×");
+
+    const { id } = frame.findNode("Checkout API");
+    act(() => {
+      frame.design
+        .getState()
+        .dispatch({ op: "setReplicas", nodeId: id, replicas: 12 }, "spread wide");
+    });
+
+    expect(await readHeadroom()).toHaveAccessibleName("If traffic grows: no limit up to 16×");
+    expect(await readHeadroom()).not.toHaveTextContent("2.5×");
+  });
+});
+
 describe("the traffic strip, over the header and the inspector", () => {
+  it("D2.1: takes the peak rate and the share of writes, and the header follows", async () => {
+    const frame = openFrame();
+    const p99Before = readHeaderP99();
+    const strip = within(await frame.openTraffic());
+
+    type(strip.getByRole("spinbutton", { name: "Base rate" }), "10000");
+    await frame.user.click(strip.getByRole("button", { name: /% reads/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Request classes" });
+    fireEvent.change(within(dialog).getByRole("slider", { name: /Reads \/ writes/ }), {
+      target: { value: "98" },
+    });
+
+    const { rps, requestClasses } = frame.readWorkload();
+    const shareOf = (kind: "read" | "write") =>
+      requestClasses
+        .filter((each) => (each.kind ?? "read") === kind)
+        .map((each) => ("share" in each.traffic ? each.traffic.share : 0));
+    expect(rps).toBe(10_000);
+    expect(shareOf("write")).toEqual([expect.closeTo(0.02)]);
+    expect(shareOf("read")).toEqual([expect.closeTo(0.98)]);
+    expect(readHeaderP99()).not.toBe(p99Before);
+  });
+
+  it("D3.1: names each node that gives way, and the multiple of the traffic", async () => {
+    const frame = openFrame();
+    const strip = within(await frame.openTraffic());
+    await frame.user.click(strip.getByRole("button", { name: "Details" }));
+    const details = await screen.findByRole("dialog", { name: "Traffic details" });
+    // The nodes that never give way are one line until it is opened.
+    await frame.user.click(within(details).getByRole("button", { name: /no limit up to/ }));
+
+    for (const label of ["Checkout API", "Payments", "Orders"]) {
+      expect(within(details).getAllByText(label)[0]).toBeVisible();
+    }
+    const [firstPin] = strip.getAllByRole("button", { name: /^[\d.]+×, where / });
+    expect(firstPin).toHaveAccessibleName("2.5×, where Checkout API exhausts its thread pool");
+  });
+
   it("D3.1: the headroom is the first pin, at a position the slider can take", async () => {
     const frame = openFrame();
     const strip = within(await frame.openTraffic());
@@ -149,6 +243,22 @@ describe("the traffic strip, over the header and the inspector", () => {
     expect(frame.readDesign().edges).toEqual(edgesBefore);
   });
 
+  it("D2.2: a new request class takes a share of the same traffic, on the paths of the first", async () => {
+    const { frame, dialog } = await openRequestClasses();
+    await frame.user.click(screen.getByRole("button", { name: "Add a request class" }));
+
+    const shares = frame
+      .readWorkload()
+      .requestClasses.map((each) => ("share" in each.traffic ? each.traffic.share : 0));
+    expect(shares).toHaveLength(3);
+    expect(shares.reduce((total, share) => total + share, 0)).toBeCloseTo(1);
+    expect(dialog).toHaveTextContent("Its edge settings start as a copy of Checkout.");
+
+    // Checkout alone calls the payments service.
+    frame.selectEdge("checkout-payments");
+    expect(readCarried()).toEqual(["Carries Checkout", "Carries New request class"]);
+  });
+
   it("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async () => {
     const { frame, dialog } = await openRequestClasses();
     await frame.user.click(screen.getByRole("button", { name: "Add a request class" }));
@@ -173,6 +283,43 @@ describe("the traffic strip, over the header and the inspector", () => {
 
     expect(readEntry("Order status")).not.toBe(growingBefore);
     expect(readEntry("New request class")).toBe(fixedBefore);
+  });
+});
+
+/** The request classes that the selected edge carries, by the names of their boxes. */
+const readCarried = (): (string | null)[] =>
+  within(screen.getByRole("group", { name: "Request classes" }))
+    .getAllByRole("checkbox", { checked: true })
+    .map((box) => box.getAttribute("aria-label") ?? box.textContent);
+
+describe("a call between two nodes", () => {
+  it("D2.2: carries one request class and not the other", () => {
+    const frame = openFrame();
+    frame.selectEdge("checkout-payments");
+
+    expect(readCarried()).toEqual(["Carries Checkout"]);
+    expect(screen.getByRole("checkbox", { name: "Carries Order status" })).not.toBeChecked();
+  });
+
+  it("D1.4: is one of three kinds, and changes in one step", async () => {
+    const frame = openFrame();
+    frame.selectEdge("checkout-payments");
+    const readKind = () => {
+      const edge = frame.readDesign().edges.find((each) => each.id === "checkout-payments");
+      return { mode: edge?.mode, isAwaited: edge?.awaited === true };
+    };
+    const choose = async (current: string, next: string) => {
+      await frame.user.click(screen.getByRole("button", { name: `Call: ${current}` }));
+      const kinds = await screen.findAllByRole("menuitemradio");
+      expect(kinds).toHaveLength(3);
+      await frame.user.click(screen.getByRole("menuitemradio", { name: next }));
+    };
+
+    await choose("Synchronous", "Asynchronous");
+    expect(readKind()).toEqual({ mode: "async", isAwaited: false });
+
+    await choose("Asynchronous", "Awaited");
+    expect(readKind()).toEqual({ mode: "async", isAwaited: true });
   });
 });
 
@@ -201,19 +348,91 @@ describe("the timeout and the retries of an edge", () => {
   });
 });
 
-describe("one finding about two calls", () => {
-  it("D5.2: is one row, and the tab and the status bar count it once", async () => {
+describe("a finding on the starter of a scenario", () => {
+  const openStarter = () => {
     const starter = buildScenarioRegistry().get("checkout.fan-out");
     if (!starter) throw new Error("the corpus should have checkout.fan-out");
-    openFrame({
+    return openFrame({
       name: "design",
       design: { id: "starter", design: buildStarterDesign(starter), workload: starter.workload },
     });
+  };
+  const FINDING = "Retries with no timeout";
 
-    expect(await screen.findAllByText("Retries with no timeout")).toHaveLength(1);
+  it("D5.2: about two calls is one row, and the tab and the status bar count it once", async () => {
+    openStarter();
+
+    expect(await screen.findAllByText(FINDING)).toHaveLength(1);
     expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*1$/i);
     expect(
       screen.getByRole("button", { name: "1 errors, 0 warnings — open Issues" }),
     ).toBeInTheDocument();
+  });
+
+  it("D5.2: shows what its fix changes, before and after, and changes nothing yet", async () => {
+    const frame = openStarter();
+    const before = frame.readDesign();
+    await frame.user.click(
+      await screen.findByRole("button", { name: /^Preview fix for retries with no timeout/i }),
+    );
+    const preview = await screen.findByRole("dialog", { name: `Fix: ${FINDING}` });
+
+    expect(preview).toHaveTextContent(/timeout/i);
+    expect(preview).toHaveTextContent(/p99/i);
+    expect(preview).toHaveTextContent(/errors/i);
+    expect(preview).toHaveTextContent(/served/i);
+    expect(await within(preview).findByText(new RegExp(`Clears: ${FINDING}`))).toBeVisible();
+    expect(frame.readDesign()).toBe(before);
+  });
+});
+
+describe("the focus after an action", () => {
+  it("goes to the ⋯ menu after a change of component, and not to the issue that had it before", async () => {
+    const frame = openFrame();
+    const elsewhere = screen.getByRole("tab", { name: /Issues/ });
+    act(() => {
+      elsewhere.focus();
+    });
+    frame.selectNode("Checkout API");
+    // The board's right-click menu opens the palette this way. The board takes no focus.
+    act(() => {
+      frame.interaction.getState().openPaletteToChange(frame.findNode("Checkout API").id);
+    });
+    await frame.user.click(await screen.findByRole("option", { name: "Worker" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus();
+    });
+  });
+
+  it.each([
+    ["Enter", "Checkout API v2"],
+    ["Escape", "Checkout API"],
+  ])("goes back to a node's name after %s in it", async (key, name) => {
+    const frame = openFrame();
+    frame.selectNode("Checkout API");
+    await frame.user.click(screen.getByRole("button", { name: "Checkout API" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "Checkout API v2" } });
+    await frame.user.keyboard(`{${key}}`);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name })).toHaveFocus();
+    });
+  });
+
+  it("goes back to an edge's label after Enter in it", async () => {
+    const frame = openFrame();
+    frame.selectEdge("checkout-payments");
+    await frame.user.click(screen.getByRole("button", { name: /label/i }));
+    const field = screen.getByRole("textbox", { name: "Label" });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "charge the card" } });
+    await frame.user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "charge the card" })).toHaveFocus();
+    });
   });
 });

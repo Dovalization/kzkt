@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { ComponentPalette } from "@/components/canvas/component-palette";
 import { parseDesignFile } from "@/components/canvas/design-file";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { Inspector } from "@/components/canvas/inspector";
@@ -68,6 +69,7 @@ export const openFrame = (scene: CanvasScene = buildCheckoutScene()) => {
         <Inspector />
         <BottomPanel />
         <StatusBar />
+        <ComponentPalette onPlace={() => undefined} />
       </BottomPanelProvider>
     </CanvasProviders>,
   );

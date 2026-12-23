@@ -203,7 +203,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     expect(written().node).not.toHaveProperty("observed");
   });
 
-  it("holds back the p50 difference for 4 requests, and says why (T3)", () => {
+  it("holds back the p50 difference for 4 requests, and says why (T3, O2.2)", () => {
     open(design({ rps: 100, latencyP50Ms: 5.3, requestCount: 4 }));
 
     expect(cells("p50")[2]).toBe("too few");

@@ -60,7 +60,7 @@ const openPanel = async (cell: HTMLElement) => {
 };
 
 describe("the three cells", () => {
-  it("name each cell with its full words", () => {
+  it("name each cell with its full words, with no click (O3.3)", () => {
     selectNode("orders");
 
     expect(statusWord()).toHaveAccessibleName("Healthy, 10% utilisation");

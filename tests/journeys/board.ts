@@ -34,17 +34,6 @@ export const openTrafficPanel = async (page: Page): Promise<void> => {
   await expect(page.getByRole("region", { name: "Traffic" })).toBeVisible();
 };
 
-/** Opens the request classes popover of the open traffic strip, and returns it. */
-export const openRequestClasses = async (page: Page) => {
-  await page
-    .getByRole("region", { name: "Traffic" })
-    .getByRole("button", { name: /% reads/ })
-    .click();
-  const requestClasses = page.getByRole("dialog", { name: "Request classes" });
-  await expect(requestClasses).toBeVisible();
-  return requestClasses;
-};
-
 /** Opens the Details popover of the open traffic strip, and returns it. */
 export const openTrafficDetails = async (page: Page) => {
   await page
