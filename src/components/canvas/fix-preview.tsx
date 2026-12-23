@@ -11,6 +11,7 @@ import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
 import { Wrench } from "lucide-react";
 
+import { toLinkedSubject } from "@/board/subject-links";
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/sh
 
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
+import { TIMEOUT_FIELD } from "./inspector/edge-fields";
 import { Reading } from "./inspector/reading";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -35,8 +37,10 @@ import {
   type LoadCheckRequest,
   useHigherLoadCheck,
 } from "./use-higher-load-check";
+import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { FixAsk, FixResolution } from "./solve-protocol";
+import type { LinkedSubject } from "@/board/subject-links";
 import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { FixUnreachableReason } from "kzkt/design/fix";
@@ -186,7 +190,7 @@ export const describeFixMoves = (
 type Outcome =
   | { kind: "working" }
   | { kind: "preview"; preview: Preview }
-  | { kind: "unreachable"; message: string };
+  | { kind: "unreachable"; noFix: NoFix };
 
 /** What a click on the trigger captured: the question for the worker, and the findings now. */
 interface PendingFix {
@@ -298,21 +302,20 @@ const subjectLabel = (
     ? getNodeDisplayName(subject.id, input.design, components)
     : getEdgeDisplayName(subject.id, input.design, components, input.workload.requestClasses);
 
-/** The node that a capacity fix would size: the subject itself, or the target of the edge. */
-const getSizedNodeLabel = (
-  subject: FindingSubject,
-  input: NamedInput,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string => {
-  const edge = subject.kind === "edge" ? getEdge(input.design, subject.id) : undefined;
-  return getNodeDisplayName(edge?.to.nodeId ?? subject.id, input.design, components);
-};
+/** What the dialog says where more replicas do not help, and the button to what does. */
+interface NoFix {
+  message: string;
+  /** `field` is the selector of the setting to put the cursor in. */
+  action: { label: string; subject: LinkedSubject; field?: string };
+}
+
+interface FixNames {
+  node: string;
+  subject: string;
+}
 
 /** Why more replicas do not clear the finding, and what does. */
-const UNREACHABLE_SENTENCES: Record<
-  FixUnreachableReason,
-  (names: { node: string; subject: string }) => string
-> = {
+const UNREACHABLE_SENTENCES: Record<FixUnreachableReason, (names: FixNames) => string> = {
   beyondCapacity: ({ node }) =>
     `No number of replicas of ${node} can serve this load, because each copy takes every write. Send it fewer writes.`,
   fixedReplicas: ({ node, subject }) =>
@@ -325,19 +328,34 @@ const UNREACHABLE_SENTENCES: Record<
     `KZKT cannot find a size for ${node}: with more replicas, the solve does not settle.`,
 };
 
+const REASONS_ABOUT_THE_TIMEOUT: ReadonlySet<FixUnreachableReason> = new Set([
+  "fixedReplicas",
+  "timeoutTooShort",
+]);
+
 /**
  * `FixUnreachable`'s own message names its subject by raw id, for a stack trace. This says the
- * same thing with the names on the board.
+ * same thing with the names on the board, and offers the edge or the node to change.
  */
-const describeUnreachable = (
-  resolution: Extract<FixResolution, { kind: "unreachable" }>,
+const describeNoFix = (
+  { reason, subject }: Extract<FixResolution, { kind: "unreachable" }>,
   input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): string =>
-  UNREACHABLE_SENTENCES[resolution.reason]({
-    node: getSizedNodeLabel(resolution.subject, input, components),
-    subject: subjectLabel(resolution.subject, input, components),
+): NoFix => {
+  const edge = subject.kind === "edge" ? getEdge(input.design, subject.id) : undefined;
+  const nodeId = edge?.to.nodeId ?? subject.id;
+  const node = getNodeDisplayName(nodeId, input.design, components);
+  const message = UNREACHABLE_SENTENCES[reason]({
+    node,
+    subject: subjectLabel(subject, input, components),
   });
+  const action =
+    edge && REASONS_ABOUT_THE_TIMEOUT.has(reason)
+      ? { label: "Show timeout", subject: toLinkedSubject("edge", edge.id), field: TIMEOUT_FIELD }
+      : { label: `Show ${node}`, subject: toLinkedSubject("node", nodeId) };
+
+  return { message, action };
+};
 
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
 const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
@@ -345,8 +363,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   if (work.kind === "working") return { kind: "working" };
   const { input, solution } = pending.ask;
   if (work.resolution.kind === "unreachable") {
-    const message = describeUnreachable(work.resolution, input, components);
-    return { kind: "unreachable", message };
+    return { kind: "unreachable", noFix: describeNoFix(work.resolution, input, components) };
   }
 
   const { command } = work.resolution;
@@ -374,6 +391,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const solution = useSolution();
   const currentFindings = useFindings();
   const designStore = useDesignStore();
+  const showInInspector = useShowInInspector();
   const [pending, setPending] = useState<PendingFix | undefined>(undefined);
   const work = useFixResolution(pending?.ask);
   const outcome = useMemo(
@@ -404,6 +422,13 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       },
       message,
     );
+    setPending(undefined);
+  };
+
+  const showWhatHelps = () => {
+    if (outcome?.kind !== "unreachable") return;
+    const { subject, field } = outcome.noFix.action;
+    showInInspector(subject, field);
     setPending(undefined);
   };
 
@@ -485,10 +510,11 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
               <DialogTitle>{dialogTitle}</DialogTitle>
             </DialogHeader>
 
-            <p className="text-sm text-foreground">{outcome.message}</p>
+            <p className="text-sm text-foreground">{outcome.noFix.message}</p>
 
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+              <Button onClick={showWhatHelps}>{outcome.noFix.action.label}</Button>
             </DialogFooter>
           </DialogContent>
         )}

@@ -133,6 +133,9 @@ export const toFieldAbout = (
   };
 };
 
+/** The timeout of the edge that the inspector shows. */
+export const TIMEOUT_FIELD = "[data-edge-field=timeoutMs]";
+
 export function RequestClassCell({
   field,
   requestClass,
@@ -149,6 +152,7 @@ export function RequestClassCell({
   return (
     <LineInput
       id={id}
+      data-edge-field={field.sourceKey}
       type="number"
       className={cn("font-mono placeholder:font-sans", isHighlighted && "border-ring")}
       min={field.min}

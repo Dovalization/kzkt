@@ -7,8 +7,10 @@ import { describe, expect, it } from "vitest";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
+import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import type { Design, Edge } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** "Preview fix" where more replicas clear nothing: the dialog says why, and what to do. */
 
@@ -41,19 +43,31 @@ const callTo = (componentId: string, label: string, call: Partial<Edge>): Design
 
 function BreakerFix() {
   const finding = useFindings().find((each) => each.ruleId === RULE_ID);
+  const selection = useInteraction((state) => state.selection);
+  const selected = [...selection.nodes, ...selection.edges].join(" ");
   return (
-    finding && (
-      <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
-    )
+    <>
+      <output aria-label="selected">{selected}</output>
+      {finding && (
+        <FixPreview
+          finding={finding}
+          rule={rule}
+          trigger={<button type="button">Preview</button>}
+        />
+      )}
+    </>
   );
 }
 
-const previewOn = async (design: Design): Promise<HTMLElement> => {
+const previewOn = async (
+  design: Design,
+  workload: WorkloadInput = buildDefaultWorkload("client"),
+): Promise<HTMLElement> => {
   render(
     <CanvasProviders
       scene={{
         name: "design",
-        design: { id: "design-id", design, workload: buildDefaultWorkload("client") },
+        design: { id: "design-id", design, workload },
       }}
     >
       <BreakerFix />
@@ -78,5 +92,30 @@ describe("a fix that no number of replicas gives", () => {
     expect(dialog).toHaveTextContent(
       "A provider runs Payments, so you cannot add replicas to it. Raise the timeout on Shoppers → Payments.",
     );
+  });
+
+  it("selects the call, whose panel has the timeout, and closes", async () => {
+    await previewOn(callTo("app-server", "Checkout API", { timeoutMs: 5 }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Show timeout" }));
+
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^call$/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("selects the node to look at where the timeout is not the cause", async () => {
+    const full = callTo("sql-store", "Orders", { timeoutMs: 300 });
+    const requestClass = {
+      id: "orders",
+      label: "Orders",
+      entryNodeId: "client",
+      kind: "write" as const,
+      traffic: { share: 1 },
+    };
+    await previewOn(full, { rps: 200_000, requestClasses: [requestClass] });
+
+    await userEvent.click(screen.getByRole("button", { name: "Show Orders" }));
+
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^target$/);
   });
 });
