@@ -1,8 +1,9 @@
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
+import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { buildNudgedPositions } from "@/board/interaction/move-landing";
 import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
-import { collectGroupMemberNodeIds } from "@/board/layout";
+import { collectGroupMemberNodeIds, resolvePositions } from "@/board/layout";
 import {
   buildGroupSelection,
   buildNodeSelection,
@@ -312,6 +313,39 @@ export function attachKeyboardControls({
     setSelection(buildGroupSelection(grouping.groupId));
   };
 
+  /** A copy of each selected node, which the selection then holds, so a second press stacks. */
+  const onDuplicateKey = () => {
+    const document = design.getState().design;
+    const { selection, setSelection } = interaction.getState();
+    const duplication = planDuplicate(document, selection, resolvePositions(document), () =>
+      crypto.randomUUID(),
+    );
+    if (!duplication) return;
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: duplication.label, commands: duplication.commands },
+        duplication.label,
+      );
+    setSelection(buildNodeSelection(duplication.nodeIds));
+  };
+
+  const onSelectAllKey = () => {
+    const nodeIds = design.getState().design.nodes.map(({ id }) => id);
+    interaction.getState().setSelection(buildNodeSelection(nodeIds));
+  };
+
+  /** The selected nodes, to the front or to the back of the paint order. */
+  const onLayerKey = (plan: typeof planBringToFront) => {
+    const restack = plan(design.getState().design, interaction.getState().selection);
+    if (!restack) return;
+
+    design
+      .getState()
+      .dispatch({ op: "batch", label: restack.label, commands: restack.commands }, restack.label);
+  };
+
   /** The group under the selection, dissolved — and its members handed back. */
   const onUngroupKey = () => {
     const { selection, setSelection } = interaction.getState();
@@ -563,6 +597,31 @@ export function attachKeyboardControls({
       event.preventDefault();
       onDeleteKey();
       return;
+    }
+
+    /*
+     * The keys a browser or a page also uses, so only while the board has the keyboard. The canvas
+     * takes no focus, which makes that the body.
+     */
+    if (event.target === document.body) {
+      const key = event.key.toLowerCase();
+      const isPlainAccel = isAccel && !event.shiftKey && !event.altKey;
+      const isDuplicateOrSelectAll = key === "d" || key === "a";
+      if (isPlainAccel && isDuplicateOrSelectAll) {
+        event.preventDefault();
+        if (key === "d") onDuplicateKey();
+        else onSelectAllKey();
+        return;
+      }
+
+      // AltGr is Ctrl and Alt together, and some layouts write a bracket with it.
+      const isCommand = event.metaKey || (event.ctrlKey && !event.altKey);
+      const isBracket = event.key === "]" || event.key === "[";
+      if (isBracket && !isCommand) {
+        event.preventDefault();
+        onLayerKey(event.key === "]" ? planBringToFront : planSendToBack);
+        return;
+      }
     }
 
     const direction = NUDGE[event.key];

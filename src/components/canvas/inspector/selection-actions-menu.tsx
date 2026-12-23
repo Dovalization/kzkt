@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MenuKeys } from "@/components/ui/menu-keys";
 
 import { useSelectionActions } from "../selection-actions";
 
@@ -35,17 +36,28 @@ export function SelectionActionsMenu() {
       <DropdownMenuTrigger render={trigger}>
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        {actions.map(({ label, Icon, onSelect, isDisabled }) => (
-          <DropdownMenuItem key={label} disabled={isDisabled} onClick={onSelect}>
+      <DropdownMenuContent align="end" className="w-64">
+        {actions.map(({ label, Icon, onSelect, isDisabled, keys, ariaKeys }) => (
+          <DropdownMenuItem
+            key={label}
+            aria-keyshortcuts={ariaKeys}
+            disabled={isDisabled}
+            onClick={onSelect}
+          >
             <Icon />
             {label}
+            {keys && <MenuKeys keys={keys} />}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={deleteAction.onSelect}>
+        <DropdownMenuItem
+          aria-keyshortcuts={deleteAction.ariaKeys}
+          variant="destructive"
+          onClick={deleteAction.onSelect}
+        >
           <deleteAction.Icon />
           {deleteAction.label}
+          {deleteAction.keys && <MenuKeys keys={deleteAction.keys} />}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

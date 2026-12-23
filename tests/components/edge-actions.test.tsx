@@ -63,8 +63,10 @@ describe("the edge's ⋯ menu", () => {
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
 
-    const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
-    expect(items).toEqual(["Reverse direction", "Delete"]);
+    const [reverse, remove, ...others] = await screen.findAllByRole("menuitem");
+    expect(reverse).toHaveAccessibleName("Reverse direction");
+    expect(remove).toHaveAccessibleName("Delete");
+    expect(others).toEqual([]);
   });
 
   it("reverses the edge", async () => {

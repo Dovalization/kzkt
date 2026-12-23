@@ -189,7 +189,7 @@ test.describe("the board", () => {
     });
 
     await page.locator(".board canvas").click({ button: "right", position: { x: 200, y: 200 } });
-    await page.getByRole("menuitem", { name: "Add node" }).click();
+    await page.getByRole("menuitem", { name: "Add a component" }).click();
     await page.getByPlaceholder(/^Search/).fill("Postgres");
     await expect(page.getByRole("option").first()).toBeVisible();
     await expectNoViolations(page, "the palette open");

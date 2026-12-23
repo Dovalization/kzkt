@@ -13,6 +13,8 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { MenuKeys } from "@/components/ui/menu-keys";
+import { useKeyNames } from "@/components/ui/use-key-names";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -45,6 +47,8 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
   const { nodeActions, edgeActions, deleteAction } = useSelectionActions();
+  const actions = [...nodeActions, ...edgeActions];
+  const keyNames = useKeyNames();
 
   const selectedNodeCount = selection.nodes.size;
   const selectedGroupCount = selection.groups.size;
@@ -104,28 +108,22 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     if (open) openerRef.current = document.activeElement;
   };
   const findFocusAfterClose = () => {
-    // "Add node" and "Change component…" open the palette, which takes the focus for its search field.
+    // "Add a component" and "Change component…" open the palette, which takes the focus for its search field.
     if (interaction.getState().isPaletteOpen) return false;
     return openerRef.current instanceof HTMLElement ? openerRef.current : true;
   };
+
+  const ungroupKeys = [keyNames.primary, keyNames.shift, "G"];
+  const selectAllKeys = [keyNames.primary, "A"];
+  const paletteKeys = [keyNames.primary, keyNames.shift, "P"];
+  const hasItemsAbovePalette = actions.length > 0 || canUngroup || !hasSelection;
 
   return (
     <ContextMenu onOpenChange={handleOpenChange}>
       <ContextMenuTrigger render={<div className="board" ref={hostRef} />}>
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent finalFocus={findFocusAfterClose}>
-        {nodeActions.length > 0 && (
-          <>
-            {nodeActions.map(({ label, Icon, onSelect, isDisabled }) => (
-              <ContextMenuItem key={label} disabled={isDisabled} onClick={onSelect}>
-                <Icon />
-                {label}
-              </ContextMenuItem>
-            ))}
-            <ContextMenuSeparator />
-          </>
-        )}
+      <ContextMenuContent className="min-w-68" finalFocus={findFocusAfterClose}>
         {/*
           The one route control that is not a drag, and the reason it is the only
           one: every other decision is made by putting something somewhere —
@@ -138,50 +136,57 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           (ADR-039), this is also the one way to straighten a line whose cards
           have not moved.
         */}
-        {edgeActions.length > 0 && (
-          <>
-            {edgeActions.map(({ label, Icon, onSelect }) => (
-              <ContextMenuItem key={label} onClick={onSelect}>
-                <Icon />
-                {label}
-              </ContextMenuItem>
-            ))}
-            <ContextMenuSeparator />
-          </>
-        )}
-        {canUngroup && (
-          <>
-            <ContextMenuItem onClick={ungroup}>
-              <Ungroup />
-              Ungroup
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
-        )}
-        {hasSelection ? (
-          <ContextMenuItem onClick={deleteAction.onSelect} variant="destructive">
-            <deleteAction.Icon />
-            {deleteAction.label}
+        {actions.map(({ label, Icon, onSelect, isDisabled, keys, ariaKeys }) => (
+          <ContextMenuItem
+            key={label}
+            aria-keyshortcuts={ariaKeys}
+            disabled={isDisabled}
+            onClick={onSelect}
+          >
+            <Icon />
+            {label}
+            {keys && <MenuKeys keys={keys} />}
           </ContextMenuItem>
-        ) : (
-          <ContextMenuItem onClick={selectAll}>
+        ))}
+        {canUngroup && (
+          <ContextMenuItem aria-keyshortcuts="Meta+Shift+G Control+Shift+G" onClick={ungroup}>
+            <Ungroup />
+            Ungroup
+            <MenuKeys keys={ungroupKeys} />
+          </ContextMenuItem>
+        )}
+        {!hasSelection && (
+          <ContextMenuItem aria-keyshortcuts="Meta+A Control+A" onClick={selectAll}>
             <SquareDashedMousePointer />
             Select all
+            <MenuKeys keys={selectAllKeys} />
           </ContextMenuItem>
         )}
-        <ContextMenuSeparator />
+        {hasItemsAbovePalette && <ContextMenuSeparator />}
         {/*
-          Opens the palette rather than adding anything, and the wording is
-          deliberate about that. A right-click has a point on the board, so "Add
-          node" could reasonably drop one there — but which one, and a menu of
-          nineteen components inside a context menu is the browse this palette
-          exists to be. What the item does is take you to the catalogue, and a
-          drag from there is what puts a node where you want it.
+          Opens the palette rather than adding anything. A right-click has a point on the board, so
+          it could drop a component there — but which one, and a menu of nineteen components inside
+          a context menu is the browse this palette exists to be.
         */}
-        <ContextMenuItem onClick={addNode}>
+        <ContextMenuItem aria-keyshortcuts="Meta+Shift+P Control+Shift+P" onClick={addNode}>
           <SquarePlus />
-          Add node
+          Add a component
+          <MenuKeys keys={paletteKeys} />
         </ContextMenuItem>
+        {hasSelection && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              aria-keyshortcuts={deleteAction.ariaKeys}
+              onClick={deleteAction.onSelect}
+              variant="destructive"
+            >
+              <deleteAction.Icon />
+              {deleteAction.label}
+              {deleteAction.keys && <MenuKeys keys={deleteAction.keys} />}
+            </ContextMenuItem>
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );
