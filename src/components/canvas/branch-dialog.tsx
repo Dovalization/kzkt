@@ -194,7 +194,7 @@ export function BranchDialog({
               value={from}
               disabled={branches.length <= 1 || isDirty}
               onChange={onFromChange}
-              className="focus-ring h-9 rounded-lg border border-input bg-transparent px-3 text-base disabled:cursor-not-allowed disabled:opacity-70 md:text-sm"
+              className="focus-ring h-9 rounded-md border border-input bg-transparent px-3 text-base disabled:cursor-not-allowed disabled:opacity-70 md:text-sm"
             >
               {branches.map((each) => (
                 <option key={each} value={each}>

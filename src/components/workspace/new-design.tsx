@@ -305,7 +305,7 @@ export function NewDesign({
           >
             <div className="flex flex-col gap-1.5 text-sm">
               <span>In this browser</span>
-              <div className="overflow-hidden rounded-lg border border-border">
+              <div className="overflow-hidden rounded-md border border-border">
                 <DestinationOption
                   isSelected={chosen === undefined}
                   tabIndex={chosen === undefined ? 0 : -1}
@@ -327,7 +327,7 @@ export function NewDesign({
                     Connect one to keep designs outside this browser.
                   </p>
                 )}
-                <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border">
                   {repositoryRows.map((row) =>
                     row.kind === "unconnected" ? (
                       <UnavailablePlace

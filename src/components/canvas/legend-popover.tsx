@@ -123,7 +123,7 @@ export function LegendPopover() {
         <Tabs defaultValue="marks" className="min-h-0">
           <TabsList
             activateOnFocus
-            className="m-3 mb-1 shrink-0 rounded-lg border border-input bg-muted/40 p-0.5"
+            className="m-3 mb-1 shrink-0 rounded-md border border-input bg-muted/40 p-0.5"
           >
             <TabsTab value="marks" className={TAB_CLASS}>
               Marks
