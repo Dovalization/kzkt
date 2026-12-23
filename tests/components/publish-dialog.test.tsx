@@ -155,11 +155,16 @@ describe("what publishing says when it ends", () => {
     expect(icon).toHaveClass("lucide-circle-check");
   });
 
-  it("is a failure with its reason, where the changes are not committed", async () => {
+  it("says why in the dialog, where the changes are not committed", async () => {
     publishTo.mockRejectedValue(new Error("Commit your changes first, then publish."));
-    const { text, icon } = await publishAndReadToast("That could not be published");
+    await openWithTargets([DESIGNS]);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
+    const dialog = within(await screen.findByRole("dialog"));
 
-    expect(text).toContain("Commit your changes first, then publish.");
-    expect(icon).toHaveClass("lucide-octagon-x");
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "That could not be published. Commit your changes first, then publish.",
+    );
+    // The repository is still listed, so it can be tried again.
+    expect(dialog.getByRole("button", { name: "Publish" })).toBeEnabled();
   });
 });

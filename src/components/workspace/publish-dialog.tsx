@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { CloudUpload, Upload } from "lucide-react";
@@ -66,8 +66,10 @@ export function PublishDialog({
     kind: isInitiallyOpen ? "loading" : "unopened",
   });
   const [publishing, setPublishing] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<string>();
 
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
+  const isOpenRef = useRef(isInitiallyOpen);
   const returnTo = useReturnAddress();
 
   const loadTargets = () => {
@@ -82,6 +84,8 @@ export function PublishDialog({
   /** Asked for when the dialog opens, not before: it is a provider round trip. */
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
+    isOpenRef.current = open;
+    if (open) setFailure(undefined);
     if (!open || targets.kind !== "unopened") return;
 
     setTargets({ kind: "loading" });
@@ -95,6 +99,7 @@ export function PublishDialog({
 
   const publish = (target: PublishTarget) => {
     setPublishing(target.projectPath);
+    setFailure(undefined);
     void run(target).finally(() => {
       setPublishing(undefined);
     });
@@ -131,11 +136,16 @@ export function PublishDialog({
        * The likeliest failure is a repository that already has commits on this
        * branch, which git refuses as a non-fast-forward and says so.
        */
-      toast.add({
-        title: "That could not be published",
-        description: error instanceof Error ? error.message : undefined,
-        type: "error",
-      });
+      const reason = error instanceof Error ? error.message : undefined;
+      setFailure(
+        reason === undefined
+          ? "That could not be published."
+          : `That could not be published. ${reason}`,
+      );
+      // A dialog that was closed in the meantime cannot show it.
+      if (!isOpenRef.current) {
+        toast.add({ title: "That could not be published", description: reason, type: "error" });
+      }
       return;
     }
 
@@ -146,7 +156,7 @@ export function PublishDialog({
 
   const isWaiting = targets.kind === "loading" || targets.kind === "unopened";
   const obstacle = toPublishObstacle(targets);
-  const headerTone = obstacle?.isFailure ? "destructive" : "neutral";
+  const headerTone = obstacle?.isFailure || failure ? "destructive" : "neutral";
   const listed =
     targets.kind === "loaded" && targets.listing.kind === "listed" ? targets.listing.targets : [];
   const onLeave = () => {
@@ -182,6 +192,11 @@ export function PublishDialog({
 
         {obstacle && obstacle.steps.length > 0 && (
           <PublishSteps steps={obstacle.steps} onLeave={onLeave} />
+        )}
+        {failure && (
+          <p role="alert" className="text-sm text-destructive">
+            {failure}
+          </p>
         )}
         {listed.length > 0 && (
           <TargetList targets={listed} publishing={publishing} onPublish={publish} />

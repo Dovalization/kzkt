@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { FilePlus, Plus } from "lucide-react";
@@ -135,9 +135,13 @@ export function NewDesign({
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const isOpenRef = useRef(false);
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
+    isOpenRef.current = open;
+    if (open) setFailure(undefined);
     if (!open || targets !== undefined) return;
 
     void fetchTargets().then((answer) => {
@@ -182,6 +186,7 @@ export function NewDesign({
 
   const create = () => {
     setIsCreating(true);
+    setFailure(undefined);
 
     const started = chosen
       ? createDesignInRepository({
@@ -207,12 +212,17 @@ export function NewDesign({
         router.push(href);
       })
       .catch((error: unknown) => {
-        toast.add({
-          title: "That design could not be created",
-          description: error instanceof Error ? error.message : undefined,
-          type: "error",
-        });
+        const reason = error instanceof Error ? error.message : undefined;
+        setFailure(reason ?? "That design could not be created.");
         setIsCreating(false);
+        // A dialog that was closed in the meantime cannot show it.
+        if (!isOpenRef.current) {
+          toast.add({
+            title: "That design could not be created",
+            description: reason,
+            type: "error",
+          });
+        }
       });
   };
 
@@ -254,7 +264,7 @@ export function NewDesign({
       </DialogTrigger>
 
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader icon={<FilePlus aria-hidden />}>
+        <DialogHeader icon={<FilePlus aria-hidden />} tone={failure ? "destructive" : "neutral"}>
           <DialogTitle>New design</DialogTitle>
         </DialogHeader>
 
@@ -361,6 +371,12 @@ export function NewDesign({
               />
             ))}
         </div>
+
+        {failure && (
+          <p role="alert" className="text-sm text-destructive">
+            {failure}
+          </p>
+        )}
 
         <DialogFooter>
           <Button onClick={create} isPending={isCreating} pendingLabel="Creating…">

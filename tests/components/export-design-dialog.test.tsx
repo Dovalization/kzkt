@@ -58,6 +58,23 @@ describe("ExportDesignDialog", () => {
     await expect(navigator.clipboard.readText()).resolves.toBe(DESIGN_TEXT);
   });
 
+  it("says in the dialog that the browser refused the copy, and how to go on", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    renderDialog(async () => DESIGN_TEXT);
+
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => {
+      expect(designFile()).toHaveValue(DESIGN_TEXT);
+    });
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not copy. Download the file instead.",
+    );
+    expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
+  });
+
   it("downloads the text under the file's name", async () => {
     const user = userEvent.setup();
     const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue("blob:design");

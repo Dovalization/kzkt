@@ -94,6 +94,25 @@ interface TitleAndLocationDialogProps {
   onOpenChange: (isOpen: boolean) => void;
 }
 
+interface TitleAndLocationBodyProps {
+  title: string;
+  isOpen: boolean;
+  onDone: () => void;
+}
+
+interface TitleAndLocationFormProps {
+  title: string;
+  onDone: () => void;
+  /** Says whether the whole change failed, which the title bar shows. */
+  onFailure: (isWholeFailure: boolean) => void;
+}
+
+interface SaveFailure {
+  reason: string;
+  /** False where one field is wrong, or where a part of the change was made. */
+  isWhole: boolean;
+}
+
 /**
  * The title of a design and where it is kept, in one dialog over the board, which solves under it.
  * Escape and "Keep" change nothing.
@@ -106,23 +125,33 @@ export function TitleAndLocationDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="flex flex-col gap-4">
-        <DialogHeader icon={<Pencil aria-hidden />}>
-          <DialogTitle>Title and location</DialogTitle>
-        </DialogHeader>
-        {isOpen && (
-          <TitleAndLocationForm
-            title={title}
-            onDone={() => {
-              onOpenChange(false);
-            }}
-          />
-        )}
+        <TitleAndLocationBody
+          title={title}
+          isOpen={isOpen}
+          onDone={() => {
+            onOpenChange(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => void }) {
+/** Inside the content, so that the next opening starts with a neutral title bar. */
+function TitleAndLocationBody({ title, isOpen, onDone }: TitleAndLocationBodyProps) {
+  const [hasFailed, setHasFailed] = useState(false);
+
+  return (
+    <>
+      <DialogHeader icon={<Pencil aria-hidden />} tone={hasFailed ? "destructive" : "neutral"}>
+        <DialogTitle>Title and location</DialogTitle>
+      </DialogHeader>
+      {isOpen && <TitleAndLocationForm title={title} onDone={onDone} onFailure={setHasFailed} />}
+    </>
+  );
+}
+
+function TitleAndLocationForm({ title, onDone, onFailure }: TitleAndLocationFormProps) {
   const store = useDesignStore();
   const repository = useRepositoryBinding();
   const location = useDesignLocation();
@@ -131,7 +160,7 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   const router = useRouter();
   const [draft, setDraft] = useState(title);
   const [place, setPlace] = useState<Place>("shared");
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<SaveFailure>();
   const [isSaving, setIsSaving] = useState(false);
   const titleId = useId();
 
@@ -142,34 +171,42 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   const submitChange = async (change: StoreChange | undefined) => {
     const next = draft.trim();
     if (next === "") {
-      setFailure("A design needs a title.");
+      show({ reason: "A design needs a title.", isWhole: false });
       return;
     }
     setIsSaving(true);
-    setFailure(undefined);
+    show(undefined);
     const outcome = await writeTitleAndLocation(next, change);
     setIsSaving(false);
     if (outcome === undefined) onDone();
-    else setFailure(outcome);
+    else show(outcome);
+  };
+
+  const show = (next: SaveFailure | undefined) => {
+    setFailure(next);
+    onFailure(next?.isWhole === true);
   };
 
   /** Gives the reason when something was refused, or nothing when it is done. */
   const writeTitleAndLocation = async (
     next: string,
     change: StoreChange | undefined,
-  ): Promise<string | undefined> => {
+  ): Promise<SaveFailure | undefined> => {
     const isRenamed = next !== title;
     if (target !== undefined && isRenamed) {
       const isTaken =
         (await findDesignRepository(target.workspaceId, toFileName(next))) !== undefined;
       if (isTaken) {
-        return `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
+        const reason = `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
+        return { reason, isWhole: false };
       }
     }
 
     if (isRenamed) {
       const renamed = await renameDesign(next);
-      if (renamed.kind === "refused") return `${renamed.reason} Nothing was changed.`;
+      if (renamed.kind === "refused") {
+        return { reason: `${renamed.reason} Nothing was changed.`, isWhole: !renamed.isTitleTaken };
+      }
       if (target === undefined) {
         const where = renamed.kind === "renamed" ? ", at a new address" : "";
         toast.add({
@@ -187,7 +224,7 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
       const kept = isRenamed
         ? " The new name is kept, and the design stays where it was."
         : " Nothing was changed.";
-      return `${changed.reason}${kept}`;
+      return { reason: `${changed.reason}${kept}`, isWhole: !isRenamed };
     }
     if (changed.kind === "copied") {
       const copyAddress = changed.address;
@@ -317,7 +354,7 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
 
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
-          {failure}
+          {failure.reason}
         </p>
       )}
 

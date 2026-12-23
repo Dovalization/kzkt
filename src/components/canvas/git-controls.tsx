@@ -518,17 +518,12 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
   const { branch, branches, changes } = repository.snapshot;
   const toAddress = useBranchAddress();
 
-  const onStartBranch = (name: string, from: string) => {
-    void repository
-      .startBranch(name, from)
-      // Creating moves you onto it, so the address has to move too — the same
-      // rule a switch follows, for the same reason.
-      .then(() => {
-        toAddress(name, repository.home);
-      })
-      .catch(() => {
-        toast.add({ title: `Could not create ${name}` });
-      });
+  // The dialog says why a branch could not be made, so the refusal goes back to it.
+  const onStartBranch = async (name: string, from: string) => {
+    await repository.startBranch(name, from);
+    // Creating moves you onto it, so the address has to move too — the same
+    // rule a switch follows, for the same reason.
+    toAddress(name, repository.home);
   };
 
   return (
