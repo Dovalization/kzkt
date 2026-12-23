@@ -9,6 +9,7 @@ import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
+import { Wrench } from "lucide-react";
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
@@ -414,6 +415,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     if (!open) setPending(undefined);
   };
 
+  const dialogTitle = `Fix: ${rule.title}`;
   const changeText =
     outcome?.kind === "preview" ? describeCommand(outcome.preview.command, input, components) : "";
 
@@ -430,8 +432,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       <Dialog open={pending !== undefined} onOpenChange={discardOutcomeIfClosed}>
         {outcome?.kind === "working" && (
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{rule.title}</DialogTitle>
+            <DialogHeader icon={<Wrench aria-hidden />}>
+              <DialogTitle>{dialogTitle}</DialogTitle>
             </DialogHeader>
 
             <p className="text-sm text-muted-foreground">Working out the fix…</p>
@@ -444,8 +446,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
         {outcome?.kind === "preview" && (
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{rule.title}</DialogTitle>
+            <DialogHeader icon={<Wrench aria-hidden />}>
+              <DialogTitle>{dialogTitle}</DialogTitle>
             </DialogHeader>
 
             <p className="text-sm text-foreground">
@@ -479,8 +481,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
         {outcome?.kind === "unreachable" && (
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{rule.title}</DialogTitle>
+            <DialogHeader icon={<Wrench aria-hidden />}>
+              <DialogTitle>{dialogTitle}</DialogTitle>
             </DialogHeader>
 
             <p className="text-sm text-foreground">{outcome.message}</p>

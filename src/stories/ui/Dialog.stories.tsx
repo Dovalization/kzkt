@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { fn, screen } from "storybook/test";
 
 import { Button } from "@/components/ui/button";
@@ -42,10 +43,10 @@ export const Default: Story = {
     <Dialog defaultOpen>
       <DialogTrigger render={<Button variant="outline" />}>Open</DialogTrigger>
       <DialogContent>
-        <DialogHeader>
+        <DialogHeader icon={<Pencil aria-hidden />}>
           <DialogTitle>Name this design</DialogTitle>
-          <DialogDescription>You can rename it later from the canvas.</DialogDescription>
         </DialogHeader>
+        <DialogDescription>You can rename it later from the canvas.</DialogDescription>
         <div className="flex flex-col gap-3">
           <Input placeholder="Checkout write path" />
         </div>

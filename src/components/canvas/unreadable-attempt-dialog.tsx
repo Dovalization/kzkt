@@ -1,7 +1,7 @@
 "use client";
 
 import { toDesignPath } from "kzkt/design/format/discover";
-import { Download } from "lucide-react";
+import { Download, TriangleExclamationPoint } from "lucide-react";
 
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { Button } from "@/components/ui/button";
@@ -41,10 +41,10 @@ export function UnreadableAttemptDialog({
   return (
     <Dialog open>
       <DialogContent showCloseButton={false} className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogHeader icon={<TriangleExclamationPoint aria-hidden />} tone="warning">
           <DialogTitle>Your saved work on this scenario could not be read</DialogTitle>
-          <DialogDescription className="font-mono text-xs break-words">{reason}</DialogDescription>
         </DialogHeader>
+        <DialogDescription className="font-mono text-xs break-words">{reason}</DialogDescription>
         <p className="text-sm leading-relaxed text-muted-foreground">
           Download the file to keep it. Start again deletes the saved file and opens the
           scenario&rsquo;s starter.
