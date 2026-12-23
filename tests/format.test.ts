@@ -351,11 +351,10 @@ describe("formatErrorRate", () => {
     expect(formatErrorRate(0.32)).toBe("32%");
   });
 
-  it("rounds the same way just below and just above the tenth boundary", () => {
-    // 9.96% is still in the one-decimal branch — `9.96.toFixed(1)` is `10.0`,
-    // not the no-decimal `10` a caller re-checking the ROUNDED value against
-    // the same threshold would print instead.
-    expect(formatErrorRate(0.0996)).toBe("10.0%");
+  it("prints a rate that rounds up to ten percent as every rate from there up", () => {
+    expect(formatErrorRate(0.0994)).toBe("9.9%");
+    expect(formatErrorRate(0.0996)).toBe("10%");
+    expect(formatErrorRate(0.0999)).toBe("10%");
   });
 });
 
@@ -363,6 +362,11 @@ describe("formatAnsweredRate", () => {
   it("keeps the decimal that the errors keep, below ten percent", () => {
     expect(formatAnsweredRate(0.012)).toBe("98.8%");
     expect(formatAnsweredRate(0.001)).toBe("99.9%");
+  });
+
+  it("is whole where the errors round up to ten percent", () => {
+    expect(formatAnsweredRate(0.0994)).toBe("90.1%");
+    expect(formatAnsweredRate(0.0999)).toBe("90%");
   });
 
   it("is whole where the errors are whole", () => {
