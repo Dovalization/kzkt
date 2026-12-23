@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -65,7 +65,11 @@ describe("the readings of a client, in the inspector", () => {
     open("client");
 
     expect(screen.getByText("Sends")).toBeInTheDocument();
-    expect(screen.getByText("100 rps")).toBeInTheDocument();
+    const corner = document.querySelector("[data-slot=status-corner]");
+    expect(corner).toHaveTextContent(/^100\s*rps$/);
+    expect(within(corner as HTMLElement).getByText("rps")).toHaveClass(
+      "text-muted-foreground-subtle",
+    );
     ["p50", "p99", "Errors"].forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });

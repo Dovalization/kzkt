@@ -42,6 +42,11 @@ interface StatusSectionProps {
   figures: readonly StatusFigure[];
 }
 
+interface CornerFigureProps {
+  figure: ReactNode;
+  unitClassName: string;
+}
+
 interface StatusFigureBlockProps {
   figure: StatusFigure;
   size: StatusSize;
@@ -136,9 +141,10 @@ export function StatusSection({
         </span>
         {corner && (
           <span
+            data-slot="status-corner"
             className={cn("flex h-6 items-center justify-end font-mono tabular-nums", sizes.corner)}
           >
-            {corner.figure}
+            <CornerFigure figure={corner.figure} unitClassName={sizes.unit} />
           </span>
         )}
         <span aria-hidden className="relative h-5">
@@ -179,6 +185,23 @@ export function StatusSection({
         </dl>
       )}
     </div>
+  );
+}
+
+/** A unit in the corner is smaller and muted, as under the bar: "1.7k rps". A share keeps its sign. */
+function CornerFigure({ figure, unitClassName }: CornerFigureProps) {
+  if (typeof figure !== "string") return figure;
+
+  const { figure: number, unit } = splitFigure(figure);
+  return (
+    <>
+      {number}
+      {unit && (
+        <span className={cn("ml-1 font-sans text-muted-foreground-subtle", unitClassName)}>
+          {unit}
+        </span>
+      )}
+    </>
   );
 }
 
