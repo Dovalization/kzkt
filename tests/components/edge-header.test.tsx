@@ -138,28 +138,25 @@ describe("the edge inspector's header", () => {
 const readingsOf = (title: string) => within(screen.getByRole("region", { name: `${title}, now` }));
 
 const labelsIn = (readings: ReturnType<typeof readingsOf>): string[] =>
-  [
-    "Carries",
-    "Caller wait p50",
-    "Caller wait p99",
-    "Errors",
-    "Amplification",
-    "Timeout rate",
-  ].filter((label) => readings.queryByText(label) !== null);
+  ["Carries", "Wait p50", "Wait p99", "Errors", "Amplification", "Timeout rate"].filter(
+    (label) => readings.queryByText(label) !== null,
+  );
 
 describe("the edge inspector's readings", () => {
   it("say how much, how long and how it fails, under a status", () => {
     open("entry");
 
     const readings = readingsOf("Shoppers → Checkout API");
-    expect(labelsIn(readings)).toEqual(["Carries", "Caller wait p50", "Caller wait p99", "Errors"]);
+    expect(labelsIn(readings)).toEqual(["Carries", "Wait p50", "Wait p99", "Errors"]);
     expect(readings.getByRole("button", { name: "Healthy" })).toBeInTheDocument();
   });
 
-  it("have no wait on a call that nobody waits on", () => {
+  it("say that nobody waits on a call that nobody waits on", () => {
     open("queue");
 
-    expect(labelsIn(readingsOf("Checkout API → Receipts"))).toEqual(["Carries", "Errors"]);
+    const readings = readingsOf("Checkout API → Receipts");
+    expect(labelsIn(readings)).toEqual(["Carries", "Errors"]);
+    expect(readings.getByText("Wait").nextSibling).toHaveTextContent(/^none$/);
   });
 
   it("say on a healthy edge too which caller waits longest on it", async () => {
@@ -168,7 +165,7 @@ describe("the edge inspector's readings", () => {
     const readings = readingsOf("Shoppers → Checkout API");
     const marks = readings.getAllByRole("button", { name: /^Why / });
     expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
-      expect.stringMatching(/^Why Caller wait p99 is [\d.]+ms$/),
+      expect.stringMatching(/^Why Wait p99 is [\d.]+ms$/),
     ]);
 
     await userEvent.click(marks[0] as HTMLElement);
@@ -179,7 +176,7 @@ describe("the edge inspector's readings", () => {
   const readWaitRows = async (entry: Partial<Edge>) => {
     open("entry", entry);
     const wait = readingsOf("Shoppers → Checkout API");
-    const mark = wait.getByRole("button", { name: /^Why Caller wait p99 is/ });
+    const mark = wait.getByRole("button", { name: /^Why Wait p99 is/ });
     await userEvent.click(mark);
     const panel = within(await screen.findByRole("dialog", { name: "Caller wait p99" }));
     const valueOf = (label: string) => panel.queryByText(label)?.nextSibling?.textContent;

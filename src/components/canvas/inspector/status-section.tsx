@@ -20,6 +20,8 @@ export interface StatusFigure {
   value: string;
   /** Why the model has no figure here, which the figure shows as a muted "—". */
   noValueReason?: string | undefined;
+  /** The value is words, as "none", so it keeps the sans face and has no unit. */
+  isWords?: boolean | undefined;
   /** The label as a dotted name, which opens why the figure is what it is. */
   source?: ReactNode;
   tone?: Tone | undefined;
@@ -184,6 +186,7 @@ function StatusFigureBlock({ figure, size, className }: StatusFigureBlockProps) 
   const sizes = SIZE[size];
   const { figure: number, unit } = splitStatusFigure(figure.value);
   const tone = figure.tone && TEXT_TONE[figure.tone];
+  const wordsClassName = cn("text-foreground", sizes.figure);
 
   return (
     <div data-slot="status-figure" className={cn("flex shrink-0 flex-col gap-0.5", className)}>
@@ -195,6 +198,8 @@ function StatusFigureBlock({ figure, size, className }: StatusFigureBlockProps) 
           <span className={cn("font-mono", sizes.figure)}>
             <NoValue reason={figure.noValueReason} />
           </span>
+        ) : figure.isWords ? (
+          <span className={wordsClassName}>{figure.value}</span>
         ) : (
           <>
             <span className={cn("font-mono text-foreground tabular-nums", sizes.figure, tone)}>

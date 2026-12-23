@@ -174,7 +174,7 @@ export function NodeStatusSection({
 }
 
 /** The status word opens what the status means for this node. Its issues have their own panel. */
-function StatusWord({ now, bar, buildAfter }: StatusWordProps) {
+export function StatusWord({ now, bar, buildAfter }: StatusWordProps) {
   return (
     <InfoPopover
       {...STATUS_PANEL_PLACE}
@@ -207,7 +207,7 @@ function StatusPanel({ now, bar, after }: StatusPanelProps) {
 }
 
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
-function Issues({ findings }: IssuesProps) {
+export function Issues({ findings }: IssuesProps) {
   const show = useShowFinding();
   const worst = findings[0];
   if (!worst) return null;

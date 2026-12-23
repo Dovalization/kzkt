@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import { cn } from "@/shared/utils/cn";
 
-import { NoValue, Reading } from "./reading";
+import { NoValue } from "./reading";
 
 import type { HeaderReading } from "./node-readings";
 
@@ -22,11 +22,6 @@ interface CompactHeaderProps {
   actions?: ReactNode;
   card?: ReactNode;
   /** The three readings that stay. */
-  readings: readonly HeaderReading[];
-}
-
-interface HeaderReadingsProps {
-  card?: ReactNode;
   readings: readonly HeaderReading[];
 }
 
@@ -225,24 +220,6 @@ export function CompactHeader({ name, actions, card, readings }: CompactHeaderPr
           </div>
         ))}
       </dl>
-    </div>
-  );
-}
-
-/** The card and every reading, one row each. */
-export function HeaderReadings({ card, readings }: HeaderReadingsProps) {
-  return (
-    <div className="flex flex-col gap-1 p-4">
-      {card && <div className="mb-2">{card}</div>}
-      {readings.map((reading) => (
-        <Reading
-          key={reading.label}
-          label={reading.source ?? reading.label}
-          value={reading.value}
-          noValueReason={reading.noValueReason}
-          mark={reading.mark}
-        />
-      ))}
     </div>
   );
 }
