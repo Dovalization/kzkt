@@ -1,7 +1,9 @@
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/ui/button";
 import { toast, Toaster, toNamedMessage } from "@/components/ui/toast";
+
+import { type BrowserInput, importBrowserInput, waitUntilStill } from "../canvas/real-pointer";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -195,6 +197,112 @@ export const CloseByKeyboard: Story = {
 
     await expect(close).toHaveFocus();
     await waitFor(() => expect(getComputedStyle(close).opacity).toBe("1"));
+  },
+};
+
+const pile = (): HTMLElement => {
+  const viewport = document.querySelector<HTMLElement>("[data-slot=toast-viewport]");
+  if (!viewport) throw new Error("the page should hold the pile");
+  return viewport;
+};
+
+const findCards = (): HTMLElement[] => [
+  ...document.querySelectorAll<HTMLElement>("[data-slot=toast]:not([data-ending-style])"),
+];
+
+const WATCHED_MS = 600;
+
+/** How many frames show the pile folded, from the next press until 0.6 s after it. */
+const countFoldedFramesAfterAPress = (): Promise<number> =>
+  new Promise((resolve) => {
+    const viewport = pile();
+    const startWatching = () => {
+      const startedAtMs = performance.now();
+      const watch = (foldedCount: number): void => {
+        const count = viewport.hasAttribute("data-expanded") ? foldedCount : foldedCount + 1;
+        if (performance.now() - startedAtMs >= WATCHED_MS) {
+          resolve(count);
+          return;
+        }
+        requestAnimationFrame(() => {
+          watch(count);
+        });
+      };
+      requestAnimationFrame(() => {
+        watch(0);
+      });
+    };
+    viewport.addEventListener("pointerdown", startWatching, { once: true });
+  });
+
+/** Spreads three messages with the real pointer, and gives the close button of one of them. */
+const spreadThree = async (input: BrowserInput, position: number): Promise<Element> => {
+  await input.page.viewport(1280, 800);
+  await show(COPIED, STAYING, NOT_SYNCED);
+  const [front] = findCards();
+  if (!front) throw new Error("the pile should hold three cards");
+  await input.userEvent.hover(front);
+  await waitFor(() => expect(pile()).toHaveAttribute("data-expanded"));
+  const card = findCards()[position];
+  if (!card) throw new Error("the pile should hold three cards");
+  await waitUntilStill(card);
+  return within(card).getByRole("button", { name: "Close toast" });
+};
+
+/** The pointer stays where it is while the card under it goes, which only a real one does. */
+const closeWithTheRealPointer = async (position: number): Promise<void> => {
+  const input = await importBrowserInput();
+  if (!input) return;
+  const close = await spreadThree(input, position);
+  const foldedFrames = countFoldedFramesAfterAPress();
+
+  await input.userEvent.click(close);
+
+  await expect(await foldedFrames).toBe(0);
+  await waitFor(() => expect(findCards()).toHaveLength(2));
+};
+
+/** The pile stays spread while a card of it is closed: the front one, the middle one, the last one. */
+export const StaysSpreadAsTheFrontCloses: Story = {
+  render: () => <span />,
+  play: () => closeWithTheRealPointer(0),
+};
+
+export const StaysSpreadAsTheMiddleCloses: Story = {
+  render: () => <span />,
+  play: () => closeWithTheRealPointer(1),
+};
+
+export const StaysSpreadAsTheLastCloses: Story = {
+  render: () => <span />,
+  play: () => closeWithTheRealPointer(2),
+};
+
+/** The area that held the pile spread goes with the pointer, so it covers nothing of the page. */
+export const FoldsWhenThePointerLeaves: Story = {
+  render: () => <span />,
+  play: async () => {
+    const input = await importBrowserInput();
+    if (!input) return;
+    const close = await spreadThree(input, 2);
+    const under = findCards()[2]?.getBoundingClientRect();
+    if (!under) throw new Error("the last card should have a place");
+    const button = document.createElement("button");
+    button.textContent = "Under the pile";
+    button.style.cssText = `position:fixed;left:${String(under.x)}px;top:${String(under.y)}px;z-index:1`;
+    const press = fn();
+    button.onclick = press;
+    document.body.append(button);
+
+    await input.userEvent.click(close);
+    await waitFor(() => expect(findCards()).toHaveLength(2));
+    const awayFromThePile = { position: { x: 20, y: 500 }, force: true };
+    await input.userEvent.hover(document.documentElement, awayFromThePile);
+    await waitFor(() => expect(pile()).not.toHaveAttribute("data-expanded"));
+
+    await input.userEvent.click(button);
+    button.remove();
+    await expect(press).toHaveBeenCalledOnce();
   },
 };
 
