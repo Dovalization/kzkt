@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseNameStatus, selectChecks } from "../scripts/ci/select-checks";
+import { findDiskReaders, parseNameStatus, selectChecks } from "../scripts/ci/select-checks";
 
 import type { ChangedFile } from "../scripts/ci/select-checks";
 
@@ -16,6 +16,7 @@ describe("selectChecks", () => {
       journeys: "all",
       build: true,
       relatedFiles: ["src/components/canvas/inspector/node-panel.tsx"],
+      unitRelatedFiles: ["src/components/canvas/inspector/node-panel.tsx"],
     });
   });
 
@@ -81,6 +82,49 @@ describe("selectChecks", () => {
       unit: "all",
       stories: "all",
     });
+  });
+});
+
+describe("findDiskReaders", () => {
+  const testSources = new Map([
+    ["tests/docs-links.test.ts", 'execFileSync("git", ["ls-files"])'],
+    ["tests/fence.test.ts", 'readdirSync("src", { recursive: true, encoding: "utf8" })'],
+    [
+      "tests/event-simulation/error-table.ts",
+      'new URL("../../docs/reference/MODEL.md", import.meta.url)',
+    ],
+    ["tests/adr-tables.test.ts", 'readdirSync(path.join(root, "docs/adr"))'],
+    ["tests/cli/colour.test.ts", "mkdirSync(folder, { recursive: true })"],
+    ["tests/solver.test.ts", 'import { solve } from "kzkt/simulation/solver/solve";'],
+  ]);
+
+  it("finds the tests that scan the tree for any change", () => {
+    expect(findDiskReaders(["src/shared/lib/format.ts"], testSources)).toEqual([
+      "tests/docs-links.test.ts",
+      "tests/fence.test.ts",
+    ]);
+  });
+
+  it("finds a helper that names a changed file, and a test that names its folder", () => {
+    expect(findDiskReaders(["docs/reference/MODEL.md"], testSources)).toContain(
+      "tests/event-simulation/error-table.ts",
+    );
+    expect(findDiskReaders(["docs/adr/052-checks.md"], testSources)).toContain(
+      "tests/adr-tables.test.ts",
+    );
+  });
+
+  it("does not take a recursive mkdirSync for a scan of the tree", () => {
+    expect(findDiskReaders(["src/shared/lib/format.ts"], testSources)).not.toContain(
+      "tests/cli/colour.test.ts",
+    );
+  });
+
+  it("runs the disk readers, and no story, for a change of prose", () => {
+    const selection = selectChecks(modified("docs/reference/MODEL.md"), testSources);
+
+    expect(selection).toMatchObject({ isProseOnly: true, unit: "related", stories: "none" });
+    expect(selection.unitRelatedFiles).toContain("tests/event-simulation/error-table.ts");
   });
 });
 

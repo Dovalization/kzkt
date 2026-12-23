@@ -14,12 +14,11 @@ and names the reason for every rule the style check reports.
 - **Before a commit**, `.husky/pre-commit`: lint-staged (ESLint and Prettier on the staged
   files), then the typecheck, the style rules and a selection of tests. Its header says how it
   selects them.
-- **Before a push**, `.husky/pre-push`: the whole `pnpm test`, then `pnpm test:stories`.
-- **In CI**, `.github/workflows/check.yml` runs `pnpm check`: format, lint, typecheck, tests,
-  style rules, the STE check and the build.
-- **By hand only**: `pnpm test:journeys` (Playwright against a dev server), `pnpm bench`, and the
-  testbeds under `docs/evidence/testbeds/`. The story suite stays off CI on purpose:
-  `docs/adr/043-the-story-suite-runs-on-the-mac.md`.
+- **In CI**, `.github/workflows/check.yml`: format, lint, typecheck, style rules, the STE check,
+  the unit tests, the stories, the journeys and the build, in parallel jobs. A pull request runs
+  what its change can reach (`scripts/ci/select-checks.ts`). A push to `main` runs everything.
+- **By hand only**: `pnpm bench`, and the testbeds under `docs/evidence/testbeds/`. Why the
+  stories and the journeys run in CI: `docs/adr/052-ci-runs-every-check-and-a-pull-request-runs-what-its-change-can-reach.md`.
 - **After a dependency change**, check the lockfile with a frozen install. An offline install
   that is not frozen rewrites `pnpm-lock.yaml` and drops the optional packages of other
   platforms, and CI then fails. If an install cannot reach the network, edit the importer block

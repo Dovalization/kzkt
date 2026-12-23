@@ -34,6 +34,7 @@ jobs:
       journeys: ${{ steps.pull-request.outputs.journeys || 'all' }}
       build: ${{ steps.pull-request.outputs.build || 'true' }}
       related-files: ${{ steps.pull-request.outputs.related-files }}
+      unit-related-files: ${{ steps.pull-request.outputs.unit-related-files }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: github.event_name == 'pull_request'
@@ -64,12 +65,6 @@ jobs:
       - run: pnpm build:registry
       - run: pnpm format:check
       - run: pnpm check:ste
-      - name: The tests that read prose
-        if: needs.select.outputs.prose-only == 'true'
-        run: >-
-          pnpm exec vitest run --project node tests/docs-links.test.ts
-          tests/docs-citations.test.ts tests/event-simulation/error-table.test.ts
-          scripts/check-code-style.test.ts scripts/check-ste-terms.test.ts
       - if: needs.select.outputs.prose-only != 'true'
         run: pnpm lint
       - if: needs.select.outputs.prose-only != 'true'
@@ -93,10 +88,10 @@ jobs:
       - name: The whole suite, a third of it
         if: needs.select.outputs.unit == 'all'
         run: pnpm exec vitest run --project node --project dom --shard=${{ matrix.shard }}/3
-      - name: The tests related to the change
+      - name: The tests related to the change, and those that read the disk
         if: needs.select.outputs.unit == 'related'
         env:
-          RELATED_FILES: ${{ needs.select.outputs.related-files }}
+          RELATED_FILES: ${{ needs.select.outputs.unit-related-files }}
         # One path per word: no path in this repository has a space.
         run: pnpm exec vitest related --run --passWithNoTests --project node --project dom $RELATED_FILES
 
