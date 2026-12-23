@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
+import { AppFailure } from "@/shared/errors/app-failure";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
@@ -85,8 +86,8 @@ describe("publishing with nowhere to go yet", () => {
         targets: [],
         choosable: [GITHUB],
       }),
-      "KZKT has no repository to write to yet. Choose which ones it may use on GitHub.",
-      "Choose repositories",
+      "There is no repository to publish to yet. Add one on GitHub.",
+      "Add repositories",
       `/connect/github/repositories?host=github.com&${RETURN_TO}`,
     ],
   ])("says what to do where %s", async (_case, answer, text, label, href) => {
@@ -120,11 +121,33 @@ describe("publishing with nowhere to go yet", () => {
     expect(screen.getByRole("button", { name: "Publish" })).toBeDefined();
   });
 
-  it("gives any other failure in its own words, and no link", async () => {
-    const dialog = await openWith(fail("The server is busy.", 503));
+  it.each<[string, () => Promise<Result<PublishTargets>>, string]>([
+    ["the server refuses", async () => fail("The server is busy.", 503), "The server is busy."],
+    [
+      "no Git provider answers",
+      async () => succeed({ kind: "unavailable" }),
+      "The Git provider is not available.",
+    ],
+    [
+      "the question does not arrive",
+      async () => Promise.reject(new TypeError("Failed to fetch")),
+      "There is no connection to the server.",
+    ],
+  ])("says why there is no list where %s, and asks again", async (_case, answer, words) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchPublishTargets.mockImplementationOnce(answer);
+    fetchPublishTargets.mockResolvedValue(succeed({ kind: "unconnected", connectable: [] }));
+    render(<PublishDialog workspaceId="store" repositoryId="local-1" design="checkout" />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Publish to a repository" }));
 
-    expect(await dialog.findByText("The server is busy.")).toBeDefined();
-    expect(dialog.queryByRole("link")).toBeNull();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list your repositories");
+    expect(alert).toHaveTextContent(words);
+    expect(screen.queryByText(COMMITS)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText(/This deployment has no Git provider/)).toBeVisible();
   });
 });
 
@@ -159,16 +182,41 @@ describe("what publishing says when it ends", () => {
     expect(icon).toHaveClass("lucide-circle-check");
   });
 
-  it("says why in the dialog, where the changes are not committed", async () => {
-    publishTo.mockRejectedValue(new Error("Commit your changes first, then publish."));
+  it("says why in the dialog, and opens the commit form where the changes are not committed", async () => {
+    const openGitPanel = vi.fn();
+    window.addEventListener("kzkt:open-git-panel", openGitPanel, { once: true });
+    publishTo.mockRejectedValue(new AppFailure("uncommitted-changes", { branch: "main" }));
     await openWithTargets([DESIGNS]);
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Publish" }));
     const dialog = within(await screen.findByRole("dialog"));
 
-    expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "That could not be published. Commit your changes first, then publish.",
-    );
+    const alert = await dialog.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not publish the design");
+    expect(alert).toHaveTextContent("Your changes on main are not committed.");
     // The repository is still listed, so it can be tried again.
     expect(dialog.getByRole("button", { name: "Publish" })).toBeEnabled();
+
+    await user.click(dialog.getByRole("button", { name: "Commit" }));
+    expect(openGitPanel).toHaveBeenCalled();
+  });
+
+  it("offers the step at the Git provider, and remembers that it was open", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sessionStorage.clear();
+    const refused = { statusCode: 403, response: "Denied.", isFromGitProvider: true };
+    publishTo.mockRejectedValue({ code: "HttpError", data: refused });
+    await openWithTargets([DESIGNS]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Publish" }));
+
+    const link = await screen.findByRole("link", { name: "Add repositories" });
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+    });
+    await user.click(link);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("403 Forbidden");
+    expect(sessionStorage.getItem("kzkt.publish-return")).toBe("/designs/local/public/checkout");
   });
 });

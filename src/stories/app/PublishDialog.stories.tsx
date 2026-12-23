@@ -1,6 +1,8 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { PublishDialog } from "@/components/workspace/publish-dialog";
+import { succeed } from "@/shared/utils/result";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -64,5 +66,62 @@ export const NowhereToPublish: Story = {
       },
       { timeout: 5000 },
     );
+  },
+};
+
+const openPublish = async (canvasElement: HTMLElement) => {
+  const owner = within(canvasElement.ownerDocument.body);
+  await userEvent.click(owner.getByRole("button", { name: /publish to a repository/i }));
+  return owner;
+};
+
+/** The list could not be asked for, so there is a way to ask again. */
+export const NoListOfRepositories: Story = {
+  args: { fetchTargets: async () => succeed({ kind: "unavailable" }) },
+  play: async ({ canvasElement }) => {
+    const owner = await openPublish(canvasElement);
+
+    await expect(await owner.findByRole("alert")).toHaveTextContent(
+      "Could not list your repositories",
+    );
+    await expect(owner.getByRole("button", { name: "Try again" })).toBeVisible();
+  },
+};
+
+const UNCOMMITTED = { workspaceId: "story-publish-uncommitted", repositoryId: "local-uncommitted" };
+
+/** Publishing sends commits, so a change that is not committed stops it, and the way to commit is here. */
+export const ChangesNotCommitted: Story = {
+  args: {
+    ...UNCOMMITTED,
+    fetchTargets: async () =>
+      succeed({
+        kind: "listed",
+        targets: [
+          {
+            gitProvider: "github",
+            host: "github.com",
+            projectPath: "ada/designs",
+            defaultBranch: "main",
+            isPrivate: true,
+          },
+        ],
+        choosable: [],
+      }),
+  },
+  beforeEach: async () => {
+    const { workspaceId, repositoryId } = UNCOMMITTED;
+    await initRepository(workspaceId, repositoryId);
+    await writeFile(workspaceId, repositoryId, "checkout.design.yaml", "title: Checkout\n");
+  },
+  play: async ({ canvasElement }) => {
+    const owner = await openPublish(canvasElement);
+    await userEvent.click(await owner.findByRole("button", { name: "Publish" }));
+
+    await expect(await owner.findByRole("alert")).toHaveTextContent(
+      "Your changes on main are not committed.",
+    );
+    await expect(owner.getByRole("button", { name: "Commit" })).toBeVisible();
+    await waitFor(() => expect(owner.getByRole("button", { name: "Publish" })).toBeEnabled());
   },
 };

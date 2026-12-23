@@ -1,5 +1,7 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
+import { AppFailure } from "@/shared/errors/app-failure";
+import { toAppError } from "@/shared/errors/to-app-error";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { WrongKeyError } from "@/workspace/encrypted-file";
 import {
@@ -344,7 +346,8 @@ export const publishTo = async (
   // An edit reaches the disk a moment after somebody makes it.
   await waitForPendingWrites();
   if ((await readChanges(workspaceId, id)).length > 0) {
-    throw new Error("Commit your changes first, then publish.");
+    const current = await readCurrentBranch(workspaceId, id);
+    throw new AppFailure("uncommitted-changes", { branch: current });
   }
 
   const branch = (await readCurrentBranch(workspaceId, id)) ?? defaultBranch;
@@ -357,7 +360,9 @@ export const publishTo = async (
     await pushBranch(workspaceId, id, branch);
   } catch (error) {
     await removeOrigin(workspaceId, id);
-    throw error;
+    // The histories have no commit in common, so a second try is refused in the same way.
+    const isInUse = toAppError(error).code === "newer-commits";
+    throw isInUse ? new AppFailure("repository-in-use", { branch }) : error;
   }
 
   if (keptBranches.length > 0) await removeOrigin(workspaceId, id);
@@ -405,7 +410,7 @@ export const copyRepository = async ({
   const taken = await Promise.all(designs.map((name) => findDesignRepository(toWorkspaceId, name)));
   const takenName = designs.find((_, index) => taken[index] !== undefined);
   if (takenName !== undefined) {
-    throw new Error(`There is already a design called ${takenName} in that store.`);
+    throw new AppFailure("name-taken", { designName: takenName });
   }
 
   const source = getWorkspaceFilesystem(fromWorkspaceId).promises;

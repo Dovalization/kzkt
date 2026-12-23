@@ -53,7 +53,7 @@ describe("a copy of a repository between the stores of this browser", () => {
     await createSharedDesign("local-payments", "payments");
 
     await expect(copyToAccount("local-payments")).rejects.toThrow(
-      "There is already a design called payments in that store.",
+      "There is a design called payments already.",
     );
     await expect(
       getWorkspaceFilesystem(ACCOUNT).promises.readdir("/local-payments"),

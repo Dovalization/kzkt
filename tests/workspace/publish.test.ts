@@ -117,6 +117,20 @@ describe("publishing a design that had no remote", () => {
     );
   });
 
+  it("says that the repository is in use where it has commits of its own", async () => {
+    const workspace = freshWorkspace();
+    await scratch(workspace, "local-11");
+    pushBranch.mockReset();
+    pushBranch.mockRejectedValue(
+      Object.assign(new Error("Push rejected"), { code: "PushRejectedError" }),
+    );
+
+    await expect(publishTo(workspace, "local-11", ORIGIN, "main")).rejects.toMatchObject({
+      code: "repository-in-use",
+      facts: { branch: "main" },
+    });
+  });
+
   it("has no origin after a push that does not land, as before it", async () => {
     const workspace = freshWorkspace();
     await scratch(workspace, "local-5");
@@ -154,7 +168,7 @@ describe("work that publishing would lose", () => {
     pushBranch.mockReset();
 
     await expect(publishTo(workspace, "local-7", ORIGIN, "main")).rejects.toThrow(
-      "Commit your changes first, then publish.",
+      "Your changes on main are not committed.",
     );
 
     expect(pushBranch).not.toHaveBeenCalled();
@@ -174,7 +188,7 @@ describe("work that publishing would lose", () => {
     await writeFile(workspace, "local-8", DESIGN, "replicas: 9\n");
     land();
 
-    expect(await publishing).toBe("Commit your changes first, then publish.");
+    expect(await publishing).toContain("Your changes on main are not committed.");
     expect(pushBranch).not.toHaveBeenCalled();
   });
 
