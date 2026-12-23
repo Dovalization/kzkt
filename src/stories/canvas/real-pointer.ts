@@ -35,7 +35,7 @@ const SLOW_STEP_MS = 50;
 const STOP_MS = 300;
 const STILL_FRAMES = 5;
 
-const pause = (milliseconds: number): Promise<void> =>
+export const pause = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
