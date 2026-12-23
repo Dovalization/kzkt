@@ -47,7 +47,7 @@ export const Open: Story = {
  */
 export const StatusExplained: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /legend/i }));
+    await userEvent.click(canvas.getByRole("button", { name: "Help" }));
 
     const poolExhausted = await screen.findByRole("button", { name: /pool exhausted/i });
     await userEvent.click(poolExhausted);
@@ -71,7 +71,7 @@ export const StatusExplained: Story = {
  */
 export const SpeaksTheAppsVocabulary: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /legend/i }));
+    await userEvent.click(canvas.getByRole("button", { name: "Help" }));
 
     for (const label of Object.values(STATUS_LABEL)) {
       await expect(await screen.findByRole("button", { name: label })).toBeVisible();

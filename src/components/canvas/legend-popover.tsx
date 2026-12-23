@@ -2,14 +2,21 @@
 
 import { type ReactNode, useState } from "react";
 
-import { ChevronDown, CircleQuestionMark, Hourglass, RotateCwFadingClock, X } from "lucide-react";
+import {
+  Activity,
+  ChevronDown,
+  CircleQuestionMark,
+  Hourglass,
+  RotateCwFadingClock,
+  X,
+} from "lucide-react";
 
 import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { Separator } from "@/components/ui/separator";
+import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useKeyNames } from "@/components/ui/use-key-names";
 import {
   BACKGROUND_TONE,
@@ -21,188 +28,210 @@ import {
 import { cn } from "@/shared/utils/cn";
 
 import { STATUS_LABEL } from "./inspector/status";
+import { StatusIcon } from "./status-icon";
 import { WeaveSwatch } from "./weave-swatch";
 
 import type { Tone } from "@/shared/lib/colours";
-import type { LucideIcon } from "lucide-react";
+import type { NodeStatus } from "kzkt/primitives";
 
 /**
  * Everything the board draws that has to be learned rather than read off a label, plus the keyboard
  * shortcuts. A node's badges have no key here: their own hover teaches them, with the figure.
  */
+const GLYPH_CLASS = "size-3";
+
 interface ExplainedRowProps {
   marker: ReactNode;
   label: string;
   meaning: string;
 }
 
+interface Shortcut {
+  label: string;
+  /** Each key or gesture, in the order it is pressed. */
+  keys: readonly string[];
+}
+
+const ISSUE_MEANING =
+  "A rule found a problem. The Issues panel and the mark's hover panel say what to change.";
+
+const TAB_CLASS =
+  "flex-1 justify-center rounded-md border-b-0 py-1.5 data-active:bg-background data-active:shadow-sm";
+
 export function LegendPopover() {
   const keys = useKeyNames();
+  const shortcutSections: readonly { title: string; shortcuts: readonly Shortcut[] }[] = [
+    {
+      title: "Board",
+      shortcuts: [
+        { label: "Add a component", keys: [keys.primary, keys.shift, "P"] },
+        { label: "Open the board menu", keys: [keys.shift, "F10"] },
+        { label: "Connect", keys: ["Drag from a dot"] },
+        { label: "Select several", keys: ["Drag on open board"] },
+        { label: "Add to selection", keys: [keys.shift, "Click"] },
+        { label: "Delete selection", keys: ["Delete"] },
+        { label: "Undo", keys: [keys.primary, "Z"] },
+        { label: "Redo", keys: [keys.primary, keys.shift, "Z"] },
+      ],
+    },
+    {
+      title: "View",
+      shortcuts: [
+        { label: "Pan", keys: ["Wheel"] },
+        { label: "Zoom", keys: [keys.primary, "Wheel"] },
+        { label: "Zoom at the middle", keys: [keys.primary, "+", "−"] },
+        { label: "Zoom on a trackpad", keys: ["Pinch"] },
+      ],
+    },
+    {
+      title: "Inspector",
+      shortcuts: [
+        { label: "From a field to its source", keys: ["Tab"] },
+        { label: "Back to the field", keys: ["Esc"] },
+      ],
+    },
+  ];
+
   return (
     <Popover>
-      <PopoverTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label="Legend and shortcuts" />}
-      >
+      <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Help" />}>
         <CircleQuestionMark aria-hidden data-icon="inline-start" />
       </PopoverTrigger>
       <PopoverContent
-        aria-label="Legend"
         align="end"
         sideOffset={8}
-        className="max-h-(--available-height) w-72 overflow-y-auto"
+        className="max-h-(--available-height) w-72 gap-0 overflow-hidden p-0 ring-border"
       >
+        <PanelCardHeader>
+          <PopoverTitle render={<PanelCardTitle />}>Help</PopoverTitle>
+        </PanelCardHeader>
         {/*
-          Each row opens IN PLACE rather than into a second floating panel.
-          Hovering a row inside an already-open popover used to put a third
-          surface on screen beside the second, which is a lot of chrome for one
-          sentence — and it was the app's only hover-inside-a-click surface.
-          Expanding here is the same disclosure the scenario brief and the
-          request class panel use, and it stays open while a user looks at the board.
+          Tabs and not a segmented control: this changes which panel is on screen and chooses no
+          value. An arrow key moves to the other tab and shows it, and Tab goes on into its rows.
         */}
-        <LegendSection title="Status">
-          {STATUS_KEY.map((level) => (
-            <ExplainedRow
-              key={level}
-              marker={<StatusDot tone={STATUS_COLOUR[level]} />}
-              label={STATUS_LABEL[level]}
-              meaning={STATUS_MEANING[level]}
-            />
-          ))}
-          <ExplainedRow
-            marker={<MarkDisc tone={STATUS_COLOUR.saturated} Icon={X} />}
-            label="Failing"
-            meaning={FAILING_MEANING}
-          />
-        </LegendSection>
+        <Tabs defaultValue="marks" className="min-h-0">
+          <TabsList
+            activateOnFocus
+            className="m-3 mb-1 shrink-0 rounded-lg border border-input bg-muted/40 p-0.5"
+          >
+            <TabsTab value="marks" className={TAB_CLASS}>
+              Marks
+            </TabsTab>
+            <TabsTab value="shortcuts" className={TAB_CLASS}>
+              Shortcuts
+            </TabsTab>
+          </TabsList>
 
-        <Separator />
-
-        <LegendSection title="Traffic">
           {/*
-            ONE row, because there is one weave. Reads and writes rode two
-            tracks with two densities until a single track replaced them; which
-            kinds an edge carries is stated in words in its panel now.
+            Each row opens IN PLACE rather than into a second floating panel, so it stays open
+            while a user looks at the board.
           */}
-          <LegendRow>
-            <WeaveSwatch />
-            <span className="text-muted-foreground">Moving</span>
-          </LegendRow>
-          <ExplainedRow
-            marker={<WeaveSwatch tone={TRACK_COLOUR.retrying} />}
-            label="Retrying"
-            meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
-          />
-          <ExplainedRow
-            marker={<WeaveSwatch tone={TRACK_COLOUR.failing} />}
-            label="Failing calls"
-            meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
-          />
-        </LegendSection>
+          <TabsPanel value="marks" className="min-h-0 overflow-y-auto">
+            <LegendSection title="Nodes">
+              {STATUS_KEY.map((status) => (
+                <ExplainedRow
+                  key={status}
+                  marker={<StatusMark status={status} />}
+                  label={STATUS_LABEL[status]}
+                  meaning={STATUS_MEANING[status]}
+                />
+              ))}
+              <ExplainedRow
+                marker={
+                  <MarkDisc tone={STATUS_COLOUR.saturated}>
+                    <X className={GLYPH_CLASS} strokeWidth={3} />
+                  </MarkDisc>
+                }
+                label="Failing"
+                meaning={FAILING_MEANING}
+              />
+            </LegendSection>
 
-        <Separator />
+            <LegendSection title="Edges">
+              {/*
+                ONE row, because there is one weave. Which kinds an edge carries is stated in
+                words in its panel.
+              */}
+              <LegendRow>
+                <EdgeMarker>
+                  <WeaveSwatch />
+                </EdgeMarker>
+                <span className="text-muted-foreground">Moving</span>
+              </LegendRow>
+              <ExplainedRow
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR.retrying} />
+                  </EdgeMarker>
+                }
+                label="Retrying"
+                meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
+              />
+              <ExplainedRow
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR.failing} />
+                  </EdgeMarker>
+                }
+                label="Failing"
+                meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
+              />
+              <ExplainedRow
+                marker={
+                  <EdgeMarker>
+                    <MarkDisc tone={MODE_COLOUR}>
+                      <RotateCwFadingClock className={GLYPH_CLASS} strokeWidth={3} />
+                    </MarkDisc>
+                  </EdgeMarker>
+                }
+                label="Asynchronous"
+                meaning="The caller does not wait for this call."
+              />
+              <ExplainedRow
+                marker={
+                  <EdgeMarker>
+                    <MarkDisc tone={MODE_COLOUR}>
+                      <Hourglass className={GLYPH_CLASS} strokeWidth={3} />
+                    </MarkDisc>
+                  </EdgeMarker>
+                }
+                label="Awaited"
+                meaning="Asynchronous, and the caller waits for the reply."
+              />
+            </LegendSection>
 
-        <LegendSection title="On an edge">
-          <ExplainedRow
-            marker={<MarkDisc tone={SEVERITY_COLOUR.error} Icon={X} />}
-            label="Finding"
-            meaning="A rule found a problem with this edge. The Issues panel and the edge's hover panel say what to change."
-          />
-          <ExplainedRow
-            marker={<MarkDisc tone={MODE_COLOUR} Icon={RotateCwFadingClock} />}
-            label="Asynchronous"
-            meaning="The caller does not wait for this call."
-          />
-          <ExplainedRow
-            marker={<MarkDisc tone={MODE_COLOUR} Icon={Hourglass} />}
-            label="Awaited"
-            meaning="Asynchronous, and the caller waits for the reply."
-          />
-        </LegendSection>
+            <LegendSection title="Issues">
+              <ExplainedRow
+                marker={
+                  <MarkDisc tone={SEVERITY_COLOUR.error}>
+                    <X className={GLYPH_CLASS} strokeWidth={3} />
+                  </MarkDisc>
+                }
+                label="Error"
+                meaning={ISSUE_MEANING}
+              />
+              <ExplainedRow
+                marker={
+                  <MarkDisc tone={SEVERITY_COLOUR.warn}>
+                    <WarningGlyph />
+                  </MarkDisc>
+                }
+                label="Warning"
+                meaning={ISSUE_MEANING}
+              />
+            </LegendSection>
+          </TabsPanel>
 
-        <Separator />
-
-        <LegendSection title="Shortcuts">
-          <LegendRow>
-            <span className="text-muted-foreground">Add a component</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.primary}</Kbd>
-              <Kbd>{keys.shift}</Kbd>
-              <Kbd>P</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Open the board menu</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.shift}</Kbd>
-              <Kbd>F10</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Connect</span>
-            <Kbd className="ml-auto">Drag from a dot</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Marquee select</span>
-            <Kbd className="ml-auto">Drag on open board</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Pan</span>
-            <Kbd className="ml-auto">Wheel</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Zoom at the middle</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.primary}</Kbd>
-              <Kbd>+</Kbd>
-              <Kbd>−</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Zoom at the pointer</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.primary}</Kbd>
-              <Kbd>Wheel</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Zoom on a trackpad</span>
-            <Kbd className="ml-auto">Pinch</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Undo</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.primary}</Kbd>
-              <Kbd>Z</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Redo</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.primary}</Kbd>
-              <Kbd>{keys.shift}</Kbd>
-              <Kbd>Z</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Delete selection</span>
-            <Kbd className="ml-auto">Delete</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Add to selection</span>
-            <KbdGroup className="ml-auto">
-              <Kbd>{keys.shift}</Kbd>
-              <Kbd>Click</Kbd>
-            </KbdGroup>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">A setting&apos;s source, from its field</span>
-            <Kbd className="ml-auto">Tab</Kbd>
-          </LegendRow>
-          <LegendRow>
-            <span className="text-muted-foreground">Back to the field</span>
-            <Kbd className="ml-auto">Esc</Kbd>
-          </LegendRow>
-        </LegendSection>
+          <TabsPanel value="shortcuts" className="min-h-0 overflow-y-auto">
+            {shortcutSections.map(({ title, shortcuts }) => (
+              <LegendSection key={title} title={title}>
+                {shortcuts.map((shortcut) => (
+                  <ShortcutRow key={shortcut.label} {...shortcut} />
+                ))}
+              </LegendSection>
+            ))}
+          </TabsPanel>
+        </Tabs>
       </PopoverContent>
     </Popover>
   );
@@ -217,7 +246,7 @@ export function LegendPopover() {
  * A node's words, not an edge's. "retrying" names an attempt count that only exists on a track, and
  * `node-badges.ts` and `edge-badges.ts` are two modules for exactly that reason.
  */
-const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
+const STATUS_KEY: NodeStatus[] = [
   "healthy",
   "queueing",
   "limited",
@@ -229,8 +258,8 @@ const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
 
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0">
-      <SectionHeading className="cursor-default">{title}</SectionHeading>
+    <div className="flex flex-col gap-1.5 border-b border-border p-3 last:border-b-0">
+      <h3 className="cursor-default font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -240,23 +269,78 @@ function LegendRow({ children }: { children: ReactNode }) {
   return <div className="flex cursor-default items-center gap-2 text-sm">{children}</div>;
 }
 
-function StatusDot({ tone }: { tone: Tone }) {
+function ShortcutRow({ label, keys }: Shortcut) {
   return (
-    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", BACKGROUND_TONE[tone])} />
+    <LegendRow>
+      <span className="text-muted-foreground">{label}</span>
+      <KbdGroup className="ml-auto">
+        {keys.map((key) => (
+          <Kbd key={key}>{key}</Kbd>
+        ))}
+      </KbdGroup>
+    </LegendRow>
+  );
+}
+
+/** A healthy node and one with no traffic have no disc on the board, and so none here. */
+function StatusMark({ status }: { status: NodeStatus }) {
+  if (status === "healthy") {
+    return <Activity aria-hidden className="size-4.5 shrink-0 p-px text-muted-foreground" />;
+  }
+  if (status === "idle") {
+    return (
+      <StatusIcon
+        aria-hidden
+        status={status}
+        className="size-4.5 shrink-0 p-px text-muted-foreground"
+      />
+    );
+  }
+
+  return (
+    <MarkDisc tone={STATUS_COLOUR[status]}>
+      <StatusIcon status={status} className={GLYPH_CLASS} strokeWidth={2.5} />
+    </MarkDisc>
   );
 }
 
 /** A disc with a glyph knocked out of it, as the board draws a mark. */
-function MarkDisc({ tone, Icon }: { tone: Tone; Icon: LucideIcon }) {
+function MarkDisc({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "flex size-3.5 shrink-0 items-center justify-center rounded-full text-background",
+        "flex size-4.5 shrink-0 items-center justify-center rounded-full text-background",
         BACKGROUND_TONE[tone],
       )}
     >
-      <Icon className="size-2.5" strokeWidth={3} />
+      {children}
+    </span>
+  );
+}
+
+/** The mark of a warning on the board: its "!" alone, on the whole disc. */
+function WarningGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.9}
+      strokeLinecap="round"
+      className="size-full"
+    >
+      <path d="M12 5.6v7.6" />
+      <circle cx={12} cy={18} r={0.3} />
+    </svg>
+  );
+}
+
+/** As wide as a weave, so that a disc stands under the middle of the weaves. */
+function EdgeMarker({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden className="flex w-10 shrink-0 items-center justify-center">
+      {children}
     </span>
   );
 }
