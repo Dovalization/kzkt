@@ -12,24 +12,42 @@ import type { Point, WorldRect } from "./projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-/** One drawing for every size: the caller scales this box, so the shape is 5 to 3 everywhere. */
+/** One drawing for every size: the caller scales this box, so the positions are the same everywhere. */
 export const MINIATURE_BOX = { width: 380, height: 228 } as const;
 
-/** Room around the drawing, in box units. The bottom half of `y` is where a name goes. */
-const PADDING = { x: 38, y: 50 };
-const MAX_CREST_RADIUS = 19;
-const MAX_EDGE_WIDTH = 3;
+/**
+ * A crest has a size for each class of drawing, in box units. The row's drawing is small on
+ * screen, so its crest is larger in the box than the preview's, where a name stands beside it.
+ */
+export const MINIATURE_CREST_RADIUS = { thumbnail: 17, preview: 15 } as const;
+
+export type MiniatureVariant = keyof typeof MINIATURE_CREST_RADIUS;
+
 const NAME_FONT_SIZE = 11;
 const NAME_MAX_WIDTH = 64;
-const NAME_LINE_HEIGHT_RATIO = 1.2;
+const NAME_LINE_HEIGHT = NAME_FONT_SIZE * 1.2;
 const NAME_GAP = 2;
 /** IBM Plex Sans at 500 averages a little over half an em, so a name's box is a bound and not a measure. */
 const GLYPH_WIDTH_PER_EM = 0.58;
+
+/** The room around the drawing: one crest and its name, and no more. */
+export const MINIATURE_MIN_CLEARANCE = {
+  side: NAME_MAX_WIDTH / 2 + NAME_GAP,
+  top: MINIATURE_CREST_RADIUS.thumbnail + NAME_GAP,
+  bottom: MINIATURE_CREST_RADIUS.preview + NAME_GAP + NAME_LINE_HEIGHT * 2 + NAME_GAP,
+} as const;
+
+const REGION = {
+  minX: MINIATURE_MIN_CLEARANCE.side,
+  maxX: MINIATURE_BOX.width - MINIATURE_MIN_CLEARANCE.side,
+  minY: MINIATURE_MIN_CLEARANCE.top,
+  maxY: MINIATURE_BOX.height - MINIATURE_MIN_CLEARANCE.bottom,
+};
 /** A crest drawn at the board's own size would be a dot, so the miniature draws it this large in world units. */
 const CREST_WORLD_RADIUS = 72;
 /** No design is drawn larger than one three columns wide, so one node or two do not fill the box. */
 const COLUMN_PITCH = CARD_SIZE.width + COLUMN_GAP;
-const MAX_SCALE = (MINIATURE_BOX.width - PADDING.x * 2) / (COLUMN_PITCH * 2);
+const MAX_SCALE = (REGION.maxX - REGION.minX) / (COLUMN_PITCH * 2);
 
 export interface MiniatureCrest {
   nodeId: string;
@@ -46,8 +64,9 @@ export interface MiniatureName {
   nodeId: string;
   /** One or two, broken as the board breaks a card's name. */
   lines: string[];
-  /** The middle of the first line's baseline. */
+  /** The point of the first line's baseline that `textAnchor` names. */
   anchor: Point;
+  textAnchor: "start" | "middle" | "end";
   lineHeightUnits: number;
 }
 
@@ -55,10 +74,10 @@ export interface MiniatureName {
 export interface Miniature {
   crests: MiniatureCrest[];
   edges: MiniatureEdge[];
-  /** Only the names that touch no other name and no other crest. The padding keeps each inside the box. */
+  /** For the preview: each name in the first free place round its crest, and no name with none. */
   names: MiniatureName[];
-  crestRadius: number;
-  edgeWidth: number;
+  /** Below one when the design is dense: each class's crest and line shrink by it. */
+  markShare: number;
   nameFontSizeUnits: number;
 }
 
@@ -86,12 +105,10 @@ const getPointsBounds = (points: readonly Point[]): WorldRect => ({
 });
 
 const getScaleToFit = (bounds: WorldRect): number => {
-  const availableWidth = MINIATURE_BOX.width - PADDING.x * 2;
-  const availableHeight = MINIATURE_BOX.height - PADDING.y * 2;
   const spanWidth = bounds.maxX - bounds.minX;
   const spanHeight = bounds.maxY - bounds.minY;
-  const widthScale = spanWidth > 0 ? availableWidth / spanWidth : MAX_SCALE;
-  const heightScale = spanHeight > 0 ? availableHeight / spanHeight : MAX_SCALE;
+  const widthScale = spanWidth > 0 ? (REGION.maxX - REGION.minX) / spanWidth : MAX_SCALE;
+  const heightScale = spanHeight > 0 ? (REGION.maxY - REGION.minY) / spanHeight : MAX_SCALE;
 
   return Math.min(widthScale, heightScale, MAX_SCALE);
 };
@@ -111,6 +128,12 @@ const isTouching = (left: WorldRect, right: WorldRect): boolean =>
   left.minY < right.maxY + NAME_GAP &&
   right.minY < left.maxY + NAME_GAP;
 
+const isInsideBox = (rect: WorldRect): boolean =>
+  rect.minX >= 0 &&
+  rect.maxX <= MINIATURE_BOX.width &&
+  rect.minY >= 0 &&
+  rect.maxY <= MINIATURE_BOX.height;
+
 const buildCrestRect = (centre: Point, radius: number): WorldRect => ({
   minX: centre.x - radius,
   maxX: centre.x + radius,
@@ -118,73 +141,122 @@ const buildCrestRect = (centre: Point, radius: number): WorldRect => ({
   maxY: centre.y + radius,
 });
 
-interface NameCandidate {
+const buildSegmentRects = (edge: MiniatureEdge): WorldRect[] =>
+  edge.points.slice(1).map((end, index) => getPointsBounds([edge.points[index] ?? end, end]));
+
+interface NamePlace {
   name: MiniatureName;
   rect: WorldRect;
 }
 
-const buildNameCandidate = (
+/** Below, beside and above the crest, in the order a name tries them. */
+const buildNamePlaces = (
   crest: MiniatureCrest,
-  label: string,
+  lines: string[],
   crestRadius: number,
-): NameCandidate => {
-  const lines = buildNodeLabelLines(label, getNameWidth, NAME_MAX_WIDTH);
-  const halfWidth = Math.max(...lines.map(getNameWidth)) / 2;
-  const lineHeightUnits = NAME_FONT_SIZE * NAME_LINE_HEIGHT_RATIO;
-  const top = crest.centre.y + crestRadius + NAME_GAP;
-  const baseline = top + NAME_FONT_SIZE;
-
-  return {
+): NamePlace[] => {
+  const width = Math.max(...lines.map(getNameWidth));
+  const height = NAME_LINE_HEIGHT * lines.length;
+  const { x, y } = crest.centre;
+  const reach = crestRadius + NAME_GAP;
+  const sideTop = y - height / 2;
+  const toPlace = (
+    textAnchor: MiniatureName["textAnchor"],
+    anchorX: number,
+    rect: WorldRect,
+  ): NamePlace => ({
     name: {
       nodeId: crest.nodeId,
       lines,
-      anchor: { x: crest.centre.x, y: baseline },
-      lineHeightUnits,
+      anchor: { x: anchorX, y: rect.minY + NAME_FONT_SIZE },
+      textAnchor,
+      lineHeightUnits: NAME_LINE_HEIGHT,
     },
-    rect: {
-      minX: crest.centre.x - halfWidth,
-      maxX: crest.centre.x + halfWidth,
-      minY: top,
-      maxY: top + lineHeightUnits * lines.length,
-    },
-  };
+    rect,
+  });
+
+  return [
+    toPlace("middle", x, {
+      minX: x - width / 2,
+      maxX: x + width / 2,
+      minY: y + reach,
+      maxY: y + reach + height,
+    }),
+    toPlace("start", x + reach, {
+      minX: x + reach,
+      maxX: x + reach + width,
+      minY: sideTop,
+      maxY: sideTop + height,
+    }),
+    toPlace("end", x - reach, {
+      minX: x - reach - width,
+      maxX: x - reach,
+      minY: sideTop,
+      maxY: sideTop + height,
+    }),
+    toPlace("middle", x, {
+      minX: x - width / 2,
+      maxX: x + width / 2,
+      minY: y - reach - height,
+      maxY: y - reach,
+    }),
+  ];
 };
 
-/** Both names of a touching pair go, so which one stays never depends on the order of the nodes. */
-const selectFreeNames = (
-  candidates: readonly NameCandidate[],
-  crests: readonly MiniatureCrest[],
-  crestRadius: number,
-): MiniatureName[] =>
-  candidates
-    .filter((candidate, index) => {
-      const isTouchingName = candidates.some(
-        (other, otherIndex) => otherIndex !== index && isTouching(candidate.rect, other.rect),
-      );
-      const isTouchingCrest = crests.some(
-        (crest) =>
-          crest.nodeId !== candidate.name.nodeId &&
-          isTouching(candidate.rect, buildCrestRect(crest.centre, crestRadius)),
-      );
+interface NameObstacles {
+  crestRects: { nodeId: string; rect: WorldRect }[];
+  edgeRects: WorldRect[];
+}
 
-      return !isTouchingName && !isTouchingCrest;
-    })
-    .map((candidate) => candidate.name);
+/**
+ * Names go top to bottom and left to right on the drawing, so the order of the nodes in the
+ * file changes nothing. Each takes its first place that is clear of every crest, every name
+ * already placed and every edge, else its first place that is clear of all but the edges.
+ * A name with neither is left out.
+ */
+const placeNames = (
+  placesByCrest: { crest: MiniatureCrest; places: NamePlace[] }[],
+  obstacles: NameObstacles,
+): MiniatureName[] => {
+  const ordered = [...placesByCrest].sort(
+    (left, right) =>
+      left.crest.centre.y - right.crest.centre.y ||
+      left.crest.centre.x - right.crest.centre.x ||
+      left.crest.nodeId.localeCompare(right.crest.nodeId),
+  );
+
+  return ordered
+    .reduce<NamePlace[]>((placed, { crest, places }) => {
+      const isClearOfMarks = (place: NamePlace): boolean =>
+        isInsideBox(place.rect) &&
+        obstacles.crestRects.every(
+          ({ nodeId, rect }) => nodeId === crest.nodeId || !isTouching(place.rect, rect),
+        ) &&
+        placed.every((other) => !isTouching(place.rect, other.rect));
+      const isClearOfEdges = (place: NamePlace): boolean =>
+        obstacles.edgeRects.every((rect) => !isTouching(place.rect, rect));
+      const chosen =
+        places.find((place) => isClearOfMarks(place) && isClearOfEdges(place)) ??
+        places.find(isClearOfMarks);
+
+      return chosen ? [...placed, chosen] : placed;
+    }, [])
+    .map((place) => place.name);
+};
 
 const EMPTY_MINIATURE: Miniature = {
   crests: [],
   edges: [],
   names: [],
-  crestRadius: MAX_CREST_RADIUS,
-  edgeWidth: MAX_EDGE_WIDTH,
+  markShare: 1,
   nameFontSizeUnits: NAME_FONT_SIZE,
 };
 
 /**
  * The design as one small drawing: a crest at each card's centre, and each edge on the route
- * the board draws, joined to the crests at its ends. Fitted to `MINIATURE_BOX` and centred.
- * Positions, routes and names come from the board's own functions, so a miniature cannot
- * disagree with the board.
+ * the board draws, joined to the crests at its ends. Fitted to `MINIATURE_BOX` within its
+ * margin and centred there. Positions, routes and names come from the board's own functions,
+ * so a miniature cannot disagree with the board.
  */
 export const buildMiniature = (
   design: Design,
@@ -211,32 +283,49 @@ export const buildMiniature = (
     ...worldEdges.flatMap(({ points }) => points),
   ]);
   const scale = getScaleToFit(bounds);
-  const middle = { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
+  const worldMiddle = { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
+  const regionMiddle = { x: (REGION.minX + REGION.maxX) / 2, y: (REGION.minY + REGION.maxY) / 2 };
   // World y grows up the board, and an SVG's grows down the box.
   const toBoxPoint = (point: Point): Point => ({
-    x: MINIATURE_BOX.width / 2 + (point.x - middle.x) * scale,
-    y: MINIATURE_BOX.height / 2 - (point.y - middle.y) * scale,
+    x: regionMiddle.x + (point.x - worldMiddle.x) * scale,
+    y: regionMiddle.y - (point.y - worldMiddle.y) * scale,
   });
 
-  const crestRadius = Math.min(MAX_CREST_RADIUS, scale * CREST_WORLD_RADIUS);
+  const markShare = Math.min(1, (scale * CREST_WORLD_RADIUS) / MINIATURE_CREST_RADIUS.thumbnail);
+  const nameCrestRadius = MINIATURE_CREST_RADIUS.preview * markShare;
   const crests = placedNodes.map(({ node, position }) => ({
     nodeId: node.id,
     componentId: node.componentId,
     centre: toBoxPoint(position),
   }));
-  const nameCandidates = crests.map((crest) =>
-    buildNameCandidate(crest, getNodeDisplayName(crest.nodeId, design, components), crestRadius),
-  );
+  const edges = worldEdges.map(({ edgeId, points }) => ({
+    edgeId,
+    points: removeRepeatedPoints(points.map(toBoxPoint)),
+  }));
+  const placesByCrest = crests.map((crest) => ({
+    crest,
+    places: buildNamePlaces(
+      crest,
+      buildNodeLabelLines(
+        getNodeDisplayName(crest.nodeId, design, components),
+        getNameWidth,
+        NAME_MAX_WIDTH,
+      ),
+      nameCrestRadius,
+    ),
+  }));
 
   return {
     crests,
-    edges: worldEdges.map(({ edgeId, points }) => ({
-      edgeId,
-      points: removeRepeatedPoints(points.map(toBoxPoint)),
-    })),
-    names: selectFreeNames(nameCandidates, crests, crestRadius),
-    crestRadius,
-    edgeWidth: (MAX_EDGE_WIDTH * crestRadius) / MAX_CREST_RADIUS,
+    edges,
+    names: placeNames(placesByCrest, {
+      crestRects: crests.map(({ nodeId, centre }) => ({
+        nodeId,
+        rect: buildCrestRect(centre, nameCrestRadius),
+      })),
+      edgeRects: edges.flatMap(buildSegmentRects),
+    }),
+    markShare,
     nameFontSizeUnits: NAME_FONT_SIZE,
   };
 };

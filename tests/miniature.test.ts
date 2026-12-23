@@ -3,7 +3,12 @@ import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loa
 import { describe, expect, it } from "vitest";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { buildMiniature, MINIATURE_BOX } from "@/board/miniature";
+import {
+  buildMiniature,
+  MINIATURE_BOX,
+  MINIATURE_CREST_RADIUS,
+  MINIATURE_MIN_CLEARANCE,
+} from "@/board/miniature";
 
 import { tree } from "./bench/designs";
 
@@ -14,6 +19,14 @@ const COMPONENTS = buildComponentRegistry();
 const STARTERS = [...buildScenarioRegistry().values()]
   .filter((scenario) => scenario.starter !== undefined)
   .map(buildStarterDesign);
+const [FIRST_STARTER] = STARTERS;
+if (!FIRST_STARTER) throw new Error("the corpus has a starter");
+
+const REGION = {
+  width: MINIATURE_BOX.width - MINIATURE_MIN_CLEARANCE.side * 2,
+  height: MINIATURE_BOX.height - MINIATURE_MIN_CLEARANCE.top - MINIATURE_MIN_CLEARANCE.bottom,
+};
+const LARGEST_CREST_RADIUS = Math.max(...Object.values(MINIATURE_CREST_RADIUS));
 
 const service = (id: string, label: string): NodeInstance => ({
   id,
@@ -22,42 +35,42 @@ const service = (id: string, label: string): NodeInstance => ({
   label,
 });
 
-const placed = (nodes: NodeInstance[], positions: Record<string, { x: number; y: number }>) =>
+const placed = (nodes: NodeInstance[], positions: NonNullable<Design["layout"]>) =>
   ({ title: "Placed", nodes, edges: [], layout: positions }) satisfies Design;
 
-const getDrawnPoints = (miniature: Miniature) => [
-  ...miniature.crests.map((crest) => crest.centre),
-  ...miniature.edges.flatMap((edge) => edge.points),
-];
-
-const isInsideBox = (miniature: Miniature): boolean =>
-  miniature.crests.every(
-    ({ centre }) =>
-      centre.x - miniature.crestRadius >= 0 &&
-      centre.x + miniature.crestRadius <= MINIATURE_BOX.width &&
-      centre.y - miniature.crestRadius >= 0 &&
-      centre.y + miniature.crestRadius <= MINIATURE_BOX.height,
-  ) &&
-  miniature.edges.every((edge) =>
-    edge.points.every(
-      (point) =>
-        point.x >= 0 &&
-        point.x <= MINIATURE_BOX.width &&
-        point.y >= 0 &&
-        point.y <= MINIATURE_BOX.height,
-    ),
-  );
-
-const getDrawnMiddle = (miniature: Miniature) => {
-  const points = getDrawnPoints(miniature);
+const getDrawnBounds = (miniature: Miniature) => {
+  const points = [
+    ...miniature.crests.map((crest) => crest.centre),
+    ...miniature.edges.flatMap((edge) => edge.points),
+  ];
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
 
   return {
-    x: (Math.min(...xs) + Math.max(...xs)) / 2,
-    y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
   };
 };
+
+const isInsideBox = (miniature: Miniature): boolean => {
+  const radius = LARGEST_CREST_RADIUS * miniature.markShare;
+  const bounds = getDrawnBounds(miniature);
+
+  return (
+    bounds.minX - radius >= 0 &&
+    bounds.maxX + radius <= MINIATURE_BOX.width &&
+    bounds.minY - radius >= 0 &&
+    bounds.maxY + radius <= MINIATURE_BOX.height
+  );
+};
+
+const sortByNode = (names: Miniature["names"]): Miniature["names"] =>
+  [...names].sort((left, right) => left.nodeId.localeCompare(right.nodeId));
+
+const getNamedNodeIds = (miniature: Miniature): string[] =>
+  miniature.names.map((name) => name.nodeId).sort();
 
 describe("a design's miniature", () => {
   it("has one shape, five to three, which every size scales", () => {
@@ -65,26 +78,26 @@ describe("a design's miniature", () => {
   });
 
   it.each(STARTERS.map((design) => [design.title, design] as const))(
-    "fits %s inside the box, centred",
+    "fits %s to its margin of one crest and its name, centred across",
     (_title, design) => {
       const miniature = buildMiniature(design, COMPONENTS);
-      const middle = getDrawnMiddle(miniature);
+      const bounds = getDrawnBounds(miniature);
+      const widthShare = (bounds.maxX - bounds.minX) / REGION.width;
+      const heightShare = (bounds.maxY - bounds.minY) / REGION.height;
 
       expect(miniature.crests).toHaveLength(design.nodes.length);
       expect(miniature.edges).toHaveLength(design.edges.length);
       expect(isInsideBox(miniature)).toBe(true);
-      expect(middle.x).toBeCloseTo(MINIATURE_BOX.width / 2);
-      expect(middle.y).toBeCloseTo(MINIATURE_BOX.height / 2);
+      expect(Math.max(widthShare, heightShare)).toBeCloseTo(1);
+      expect((bounds.minX + bounds.maxX) / 2).toBeCloseTo(MINIATURE_BOX.width / 2);
     },
   );
 
   it("joins each edge to the crests at its two ends", () => {
-    const [design] = STARTERS;
-    if (!design) throw new Error("the corpus has a starter");
-    const miniature = buildMiniature(design, COMPONENTS);
+    const miniature = buildMiniature(FIRST_STARTER, COMPONENTS);
     const centreOf = new Map(miniature.crests.map((crest) => [crest.nodeId, crest.centre]));
 
-    design.edges.forEach((edge) => {
+    FIRST_STARTER.edges.forEach((edge) => {
       const points = miniature.edges.find((each) => each.edgeId === edge.id)?.points ?? [];
 
       expect(points[0]).toEqual(centreOf.get(edge.from.nodeId));
@@ -92,31 +105,53 @@ describe("a design's miniature", () => {
     });
   });
 
-  it("names each node whose name has room", () => {
+  it("puts a name below its crest when there is room", () => {
     const apart = placed([service("api", "Orders"), service("db", "Ledger")], {
       api: { x: 0, y: 0 },
       db: { x: 600, y: 0 },
     });
+    const miniature = buildMiniature(apart, COMPONENTS);
+    const crestOf = new Map(miniature.crests.map((crest) => [crest.nodeId, crest.centre]));
 
-    expect(buildMiniature(apart, COMPONENTS).names.map((name) => name.lines)).toEqual([
-      ["Orders"],
-      ["Ledger"],
-    ]);
+    expect(miniature.names.map((name) => name.lines)).toEqual([["Orders"], ["Ledger"]]);
+    miniature.names.forEach((name) => {
+      expect(name.textAnchor).toBe("middle");
+      expect(name.anchor.y).toBeGreaterThan(crestOf.get(name.nodeId)?.y ?? Infinity);
+    });
   });
 
-  it("names neither of two nodes whose names would touch, whatever their order", () => {
+  it("puts a name beside its crest when the place below is taken, whatever the order of the nodes", () => {
     const nodes = [
       service("api", "Order intake service"),
       service("db", "Order ledger service"),
       service("far", "Search"),
     ];
     const positions = { api: { x: 0, y: 0 }, db: { x: 120, y: 0 }, far: { x: 1200, y: 0 } };
-
     const forwards = buildMiniature(placed(nodes, positions), COMPONENTS);
     const backwards = buildMiniature(placed([...nodes].reverse(), positions), COMPONENTS);
 
-    expect(forwards.names.map((name) => name.nodeId)).toEqual(["far"]);
-    expect(backwards.names.map((name) => name.nodeId)).toEqual(["far"]);
+    expect(getNamedNodeIds(forwards)).toEqual(["api", "db", "far"]);
+    const besideName = forwards.names.find((name) => name.nodeId === "db");
+    const besideCrest = forwards.crests.find((crest) => crest.nodeId === "db");
+    expect(besideName?.textAnchor).toBe("start");
+    expect(besideName?.anchor.x).toBeGreaterThan(besideCrest?.centre.x ?? Infinity);
+    expect(sortByNode(backwards.names)).toEqual(sortByNode(forwards.names));
+  });
+
+  it("leaves out a name with no free place round its crest", () => {
+    const positions: NonNullable<Design["layout"]> = {
+      north: { x: 100, y: 100 },
+      west: { x: 0, y: 0 },
+      centre: { x: 100, y: 0 },
+      east: { x: 200, y: 0 },
+      south: { x: 100, y: -100 },
+    };
+    const crowded = placed(
+      Object.keys(positions).map((id) => service(id, `The ${id} service`)),
+      positions,
+    );
+
+    expect(getNamedNodeIds(buildMiniature(crowded, COMPONENTS))).not.toContain("centre");
   });
 
   it("draws nothing for an empty design", () => {
@@ -127,16 +162,13 @@ describe("a design's miniature", () => {
     expect(miniature.names).toEqual([]);
   });
 
-  it("centres one node", () => {
+  it("centres one node across", () => {
     const one = buildMiniature(
       placed([service("api", "Orders")], { api: { x: 500, y: -300 } }),
       COMPONENTS,
     );
 
-    expect(one.crests[0]?.centre).toEqual({
-      x: MINIATURE_BOX.width / 2,
-      y: MINIATURE_BOX.height / 2,
-    });
+    expect(one.crests[0]?.centre.x).toBeCloseTo(MINIATURE_BOX.width / 2);
   });
 
   it("draws two nodes no farther apart than the first two of three in a row", () => {
@@ -170,13 +202,11 @@ describe("a design's miniature", () => {
     const bare = tree(250);
     const { layout, routes } = buildLayeredLayout(bare);
     const large = buildMiniature({ ...bare, layout, ...(routes ? { routes } : {}) }, COMPONENTS);
-    const [starter] = STARTERS;
-    if (!starter) throw new Error("the corpus has a starter");
 
     expect(large.crests).toHaveLength(bare.nodes.length);
     expect(large.edges).toHaveLength(bare.edges.length);
     expect(isInsideBox(large)).toBe(true);
-    expect(large.crestRadius).toBeLessThan(buildMiniature(starter, COMPONENTS).crestRadius);
+    expect(large.markShare).toBeLessThan(buildMiniature(FIRST_STARTER, COMPONENTS).markShare);
     expect(large.names.length).toBeLessThan(bare.nodes.length);
   });
 });
