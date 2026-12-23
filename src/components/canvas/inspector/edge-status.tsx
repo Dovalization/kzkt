@@ -78,7 +78,8 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
   const now = readings.statusCell;
   const kinds = toRequestClassKinds(workload);
   const carried = splitCarried(state, kinds);
-  const bar = <LoadBar readRps={carried.readRps} writeRps={carried.writeRps} />;
+  const isCarrying = carried.readRps + carried.writeRps > 0;
+  const bar = isCarrying && <LoadBar readRps={carried.readRps} writeRps={carried.writeRps} />;
   const carries = readings.all.find((reading) => reading.label === "Carries");
   const corner = carries && { figure: carries.value, name: carries.source ?? carries.label };
 
