@@ -11,7 +11,7 @@ import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { readCurrentBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
-import { cloneRepository } from "@/workspace/storage/remote";
+import { cloneRepository, fetchRemote } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { publishTo, pullBranch } from "@/workspace/storage/workspace";
 
@@ -66,6 +66,23 @@ const server = http.createServer((request, response) => {
 /** Set to lose the answer to the next push, after the server has taken it. */
 const lostAnswer: { onTaken?: (() => void) | undefined } = {};
 
+/** Set to send so many bytes of an answer whose address holds `address`, and then nothing. */
+const stoppedAnswer: {
+  address?: string | undefined;
+  afterBytes?: number;
+  onStopped?: () => void;
+} = {};
+
+const stopAfter = async (answer: Response, byteCount: number): Promise<Response> => {
+  const whole = new Uint8Array(await answer.arrayBuffer());
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (byteCount > 0) controller.enqueue(whole.slice(0, byteCount));
+    },
+  });
+  return new Response(body, { status: answer.status, headers: answer.headers });
+};
+
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -77,6 +94,13 @@ beforeAll(async () => {
       `http://127.0.0.1:${port}/${input.slice(PROXY_PREFIX.length)}`,
       init,
     );
+    const { address, afterBytes = 0 } = stoppedAnswer;
+    if (address !== undefined && input.includes(address)) {
+      const stopped = await stopAfter(answer, afterBytes);
+      stoppedAnswer.onStopped?.();
+      return stopped;
+    }
+
     const isPush = input.endsWith("/git-receive-pack");
     if (!isPush || lostAnswer.onTaken === undefined) return answer;
 
@@ -99,6 +123,7 @@ const emptyRemote = (name: string, defaultBranch: string) => {
   return {
     origin: { gitProvider: "github", host: "github.com", projectPath: `acme/${name}` },
     branches: () => git("-C", directory, "branch", "--format=%(refname:short)").split("\n"),
+    branch: (name: string, from: string) => git("-C", directory, "branch", name, from),
     files: (branch: string) =>
       git("-C", directory, "ls-tree", "-r", "--name-only", branch).split("\n"),
   };
@@ -197,6 +222,68 @@ describe("a new design whose push is taken and never answered", () => {
     );
     expect(await readFile(workspaceId, id, "ledger.design.yaml")).toContain("Ledger");
     expect(await pullBranch(workspaceId, id)).toBe("current");
+  });
+});
+
+/** Runs `work` against an answer that stops, and expects the failure of a silent repository. */
+const expectSilence = async (
+  stop: { address: string; afterBytes: number },
+  work: () => Promise<unknown>,
+) => {
+  const stopped = new Promise<void>((resolve) => {
+    Object.assign(stoppedAnswer, stop, { onStopped: resolve });
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+  const failed = expect(work()).rejects.toThrow("The repository took too long to respond.");
+  await stopped;
+  // The reader has to take what arrived and ask for more before its wait can run out.
+  await new Promise((resolve) => setImmediate(resolve));
+  await vi.advanceTimersByTimeAsync(60_000);
+  await failed;
+  vi.useRealTimers();
+  stoppedAnswer.address = undefined;
+};
+
+/*
+ * `isomorphic-git` takes an error in the middle of a body for the end of it, so each of these read
+ * as an answer: an empty repository, fewer branches, a push refused with no words.
+ */
+describe("an answer that stops half way", () => {
+  const withTwoBranches = async (name: string) => {
+    const remote = emptyRemote(name, "main");
+    await create(`ws-${name}-owner`, remote.origin, "main", "Checkout");
+    remote.branch("sale", "main");
+    return { remote, id: toRepositoryId(remote.origin) };
+  };
+
+  // Nothing at all, the first line, and part of the branches.
+  it.each([0, 40, 200])("fails a clone whose list stops after %i bytes", async (afterBytes) => {
+    const { remote, id } = await withTwoBranches(`clone-${String(afterBytes)}`);
+
+    await expectSilence({ address: "/info/refs", afterBytes }, () =>
+      cloneRepository("ws-clone", id, remote.origin, "main"),
+    );
+  });
+
+  it("fails a fetch whose list stops, and takes no branch away", async () => {
+    const { remote, id } = await withTwoBranches("fetched");
+    await cloneRepository("ws-fetched", id, remote.origin, "main");
+
+    await expectSilence({ address: "/info/refs", afterBytes: 200 }, () =>
+      fetchRemote("ws-fetched", id),
+    );
+
+    expect(await readRemoteTrackingOid("ws-fetched", id, "main")).toBeDefined();
+    expect(await readRemoteTrackingOid("ws-fetched", id, "sale")).toBeDefined();
+  });
+
+  it("fails a push whose answer stops at its start", async () => {
+    const { remote } = await withTwoBranches("pushed");
+
+    await expectSilence({ address: ".git/git-receive-pack", afterBytes: 0 }, () =>
+      create("ws-pushed-again", remote.origin, "main", "Ledger"),
+    );
   });
 });
 
