@@ -1,21 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { createElement, useState } from "react";
+
+import { Gauge } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { TYPE_ICON } from "@/components/ui/icons";
+import {
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardHeader,
+  PanelCardRow,
+  PanelCardRows,
+  PanelCardSection,
+  PanelCardTitle,
+  PanelFigure,
+} from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { typeIconName } from "@/shared/lib/component-icons";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { recoverySentence, useBreakingPointReader, WriteLimitLever } from "./headroom";
-import { buildPinGroups, buildPinTag } from "./headroom-pin-groups";
+import {
+  type BreakingPointReading,
+  recoverySentence,
+  useBreakingPointReader,
+  WriteLimitLever,
+} from "./headroom";
+import { buildPinGroups, buildPinTag, type PinTag } from "./headroom-pin-groups";
 import { formatPastCeiling, type HeadroomBand } from "./headroom-range-words";
 import { HoverPanel } from "./hover-panel";
 import { STATUS_VERB } from "./inspector/status";
 import { useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
+import { useSolveInput } from "./solution-provider";
+import { SubjectLink } from "./subject-link";
 
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
@@ -87,16 +109,22 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
         ))}
 
         {recoversUpTo !== undefined && recoversUpTo > 0 && (
-          <button
-            type="button"
-            aria-label={recoveryLabel}
-            title={recoveryLabel}
-            style={{ left: toTrackPosition(recoversUpTo, max) }}
-            onClick={() => {
-              interaction.getState().setTrafficFactor(recoversUpTo);
-            }}
-            className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
-          />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={recoveryLabel}
+                  style={{ left: toTrackPosition(recoversUpTo, max) }}
+                  onClick={() => {
+                    interaction.getState().setTrafficFactor(recoversUpTo);
+                  }}
+                  className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
+                />
+              }
+            />
+            <TooltipContent variant="note">{recoveryLabel}</TooltipContent>
+          </Tooltip>
         )}
 
         {band && <HeadroomBand band={band} max={max} />}
@@ -194,9 +222,12 @@ function PinGroup({ group, isLanding, max }: PinGroupProps) {
   const tag = buildPinTag(group, (point) => readBreakingPoint(point).label);
   const moveLabel = `Move the slider to ${formatFactor(firstFactor)}`;
 
+  const handleClose = (): void => {
+    setIsPanelOpen(false);
+  };
   const handleMove = (): void => {
     interaction.getState().setTrafficFactor(firstFactor);
-    setIsPanelOpen(false);
+    handleClose();
   };
 
   return (
@@ -238,49 +269,26 @@ function PinGroup({ group, isLanding, max }: PinGroupProps) {
             </span>
           ))}
         </TooltipTrigger>
-        <HoverPanel tone={tone} width="chip" side="top" className={cn("text-xs", TEXT_TONE[tone])}>
-          {tag}
+        <HoverPanel tone={tone} width="chip" side="top" className="text-xs">
+          <PinTagLine tag={tag} tone={TEXT_TONE[tone]} />
         </HoverPanel>
       </Tooltip>
 
       <PopoverContent
         aria-label={`Headroom ${formatFactor(firstFactor)}`}
         align="start"
-        className="w-80 gap-3 p-3"
+        className="w-80 gap-0 overflow-hidden p-0 ring-border"
       >
-        {group.map((point, index) => {
-          const { label: named, detail, note } = readBreakingPoint(point);
-
-          return (
-            <div key={point.nodeId} className="flex flex-col gap-3">
-              {index > 0 && <hr className="border-border" />}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-2">
-                  <span className={cn("font-mono", TEXT_TONE[STATUS_COLOUR[point.status]])}>
-                    {formatFactor(point.atTrafficFactor)}
-                  </span>
-                  <span className="font-medium">{named}</span>
-                </div>
-                <p className="text-muted-foreground">{detail}</p>
-                {note !== undefined && (
-                  <ul className="flex flex-col gap-1 text-xs text-muted-foreground-subtle">
-                    <li>
-                      <WriteLimitLever line={note.replicas} />
-                    </li>
-                    {note.shards !== undefined && (
-                      <li>
-                        <WriteLimitLever line={note.shards} />
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </div>
-            </div>
-          );
-        })}
-        <Button variant="outline" size="sm" className="self-start" onClick={handleMove}>
-          {moveLabel}
-        </Button>
+        <PanelCardHeader icon={<Gauge aria-hidden />}>
+          <PanelCardTitle>Headroom</PanelCardTitle>
+          <PanelCardFigure>{formatFactor(firstFactor)}</PanelCardFigure>
+        </PanelCardHeader>
+        <PanelCardBody>
+          <PinBody group={group} onSelect={handleClose} />
+          <Button variant="outline" size="sm" className="self-end" onClick={handleMove}>
+            {moveLabel}
+          </Button>
+        </PanelCardBody>
       </PopoverContent>
     </Popover>
   );
@@ -307,5 +315,104 @@ function HeadroomBand({ band, max }: HeadroomBandProps) {
         !isShown && "invisible",
       )}
     />
+  );
+}
+
+/** The figure in its tone, then each node with the icon of its component. No link: it is a tag. */
+function PinTagLine({ tag, tone }: { tag: PinTag; tone: string }) {
+  const { design } = useSolveInput();
+
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      {tag.sharedFactor && <span className={cn("font-mono", tone)}>{tag.sharedFactor}</span>}
+      {tag.entries.map(({ nodeId, name, factor }) => (
+        <span key={nodeId} className="flex items-center gap-1">
+          {factor && <span className={cn("font-mono", tone)}>{factor}</span>}
+          <NodeIcon componentId={design.nodes.find((node) => node.id === nodeId)?.componentId} />
+          {name}
+        </span>
+      ))}
+      {tag.hiddenCount > 0 && <span>+{tag.hiddenCount} more</span>}
+    </span>
+  );
+}
+
+function NodeIcon({ componentId }: { componentId: string | undefined }) {
+  const component = componentId === undefined ? undefined : components.get(componentId);
+  if (!component) return null;
+
+  return createElement(TYPE_ICON[typeIconName(component)], {
+    "aria-hidden": true,
+    className: "size-3.5 shrink-0 text-canvas-edge",
+  });
+}
+
+/**
+ * One node is its rows. A run of several is a list of them, each with its limit under its name and
+ * its utilisation at the right.
+ */
+function PinBody({ group, onSelect }: { group: readonly BreakingPoint[]; onSelect: () => void }) {
+  const readBreakingPoint = useBreakingPointReader();
+  const [first] = group;
+  if (first === undefined) return null;
+
+  if (group.length === 1) {
+    const { firstLimit, utilisationText, note } = readBreakingPoint(first);
+    const factorText = formatFactor(first.atTrafficFactor);
+    return (
+      <>
+        <PanelCardRows>
+          <PanelCardRow label="Bottleneck">
+            <SubjectLink subject={{ kind: "node", nodeId: first.nodeId }} onSelect={onSelect} />
+          </PanelCardRow>
+          <PanelCardRow label="First limit">{firstLimit}</PanelCardRow>
+          <PanelCardRow label={`Utilisation at ${factorText}`}>
+            <PanelFigure>{utilisationText}</PanelFigure>
+          </PanelCardRow>
+        </PanelCardRows>
+        <PinNote note={note} />
+      </>
+    );
+  }
+
+  return (
+    <PanelCardSection heading="Bottlenecks">
+      {group.map((point) => {
+        const { cause, utilisationText, note } = readBreakingPoint(point);
+        return (
+          <div key={point.nodeId} className="flex flex-col gap-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col">
+                <SubjectLink subject={{ kind: "node", nodeId: point.nodeId }} onSelect={onSelect} />
+                <span className="pl-5 text-xs text-muted-foreground">{cause}</span>
+              </div>
+              <div className="flex flex-col items-end">
+                <PanelFigure>{utilisationText}</PanelFigure>
+                <span className="text-xs text-muted-foreground">Utilisation</span>
+              </div>
+            </div>
+            <PinNote note={note} />
+          </div>
+        );
+      })}
+    </PanelCardSection>
+  );
+}
+
+/** What moves the break, for a store whose writes are the limit. */
+function PinNote({ note }: { note: BreakingPointReading["note"] }) {
+  if (note === undefined) return null;
+
+  return (
+    <ul className="flex flex-col gap-1 text-xs text-muted-foreground-subtle">
+      <li>
+        <WriteLimitLever line={note.replicas} />
+      </li>
+      {note.shards !== undefined && (
+        <li>
+          <WriteLimitLever line={note.shards} />
+        </li>
+      )}
+    </ul>
   );
 }

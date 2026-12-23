@@ -7,6 +7,7 @@ import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-swee
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { HelpText, InfoHint } from "@/components/ui/info-hint";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
@@ -136,6 +137,28 @@ const describeBreakingPoint = (
   return `${STATUS_VERB[point.status]} · ${utilisation}`;
 };
 
+/** The limit a node reaches first, as a row's value and as words under the node's name. */
+const describeFirstLimit = (
+  point: BreakingPoint,
+  shedAbove: number | undefined,
+  rateLimitRps: number | undefined,
+): { firstLimit: string; cause: string } => {
+  if (point.status === "limited" && rateLimitRps !== undefined) {
+    const rate = `${formatRps(rateLimitRps)} rps`;
+    return { firstLimit: "Rate limit", cause: `refuses above ${rate}` };
+  }
+  if (point.status === "shedding" && shedAbove !== undefined) {
+    const threshold = formatUtilisation(shedAbove);
+    return { firstLimit: `Refuses above ${threshold}`, cause: `refuses above ${threshold}` };
+  }
+  if (point.status === "queueing") {
+    return { firstLimit: "Concurrency limit", cause: "pool exhausted" };
+  }
+  if (point.status === "down") return { firstLimit: "No replicas", cause: "no replicas running" };
+
+  return { firstLimit: "Capacity", cause: "capacity reached" };
+};
+
 /**
  * Walk the traffic up and let the board be the readout.
  *
@@ -175,6 +198,11 @@ export interface BreakingPointReading {
   label: string;
   /** Why it gives way there, in the words of the row in Details. */
   detail: string;
+  /** The limit it reaches first, as the value of a row. */
+  firstLimit: string;
+  /** The same as words under the node's name, where a run of pins holds more than one. */
+  cause: string;
+  utilisationText: string;
   /** What moves the break, for a store whose writes are the limit. */
   note: WriteLimitNote | undefined;
 }
@@ -199,6 +227,8 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
     return {
       label: getNodeDisplayName(point.nodeId, design, components),
       detail: describeBreakingPoint(point, shedAbove, rateLimitRps),
+      ...describeFirstLimit(point, shedAbove, rateLimitRps),
+      utilisationText: formatUtilisation(point.utilisation, shedAbove),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
     };
   };
@@ -242,19 +272,25 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
         </span>
       ))}
       {recoversUpTo !== undefined && recoversUpTo > 0 && (
-        <button
-          type="button"
-          aria-label={recoveryLabel}
-          title={recoveryLabel}
-          style={{ left: `${((recoversUpTo / max) * 100).toString()}%` }}
-          onClick={() => {
-            interaction.getState().setTrafficFactor(recoversUpTo);
-          }}
-          className={cn(
-            "pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border focus-ring",
-            BORDER_TONE.warning,
-          )}
-        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={recoveryLabel}
+                style={{ left: `${((recoversUpTo / max) * 100).toString()}%` }}
+                onClick={() => {
+                  interaction.getState().setTrafficFactor(recoversUpTo);
+                }}
+                className={cn(
+                  "pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border focus-ring",
+                  BORDER_TONE.warning,
+                )}
+              />
+            }
+          />
+          <TooltipContent variant="note">{recoveryLabel}</TooltipContent>
+        </Tooltip>
       )}
       {points.map((point) => {
         const tone = STATUS_COLOUR[point.status];

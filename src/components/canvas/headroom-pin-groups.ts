@@ -31,25 +31,40 @@ export const buildPinGroups = (
       return [...groups.slice(0, -1), [...lastGroup, point]];
     }, []);
 
+export interface PinTagEntry {
+  nodeId: string;
+  name: string;
+  /** Its own factor, where the pins of the run do not share one. */
+  factor?: string | undefined;
+}
+
+export interface PinTag {
+  /** The one factor of the run, where its pins share it. */
+  sharedFactor: string | undefined;
+  entries: PinTagEntry[];
+  /** How many of the run the tag does not name. */
+  hiddenCount: number;
+}
+
 /**
- * The tag of a run of pins: "4.25× · Order ledger", or for pins at one factor the names after the
- * one factor, and for pins at different factors each name after its own. At most two entries, then
- * "+N more". The full list is in Details and in the label of each pin.
+ * The tag of a run of pins: the factor, then each node. Where the pins stand at different factors,
+ * each node has its own. At most two nodes, then a count of the rest; the panel of the pin and
+ * Details have the full list.
  */
 export const buildPinTag = (
   group: readonly BreakingPoint[],
   readName: (point: BreakingPoint) => string,
-): string => {
+): PinTag => {
   const [first] = group;
-  if (first === undefined) return "";
-
+  const isOneFactor = group.every((point) => point.atTrafficFactor === first?.atTrafficFactor);
+  const shared = first !== undefined && isOneFactor ? first.atTrafficFactor : undefined;
   const shown = group.slice(0, TAG_ENTRY_LIMIT);
-  const hidden = group.length - shown.length;
-  const more = hidden > 0 ? ` +${String(hidden)} more` : "";
-  const isOneFactor = group.every((point) => point.atTrafficFactor === first.atTrafficFactor);
-  if (isOneFactor) {
-    return `${formatFactor(first.atTrafficFactor)} · ${shown.map(readName).join(", ")}${more}`;
-  }
+  const entries = shown.map((point) => ({
+    nodeId: point.nodeId,
+    name: readName(point),
+    factor: isOneFactor ? undefined : formatFactor(point.atTrafficFactor),
+  }));
+  const sharedFactor = shared === undefined ? undefined : formatFactor(shared);
 
-  return `${shown.map((point) => `${formatFactor(point.atTrafficFactor)} ${readName(point)}`).join(", ")}${more}`;
+  return { sharedFactor, entries, hiddenCount: group.length - shown.length };
 };
