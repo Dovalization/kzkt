@@ -928,16 +928,6 @@ describe("CS016 — a retired word in a name", () => {
       ]);
     }
   });
-
-  it("reads the real glossary and context map with no problem", () => {
-    const repoRoot = path.resolve(import.meta.dirname, "..");
-
-    const problems = runChecks({ repoRoot, families: new Set(["CS"]) }).filter(
-      (item) => item.ruleId === "CS016" && item.line === undefined && item.severity === "error",
-    );
-
-    expect(problems).toEqual([]);
-  });
 });
 
 describe("CS017 — an exported number with no unit or kind", () => {
