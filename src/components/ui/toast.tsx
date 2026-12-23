@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { CircleCheck, Info, OctagonX, TriangleExclamationPoint, X } from "lucide-react";
+import { CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -320,7 +320,7 @@ const TOAST_ICON: Record<ToastType, ReactNode> = {
   success: <CircleCheck aria-hidden className="size-5" />,
   info: <Info aria-hidden className="size-5" />,
   warning: <TriangleExclamationPoint aria-hidden className="size-5 text-warning" />,
-  error: <OctagonX aria-hidden className="size-5 text-destructive" />,
+  error: <X aria-hidden className="size-5 text-destructive" />,
   loading: <Spinner aria-hidden className="size-5" />,
 };
 
