@@ -98,9 +98,15 @@ export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
   const worstPercent = Math.round(loss.worstLossShare * 100);
   const amount =
     worstPercent > percentAtFrom
-      ? `Up to ${worstPercent.toString()}%`
+      ? `up to ${worstPercent.toString()}%`
       : `${worstPercent.toString()}%`;
-  return `${amount} fewer requests from ${loss.fromTrafficFactor.toString()}× the traffic.`;
+  return `From ${loss.fromTrafficFactor.toString()}× the traffic, it serves ${amount} fewer requests.`;
+};
+
+/** The figure to look at before a person buys ten times the size. */
+const LARGE_SIZE_CAUSE: Record<LargeSize["cause"], string> = {
+  traffic: "the traffic",
+  writes: "the share of writes",
 };
 
 interface FixMessageBoxProps {
@@ -176,10 +182,9 @@ const writeMessage = (
   switch (message.kind) {
     case "servesLess": {
       const { limit } = message;
-      const isIssueThere = limit && isIssueAt(limit.nodeId, remainingIssue, design);
-      const issueSentence = isIssueThere ? "This issue moves there." : "This issue is not cleared.";
+      const isIssueThere = limit !== undefined && isIssueAt(limit.nodeId, remainingIssue, design);
       const further = [
-        ...(remainingIssue ? [issueSentence] : []),
+        ...(remainingIssue && !isIssueThere ? ["This issue is not cleared."] : []),
         ...listFurtherSentences(effects, limit),
       ].join(" ");
       return {
@@ -189,8 +194,9 @@ const writeMessage = (
             {limit && (
               <>
                 <NodeInText nodeId={limit.nodeId} onSelect={onSelect} />{" "}
-                {sizedNodeIds.has(limit.nodeId) ? "is still full" : "is full next"}, and refuses{" "}
-                {formatErrorRate(limit.refusedShare)} of its requests.{" "}
+                {sizedNodeIds.has(limit.nodeId) ? "is still full" : "is full next"} and refuses{" "}
+                {formatErrorRate(limit.refusedShare)} of its requests
+                {isIssueThere && ", so this issue moves there"}.{" "}
               </>
             )}
             {further}
@@ -238,7 +244,7 @@ const writeMessage = (
             <NodeInText nodeId={nodeId} onSelect={onSelect} /> gets {Math.round(times)} times larger
           </>
         ),
-        body: `Look first at the ${cause}.`,
+        body: `Check first that ${LARGE_SIZE_CAUSE[cause]} is right.`,
       };
     }
     case "addsIssues":

@@ -96,8 +96,8 @@ export const writeFixReason = ({
     case "replicasThatRefuseNothing":
       return (
         <>
-          {isOne ? "At this size" : "At these sizes"}, {names} {isOne ? "refuses" : "refuse"}{" "}
-          nothing.
+          {isOne ? "At this size" : "At these sizes"}, {names} no longer{" "}
+          {isOne ? "refuses" : "refuse"} requests.
         </>
       );
     case "replicasForUtilisation":

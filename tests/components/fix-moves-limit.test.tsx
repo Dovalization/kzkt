@@ -88,7 +88,7 @@ describe("a fix that moves the limit", () => {
     const dialog = await previewOn(inARow(100), workload);
 
     expect(dialog).toHaveTextContent(
-      /Checkout API gets \d+ times larger\s*Look first at the traffic\./,
+      /Checkout API gets \d+ times larger\s*Check first that the traffic is right\./,
     );
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });

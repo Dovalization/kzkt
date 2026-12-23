@@ -55,7 +55,7 @@ const NO_FIX_WORDS: Record<
     title: NO_HELP,
     write: ({ node, subject }) => (
       <>
-        {node} has room, and its calls still take longer than the timeout. Raise the timeout on{" "}
+        {node} is not full, but its calls take longer than the timeout. Raise the timeout on{" "}
         {subject}, or find what makes {node} slow.
       </>
     ),
@@ -63,7 +63,7 @@ const NO_FIX_WORDS: Record<
   failsWithCapacity: {
     title: NO_HELP,
     write: ({ node }) => (
-      <>{node} has room, and it still fails calls. Look first at the nodes that it calls.</>
+      <>{node} is not full, but it still fails calls. Look first at the nodes that it calls.</>
     ),
   },
   unsettled: {
