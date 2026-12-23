@@ -107,6 +107,9 @@ export const seededDesign = (): Design => {
   return scene.design.design;
 };
 
+/** A story that sets the traffic waits for the solve of that traffic, which a busy machine delays. */
+export const AFTER_THE_SOLVE = { timeout: 20_000 } as const;
+
 /**
  * The solver's own answer for the seeded design, at a chosen multiplier.
  *
