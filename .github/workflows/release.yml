@@ -1,12 +1,6 @@
-# The CLI as files a stranger can run: on a version tag, build the package,
-# pack it, run both the tarball and the standalone file where no workspace can
-# help them, and attach both to a GitHub Release. Nothing goes to the npm
-# registry.
-#
-# `pnpm pack`, not `npm pack`: the manifest's `exports` name the TypeScript
-# source the app reads through the workspace, and only pnpm applies
-# `publishConfig`, which points them at `dist/`. An `npm pack` tarball runs the
-# CLI and fails `import "kzkt"`.
+# Runs on a version tag, to publish the CLI as files a user can run: the package tarball and the
+# standalone file, each run first where no workspace can help it, then attached to a GitHub Release
+# with build provenance. Nothing goes to the npm registry.
 name: release
 
 on:
@@ -15,6 +9,7 @@ on:
 
 jobs:
   release:
+    name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -28,14 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      # No cache: this job can publish, and a cache that another workflow wrote is an input that
+      # nobody reviewed.
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+          cache: "false"
 
       # The tag, the manifest and the version the CLI prints are three places
       # that say one number. A release where they disagree is a bug report
@@ -50,6 +42,8 @@ jobs:
 
       - run: pnpm build:package
 
+      # `pnpm pack`, not `npm pack`: only pnpm applies `publishConfig`, which points `exports` at
+      # `dist/`. An `npm pack` tarball runs the CLI and fails `import "kzkt"`.
       - name: Pack
         working-directory: packages/kzkt
         run: pnpm pack --pack-destination "$RUNNER_TEMP"
