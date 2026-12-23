@@ -13,12 +13,16 @@ interface NotedProps {
   note: string | undefined;
   /** The element that the note explains. Without it, a span that a keyboard can reach. */
   render?: ReactElement | undefined;
+  /**
+   * For an element whose own panel answers Escape. Otherwise Escape closes the note only, and
+   * never the popover or the dialog around it.
+   */
+  shouldPassEscape?: boolean | undefined;
   className?: string | undefined;
   children: ReactNode;
 }
 
-/** Escape closes the note and still reaches what holds the element, such as an open panel. */
-const keepEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEventDetails) => {
+const passEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEventDetails) => {
   if (details.reason === "escape-key") details.allowPropagation();
 };
 
@@ -26,7 +30,7 @@ const keepEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEvent
  * Words that explain what is on screen, as a note on hover and on focus. A screen reader reads the
  * note as the description of the element, whether it is open or not.
  */
-export function Noted({ note, render, className, children }: NotedProps) {
+export function Noted({ note, render, shouldPassEscape, className, children }: NotedProps) {
   const noteId = useId();
   const isNoted = note !== undefined;
   const trigger = render ?? (
@@ -41,7 +45,7 @@ export function Noted({ note, render, className, children }: NotedProps) {
 
   return (
     <TooltipProvider>
-      <Tooltip onOpenChange={keepEscape}>
+      <Tooltip {...(shouldPassEscape === true && { onOpenChange: passEscape })}>
         <TooltipTrigger render={trigger} aria-describedby={noteId}>
           {children}
         </TooltipTrigger>
