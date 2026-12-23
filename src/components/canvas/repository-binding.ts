@@ -11,6 +11,7 @@ import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { buildBundle } from "@/workspace/storage/bundle";
+import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
@@ -595,8 +596,10 @@ export const bindRepository = (
   const migrate = async (from: Repository) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
-    await removeRepository(workspaceId, repositoryId);
-    await cloneRepository(workspaceId, repositoryId, from, openedAt);
+    await runInCloneTurn(workspaceId, repositoryId, async () => {
+      await removeRepository(workspaceId, repositoryId);
+      await cloneRepository(workspaceId, repositoryId, from, openedAt);
+    });
 
     if (!isDirty) return;
 

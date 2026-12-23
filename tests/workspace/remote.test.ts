@@ -133,3 +133,73 @@ describe("where a working copy came from", () => {
     expect(await readOrigin(workspace, "designs")).toEqual(ORIGIN);
   });
 });
+
+/**
+ * The repository page clones when it opens, and "New design" can be pressed before that clone ends.
+ * Both wrote into one directory, so a new design could vanish, and a clone that failed late took a
+ * commit that nobody had sent with it.
+ */
+describe("two callers that open one working copy at the same time", () => {
+  /** Long enough for a second clone to start, if nothing held it back. */
+  const TIME_TO_START_MS = 50;
+
+  const holdFirstClone = () => {
+    const first: { resolve: () => void; reject: (error: Error) => void } = {
+      resolve: () => {},
+      reject: () => {},
+    };
+    const firstEnds = new Promise<void>((resolve, reject) => {
+      first.resolve = resolve;
+      first.reject = reject;
+    });
+    const cloneNow = async (workspaceId: string) => {
+      await asCloned(workspaceId, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
+    };
+    cloneRepository.mockReset();
+    cloneRepository.mockImplementationOnce(async (workspaceId: string) => {
+      await firstEnds;
+      await cloneNow(workspaceId);
+    });
+    cloneRepository.mockImplementation(cloneNow);
+    return first;
+  };
+
+  it("clone once, and the second one waits for the clone of the first", async () => {
+    const workspace = freshWorkspace();
+    const first = holdFirstClone();
+
+    const page = ensureClone(workspace, "designs", ORIGIN, BRANCH);
+    const newDesign = ensureClone(workspace, "designs", ORIGIN, BRANCH);
+    first.resolve();
+
+    expect(await Promise.all([page, newDesign])).toEqual([{ isCloned: true }, { isCloned: false }]);
+    expect(cloneRepository).toHaveBeenCalledTimes(1);
+  });
+
+  it("give the second one a clone of its own where the first clone fails", async () => {
+    const workspace = freshWorkspace();
+    const first = holdFirstClone();
+
+    const page = ensureClone(workspace, "designs", ORIGIN, BRANCH);
+    const newDesign = ensureClone(workspace, "designs", ORIGIN, BRANCH);
+    await new Promise((resolve) => setTimeout(resolve, TIME_TO_START_MS));
+    expect(cloneRepository).toHaveBeenCalledTimes(1);
+    first.reject(new Error("the network went away"));
+
+    await expect(page).rejects.toThrow("the network went away");
+    expect(await newDesign).toEqual({ isCloned: true });
+    expect(await readFile(workspace, "designs", DESIGN)).toBe(TEXT);
+  });
+
+  it("do not wait for a clone of another repository", async () => {
+    const workspace = freshWorkspace();
+    const first = holdFirstClone();
+
+    const slow = ensureClone(workspace, "designs", ORIGIN, BRANCH);
+    const other = ensureClone(`${workspace}-other`, "designs", ORIGIN, BRANCH);
+
+    expect(await other).toEqual({ isCloned: true });
+    first.resolve();
+    await slow;
+  });
+});
