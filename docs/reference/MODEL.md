@@ -551,8 +551,8 @@ Charging the copies onto the drain was measured first and declined — it double
 `checkout.fan-out`'s plateau (397ms to 767ms at 8×) on a store that had declared no write time.
 With no write time declared the ratio is exactly 1 at any replica count, which is what the
 per-replica reading above requires; `sql-store`'s 2× takes that scenario's ledger from 128ms to
-249ms at a full queue. Landed 2026-09-03 with the retune. `design/fix.ts` replays the same drain —
-it had kept the fleet-sized queue over `effectiveRps` and a charge with no duration axis.
+249ms at a full queue. Landed 2026-09-03 with the retune. `design/fix.ts` does
+not have a copy of this drain: a fix that adds capacity solves the design at each size.
 `docs/evidence/scope-simulation-audit.md` §5 item 19.
 
 One smaller thing about the plateau, in the safe direction: a queue too shallow for its own

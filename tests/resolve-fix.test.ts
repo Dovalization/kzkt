@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { FixUnreachable, resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
@@ -18,12 +18,10 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
  * clearing value is computable from their own `match`, nothing authored.
  * Tier 1b, Phase 12 step 2 — the two timeout rules, which read the caller
- * wait at 8× since ADR-049. Phase 13 steps 1–2 add `datastore.hot-shard` and
- * `circuit-breaker.would-be-tripping` — both closed-form capacity, resolved by a
- * local search over a pure formula rather than solved by hand. Phase 13
- * step 3 adds `retry.storm` — the one rule whose fix genuinely calls
- * `solve()`, because `amplification` is a fixed-point output no local
- * formula can stand in for.
+ * wait at 8× since ADR-049. The three capacity rules, `datastore.hot-shard`,
+ * `circuit-breaker.would-be-tripping` and `retry.storm`, search with solves of
+ * the whole design. `fix-capacity.test.ts` has the designs that a formula for
+ * one node got wrong, and the reasons a search gives for no fix.
  *
  * Every case proves the same two things: the `Command`s `resolveFix` builds
  * match what the milestone doc specified, and applying them to the design
@@ -730,124 +728,6 @@ describe("resolveFix", () => {
 
     expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
       /no capacity fix within reach/,
-    );
-  });
-
-  it("circuit-breaker.would-be-tripping: is out of reach when the service behind the edge states a rate limit", () => {
-    const rule = ruleFor("circuit-breaker.would-be-tripping");
-    const design: Design = {
-      title: "A limited provider that times out",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
-      ],
-      edges: [
-        edge("client-provider", "client", "provider", {
-          timeoutMs: 300,
-          circuitBreaker: BREAKER,
-        }),
-      ],
-    };
-    const input: SolveInput = {
-      design,
-      workload: { ...buildDefaultWorkload("client"), rps: 80 },
-      registryVersion: "test",
-      trafficFactor: 1,
-    };
-    const solution = solve(input, { components: COMPONENTS });
-    expect(solution.nodes.provider?.offeredRps).toBeCloseTo(80);
-
-    const [finding] = evaluateRules(
-      [rule],
-      buildRuleContext(design, solution, COMPONENTS, input.workload),
-    );
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    const resolving = () => resolveFix(rule, subject, design, COMPONENTS, solution, input);
-    expect(resolving).toThrow(FixUnreachable);
-    expect(resolving).toThrow(expect.objectContaining({ reason: "statedRateLimit" }));
-  });
-
-  it("circuit-breaker.would-be-tripping: throws when the downstream service waits on something of its own", () => {
-    const rule = ruleFor("circuit-breaker.would-be-tripping");
-    const design: Design = {
-      title: "Callee has its own downstream call",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "api", componentId: "app-server", replicas: 1 },
-        { id: "downstream", componentId: "app-server", replicas: 1 },
-      ],
-      edges: [
-        edge("client-api", "client", "api", { timeoutMs: 40, circuitBreaker: BREAKER }),
-        edge("api-downstream", "api", "downstream"),
-      ],
-    };
-    const { input, solution } = solveDesign(design, 4);
-
-    const [finding] = findingsAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
-      /waits on something of its own/,
-    );
-  });
-
-  it("circuit-breaker.would-be-tripping: throws when the edge itself declares a retry", () => {
-    const rule = ruleFor("circuit-breaker.would-be-tripping");
-    const design: Design = {
-      title: "Retried edge",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "api", componentId: "app-server", replicas: 1 },
-      ],
-      edges: [
-        edge("client-api", "client", "api", {
-          timeoutMs: 40,
-          circuitBreaker: BREAKER,
-          retry: { attempts: 3 },
-        }),
-      ],
-    };
-    const { input, solution } = solveDesign(design, 4);
-
-    const [finding] = findingsAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
-      /a declared retry makes its offered load depend/,
-    );
-  });
-
-  it("circuit-breaker.would-be-tripping: throws when timeoutMs is declared per request class", () => {
-    const rule = ruleFor("circuit-breaker.would-be-tripping");
-    const design: Design = {
-      title: "Per request class timeout",
-      nodes: [
-        { id: "client", componentId: "client", replicas: 1 },
-        { id: "api", componentId: "app-server", replicas: 1 },
-      ],
-      edges: [
-        edge("client-api", "client", "api", {
-          timeoutMs: { byRequestClass: { default: 40 } },
-          circuitBreaker: BREAKER,
-        }),
-      ],
-    };
-    const { input, solution } = solveDesign(design, 4);
-
-    const [finding] = findingsAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-
-    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
-      /declared per request class/,
     );
   });
 

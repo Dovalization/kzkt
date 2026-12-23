@@ -16,7 +16,7 @@ import type { SolveInput } from "kzkt/simulation/output";
 const rule = buildRuleRegistry().find((each) => each.id === "circuit-breaker.would-be-tripping");
 
 const design: Design = {
-  title: "A limited provider that times out",
+  title: "A provider that times out",
   nodes: [
     { id: "client", componentId: "client", replicas: 1 },
     { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
@@ -35,7 +35,7 @@ const design: Design = {
 };
 
 describe("a fix asked of the worker", () => {
-  it("answers unreachable, with the reason, when the node it would size states a rate limit", () => {
+  it("answers unreachable, with the reason and the call, when a provider runs the node it would size", () => {
     if (!rule) throw new Error("the registry should carry the breaker rule");
     const input: SolveInput = {
       design,
@@ -53,6 +53,10 @@ describe("a fix asked of the worker", () => {
       solution,
     });
 
-    expect(resolution).toEqual({ kind: "unreachable", reason: "statedRateLimit" });
+    expect(resolution).toEqual({
+      kind: "unreachable",
+      reason: "fixedReplicas",
+      subject: { kind: "edge", id: "client-provider" },
+    });
   });
 });
