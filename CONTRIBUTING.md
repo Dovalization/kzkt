@@ -69,7 +69,7 @@ order, and it stops at the first step that fails:
 
 ### In CI
 
-`.github/workflows/check.yml` runs each check in a job of its own, in parallel (ADR-052). A pull
+`.github/workflows/check.yml` runs each check in a job of its own, in parallel (ADR-053). A pull
 request runs only what its change can reach. `scripts/ci/select-checks.ts` makes the selection,
 and its header gives the rules. A push to `main` runs each suite whole, in shards. The job
 `check` is green only when each job that ran is green, and the branch rule asks for it.

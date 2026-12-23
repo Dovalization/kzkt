@@ -58,7 +58,7 @@ the answer changed.
 | 037 the edge default is now fixed      | 039           | "Fixed" marked every end and so marked none. An end is yours or the board's   |
 | 042 a public board that keeps nothing  | 046           | A reload lost the work. A design starts with no account, and the tab keeps it |
 | 046 a design starts with no account    | 047           | A closed tab lost the work. A design in this browser has two homes            |
-| 043 the story suite runs on the Mac    | 052           | The public runner is larger, and the suite passed there ten times in ten      |
+| 043 the story suite runs on the Mac    | 053           | The public runner is larger, and the suite passed there ten times in ten      |
 
 Two more reversals have no superseded half, because the thing they reversed was never
 written as a record: 002 the square-on camera, and 006 the conditional sizing claim.

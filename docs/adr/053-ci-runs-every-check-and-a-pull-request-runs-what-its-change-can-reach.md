@@ -11,7 +11,7 @@ tags:
   - ci
 ---
 
-# ADR-052: CI runs every check, and a pull request runs what its change can reach
+# ADR-053: CI runs every check, and a pull request runs what its change can reach
 
 ## Context
 
