@@ -14,7 +14,7 @@ const DISMISSED_KEY = "kzkt.notice.narrowScreenDismissed";
 /**
  * What a screen narrower than 1,024 px gets: a notice in a toast, and below 768 px a button that
  * opens the inspector. `canvas.tsx` holds the breakpoints, so these stories show the parts at any
- * width. The journey `t1` checks that each one appears at 800 px and at 390 px.
+ * width. `PageWidths` checks that each one appears at 800 px and at 390 px.
  *
  * Closed once, the notice stays closed in this browser.
  */

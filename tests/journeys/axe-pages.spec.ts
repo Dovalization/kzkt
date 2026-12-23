@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import { selectEdge } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -13,11 +12,10 @@ import {
 import type { Page } from "@playwright/test";
 
 /**
- * Axe, with every rule on, over the pages a visitor can reach and the states of the board.
+ * Axe, with every rule on, over the pages a visitor can reach.
  *
- * The story suite checks one component at a time and turns `region` off, because a story has no
- * page around it. This checks the page: its landmarks, its one h1, and the controls that open over
- * it. A page that a visitor cannot reach is out of scope, because the gate sends a visitor to
+ * The story suite checks the states of the board and turns `region` off, because a story has no
+ * page around it. This checks the page: its landmarks and its one h1. A page that a visitor cannot reach is out of scope, because the gate sends a visitor to
  * `/sign-in` from it.
  */
 
@@ -133,63 +131,5 @@ test.describe("the board", () => {
     await expect(page.getByRole("status", { name: "Reading recent designs" })).toHaveCount(0);
     await expect(page.getByText("No designs yet. Start one below.")).toHaveCount(0);
     await expectNoViolations(page, "the menu, with a design in Continue");
-  });
-
-  test("has no violation in a state a visitor can put it in", async ({ page }) => {
-    test.slow();
-    await page.goto("/designs/new");
-    await waitForBoard(page);
-    await expectNoViolations(page, "a new design, the title dialog open");
-    await closeFirstOpenDialog(page);
-    await expectNoViolations(page, "a new design");
-
-    await page.goto("/scenarios/checkout.fan-out");
-    await waitForBoard(page);
-    await page.getByRole("link", { name: "New design from this starter" }).click();
-    await page.waitForURL(/\/designs\/local\//);
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
-    await expectNoViolations(page, "the starter, nothing selected");
-
-    const { nodeIds, edgeIds } = await page.evaluate(() => {
-      const { design } = window.designStore?.getState() ?? { design: { nodes: [], edges: [] } };
-      return {
-        nodeIds: design.nodes.map((node) => node.id),
-        edgeIds: design.edges.map((edge) => edge.id),
-      };
-    });
-    expect(nodeIds.length).toBeGreaterThan(0);
-    for (const nodeId of nodeIds) {
-      await page.evaluate((id) => {
-        window.interactionStore
-          ?.getState()
-          .setSelection({ nodes: new Set([id]), edges: new Set(), groups: new Set() });
-      }, nodeId);
-      await page.waitForTimeout(500);
-      await expectNoViolations(page, `the node ${nodeId} selected`);
-    }
-    for (const edgeId of edgeIds) {
-      await selectEdge(page, edgeId);
-      await page.waitForTimeout(500);
-      await expectNoViolations(page, `the edge ${edgeId} selected`);
-    }
-    await page.evaluate(() => {
-      window.interactionStore
-        ?.getState()
-        .setSelection({ nodes: new Set(), edges: new Set(), groups: new Set() });
-    });
-
-    await page.locator(".board canvas").click({ button: "right", position: { x: 200, y: 200 } });
-    await page.getByRole("menuitem", { name: "Add a component" }).click();
-    await page.getByPlaceholder(/^Search/).fill("Postgres");
-    await expect(page.getByRole("option").first()).toBeVisible();
-    await expectNoViolations(page, "the palette open");
-    await page.keyboard.press("Escape");
-
-    await expectNoViolations(page, "the Issues panel");
-    await page.getByRole("button", { name: /^Preview fix for retries with no timeout/i }).focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Retries with no timeout" })).toBeVisible();
-    await expectNoViolations(page, "the fix dialog open");
   });
 });

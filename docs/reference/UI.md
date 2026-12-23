@@ -70,8 +70,7 @@ cursor. A cursor that changes over each card says something about all of them.
 **The narrowest supported width is 1,024 px.** The product owner set it on 2026-12-10. At that
 width the header keeps its controls on screen, and the design title stays centred on the bar. A
 title that is too long ends in an ellipsis before the controls. The browser tab and the hover
-text show it in full. `tests/journeys/t1-a-design-with-no-account.spec.ts` checks the header at
-1,024 px.
+text show it in full. `src/stories/canvas/PageWidths.stories.tsx` checks the header at 1,024 px.
 
 **Under 1,024 px, a notice says KZKT is made for a wider screen.** It is a toast with no timeout,
 so it does not block the board and it stays until the visitor closes it. After that it stays closed
@@ -80,8 +79,8 @@ starts lower, under the button that opens the inspector, so that it covers no co
 
 Under 768 px the inspector is a sheet. A selection does not open the sheet, so a button on
 the board opens it. Each part is one component that you can remove alone: `NarrowScreenNotice`
-and `InspectorSheetButton`. `tests/journeys/t1-a-design-with-no-account.spec.ts` checks them at
-800 px and 390 px.
+and `InspectorSheetButton`. `src/stories/canvas/PageWidths.stories.tsx` checks them at 800 px and
+390 px.
 
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
 The bar is a container, and its own width decides. Below 1,352 px it drops "Slowest" and the

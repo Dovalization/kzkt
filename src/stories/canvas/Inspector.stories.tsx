@@ -36,9 +36,43 @@ export const NodeSelected: Story = {
   decorators: [canvasHarness({ nodeId: NODE.orders, className: PANEL })],
 };
 
+/*
+ * One for each other kind of node of the starter, because each kind has settings of its own and axe
+ * reads the story that it is given.
+ */
+
+export const ClientSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.client, className: PANEL })],
+};
+
+export const LoadBalancerSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.edge, className: PANEL })],
+};
+
+export const CacheSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.history, className: PANEL })],
+};
+
+export const SqlStoreSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.ledger, className: PANEL })],
+};
+
+export const QueueSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.notify, className: PANEL })],
+};
+
+export const WorkerSelected: Story = {
+  decorators: [canvasHarness({ nodeId: NODE.mailer, className: PANEL })],
+};
+
 /** A datastore under enough load to have something to say. */
 export const NodeUnderLoad: Story = {
   decorators: [canvasHarness({ nodeId: NODE.records, trafficFactor: 12, className: PANEL })],
+};
+
+/** A call that nobody waits for, which has no wait and no timeout to show. */
+export const AsynchronousEdgeSelected: Story = {
+  decorators: [canvasHarness({ edgeId: EDGE.ordersToNotify, className: PANEL })],
 };
 
 /**

@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -157,70 +156,6 @@ test.describe("a visitor", () => {
     await expect
       .poll(() => consoleErrors.find((line) => /The solve worker failed/.test(line)))
       .toMatch(/TypeError.*\.(ts|js)/);
-  });
-
-  test("reads a long title cut short at 1,024 px, clear of every control", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    await page.evaluate(() => {
-      window.designStore
-        ?.getState()
-        .dispatch({ op: "setTitle", title: "Incandescent wheelbarrow" }, "rename", {
-          skipUndo: true,
-        });
-    });
-
-    const title = page.locator("header").getByTitle("Incandescent wheelbarrow");
-    await expect(title).toBeVisible();
-    await expect(page).toHaveTitle("Incandescent wheelbarrow · KZKT");
-    await expect
-      .poll(async () => {
-        const titleBox = await title.boundingBox();
-        const controlsBox = await page.locator("header [data-header-controls]").boundingBox();
-        if (!titleBox || !controlsBox) return false;
-        const isClear = titleBox.x + titleBox.width <= controlsBox.x;
-        const isOnScreen = controlsBox.x + controlsBox.width <= 1024;
-        return isClear && isOnScreen;
-      })
-      .toBe(true);
-  });
-
-  test("tells a screen under 1,024 px that KZKT is made for a wider one", async ({ page }) => {
-    const notice = page.getByRole("dialog").filter({ hasText: /below 1,024 px/ });
-    const sheet = page.getByRole("dialog").filter({ hasNotText: /below 1,024 px/ });
-    const inspectorButton = page.getByRole("button", { name: "Open the inspector" });
-
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto("/designs/new?starter=checkout.fan-out");
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
-    await expect(notice).toBeHidden();
-    await expect(inspectorButton).toBeHidden();
-
-    await page.setViewportSize({ width: 800, height: 800 });
-    await expect(notice).toBeVisible();
-    await expect(inspectorButton).toBeHidden();
-
-    await page.setViewportSize({ width: 390, height: 800 });
-    await expect(notice).toBeVisible();
-    await expect(inspectorButton).toBeVisible();
-    await expect(inspectorButton).toHaveAttribute("aria-disabled", "true");
-
-    await selectNode(page, "Checkout API");
-    await inspectorButton.click();
-    await expect(sheet).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-
-    await notice.hover();
-    await notice.getByRole("button", { name: "Close toast" }).click();
-    await expect(notice).toBeHidden();
-    await page.reload();
-    await waitForBoard(page);
-    await expect(inspectorButton).toBeVisible();
-    await expect(notice).toBeHidden();
   });
 
   test("renames a design, and its address follows with no reload", async ({ page }) => {
