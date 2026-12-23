@@ -213,8 +213,7 @@ function ToastAction({
 
 /**
  * Half outside the upper left corner, and drawn only while the pointer or the keyboard is in its
- * toast. It stays for a moment after the pointer leaves, so that a slip off the edge does not lose
- * it. A pointer that cannot hover always has it.
+ * toast. A pointer that cannot hover always has it.
  */
 function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
   return (
@@ -227,11 +226,11 @@ function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
         "absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full border border-foreground/28 bg-accent text-muted-foreground outline-none after:absolute after:-inset-1 after:content-['']",
         "hover:border-foreground/55 hover:bg-[color-mix(in_oklab,var(--foreground)_16%,var(--accent))] hover:text-foreground",
         "focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90!",
-        // It grows as it fades, both ways, and waits a moment before it leaves.
-        "scale-70 opacity-0 transition-[opacity,scale] delay-300 duration-200 motion-reduce:duration-0",
-        "group-hover/toast:scale-100 group-hover/toast:opacity-100 group-hover/toast:delay-0",
-        "group-focus-visible/toast:scale-100 group-focus-visible/toast:opacity-100 group-focus-visible/toast:delay-0",
-        "group-has-focus-visible/toast:scale-100 group-has-focus-visible/toast:opacity-100 group-has-focus-visible/toast:delay-0",
+        // It grows as it fades, both ways.
+        "scale-70 opacity-0 transition-[opacity,scale] duration-200 motion-reduce:duration-0",
+        "group-hover/toast:scale-100 group-hover/toast:opacity-100",
+        "group-focus-visible/toast:scale-100 group-focus-visible/toast:opacity-100",
+        "group-has-focus-visible/toast:scale-100 group-has-focus-visible/toast:opacity-100",
         "pointer-coarse:scale-100 pointer-coarse:opacity-100",
         className,
       )}
