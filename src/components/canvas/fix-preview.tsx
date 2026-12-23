@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/shared/lib/format";
+import { findLargeSizes, type LargeSize } from "@/simulation/large-sizes";
 import { findMovedLimits, type MovedLimit } from "@/simulation/moved-limits";
 
 import { useDesign, useDesignStore } from "./design-provider";
@@ -95,6 +96,8 @@ interface Preview {
   resultingSystem: SolveResult["system"];
   /** Where the fix moves the limit to. Empty where nothing new refuses requests. */
   movedLimits: readonly MovedLimit[];
+  /** The nodes that the fix makes more than ten times as large. */
+  largeSizes: readonly LargeSize[];
   /** The design now and the design the fix makes, to solve again above the slider. */
   loadCheck: LoadCheckRequest;
 }
@@ -393,6 +396,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
       currentSystem: solution.system,
       resultingSystem: after.system,
       movedLimits: findMovedLimits(solution, after, listSizedNodeIds(command)),
+      largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },
   };
@@ -506,6 +510,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
               </p>
             )}
 
+            <LargeSizeNote sizes={outcome.preview.largeSizes} />
             <MovedLimitNote limits={outcome.preview.movedLimits} />
             <RegressionNote preview={outcome.preview} />
             <HigherLoadNote check={loadCheck} />
@@ -587,13 +592,27 @@ function ApplyButton({
   const isLossAtHigherLoad = loadCheck.kind === "checked" && loadCheck.loss !== undefined;
   const regresses =
     servesLess(preview.currentSystem, preview.resultingSystem) || isLossAtHigherLoad;
-  const isPartial = preview.movedLimits.length > 0;
+  const isDoubtful = preview.movedLimits.length > 0 || preview.largeSizes.length > 0;
 
   return (
     <Button onClick={onApply} variant={regresses ? "destructive" : "default"}>
-      {regresses || isPartial ? "Apply anyway" : "Apply fix"}
+      {regresses || isDoubtful ? "Apply anyway" : "Apply fix"}
     </Button>
   );
+}
+
+/** A size that clears the finding and that nobody should buy before they look at its cause. */
+function LargeSizeNote({ sizes }: { sizes: readonly LargeSize[] }) {
+  const nodes = useDesign((state) => state.design.nodes);
+
+  return sizes.map(({ nodeId, times, cause }) => {
+    const name = getNodeDisplayName(nodeId, { nodes }, components);
+    return (
+      <p key={nodeId} className="text-sm text-destructive">
+        {name} gets {Math.round(times)} times today&apos;s size, so look first at the {cause}.
+      </p>
+    );
+  });
 }
 
 /** Where the added capacity only lets the load through to the next limit, and which one that is. */

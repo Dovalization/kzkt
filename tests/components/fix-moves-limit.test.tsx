@@ -10,6 +10,7 @@ import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 
 import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** A fix that clears its finding and fills the next node says so, and does not call it fixed. */
 
@@ -52,8 +53,10 @@ function WaitFix() {
   );
 }
 
-const previewOn = async (design: Design): Promise<HTMLElement> => {
-  const workload = { ...buildDefaultWorkload("client"), rps: 9000 };
+const previewOn = async (
+  design: Design,
+  workload: WorkloadInput = { ...buildDefaultWorkload("client"), rps: 9000 },
+): Promise<HTMLElement> => {
   render(
     <CanvasProviders scene={{ name: "design", design: { id: "design-id", design, workload } }}>
       <WaitFix />
@@ -79,5 +82,15 @@ describe("a fix that moves the limit", () => {
 
     expect(dialog).not.toHaveTextContent(/moves the limit/);
     expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+  });
+
+  it("does not make a size of many times today's look like good advice", async () => {
+    const workload = { ...buildDefaultWorkload("client"), rps: 60_000 };
+    const dialog = await previewOn(inARow(100), workload);
+
+    expect(dialog).toHaveTextContent(
+      /Checkout API gets \d+ times today's size, so look first at the traffic\./,
+    );
+    expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 });
