@@ -94,7 +94,7 @@ export const Cards: Story = {
           <PanelCardFooter>The concurrency limit is reached first.</PanelCardFooter>
         </PanelCard>
       ))}
-      <PanelCard width="narrow">
+      <PanelCard width="narrow" className="self-start">
         <PanelCardHeader>
           <PanelCardTitle>Concurrency per replica</PanelCardTitle>
         </PanelCardHeader>
