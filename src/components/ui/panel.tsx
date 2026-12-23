@@ -52,7 +52,7 @@ const BAR_TONE: Record<Tone, string> = {
 
 /** The ring of a card takes the tone of its first bar. */
 const RING_OF_FIRST_BAR = [
-  "ring-foreground/10",
+  "ring-border",
   "has-[>[data-tone=warning]:first-child]:ring-warning/50",
   "has-[>[data-tone=status-shedding]:first-child]:ring-status-shedding/50",
   "has-[>[data-tone=status-saturated]:first-child]:ring-status-saturated/50",
@@ -89,7 +89,7 @@ export function PanelCardHeader({
       data-slot="panel-card-header"
       data-tone={tone}
       className={cn(
-        "flex min-h-10 items-center gap-2 border-b border-border bg-(--panel-bar) px-3 py-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-(--panel-tone)",
+        "flex min-h-10 items-center gap-2 bg-(--panel-bar) px-3 py-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-(--panel-tone)",
         BAR_TONE[tone ?? "status-idle"],
         className,
       )}
@@ -190,7 +190,7 @@ export function PanelCardFooter({
     <div
       data-slot="panel-card-footer"
       className={cn(
-        "flex items-start gap-2 border-t border-border bg-foreground/2.5 px-3 py-2 text-xs leading-4.5 text-muted-foreground [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0",
+        "flex items-start gap-2 bg-muted px-3 py-2 text-xs leading-4.5 text-muted-foreground [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0",
         className,
       )}
       {...props}
@@ -207,7 +207,7 @@ export function PanelNote({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="panel-note"
       className={cn(
-        "flex flex-col gap-2 p-3 text-sm leading-5 ring-foreground/10",
+        "flex flex-col gap-2 p-3 text-sm leading-5 ring-border",
         SURFACE,
         PANEL_WIDTH.narrow,
         className,
@@ -223,7 +223,7 @@ export function PanelTag({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="panel-tag"
       className={cn(
-        "flex w-fit items-center gap-1.5 px-2 py-1 text-xs leading-4 whitespace-nowrap ring-foreground/10",
+        "flex w-fit items-center gap-1.5 px-2 py-1 text-xs leading-4 whitespace-nowrap ring-border",
         SURFACE,
         className,
       )}
