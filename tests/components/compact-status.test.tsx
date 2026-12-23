@@ -183,6 +183,18 @@ describe("an edge that carries nothing", () => {
     expect(corner).toBeNull();
     expect(measures).toHaveAttribute("inert");
   });
+  it("says its caller sends nothing here, where the caller has traffic of its own", () => {
+    const { section, wayOut } = sectionOf(
+      render(
+        <CanvasProviders scene={sceneOf(100, {}, { carries: ["checkout"] })}>
+          <EdgePanelOf edgeId="api-store" />
+        </CanvasProviders>,
+      ).container,
+    );
+
+    expect(section).toHaveAttribute("data-compact", "true");
+    expect(wayOut).toHaveTextContent(/^Shop API\s*sends nothing here$/);
+  });
   it("keeps its full form and names the breaker when the breaker is always open", () => {
     const breakerScene = sceneOf(100, {}, { circuitBreaker: { openShare: 1 } });
     const { section, wayOut, corner } = sectionOf(
