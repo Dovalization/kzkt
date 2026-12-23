@@ -244,7 +244,8 @@ describe("findNearestClearSpot", () => {
   });
 
   it("finds nothing when the whole reach is crowded", () => {
-    const offsets = Array.from({ length: 81 }, (_, index) => (index - 40) * 100);
+    // Past the reach of the search on every side.
+    const offsets = Array.from({ length: 21 }, (_, index) => (index - 10) * 100);
     const wall = new Map<string, Point>(
       offsets.flatMap((x) =>
         offsets.map((y): [string, Point] => [`${x.toString()}:${y.toString()}`, { x, y }]),
