@@ -53,7 +53,7 @@ test("D1.3: the palette finds a component by the name of a product", async ({ pa
   await newDesign(page, "Journey D1.3");
 
   await page.locator(".board canvas").click({ button: "right", position: { x: 200, y: 200 } });
-  await page.getByRole("menuitem", { name: "Add node" }).click();
+  await page.getByRole("menuitem", { name: "Add a component" }).click();
   const search = page.getByPlaceholder(/^Search/);
 
   for (const [product, title] of PRODUCT_SEARCHES) {
@@ -90,15 +90,15 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
 
   const kindControl = page.getByRole("button", { name: /^Call: / });
   await expect(kindControl).toBeVisible();
-  await expect(kindControl).toHaveAccessibleName("Call: Sync");
+  await expect(kindControl).toHaveAccessibleName("Call: Synchronous");
   await kindControl.click();
   const calls = page.getByRole("menuitemradio");
   await expect(calls).toHaveCount(3);
-  await expect(calls.nth(0)).toHaveAccessibleName("Sync");
-  await expect(calls.nth(1)).toHaveAccessibleName("Async");
+  await expect(calls.nth(0)).toHaveAccessibleName("Synchronous");
+  await expect(calls.nth(1)).toHaveAccessibleName("Asynchronous");
   await expect(calls.nth(2)).toHaveAccessibleName("Awaited");
 
-  await page.getByRole("menuitemradio", { name: "Async", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Asynchronous", exact: true }).click();
   await expect.poll(() => readEdgeKind(page, "checkout-payments")).toMatchObject({ mode: "async" });
   const outsideBudget = await readEdgeKind(page, "checkout-payments");
   expect(outsideBudget?.awaited).not.toBe(true);

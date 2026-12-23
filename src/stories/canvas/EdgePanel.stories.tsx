@@ -91,9 +91,9 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Call: Sync" })).toHaveAccessibleDescription(
-      expect.stringContaining("Source: Filled in."),
-    );
+    await expect(
+      panel.getByRole("button", { name: "Call: Synchronous" }),
+    ).toHaveAccessibleDescription(expect.stringContaining("Source: Filled in."));
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },
 };
@@ -297,7 +297,7 @@ export const LongLabelAndNames: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Call: Async" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Call: Asynchronous" })).toBeVisible();
     await expect(panel.getByRole("button", { name: LONG_LABEL })).toBeVisible();
   },
 };

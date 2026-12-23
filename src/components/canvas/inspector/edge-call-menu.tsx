@@ -22,9 +22,9 @@ import type { FigureSource } from "./figure-source";
 export type EdgeCall = "sync" | "async" | "awaited";
 
 const CALLS = [
-  { value: "sync", label: "Sync", help: "The caller waits for the answer." },
-  { value: "async", label: "Async", help: "The caller does not wait." },
-  { value: "awaited", label: "Awaited", help: "Async, and the caller waits for the reply." },
+  { value: "sync", label: "Synchronous", help: "The caller waits" },
+  { value: "async", label: "Asynchronous", help: "The caller does not wait" },
+  { value: "awaited", label: "Awaited", help: "Asynchronous, and the caller waits for a reply" },
 ] as const satisfies readonly { value: EdgeCall; label: string; help: string }[];
 
 const isEdgeCall = (value: unknown): value is EdgeCall =>
