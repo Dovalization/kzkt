@@ -92,6 +92,15 @@ describe("the node header at rest", () => {
     expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.queryByText("Offered")).toBeNull();
   });
+
+  it("puts the name and the kind on the muted ground, with the status straight under it", () => {
+    mountScrolled();
+
+    const strip = document.querySelector<HTMLElement>("[data-slot=title-strip]");
+    expect(strip).toHaveClass("bg-muted");
+    expect(strip).toHaveTextContent("App server · Compute");
+    expect(strip?.nextElementSibling).toHaveTextContent(/^The status$/);
+  });
 });
 
 describe("the node header once scrolled", () => {
