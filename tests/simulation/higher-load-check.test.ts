@@ -36,14 +36,16 @@ describe("where a fix starts to serve less at higher traffic", () => {
 
     expect(loss).toEqual({ fromTrafficFactor: 4, lossShareAtFrom: 0.41, worstLossShare: 0.72 });
     expect(loss && describeHigherLoadLoss(loss)).toBe(
-      "Up to 72% fewer requests from 4× the traffic.",
+      "From 4× the traffic, it serves up to 72% fewer requests.",
     );
   });
 
   it("says one figure where the loss is worst at the multiple it starts", () => {
     const loss = findHigherLoadLoss([rung(6, 1000, 700), rung(8, 1000, 800)]);
 
-    expect(loss && describeHigherLoadLoss(loss)).toBe("30% fewer requests from 6× the traffic.");
+    expect(loss && describeHigherLoadLoss(loss)).toBe(
+      "From 6× the traffic, it serves 30% fewer requests.",
+    );
   });
 
   it("is nothing where no multiple loses 1%", () => {

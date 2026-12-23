@@ -85,7 +85,7 @@ describe("a fix that no number of replicas gives", () => {
     const dialog = await previewOn(callTo("app-server", "Checkout API", { timeoutMs: 5 }));
 
     expect(dialog).toHaveTextContent(
-      "Checkout API has room, and its calls still take longer than the timeout. Raise the timeout on Shoppers to Checkout API, or find what makes Checkout API slow.",
+      "Checkout API is not full, but its calls take longer than the timeout. Raise the timeout on Shoppers to Checkout API, or find what makes Checkout API slow.",
     );
   });
 

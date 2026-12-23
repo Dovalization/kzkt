@@ -125,9 +125,18 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next, and refuses 63% of its requests. This issue moves there. 1 other node is full too. This adds 2 issues.",
+      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests, so this issue moves there. 1 other node is full too. This adds 2 issues.",
     );
     expect(dialog).not.toHaveTextContent(/cleared/);
+  });
+
+  it("says why the new size is enough, at the foot of the window", async () => {
+    const dialog = await openStarter("ingest.write-path", {
+      ruleId: FULL_TARGET,
+      trafficFactor: 8,
+    });
+
+    expect(dialog).toHaveTextContent("At this size, Event store no longer refuses requests.");
   });
 
   it("counts what it clears, and says that the node it makes larger is still full", async () => {

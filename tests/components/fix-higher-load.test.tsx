@@ -66,7 +66,9 @@ describe("a fix preview at higher traffic", () => {
     await preview("checkout.fan-out", "retry.without-timeout", withTightTimeout);
 
     expect(await screen.findByText("Serves less when traffic grows")).toBeInTheDocument();
-    expect(screen.getByText("Up to 72% fewer requests from 4× the traffic.")).toBeInTheDocument();
+    expect(
+      screen.getByText("From 4× the traffic, it serves up to 72% fewer requests."),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Serves fewer requests than now")).toBeNull();
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
