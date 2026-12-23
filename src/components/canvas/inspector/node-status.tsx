@@ -1,10 +1,15 @@
 "use client";
 
-import { getMeterReading, getNominalRps, hasNoAnswers } from "@/board/node-figures";
+import {
+  getMeterReading,
+  getNominalRps,
+  hasNoAnswers,
+  isLatencyOfConnections,
+} from "@/board/node-figures";
 import { InfoPopover } from "@/components/ui/info-hint";
 import { LoadBar } from "@/components/ui/load-bar";
 import { PanelCard, PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
-import { formatRps, formatUtilisation, plural } from "@/shared/lib/format";
+import { formatCount, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
@@ -127,7 +132,10 @@ export function NodeStatusSection({
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
   const nominalRps = getNominalRps(node, component, state.replicas);
-  const meterReading = getMeterReading(state, nominalRps);
+  const inFlight = isLatencyOfConnections(state, component.archetype) ? state.inFlight : undefined;
+  const meterReading = inFlight
+    ? `${formatCount(inFlight.count)} / ${formatCount(inFlight.limit)} connections`
+    : getMeterReading(state, nominalRps);
   const isIdle = state.status === "idle";
   const isDown = state.status === "down";
   const isCompact = isIdle || isDown;
@@ -146,7 +154,9 @@ export function NodeStatusSection({
     : undefined;
   const downCorner = state.offeredRps > 0 ? { figure: "100%", name: "Errors" } : undefined;
   const corner = isIdle ? idleCorner : isDown ? downCorner : measuredCorner;
-  const figures = readings.filter((each) => FIGURE_LABELS.includes(each.label)).map(toFigure);
+  const isFigure = (label: string): boolean =>
+    inFlight ? label !== "In flight" : FIGURE_LABELS.includes(label);
+  const figures = readings.filter((each) => isFigure(each.label)).map(toFigure);
 
   const statusWayOut = getStatusWayOut({
     status: state.status,
