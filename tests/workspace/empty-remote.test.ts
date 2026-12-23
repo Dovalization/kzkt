@@ -12,7 +12,7 @@ import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { readCurrentBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { cloneRepository } from "@/workspace/storage/remote";
-import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { publishTo, pullBranch } from "@/workspace/storage/workspace";
 
 import type { AddressInfo } from "node:net";
@@ -63,15 +63,26 @@ const server = http.createServer((request, response) => {
   });
 });
 
+/** Set to lose the answer to the next push, after the server has taken it. */
+const lostAnswer: { onTaken?: (() => void) | undefined } = {};
+
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   const realFetch = globalThis.fetch;
-  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
-    input.startsWith(PROXY_PREFIX)
-      ? await realFetch(`http://127.0.0.1:${port}/${input.slice(PROXY_PREFIX.length)}`, init)
-      : new Response("{}"),
-  );
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (!input.startsWith(PROXY_PREFIX)) return new Response("{}");
+
+    const answer = await realFetch(
+      `http://127.0.0.1:${port}/${input.slice(PROXY_PREFIX.length)}`,
+      init,
+    );
+    const isPush = input.endsWith("/git-receive-pack");
+    if (!isPush || lostAnswer.onTaken === undefined) return answer;
+
+    lostAnswer.onTaken();
+    return await new Promise<Response>(() => {});
+  });
 });
 
 afterAll(() => {
@@ -154,6 +165,38 @@ describe("a new design in a repository with no commits", () => {
 
     await expect(create("ws-other", remote.origin, "gone", "Ledger")).rejects.toThrow(/gone/);
     expect(remote.branches()).toEqual(["main"]);
+  });
+});
+
+describe("a new design whose push is taken and never answered", () => {
+  it("says that it failed, and finds its own design on the next try", async () => {
+    const remote = emptyRemote("unanswered", "main");
+    const workspaceId = "ws-unanswered";
+    const id = toRepositoryId(remote.origin);
+    await create(workspaceId, remote.origin, "main", "Checkout");
+    const taken = new Promise<void>((resolve) => {
+      lostAnswer.onTaken = resolve;
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const failed = expect(create(workspaceId, remote.origin, "main", "Ledger")).rejects.toThrow(
+      "The repository took too long to respond.",
+    );
+    await taken;
+    lostAnswer.onTaken = undefined;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await failed;
+    vi.useRealTimers();
+
+    // The server has it, and this browser was told nothing, so its copy holds it no longer.
+    expect(remote.files("main")).toContain("ledger.design.yaml");
+    expect(await readFile(workspaceId, id, "ledger.design.yaml")).toBeUndefined();
+
+    await expect(create(workspaceId, remote.origin, "main", "Ledger")).rejects.toThrow(
+      "already has a design called ledger",
+    );
+    expect(await readFile(workspaceId, id, "ledger.design.yaml")).toContain("Ledger");
+    expect(await pullBranch(workspaceId, id)).toBe("current");
   });
 });
 
