@@ -4,6 +4,7 @@ import {
   ChartScatter,
   CircleDashed,
   Cloud,
+  createLucideIcon,
   Database,
   DatabaseZap,
   DoorOpen,
@@ -61,6 +62,26 @@ import type { LucideIcon } from "lucide-react";
  * there.
  */
 export const DesignIcon = Waypoints;
+
+/** A node whose kind nobody is asking about: a card with a port at each side. */
+export const NodeIcon = createLucideIcon("kzkt-node", [
+  ["rect", { x: "5", y: "5", width: "14", height: "14", rx: "2", key: "card" }],
+  ["path", { d: "M2 12h3M19 12h3", key: "ports" }],
+]);
+
+/** An edge: the step between two nodes. It has no arrowhead, because a name beside it has one. */
+export const EdgeIcon = createLucideIcon("kzkt-edge", [
+  ["rect", { x: "2", y: "14.5", width: "6.5", height: "6.5", rx: "1.5", key: "from" }],
+  ["rect", { x: "15.5", y: "3", width: "6.5", height: "6.5", rx: "1.5", key: "to" }],
+  ["path", { d: "M8.5 17.75H10a2 2 0 0 0 2-2v-7.5a2 2 0 0 1 2-2h1.5", key: "step" }],
+]);
+
+/** A route that goes back to the board's own: two ends and a straight line. */
+export const ResetRouteIcon = createLucideIcon("kzkt-reset-route", [
+  ["circle", { cx: "4.5", cy: "12", r: "2.5", key: "from" }],
+  ["circle", { cx: "19.5", cy: "12", r: "2.5", key: "to" }],
+  ["path", { d: "M7 12h10", key: "line" }],
+]);
 
 /**
  * The archetype marks, as elements the frame can mount.
