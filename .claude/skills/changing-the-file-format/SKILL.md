@@ -82,7 +82,7 @@ fails when it loads: `code-style.md`, "Put A Rule The Shape Cannot Express On Th
 - `tests/format/migrate.test.ts` covers the chain, `document.test.ts` the round trip, and
   `checks.test.ts` the checks.
 - The registry under `packages/kzkt/registry/` is the corpus. Keep it valid
-  (`tests/registry-corpus.test.ts`).
+  (`tests/registry/registry-corpus.test.ts`).
 
 ## 8. The changelog
 

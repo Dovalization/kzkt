@@ -339,7 +339,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
  * The comment above was already true and the file did it anyway: `titleChanged`
  * is here because it was missing, and a rename reported nothing. What stops the
  * next one is not this comment but the completeness guard in
- * `tests/design-diff.test.ts`, which is keyed by the command union rather than
+ * `tests/design/design-diff.test.ts`, which is keyed by the command union rather than
  * listing it.
  */
 export const isEmptyDiff = (diff: DesignDiff): boolean =>

@@ -36,7 +36,7 @@ It is an authentication bypass and it is treated as one. Three things guard it:
   gets wrong. Enabling a bypass should be something a person did on purpose.
 - **The decision lives in `shared/infra/dev-sign-in.ts`, not in `auth.ts`**, which is stubbed
   wholesale in tests. A bypass whose guard cannot be tested is a bypass with no guard;
-  `tests/dev-sign-in.test.ts` exhausts all nine environments and exactly one is armed.
+  `tests/shared/dev-sign-in.test.ts` exhausts all nine environments and exactly one is armed.
 
 The form says what it is on its face rather than in a comment, so meeting it on a deployed
 site reads as alarming immediately.

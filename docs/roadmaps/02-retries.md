@@ -127,7 +127,7 @@ failed on their own arithmetic.
 
 ## 1b. Parity test — pin today's numbers first
 
-`tests/solver-parity.test.ts`: run the chain at 0.5/1/1.5/4/8×, the cache scene and the
+`tests/simulation/solver-parity.test.ts`: run the chain at 0.5/1/1.5/4/8×, the cache scene and the
 capped cycle, and assert every node's `offeredRps`, `servedRps`, `utilisation`, `latencyMs`,
 `queueDepth`, `status` and every edge's `baseRps` to six decimal places against literals.
 
@@ -250,7 +250,7 @@ Four outcomes, and only one of them says "storm".
 | `oscillating` | false       | `solve.oscillates` — a limit cycle, not a runaway                                             |
 | `unfinished`  | false       | `solve.still-settling` — an unfinished sum at the cap, not a finding about the design         |
 
-`tests/solve.test.ts:286` asserts the old id, and changes deliberately.
+`tests/simulation/solve.test.ts:286` asserts the old id, and changes deliberately.
 
 **Fix the divergence reducer while here.** `solve.ts:167-175` computes
 `totalOf(rates) / capacity.effectiveRps`, which is `0` for every capacity-less node — so in
@@ -431,7 +431,7 @@ so the curve's shape is preserved rather than left to drift for free.
 
 Phase 2 turned out to already have its design written — this record, steps 1b through 7,
 formulas and acceptance criteria included, sitting unbuilt. The instruction that mattered most
-going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts` did that
+going in: pin today's numbers before touching anything. `tests/simulation/solver-parity.test.ts` did that
 — the chain at five traffic factors, a cache scene, a capped cycle, six decimal places — and it
 is the reason every step after could be checked by running the suite rather than by argument.
 

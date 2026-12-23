@@ -243,7 +243,7 @@ definitions — `SolutionProvider`. Moved there from `lib/registry.ts` on that b
 `lib/registry.ts` still owns loading and holding the registry (`CLIENT_SCENARIOS` stays),
 but resolving one of its documents against a specific design is `solution-provider.tsx`'s
 question now, colocated with its one caller. `tests/registry.test.ts` moved with it, renamed
-`tests/solution-provider.test.ts` — the first test file in the repo importing directly from
+`tests/components/solution-provider.test.ts` — the first test file in the repo importing directly from
 `components/`, though only for plain exported functions, not anything rendered.
 
 ---
@@ -356,7 +356,7 @@ in the same pass, and `/` became a menu rather than a canvas, with the draft at 
 
 ## 6. Corpus and tests
 
-- **`tests/registry-corpus.test.ts`** gains scenario coverage — the same shape it already
+- **`tests/registry/registry-corpus.test.ts`** gains scenario coverage — the same shape it already
   gives components and rules: load, validate, assert the one expected id is present.
 - **A broken-scenario fixture** in `tests/fixtures/broken/`, mirroring the broken component
   and broken rule already there — a corpus that fails to load is not a corpus, and that
@@ -376,7 +376,7 @@ broken fixture with step 0, the SLO unit tests with step 3. The parity anchor is
 this step added, and it is not really about the numbers.
 
 Every other scenario test checks ONE link — the YAML parses, the seed design carries the
-right entry node, `autosaveSlot` namespaces it. `tests/scenario-solve.test.ts` runs the
+right entry node, `autosaveSlot` namespaces it. `tests/scenario/scenario-solve.test.ts` runs the
 chain: registry, seeded design, `solve()`. Each link can hold while the chain does nothing,
 and the way that happens is silent — a `source` that stopped matching the entry node id
 injects no traffic and the solver reports a serene, entirely wrong zero. The anchor pins

@@ -16,7 +16,7 @@ was found on the way.
 
 Two sessions of solver work between phases, both shaped by the same test: does the number the
 board shows mean what the words beside it say. The first pass (recorded in
-`tests/solver-parity.test.ts`'s header) fixed what the model said about retries, shedding and
+`tests/simulation/solver-parity.test.ts`'s header) fixed what the model said about retries, shedding and
 occupancy. This one went after the places where the model contradicted **itself** — its own
 comments, its own registry copy, its own sibling fields.
 
@@ -664,7 +664,7 @@ the right capacity through a ratio describing no actual machine. It is not one:
 
 The right-hand side is the one box that takes every write plus its 1/N share of the reads. So
 `utilisation` on an unsharded store is the BUSIEST replica's, exactly — identical to twelve
-decimal places at every fleet size and every mix. `tests/node.test.ts` pins it now, because an
+decimal places at every fleet size and every mix. `tests/simulation/node.test.ts` pins it now, because an
 algebraic identity nobody has checked is one somebody later simplifies away.
 
 #### The obvious repair was wrong, and measuring is what showed it
@@ -981,7 +981,7 @@ scenario reading worse at high traffic is the kind of thing that looks like a de
 
 #### Two things found by using it
 
-`tests/verdict.test.ts` asserted a cost delta of exactly zero between 1× and 8×, on a comment
+`tests/scenario/verdict.test.ts` asserted a cost delta of exactly zero between 1× and 8×, on a comment
 reading _"the starter's fleet is fixed regardless of `trafficFactor`"_. True of every design
 in the corpus, and precisely what this removes. It is two tests now — one pinning that the
 same traffic bills the same, one pinning that different traffic does not.
@@ -1059,7 +1059,7 @@ does not drift the way a fitted quantile does, and on the nine-rung ladder 30% a
 same. A reader dragging the slider past 4× sees the ledger's gauge at its tick before anything
 fails, which is the trap the brief is about.
 
-Net across the corpus: no grade moved. Six pins in `tests/solve.test.ts` built on the registry's
+Net across the corpus: no grade moved. Six pins in `tests/simulation/solve.test.ts` built on the registry's
 SQL store now carry its 2× — the same properties at a new level — and the scenario log's resting
 p99 went from 89ms to 117ms, which is the one figure a user would notice.
 

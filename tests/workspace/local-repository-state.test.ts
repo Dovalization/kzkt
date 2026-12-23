@@ -9,7 +9,7 @@ import {
 /**
  * Where a design's local repository stands.
  *
- * Moved here from `tests/git-provider-write.test.ts` with the type it covers:
+ * Moved here from `tests/git-provider/git-provider-write.test.ts` with the type it covers:
  * this is a statement about a repository on the user's own disk, and the
  * context that reaches GitHub knows nothing about one.
  *

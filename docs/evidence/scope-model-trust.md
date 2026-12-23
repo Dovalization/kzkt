@@ -41,7 +41,7 @@ figures.
 
 **The event simulation is a simulation with a clock.** It is a test instrument, and it is not a
 part of the product. ADR-010 rules a simulation out as the solver.
-`tests/queueing-closed-form.test.ts` already uses a simulation of one node as its instrument, and
+`tests/simulation/queueing-closed-form.test.ts` already uses a simulation of one node as its instrument, and
 the event simulation does the same for a small design.
 
 The event simulation models a service as follows:

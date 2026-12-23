@@ -170,7 +170,7 @@ which is exactly what nearly happened here.
 
 ## The standard this pass established
 
-`pnpm bench` reports; `tests/solver-scaling.test.ts` asserts. Durations are machine-dependent and
+`pnpm bench` reports; `tests/simulation/solver-scaling.test.ts` asserts. Durations are machine-dependent and
 have no business failing a pull request, so the CI guard is a **ratio** between two sizes timed back
 to back — loose enough not to flake, tight enough to catch a walk going quadratic.
 `CLAUDE.md` carries the convention.

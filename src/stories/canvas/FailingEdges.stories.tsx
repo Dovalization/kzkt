@@ -11,7 +11,7 @@ import type { Edge } from "kzkt/design/design";
  * The colour of the dashes on an edge: red where calls fail, amber where retries save them.
  *
  * The board is drawn in Pixi, so a play function can only wait for the canvas. The rule itself is
- * asserted in `tests/edge-cause.test.ts`, and this is the reference to look at.
+ * asserted in `tests/board/edge-cause.test.ts`, and this is the reference to look at.
  */
 const meta = {
   title: "Canvas/FailingEdges",

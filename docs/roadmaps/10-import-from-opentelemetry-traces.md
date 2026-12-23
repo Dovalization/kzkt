@@ -262,7 +262,7 @@ when" section names are actually exercised end to end in
 No separate fixture directory — matching Phase 8's own precedent, where the Kubernetes
 corpus lives as template literals inside its test files rather than as checked-in YAML
 under `registry/` (that folder is the component/rule/scenario corpus,
-`tests/registry-corpus.test.ts`'s corpus, a different thing). `messaging.system`'s
+`tests/registry/registry-corpus.test.ts`'s corpus, a different thing). `messaging.system`'s
 unrecognized-value path and every other "Done when" line were already covered by the
 existing unit suites; nothing else was missing.
 

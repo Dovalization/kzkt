@@ -43,7 +43,7 @@ checker on the new file yourself.
 
 - Add a row to the index in `docs/adr/README.md`, with the status.
 - If the decision belongs in a table of `ROADMAP.md`, "Design decisions", add it there.
-- `tests/roadmap-adr-tables.test.ts` reads the tables of `ROADMAP.md` against the records. Run
+- `tests/docs/roadmap-adr-tables.test.ts` reads the tables of `ROADMAP.md` against the records. Run
   it. No test reads the index in `docs/adr/README.md`: check that row yourself.
 
 ## 4. Reverse a decision
@@ -61,7 +61,7 @@ that somebody asked the question before, and the reason the answer changed.
    - Change the count in the sentence above that table.
    - Remove the old record from the other two tables and from the prose. They name only records
      that stand.
-5. Run `tests/roadmap-adr-tables.test.ts`. It checks the two records of step 2 and the changes
+5. Run `tests/docs/roadmap-adr-tables.test.ts`. It checks the two records of step 2 and the changes
    of step 4. No test reads the index of step 3: check that row yourself.
 
 ## 5. Narrow a decision

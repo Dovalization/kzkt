@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 /**
  * The scenario a design names, if it names one the registry still has.
  *
- * Exported for `tests/solution-provider.test.ts` only — `SolutionProvider`
+ * Exported for `tests/components/solution-provider.test.ts` only — `SolutionProvider`
  * below is the one production caller, which is exactly why this lives here
  * now rather than in the registry-loading module: resolving
  * one of the registry's documents against a specific design is this file's

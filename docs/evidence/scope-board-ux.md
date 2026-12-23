@@ -313,7 +313,7 @@ waypoints from the ANCHOR is one line and breaks no test — both existing fixtu
 waypoints behind the anchor rather than merely inside the stub, which is exactly why the
 defect was invisible — but it reintroduces a small reversal, since the walk still starts at
 the stub. Clamping changes `keptWaypoints`' index contract, which two modules depend on, and
-breaks `tests/edge-bends.test.ts:128-137` outright.
+breaks `tests/board/edge-bends.test.ts:128-137` outright.
 
 **A third candidate satisfies E10 and is one line**: an edge carrying `via` does not take a
 growing standoff. The module already partitions on that predicate — `isFixed` at
@@ -412,7 +412,7 @@ testbed.
 **Looked at on the board, not only in the tests.** A face drop from the Client onto the Cache
 put both edges leaving the Client on its RIGHT, in two slots, with the context menu offering
 no fixed side row — which is E2 drawn rather than asserted. The dot half would not drive through a
-synthetic drag and is unchanged code; it is covered in `tests/connect-edge.test.ts`.
+synthetic drag and is unchanged code; it is covered in `tests/board/connect-edge.test.ts`.
 
 **Item 6 landed 2026-09-08 (`0ac6a90`), and it was two changes rather than one.** A stub is
 never a candidate — not a heuristic but a fact about what `via` can say, since a stub's near
@@ -432,7 +432,7 @@ the router had put at an arbitrary x — sliding one of them bent the line into 
 nobody chose. And a slide that starts ON a declared waypoint now REPLACES it rather than
 inserting beside it: the router emits the waypoint twice (turn, then waypoint), the old
 index arithmetic landed on the copy, and the original was left in `via` for `settledVia` to
-collect. `tests/edge-bends.test.ts` moved from 3 entries to 2 on that case.
+collect. `tests/board/edge-bends.test.ts` moved from 3 entries to 2 on that case.
 
 **What it narrowed, on purpose.** E11 promised "a line too short to offer anything still
 offers one thing". Push two cards to within twice the stub — 48 units, edge to edge — and
@@ -458,7 +458,7 @@ so no card can land on one. Worse, it does not fix the case item 7 exists for: t
 a card grown off a bottom port landing on the VERTICAL RUN descending to the first waypoint,
 not on the waypoint. What an fixed edge occupies is its whole drawn path — the waypoints are
 the promise and the runs that reach them are forced by it. `isFixed` still selects which
-edges count, which is the half of the specification that was right, and `tests/grow-node.test.ts`
+edges count, which is the half of the specification that was right, and `tests/board/grow-node.test.ts`
 fixes the distinction. The line is the one the codebase already draws everywhere: a bend somebody
 placed is a statement the board promised to keep (E10), where a corridor the router chose is
 a thing the router will choose again the moment the board changes — constraining a card with
@@ -673,7 +673,7 @@ edges** across the corpus; its recorded figures (175 → ~184) predated the 144-
 What actually broke is that every authored starter fell from 41 units of clearance to 9,
 under N4's margin, the moment the card grew — the auto-layout re-spaced itself because it
 reserves `drawnNodeExtent()`, the hand-written YAML did not. All five are re-laid, and
-`tests/clearance.test.ts` now pins the shipped corpus against the rule. Its absence is why a
+`tests/board/clearance.test.ts` now pins the shipped corpus against the rule. Its absence is why a
 41 → 9 drop passed 2,336 tests.
 
 **`archetype → category` being "not a function" is true and was not the obstacle.** The

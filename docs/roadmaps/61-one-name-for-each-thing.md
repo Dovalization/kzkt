@@ -236,7 +236,7 @@ rate over capacity, so the qualifier "charged" repeats the row. The figure of th
    documents that define terms and the words on the screen. One format version renames the
    keys, with one migration, and the reader of the config accepts each old rule id.
 
-**"No figure moves" has two checks.** `tests/solver-parity.test.ts` passes with no change to a
+**"No figure moves" has two checks.** `tests/simulation/solver-parity.test.ts` passes with no change to a
 figure. The sign-off harness of Phase 56, `docs/evidence/testbeds/concurrency-ceiling/signoff.ts`,
 writes 108 solves to a file, and the file is the same before and after each rename.
 

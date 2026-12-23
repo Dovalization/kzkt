@@ -167,7 +167,7 @@ The triage agreed the first three. The investigation gave the others.
 
 ## What the build found
 
-- **Probes R and G are tests in `tests/rule-probes.test.ts`.** All 19 R probes fire, and all
+- **Probes R and G are tests in `tests/simulation/rule-probes.test.ts`.** All 19 R probes fire, and all
   19 stay silent in their near miss. The five G cases of this phase fail today. Each one is
   `it.fails` with its observation, so the suite tells when a repair lands.
 - **The G cases name the three new rules before the rules exist:** `queue.no-consumer`,

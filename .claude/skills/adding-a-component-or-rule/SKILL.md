@@ -52,7 +52,7 @@ Copy the closest file in `packages/kzkt/registry/rules/`.
   an earlier text recommended a repair that made the defect worse.
 - **`match` must test the defect, not something that comes with it.** A rule that fires on the
   repaired design as loudly as on the broken one gets worked around. The header of
-  `tests/rule-corpus.test.ts` gives the reason. The header of `scripts/check-code-style.ts`,
+  `tests/simulation/rule-corpus.test.ts` gives the reason. The header of `scripts/check-code-style.ts`,
   "Before adding a rule: do not encode a proxy", lists six style rules of this repository that
   failed the same way.
 - **A `fix`, if the rule has one, is the rule's honest answer, and it states its kind.** `change` is
@@ -68,7 +68,7 @@ Copy the closest file in `packages/kzkt/registry/rules/`.
 - **A renamed rule id keeps its old id in `packages/kzkt/src/registry/renamed-rule-ids.ts`**, so
   that an `ignore` entry in a user's `kzkt.config.yaml` still works.
 - **A new clause goes in `Rule` in `rule.ts` and in `predicates.ts`**, with a case in
-  `tests/rule-predicates.test.ts` and the clause list in `packages/kzkt/CHANGELOG.md`.
+  `tests/simulation/rule-predicates.test.ts` and the clause list in `packages/kzkt/CHANGELOG.md`.
 
 ## 4. A check the schema cannot express
 
@@ -80,13 +80,13 @@ not a corpus.
 
 ## 5. Tests
 
-- `tests/registry-corpus.test.ts` loads every component, and checks the policies of the corpus:
+- `tests/registry/registry-corpus.test.ts` loads every component, and checks the policies of the corpus:
   archetype coverage, cost weights, domains. Its "a malformed component" cases read
   `tests/fixtures/broken/`.
-- `tests/rule-corpus.test.ts` holds a case for each rule: a design that trips it, and the same
+- `tests/simulation/rule-corpus.test.ts` holds a case for each rule: a design that trips it, and the same
   design repaired by a real fix. A rule with no case fails the test.
-- A new rule bumps the count in `tests/rule-corpus.test.ts`, and a rule with a threshold gets its
-  near miss in `tests/rule-probes.test.ts`.
+- A new rule bumps the count in `tests/simulation/rule-corpus.test.ts`, and a rule with a threshold gets its
+  near miss in `tests/simulation/rule-probes.test.ts`.
 - Prefer a corpus file over a new fixture. Do not hardcode a component, a rule or a scenario
   anywhere else.
 - `pnpm test` compiles the registry first, so a broken YAML file fails there. A change to a YAML

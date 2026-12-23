@@ -761,7 +761,7 @@ the layer if depth ever varied again is worse than no sort at all.
 a fresh board shares layer zero, so the layers alone would call the front-most node "not yet
 in front" and write a history entry that changes no pixel.
 
-`tests/node-layers.test.ts` covers it, plus one in `tests/picking.test.ts` pinning that a
+`tests/board/node-layers.test.ts` covers it, plus one in `tests/board/picking.test.ts` pinning that a
 higher layer wins the POINTER too — the painter/picker agreement is the thing that would
 break quietly.
 
@@ -1000,7 +1000,7 @@ drag started. Two tabs gave three different answers across four runs, because a 
 races an autosave and the runs were never controlled: **`granted: false` was not confirmed on
 any of them**, which is a method failing, not evidence.
 
-Settled in `tests/design-store.test.ts` instead, where the same arithmetic runs with the race
+Settled in `tests/design/design-store.test.ts` instead, where the same arithmetic runs with the race
 taken out. It was already correct: `rollbackPatch` computes each inverse against
 `designAt(logPosition - 1)`, which is the document before the whole gesture, so a three-frame
 coalesced drag reverses to its starting point. Three cases now pin it — a placed node, a node

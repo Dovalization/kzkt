@@ -263,7 +263,7 @@ about to double, and the scenario's own comment records that the two fixes on th
 they do in `p99`. `checkout.fan-out`'s fix is a retry policy, which does not move a replica
 count either way — a cost objective there would have nothing to say. `feed.read-path` seeds a
 lone client with no starter, so a budget against zero provisioned cost would pass forever;
-`tests/scenario-solve.test.ts` records that reason directly rather than leaving the omission to
+`tests/scenario/scenario-solve.test.ts` records that reason directly rather than leaving the omission to
 look like an oversight. Verified in the running app, not only in tests: `not-modelled` with no
 rate set, `$650` / pass at $100 per unit-month, `$1,300` / fail at $200.
 

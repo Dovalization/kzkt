@@ -271,7 +271,7 @@ holds that rule.
 **Rings 3 and 4 keep their names.** A rule id is in the config files of users, and a key is
 in each design file. The glossary gives each of those names beside its term.
 
-**"No figure moves" has two checks.** `tests/solver-parity.test.ts` passes with no change to a
+**"No figure moves" has two checks.** `tests/simulation/solver-parity.test.ts` passes with no change to a
 figure. The sign-off harness of Phase 56,
 `docs/evidence/testbeds/concurrency-ceiling/signoff.ts`, writes 108 solves to a file. The file
 is the same before and after each rename.

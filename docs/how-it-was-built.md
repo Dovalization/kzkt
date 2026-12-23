@@ -54,14 +54,14 @@ A change had to pass each of these before it could land. Each one is a file in t
   before the rule existed is on a legacy list, and that list can only get shorter.
 - **A prose checker and a link checker.** `pnpm check:ste` checks the documents against the
   project's table of terms to avoid, for Latin abbreviations, and for the length of a heading. The
-  full Simplified Technical English checker is a separate tool. `tests/docs-links.test.ts` fails on
+  full Simplified Technical English checker is a separate tool. `tests/docs/docs-links.test.ts` fails on
   a link or an anchor that leads nowhere.
 - **The tests.** 258 test files run under Vitest. The pre-commit hook (`.husky/pre-commit`) runs
   the type check, the style rules, and the tests related to what changed. CI runs the rest in
   parallel jobs: the format check, the lint, the whole suite, the story suite, the journeys and
   the build. The story suite renders every Storybook story in Chromium with axe at "error". A
   pull request runs only the checks that its change can reach.
-- **The error table.** `tests/solver-parity.test.ts` and the event-simulation tests read the
+- **The error table.** `tests/simulation/solver-parity.test.ts` and the event-simulation tests read the
   table in [MODEL.md §9.2](reference/MODEL.md#92-the-error-table). A solver change that moves a
   figure past its tolerance fails them.
 
@@ -107,7 +107,7 @@ so would give up the property that makes the board useful.
 
 A solver change that moves a figure in the error table fails the tests. It can land only with the
 table row changed in the same commit and the product owner's sign-off recorded in the header of
-`tests/solver-parity.test.ts` ([MODEL.md §9.3](reference/MODEL.md#93-how-a-row-changes)). A repair
+`tests/simulation/solver-parity.test.ts` ([MODEL.md §9.3](reference/MODEL.md#93-how-a-row-changes)). A repair
 arrives with the row that proves it, and a regression cannot arrive quietly. In practice this
 meant that a session that saw a figure move had to stop and ask, however sure it was that the new
 figure was better.

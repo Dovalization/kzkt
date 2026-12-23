@@ -107,7 +107,7 @@ means "not this repository" rather than "these files were deleted".
 
 ## 5. What is not here
 
-**No adapter test against a mocked `fetch`.** `tests/git-provider-port.test.ts` states the rule
+**No adapter test against a mocked `fetch`.** `tests/git-provider/git-provider-port.test.ts` states the rule
 and it holds for the second adapter as much as the first: such a test proves that our mock matches
 our code, rather than that our code matches GitLab. The pure parts above it — `toCapability`,
 `installUrl`, the rate-limit readings — are tested there and unchanged.

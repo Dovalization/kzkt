@@ -280,7 +280,7 @@ the only place an import is ever opened.
 - **If the badge band should not be reserved unconditionally.** `nodeHitBounds` reserves it
   whether or not a badge draws, which is what stops routes jumping when the traffic slider
   makes a finding appear. The cost is height on a board with no findings at all.
-- **The property test is the only thing holding compaction up.** `tests/brandes-koepf.test.ts`
+- **The property test is the only thing holding compaction up.** `tests/board/brandes-koepf.test.ts`
   asserts the separation constraint over a hundred generated layerings, and that is what
   caught the erratum's undocumented shift-accumulation flaw when it was mutated out — no
   hand-written fixture did. A compaction bug in a shape those hundred do not reach would

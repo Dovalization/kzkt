@@ -80,7 +80,7 @@ seconds.
   `auth.ts`, so a test cannot reach a rule there.
 - `src/git-provider/storage/credential-exchange.ts`: the shared exchange, `SHARED_REFRESH_MS`.
 - `src/workspace/storage/remote.ts`: `refreshSession`, before each git operation.
-- `tests/session-refresh.test.ts` proves the three claims: a render never calls the token
+- `tests/git-provider/session-refresh.test.ts` proves the three claims: a render never calls the token
   endpoint, the next refresh sends the rotated token, and the app exchanges one token one time.
 
 ## References

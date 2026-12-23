@@ -451,7 +451,7 @@ that keeps a guessed tail from buying headroom (§13); `parallelServers`, and th
 it makes expressible (§14); and the wiring, `ab132ce`, which replaced `queueingFactor` with
 `nodeCongestion` in the walk and in `design/fix.ts`'s replay. Every offered, served and
 utilisation figure in the parity corpus is identical to the last digit; every loaded latency
-moved, and the header of `tests/solver-parity.test.ts` records the move.
+moved, and the header of `tests/simulation/solver-parity.test.ts` records the move.
 
 The wiring exposed two defects that the five sections above could not have seen, because they
 were about the term and not about what it composes with. `min(service × congestion, service +

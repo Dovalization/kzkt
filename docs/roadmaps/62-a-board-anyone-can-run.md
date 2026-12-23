@@ -53,7 +53,7 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 1. **The third scene.** Add a `CanvasScene` variant that keeps nothing, and a path in
    `DesignProvider` that does not read or write.
 2. **The route.** Add the route and its exemption, with a case in
-   `tests/proxy-exemptions.test.ts`.
+   `tests/app/proxy-exemptions.test.ts`.
 3. **The warning and the download.** The board tells the visitor that a reload discards the
    work. A control downloads the design file.
 4. **The share link.** Encode the design into the URL, and decode it on the route. _(Phase 69,

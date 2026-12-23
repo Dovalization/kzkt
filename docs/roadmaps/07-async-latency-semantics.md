@@ -60,13 +60,13 @@ genuinely greenfield, not a partial feature with a missing edge.
 
 **Three tests already pin today's semantics as correctness properties, not as an oversight:**
 
-- `tests/solve.test.ts` — _"leaves an async downstream service out of the caller's budget, and says
+- `tests/simulation/solve.test.ts` — _"leaves an async downstream service out of the caller's budget, and says
   so"_ — asserts async latency stays out of the caller's total AND that `modelLimitsFrom`
   reports the `async-latency` limit.
-- `tests/solve.test.ts` — _"lets an async edge's retries add load without adding to the
+- `tests/simulation/solve.test.ts` — _"lets an async edge's retries add load without adding to the
   caller's latency"_ — the load/latency split, pinned directly: retries raise the downstream service's
   `offeredRps` while the caller's `latencyMs` stays bit-for-bit unchanged.
-- `tests/edge-caller-wait.test.ts` — _"says nothing at all about an async edge"_ — asserts
+- `tests/simulation/edge-caller-wait.test.ts` — _"says nothing at all about an async edge"_ — asserts
   `callerWaitMs`/`setsCallerWait` are `undefined`, not zero.
 
 None of these are in `solver-parity.test.ts`, so this isn't the strict pinned-figure risk
@@ -154,10 +154,10 @@ counts — "eligible" reads as an adjective rather than a verb, and it pairs dir
 reconstruct the walk's logic to shape `EdgeState`, and both still filtered on bare
 `edge.mode === "sync"` after the schema change — an awaited async edge would have been
 walked for latency but never actually reported a `callerWaitMs`. All three now share the
-one predicate, the same parity discipline `tests/edge-caller-wait.test.ts` already enforces
+one predicate, the same parity discipline `tests/simulation/edge-caller-wait.test.ts` already enforces
 between the walk and its reconstruction.
 
-Six new tests in `tests/solve.test.ts`'s "async, awaited" suite serve as this milestone's
+Six new tests in `tests/simulation/solve.test.ts`'s "async, awaited" suite serve as this milestone's
 corpus fixture, matching Phase 5's own precedent for `circuitBreaker.openFraction` — no
 registry YAML declares `awaited` either, so there was nothing to add to
 `registry-corpus.test.ts`'s coverage checks. The strongest of the six pins the central

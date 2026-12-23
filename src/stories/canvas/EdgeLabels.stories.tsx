@@ -14,7 +14,7 @@ import type { Edge } from "kzkt/design/design";
  * icon on its line.
  *
  * The board is drawn in Pixi, so a play function can only wait for the canvas. The placement
- * itself is asserted in `tests/edge-label-placement.test.ts`, and these are the reference to
+ * itself is asserted in `tests/board/edge-label-placement.test.ts`, and these are the reference to
  * look at.
  */
 const meta = {

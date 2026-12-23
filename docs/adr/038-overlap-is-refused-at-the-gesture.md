@@ -51,7 +51,7 @@ CHANGED rather than the whole board.
   than the whole drag path. An autosave can no longer catch a design mid-drag.
 - **The board's own output has to pass the rule, permanently.** It failed twice. Phase 48
   re-laid two starters before the rule could go on, and Phase 50's taller card took every
-  starter from 41 units of clearance to 9. `tests/clearance.test.ts` pins the shipped corpus
+  starter from 41 units of clearance to 9. `tests/board/clearance.test.ts` pins the shipped corpus
   against the rule now.
 
 ## Alternatives considered

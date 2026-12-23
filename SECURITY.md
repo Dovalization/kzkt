@@ -17,7 +17,7 @@ reach a secret.
 **The git proxy is the exception.** `src/app/api/git/` forwards the git smart-HTTP protocol to a
 Git provider, because a browser cannot reach that protocol directly (ADR-030). It adds the
 signed-in user's token to each request. A defect here can leak a token or make the app an open
-relay. The guards are in `src/git-provider/git-proxy.ts`, and `tests/git-proxy.test.ts` tests
+relay. The guards are in `src/git-provider/git-proxy.ts`, and `tests/git-provider/git-proxy.test.ts` tests
 them:
 
 - The request must have a session.
@@ -25,13 +25,13 @@ them:
 - The host must be the host of this deployment's client (`AUTH_GITHUB_HOST`, `AUTH_GITLAB_HOST`). `/connect` refuses all other hosts.
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
-- An answer goes out with one of the four types of git, or as plain text, so a browser never reads it as a page of the app. `tests/git-proxy-route.test.ts` tests this.
+- An answer goes out with one of the four types of git, or as plain text, so a browser never reads it as a page of the app. `tests/app/git-proxy-route.test.ts` tests this.
 
 **The key route is the second exception.** `src/app/api/workspace-key/` gives the signed-in
 account the key of its "My local designs" (ADR-047). It derives the key with HKDF from
 `WORKSPACE_KEY_SECRET` and the account id, so it stores no key and no design. With no session,
 `proxy.ts` answers 401 before the route runs. With a session that has no account id, the route
-answers 404. The answer that holds the key has `Cache-Control: no-store`. `tests/workspace-key-route.test.ts`
+answers 404. The answer that holds the key has `Cache-Control: no-store`. `tests/app/workspace-key-route.test.ts`
 tests it. A defect here can give an account the key of another account.
 
 The encryption protects the private store from a reader of the profile who has no valid session.
@@ -54,7 +54,7 @@ of these events.
 
 A report about the proxy, the sign-in, or a route that needs no account is the most useful.
 `src/proxy-exemptions.ts` holds the full list of routes that need no account, and
-`tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-047):
+`tests/app/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-047):
 
 - `/`, the menu, and `/opengraph-image.jpg`, the picture of a link preview.
 - `/sign-in`, and each route below it.

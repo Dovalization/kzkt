@@ -59,7 +59,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * Routes `proxy.ts` lets through with no session.
  *
  * Kept in its own dependency-free file rather than inline in `proxy.ts` so
- * `tests/proxy-exemptions.test.ts` can exercise it directly — importing
+ * `tests/app/proxy-exemptions.test.ts` can exercise it directly — importing
  * `proxy.ts` itself pulls in `NextAuth(authConfig)`, and `auth.config.ts`
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.

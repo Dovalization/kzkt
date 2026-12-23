@@ -50,8 +50,8 @@ the rule.
 A commit that changes a Markdown file runs the tests that read Markdown by path. `.husky/pre-commit`
 names them, and `CONTRIBUTING.md` lists them.
 
-- `tests/docs-links.test.ts`: each relative link resolves.
-- `tests/docs-citations.test.ts`: a citation such as "`MODEL.md` §9.3" names a section that exists.
+- `tests/docs/docs-links.test.ts`: each relative link resolves.
+- `tests/docs/docs-citations.test.ts`: a citation such as "`MODEL.md` §9.3" names a section that exists.
   This is one reason never to renumber (DOCS.md §3).
 - `tests/event-simulation/error-table.test.ts` reads `MODEL.md` §7 and §9.2.
 - `scripts/check-ste-terms.test.ts` reads the glossary. `scripts/check-code-style.test.ts` reads
@@ -67,7 +67,7 @@ two headings in such a file the same start.
 - `error-table.test.ts` counts the rows of §7 (`LIMITATION_COUNT`). A commit that adds or removes
   a §7 row changes that count in the same commit. A row of the §9 table changes by the procedure
   in MODEL.md §9.3, with the product owner's sign-off.
-- Run `tests/event-simulation/` and `tests/docs-citations.test.ts` after any edit to §7 or §9.
+- Run `tests/event-simulation/` and `tests/docs/docs-citations.test.ts` after any edit to §7 or §9.
 - For a change to what the solver models, use the changing-the-solver skill.
 
 ## 6. Before the commit

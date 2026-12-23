@@ -502,7 +502,7 @@ These checks are stage 1 of a method to validate the model, which the product ow
 2026-12-07. Stage 2 is its own phase, before the number pass of this phase. `ROADMAP.md` has it.
 
 **Each number that moved has the sign-off of the product owner.** The header of
-`tests/solver-parity.test.ts` has three entries for step 2.
+`tests/simulation/solver-parity.test.ts` has three entries for step 2.
 
 **Three defects stay open.** They are items 21 to 23 of `MODEL.md` §8:
 
@@ -616,7 +616,7 @@ model.
 
 **Each shipped design recovers at each level below its first break.** So no starter shows the
 figure. The design of T7, with 3 attempts and no retry budget, recovers up to 1.25×. With a retry
-budget of 0.1 it recovers at each level. `tests/traffic-sweep.test.ts` holds both.
+budget of 0.1 it recovers at each level. `tests/simulation/traffic-sweep.test.ts` holds both.
 
 **The two starts agree on each rung of the corpus, within 1%.** That holds once the step rule of
 step 2 changed. Before it, `checkout.fan-out` at 16× gave a different answer from each start.
@@ -631,8 +631,8 @@ step 2 changed. Before it, `checkout.fan-out` at 16× gave a different answer fr
 | `back-pressure` and `over-rate`, on the p50   | −2% and −1%, inside the tolerance of 2 points                                                                          |
 | The same, on the answered rate and the errors | −9.2% and −4.2%, and +7.63 and +3.52 points. The shed thresholds alone, 0.9 and 0.95 of the rate, give each difference |
 | The solves of the corpus                      | Before step 2, 88 of the 90 settled, and `filler` oscillated at 12× and 16×. Now all 90 settle, in 284 rounds of 583   |
-| `tests/solver-scaling.test.ts`                | It did not change after step 2, and it passes                                                                          |
-| The sign-off                                  | The header of `tests/solver-parity.test.ts` has three entries for step 2                                               |
+| `tests/simulation/solver-scaling.test.ts`     | It did not change after step 2, and it passes                                                                          |
+| The sign-off                                  | The header of `tests/simulation/solver-parity.test.ts` has three entries for step 2                                    |
 | `JOURNEYS.md` §6                              | Each story that waits on A1, A3, A13 or A62 has a new result, below                                                    |
 | `MODEL.md` §8                                 | Item 18 is the one item that the first pass repaired, and it is marked as fixed                                        |
 
@@ -959,7 +959,7 @@ and 28 are still one such run.
 - **One solve stops settling.** With each prototype, `checkout-queued` at 16× oscillates. 18 of the
   108 solves of the sign-off harness take more rounds. The stop rule of the second pass is the
   planned remedy, and it must show that it settles this solve.
-- **The ring has more requests than threads.** The ring of `tests/solve.test.ts` goes from 435 ms
+- **The ring has more requests than threads.** The ring of `tests/simulation/solve.test.ts` goes from 435 ms
   to 921 ms with each prototype. Its node `a` holds about 14,900 requests on 5,120 threads. The
   board today shows `queueing` there, refuses nothing and adds no wait. Each prototype adds the
   wait, capped by the drain of the queue. With 400 replicas, each version gives 435 ms. The event
@@ -967,7 +967,7 @@ and 28 are still one such run.
 - **Retries and the breakdown.** Each prototype applies item 26 only to an edge with one attempt.
   Neither one puts the wait for a thread in the latency breakdown.
 - **Five tests pin the defects themselves.** Three relations of item 24 in
-  `tests/solver-relations.test.ts`, and two tests of `tests/solve.test.ts` where a pool fills only
+  `tests/simulation/solver-relations.test.ts`, and two tests of `tests/simulation/solve.test.ts` where a pool fills only
   because each refused call holds a thread. They change with the repair.
 - **The reach.** In the snapshot of `scripts/same-figures/snapshot.ts`, 73,417 values move by more
   than 1% with the first prototype, and 81,164 with the second. The mean count of servers brings
@@ -989,7 +989,7 @@ and 28 are still one such run.
 ### What the product owner decided on 2026-12-08
 
 - **The count of servers comes from the mean, in this pass.** The change is its own commit, with
-  its own line in the header of `tests/solver-parity.test.ts`. A component that declares its count
+  its own line in the header of `tests/simulation/solver-parity.test.ts`. A component that declares its count
   keeps it.
 - **The loss of a short queue is a part of the repair.** "Max depth" becomes a setting in this
   phase, so a user can then make a queue short.
@@ -1029,9 +1029,9 @@ moves these figures:
   the largest fall is 5.4%. In the retried trees, 18 error rates rise by 2% or less, and 3 solves
   take more rounds.
 - **Seventeen tests pin a figure that moves.** Five are the rows above. Six are in
-  `tests/solver-parity.test.ts`: the chain at four traffic factors moves by 0.11 ms or less, and
+  `tests/simulation/solver-parity.test.ts`: the chain at four traffic factors moves by 0.11 ms or less, and
   the two retried trees by 0.3% or less. Three are in the saturation tests of
-  `tests/solve.test.ts`, where the largest move is a latency that goes from 127.2 ms to 112.7. One
+  `tests/simulation/solve.test.ts`, where the largest move is a latency that goes from 127.2 ms to 112.7. One
   is the starter of the ingest scenario, where one figure goes from 85.2 to 84.4.
 - **Two of the seventeen are not a latency.** In `tests/components/headroom-worker.test.tsx` the
   headroom of `orders` goes from 6.25× to 7×. In `tests/cli/diff.test.ts` a change from 4 replicas
@@ -1330,7 +1330,7 @@ traffic slider takes 64 positions, from 0.25× to 16×. `starter-levels.ts` solv
 from 8.87× to 13.43×. Each band is 0.02× to 0.12× wide, and the slider takes two of those levels.
 On `main`, each starter settles at each of the 2,400 levels.
 
-A test in `tests/scenario-solve.test.ts` now solves each starter at each position of the slider.
+A test in `tests/scenario/scenario-solve.test.ts` now solves each starter at each position of the slider.
 It passes on `main`, and it fails on the prototype at 10× and at 12.25×.
 
 ### The wait above the limit of a pool
@@ -1364,7 +1364,7 @@ harness, `ingest.write-path` at 3× and at 4× moves back to the figures of `mai
 serves 17,446 rps, where the prototype gave 14,044. Each other figure of the harness moves by
 0.02% or less. In the sweep, 730 solves that settled before the repair settle on other figures.
 
-The patch of the prototype now has a test of the formula, `tests/pool-wait.test.ts`. It takes 288
+The patch of the prototype now has a test of the formula, `tests/simulation/pool-wait.test.ts`. It takes 288
 pools, with a queue and with none. At the limit of each pool and above it, the wait is 0. Below the
 limit the wait is finite and not negative, and it does not fall while the arrivals rise. The first
 check fails on the formula as it was before the repair.
@@ -1767,13 +1767,13 @@ had +90% on the p50 and −29% on the p99. `pool-wait` had +10% on the p50 and +
 Fifteen tests of the suite fail on the prototype, and each of them holds a figure that moves:
 
 - Five tests of `tests/event-simulation/limits.test.ts` hold the five rows above.
-- Five tests of `tests/solver-parity.test.ts` hold the chain at 1.5×, 4× and 8×, and the two
+- Five tests of `tests/simulation/solver-parity.test.ts` hold the chain at 1.5×, 4× and 8×, and the two
   retried trees.
-- Three tests of `tests/solver-relations.test.ts` hold item 24 of `MODEL.md` §8. They fail
+- Three tests of `tests/simulation/solver-relations.test.ts` hold item 24 of `MODEL.md` §8. They fail
   because each relation of item 24 now holds.
-- One test of `tests/scenario-solve.test.ts` holds the p99 of the ingest starter at 2×. It goes
+- One test of `tests/scenario/scenario-solve.test.ts` holds the p99 of the ingest starter at 2×. It goes
   from 84.4 ms to 84.5 ms.
-- One test of `tests/solve.test.ts` holds a p99 of 19.40 ms, which goes to 19.46 ms.
+- One test of `tests/simulation/solve.test.ts` holds a p99 of 19.40 ms, which goes to 19.46 ms.
 
 ### The loops of the prototype, and its widest pool
 
@@ -1838,7 +1838,7 @@ The search then put the ceiling of the API where the store gets that load.
 
 The repair is in the prototype. `contendedShareOfMean` divides by the mean service time, and the
 closed network takes it. The server then takes 20 µs for each request, which is what the schema
-of the registry says. `contendedShare` does not change. A test in `tests/pool-wait.test.ts` holds
+of the registry says. `contendedShare` does not change. A test in `tests/simulation/pool-wait.test.ts` holds
 the first edit, and it fails on the share of the median.
 
 | Check, against `main`                                              | Before the repair | With the repair           |
@@ -1929,7 +1929,7 @@ On `main` the change is the mailer of `checkout.fan-out`, with the ledger at 2, 
 its replicas. With the ledger at 4 replicas at 15×, the fleet of the mailer goes 18, 3, 5, 7, 8,
 7, 7 and then stays on 6. Its load asks for 6. The floor of the first rounds gave it 7 or 8
 replicas, and the count changed with the level. It now has 6 replicas in each of the 160 solves.
-A test in `tests/solve.test.ts` holds that solve, and it fails on the rule as it landed.
+A test in `tests/simulation/solve.test.ts` holds that solve, and it fails on the rule as it landed.
 
 `scale-floor-last-half.patch` stays beside the testbeds as the record of the change. The patches
 of the prototype are diffs against `main` with the floor.
@@ -1965,7 +1965,7 @@ status rule of `main`: it is `queueing` when the work that it holds reaches its 
 `solve.ts` gives the answer to the node state, so the prototype now changes seven files of the
 solver.
 
-Four tests in `tests/pool-wait.test.ts` hold the two probes, and each one fails without its part
+Four tests in `tests/simulation/pool-wait.test.ts` hold the two probes, and each one fails without its part
 of the repair. With the repair, the two probes and a cycle with no timeout give the same lines
 on `main` and on the prototype.
 
@@ -2667,7 +2667,7 @@ The landing split two files, and the product owner chose each new name on 2026-1
 
 A function that reads a pool takes the pool as one object, and then the load as a second object.
 The one-edit sweep and the retried bench trees give the same bytes before and after the split.
-The header of `tests/solver-parity.test.ts` has the figures that the landing moves.
+The header of `tests/simulation/solver-parity.test.ts` has the figures that the landing moves.
 
 ### The phase is cut before the repository opens
 
@@ -2768,9 +2768,9 @@ repair of the rest of item 26, so it is Phase 68 too.
 - The two new rows are inside the tolerance of the table on the p50. On the answered rate and on
   the errors, they differ by the shed threshold and no more.
 - Each solve of the corpus that settles today settles after the change, and
-  `tests/solver-scaling.test.ts` passes with its bound unchanged.
+  `tests/simulation/solver-scaling.test.ts` passes with its bound unchanged.
 - The product owner signed off the numbers of step 2, and the header of
-  `tests/solver-parity.test.ts` records the sign-off.
+  `tests/simulation/solver-parity.test.ts` records the sign-off.
 - Each story of `JOURNEYS.md` §6 that waits on A1, A3, A13 or A62 has a new result.
 - `MODEL.md` §8 has no item that this pass repaired.
 
@@ -2780,7 +2780,7 @@ The list above is the list of the first pass. From 2026-12-09 the second pass cl
 line below holds.
 
 - The repair of item 26 has the sign-off of the product owner, and the header of
-  `tests/solver-parity.test.ts` records it. **Signed off on 2026-12-09**, for a call with one
+  `tests/simulation/solver-parity.test.ts` records it. **Signed off on 2026-12-09**, for a call with one
   attempt.
 - The rows of `shared-store-unequal` in `MODEL.md` §9.2 are inside the tolerance of the table. So
   is the gateway of `ingest.write-path` at 3×. If one is not, §8 gives the error that stays, and

@@ -149,7 +149,7 @@ reason that has nothing to do with the edge that owns the waypoint.
 dropping every one ahead of it. Any edge aimed off a top or bottom port lost its whole bend
 and drew as though nobody had bent it. Invisible here for the same reason as everything else
 in this section: every route the layout writes runs between a left side and a right one, and
-so did every fixture. `tests/edge-waypoints.test.ts` pins all four sides at both ends.
+so did every fixture. `tests/board/edge-waypoints.test.ts` pins all four sides at both ends.
 
 **The growing stub is fixed too _(2026-09-07, `2e4199c`)_, and the numbers are in
 `testbeds/bend-survival.ts`.** A bent edge keeps the plain stub whatever its slot. On the case

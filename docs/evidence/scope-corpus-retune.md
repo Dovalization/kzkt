@@ -139,9 +139,9 @@ gauge at its tick first, which is the trap the brief describes.
 
 **Grades, net: none moved.** The write time alone fails checkout's 4× rung on the old mix; the
 mix restores it. Feed, ingest and collab are identical at every rung throughout. Every pinned
-assertion in `tests/scenario-solve.test.ts` survived the pair with one edit, the split.
+assertion in `tests/scenario/scenario-solve.test.ts` survived the pair with one edit, the split.
 
-**What the pass cost outside the solver.** Six pins in `tests/solve.test.ts` were built on the
+**What the pass cost outside the solver.** Six pins in `tests/simulation/solve.test.ts` were built on the
 registry's `storage.sql` and now carry its 2× — a write-only workload charges 2 rather than 1 at
 every replica count, the same property at a new level — and the one below-threshold fixture moved
 from 3,400 to 1,700 rps to stay under its primary's shed line. The golden design file for
