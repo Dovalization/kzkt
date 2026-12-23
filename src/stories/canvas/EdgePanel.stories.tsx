@@ -56,17 +56,46 @@ export const RetriesWithoutATimeout: Story = { args: argsFor(EDGE.ordersToRecord
 /** An edge that carries nothing has nothing to measure, and its caller is the reason. */
 export const CarriesNothing: Story = {
   args: argsFor(EDGE.ordersToRecords, 0),
+  decorators: [canvasHarness({ trafficFactor: 0 })],
   play: async ({ canvasElement }) => {
     const section = canvasElement.querySelector("[data-slot=status-section]");
     await expect(section).toHaveAttribute("data-compact", "true");
-    await expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
-      /sends nothing$/,
+    // The caller's own traffic comes from the solve at 0×, which a worker answers after the mount.
+    await waitFor(() =>
+      expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+        /sends nothing$/,
+      ),
     );
     await expect(section?.querySelector("[data-slot=status-corner]")).toBeNull();
     // With no corner, the word and its way out still stand in one column.
     const word = section?.firstElementChild?.children[1]?.getBoundingClientRect();
     const wayOut = section?.querySelector("[data-slot=status-way-out]")?.getBoundingClientRect();
     await expect(wayOut?.left).toBe(word?.left);
+  },
+};
+
+const unsentCall = { ...edgeOrThrow(EDGE.ordersToRecords), carries: ["refunds"] };
+const unsentScene = designScene({
+  edges: seededDesign().edges.map((edge) => (edge.id === unsentCall.id ? unsentCall : edge)),
+});
+const solveUnsent = () => {
+  if (unsentScene.name !== "design" || !unsentScene.design.workload) {
+    throw new Error("the scene should carry a design and a workload");
+  }
+  const { design, workload } = unsentScene.design;
+  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+};
+
+/** The caller serves traffic, but none of its mix takes this call: it sends nothing here. */
+export const CarriesNothingFromABusyCaller: Story = {
+  args: { edge: unsentCall, state: solveUnsent().edges[unsentCall.id] },
+  decorators: [canvasHarness({ scene: unsentScene })],
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector("[data-slot=status-section]");
+    await expect(section).toHaveAttribute("data-compact", "true");
+    await expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+      /sends nothing here$/,
+    );
   },
 };
 

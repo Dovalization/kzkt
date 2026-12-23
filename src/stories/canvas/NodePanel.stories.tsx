@@ -229,11 +229,15 @@ const solveWithNodeDown = (nodeId: string) => {
 /** With no traffic there is nothing to measure: the status is two lines, and its caller is why. */
 export const StatusOfANodeWithNoTraffic: Story = {
   args: argsFor(NODE.orders, 0),
+  decorators: [canvasHarness({ trafficFactor: 0 })],
   play: async ({ canvasElement }) => {
     const section = canvasElement.querySelector("[data-slot=status-section]");
     await expect(section).toHaveAttribute("data-compact", "true");
-    await expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
-      /sends nothing$/,
+    // The caller's own traffic comes from the solve at 0×, which a worker answers after the mount.
+    await waitFor(() =>
+      expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+        /sends nothing$/,
+      ),
     );
     await expect(section?.querySelector("[data-slot=status-corner-name]")).toHaveTextContent(
       "Capacity",
