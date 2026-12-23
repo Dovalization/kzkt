@@ -593,19 +593,56 @@ export const resolveFix = (
     : planEdgeFix(context, fix, target.edgeId);
 };
 
+/** The node, and the setting where it is not the replicas, that a sizing command writes. */
+const readSizing = (command: Command): { key: string; size: number } | undefined => {
+  if (command.op === "setReplicas") return { key: command.nodeId, size: command.replicas };
+  return command.op === "setParam" && typeof command.value === "number"
+    ? { key: `${command.nodeId} ${command.key}`, size: command.value }
+    : undefined;
+};
+
 /**
- * One size for each node. Two callers of one node can each ask for their own, and only the
- * largest clears both.
+ * Each change once, and one size for each node. Two callers of one node can each ask for their
+ * own, and only the largest clears both.
  */
-const keepLargestSize = (commands: readonly Command[]): Command[] => {
+const mergeCommands = (commands: readonly Command[]): readonly Command[] => {
   const largest = new Map<string, number>();
   commands.forEach((command) => {
-    if (command.op !== "setReplicas") return;
-    largest.set(command.nodeId, Math.max(largest.get(command.nodeId) ?? 0, command.replicas));
+    const sizing = readSizing(command);
+    if (sizing) largest.set(sizing.key, Math.max(largest.get(sizing.key) ?? 0, sizing.size));
   });
-  return commands.filter(
-    (command) => command.op !== "setReplicas" || command.replicas === largest.get(command.nodeId),
+  const kept = commands.filter((command) => {
+    const sizing = readSizing(command);
+    return sizing === undefined || sizing.size === largest.get(sizing.key);
+  });
+  return [...new Map(kept.map((command) => [JSON.stringify(command), command])).values()];
+};
+
+/** Enough for each node to answer the growth of the others. */
+const MAX_SIZING_PASSES = 8;
+
+/**
+ * Sizes that clear every subject of a finding together. Each node alone gets a size for the load of
+ * today, and with all of them larger more load gets through, so one can be full again. Each pass
+ * starts from the sizes of the one before, until a pass changes nothing.
+ */
+const resolveSizesTogether = (
+  design: Design,
+  resolveOn: (design: Design) => readonly Command[],
+  passesLeft = MAX_SIZING_PASSES,
+): readonly Command[] => {
+  const commands = resolveOn(design);
+  const hasOneNode =
+    new Set(commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : []))).size < 2;
+  if (hasOneNode || passesLeft <= 1) return commands;
+
+  const isSameSize = commands.every(
+    (each) => each.op !== "setReplicas" || getNode(design, each.nodeId)?.replicas === each.replicas,
   );
+  if (isSameSize) return commands;
+
+  const { design: sized } = applyCommands(design, commands);
+  return mergeCommands([...commands, ...resolveSizesTogether(sized, resolveOn, passesLeft - 1)]);
 };
 
 /**
@@ -614,9 +651,6 @@ const keepLargestSize = (commands: readonly Command[]): Command[] => {
  *
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
- * Flattened before deduplicating because `resolveFix` returns more than one
- * command for a single subject when replicas alone cannot clear it and
- * `shards` moves too, and two subjects can resolve to the identical `setReplicas`.
  */
 export const resolveFixForFinding = (
   rule: ChangeRule,
@@ -626,19 +660,18 @@ export const resolveFixForFinding = (
   solution: SolveResult,
   input: SolveInput,
 ): Command => {
-  const seen = new Set<string>();
   const solveAtTraffic = buildTrafficSolver(design, input, components);
-  const resolved = finding.subjects.flatMap((subject) =>
-    resolveFix(rule, subject, design, components, solution, input, solveAtTraffic),
-  );
-  const commands = keepLargestSize(resolved).filter((command) => {
-    const key = JSON.stringify(command);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const resolveOn = (current: Design): readonly Command[] =>
+    mergeCommands(
+      finding.subjects.flatMap((subject) =>
+        resolveFix(rule, subject, current, components, solution, input, solveAtTraffic),
+      ),
+    );
+  const { valueFrom } = rule.fix;
+  const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
+  const commands = isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
 
   const [only, ...rest] = commands;
   if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s finding named no subjects`);
-  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands };
+  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
 };

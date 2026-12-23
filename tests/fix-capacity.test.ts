@@ -347,4 +347,24 @@ describe("a wait with no timeout on a target that is full", () => {
 
     expect(solveAfter(loaded).solution.nodes.busy?.status).toBe("healthy");
   });
+
+  it("sizes the nodes of one finding together, because each one lets more load through", () => {
+    const scenario = buildScenarioRegistry().get("feed.read-path");
+    if (!scenario) throw new Error("the corpus should carry `feed.read-path`");
+    const starter = buildScenarioStarterDesign(scenario);
+    const loaded: Loaded = {
+      design: {
+        ...starter,
+        edges: starter.edges.map((each) =>
+          each.id === "edge-feed" ? { ...each, fanout: 5 } : each,
+        ),
+      },
+      trafficFactor: 8,
+      workload: scenario.workload,
+    };
+    const { finding } = findingOf(RULE_ID, loaded);
+
+    expect(finding?.subjects.length).toBeGreaterThan(1);
+    expect(findingAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
+  });
 });
