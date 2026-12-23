@@ -1,11 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { compareObserved, FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
+import { ChevronRightIcon } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
@@ -70,6 +72,36 @@ const toDifferenceText = (comparison: ObservedComparison | undefined): string =>
   return comparison.fraction > 0 ? `+${String(percent)}%` : `−${String(percent)}%`;
 };
 
+interface ComparedRow {
+  row: ShownRow;
+  comparison: ObservedComparison | undefined;
+}
+
+/**
+ * The folded line: the largest difference, the count of figures where none compares, or the offer to
+ * type them.
+ */
+const toFoldedText = (comparedRows: readonly ComparedRow[], observed: ObservedFigures): string => {
+  const differences = comparedRows.flatMap(({ row, comparison }) =>
+    comparison?.kind === "difference" ? [{ name: row.name, fraction: comparison.fraction }] : [],
+  );
+  const largest = differences.reduce<(typeof differences)[number] | undefined>(
+    (found, each) =>
+      found === undefined || Math.abs(each.fraction) > Math.abs(found.fraction) ? each : found,
+    undefined,
+  );
+  if (largest !== undefined) {
+    const percent = Math.round(Math.abs(largest.fraction) * 100);
+    if (percent === 0) return `${largest.name} is the same here`;
+    const direction = largest.fraction > 0 ? "higher" : "lower";
+    return `${largest.name} is ${String(percent)}% ${direction} here`;
+  }
+
+  const figureCount = ROWS.filter((row) => observed[row.figure] !== undefined).length;
+  if (figureCount === 0) return "Compare with your dashboard";
+  return `${String(figureCount)} ${figureCount === 1 ? "figure" : "figures"} from your dashboard`;
+};
+
 /** What the import's count and interval say about the observed p50, or undefined with no count. */
 const toRequestsText = (observed: ObservedFigures, latency: LatencyUnit): string | undefined => {
   const {
@@ -98,7 +130,10 @@ const toRequestsText = (observed: ObservedFigures, latency: LatencyUnit): string
  */
 export function ObservedSection({ node, component, state }: ObservedSectionProps) {
   const headingId = useId();
+  const contentId = useId();
   const observed = node.observed ?? {};
+  const hasFigure = Object.keys(observed).length > 0;
+  const [isOpen, setIsOpen] = useState(hasFigure);
   const comparisons = state ? compareObserved(observed, state) : {};
   const boardFigures = state
     ? { rps: state.offeredRps, latencyP50Ms: state.latencyP50Ms, latencyP99Ms: state.latencyP99Ms }
@@ -125,66 +160,106 @@ export function ObservedSection({ node, component, state }: ObservedSectionProps
   const hasLatencyOnly =
     observed.rps === undefined &&
     (observed.latencyP50Ms !== undefined || observed.latencyP99Ms !== undefined);
-  const hasFigure = Object.keys(observed).length > 0;
   const requestsText = toRequestsText(observed, latency);
   const isInsideInterval = comparisons.latencyP50Ms?.kind === "insideInterval";
+  const foldedText = toFoldedText(rows, observed);
+  const toggle = (): void => {
+    setIsOpen((wasOpen) => !wasOpen);
+  };
 
   return (
-    <section className="flex flex-col gap-2 p-4">
-      <SectionHeading id={headingId}>In production</SectionHeading>
-      <p className="text-xs text-muted-foreground">
-        Type the figures from your dashboard to compare them with the board.
-      </p>
-      <table aria-labelledby={headingId} className="w-full border-separate border-spacing-y-1">
-        <thead>
-          <tr className="text-xs text-muted-foreground-subtle">
-            <th scope="col" className="sr-only">
-              Figure
-            </th>
-            <th scope="col" className="text-left font-normal">
-              Dashboard
-            </th>
-            <th scope="col" className="text-right font-normal">
-              Board
-            </th>
-            <th scope="col" className="text-right font-normal">
-              Diff
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ row, boardFigure, comparison }) => (
-            <ObservedRow
-              key={row.figure}
-              nodeId={node.id}
-              observed={observed}
-              row={row}
-              boardFigure={boardFigure}
-              comparison={comparison}
-            />
-          ))}
-        </tbody>
-      </table>
-      <p className="text-xs text-muted-foreground-subtle">The model does not read these figures.</p>
-      {requestsText && <p className="text-xs text-muted-foreground-subtle">{requestsText}</p>}
-      {isInsideInterval && (
-        <p className="text-xs text-muted-foreground-subtle">
-          The board’s p50 is inside that interval, so the trace cannot tell the two apart.
-        </p>
-      )}
-      {otherRateFactor && (
-        <p className="text-xs text-muted-foreground-subtle">
-          The board is at {otherRateFactor} the observed rate, so the latency is not comparable.
-        </p>
-      )}
-      {hasLatencyOnly && (
-        <p className="text-xs text-muted-foreground-subtle">
-          Type the observed rate to compare the latency.
-        </p>
-      )}
-      {hasFigure && (
-        <p className="text-xs text-muted-foreground-subtle">Empty a field to remove the figure.</p>
-      )}
+    <section className="flex flex-col p-4">
+      <SectionHeading>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          onClick={toggle}
+          className="-m-1 flex w-[calc(100%+0.5rem)] items-center gap-3 rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <span id={headingId}>In production</span>
+          {!isOpen && (
+            <span className="ml-auto min-w-0 truncate text-sm font-normal text-muted-foreground">
+              {foldedText}
+            </span>
+          )}
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+              isOpen && "ml-auto rotate-90",
+            )}
+          />
+        </button>
+      </SectionHeading>
+      <div
+        id={contentId}
+        inert={!isOpen}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none",
+          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="flex min-h-0 flex-col gap-2 overflow-hidden">
+          <p className="pt-2 text-xs text-muted-foreground">
+            Type the figures from your dashboard to compare them with the board.
+          </p>
+          <table aria-labelledby={headingId} className="w-full border-separate border-spacing-y-1">
+            <thead>
+              <tr className="text-xs text-muted-foreground-subtle">
+                <th scope="col" className="sr-only">
+                  Figure
+                </th>
+                <th scope="col" className="text-left font-normal">
+                  Dashboard
+                </th>
+                <th scope="col" className="text-right font-normal">
+                  Board
+                </th>
+                <th scope="col" className="text-right font-normal">
+                  Diff
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ row, boardFigure, comparison }) => (
+                <ObservedRow
+                  key={row.figure}
+                  nodeId={node.id}
+                  observed={observed}
+                  row={row}
+                  boardFigure={boardFigure}
+                  comparison={comparison}
+                />
+              ))}
+            </tbody>
+          </table>
+          <p className="text-xs text-muted-foreground-subtle">
+            The model does not read these figures.
+          </p>
+          {requestsText && <p className="text-xs text-muted-foreground-subtle">{requestsText}</p>}
+          {isInsideInterval && (
+            <p className="text-xs text-muted-foreground-subtle">
+              The board’s p50 is inside that interval, so the trace cannot tell the two apart.
+            </p>
+          )}
+          {otherRateFactor && (
+            <p className="text-xs text-muted-foreground-subtle">
+              The board is at {otherRateFactor} the observed rate, so the latency is not comparable.
+            </p>
+          )}
+          {hasLatencyOnly && (
+            <p className="text-xs text-muted-foreground-subtle">
+              Type the observed rate to compare the latency.
+            </p>
+          )}
+          {hasFigure && (
+            <p className="text-xs text-muted-foreground-subtle">
+              Empty a field to remove the figure.
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

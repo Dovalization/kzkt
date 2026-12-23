@@ -98,6 +98,18 @@ const cells = (rowName: string): string[] => {
 
 const threeDigits = (value: number): string => Number(value.toPrecision(3)).toString();
 
+const sectionLine = () => screen.getByRole("button", { name: /^In production/ });
+
+/** The part that folds: the table and the lines under it. */
+const foldedPart = (): HTMLElement => {
+  const id = sectionLine().getAttribute("aria-controls");
+  const part = id === null ? null : document.getElementById(id);
+  if (!part) throw new Error("the line should control the part that folds");
+  return part;
+};
+
+const pressTheLine = (user: ReturnType<typeof userEvent.setup>) => user.click(sectionLine());
+
 describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows each observed figure in a field that a user can change", () => {
     open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
@@ -145,8 +157,10 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     expect(screen.getByText("Type the observed rate to compare the latency.")).toBeVisible();
   });
 
-  it("shows empty fields for a node with no observed figure, so a user can type them", () => {
+  it("shows empty fields for a node with no observed figure, so a user can type them", async () => {
+    const user = userEvent.setup();
     open();
+    await pressTheLine(user);
 
     expect(screen.getByRole("spinbutton", { name: "Dashboard rate" })).toHaveValue("");
     expect(cells("Rate")).toEqual(["rps", "100", "—"]);
@@ -156,6 +170,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("writes a typed figure on the node, and one undo removes the typing", async () => {
     const user = userEvent.setup();
     open();
+    await pressTheLine(user);
 
     await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "95.9");
 
@@ -277,6 +292,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("does not write a figure that is not above zero", async () => {
     const user = userEvent.setup();
     open();
+    await pressTheLine(user);
 
     await user.type(screen.getByRole("spinbutton", { name: "Dashboard rate" }), "0");
 
@@ -286,11 +302,56 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("changes no figure of the board", async () => {
     const user = userEvent.setup();
     open();
+    await pressTheLine(user);
     const before = written().state;
 
     await user.type(screen.getByRole("spinbutton", { name: "Dashboard p99" }), "5");
 
     expect(written().state).toEqual(before);
+  });
+
+  it("is one line while it is empty, and a press opens it", async () => {
+    const user = userEvent.setup();
+    open();
+
+    expect(sectionLine()).toHaveAttribute("aria-expanded", "false");
+    expect(sectionLine()).toHaveTextContent(/^In productionCompare with your dashboard$/);
+    expect(foldedPart()).toHaveAttribute("inert");
+
+    await pressTheLine(user);
+
+    expect(sectionLine()).toHaveAttribute("aria-expanded", "true");
+    expect(sectionLine()).toHaveTextContent(/^In production$/);
+    expect(foldedPart()).not.toHaveAttribute("inert");
+  });
+
+  it("stays open while it has figures, and folded it names the largest difference", async () => {
+    const user = userEvent.setup();
+    open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
+
+    expect(sectionLine()).toHaveAttribute("aria-expanded", "true");
+    const differences = ["Rate", "p50", "p99"].map((name) => {
+      const percent = cells(name)[2] ?? "";
+      return { name, percent, size: Number(percent.replace(/[+−%]/g, "")) };
+    });
+    const largest = differences.reduce((found, each) => (each.size > found.size ? each : found));
+    const direction = largest.percent.startsWith("+") ? "higher" : "lower";
+
+    await pressTheLine(user);
+
+    expect(foldedPart()).toHaveAttribute("inert");
+    expect(sectionLine()).toHaveTextContent(
+      `In production${largest.name} is ${String(largest.size)}% ${direction} here`,
+    );
+  });
+
+  it("counts its figures when folded, where none can be compared", async () => {
+    const user = userEvent.setup();
+    open(design({ latencyP99Ms: 95.9 }));
+
+    await pressTheLine(user);
+
+    expect(sectionLine()).toHaveTextContent(/^In production1 figure from your dashboard$/);
   });
 
   it("is absent for a client, which has no figure to compare", () => {
