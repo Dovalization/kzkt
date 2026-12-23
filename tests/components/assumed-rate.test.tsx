@@ -65,15 +65,15 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
   it("says beside the rate that the import assumed it", () => {
     open();
 
-    expect(trigger()).toHaveTextContent("assumed");
-    expect(trigger()).toHaveAccessibleName(/rate assumed$/);
+    expect(trigger()).toHaveTextContent("filled in");
+    expect(trigger()).toHaveAccessibleName(/rate filled in$/);
   });
 
   it("says nothing beside a rate that the design states", () => {
     open(buildDefaultWorkload("client"));
 
-    expect(trigger()).not.toHaveTextContent("assumed");
-    expect(trigger()).not.toHaveAccessibleName(/assumed/);
+    expect(trigger()).not.toHaveTextContent("filled in");
+    expect(trigger()).not.toHaveAccessibleName(/filled in/);
   });
 
   it("says in the panel why the rate has the mark, and what to do", async () => {
@@ -87,7 +87,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
         "The import chose this rate. A manifest states none. Type the rate of your system.",
       ),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Options for Base rate: assumed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Options for Base rate: filled in" })).toBeVisible();
   });
 
   it("removes the mark when a user types a rate", async () => {
@@ -101,7 +101,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
 
     expect(written().rps).toBe(750);
     expect(written()).not.toHaveProperty("provenance");
-    expect(trigger()).not.toHaveTextContent("assumed");
+    expect(trigger()).not.toHaveTextContent("filled in");
     expect(screen.queryByRole("button", { name: /^Options for Base rate/ })).toBeNull();
   });
 
@@ -110,12 +110,14 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     open();
 
     await openRequestClasses(user);
-    await user.click(await screen.findByRole("button", { name: "Options for Base rate: assumed" }));
-    await user.click(await screen.findByRole("radio", { name: /^Stated/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Options for Base rate: filled in" }),
+    );
+    await user.click(await screen.findByRole("radio", { name: /^Assumed/ }));
 
     expect(written().rps).toBe(200);
     expect(written()).not.toHaveProperty("provenance");
-    expect(trigger()).not.toHaveTextContent("assumed");
+    expect(trigger()).not.toHaveTextContent("filled in");
   });
 
   it("keeps the mark when a user changes the split and not the rate", async () => {

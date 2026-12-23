@@ -218,7 +218,7 @@ describe("ImportForm", () => {
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
 
-    const guesses = await screen.findByRole("list", { name: /the import assumed/i });
+    const guesses = await screen.findByRole("list", { name: /the import filled/i });
     expect(guesses).toHaveTextContent("the component of 2 nodes");
     expect(guesses).toHaveTextContent("the mode of 1 edge");
     expect(guesses).toHaveTextContent("the direction of 1 edge");
@@ -454,7 +454,7 @@ describe("ImportForm", () => {
       await pasteDesignFile(checkoutText);
 
       await findEnabledSaveButton();
-      expect(screen.queryByRole("list", { name: /the import assumed/i })).toBeNull();
+      expect(screen.queryByRole("list", { name: /the import filled/i })).toBeNull();
     });
 
     it("says why a file that is not a design cannot be read", async () => {

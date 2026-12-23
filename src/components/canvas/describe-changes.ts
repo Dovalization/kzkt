@@ -29,6 +29,10 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
  * the node actually exists on: a removed node is not in the current design, and looking it up there
  * would print a truncated id for the one case the line is about.
  */
+/** `assumed` in a file is the import's figure, and a line of history says so. */
+const getSourceWords = (source: string): string =>
+  source === "assumed" ? "filled in by the import" : source;
+
 export const describeChanges = (
   diff: DesignDiff,
   beforeDesign: Design,
@@ -85,11 +89,11 @@ export const describeChanges = (
           after === undefined ? "default" : String(after)
         }`,
     ),
-    ...sourcesChanged.map(({ nodeId, field, before, after }) =>
-      after === undefined
-        ? `${labelAfter(nodeId)} ${field} — no longer ${String(before)}`
-        : `${labelAfter(nodeId)} ${field} — ${after}`,
-    ),
+    ...sourcesChanged.map(({ nodeId, field, before, after }) => {
+      const words =
+        after === undefined ? `no longer ${getSourceWords(String(before))}` : getSourceWords(after);
+      return `${labelAfter(nodeId)} ${field}: ${words}`;
+    }),
     ...diff.edgesAdded.map(
       (id) => `connected ${getEdgeDisplayName(id, afterDesign, components, requestClasses)}`,
     ),

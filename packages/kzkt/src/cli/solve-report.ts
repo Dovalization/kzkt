@@ -55,6 +55,15 @@ const SOURCE_ORDER: readonly InputSource[] = [
   "default",
 ];
 
+/** The words of a source on a line, where the key in a file would read as the other one. */
+const SOURCE_WORDS: Record<InputSource, string> = {
+  measured: "measured",
+  derived: "derived",
+  assumed: "filled in by the import",
+  stated: "set by you",
+  default: "registry default",
+};
+
 /** How many of a node's number settings come from each source. */
 const countInputs = (
   node: NodeInstance,
@@ -72,12 +81,12 @@ const countInputs = (
   return counts;
 };
 
-/** The settings a node does not take from the registry, as "1 measured, 1 stated". */
+/** The settings a node does not take from the registry, as "1 measured, 1 set by you". */
 const formatNamedInputs = (counts: ReadonlyMap<InputSource, number>): string =>
   SOURCE_ORDER.filter((source) => source !== "default")
     .flatMap((source) => {
       const count = counts.get(source);
-      return count === undefined ? [] : [`${count.toString()} ${source}`];
+      return count === undefined ? [] : [`${count.toString()} ${SOURCE_WORDS[source]}`];
     })
     .join(", ");
 
@@ -92,7 +101,7 @@ export interface NodeRow {
   served: string;
   p99: string;
   errors: string;
-  /** The settings that are not registry defaults, as "1 measured, 1 stated". Empty for none. */
+  /** The settings that are not registry defaults, as "1 measured, 1 set by you". Empty for none. */
   inputs: string;
   defaultInputs: number;
   tone: Tone | undefined;

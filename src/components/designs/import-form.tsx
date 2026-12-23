@@ -527,8 +527,8 @@ function ImportPreview({ preview }: ImportPreviewProps) {
       {assumed.length > 0 && (
         <div className="flex flex-col gap-1">
           <p id="import-assumed" className="text-sm text-muted-foreground">
-            The import assumed these, because the input does not state them. Each one has the mark
-            “assumed” in the inspector, and an edit removes the mark:
+            The import filled these in, because the input does not state them. Each one has the mark
+            “Filled in” in the inspector, and an edit removes the mark:
           </p>
           <ul
             aria-labelledby="import-assumed"
