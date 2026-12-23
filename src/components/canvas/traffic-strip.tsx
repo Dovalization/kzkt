@@ -226,8 +226,9 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 render={
                   <Button
                     variant="outline"
-
-                    className="w-full justify-between font-normal"
+                    // It holds a value and opens on it, so it is a field: the outline and the
+                    // ground of the fields beside it, not the fill of a button.
+                    className="w-full justify-between border-input bg-input/30 font-normal hover:bg-input/50 active:bg-input/50 active:not-aria-[haspopup]:translate-y-0 aria-expanded:bg-input/50"
                   />
                 }
               >
