@@ -87,4 +87,32 @@ test.describe("a visitor with a warning", () => {
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
   });
+
+  test("where no size helps, the dialog says why and leads to the timeout", async ({ page }) => {
+    await page.evaluate(() => {
+      window.designStore?.getState().dispatch(
+        {
+          op: "patchEdge",
+          edgeId: "orders-ledger",
+          patch: {
+            timeoutMs: 10,
+            circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 },
+          },
+        },
+        "a breaker and a timeout that is too short",
+      );
+    });
+
+    await page.getByRole("button", { name: /^Preview fix for breaker would be open/i }).focus();
+    await page.keyboard.press("Enter");
+    const noFix = page.getByRole("dialog", { name: "Breaker would be open" });
+    await expect(noFix.getByText(/^More replicas of Order ledger do not help/)).toBeVisible();
+    await noFix.getByRole("button", { name: "Show timeout" }).click();
+
+    await expect(noFix).toBeHidden();
+    const timeout = page.getByRole("spinbutton", { name: "Timeout" });
+    await expect(timeout).toBeFocused();
+    await expect(timeout).toBeInViewport({ ratio: 1 });
+    await expect(timeout).toHaveValue("10");
+  });
 });

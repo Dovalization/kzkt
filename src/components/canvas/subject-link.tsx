@@ -160,7 +160,7 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
   );
 }
 
-const buildSubjectSelection = (subject: LinkedSubject): Selection => {
+export const buildSubjectSelection = (subject: LinkedSubject): Selection => {
   if (subject.kind === "node") return buildNodeSelection([subject.nodeId]);
   return subject.kind === "edge"
     ? buildEdgeSelection(subject.edgeId)
