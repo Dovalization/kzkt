@@ -1,4 +1,5 @@
 import { ConnectionLink } from "@/components/git-provider/connection-link";
+import { buttonVariants } from "@/components/ui/button";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { GitProvider } from "@/git-provider/identity";
 
@@ -17,16 +18,17 @@ export function PushNotConnected({ remote }: PushNotConnectedProps) {
   const gitProviderName =
     gitProvider === undefined ? "your Git provider" : GIT_PROVIDER_NAME[gitProvider];
 
+  const linkClassName = buttonVariants({ variant: "outline", size: "sm", className: "self-end" });
+
   return (
-    <p className="text-xs">
-      Push failed.{" "}
+    <div className="flex flex-col gap-2">
+      <p>Push failed. Reconnect to {gitProviderName}, then try again.</p>
       <ConnectionLink
         action={{ kind: "connect", gitProvider: remote.gitProvider, host: remote.host }}
-        className="underline underline-offset-4"
+        className={linkClassName}
       >
         Reconnect to {gitProviderName}
       </ConnectionLink>
-      , then try again.
-    </p>
+    </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { Cloud, GitBranch, HardDrive, Trash } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
@@ -67,15 +69,18 @@ export function BranchList({
   onDelete,
 }: BranchListProps) {
   const isDirty = changes.length > 0;
+  const reasonId = useId();
+  const isHeldBack = isDirty && branches.length > 1;
 
   return (
-    <ul className="flex flex-col border-t border-border pt-1">
-      {branches.map((each) => {
-        const isCurrent = each === branch;
+    <div className="flex flex-col gap-1">
+      <ul className="flex flex-col">
+        {branches.map((each) => {
+          const isCurrent = each === branch;
 
-        return (
-          <li key={each} className="flex items-center gap-1">
-            {/*
+          return (
+            <li key={each} className="flex items-center gap-1">
+              {/*
               The selected branch is painted, not ticked.
 
               A check in a reserved column cost every row the width of an icon
@@ -84,27 +89,22 @@ export function BranchList({
               "you are here" the way a selected row does everywhere else, so
               nothing has to be learned.
             */}
-            <button
-              type="button"
-              disabled={isCurrent || isDirty}
-              onClick={() => {
-                onSwitch(each);
-              }}
-              title={
-                isCurrent
-                  ? "Already on this branch"
-                  : isDirty
-                    ? "Commit first — moving branches rewrites these files, the way git checkout does."
-                    : `Switch to ${each}`
-              }
-              className={cn(
-                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-visible:ring-inset disabled:cursor-default",
-                isCurrent
-                  ? "bg-accent text-foreground disabled:hover:bg-accent"
-                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
-              )}
-            >
-              {/*
+              <button
+                type="button"
+                disabled={isCurrent || isDirty}
+                onClick={() => {
+                  onSwitch(each);
+                }}
+                aria-describedby={isDirty && !isCurrent ? reasonId : undefined}
+                title={isCurrent ? "Already on this branch" : undefined}
+                className={cn(
+                  "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-visible:ring-inset disabled:cursor-default",
+                  isCurrent
+                    ? "bg-accent text-foreground disabled:hover:bg-accent"
+                    : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
+                )}
+              >
+                {/*
                 Where the branch lives, as a mark rather than a word, and
                 BEFORE the name.
 
@@ -123,41 +123,47 @@ export function BranchList({
                 branch is local, and a column repeating it says nothing the
                 header has not.
               */}
-              {remote !== undefined && (
-                <span
-                  title={
-                    onRemote.includes(each)
-                      ? `${each} is on ${remote}.`
-                      : `${each} is in this browser only. Pushing it puts it on ${remote}.`
-                  }
-                  aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
-                  className="flex shrink-0 items-center text-muted-foreground-subtle"
-                >
-                  {onRemote.includes(each) ? (
-                    <Cloud aria-hidden className="size-3" />
-                  ) : (
-                    <HardDrive aria-hidden className="size-3" />
-                  )}
-                </span>
-              )}
-              <span className="truncate">{each}</span>
-            </button>
+                {remote !== undefined && (
+                  <span
+                    title={
+                      onRemote.includes(each)
+                        ? `${each} is on ${remote}.`
+                        : `${each} is in this browser only. Pushing it puts it on ${remote}.`
+                    }
+                    aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
+                    className="flex shrink-0 items-center text-muted-foreground-subtle"
+                  >
+                    {onRemote.includes(each) ? (
+                      <Cloud aria-hidden className="size-3" />
+                    ) : (
+                      <HardDrive aria-hidden className="size-3" />
+                    )}
+                  </span>
+                )}
+                <span className="truncate">{each}</span>
+              </button>
 
-            {/*
+              {/*
               Every row keeps its trash, and two of them cannot use it.
               Dropping the control left ragged rows and answered nothing; the
               reason travels as the label instead.
             */}
-            <DeleteBranch
-              name={each}
-              onDelete={onDelete}
-              remote={onRemote.includes(each) ? remote : undefined}
-              refusal={whyNotDelete(each, branch, fallback)}
-            />
-          </li>
-        );
-      })}
-    </ul>
+              <DeleteBranch
+                name={each}
+                onDelete={onDelete}
+                remote={onRemote.includes(each) ? remote : undefined}
+                refusal={whyNotDelete(each, branch, fallback)}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      {isHeldBack && (
+        <p id={reasonId} className="text-xs text-muted-foreground">
+          Commit your changes to switch to another branch.
+        </p>
+      )}
+    </div>
   );
 }
 

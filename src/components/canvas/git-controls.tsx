@@ -22,26 +22,23 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 
-import { ActionRow } from "@/components/canvas/action-row";
+import { ActionRow, NamedActions } from "@/components/canvas/action-row";
 import { impliedBranch, useBranchAddress } from "@/components/canvas/branch-address";
 import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { BranchList } from "@/components/canvas/branch-list";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
+import { downloadBackup } from "@/components/canvas/download-backup";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
+import { RepositoryFailure } from "@/components/canvas/repository-failure";
 import { StatusItem } from "@/components/canvas/status-bar";
+import { StatusIcon } from "@/components/canvas/status-icon";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
-import { saveAsFile } from "@/components/designs/save-as-file";
 import { useReturnAddress } from "@/components/git-provider/connection-link";
 import { Badge } from "@/components/ui/badge";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import {
-  Popover,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
@@ -59,7 +56,6 @@ import type { RemoteHome } from "@/app/scenes";
 import type { Tone } from "@/shared/lib/colours";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
 import type { FileChange } from "@/workspace/status";
-import type { ReactNode } from "react";
 
 /**
  * One git item on the status bar: what the repository is doing, and everything you can do to it.
@@ -128,16 +124,6 @@ interface RemoteActionsProps {
 }
 
 interface GitPanelProps {
-  /**
-   * Every action, on the branch's own line.
-   *
-   * Split across two lines by subject for a while — branching beside the
-   * branch, pushing beside the line saying where the work lives — which spent a
-   * whole row on two icons. One line of four is smaller than the labels it
-   * replaced, and it makes the panel one line when there is nothing to commit.
-   */
-  branchActions: ReactNode;
-  remoteActions: ReactNode;
   branch: string;
   /** Every branch this repository has, so the name itself can switch. */
   branches: string[];
@@ -150,7 +136,6 @@ interface GitPanelProps {
   onToggleBranches: () => void;
   onDelete: (name: string) => void;
   state: LocalRepositoryState;
-  failure: string | undefined;
   /** Where it pushes, when it has somewhere — the header links to it. */
   remote: RemoteHome | undefined;
   /** The branches the remote has, so the list can mark the local-only ones. */
@@ -251,8 +236,7 @@ export function GitControls() {
 
   if (!repository) return null;
 
-  const { state, failure, changes, branch, branches, remoteBranches, hasRemote } =
-    repository.snapshot;
+  const { state, changes, branch, branches, remoteBranches, hasRemote } = repository.snapshot;
   // Nothing was pushed when there is nowhere to push to.
   const stateLabel = state === "saved" && !hasRemote ? "Saved" : LABEL[state];
 
@@ -301,6 +285,9 @@ export function GitControls() {
   const onToggleBranches = () => {
     setIsListOpen(!isListOpen);
   };
+
+  const isLineAboveForm = isListOpen && changes.length > 0;
+  const ringClass = needsAttention(state) ? "ring-status-saturated/50" : "ring-border";
 
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
@@ -370,13 +357,15 @@ export function GitControls() {
           of this is text somebody selects — it is a readout — so it takes the
           arrow throughout and the controls put the pointer back.
         */
-        className="flex w-80 cursor-default flex-col gap-3 p-0 select-none"
+        className={cn(
+          "flex w-96 cursor-default flex-col gap-0 overflow-hidden p-0 select-none",
+          ringClass,
+        )}
       >
         <GitPanel
           branch={branch}
           changes={changes}
           state={state}
-          failure={failure}
           remote={repository.home.remote}
           remoteBranches={remoteBranches}
           branches={branches}
@@ -385,10 +374,6 @@ export function GitControls() {
           onDelete={onDelete}
           isListOpen={isListOpen}
           onToggleBranches={onToggleBranches}
-          branchActions={<BranchActions repository={repository} />}
-          remoteActions={
-            <RemoteActions repository={repository} isPublishReturn={isPublishReturn} />
-          }
         />
 
         {/*
@@ -397,7 +382,16 @@ export function GitControls() {
           nothing to reveal — `CommitForm` answers `null` on a clean tree, and
           the panel is two lines.
         */}
-        <CommitForm repository={repository} onCommitted={onCommitted} />
+        <div className={isLineAboveForm ? "border-t border-border pt-3" : undefined}>
+          <CommitForm repository={repository} onCommitted={onCommitted} />
+        </div>
+
+        <NamedActions value>
+          <div className="flex flex-col border-t border-border p-1.5">
+            <BranchActions repository={repository} />
+            <RemoteActions repository={repository} isPublishReturn={isPublishReturn} />
+          </div>
+        </NamedActions>
       </PopoverContent>
     </Popover>
   );
@@ -412,8 +406,6 @@ export function GitControls() {
  * panel that grows with the working tree has stopped being a summary.
  */
 function GitPanel({
-  branchActions,
-  remoteActions,
   branch,
   branches,
   fallback,
@@ -423,51 +415,20 @@ function GitPanel({
   onToggleBranches,
   changes,
   state,
-  failure,
   remote,
   remoteBranches,
 }: GitPanelProps) {
+  const problemBar = needsAttention(state)
+    ? { tone: "status-saturated" as const, icon: <StatusIcon aria-hidden label="errors" /> }
+    : {};
+
   return (
     <div className="flex flex-col">
-      {/*
-        A title, and the state beside it.
-
-        The panel had neither, and both gaps were the same gap: a user
-        arriving at it had to infer the subject from the controls, and the one
-        fact the controls cannot state — whether anything outside this browser
-        has a copy — was a disc wedged between the branch name and the action
-        icons, where it read as a fourth button.
-
-        **A header is where a state word fits**, which is what makes this better
-        than the badge it replaces rather than merely different: at the end of a
-        title row there is room for `Local only` in words, so nobody has to have
-        learned the glyph. The icon stays because it is what the eye lands on.
-      */}
-      {/*
-        `PopoverHeader`/`PopoverTitle` rather than an `h2` of the right size.
-
-        Both are `text-sm font-medium`, so this was written by hand first and
-        looked identical — but the primitive is `Popover.Title`, which sets
-        `aria-labelledby` on the popup, and a hand-rolled heading leaves that to
-        the `aria-label` it was carrying instead. The name is now the thing on
-        screen rather than a second string that can drift from it.
-      */}
-      {/*
-        The repository names itself, when it has a name.
-
-        `Repository` above `acme/designs` is a label above the
-        thing it labels — the heading said the category and the value sat beside
-        it in the corner reserved for state, which is not what a project path
-        is. So the path IS the title when there is one, and the word only
-        appears for a design that has no repository to name.
-
-        The `Local only` badge keeps the right-hand slot for exactly that case,
-        because it IS state: a design with no remote is the one thing here
-        somebody has to be told.
-      */}
-      <PopoverHeader className="flex-row items-center gap-2 border-b border-border px-3 py-2">
+      {/* The repository names itself where it has a name, and `Local only` is state, so it
+          keeps the right-hand side for the design that has none. */}
+      <PanelCardHeader {...problemBar}>
         {remote ? (
-          <PopoverTitle className="min-w-0 text-base font-semibold">
+          <PopoverTitle render={<PanelCardTitle />}>
             <a
               href={`https://${remote.host}/${remote.projectPath}`}
               target="_blank"
@@ -481,25 +442,16 @@ function GitPanel({
           </PopoverTitle>
         ) : (
           <>
-            <PopoverTitle className="text-base font-semibold">Repository</PopoverTitle>
+            <PopoverTitle render={<PanelCardTitle />}>Repository</PopoverTitle>
             <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
               <HardDrive aria-hidden className="size-3.5" />
               Local only
             </span>
           </>
         )}
-      </PopoverHeader>
+      </PanelCardHeader>
 
-      <div className="flex flex-col gap-1 px-3 py-2">
-        {/*
-          No word for a clean tree, because the absence of a list is the word.
-
-          This said "Clean" on its own line, then inline before the branch, and
-          neither earned the space: a `*` on the branch and a list below it
-          already answer "is there anything", and a panel that states the
-          negative case out loud is a panel that says something every time it
-          has nothing to say.
-        */}
+      <PanelCardBody>
         <div className="flex items-center gap-1.5 text-xs">
           {/*
             The selected branch is a `Badge`, and the icon lives inside it.
@@ -565,16 +517,6 @@ function GitPanel({
               </span>
             </Badge>
           )}
-
-          {/*
-            Every action on the branch's own line: four icons take less room
-            than the row of labels they replaced, and one line is the whole
-            panel when there is nothing to commit.
-          */}
-          <span className="ml-auto flex shrink-0 items-center gap-0.5">
-            {branchActions}
-            {remoteActions}
-          </span>
         </div>
 
         {isListOpen && (
@@ -590,16 +532,9 @@ function GitPanel({
           />
         )}
 
-        {/* The provider's own words. "Cannot reach the repository" sends people
-            to a server log; "Resource not accessible by integration" sends them
-            to the App's permissions, which is where the answer is. */}
         {state === "not-connected" && remote && <PushNotConnected remote={remote} />}
-        {failure && (
-          <p className={cn("text-xs", needsAttention(state) && TEXT_TONE["status-saturated"])}>
-            {failure}
-          </p>
-        )}
-      </div>
+        <RepositoryFailure />
+      </PanelCardBody>
     </div>
   );
 }
@@ -690,14 +625,7 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   };
 
   const onDownloadBundle = () => {
-    void repository.bundle().then((bytes) => {
-      if (bytes === undefined) {
-        toast.add({ title: "Nothing to back up yet", description: "Commit something first." });
-        return;
-      }
-
-      saveAsFile(bytes as BlobPart, `${branch}.bundle`);
-    });
+    downloadBackup(repository);
   };
 
   // The design as the board holds it now, with the edits not yet committed.
@@ -707,7 +635,7 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   };
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex flex-col">
       {!hasRemote && (
         <PublishDialog
           workspaceId={repository.home.workspaceId}
