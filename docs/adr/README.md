@@ -132,6 +132,7 @@ of a default.
 | 046 | A design starts with no account, and the tab keeps it until sign-in          | `superseded` by ADR-047                   |
 | 047 | A design in this browser has two homes, and neither needs an account         | `accepted`                                |
 | 048 | One field says who owns a thing, on nodes and on groups                      | `accepted`                                |
-| 049 | A timeout fix reads the caller wait at 8×, and not the declared p99          | `accepted`                                |
+| 049 | A timeout fix reads the caller wait at 8×, and not the declared p99          | `accepted`, in part superseded by ADR-052 |
 | 050 | A change of request classes is one undo step, with its edges                 | `accepted`                                |
 | 051 | A refresh token is spent only where the cookie is written                    | `accepted`                                |
+| 052 | A full target gets capacity, and not a timeout                               | `accepted`                                |

@@ -305,3 +305,45 @@ describe("how far a search looks", () => {
     expect(findingAfter("datastore.hot-shard", loaded, command)).toBeUndefined();
   });
 });
+
+describe("a wait with no timeout on a target that is full", () => {
+  const RULE_ID = "sync.without-timeout-into-saturated";
+  const solveAfter = (loaded: Loaded) => {
+    const { design } = applyCommand(loaded.design, resolveOn(RULE_ID, loaded));
+    return findingOf(RULE_ID, { ...loaded, design });
+  };
+
+  it("gets the size at which the target refuses nothing, and not one that only sheds", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 6 }), node("db", "nosql-store")],
+        [edge("client", "api"), edge("api", "db", { fanout: 3 })],
+      ),
+      trafficFactor: 8,
+    };
+    const { finding, solution } = solveAfter(loaded);
+
+    expect(finding).toBeUndefined();
+    expect(solution.nodes.db?.status).toBe("healthy");
+  });
+
+  it("counts a full thread pool of the target as refusing, though its rate has room", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [
+          node("api", "app-server", { replicas: 12 }),
+          node("busy", "app-server"),
+          node("slow", "app-server", {
+            replicas: 40,
+            params: { serviceTimeP50Ms: 60, serviceTimeP99Ms: 200 },
+          }),
+        ],
+        [edge("client", "api"), edge("api", "busy"), edge("busy", "slow")],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 4000 },
+    };
+
+    expect(solveAfter(loaded).solution.nodes.busy?.status).toBe("healthy");
+  });
+});

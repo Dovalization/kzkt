@@ -22,9 +22,9 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * The case the fix preview's warning exists for: a change that clears a finding and serves less.
  *
  * The timeout that Phase 12 derived from the downstream's DECLARED p99, 64 ms on each call into
- * the ledger, is that case on a saturated checkout. Every call times out. ADR-049 moved the
- * rule's own fix to the caller wait at 8×, so the rule no longer proposes it, but a user can
- * still type it, and the warning must still say so.
+ * the ledger, is that case on a saturated checkout. Every call times out. The rule's own fix is
+ * capacity now, so the rule does not propose it, but a user can still type it, and the warning
+ * must still say so.
  *
  * **Goodput is the test rather than any single headline**, and this is the
  * measurement that settles it: p99 IMPROVES here, which is exactly what a
@@ -90,19 +90,16 @@ describe("a fix that clears its finding and serves less", () => {
     expect(after.system.p99).toBeLessThan(solution.system.p99);
   });
 
-  it("is not what the rule's own fix does there, since the fix reads the caller wait at 8×", () => {
+  it("is not what the rule offers there: no size of the ledger takes its writes, and it says so", () => {
     const { design, input, solution } = saturatedCheckout();
     const finding = findSaturatedWait(design, solution, input.workload);
     if (!finding) throw new Error("the starter at 16x should be waiting on something saturated");
     const rule = rules.find((each) => each.id === finding.ruleId);
     if (!rule) throw new Error(`no rule \`${finding.ruleId}\``);
 
-    const command = resolveFixForFinding(rule, finding, design, components, solution, input);
-    const { design: candidate } = applyCommand(design, command);
-    const after = solve({ ...input, design: candidate }, { components });
-
-    expect(findSaturatedWait(candidate, after, input.workload)).toBeUndefined();
-    expect(servesLess(solution.system, after.system)).toBe(false);
+    expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(
+      expect.objectContaining({ reason: "beyondCapacity" }),
+    );
   });
 
   it("stays quiet when a solve serves more", () => {

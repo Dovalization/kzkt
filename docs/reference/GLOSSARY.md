@@ -366,18 +366,19 @@ product owner decided the names of this section in an interview on 2026-12-11.
 
 ### Rules and scenarios
 
-| Term                     | Standard term           | Meaning                                                                                          | In code                                    | On screen | Unit  |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------ | --------- | ----- |
-| fix                      | —                       | A change that a rule can apply: the field that it sets, and how it calculates the value          | `Fix`, `valueFrom`                         | —         | —     |
-| scale-out search         | —                       | The kind of fix that searches for the replicas or the shards at which a node meets its condition | `scaleOutSearch`                           | —         | —     |
-| replicas for utilisation | —                       | The kind of fix that gives the replicas at which a node meets its target utilisation             | `replicasForUtilisation`                   | —         | count |
-| caller wait (fix)        | —                       | The kind of fix that sets a timeout from the caller wait on an edge at a higher traffic factor   | `callerWait`                               | —         | —     |
-| margin factor            | —                       | The number that a timeout fix multiplies the caller wait by                                      | the key `marginFactor`                     | —         | ratio |
-| ceiling                  | —                       | In the text of the registry, the pool ceiling, and nothing else                                  | —                                          | —         | —     |
-| limit                    | Same                    | In the text of the registry, each other bound                                                    | —                                          | —         | —     |
-| objective                | service level objective | A limit that a scenario grades a design against                                                  | `metric`, `op`, `value`, `unit`            | —         | —     |
-| error rate objective     | —                       | An objective on the error rate, as a share from 0 to 1, as each other error rate is              | the metric `errorRate`, the unit `"share"` | a percent | share |
-| trust zone               | —                       | A group with the tag `trust-zone`, which marks a network boundary or a security boundary         | the tag `trust-zone`                       | —         | —     |
+| Term                         | Standard term           | Meaning                                                                                                                    | In code                                    | On screen | Unit  |
+| ---------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ----- |
+| fix                          | —                       | A change that a rule can apply: the field that it sets, and how it calculates the value                                    | `Fix`, `valueFrom`                         | —         | —     |
+| scale-out search             | —                       | The kind of fix that searches for the replicas or the shards at which a node meets its condition                           | `scaleOutSearch`                           | —         | —     |
+| replicas for utilisation     | —                       | The kind of fix that gives the replicas at which a node meets its target utilisation                                       | `replicasForUtilisation`                   | —         | count |
+| replicas that refuse nothing | —                       | The kind of fix that gives the replicas at which the target of an edge refuses no request, for its rate or for its threads | `replicasThatRefuseNothing`                | —         | count |
+| caller wait (fix)            | —                       | The kind of fix that sets a timeout from the caller wait on an edge at a higher traffic factor                             | `callerWait`                               | —         | —     |
+| margin factor                | —                       | The number that a timeout fix multiplies the caller wait by                                                                | the key `marginFactor`                     | —         | ratio |
+| ceiling                      | —                       | In the text of the registry, the pool ceiling, and nothing else                                                            | —                                          | —         | —     |
+| limit                        | Same                    | In the text of the registry, each other bound                                                                              | —                                          | —         | —     |
+| objective                    | service level objective | A limit that a scenario grades a design against                                                                            | `metric`, `op`, `value`, `unit`            | —         | —     |
+| error rate objective         | —                       | An objective on the error rate, as a share from 0 to 1, as each other error rate is                                        | the metric `errorRate`, the unit `"share"` | a percent | share |
+| trust zone                   | —                       | A group with the tag `trust-zone`, which marks a network boundary or a security boundary                                   | the tag `trust-zone`                       | —         | —     |
 
 ### Names that change
 
