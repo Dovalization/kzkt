@@ -40,6 +40,13 @@ describe("a tar archive", () => {
     expect(readFileSync(join(folder, "empty"))).toHaveLength(0);
   });
 
+  it("holds a file name of exactly 100 bytes under a folder", () => {
+    const path = `folder/${"n".repeat(100)}`;
+    const folder = unpack(toTarArchive([{ path, content: toBytes("held\n") }], 0));
+
+    expect(readFileSync(join(folder, path), "utf8")).toBe("held\n");
+  });
+
   it("refuses a path that ustar cannot hold", () => {
     const tooLong = { path: "x".repeat(101), content: new Uint8Array() };
     expect(() => toTarArchive([tooLong], 0)).toThrow(/too long/);
