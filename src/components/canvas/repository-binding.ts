@@ -55,7 +55,7 @@ import {
 } from "./design-file";
 import { toPushFailure } from "./push-failure";
 import { components } from "./registry";
-import { initialSnapshot } from "./repository-snapshot";
+import { initialSnapshot, STORAGE_FAILURE_START } from "./repository-snapshot";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -309,7 +309,7 @@ export const bindRepository = (
       const said = error instanceof Error ? error.message : String(error);
       publish({
         lastPush: "unreachable",
-        failure: `Could not write to this browser's storage: ${said}`,
+        failure: `${STORAGE_FAILURE_START}: ${said}`,
       });
     });
     return queue.tail;

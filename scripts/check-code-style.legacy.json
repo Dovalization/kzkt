@@ -233,7 +233,6 @@
       "subjectLabel": 1
     },
     "src/components/canvas/git-controls.tsx": {
-      "refusedBecause": 1,
       "toneClass": 1
     },
     "src/components/canvas/headroom.tsx": {

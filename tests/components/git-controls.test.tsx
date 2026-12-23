@@ -8,7 +8,10 @@ import { succeed } from "@/shared/utils/result";
 
 import type { BoundRepository } from "@/components/canvas/design-provider";
 
-const bound: { repository: BoundRepository | null } = { repository: null };
+const bound = vi.hoisted(() => ({
+  repository: null as BoundRepository | null,
+  selectPanel: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
@@ -19,9 +22,9 @@ vi.mock("@/app/designs/actions", () => ({
   fetchPublishTargets: () => Promise.resolve(succeed({ kind: "unavailable" })),
 }));
 
-// A branch without this design offers the Issues panel, which lives outside this item.
+// A branch without this design offers History, which lives outside this item.
 vi.mock("@/components/canvas/bottom-panel", () => ({
-  useBottomPanel: () => ({ open: () => undefined }),
+  useBottomPanel: () => ({ select: bound.selectPanel }),
 }));
 
 vi.mock("@/components/canvas/design-provider", async (importOriginal) => ({
@@ -58,10 +61,24 @@ describe("the git item, with nothing pending", () => {
 });
 
 describe("the title bar of the repository popover", () => {
+  it("closes the popover when History is opened from it", async () => {
+    const repository = toCleanRepository(false);
+    bound.repository = { ...repository, snapshot: { ...repository.snapshot, state: "absent" } };
+    render(<GitControls />);
+    await userEvent.click(screen.getByRole("button", { name: / — main$/ }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Open History" }));
+
+    expect(bound.selectPanel).toHaveBeenCalledWith("history");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Open History" })).toBeNull();
+    });
+  });
+
   it.each([
     ["unreachable", "status-saturated"],
     ["not-connected", "status-saturated"],
-    ["conflicted", "warning"],
+    ["behind", "warning"],
     ["absent", "warning"],
     ["saved", undefined],
   ] as const)("takes its colour from a %s repository", async (state, tone) => {
