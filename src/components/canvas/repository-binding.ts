@@ -34,6 +34,7 @@ import {
   pushBranch,
   writeOrigin,
 } from "@/workspace/storage/remote";
+import { RepositorySilentError } from "@/workspace/storage/silence-limit";
 import {
   findBranchesHolding,
   initRepository,
@@ -308,9 +309,11 @@ export const bindRepository = (
        * sentence was all anybody had to go on.
        */
       const said = error instanceof Error ? error.message : String(error);
+      // A repository that did not respond is no fault of this browser's storage.
+      const isSilence = error instanceof RepositorySilentError;
       publish({
         lastPush: "unreachable",
-        failure: `Could not write to this browser's storage: ${said}`,
+        failure: isSilence ? said : `Could not write to this browser's storage: ${said}`,
       });
     });
     return queue.tail;
