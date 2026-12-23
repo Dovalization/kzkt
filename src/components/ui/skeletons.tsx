@@ -99,7 +99,7 @@ export function BoardSkeleton({ label }: BoardSkeletonProps) {
       {/* `h-12`, matching `canvas-header.tsx` exactly, so the real header
           lands where this one stood. */}
       <div className="flex h-12 w-full shrink-0 items-center gap-3 border-b border-border bg-card px-4">
-        <Skeleton className="size-5 rounded" />
+        <Skeleton className="size-5 rounded-md" />
         <Skeleton className="h-4 w-44" />
         <div className="flex-1" />
         <Skeleton className="h-4 w-24" />
@@ -159,7 +159,7 @@ export function DesignListSkeleton({ label }: DesignListSkeletonProps) {
         // `list-row.tsx`'s shape: the icon beside the column rather than above
         // it, so 12 + 24 + 4 + 20 + 12 = 72px, which is what a real row measures.
         <li key={row} className="flex items-start gap-3 px-3 py-3">
-          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
+          <Skeleton className="mt-0.5 size-4 shrink-0 rounded-md" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <TextSkeleton size="base" width="w-48" />
             <TextSkeleton size="sm" width="w-64" />
@@ -195,7 +195,7 @@ export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonPr
 
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-2">
-            <Skeleton className="size-5 shrink-0 rounded" />
+            <Skeleton className="size-5 shrink-0 rounded-md" />
             <TextSkeleton size="xl" width="w-64" />
           </span>
           <Skeleton className="h-8 w-28 rounded-md" />
@@ -227,7 +227,7 @@ export function RepositoryListSkeleton({ host }: RepositoryListSkeletonProps) {
         // One line, an icon and a right-hand meta — `list-row.tsx`'s shape for
         // a row with nothing true to put on a second line.
         <li key={row} className="flex items-start gap-3 px-3 py-3">
-          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
+          <Skeleton className="mt-0.5 size-4 shrink-0 rounded-md" />
           <span className="flex-1">
             <TextSkeleton size="base" width="w-56" />
           </span>
@@ -262,7 +262,7 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
           mark is the same size.
         */}
           <h1 className="flex min-w-0 items-center gap-2 font-mono text-2xl font-semibold">
-            <Skeleton className="size-6 shrink-0 rounded" />
+            <Skeleton className="size-6 shrink-0 rounded-md" />
             <span className="truncate">{host}</span>
           </h1>
           <TextSkeleton size="base" width="w-96 max-w-full" />
@@ -285,7 +285,7 @@ export function ConnectionListSkeleton({ connections }: ConnectionListSkeletonPr
         <li key={row} className="flex items-center justify-between gap-4 px-3 py-3">
           <div className="flex flex-col gap-0.5">
             <span className="flex items-center gap-2">
-              <Skeleton className="size-4 shrink-0 rounded" />
+              <Skeleton className="size-4 shrink-0 rounded-md" />
               <TextSkeleton size="base" width="w-20" />
               <TextSkeleton size="sm" width="w-28" />
             </span>

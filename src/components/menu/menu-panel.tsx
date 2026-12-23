@@ -22,9 +22,9 @@ interface MenuPanelProps {
  */
 export function MenuPanel({ icon: Icon, title, helper, actions, children }: MenuPanelProps) {
   return (
-    <section className="flex flex-col rounded-lg border border-border">
+    <section className="flex flex-col rounded-md border border-border">
       <header className="flex items-start gap-3 px-4 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/14 text-primary">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/14 text-primary">
           <Icon aria-hidden className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">

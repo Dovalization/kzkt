@@ -35,7 +35,7 @@ function SegmentedControl({ className, ...props }: RadioGroupPrimitive.Props) {
     <RadioGroupPrimitive
       data-slot="segmented-control"
       className={cn(
-        "inline-flex w-fit items-stretch rounded-lg border border-input bg-muted/40 p-0.5",
+        "inline-flex w-fit items-stretch rounded-md border border-input bg-muted/40 p-0.5",
         className,
       )}
       {...props}
