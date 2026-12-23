@@ -140,6 +140,16 @@ export function NodeStatusSection({
     findings.length > 0 ? <Issues findings={findings} /> : getQuietWayOut(state.status);
   // In a scenario the issues are the exercise, so the section claims none.
   const wayOut = now.cause ?? statusWayOut ?? (isWithheld ? null : issues);
+  // Where the second line names a cause or a limit, the panel gives the issues after the cause.
+  const hasIssuesBelow = wayOut !== issues && !isWithheld && findings.length > 0;
+  const issuesLine = hasIssuesBelow && (
+    <PanelCardBody
+      data-slot="status-issues"
+      className="flex-row items-center gap-1 border-t border-border"
+    >
+      <Issues findings={findings} />
+    </PanelCardBody>
+  );
   const bar = hasBar && (
     <LoadBar
       reading={meterReading}
@@ -160,7 +170,12 @@ export function NodeStatusSection({
         <StatusWord
           now={now}
           bar={panelBar}
-          after={<CeilingFormula node={node} component={component} state={state} />}
+          after={
+            <>
+              {issuesLine}
+              <CeilingFormula node={node} component={component} state={state} />
+            </>
+          }
         />
       }
       wayOut={wayOut}

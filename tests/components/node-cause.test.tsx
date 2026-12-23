@@ -160,6 +160,40 @@ describe("the cause of a loud status", () => {
     expect(panel.queryByText(/while it has spare capacity/)).not.toBeInTheDocument();
   });
 
+  it("is followed in the panel of the status by the node's issues, which open them", async () => {
+    const { now, wayOut } = open({
+      scenarioId: "checkout.fan-out",
+      nodeId: "orders",
+      trafficFactor: 8,
+    });
+    if (!now) throw new Error("the status should be a button");
+    expect(wayOut).not.toHaveTextContent(/issues?/);
+
+    await userEvent.click(now);
+    const panel = await screen.findByRole("dialog", { name: "Status" });
+    const line = panel.querySelector<HTMLElement>("[data-slot=status-issues]");
+    if (!line) throw new Error("the panel should end its cause with the issues");
+    const count = within(line).getByRole("button", { name: /^\d+ issues?$/ });
+
+    await userEvent.click(count);
+    expect(await screen.findByRole("dialog", { name: "Issues" })).toBeInTheDocument();
+  });
+
+  it("is followed by no issues while a scenario withholds its findings", async () => {
+    const { now } = open({
+      scenarioId: "checkout.fan-out",
+      nodeId: "orders",
+      trafficFactor: 1,
+      patch: { replicas: 1, autoscale: { maxReplicas: 1 }, params: { concurrency: 16 } },
+      isScenario: true,
+    });
+    if (!now) throw new Error("the status should be a button");
+
+    await userEvent.click(now);
+    const panel = await screen.findByRole("dialog", { name: "Status" });
+    expect(panel.querySelector("[data-slot=status-issues]")).toBeNull();
+  });
+
   it("is one hot shard, which names no node", () => {
     const { now, wayOut } = open({
       scenarioId: "feed.read-path",
