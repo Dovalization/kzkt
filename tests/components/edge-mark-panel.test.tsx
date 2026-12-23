@@ -1,14 +1,16 @@
 import { useEffect } from "react";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesignStore } from "@/components/canvas/design-provider";
 import { EdgeOverlayPanel } from "@/components/canvas/edge-panel-overlay";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
+import type { DesignStore } from "@/design/store";
 
 /** A call that retries with no timeout, so it takes a mark and has a fix. */
 const retried: CanvasScene = {
@@ -45,14 +47,16 @@ const retried: CanvasScene = {
   },
 };
 
-const tap: { store?: InteractionStore } = {};
+const tap: { store?: InteractionStore; design?: DesignStore } = {};
 
 function CaptureInteraction() {
   const store = useInteractionStore();
+  const design = useDesignStore();
 
   useEffect(() => {
     tap.store = store;
-  }, [store]);
+    tap.design = design;
+  }, [store, design]);
 
   return null;
 }
@@ -99,5 +103,21 @@ describe("the panel of a mark on an edge", () => {
     expect(panel).toHaveTextContent("Awaited");
     expect(panel).not.toHaveTextContent("Retries with no timeout");
     expect(screen.queryByRole("button", { name: "Preview fix" })).toBeNull();
+  });
+
+  it("closes a kept mode panel where the edge changes its mode", async () => {
+    open();
+    keep("awaited");
+    await screen.findByRole("dialog");
+
+    act(() => {
+      tap.design
+        ?.getState()
+        .dispatch({ op: "patchEdge", edgeId: "out", patch: { mode: "sync" } }, "made it a call");
+    });
+
+    await waitFor(() => {
+      expect(tap.store?.getState().kept).toBeUndefined();
+    });
   });
 });

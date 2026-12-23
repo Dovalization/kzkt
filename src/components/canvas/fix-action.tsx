@@ -21,6 +21,8 @@ interface FixActionProps {
   rule: Rule | undefined;
   /** What the user presses. Without one, a button with the words of `getFixLabel`. */
   trigger?: ReactElement<{ onClick?: () => void }>;
+  /** Where the focus goes after Apply, where the fix takes what opened it off the screen. */
+  findFocusAfterApply?: (() => HTMLElement | null) | undefined;
 }
 
 interface AskActionProps {
@@ -41,10 +43,17 @@ export const getFixLabel = (rule: Rule | undefined): string | undefined => {
 };
 
 /** The board's help with a finding: a fix to preview, or the way to a figure only the user knows. */
-export function FixAction({ finding, rule, trigger }: FixActionProps) {
+export function FixAction({ finding, rule, trigger, findFocusAfterApply }: FixActionProps) {
   if (!rule?.fix) return null;
   if (hasChangeFix(rule)) {
-    return <FixPreview finding={finding} rule={rule} {...(trigger && { trigger })} />;
+    return (
+      <FixPreview
+        finding={finding}
+        rule={rule}
+        findFocusAfterApply={findFocusAfterApply}
+        {...(trigger && { trigger })}
+      />
+    );
   }
   return rule.fix.kind === "ask" ? (
     <AskAction finding={finding} field={rule.fix.field} trigger={trigger} />

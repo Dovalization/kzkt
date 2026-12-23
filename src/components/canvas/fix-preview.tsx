@@ -64,6 +64,11 @@ interface FixPreviewProps {
    * severity slot, where a button reading "Preview fix" would not fit.
    */
   trigger?: ReactElement<{ onClick?: () => void }>;
+  /**
+   * Where the focus goes after Apply, for a trigger that the fix takes off the screen. Without it,
+   * the trigger.
+   */
+  findFocusAfterApply?: (() => HTMLElement | null) | undefined;
 }
 
 interface ApplyButtonProps {
@@ -146,7 +151,8 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   };
 };
 
-export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
+export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
+  const isAppliedRef = useRef(false);
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
@@ -178,6 +184,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       title: describeApplied(changes, input, components),
       ...(description === undefined ? {} : { description }),
     };
+    isAppliedRef.current = true;
     runWithUndoToast(
       designStore,
       () => {
@@ -192,12 +199,20 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     setPending(undefined);
   };
 
+  /** `true` is the dialog's own answer, which is the trigger. */
+  const findFocusAfterClose = (): HTMLElement | boolean => {
+    const target = isAppliedRef.current ? findFocusAfterApply?.() : null;
+    return target ?? true;
+  };
+
   // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards
   // the outcome rather than leaving a stale one behind for the dialog's next
   // open. Named rather than inlined onto `onOpenChange`: `Dialog` calls it
   // with `open` on every transition, not just on close.
   const discardOutcomeIfClosed = (open: boolean): void => {
-    if (!open) clearOutcome();
+    if (open) return;
+    isAppliedRef.current = false;
+    clearOutcome();
   };
 
   const noFix =
@@ -239,6 +254,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
           // The names in it light their nodes and edges on the board, so the board stays sharp.
           <DialogContent
             initialFocus={cancelRef}
+            finalFocus={findFocusAfterClose}
             overlayClassName="supports-backdrop-filter:backdrop-blur-none"
             className="gap-0 sm:max-w-105"
           >

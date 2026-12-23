@@ -13,6 +13,7 @@ import { MODE_COLOUR, SEVERITY_COLOUR, TEXT_TONE, type Tone } from "@/shared/lib
 import { cn } from "@/shared/utils/cn";
 
 import { EdgeCardBody } from "./edge-card";
+import { findSelectionActions } from "./find-selection-actions";
 import { useFindings } from "./findings-provider";
 import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
@@ -79,7 +80,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const rule = finding && rules.find((each) => each.id === finding.ruleId);
   const fix = kept && finding && rule?.fix !== undefined && (
     <div className="flex justify-end px-3 pb-3">
-      <FixAction finding={finding} rule={rule} />
+      <FixAction finding={finding} rule={rule} findFocusAfterApply={findSelectionActions} />
     </div>
   );
 

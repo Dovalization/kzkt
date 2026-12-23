@@ -241,4 +241,38 @@ describe("the kept panel of an issue", () => {
     expect(await screen.findByRole("dialog", { name: /^Fix:/ })).toBeInTheDocument();
     expect(tap.store?.getState().kept).toBeDefined();
   });
+
+  it("gives the focus to the selection's menu after Apply, where the panel goes with its issue", async () => {
+    render(
+      <CanvasProviders scene={oneReplicaStore}>
+        <CaptureInteraction />
+        <StatusBadgeTooltip hostRef={hostRef} />
+        <button type="button" data-selection-actions="">
+          More actions
+        </button>
+      </CanvasProviders>,
+    );
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "badgeGroup",
+          nodeId: "db",
+          index: 0,
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+        },
+        badge: "One replica holding state",
+        isFromKeyboard: true,
+      });
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
+
+    await waitFor(() => {
+      expect(tap.store?.getState().kept).toBeUndefined();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus();
+    });
+  });
 });
