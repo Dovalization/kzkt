@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
+import { ChevronRight, Lightbulb } from "lucide-react";
 
-import { HelpText, InfoHint } from "@/components/ui/info-hint";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
@@ -330,10 +331,11 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * engine is unchanged; only the drawing is.
  */
 export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
-  const { design } = useSolveInput();
+  const { design, workload } = useSolveInput();
   const solution = useSolution();
   const readBreakingPoint = useBreakingPointReader();
   const interaction = useInteractionStore();
+  const [isHoldingOpen, setHoldingOpen] = useState(false);
   const { points, recoversUpTo, isRunning, designRange } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
   const firstPoint = points?.[0];
@@ -354,17 +356,33 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
     (node) => !broken.has(node.id) && components.get(node.componentId)?.archetype !== "client",
   );
 
+  const hasFixedRateClass = workload.requestClasses.some(
+    (requestClass) => "rps" in requestClass.traffic,
+  );
+  const fixedRateNote = hasFixedRateClass
+    ? "Only user traffic grows. Requests at a fixed rate stay the same."
+    : undefined;
   const stormAssumption =
     recovery === undefined
-      ? ""
-      : " The storm figure assumes clients that keep sending without waiting for an answer.";
-  const footnote = `Turning up user traffic only. A request class with an absolute rate — a nightly batch — holds still, here and on the slider.${stormAssumption}`;
+      ? undefined
+      : "The storm figure assumes clients that keep sending without waiting for an answer.";
+  const footnote = [fixedRateNote, stormAssumption].filter(Boolean).join(" ");
+  const holdingCount = String(holding.length);
+  const holdingNoun = holding.length === 1 ? "node" : "nodes";
+  const otherWord = points.length === 0 ? "" : "other ";
+  const holdingName = `${holdingCount} ${otherWord}${holdingNoun}`;
+  const ceilingText = formatFactor(ceiling);
+  const hasHolding = holding.length > 0;
+  const toggleHolding = () => {
+    setHoldingOpen(!isHoldingOpen);
+  };
 
   return (
     <div className="flex flex-col gap-3">
       {headroomLine}
 
       <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-semibold text-foreground">Headroom by node</p>
         {points.map((point) => {
           const { label, detail, note } = readBreakingPoint(point);
 
@@ -385,25 +403,42 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
           );
         })}
 
-        {holding.map((node) => (
-          <HeadroomBar
-            key={node.id}
-            nodeId={node.id}
-            label={getNodeDisplayName(node.id, design, components)}
-            detail="holds"
-            fraction={1}
-            tone={STATUS_COLOUR.healthy}
-            value={`${formatFactor(ceiling)}+`}
-            isQuiet
-          />
-        ))}
+        {hasHolding && (
+          <button
+            type="button"
+            aria-expanded={isHoldingOpen}
+            onClick={toggleHolding}
+            className="focus-ring flex items-center gap-2 rounded-sm text-sm"
+          >
+            <span className="text-muted-foreground">{holdingName}</span>
+            <span className="ml-auto text-foreground">no limit up to {ceilingText}</span>
+            <ChevronRight
+              aria-hidden
+              className={cn("size-3.5 text-muted-foreground", isHoldingOpen && "rotate-90")}
+            />
+          </button>
+        )}
+        {isHoldingOpen &&
+          holding.map((node) => (
+            <HeadroomBar
+              key={node.id}
+              nodeId={node.id}
+              label={getNodeDisplayName(node.id, design, components)}
+              detail="holds"
+              fraction={1}
+              tone={STATUS_COLOUR.healthy}
+              value={`${ceilingText}+`}
+              isQuiet
+            />
+          ))}
       </div>
 
-      <HelpText
-        subject="what the traffic figures cover"
-        text={footnote}
-        className="text-xs leading-relaxed text-muted-foreground-subtle"
-      />
+      {footnote !== "" && (
+        <p className="-mx-4 -mb-4 flex items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
+          <Lightbulb aria-hidden className="mt-px size-3.5 shrink-0" />
+          {footnote}
+        </p>
+      )}
     </div>
   );
 }

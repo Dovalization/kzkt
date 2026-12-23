@@ -55,18 +55,16 @@ type Story = StoryObj<typeof meta>;
  */
 export const Answered: Story = {
   play: async ({ canvas, userEvent }) => {
-    // The note under the rows shows its first sentence; the button holds the rest.
-    await expect(
-      await canvas.findByText(/^Turning up user traffic only\./, undefined, {
-        timeout: LADDER_TIMEOUT_MS,
-      }),
-    ).toBeVisible();
-    await expect(canvas.queryByText(/holds still, here and on the slider/)).toBeNull();
-
-    await userEvent.click(
-      canvas.getByRole("button", { name: "More about what the traffic figures cover" }),
+    const others = await canvas.findByRole(
+      "button",
+      { name: /no limit up to/ },
+      { timeout: LADDER_TIMEOUT_MS },
     );
-    await expect(await screen.findByText(/holds still, here and on the slider/)).toBeVisible();
+    await expect(canvas.queryByText("holds")).toBeNull();
+
+    await userEvent.click(others);
+    await expect(others).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getAllByText("holds").length).toBeGreaterThan(0);
   },
 };
 

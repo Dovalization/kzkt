@@ -289,7 +289,10 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               align="end"
               className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0"
             >
-              <div className="flex flex-col gap-4 p-4">
+              <PanelCardHeader>
+                <PanelCardTitle>Traffic details</PanelCardTitle>
+              </PanelCardHeader>
+              <div className="p-4 empty:hidden">
                 <RequestClassLatencies />
               </div>
               <div className="border-t border-border p-4">
