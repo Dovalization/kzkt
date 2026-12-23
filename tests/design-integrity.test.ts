@@ -112,6 +112,25 @@ describe("references", () => {
       { subject: "zone", detail: "claims a child `ghost` that is not in this design" },
     ]);
   });
+
+  it("catches a group naming a parent that is not in the design", () => {
+    const design: Design = {
+      ...base(),
+      groups: [
+        {
+          id: "zone",
+          label: "Backend",
+          tags: ["trust-zone"],
+          childIds: ["api"],
+          parentId: "ghost",
+        },
+      ],
+    };
+
+    expect(problems(design)).toEqual([
+      { subject: "zone", detail: "names a parent `ghost` that is not in this design" },
+    ]);
+  });
 });
 
 describe("duplicate ids", () => {
