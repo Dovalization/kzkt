@@ -46,10 +46,11 @@ const FILL_OF_STATUS: Partial<Record<NodeStatus, string>> = {
 /** Text of 12 px needs a contrast of 4.5 on the fill, which 55% does not give (3.6 against 4.8). */
 const METER_FILL = "bg-(--canvas-gauge)/45";
 
-const TRACK = "relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track) in-data-[size=card]:h-4";
+const TRACK =
+  "relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track) in-data-[size=card]:h-4 in-data-[size=edge]:h-1";
 
 const TEXT =
-  "font-mono text-xs leading-4.5 whitespace-nowrap text-canvas-label in-data-[size=card]:leading-4";
+  "font-mono text-xs leading-4.5 whitespace-nowrap text-canvas-label in-data-[size=card]:leading-4 in-data-[size=edge]:hidden";
 
 function MeterBar({ reading, utilisation, status, shedAbove, className }: MeterBarProps) {
   const filledShare = Math.min(Math.max(utilisation, 0), 1);
@@ -139,7 +140,8 @@ function CarriedBar({ readRps, writeRps, className }: CarriedBarProps) {
 /**
  * The bar of a card, from edge to edge of a panel or of an inspector section: the meter of a node,
  * or what an edge carries. It is shorter inside an element with `data-size="card"`, which the card
- * of a node link or of an edge is.
+ * of a node link or of an edge is, and a thin line with no words inside `data-size="edge"`, the
+ * lower edge of a compact header.
  */
 export function LoadBar(props: LoadBarProps) {
   if (props.reading === undefined) return <CarriedBar {...props} />;

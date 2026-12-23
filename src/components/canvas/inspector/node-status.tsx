@@ -4,8 +4,7 @@ import { getMeterReading, getNominalRps, hasNoAnswers } from "@/board/node-figur
 import { InfoPopover } from "@/components/ui/info-hint";
 import { LoadBar } from "@/components/ui/load-bar";
 import { PanelCard, PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
-import { STATUS_COLOUR } from "@/shared/lib/colours";
-import { ERROR_FLOOR, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
+import { formatRps, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
@@ -13,12 +12,12 @@ import { useSolvedDesign } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { CeilingFormula } from "./reading-sources";
-import { StatusSection } from "./status-section";
+import { StatusLine, StatusSection } from "./status-section";
 import { getQuietWayOut, getStatusWayOut } from "./status-way-out";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
-import type { NameAs, StatusFigure, StatusSize } from "./status-section";
+import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
@@ -39,6 +38,8 @@ interface NodeStatusSectionProps {
   buildUtilisationName: (label: string) => ReactNode;
   size?: StatusSize | undefined;
   nameAs?: NameAs | undefined;
+  /** The whole section, or the one line of a compact header. */
+  form?: StatusForm | undefined;
 }
 
 interface IssuesProps {
@@ -86,14 +87,12 @@ const STATUS_PANEL_PLACE = {
   popoverClassName: "w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0",
 } as const;
 
-/** Errors take the colour of a failure from the floor that the board reads them at. */
-const toFigure = (reading: HeaderReading, state: NodeState): StatusFigure => ({
+const toFigure = (reading: HeaderReading): StatusFigure => ({
   label: reading.label,
   value: reading.value,
   noValueReason: reading.noValueReason,
   source: reading.source,
-  ...(reading.label === "Errors" &&
-    state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
+  tone: reading.tone,
 });
 
 const isOnThisNode = (nodeId: string) => (finding: Finding) =>
@@ -114,6 +113,7 @@ export function NodeStatusSection({
   buildUtilisationName,
   size,
   nameAs,
+  form = "section",
 }: NodeStatusSectionProps) {
   const findings = useFindings().filter(isOnThisNode(node.id));
   const design = useSolvedDesign();
@@ -146,9 +146,7 @@ export function NodeStatusSection({
     : undefined;
   const downCorner = state.offeredRps > 0 ? { figure: "100%", name: "Errors" } : undefined;
   const corner = isIdle ? idleCorner : isDown ? downCorner : measuredCorner;
-  const figures = readings
-    .filter((each) => FIGURE_LABELS.includes(each.label))
-    .map((each) => toFigure(each, state));
+  const figures = readings.filter((each) => FIGURE_LABELS.includes(each.label)).map(toFigure);
 
   const statusWayOut = getStatusWayOut({
     status: state.status,
@@ -176,24 +174,27 @@ export function NodeStatusSection({
   );
   // A node that is down answers nothing, so its panel has no utilisation to draw.
   const panelBar = state.status !== "down" && bar;
+  const icon = <CellIcon cell={now} className="shrink-0" />;
+  const word = (
+    <StatusWord
+      now={now}
+      bar={panelBar}
+      after={
+        <>
+          {hasIssuesBelow && <IssuesLine findings={findings} />}
+          <CeilingFormula node={node} component={component} state={state} />
+        </>
+      }
+    />
+  );
+  if (form === "line") return <StatusLine icon={icon} word={word} bar={!isCompact && bar} />;
 
   return (
     <StatusSection
       size={size}
       nameAs={nameAs}
-      icon={<CellIcon cell={now} className="shrink-0" />}
-      word={
-        <StatusWord
-          now={now}
-          bar={panelBar}
-          after={
-            <>
-              {hasIssuesBelow && <IssuesLine findings={findings} />}
-              <CeilingFormula node={node} component={component} state={state} />
-            </>
-          }
-        />
-      }
+      icon={icon}
+      word={word}
       wayOut={wayOut}
       corner={corner}
       bar={bar}

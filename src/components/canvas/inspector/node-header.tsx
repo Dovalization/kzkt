@@ -19,15 +19,15 @@ interface NodeHeaderProps {
   subtitle: ReactNode;
   /** The status, the bar and the figures, under the name. */
   status?: ReactNode;
-  /** The card in the compact header. */
-  compactCard?: ReactNode;
-  /** The three readings that stay when the header is compact. */
+  /** The status in the compact header, on one line. */
+  compactStatus?: ReactNode;
+  /** The two readings that stay when the header is compact. */
   compactReadings: readonly HeaderReading[];
 }
 
 /**
  * The top of a node's inspector: the name, then the status. When it is compact, the kind and all
- * but three readings fold away, and the card becomes its compact form under the name.
+ * but two readings fold away, and the status is one line under the name.
  */
 export function NodeHeader({
   title,
@@ -37,7 +37,7 @@ export function NodeHeader({
   subtitle,
   subtitleTag,
   status,
-  compactCard,
+  compactStatus,
   compactReadings,
 }: NodeHeaderProps) {
   const hasStatus = Boolean(status);
@@ -62,7 +62,7 @@ export function NodeHeader({
     <CompactHeader
       name={compactName ?? title}
       actions={actions}
-      card={compactCard}
+      status={compactStatus}
       readings={compactReadings}
     />
   );
