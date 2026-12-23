@@ -54,9 +54,10 @@ interface Shortcut {
   keys: readonly string[];
 }
 
-const MOVING_MEANING = "Traffic flows on this edge, and nothing fails or is retried.";
-const ERROR_MEANING = "A rule found a problem to fix now.";
-const WARNING_MEANING = "A rule found a risk. It can hold now and fail later.";
+const MOVING_MEANING =
+  "Traffic flows on this edge. It turns amber or red when retries or failures show.";
+const ERROR_MEANING = "A rule found a serious problem.";
+const WARNING_MEANING = "A rule found a risk or a limit worth a look.";
 
 const NODE_COLUMN = "w-4.5";
 const EDGE_COLUMN = "w-10";
