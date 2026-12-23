@@ -7,6 +7,7 @@ import {
   toRemoteUrl,
   toRepositoryRoot,
 } from "@/workspace/repository";
+import { toAnswerReadingHttp } from "@/workspace/storage/answer-reading-http";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { SILENCE_LIMIT_MS, toSilenceLimitedHttp } from "@/workspace/storage/silence-limit";
 import { loadGit } from "@/workspace/storage/working-tree";
@@ -55,7 +56,9 @@ const refreshSession = (): Promise<void> => {
 /** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. Once per operation. */
 const loadWebHttp = async () => {
   await refreshSession();
-  return toSilenceLimitedHttp((await import("isomorphic-git/http/web")).default);
+  const { Errors } = await loadGit();
+  const { default: http } = await import("isomorphic-git/http/web");
+  return toAnswerReadingHttp(toSilenceLimitedHttp(http), Errors.HttpError);
 };
 
 export const cloneRepository = async (

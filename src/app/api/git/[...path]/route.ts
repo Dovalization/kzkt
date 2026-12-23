@@ -3,8 +3,10 @@ import "server-only";
 import { z } from "zod";
 
 import {
+  ANSWERED_BY_HEADER,
   buildUpstream,
   createRateLimiter,
+  GIT_PROVIDER_ANSWER,
   isWithinSizeCap,
   type ProxyRefusal,
   toAnswerType,
@@ -45,6 +47,7 @@ const REFUSAL_STATUS: Record<ProxyRefusal, number> = {
   "not-connected": 404,
   "too-large": 413,
   "too-many-requests": 429,
+  "no-answer": 502,
 };
 
 /** A browser reads an answer as the type that it states, and guesses no other. */
@@ -98,7 +101,11 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
     // fetch response is a packfile that should never be held whole here.
     ...(hasBody ? { body: await request.arrayBuffer() } : {}),
     cache: "no-store",
+  }).catch((error: unknown) => {
+    console.error("The Git provider gave no answer to the git proxy.", error);
+    return undefined;
   });
+  if (!answer) return refuse("no-answer");
 
   return new Response(answer.body, {
     status: answer.status,
@@ -106,6 +113,7 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
       ...NO_SNIFF,
       "Content-Type": toAnswerType(answer.headers.get("content-type")),
       "Cache-Control": "no-store",
+      [ANSWERED_BY_HEADER]: GIT_PROVIDER_ANSWER,
     },
   });
 };
