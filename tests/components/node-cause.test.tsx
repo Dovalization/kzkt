@@ -1,11 +1,12 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
 
 import { NodePanelProbe } from "./health-cells-probe";
 
@@ -68,6 +69,42 @@ describe("a node whose store refuses", () => {
 
     await userEvent.click(within(wayOut).getByRole("button", { name: "Event store" }));
     expect(screen.getByText("events", { selector: "output" })).toBeInTheDocument();
+  });
+});
+
+const waitForResilience = async (): Promise<HTMLElement> => {
+  const status = await screen.findByRole("button", { name: /^Pool exhausted/ });
+  const resilience = status.ownerDocument.querySelector<HTMLElement>("[data-slot=resilience]");
+  if (!resilience) throw new Error("the node should have a Resilience section");
+  return resilience;
+};
+
+function SliderAt({ trafficFactor }: { trafficFactor: number }) {
+  const interaction = useInteractionStore();
+  useEffect(() => {
+    interaction.getState().setTrafficFactor(trafficFactor);
+  }, [interaction, trafficFactor]);
+  return null;
+}
+
+describe("the row of more traffic in Resilience", () => {
+  it("says that a node past its limit now is at it, and its panel keeps the factor", async () => {
+    const scenario = buildScenarioRegistry().get("checkout.fan-out");
+    if (!scenario) throw new Error("the corpus should carry checkout.fan-out");
+    const design = { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
+    render(
+      <CanvasProviders
+        scene={{ name: "design", design: { id: "design-id", design, workload: scenario.workload } }}
+      >
+        <SliderAt trafficFactor={8} />
+        <NodePanelProbe nodeId="orders" />
+      </CanvasProviders>,
+    );
+    const resilience = await waitForResilience();
+
+    const row = await within(resilience).findByRole("button", { name: /^Headroom 4\.25×/ });
+    expect(row).toHaveTextContent(/^If traffic growsat its limit now$/);
+    expect(row).toHaveAccessibleDescription(/Holds at\s*4×/);
   });
 });
 
