@@ -446,8 +446,9 @@ describe("ImportForm", () => {
       await pasteDesignFile(checkoutText);
 
       await waitFor(() => {
-        expect(screen.getByText("1 node, 1 edge.")).toBeInTheDocument();
+        expect(screen.getByText("1 node")).toBeInTheDocument();
       });
+      expect(screen.getByText("1 edge")).toBeInTheDocument();
     });
 
     it("says nothing about guesses, because the file holds none", async () => {

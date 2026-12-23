@@ -75,6 +75,21 @@ describe("a link to a node, an edge or a group", () => {
     ).toBeInTheDocument();
   });
 
+  it("marks an edge with the edge icon alone, and no icon for its ends", () => {
+    mount({ kind: "edge", edgeId: "reads" });
+
+    const icons = screen.getByRole("button").querySelectorAll("svg:not(.lucide-arrow-right)");
+
+    expect(icons).toHaveLength(1);
+    expect(icons[0]).toHaveClass("lucide-kzkt-edge");
+  });
+
+  it("marks a node with the icon of its component", () => {
+    mount({ kind: "node", nodeId: "api" });
+
+    expect(screen.getByRole("button").querySelector("svg")).toHaveClass("lucide-server");
+  });
+
   it("lights its subject on hover and on focus, and unlights it on leave and on blur", async () => {
     const { store } = mount({ kind: "node", nodeId: "api" });
     const link = screen.getByRole("button", { name: "Checkout API" });

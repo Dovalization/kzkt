@@ -42,13 +42,14 @@ export const OneFindingTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, canvasElement }) => {
     // The arrow separates the endpoints, so its parent is the heading holding
-    // both of them: one mark per end, and the arrow.
+    // both of them: the edge's mark, and the arrow.
     await canvas.findAllByText("Retries with no timeout");
     const arrows = [...canvasElement.querySelectorAll("svg.lucide-arrow-right")];
 
     await expect(arrows).toHaveLength(2);
     arrows.forEach((arrow) => {
-      expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(3);
+      expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(2);
+      expect(arrow.parentElement?.querySelector("svg.lucide-kzkt-edge")).not.toBeNull();
     });
     await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
   },
