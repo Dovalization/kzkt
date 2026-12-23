@@ -3,20 +3,20 @@ import { useRef, useState } from "react";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
-import { plural } from "@/shared/lib/format";
+import { capitaliseLabel, plural } from "@/shared/lib/format";
 
 import { HoverPanel } from "../hover-panel";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
-import { PanelLine, PanelRow } from "./health-panel";
+import { PanelLine } from "./health-panel";
 
 import type { NodeCause } from "@/board/node-cause";
 import type { Design } from "kzkt/design/design";
 
 type CauseLineProps = CauseWords;
 
-interface NodeCausePanelRowProps {
+interface NodeCauseSentenceProps {
   cause: NodeCause;
 }
 
@@ -58,18 +58,22 @@ export function CauseLine({ words, nodeId }: CauseLineProps) {
   );
 }
 
-/** The cause in the panel of the status, where a long name has the whole width. */
-export function NodeCausePanelRow({ cause }: NodeCausePanelRowProps) {
-  const design = useSolvedDesign();
+/** The cause in the panel of the status, as a sentence that names its node inline. */
+export function NodeCauseSentence({ cause }: NodeCauseSentenceProps) {
   if (cause.kind === "hot-shard") return <PanelLine>One hot shard is full.</PanelLine>;
 
   const { words, nodeId } = toNodeCauseWords(cause);
-  const label = cause.kind === "waits-on" ? "Waits on" : "Errors from";
-  const value =
-    nodeId === undefined
-      ? words.replace(/^from /, "")
-      : getNodeDisplayName(nodeId, design, components);
-  return <PanelRow label={label} value={value} isWords />;
+  return (
+    <PanelLine>
+      {capitaliseLabel(words)}
+      {nodeId !== undefined && (
+        <>
+          {" "}
+          <SubjectLink subject={{ kind: "node", nodeId }} />
+        </>
+      )}
+    </PanelLine>
+  );
 }
 
 /**

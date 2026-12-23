@@ -194,16 +194,17 @@ export const TabGoesThroughThePanels: Story = {
   },
 };
 
-/** The store sheds first, and the panel of its status says where it starts. */
-export const StatusPanelSaysTheThresholds: Story = {
+/** The store sheds first. The panel of its status has the node's bar, whose tick shows where. */
+export const StatusPanelHasTheBar: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     const { panel, dialog } = await openStatusPanel(canvasElement, /^Healthy/);
-    await expect(panel.getByText("Sheds above")).toBeVisible();
-    await expect(panel.getByText("Saturates at")).toBeVisible();
-    await expect(dialog.querySelector("[data-slot=utilisation-meter]")).toBeVisible();
-    await expect(dialog.querySelector("[data-slot=shed-tick]")).toBeVisible();
+    await expect(dialog.querySelector("[data-slot=load-bar]")).toBeVisible();
+    await expect(dialog.querySelector("[data-slot=load-bar-tick]")).toBeVisible();
+    await expect(panel.getByText("Inside every limit it declares.")).toBeVisible();
+    await expect(panel.queryByText("Sheds above")).toBeNull();
+    await expect(panel.queryByText("Saturates at")).toBeNull();
   },
 };
 
@@ -230,7 +231,7 @@ export const StatusPanelOfANodeThatIsDown: Story = {
       panel.getByText("It answers no requests, so there is no utilisation to show."),
     ).toBeVisible();
     await expect(panel.queryByText("Utilisation")).toBeNull();
-    await expect(dialog.querySelector("[data-slot=utilisation-meter]")).toBeNull();
+    await expect(dialog.querySelector("[data-slot=load-bar]")).toBeNull();
   },
 };
 

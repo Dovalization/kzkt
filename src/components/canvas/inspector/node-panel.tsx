@@ -208,7 +208,6 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     limits: {
       utilisation: state?.utilisation ?? 0,
       shedAbove: shedAbove < 1 ? shedAbove : undefined,
-      hasCeiling,
       rateLimitNote: rateLimitCaption || undefined,
     },
     hasNoAnswers: isAnsweringNothing,
