@@ -43,10 +43,8 @@ const FILL_OF_STATUS: Partial<Record<NodeStatus, string>> = {
   saturated: "bg-status-saturated/55",
 };
 
-const METER_FILL = "bg-(--canvas-gauge)/55";
-
 /** Text of 12 px needs a contrast of 4.5 on the fill, which 55% does not give (3.6 against 4.8). */
-const READ_FILL = "bg-(--canvas-gauge)/45";
+const METER_FILL = "bg-(--canvas-gauge)/45";
 
 const TRACK = "relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track) in-data-[size=card]:h-4";
 
@@ -94,7 +92,7 @@ const describeCarried = (carried: readonly CarriedKind[]): string => {
  */
 function CarriedBar({ readRps, writeRps, className }: CarriedBarProps) {
   const kinds: readonly CarriedKind[] = [
-    { kind: "read", word: "reads", rps: readRps, fill: READ_FILL },
+    { kind: "read", word: "reads", rps: readRps, fill: METER_FILL },
     { kind: "write", word: "writes", rps: writeRps, fill: "bg-(--canvas-gauge)/30" },
   ];
   const carried = kinds.filter(({ rps }) => rps > 0);
