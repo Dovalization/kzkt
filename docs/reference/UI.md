@@ -1475,6 +1475,8 @@ The inspector shows three groups, in this order:
      or a focus on the row opens its panel.
    - The accessible name of a row starts with the words that it shows: "If traffic grows: at its
      limit now, concurrency limit at 4.25×". A user who says the visible words aloud finds the row.
+   - A screen reader hears when a run starts and when it ends: "Updating headroom", then the answer.
+     These live regions stay in the inspector under every form of its header.
    - The headroom comes from the design's own traffic, and the slider does not change it. A node
      that gives way at the traffic of now reads "at its limit now", and its panel keeps the factor.
    - A node that is down or has no traffic has no Resilience section. A component with no
