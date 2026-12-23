@@ -483,7 +483,7 @@ function ImportPreview({ preview }: ImportPreviewProps) {
     `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${String(windowSeconds)} s.`;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <div className="flex flex-col gap-3 rounded-md border border-border p-4">
       <p className="text-sm">
         {plural(placedNodeCount, "node", "nodes")},{" "}
         {plural(preview.design.edges.length, "edge", "edges")}.

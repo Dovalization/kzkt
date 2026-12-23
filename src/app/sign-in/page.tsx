@@ -80,7 +80,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         {isRefusedByGitHub && (
           <p
             role="alert"
-            className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive"
+            className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
           >
             GitHub did not sign you in. Nothing changed.
           </p>

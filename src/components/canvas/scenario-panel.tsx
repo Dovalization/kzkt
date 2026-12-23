@@ -73,7 +73,7 @@ export function ScenarioPanel() {
   );
 
   return (
-    <aside className="absolute top-[calc(var(--traffic-strip-height,0px)+0.75rem)] left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-foreground/10 backdrop-blur-sm">
+    <aside className="absolute top-[calc(var(--traffic-strip-height,0px)+0.75rem)] left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-border backdrop-blur-sm">
       <button
         type="button"
         onClick={() => {

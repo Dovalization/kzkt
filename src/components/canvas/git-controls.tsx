@@ -280,7 +280,7 @@ export function GitControls() {
               "font-sans",
               toneClass(state),
               "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
-              isOpen && "bg-accent ring-1 ring-foreground/15",
+              isOpen && "bg-accent ring-1 ring-border",
             )}
             aria-label={`${stateLabel} — ${branch}`}
           />
