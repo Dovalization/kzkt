@@ -19,7 +19,7 @@ export interface HeaderReading {
   value: string;
   /** A mark beside the label. */
   mark?: ReactNode;
-  /** The ⓘ after the label, which opens why the figure is what it is. */
+  /** The label as a dotted name, which opens why the figure is what it is. */
   source?: ReactNode;
   /** Why the model has no figure here, which the reading shows as a muted "—". */
   noValueReason?: string;
