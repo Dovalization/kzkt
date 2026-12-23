@@ -49,7 +49,7 @@ describe("the shortcuts in the legend", () => {
 
 /** The board draws these, and Help is where a user looks to decode them (UI-33). */
 describe("the marks in the help", () => {
-  it.each(["Retrying", "Error", "Warning", "Asynchronous", "Awaited"])(
+  it.each(["Moving", "Retrying", "Error", "Warning", "Asynchronous", "Awaited"])(
     "name %s, with a sentence behind it",
     async (mark) => {
       await openHelp();

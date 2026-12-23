@@ -1,40 +1,66 @@
 "use client";
 
-import { FLOW_DASH } from "@/render/flow-dashes";
+import {
+  CARRYING_LINE_OPACITY_SHARE,
+  FLOW_DASH,
+  FLOW_DASH_ALPHA,
+  FLOW_DASH_WIDTH_RATIO,
+  PLAIN_EDGE_WIDTH_UNITS,
+} from "@/render/flow-dashes";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import type { Tone } from "@/shared/lib/colours";
 
-/**
- * A kind's weave, drawn at the size the board draws it.
- *
- * A repeating gradient rather than an SVG or a canvas: the pattern is two numbers and a direction, which
- * is what `repeating-linear-gradient` takes, and it inherits `currentColor` so the swatch stays a neutral
- * sample of the SHAPE. Colour on an edge is health, and a swatch in a fixed hue would claim otherwise.
- *
- * Shared between the workload panel's legend and the edge hover tooltip, because both are samples of the
- * exact same weave the curve draws.
- */
 interface WeaveSwatchProps {
-  /** The track's health. Absent, the swatch takes its container's text colour. */
+  /** The track's health. Absent, the dashes take the board's colour for a healthy flow. */
   tone?: Tone;
 }
 
+const PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
+const DASH_WIDTH = PLAIN_EDGE_WIDTH_UNITS * FLOW_DASH_WIDTH_RATIO;
+/** A round cap reaches half a width past each end, so the strokes start that far in. */
+const CAP = DASH_WIDTH / 2;
+const DASHES = 3;
+const LENGTH = PERIOD * (DASHES - 1) + FLOW_DASH.length + DASH_WIDTH;
+
+/**
+ * A piece of an edge as the board draws one with traffic on it: its line, and the dashes over it,
+ * from the board's own numbers, so that the two cannot part.
+ */
 export function WeaveSwatch({ tone }: WeaveSwatchProps) {
-  const period = FLOW_DASH.length + FLOW_DASH.gap;
+  const middle = DASH_WIDTH / 2;
+  const dashes = `${String(FLOW_DASH.length)} ${String(FLOW_DASH.gap)}`;
+  const dashColour = tone ? "currentColor" : "var(--canvas-flow)";
 
   return (
-    <span
+    <svg
       aria-hidden
-      className={cn(
-        "h-[3px] shrink-0 rounded-full",
-        tone ? TEXT_TONE[tone] : "text-muted-foreground",
-      )}
-      style={{
-        width: period * 3,
-        background: `repeating-linear-gradient(90deg, currentColor 0 ${String(FLOW_DASH.length)}px, transparent ${String(FLOW_DASH.length)}px ${String(period)}px)`,
-      }}
-    />
+      width={LENGTH}
+      height={DASH_WIDTH}
+      className={cn("shrink-0", tone && TEXT_TONE[tone])}
+    >
+      <line
+        x1={CAP}
+        y1={middle}
+        x2={LENGTH - CAP}
+        y2={middle}
+        stroke="var(--canvas-edge)"
+        strokeOpacity={CARRYING_LINE_OPACITY_SHARE}
+        strokeWidth={PLAIN_EDGE_WIDTH_UNITS}
+        strokeLinecap="round"
+      />
+      <line
+        x1={CAP}
+        y1={middle}
+        x2={LENGTH - CAP}
+        y2={middle}
+        stroke={dashColour}
+        strokeOpacity={FLOW_DASH_ALPHA}
+        strokeWidth={DASH_WIDTH}
+        strokeDasharray={dashes}
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

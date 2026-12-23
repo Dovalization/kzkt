@@ -18,7 +18,13 @@ import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
-import { FLOW_SPEED_PX_PER_S, strokeFlowDashes } from "./flow-dashes";
+import {
+  CARRYING_LINE_OPACITY_SHARE,
+  FLOW_DASH_WIDTH_RATIO,
+  FLOW_SPEED_PX_PER_S,
+  PLAIN_EDGE_WIDTH_UNITS,
+  strokeFlowDashes,
+} from "./flow-dashes";
 import { getThemeColour, IDLE_ALPHA, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
@@ -68,7 +74,7 @@ const isIdle = (state: EdgeState | undefined): boolean => (state?.attemptedRps ?
  * makes; at a carrying edge's own weight, greyed and still, it reads as what it
  * is.
  */
-const IDLE_WIDTH = 4;
+const IDLE_WIDTH = PLAIN_EDGE_WIDTH_UNITS;
 
 const getWidth = (state: EdgeState | undefined): number => {
   if (isIdle(state)) return IDLE_WIDTH;
@@ -108,7 +114,7 @@ const getAlpha = (state: EdgeState | undefined): number => {
   // one it hangs off rather than competing with it at equal weight.
   if (isIdle(state)) return IDLE_ALPHA;
 
-  return state ? 0.6 : 0.9;
+  return state ? CARRYING_LINE_OPACITY_SHARE : 0.9;
 };
 
 /**
@@ -475,7 +481,7 @@ export const renderEdges = (
            */
           dashOffsetPx: -elapsedSeconds * FLOW_SPEED_PX_PER_S,
           colour: track.colour,
-          widthPx: width * 1.35,
+          widthPx: width * FLOW_DASH_WIDTH_RATIO,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
           trimEndPx:

@@ -17,7 +17,16 @@ import type { Graphics } from "pixi.js";
  */
 export const FLOW_DASH = { length: 3, gap: 9 };
 
-const FLOW_DASH_ALPHA = 0.95;
+export const FLOW_DASH_ALPHA = 0.95;
+
+/** A dash is drawn this much wider than the line it rides. */
+export const FLOW_DASH_WIDTH_RATIO = 1.35;
+
+/** The width of an edge that states no rate, which is what a sample of an edge is drawn at. */
+export const PLAIN_EDGE_WIDTH_UNITS = 4;
+
+/** How solid the line of an edge is under its dashes. */
+export const CARRYING_LINE_OPACITY_SHARE = 0.6;
 
 const FLOW_PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
 

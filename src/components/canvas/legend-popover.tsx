@@ -42,6 +42,8 @@ const GLYPH_CLASS = "size-3";
 
 interface ExplainedRowProps {
   marker: ReactNode;
+  /** How wide the marks of this section stand, so that the sentence starts under the label. */
+  markerColumn: string;
   label: string;
   meaning: string;
 }
@@ -52,8 +54,12 @@ interface Shortcut {
   keys: readonly string[];
 }
 
-const ISSUE_MEANING =
-  "A rule found a problem. The Issues panel and the mark's hover panel say what to change.";
+const MOVING_MEANING = "Traffic flows on this edge, and nothing fails or is retried.";
+const ERROR_MEANING = "A rule found a problem to fix now.";
+const WARNING_MEANING = "A rule found a risk. It can hold now and fail later.";
+
+const NODE_COLUMN = "w-4.5";
+const EDGE_COLUMN = "w-10";
 
 const TAB_CLASS =
   "flex-1 justify-center rounded-md border-b-0 py-1.5 data-active:bg-background data-active:shadow-sm";
@@ -130,6 +136,7 @@ export function LegendPopover() {
             <LegendSection title="Nodes">
               {STATUS_KEY.map((status) => (
                 <ExplainedRow
+                  markerColumn={NODE_COLUMN}
                   key={status}
                   marker={<StatusMark status={status} />}
                   label={STATUS_LABEL[status]}
@@ -137,6 +144,7 @@ export function LegendPopover() {
                 />
               ))}
               <ExplainedRow
+                markerColumn={NODE_COLUMN}
                 marker={
                   <MarkDisc tone={STATUS_COLOUR.saturated}>
                     <X className={GLYPH_CLASS} strokeWidth={3} />
@@ -148,17 +156,18 @@ export function LegendPopover() {
             </LegendSection>
 
             <LegendSection title="Edges">
-              {/*
-                ONE row, because there is one weave. Which kinds an edge carries is stated in
-                words in its panel.
-              */}
-              <LegendRow>
-                <EdgeMarker>
-                  <WeaveSwatch />
-                </EdgeMarker>
-                <span className="text-muted-foreground">Moving</span>
-              </LegendRow>
               <ExplainedRow
+                markerColumn={EDGE_COLUMN}
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch />
+                  </EdgeMarker>
+                }
+                label="Moving"
+                meaning={MOVING_MEANING}
+              />
+              <ExplainedRow
+                markerColumn={EDGE_COLUMN}
                 marker={
                   <EdgeMarker>
                     <WeaveSwatch tone={TRACK_COLOUR.retrying} />
@@ -168,6 +177,7 @@ export function LegendPopover() {
                 meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
               />
               <ExplainedRow
+                markerColumn={EDGE_COLUMN}
                 marker={
                   <EdgeMarker>
                     <WeaveSwatch tone={TRACK_COLOUR.failing} />
@@ -177,6 +187,7 @@ export function LegendPopover() {
                 meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
               />
               <ExplainedRow
+                markerColumn={EDGE_COLUMN}
                 marker={
                   <EdgeMarker>
                     <MarkDisc tone={MODE_COLOUR}>
@@ -188,6 +199,7 @@ export function LegendPopover() {
                 meaning="The caller does not wait for this call."
               />
               <ExplainedRow
+                markerColumn={EDGE_COLUMN}
                 marker={
                   <EdgeMarker>
                     <MarkDisc tone={MODE_COLOUR}>
@@ -202,22 +214,24 @@ export function LegendPopover() {
 
             <LegendSection title="Issues">
               <ExplainedRow
+                markerColumn={NODE_COLUMN}
                 marker={
                   <MarkDisc tone={SEVERITY_COLOUR.error}>
                     <X className={GLYPH_CLASS} strokeWidth={3} />
                   </MarkDisc>
                 }
                 label="Error"
-                meaning={ISSUE_MEANING}
+                meaning={ERROR_MEANING}
               />
               <ExplainedRow
+                markerColumn={NODE_COLUMN}
                 marker={
                   <MarkDisc tone={SEVERITY_COLOUR.warn}>
                     <WarningGlyph />
                   </MarkDisc>
                 }
                 label="Warning"
-                meaning={ISSUE_MEANING}
+                meaning={WARNING_MEANING}
               />
             </LegendSection>
           </TabsPanel>
@@ -346,7 +360,7 @@ function EdgeMarker({ children }: { children: ReactNode }) {
 }
 
 /** One mark, and the sentence behind it — on request, in place. */
-function ExplainedRow({ marker, label, meaning }: ExplainedRowProps) {
+function ExplainedRow({ marker, markerColumn, label, meaning }: ExplainedRowProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -371,7 +385,10 @@ function ExplainedRow({ marker, label, meaning }: ExplainedRowProps) {
       </button>
 
       {isOpen && (
-        <p className="pt-1 pb-1.5 pl-4 text-xs leading-snug text-muted-foreground">{meaning}</p>
+        <div className="flex gap-2">
+          <span aria-hidden className={cn("shrink-0", markerColumn)} />
+          <p className="pt-1 pb-1.5 text-xs leading-snug text-muted-foreground">{meaning}</p>
+        </div>
       )}
     </div>
   );
