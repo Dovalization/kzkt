@@ -45,6 +45,8 @@ interface IssuesProps {
   findings: readonly Finding[];
 }
 
+type IssuesLineProps = IssuesProps;
+
 interface StatusWordProps {
   now: HealthCellWords;
   /** The node's load bar, under the title of the panel. */
@@ -164,14 +166,6 @@ export function NodeStatusSection({
   const wayOut = isIdle ? idleReason : (now.cause ?? statusWayOut ?? (isWithheld ? null : issues));
   // Where the second line names a cause or a limit, the panel gives the issues after the cause.
   const hasIssuesBelow = wayOut !== issues && !isWithheld && findings.length > 0;
-  const issuesLine = hasIssuesBelow && (
-    <PanelCardBody
-      data-slot="status-issues"
-      className="flex-row items-center gap-1 border-t border-border"
-    >
-      <Issues findings={findings} />
-    </PanelCardBody>
-  );
   const bar = hasBar && (
     <LoadBar
       reading={meterReading}
@@ -194,7 +188,7 @@ export function NodeStatusSection({
           bar={panelBar}
           after={
             <>
-              {issuesLine}
+              {hasIssuesBelow && <IssuesLine findings={findings} />}
               <CeilingFormula node={node} component={component} state={state} />
             </>
           }
@@ -252,6 +246,18 @@ const describeReach = (finding: Finding): string | undefined => {
   if (edgeCount === 0) return `on ${nodes}`;
   return nodeCount === 0 ? `on ${edges}` : `on ${nodes} and ${edges}`;
 };
+
+/** The issues as the last line of a status's panel, below a cause that took the way out. */
+export function IssuesLine({ findings }: IssuesLineProps) {
+  return (
+    <PanelCardBody
+      data-slot="status-issues"
+      className="flex-row items-center gap-1 border-t border-border"
+    >
+      <Issues findings={findings} />
+    </PanelCardBody>
+  );
+}
 
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
 export function Issues({ findings }: IssuesProps) {
