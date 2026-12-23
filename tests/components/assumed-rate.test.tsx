@@ -113,7 +113,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     await user.click(
       await screen.findByRole("button", { name: "Options for Base rate: filled in" }),
     );
-    await user.click(await screen.findByRole("radio", { name: /^Assumed/ }));
+    await user.click(await screen.findByRole("button", { name: "Assumed" }));
 
     expect(written().rps).toBe(200);
     expect(written()).not.toHaveProperty("provenance");

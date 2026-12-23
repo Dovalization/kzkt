@@ -579,8 +579,7 @@
       "GroupPanel": 2
     },
     "src/components/canvas/inspector/workload-panel.tsx": {
-      "RequestClassRow": 1,
-      "SimpleWorkloadFields": 1
+      "RequestClassRow": 1
     },
     "src/components/git-provider/designs-in-repository.tsx": {
       "DesignsInRepository": 1

@@ -9,7 +9,8 @@ import { ChevronDown, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "./design-provider";
@@ -237,15 +238,18 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               <PopoverContent
                 aria-label="Request classes"
                 align="start"
-                className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0"
+                className="max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0 ring-border"
               >
-                {isLocked && (
-                  <p className="border-b border-border px-3 py-2.5 text-sm leading-snug text-muted-foreground">
-                    Fixed by <span className="text-foreground">{scenario.title}</span> — not
-                    editable while it is active.
-                  </p>
-                )}
-                <div className="flex flex-col gap-4 p-4">
+                <PanelCardHeader>
+                  <PopoverTitle render={<PanelCardTitle />}>Request classes</PopoverTitle>
+                </PanelCardHeader>
+                <PanelCardBody className="gap-4">
+                  {isLocked && (
+                    <p className="text-muted-foreground">
+                      Fixed by <span className="text-foreground">{scenario.title}</span> — not
+                      editable while it is active.
+                    </p>
+                  )}
                   {simple && (
                     <ReadWriteSlider
                       writeShare={simple.writeShare}
@@ -254,7 +258,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                     />
                   )}
                   <WorkloadPanel />
-                </div>
+                </PanelCardBody>
               </PopoverContent>
             </Popover>
           </div>
