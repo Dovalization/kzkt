@@ -6,8 +6,9 @@ import { z } from "zod";
 
 import { openHomeFresh } from "@/components/auth/open-home-fresh";
 import { SESSION_READ_PATH } from "@/shared/infra/session-read";
-import { announceSignOut } from "@/workspace/storage/sign-out";
+import { announceSignOut, subscribeToSignOut } from "@/workspace/storage/sign-out";
 import { subscribeToUnauthorized } from "@/workspace/storage/unauthorized";
+import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
 
 /** Auth.js answers `null` when there is no session. */
 const SessionAnswer = z.object({ user: z.object({}) }).nullable();
@@ -31,6 +32,7 @@ interface SessionWatchProps {
 
 /**
  * Signs a tab out when its session ended without the account menu: it expired, or its cookie went.
+ * It also leaves when another tab signs out, because the page shows the account, whatever it opened.
  *
  * It asks once when it mounts, each time the tab becomes visible, and each time a server answers
  * 401. It does not poll. Mounted only on a page drawn for a signed-in account.
@@ -49,10 +51,17 @@ export function SessionWatch({ workspaceId }: SessionWatchProps) {
     // Also the first read of the session that may refresh a credential, which a page render may not.
     void forgetAccountIfSignedOut();
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    const unsubscribe = subscribeToUnauthorized(() => void forgetAccountIfSignedOut());
+    const unsubscribeFromUnauthorized = subscribeToUnauthorized(
+      () => void forgetAccountIfSignedOut(),
+    );
+    const unsubscribeFromSignOut = subscribeToSignOut(() => {
+      clearWorkspaceKeys();
+      openHomeFresh();
+    });
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      unsubscribe();
+      unsubscribeFromUnauthorized();
+      unsubscribeFromSignOut();
     };
   }, [workspaceId]);
 

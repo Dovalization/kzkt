@@ -7,7 +7,10 @@ import { announceSignOut } from "@/workspace/storage/sign-out";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
-vi.mock("@/workspace/storage/sign-out", () => ({ announceSignOut: vi.fn() }));
+vi.mock("@/workspace/storage/sign-out", () => ({
+  announceSignOut: vi.fn(),
+  subscribeToSignOut: () => () => undefined,
+}));
 
 const SIGNED_IN = { user: { name: "Ada" }, expires: "2027-01-01T00:00:00.000Z" };
 

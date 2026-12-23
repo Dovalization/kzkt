@@ -29,33 +29,21 @@ afterEach(() => {
 });
 
 describe("a sign-out in another tab", () => {
-  it("makes a tab that held a key forget it and leave", async () => {
-    const board = await openTab();
+  it("is heard by the other tabs, and not by the tab that signs out", async () => {
+    const other = await openTab();
     const signingOut = await openTab();
-    const leave = vi.fn();
-    const unsubscribe = board.subscribeToSignOut(leave);
-    await board.readWorkspaceKey("1001");
+    const handleInOther = vi.fn();
+    const handleInSigningOut = vi.fn();
+    const unsubscribeOther = other.subscribeToSignOut(handleInOther);
+    const unsubscribeSigningOut = signingOut.subscribeToSignOut(handleInSigningOut);
 
     signingOut.announceSignOut("1001");
     await waitForMessages();
-    unsubscribe();
+    unsubscribeOther();
+    unsubscribeSigningOut();
 
-    expect(leave).toHaveBeenCalledTimes(1);
-    await board.readWorkspaceKey("1001");
-    expect(fetchKey).toHaveBeenCalledTimes(2);
-  });
-
-  it("leaves a tab that held no key where it is", async () => {
-    const list = await openTab();
-    const signingOut = await openTab();
-    const leave = vi.fn();
-    const unsubscribe = list.subscribeToSignOut(leave);
-
-    signingOut.announceSignOut("1001");
-    await waitForMessages();
-    unsubscribe();
-
-    expect(leave).not.toHaveBeenCalled();
+    expect(handleInOther).toHaveBeenCalledTimes(1);
+    expect(handleInSigningOut).not.toHaveBeenCalled();
   });
 
   it("makes the tab that signs out forget its own key too", async () => {
