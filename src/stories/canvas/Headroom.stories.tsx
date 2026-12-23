@@ -1,6 +1,7 @@
 import { expect, screen, waitFor } from "storybook/test";
 
 import { HeadroomPanel } from "@/components/canvas/headroom";
+import { HeadroomPins } from "@/components/canvas/headroom-pins";
 import { useHeadroom } from "@/components/canvas/headroom-provider";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
@@ -50,8 +51,7 @@ type Story = StoryObj<typeof meta>;
 /**
  * Answered, with no ask. Every figure comes from the same pure `solve()` the board uses, run at
  * each rung — and the nodes that never give way are listed too, which the
- * answer itself omits. A full quiet bar is the background the short bright ones
- * read against, so nothing is buried by saying so.
+ * answer itself omits. They stand in one line until it is opened.
  */
 export const Answered: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -60,11 +60,11 @@ export const Answered: Story = {
       { name: /no limit up to/ },
       { timeout: LADDER_TIMEOUT_MS },
     );
-    await expect(canvas.queryByText("holds")).toBeNull();
+    await expect(canvas.queryByText("16×+")).toBeNull();
 
     await userEvent.click(others);
     await expect(others).toHaveAttribute("aria-expanded", "true");
-    await expect(canvas.getAllByText("holds").length).toBeGreaterThan(0);
+    await expect(canvas.getAllByText("16×+").length).toBeGreaterThan(0);
   },
 };
 
@@ -146,12 +146,8 @@ export const ARowMovesTheSlider: Story = {
   },
 };
 
-/**
- * A narrow panel. The label keeps its line, and a detail that does not fit beside it wraps onto a
- * second line, so nothing is cut: "exhausts its thread pool · 83% busy" used to be truncated
- * (fresh-pass finding R8).
- */
-export const ALongDetailWraps: Story = {
+/** A narrow panel. What gives way and how far keep their words: nothing is cut (R8). */
+export const ANarrowPanelCutsNothing: Story = {
   decorators: [
     canvasHarness({
       scene: designScene(),
@@ -159,27 +155,17 @@ export const ALongDetailWraps: Story = {
     }),
   ],
   play: async ({ canvas }) => {
-    const details = await canvas.findAllByText(/\d+% utilisation/, undefined, {
+    const reached = await canvas.findAllByText(/^at \d+% utilisation$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
-    await expect(details.length).toBeGreaterThan(1);
-    details.forEach((detail) => {
-      expect(detail.scrollWidth, `"${detail.textContent}" is cut`).toBeLessThanOrEqual(
-        detail.clientWidth,
+    const words = [...reached, ...canvas.getAllByText(/ gives way$/)];
+
+    await expect(reached.length).toBeGreaterThan(1);
+    words.forEach((element) => {
+      expect(element.scrollWidth, `"${element.textContent}" is cut`).toBeLessThanOrEqual(
+        element.clientWidth,
       );
     });
-
-    const longDetail = await canvas.findByText(
-      /starts shedding above \d+% utilisation, at \d+%/,
-      undefined,
-      { timeout: LADDER_TIMEOUT_MS },
-    );
-    const label = longDetail.previousElementSibling;
-    if (!label) throw new Error("A detail sits beside its label");
-    await expect(longDetail).toBeVisible();
-    await expect(longDetail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      label.getBoundingClientRect().bottom - 1,
-    );
   },
 };
 
@@ -216,7 +202,7 @@ const SATURATING_QUEUE_WORKLOAD: WorkloadInput = {
   ],
 };
 
-/** A node that saturates names where saturation starts, as a node that sheds names its limit (A79). */
+/** A node that saturates says that its capacity gives way, and how busy it is there. */
 export const SaturationNamesItsLimit: Story = {
   decorators: [
     canvasHarness({
@@ -232,12 +218,11 @@ export const SaturationNamesItsLimit: Story = {
     }),
   ],
   play: async ({ canvas }) => {
-    const detail = await canvas.findByText(/saturates from 100% utilisation, at 10\d%/, undefined, {
+    const reached = await canvas.findByText(/^at 10\d% utilisation$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
 
-    await expect(detail).toBeVisible();
-    await expect(canvas.queryByText(/saturates · /)).toBeNull();
+    await expect(reached.previousElementSibling).toHaveTextContent("Capacity gives way");
   },
 };
 
@@ -286,12 +271,30 @@ const WRITE_BOUND_WORKLOAD: WorkloadInput = {
   ],
 };
 
+/** The pins of the same ladder, on a track of their own. */
+function PinsStory() {
+  const { points } = useHeadroom();
+
+  return (
+    <div className="relative mt-24 h-10 w-full">
+      <HeadroomPins
+        points={points ?? []}
+        isAnswered={points !== undefined}
+        recoversUpTo={undefined}
+        band={undefined}
+        max={16}
+      />
+    </div>
+  );
+}
+
 /**
  * A key-value store with two replicas of 4,000 requests a second each, half of them writes, so it
- * gives way first. Its row says that replicas spread only its reads, and quotes the store's own
- * help for its shards, which is what moves a write break.
+ * gives way first. The panel of its pin says that replicas spread only its reads, and quotes the
+ * store's own help for its shards, which is what moves a write break.
  */
 export const AWriteBoundStore: Story = {
+  render: () => <PinsStory />,
   decorators: [
     canvasHarness({
       scene: {
@@ -306,18 +309,23 @@ export const AWriteBoundStore: Story = {
     }),
   ],
   play: async ({ canvas, userEvent }) => {
-    const replicasLine = await canvas.findByText(/^spread its reads, not its writes/, undefined, {
-      timeout: LADDER_TIMEOUT_MS,
-    });
+    const [pin] = await canvas.findAllByRole(
+      "button",
+      { name: /, where / },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    if (!pin) throw new Error("the store should give way");
+    await userEvent.click(pin);
+    const replicasLine = await screen.findByText(/^spread its reads, not its writes/);
     await expect(replicasLine.closest("li")).toHaveTextContent(
       /^More replicas spread its reads, not its writes: every replica applies every write\.$/,
     );
 
     // Each lever is an item of its own, and the shards item has a button for the store's help.
-    const shardsLine = canvas.getByText(/^spread its writes\./);
+    const shardsLine = screen.getByText(/^spread its writes\./);
     await expect(shardsLine.closest("li")).toHaveTextContent(/^More shards spread its writes\./);
     await expect(shardsLine.closest("li")).not.toBe(replicasLine.closest("li"));
-    await userEvent.click(canvas.getByRole("button", { name: "More about Shards" }));
+    await userEvent.click(screen.getByRole("button", { name: "More about Shards" }));
     await expect(await screen.findByText(/asserts a single writer/)).toBeVisible();
   },
 };
@@ -350,8 +358,8 @@ const RATE_LIMITED_DESIGN: Design = {
 
 /**
  * A third-party API that states a rate limit of 100 requests a second, offered 50. It gives way
- * first, and its row names the limit and how far past it the traffic went, in place of how busy
- * it is: the limit is the provider's, and the provider's machines are not on the board.
+ * first, and its row reads the traffic against that limit, in place of how busy it is: the limit
+ * is the provider's, and the provider's machines are not on the board.
  */
 export const ARateLimitedProvider: Story = {
   decorators: [
@@ -373,12 +381,9 @@ export const ARateLimitedProvider: Story = {
     }),
   ],
   play: async ({ canvas }) => {
-    const detail = await canvas.findByText(
-      /^refuses above its rate limit of 100 rps · \d+% of the limit$/,
-      undefined,
-      { timeout: LADDER_TIMEOUT_MS },
-    );
-    await expect(detail).toBeVisible();
-    await expect(detail).not.toHaveTextContent(/busy/);
+    const reached = await canvas.findByText(/^at \d+% of the limit$/, undefined, {
+      timeout: LADDER_TIMEOUT_MS,
+    });
+    await expect(reached.previousElementSibling).toHaveTextContent("Rate limit gives way");
   },
 };

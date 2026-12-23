@@ -2,7 +2,7 @@
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
 
-import { ERROR_FLOOR, formatAnsweredRate, formatLatency } from "@/shared/lib/format";
+import { ERROR_FLOOR, formatAnsweredRate, splitLatency } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "./solution-provider";
 
@@ -37,6 +37,24 @@ export const requestClassLatencies = (
     })
     .sort((left, right) => right.p99 - left.p99);
 
+/** The request types' pairs, where there is a second type to compare. */
+const useRows = (): RequestClassLatency[] => {
+  const solution = useSolution();
+  const { design, workload } = useSolveInput();
+  const rows = carriesItsTraffic(design, workload)
+    ? requestClassLatencies(solution.system, workload)
+    : [];
+  return rows.length < 2 ? [] : rows;
+};
+
+/** What the figures of the table are for, where some requests get no response. */
+export const useAnsweredNote = (): string | undefined => {
+  const rows = useRows();
+  const { errorRate } = useSolution().system;
+  if (rows.length === 0 || errorRate < ERROR_FLOOR) return undefined;
+  return `The times are for the ${formatAnsweredRate(errorRate)} of requests that get a response.`;
+};
+
 /**
  * Every request type's pair, in the traffic panel, when there is a second type to compare.
  *
@@ -44,66 +62,57 @@ export const requestClassLatencies = (
  * are (A28).
  */
 export function RequestClassLatencies() {
-  const solution = useSolution();
-  const { design, workload } = useSolveInput();
-  const rows = carriesItsTraffic(design, workload)
-    ? requestClassLatencies(solution.system, workload)
-    : [];
-
-  if (rows.length < 2) return null;
-
-  const { errorRate } = solution.system;
-  const answeredShare = errorRate >= ERROR_FLOOR ? formatAnsweredRate(errorRate) : undefined;
+  const rows = useRows();
+  if (rows.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <table className="w-full border-collapse text-sm">
-        <caption className="pb-1 text-left font-semibold text-foreground">
-          Latency by request class
-        </caption>
-        <thead>
-          <tr className="font-mono text-xs text-muted-foreground">
-            {/* The name takes the width that the figures leave: `max-w-0` alone takes none. */}
-            <th className="w-full font-normal">
-              <span className="sr-only">Request class</span>
-            </th>
-            <th scope="col" className="pl-4 text-right font-normal">
-              p50
-            </th>
-            <th scope="col" className="pl-4 text-right font-normal">
-              p99
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <LatencyRow key={row.requestClassId} row={row} />
-          ))}
-        </tbody>
-      </table>
-      {answeredShare && (
-        <p className="text-xs text-muted-foreground">
-          For the {answeredShare} of requests that get a response
-        </p>
-      )}
-    </div>
+    <table className="w-full border-collapse text-sm">
+      <caption className="sr-only">Latency of requests</caption>
+      <thead>
+        <tr className="text-xs text-muted-foreground">
+          {/* The name takes the width that the figures leave: `max-w-0` alone takes none. */}
+          <th scope="col" className="w-full pb-1 text-left text-sm font-semibold text-foreground">
+            Requests
+          </th>
+          <th scope="col" className="pb-1 pl-4 text-right font-mono font-normal">
+            p50
+          </th>
+          <th scope="col" className="pb-1 pl-4 text-right font-mono font-normal">
+            p99
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <LatencyRow key={row.requestClassId} row={row} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function LatencyRow({ row }: LatencyRowProps) {
-  const p50 = formatLatency(row.p50);
-  const p99 = formatLatency(row.p99);
-
   return (
     <tr>
       <th
         scope="row"
-        className="w-full max-w-0 truncate text-left font-normal text-muted-foreground"
+        className="w-full max-w-0 truncate py-0.5 text-left font-normal text-muted-foreground"
       >
         {row.label}
       </th>
-      <td className="pl-4 text-right font-mono text-foreground">{p50}</td>
-      <td className="pl-4 text-right font-mono text-foreground">{p99}</td>
+      <LatencyCell ms={row.p50} />
+      <LatencyCell ms={row.p99} />
     </tr>
+  );
+}
+
+function LatencyCell({ ms }: { ms: number }) {
+  const { figure, unit } = splitLatency(ms);
+
+  return (
+    <td className="pl-4 text-right whitespace-nowrap">
+      <span className="font-mono text-base text-foreground">{figure}</span>{" "}
+      <span className="text-xs text-muted-foreground">{unit}</span>
+    </td>
   );
 }

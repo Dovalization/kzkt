@@ -6,6 +6,7 @@ import { TrendingUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TYPE_ICON } from "@/components/ui/icons";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   PanelCardBody,
   PanelCardFigure,
@@ -410,7 +411,8 @@ function PinNote({ note }: { note: BreakingPointReading["note"] }) {
       </li>
       {note.shards !== undefined && (
         <li>
-          <WriteLimitLever line={note.shards} />
+          <WriteLimitLever line={note.shards} />{" "}
+          <InfoHint subject={note.shards.help.label} text={note.shards.help.help} />
         </li>
       )}
     </ul>

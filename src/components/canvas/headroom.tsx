@@ -7,7 +7,6 @@ import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-swee
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { ChevronRight, Lightbulb } from "lucide-react";
 
-import { InfoHint } from "@/components/ui/info-hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
@@ -17,7 +16,8 @@ import { cn } from "@/shared/utils/cn";
 import { HeadroomLine } from "./headroom-line";
 import { type Headroom } from "./headroom-provider";
 import { failsAtBaseTraffic } from "./headroom-range-words";
-import { formatUtilisationReading, STATUS_VERB } from "./inspector/status";
+import { formatHeadroomCause } from "./inspector/health-card-words";
+import { STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -84,23 +84,20 @@ interface WriteLimitLeverProps {
 
 interface HeadroomPanelProps {
   headroom: Headroom;
+  /** A sentence about the figures above the panel, for the strip at its foot. */
+  answeredNote?: string | undefined;
 }
 
-interface HeadroomBarProps {
+interface BreakingRowProps {
   nodeId: string;
-  /** The node's display name, which the row's button reads out with the detail and the value. */
+  /** The node's display name, which the row's button reads out with the rest of the row. */
   label: string;
-  detail: string;
-  /** Where on the ladder it gives way, as a share of the ladder's top rung. */
-  fraction: number;
-  tone: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
   value: string;
-  /** A node that never gives way — drawn as the ground the others read against. */
-  isQuiet?: boolean;
+  tone: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
+  /** What gives way, and how busy the node is there. Absent on a node that holds. */
+  reading?: { givesWay: string; reached: string };
   /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
   onSelect?: () => void;
-  /** What does not move this break, in the row's own words. */
-  note?: WriteLimitNote | undefined;
 }
 
 /**
@@ -112,30 +109,23 @@ interface HeadroomBarProps {
  * already answered.
  */
 
-/**
- * What a node does at its breaking point. A shed and a rate limit name their limit, because each
- * limit is the node's own (A79): the shed threshold the component's, the rate limit the design's.
- */
-const describeBreakingPoint = (
+/** What gives way, in the words of the inspector's line for one node. */
+const describeWhatGivesWay = (status: BreakingPoint["status"]): string => {
+  if (status === "down") return "No replicas running";
+  const cause = formatHeadroomCause(status) ?? "capacity";
+  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)} gives way`;
+};
+
+/** How far the node is there. A rate limit is the design's own, so it is read against that. */
+const describeHowFar = (
   point: BreakingPoint,
   shedAbove: number | undefined,
-  /** A stated limit above zero, for all traffic. */
   rateLimitRps: number | undefined,
 ): string => {
   if (point.status === "limited" && rateLimitRps !== undefined) {
-    const ofTheLimit = formatUtilisation(point.offeredRps / rateLimitRps);
-    return `refuses above its rate limit of ${formatRps(rateLimitRps)} rps · ${ofTheLimit} of the limit`;
+    return `at ${formatUtilisation(point.offeredRps / rateLimitRps)} of the limit`;
   }
-  const utilisation = formatUtilisationReading(point.utilisation, shedAbove);
-  const reached = formatUtilisation(point.utilisation, shedAbove);
-  if (point.status === "shedding" && shedAbove !== undefined) {
-    return `starts shedding above ${formatUtilisation(shedAbove)} utilisation, at ${reached}`;
-  }
-  if (point.status === "saturated") {
-    return `saturates from ${formatUtilisation(1)} utilisation, at ${reached}`;
-  }
-
-  return `${STATUS_VERB[point.status]} · ${utilisation}`;
+  return `at ${formatUtilisation(point.utilisation, shedAbove)} utilisation`;
 };
 
 /** The limit a node reaches first, as a row's value and as words under the node's name. */
@@ -197,8 +187,10 @@ export function useSweepPlay(
 
 export interface BreakingPointReading {
   label: string;
-  /** Why it gives way there, in the words of the row in Details. */
-  detail: string;
+  /** What gives way there, in the words of the row in Details. */
+  givesWay: string;
+  /** How far the node is there, beside what gives way. */
+  reached: string;
   /** The limit it reaches first, as the value of a row. */
   firstLimit: string;
   /** The same as words under the node's name, where a run of pins holds more than one. */
@@ -227,7 +219,8 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
 
     return {
       label: getNodeDisplayName(point.nodeId, design, components),
-      detail: describeBreakingPoint(point, shedAbove, rateLimitRps),
+      givesWay: describeWhatGivesWay(point.status),
+      reached: describeHowFar(point, shedAbove, rateLimitRps),
       ...describeFirstLimit(point, shedAbove, rateLimitRps),
       utilisationText: formatUtilisation(point.utilisation, shedAbove),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
@@ -330,7 +323,7 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * survives and "four of your seven never move" stops being invisible. The
  * engine is unchanged; only the drawing is.
  */
-export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
+export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
   const { design, workload } = useSolveInput();
   const solution = useSolution();
   const readBreakingPoint = useBreakingPointReader();
@@ -355,9 +348,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
     />
   );
 
-  if (points === undefined) return headroomLine;
-
-  const broken = new Set(points.map((point) => point.nodeId));
+  const broken = new Set(points?.map((point) => point.nodeId));
 
   // A client is a source, never a bottleneck — its own caveat says so — so
   // listing one as holding is a row that could never have said anything else.
@@ -375,36 +366,33 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
     recovery === undefined
       ? undefined
       : "The storm figure assumes clients that keep sending without waiting for a response.";
-  const footnote = [fixedRateNote, stormAssumption].filter(Boolean).join(" ");
+  const footnote = [answeredNote, fixedRateNote, stormAssumption].filter(Boolean).join(" ");
   const holdingCount = String(holding.length);
   const holdingNoun = holding.length === 1 ? "node" : "nodes";
-  const otherWord = points.length === 0 ? "" : "other ";
+  const otherWord = points?.length === 0 ? "" : "other ";
   const holdingName = `${holdingCount} ${otherWord}${holdingNoun}`;
   const ceilingText = formatFactor(ceiling);
-  const hasHolding = holding.length > 0;
+  const hasHolding = points !== undefined && holding.length > 0;
   const toggleHolding = () => {
     setHoldingOpen(!isHoldingOpen);
   };
 
   return (
     <div className="flex flex-col gap-3">
-      {headroomLine}
-
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-3">
         <p className="text-sm font-semibold text-foreground">If traffic grows</p>
-        {points.map((point) => {
-          const { label, detail, note } = readBreakingPoint(point);
+        {headroomLine}
+        {points?.map((point) => {
+          const { label, givesWay, reached } = readBreakingPoint(point);
 
           return (
-            <HeadroomBar
+            <BreakingRow
               key={point.nodeId}
               nodeId={point.nodeId}
               label={label}
-              detail={detail}
-              fraction={point.atTrafficFactor / ceiling}
-              tone={STATUS_COLOUR[point.status]}
               value={formatFactor(point.atTrafficFactor)}
-              note={note}
+              tone={STATUS_COLOUR[point.status]}
+              reading={{ givesWay, reached }}
               onSelect={() => {
                 interaction.getState().setTrafficFactor(point.atTrafficFactor);
               }}
@@ -429,15 +417,12 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
         )}
         {isHoldingOpen &&
           holding.map((node) => (
-            <HeadroomBar
+            <BreakingRow
               key={node.id}
               nodeId={node.id}
               label={getNodeDisplayName(node.id, design, components)}
-              detail="holds"
-              fraction={1}
-              tone={STATUS_COLOUR.healthy}
               value={`${ceilingText}+`}
-              isQuiet
+              tone={STATUS_COLOUR.healthy}
             />
           ))}
       </div>
@@ -452,85 +437,48 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
   );
 }
 
-function HeadroomBar({
-  nodeId,
-  label,
-  detail,
-  fraction,
-  tone,
-  value,
-  isQuiet = false,
-  onSelect,
-  note,
-}: HeadroomBarProps) {
+/** One node: its name and the multiple, and under them what gives way there. */
+function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: BreakingRowProps) {
+  const isHolding = reading === undefined;
   const content = (
     <>
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span
-          className={cn(
-            "flex min-w-0 flex-wrap gap-x-1",
-            isQuiet ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          <SubjectLink
-            subject={{ kind: "node", nodeId }}
-            className="pointer-events-auto shrink-0"
-          />
-          <span className="min-w-0 text-muted-foreground-subtle">{detail}</span>
-        </span>
+        <SubjectLink
+          subject={{ kind: "node", nodeId }}
+          className="pointer-events-auto min-w-0"
+        />
         <span
           className={cn(
             "shrink-0 font-mono",
-            isQuiet ? "text-muted-foreground-subtle" : TEXT_TONE[tone],
+            isHolding ? "text-muted-foreground-subtle" : TEXT_TONE[tone],
           )}
         >
           {value}
         </span>
       </div>
-
-      <div className="h-1 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", BACKGROUND_TONE[tone], isQuiet && "opacity-25")}
-          style={{ width: `${(Math.min(1, fraction) * 100).toString()}%` }}
-        />
-      </div>
+      {reading !== undefined && (
+        // Indented to stand under the name, past the icon before it.
+        <div className="flex flex-wrap justify-between gap-x-2 pl-[calc(0.95em+0.25rem)] text-sm text-muted-foreground">
+          <span>{reading.givesWay}</span>
+          <span>{reading.reached}</span>
+        </div>
+      )}
     </>
   );
 
+  if (onSelect === undefined) return <div className="flex flex-col">{content}</div>;
+
   // The name is a link, and a link cannot be inside a button, so the row's button lies under the
   // row with the row's words as its name. The content lets a click through, except on the link.
-  const row =
-    onSelect === undefined ? (
-      <div className="flex flex-col gap-1">{content}</div>
-    ) : (
-      <div className="relative -mx-1 px-1 py-0.5">
-        <button
-          type="button"
-          aria-label={`${label} ${detail} ${value}`}
-          onClick={onSelect}
-          className="absolute inset-0 rounded-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
-        />
-        <div className="pointer-events-none relative flex flex-col gap-1">{content}</div>
-      </div>
-    );
-
-  // Outside the row's button, because the shards help holds a button of its own.
   return (
-    <div className="flex flex-col gap-1">
-      {row}
-      {note !== undefined && (
-        <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground-subtle">
-          <li>
-            <WriteLimitLever line={note.replicas} />
-          </li>
-          {note.shards !== undefined && (
-            <li>
-              <WriteLimitLever line={note.shards} />{" "}
-              <InfoHint subject={note.shards.help.label} text={note.shards.help.help} />
-            </li>
-          )}
-        </ul>
-      )}
+    <div className="relative -mx-1 px-1 py-0.5">
+      <button
+        type="button"
+        aria-label={`${label} ${reading?.givesWay ?? ""} ${value}`}
+        onClick={onSelect}
+        className="absolute inset-0 rounded-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
+      />
+      <div className="pointer-events-none relative flex flex-col">{content}</div>
     </div>
   );
 }

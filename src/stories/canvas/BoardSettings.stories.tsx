@@ -45,10 +45,14 @@ export const Open: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
 
     const steps = await screen.findAllByRole("radio");
-    await expect(steps.map((step) => step.getAttribute("aria-label"))).toEqual(
-      SNAP_STEPS.map((step) => `${step} units`),
-    );
-    await expect(screen.getByRole("radio", { name: `${GRID_STEP} units` })).toBeChecked();
+    await expect(steps).toHaveLength(SNAP_STEPS.length);
+    await expect(steps.map((step) => step.textContent)).toEqual([
+      "Fine",
+      "Normal",
+      "Wide",
+      "Very wide",
+    ]);
+    await expect(steps[SNAP_STEPS.indexOf(GRID_STEP)]).toBeChecked();
   },
 };
 
@@ -107,9 +111,9 @@ export const ChoosesAStep: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Board settings" }));
-    await userEvent.click(await screen.findByRole("radio", { name: "48 units" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Wide" }));
 
-    await expect(screen.getByRole("radio", { name: "48 units" })).toBeChecked();
-    await expect(screen.getByRole("radio", { name: `${GRID_STEP} units` })).not.toBeChecked();
+    await expect(screen.getByRole("radio", { name: "Wide" })).toBeChecked();
+    await expect(screen.getByRole("radio", { name: "Normal" })).not.toBeChecked();
   },
 };

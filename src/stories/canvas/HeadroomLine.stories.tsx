@@ -38,7 +38,7 @@ const isUpdatingLine =
 export const NoSolveDone: Story = {
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(isUpdatingLine("Headroom …"), undefined, {
+      await canvas.findByText(isUpdatingLine("If traffic grows: …"), undefined, {
         timeout: UPDATE_TIMEOUT_MS,
       }),
     ).toBeVisible();
@@ -51,7 +51,7 @@ export const HeldUpTo3: Story = {
   args: { range: { lowerFactor: 3, upperFactor: undefined } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(isUpdatingLine("Headroom above 3×"), undefined, {
+      await canvas.findByText(isUpdatingLine("If traffic grows: above 3×"), undefined, {
         timeout: UPDATE_TIMEOUT_MS,
       }),
     ).toBeVisible();
@@ -64,7 +64,7 @@ export const BetweenHeldAndFailed: Story = {
   args: { range: { lowerFactor: 4, upperFactor: 6 } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(isUpdatingLine("Headroom between 4× and 6×"), undefined, {
+      await canvas.findByText(isUpdatingLine("If traffic grows: between 4× and 6×"), undefined, {
         timeout: UPDATE_TIMEOUT_MS,
       }),
     ).toBeVisible();
@@ -77,7 +77,7 @@ export const OneStepApart: Story = {
   args: { range: { lowerFactor: 5.25, upperFactor: 5.5 } },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(isUpdatingLine("Headroom 5.5×"), undefined, {
+      await canvas.findByText(isUpdatingLine("If traffic grows: 5.5×"), undefined, {
         timeout: UPDATE_TIMEOUT_MS,
       }),
     ).toBeVisible();

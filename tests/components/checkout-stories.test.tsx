@@ -173,7 +173,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     const firstBreak = Number.parseFloat(firstPin?.getAttribute("aria-label") ?? "");
     await frame.user.click(strip.getByRole("button", { name: "Details" }));
     const details = await screen.findByRole("dialog", { name: "Traffic details" });
-    const [, headroom = ""] = /Headroom ([\d.]+)×/.exec(details.textContent ?? "") ?? [];
+    const [, headroom = ""] = /If traffic grows: ([\d.]+)×/.exec(details.textContent ?? "") ?? [];
 
     expect(Number.parseFloat(headroom)).toBe(firstBreak);
     expect(firstBreak % 0.25).toBe(0);
@@ -184,8 +184,8 @@ describe("the traffic strip, over the header and the inspector", () => {
     const strip = within(await frame.openTraffic());
     await frame.user.click(strip.getByRole("button", { name: "Details" }));
     const details = await screen.findByRole("dialog", { name: "Traffic details" });
-    expect(details).toHaveTextContent("Headroom 2.5×");
-    expect(details).toHaveTextContent(/Checkout API.*exhausts its thread pool/);
+    expect(details).toHaveTextContent("If traffic grows: 2.5×");
+    expect(details).toHaveTextContent(/Checkout API.*Concurrency limit gives way/);
     await frame.user.keyboard("{Escape}");
 
     act(() => {

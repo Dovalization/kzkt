@@ -31,7 +31,7 @@ import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { components } from "./registry";
-import { RequestClassLatencies } from "./request-class-latency";
+import { RequestClassLatencies, useAnsweredNote } from "./request-class-latency";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
 /**
@@ -77,6 +77,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const headroom = useHeadroom();
+  const answeredNote = useAnsweredNote();
   const { play } = useSweepPlay(headroom.points, TRAFFIC.step);
   const { band } = formatHeadroomRange({
     range: headroom.designRange,
@@ -296,7 +297,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 </div>
                 {/* A line parts two sections, so there is none directly under the title bar. */}
                 <div className="p-4 [div:not(:empty)+&]:border-t [div:not(:empty)+&]:border-border">
-                  <HeadroomPanel headroom={headroom} />
+                  <HeadroomPanel headroom={headroom} answeredNote={answeredNote} />
                 </div>
               </div>
             </PopoverContent>

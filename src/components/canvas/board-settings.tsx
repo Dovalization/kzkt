@@ -24,7 +24,14 @@ import type { SnapStep } from "@/board/grid";
  */
 const LABEL = "Board settings";
 
-const STEPS = SNAP_STEPS.map((step) => ({ value: String(step), name: `${step} units` }));
+const STEP_NAMES: Record<SnapStep, string> = {
+  12: "Fine",
+  24: "Normal",
+  48: "Wide",
+  96: "Very wide",
+};
+
+const STEPS = SNAP_STEPS.map((step) => ({ value: String(step), name: STEP_NAMES[step] }));
 
 export function BoardSettings() {
   const snapStep = useInteraction((state) => state.snapStep);
@@ -69,7 +76,7 @@ export function BoardSettings() {
         </PanelCardHeader>
         <PanelCardBody>
           <span className="text-muted-foreground" id="snap-step-label">
-            Snap to grid, in units
+            Snap to grid
           </span>
           {/* A ladder rather than a free number: each step divides the next, so two
             people on one design with different steps land on coordinates the other
@@ -80,8 +87,8 @@ export function BoardSettings() {
             onValueChange={chooseStep}
           >
             {STEPS.map(({ value, name }) => (
-              <SegmentedControlItem key={value} value={value} aria-label={name}>
-                {value}
+              <SegmentedControlItem key={value} value={value}>
+                {name}
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
