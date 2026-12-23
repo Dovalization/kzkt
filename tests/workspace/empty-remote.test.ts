@@ -308,6 +308,7 @@ describe("a push after somebody else pushed", () => {
 
     await expect(pushBranch("ws-moved", id, "main")).rejects.toMatchObject({
       code: "PushRejectedError",
+      message: "The repository has commits that this copy does not have.",
     });
   });
 });

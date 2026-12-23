@@ -6,10 +6,15 @@ const gitError = (message: string, fields: object): Error =>
   Object.assign(new Error(message), fields);
 
 describe("toPushFailure", () => {
-  it("reads a refusal from the remote as rejected, with git's message", () => {
-    expect(toPushFailure(gitError("Push rejected", { code: "PushRejectedError" }), "main")).toEqual(
-      { lastPush: "rejected", failure: "Push rejected" },
-    );
+  it("reads a refusal as rejected, and says what to press", () => {
+    const refusal = gitError('Push rejected. Use "force: true" to override.', {
+      code: "PushRejectedError",
+    });
+
+    expect(toPushFailure(refusal, "main")).toEqual({
+      lastPush: "rejected",
+      failure: "Somebody pushed a newer version. Press Sync to compare the two.",
+    });
   });
 
   it("reads the git proxy's not-connected answer as not connected, with no raw error", () => {
