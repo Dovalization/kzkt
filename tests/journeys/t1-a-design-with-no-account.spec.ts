@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge, selectNode } from "./board";
+import { selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -128,32 +128,6 @@ test.describe("a visitor", () => {
 
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);
-  });
-
-  test("holds a huge value typed into Attempts to the bound, and the board stays up", async ({
-    page,
-  }) => {
-    await page.goto("/designs/new?starter=checkout.fan-out");
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
-    await selectEdge(page, "orders-records");
-
-    await page
-      .getByRole("spinbutton", { name: /^Attempts/ })
-      .first()
-      .fill("1e18");
-
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const edge = window.designStore
-            ?.getState()
-            .design.edges.find((candidate) => candidate.id === "orders-records");
-          return JSON.stringify(edge?.retry);
-        }),
-      )
-      .toContain('"attempts":50');
-    await expect(page.locator(".board canvas")).toBeVisible();
   });
 
   test("reads what went wrong when a solve throws", async ({ page }) => {

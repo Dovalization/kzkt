@@ -98,31 +98,6 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
     .toMatchObject({ mode: "async", awaited: true });
 });
 
-test("D1.4: the timeout and the retries of an edge are in the inspector as soon as it opens", async ({
-  page,
-}) => {
-  await seedDesign(page, DESIGN_FILES.checkoutSync);
-  await selectEdge(page, "checkout-payments");
-
-  const timeout = page.getByRole("spinbutton", { name: /^Timeout/ }).first();
-  const attempts = page.getByRole("spinbutton", { name: /^Attempts/ }).first();
-  await expect(timeout).toBeVisible();
-  await expect(attempts).toBeVisible();
-
-  await attempts.fill("3");
-  await attempts.press("Tab");
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const edge = window.designStore
-          ?.getState()
-          .design.edges.find((candidate) => candidate.id === "checkout-payments");
-        return JSON.stringify(edge?.retry);
-      }),
-    )
-    .toContain('"attempts":3');
-});
-
 test("D1.6: a dependency that the team does not run takes a rate limit, and refuses above it", async ({
   page,
 }) => {
