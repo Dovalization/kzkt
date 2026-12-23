@@ -35,6 +35,7 @@ import { buildPortCandidates } from "./port-candidates";
 import { readRendererName } from "./software-renderer";
 import { getThemeColour, waitForTheme } from "./theme";
 import {
+  BADGE_ICON_SHARE,
   buildAsyncIcon,
   buildAwaitedIcon,
   buildGrowIcon,
@@ -512,7 +513,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           slot: "label",
           icon: buildLabelIcon(),
           centre: projector.project(spot.centre),
-          radiusPx: Math.max(2.5, spot.radius * 0.6 * projector.getScaleAt(spot.centre)),
+          radiusPx: Math.max(
+            2.5,
+            spot.radius * BADGE_ICON_SHARE * projector.getScaleAt(spot.centre),
+          ),
         },
       ],
     );
@@ -552,7 +556,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
                 ? buildAwaitedIcon()
                 : buildAsyncIcon(),
           centre: projector.project(badge.centre),
-          radiusPx: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.centre)),
+          radiusPx: Math.max(
+            2.5,
+            EDGE_BADGE_RADIUS * BADGE_ICON_SHARE * projector.getScaleAt(badge.centre),
+          ),
         },
       ],
     );

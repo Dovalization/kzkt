@@ -19,10 +19,19 @@ describe("the frame's status icon", () => {
     },
   );
 
-  it.each(Severity.options)("is the board's disc for a %s", (severity) => {
+  const sameAsTheDisc = Severity.options.filter((severity) => severity !== "warn");
+
+  it.each(sameAsTheDisc)("is the board's disc for a %s", (severity) => {
     const markup = renderToStaticMarkup(createElement(StatusIcon, { severity }));
 
     expect(markup).toContain(`lucide-${getFindingIcon(severity).name}`);
+  });
+
+  it("is a triangle for a warning, where the disc draws only the mark", () => {
+    const markup = renderToStaticMarkup(createElement(StatusIcon, { severity: "warn" }));
+
+    expect(markup).toContain("lucide-triangle-alert");
+    expect(getFindingIcon("warn").name).toBe("warning-mark");
   });
 
   it("is nothing for a status the board gives no badge", () => {
