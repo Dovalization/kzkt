@@ -92,7 +92,7 @@ export function WorkingSweep({ size }: WorkingSweepProps) {
 }
 
 /** A healthy node has no badge on the board, so its cell keeps the neutral Activity icon. */
-function CellIcon({ cell, className }: CellIconProps) {
+export function CellIcon({ cell, className }: CellIconProps) {
   if (cell.isFailing) {
     return (
       <StatusIcon

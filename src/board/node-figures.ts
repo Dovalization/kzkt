@@ -1,4 +1,5 @@
 import { getRefusedShare } from "kzkt/simulation/refused-share";
+import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import {
   ERROR_FLOOR,
@@ -12,8 +13,9 @@ import {
 
 import { buildMiddleCut } from "./node-label-fit";
 
+import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
-import type { Archetype } from "kzkt/registry/component";
+import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
 
 /**
@@ -38,6 +40,19 @@ import type { NodeState } from "kzkt/simulation/output";
  * A node with nothing to work on has no mix, so it falls back to the capacity the skew leaves it.
  * A node with no capacity has no total, so the rate stands alone.
  */
+/**
+ * The rate that the meter reads a node against: its capacity per replica times the replicas that
+ * run. Zero where the rate comes from a pool, which has no rate of its own to state.
+ */
+export const getNominalRps = (
+  node: NodeInstance,
+  component: ComponentDefinition,
+  replicas: number,
+): number => {
+  const capacity = resolveCapacity(node, component);
+  return capacity.isRateFromConcurrency ? 0 : capacity.replicaCapacityRps * replicas;
+};
+
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   const workedOnRps = state.rateLimit?.conformingRps ?? state.offeredRps;
   if (nominalRps <= 0) return `${formatRps(workedOnRps)} rps`;

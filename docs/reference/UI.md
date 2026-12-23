@@ -1434,15 +1434,33 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the health card, the readings and Why. The card is at the top. It is one muted surface
-   with three rows: the status, the headroom and "If this dies". The card needs no ask (ADR-052).
-   - Each row is 32 px high and has one line: an icon, a label, a figure and a caption. A 1 px
-     rule divides the rows.
-   - The status word is 14 px, 500, in the foreground colour. The labels of the other rows are
-     12 px and quiet.
-   - The status can have a cause under it, on a line of its own. The cause is 12 px and quiet, and
-     it starts at the left edge of the status word. A thin line goes from the status icon to it.
-     No rule divides the two, because they are one block. A cause makes the card 18 px higher.
+1. **Now:** the status, then the health card. The status is a section on the margins of the
+   inspector, with no frame. The health card under it is one muted surface with two rows: the
+   headroom and "If this dies". The card needs no ask (ADR-052).
+   - The first line of the status has the icon of the status at 18 px and the status word at
+     16 px, 600. At its right is the utilisation, at 16 px in the mono face.
+   - The second line never wraps. At the left is the way out, at 14 px and quiet. A thin line
+     goes from the status icon to it. At the right is the name of the figure above it, dotted:
+     "Utilisation" opens the formula of utilisation.
+   - The way out is one thing. It is the cause, when there is one. Else it is what the status
+     says by itself: "refuses above 800 rps", "refuses above its limits", "refuses above 90%" or
+     "no replicas running". Else it is the issues of the node, as "2 issues" with the icon of the
+     worst severity, dotted. That name opens the issues with their fixes. Else it is "over its
+     capacity" for a saturated node, and "no issues" for the other nodes.
+   - A scenario hides its findings. There the line has no words, because "no issues" can be
+     false there.
+   - Under the two lines, the meter of the board goes from edge to edge: "2.0k / 9.0k rps". A
+     client and a third-party API have no meter. Their corner gives the traffic that they send, or
+     the traffic that comes to them: "Sends" or "Offered".
+   - The figures follow the meter in one row, label 12 px above the number. "Hit rate", "In
+     flight", "Backlog" or "Skew" come first where the kind has one, then "p50", "p99" and
+     "Errors". Each block has a fixed width, and the last block ends at the right margin. The row
+     has no "Offered", because the meter gives it.
+   - The status word opens the panel of the status. For a full pool, that panel also has "What
+     its threads can serve", with its formula. The issues are not in that panel: they have their
+     own.
+   - The labels of the rows of the health card are 12 px and quiet. Each row is 32 px high and
+     has one line: an icon, a label, a figure and a caption. A 1 px rule divides the rows.
    - The cause explains the word that the board shows, and only when the figure does not say it.
      `src/board/node-cause.ts` decides it.
      - "Failing" is a quiet status with 1% errors or more, as on the board. Its figure is the
@@ -1452,7 +1470,8 @@ The inspector shows three groups, in this order:
      - "Pool exhausted" has the node that the full pool waits on: "waits on Order ledger".
      - "Shedding" and "Saturated" have a cause only when one shard is at its limit and an even key
        would leave room: "one hot shard is full".
-     - "Rate limited" and "Down" have no cause, because the row gives the reason.
+     - "Rate limited" and "Down" have no cause. Their way out gives the limit, or that no
+       replicas run.
    - A node can have two causes at once. The status word decides which one shows: a full pool shows
      its own cause, although a call also fails.
    - A call is the cause from half of all the errors. When no source has half, the line gives the
@@ -1464,11 +1483,9 @@ The inspector shows three groups, in this order:
      they end on one line. The figure column is at least as wide as "4.25×", so a caption does
      not move when a figure changes. The captions start on one line. A caption that is too long
      ends with "…".
-   - The icon of the status row is the badge of the status on the board, in the colour of the
+   - The icon of the status is the badge of the status on the board, in the colour of the
      status. A healthy node has no badge, so it keeps the Activity icon. The other icons and all
      labels are neutral.
-   - The ⓘ of utilisation is at the end of the status row. On the other rows, the caption also
-     uses that column.
    - Each row is a button. Its name for a screen reader gives the full words. A hover or a
      keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
      the side of the board, level with the top of the card. Each row opens it there. A move from
@@ -1476,7 +1493,7 @@ The inspector shows three groups, in this order:
      of the board, the panel stays there and goes past the edge of the window.
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
-     - The Now panel has the status as its heading, in the tone of the status. The errors of a
+     - The panel of the status has the status as its heading, after its icon. The errors of a
        failing node and the cause come first, as "Errors" and "Errors from" or "Waits on". A meter shows the
        utilisation, with a tick where the node starts to shed and a tick at 100%. The rows under
        the meter are its legend: "Utilisation", "Sheds above" and "Saturates at", each in its
@@ -1508,7 +1525,7 @@ The inspector shows three groups, in this order:
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
      screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency
      limit". Each caption fits on one line beside the widest status, "Pool exhausted". No line
-     under the card repeats the reason, and the Now panel gives the utilisation.
+     under the card repeats the reason, and the panel of the status gives the utilisation.
    - A node that holds at the top rung has the figure "≥16×" and the caption "no limit reached". The
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
      reader says the sign in words: "Headroom at least 16×, no limit reached". The compact card and the
@@ -1519,8 +1536,8 @@ The inspector shows three groups, in this order:
      node gives way at 1× or below. The caption is the same limit as above, for example "shed
      threshold". The name for a screen reader says the sign in words: "Headroom at most 1×, shed
      threshold". The compact card also shows "≤1×". A figure below 1× never shows.
-   - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as the Now
-     figure is, and the caption stays "no replicas running". The name for a screen reader is
+   - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as its
+     utilisation is, and the caption stays "no replicas running". The name for a screen reader is
      "Headroom, nothing to measure, no replicas running".
    - The "If this dies" figure is the number of nodes that go down. Its caption is "nodes go down
      with it", or "node goes down with it" for one node, so the number shows once. The name for a
@@ -1540,15 +1557,12 @@ The inspector shows three groups, in this order:
      The status is its coloured icon, with no word. The word stays in the name for a screen
      reader and in the hover text. The tile has no room for a cause, so only its name says it. In a working tile, the sweep fills the room after the icon.
    - A client has no card. A node with no capacity has "—" in its third row.
-   - The readings are one row each, in the order how much, how long and how it fails. The rows
-     are "Hit rate" for a cache, "Offered", "p50", "p99" and "Errors". A client has "Sends", "p50",
-     "p99" and "Errors".
    - Fleet ends with what the fleet costs now, "Cost", after its fields. A fleet that autoscales
      also shows "Running", the replicas that run now, before "Cost". A client and a third-party API
      have no Fleet, so they show no cost.
-   - Three rows show only when they say something, after "Offered". "In flight" is for a component
-     whose limit is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog"
-     is for a queue or a stream that holds one message or more.
+   - Three figures show only when they say something. "In flight" is for a component whose limit
+     is its connections: "16k/50k". "Skew" is for a store with an uneven key. "Backlog" is for a
+     queue or a stream that holds one message or more.
    - A component whose limit is its connections has no "p50" and no "p99", as on the board. Its
      latency is the life of a connection. In the compact header, "In flight" takes the place of
      "p99". A store keeps both, because its caller waits that time.
@@ -1563,8 +1577,8 @@ The inspector shows three groups, in this order:
      one failure read as two problems.
    - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
      the name opens its panel. A healthy node has no dotted names on its readings.
-     - Offered: what the node served, what its rate limit refused and what the node refused. For a
-       full pool, the panel also has "Serves up to" with the formula of that rate.
+     - Utilisation: its formula, then what the node was offered, what it served, what its rate
+       limit refused and what the node refused.
      - p99: the node's own work, its queue and the longest wait on a call. The queue is a cause from
        a tenth of the p99. A wait on a call is one too, when the node that it goes to is at a limit.
      - Errors: the share of each source, from 1% errors. The node's own error rate is one of them,
@@ -1592,8 +1606,7 @@ The inspector shows three groups, in this order:
 3. **Context:** the notes and "In production". The owners are on the line under the name, and
    the caveats are in the component's panel, which that line opens.
 
-The readings stay at the top when the form under them scrolls. The node's name above the card is
-20 px, 600. There is 12 px between the card and the readings.
+The status stays at the top when the form under it scrolls. The node's name above it is 20 px, 600.
 
 **The name is a button in the header.** A pencil shows at its right end on hover
 and on keyboard focus. The pencil keeps its room when it does not show, so nothing moves. At rest

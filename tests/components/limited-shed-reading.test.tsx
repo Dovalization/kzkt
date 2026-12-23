@@ -52,7 +52,13 @@ const solveBackend = (panelDesign: Design) => {
   return state;
 };
 
-const openPanel = async (panelDesign: Design, reading: "Offered" | "Errors") => {
+/** What was offered and what became of it stand under the formula of utilisation. */
+const PANEL = {
+  Offered: { button: /^Formula for utilisation$/, dialog: "Formula" },
+  Errors: { button: /^Why Errors is/, dialog: "Errors" },
+};
+
+const openPanel = async (panelDesign: Design, reading: keyof typeof PANEL) => {
   render(
     <CanvasProviders
       scene={{ ...scene, design: { id: "design-id", design: panelDesign, workload } }}
@@ -60,8 +66,8 @@ const openPanel = async (panelDesign: Design, reading: "Offered" | "Errors") => 
       <NodePanelProbe nodeId="backend" />
     </CanvasProviders>,
   );
-  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^Why ${reading} is`) }));
-  const panel = await screen.findByRole("dialog", { name: reading });
+  await userEvent.click(screen.getByRole("button", { name: PANEL[reading].button }));
+  const panel = await screen.findByRole("dialog", { name: PANEL[reading].dialog });
   return (label: string) => within(panel).queryByText(label)?.nextSibling?.textContent ?? null;
 };
 

@@ -97,6 +97,13 @@ const waitForSettledHeadroom = (canvasElement: HTMLElement) =>
     { timeout: HEADROOM_TIMEOUT_MS },
   );
 
+/** The panel of the status, which its word opens. */
+const openStatusPanel = async (canvasElement: HTMLElement, name: RegExp) => {
+  await userEvent.click(healthCell(canvasElement, name));
+  const dialog = await screen.findByRole("dialog", { name: "Status" });
+  return { panel: within(dialog), dialog };
+};
+
 /** The hover panel of a cell, which a keyboard focus opens as a hover does. */
 const openCellPanel = async (cell: HTMLElement) => {
   await userEvent.hover(cell);
@@ -136,8 +143,8 @@ export const FullPoolNamesTheNode: Story = {
   decorators: [canvasHarness({ trafficFactor: 8, className: PANEL_CLASS })],
   play: async ({ canvasElement }) => {
     const cause = await waitFor(() => {
-      const line = canvasElement.querySelector<HTMLElement>("[data-slot=health-cause]");
-      if (!line) throw new Error("the card should have a cause");
+      const line = canvasElement.querySelector<HTMLElement>("[data-slot=status-way-out]");
+      if (!line?.textContent?.startsWith("waits on")) throw new Error("the status names no cause");
       return line;
     }, AFTER_THE_SOLVE);
     const link = within(cause).getByRole("button", { name: "Order ledger" });
@@ -149,7 +156,7 @@ export const FullPoolNamesTheNode: Story = {
 
     // The room to press is higher than the line, and the ring of a focus stays on the line.
     const box = link.getBoundingClientRect();
-    await expect(box.height).toBe(16);
+    await expect(box.height).toBe(20);
     const [above, below] = [box.top - 3, box.bottom + 3].map((y) =>
       document.elementFromPoint(box.left + box.width / 2, y),
     );
@@ -192,12 +199,11 @@ export const StatusPanelSaysTheThresholds: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
-    const panel = await openCellPanel(healthCell(canvasElement, /^Healthy/));
+    const { panel, dialog } = await openStatusPanel(canvasElement, /^Healthy/);
     await expect(panel.getByText("Sheds above")).toBeVisible();
     await expect(panel.getByText("Saturates at")).toBeVisible();
-    const openPanel = document.querySelector("[data-slot=tooltip-content]");
-    await expect(openPanel?.querySelector("[data-slot=utilisation-meter]")).toBeVisible();
-    await expect(openPanel?.querySelector("[data-slot=shed-tick]")).toBeVisible();
+    await expect(dialog.querySelector("[data-slot=utilisation-meter]")).toBeVisible();
+    await expect(dialog.querySelector("[data-slot=shed-tick]")).toBeVisible();
   },
 };
 
@@ -219,14 +225,12 @@ const solveWithNodeDown = (nodeId: string) => {
 export const StatusPanelOfANodeThatIsDown: Story = {
   args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },
   play: async ({ canvasElement }) => {
-    const panel = await openCellPanel(healthCell(canvasElement, /^Down/));
+    const { panel, dialog } = await openStatusPanel(canvasElement, /^Down/);
     await expect(
       panel.getByText("It answers no requests, so there is no utilisation to show."),
     ).toBeVisible();
     await expect(panel.queryByText("Utilisation")).toBeNull();
-    await expect(
-      document.querySelector("[data-slot=tooltip-content] [data-slot=utilisation-meter]"),
-    ).toBeNull();
+    await expect(dialog.querySelector("[data-slot=utilisation-meter]")).toBeNull();
   },
 };
 
@@ -242,7 +246,7 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
       await expect(canvas.getByText(reason)).toBeInTheDocument();
       await expect(canvas.getByTitle(reason)).toHaveTextContent("—");
     }
-    await expect(canvas.getByText("Offered").nextSibling).not.toHaveTextContent("—");
+    await expect(canvas.getByText("no replicas running")).toBeVisible();
   },
 };
 
@@ -613,9 +617,12 @@ export const RateLimited: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("spinbutton", { name: "Rate limit" })).toHaveValue("100");
-    const now = healthCell(canvasElement, /^Rate limited, 43% refused$/);
-    await expect(now).toBeVisible();
-    const nowPanel = await openCellPanel(now);
+    await expect(healthCell(canvasElement, /^Rate limited, 43% refused$/)).toBeVisible();
+    // It has no capacity of its own to fill, so the corner says what it is offered.
+    await expect(panel.getByText("refuses above 100 rps")).toBeVisible();
+    await expect(panel.getByText("Offered")).toBeVisible();
+    await expect(panel.queryByText("Utilisation")).toBeNull();
+    const { panel: nowPanel } = await openStatusPanel(canvasElement, /^Rate limited/);
     await expect(nowPanel.getByText("Refuses above its rate limit of 100 rps.")).toBeVisible();
     await expect(panel.queryByRole("textbox", { name: "Replicas" })).toBeNull();
     await expect(panel.queryByRole("heading", { name: "Fleet" })).toBeNull();
@@ -638,8 +645,8 @@ const scrollTheInspector = async (canvasElement: HTMLElement, to: number): Promi
 };
 
 /**
- * Nothing scrolled, so the header is whole: the name and the kind, the health card, and every
- * reading.
+ * Nothing scrolled, so the header is whole: the name and the kind, then the status with its
+ * utilisation in the corner, and the figures that its bar does not state.
  */
 export const HeaderAtRest: Story = {
   args: argsFor(NODE.orders, 1),
@@ -653,17 +660,19 @@ export const HeaderAtRest: Story = {
     ).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
 
-    // The ⓘ sits on the status row, centred on it.
+    // The name of the utilisation stands on the line under the status, beside its way out.
     const centreOf = (element: Element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
     };
     const formula = header().getByRole("button", { name: "Formula for utilisation" });
-    const label = header().getByText("Healthy", { exact: true });
-    await expect(Math.abs(centreOf(formula) - centreOf(label))).toBeLessThanOrEqual(1);
-    for (const label of ["Offered", "p50", "p99", "Errors"]) {
+    const wayOut = header().getByText("no issues");
+    await expect(formula).toHaveTextContent("Utilisation");
+    await expect(Math.abs(centreOf(formula) - centreOf(wayOut))).toBeLessThanOrEqual(1);
+    for (const label of ["p50", "p99", "Errors"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
+    await expect(header().queryByText("Offered")).toBeNull();
   },
 };
 
@@ -851,7 +860,7 @@ export const FormulaOnUtilisation: Story = {
     const formula = await openFormula(canvasElement, "Formula for utilisation");
 
     await expect(formula.getByText(/^utilisation = offered/)).toBeVisible();
-    await expect(formula.getByText("Offered").nextSibling).toHaveTextContent("1.2k rps");
+    await expect(formula.getAllByText("Offered")[0]?.nextSibling).toHaveTextContent("1.2k rps");
     await expect(formula.getByText("Replicas").nextSibling).toHaveTextContent("4");
     await expect(formula.getByText("Capacity per replica")).toBeVisible();
     await expect(formula.getByText("≈ rule of thumb")).toBeVisible();
@@ -881,8 +890,8 @@ export const FormulaEdgeButtonSelectsTheEdge: Story = {
 };
 
 /**
- * Where the pool binds, the panel of Offered has the rate that it lets through, and the formula of
- * that rate under it. The status row keeps the formula of utilisation.
+ * Where the pool binds, the panel of the status has the formula of the rate that its threads can
+ * serve. Utilisation keeps its own formula.
  */
 export const FormulaOnThePoolRate: Story = {
   args: argsFor(NODE.orders, 8),
@@ -892,10 +901,10 @@ export const FormulaOnThePoolRate: Story = {
     const panel = within(canvasElement);
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
 
-    await userEvent.click(panel.getByRole("button", { name: /^Why Offered is/ }));
-    const formula = within(await screen.findByRole("dialog", { name: "Offered" }));
+    await userEvent.click(panel.getByRole("button", { name: /^Pool exhausted, / }));
+    const formula = within(await screen.findByRole("dialog", { name: "Status" }));
 
-    await expect(formula.getByText("Serves up to").nextSibling).toHaveTextContent("4.9k rps");
+    await expect(formula.getByText("What its threads can serve")).toBeVisible();
     await expect(formula.getByText(/^ceiling = threads/)).toBeVisible();
     await expect(formula.getByText("Threads").nextSibling).toHaveTextContent("640");
     await expect(formula.getByText("Result").nextSibling).toHaveTextContent("4.9k rps");

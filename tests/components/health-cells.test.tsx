@@ -90,9 +90,11 @@ describe("the three cells", () => {
     const card = within(
       document.querySelector<HTMLElement>("[data-slot=health-card]") ?? document.body,
     );
-    const [now, headroom] = ["now", "headroom"].map((kind) =>
-      card.getAllByRole("button").find((each) => each.dataset.cell === kind),
+    const status = within(
+      document.querySelector<HTMLElement>("[data-slot=status-section]") ?? document.body,
     );
+    const now = status.getAllByRole("button")[0];
+    const headroom = card.getAllByRole("button").find((each) => each.dataset.cell === "headroom");
 
     expect(now).toHaveAccessibleName(/^Failing, /);
     expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");

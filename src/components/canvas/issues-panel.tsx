@@ -66,14 +66,11 @@ interface IssueRowProps {
   onShow: () => void;
 }
 
-export function IssuesPanel() {
-  const findings = useFindings();
-  const isWithheld = useFindingsWithheld();
+/** Selects what a finding is about, which the inspector then shows. */
+export function useShowFinding(): (finding: Finding) => void {
   const interaction = useInteractionStore();
 
-  const groups = buildIssueGroups(findings);
-
-  const show = (finding: Finding) => {
+  return (finding: Finding) => {
     interaction.getState().setSelection({
       nodes: new Set(
         finding.subjects.filter((subject) => subject.kind === "node").map((subject) => subject.id),
@@ -84,6 +81,14 @@ export function IssuesPanel() {
       groups: new Set(),
     });
   };
+}
+
+export function IssuesPanel() {
+  const findings = useFindings();
+  const isWithheld = useFindingsWithheld();
+  const show = useShowFinding();
+
+  const groups = buildIssueGroups(findings);
 
   /*
    * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
@@ -221,7 +226,7 @@ function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undef
 }
 
 /** The two shapes a severity takes, matching the ramp every other surface reads. */
-const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
+export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
   error: CircleX,
   warn: TriangleExclamationPoint,
   info: TriangleExclamationPoint,
@@ -239,7 +244,7 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * the claim selects the subjects, pressing the rule id opens the reasoning, and
  * a button inside a button is neither valid nor operable by keyboard.
  */
-function IssueRow({ finding, onShow }: IssueRowProps) {
+export function IssueRow({ finding, onShow }: IssueRowProps) {
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
 
   return (
