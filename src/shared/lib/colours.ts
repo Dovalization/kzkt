@@ -140,6 +140,15 @@ export const CATEGORY_BACKGROUND: Record<ComponentDefinition["category"], string
   messaging: "bg-canvas-category-messaging",
 };
 
+/** The category hues as text, for the icon of a component that stands on its own. */
+export const CATEGORY_TEXT: Record<ComponentDefinition["category"], string> = {
+  external: "text-canvas-category-external",
+  networking: "text-canvas-category-networking",
+  compute: "text-canvas-category-compute",
+  storage: "text-canvas-category-storage",
+  messaging: "text-canvas-category-messaging",
+};
+
 /**
  * How the traffic on a track is FARING — plain, amber, red.
  *

@@ -7,7 +7,7 @@ import { defaultFilter } from "cmdk";
 import { toComponentChange } from "kzkt/design/change-component";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { CATEGORY_LABELS, CATEGORY_ORDER, CATEGORY_SEARCH_ALIASES } from "kzkt/registry/component";
-import { Star } from "lucide-react";
+import { Lightbulb, SquarePlus, Star, X } from "lucide-react";
 
 import { findNearestClearSpot } from "@/board/arrange";
 import { isClearSpot } from "@/board/clearance";
@@ -23,9 +23,11 @@ import {
   CommandList,
   useCommandState,
 } from "@/components/ui/command";
+import { DialogClose } from "@/components/ui/dialog";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useKeyNames } from "@/components/ui/use-key-names";
+import { CATEGORY_TEXT } from "@/shared/lib/colours";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
@@ -188,12 +190,19 @@ const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]
     list.filter((component) => component.category === category),
   ]).filter(([, members]) => members.length > 0);
 
+interface PaletteTitleBarProps {
+  /** The component of the node that the palette changes. */
+  component: ComponentDefinition | undefined;
+  /** The name of that node, or nothing when the palette places. */
+  changing: string | undefined;
+}
+
 export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   const interaction = useInteractionStore();
   const isOpen = useInteraction((state) => state.isPaletteOpen);
   const changing = useChangingNode();
   const wasChangingRef = useRef(false);
-  const title = changing ? `Change ${changing.name} to…` : "Components";
+  const title = changing ? `Change ${changing.name} to…` : "Add a component";
   const description = changing
     ? "Search the catalogue and choose the node's new component"
     : "Search the catalogue and place a component on the board";
@@ -556,14 +565,12 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       // A fixed height, so the dialog is the same box whether the brief is
       // open or shut: expanding changes the split between the list and the
       // strip, never the outline the user is aiming inside.
-      className="h-[26rem] pt-2"
+      className="h-[28rem] pt-0"
     >
       {/* `mx-1` puts this row on the same left and right edges as the rows
           below it: `Command` pads by 1 and `CommandGroup` pads by 1 again. */}
       <KeepActiveDescendantCurrent />
-      {changing && (
-        <p className="mx-1 px-2 pb-2 text-sm font-semibold">Change {changing.name} to…</p>
-      )}
+      <PaletteTitleBar component={currentComponent} changing={changing?.name} />
       <div className="mx-1 flex items-center gap-1">
         <CommandInput
           /*
@@ -627,7 +634,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           </EmptyListOption>
 
           {groups.map(([heading, list]) => (
-            <CommandGroup key={heading} heading={heading === "" ? undefined : heading}>
+            <CommandGroup
+              key={heading}
+              heading={heading === "" ? undefined : heading}
+              className="py-0.5 **:[[cmdk-group-heading]]:pt-1 **:[[cmdk-group-heading]]:pb-0.5"
+            >
               {list.map((component) => {
                 const rowLabel = toRowLabel(component);
                 return (
@@ -693,11 +704,12 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       {changing ? (
-        <p className="-mx-1 -mb-1 shrink-0 border-t border-border px-4 py-2 text-sm text-muted-foreground">
+        <p className="-mx-1 -mb-1 flex shrink-0 items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
+          <Lightbulb aria-hidden className="mt-px size-3.5 shrink-0" />
           {CHANGE_NOTE}
         </p>
       ) : (
-        <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
+        <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 bg-muted px-4 py-2 text-xs text-muted-foreground [&_[data-slot=kbd]]:bg-accent">
           <Kbd>{keys.enter}</Kbd> {landsAt ? "add" : "place"}{" "}
           <KbdGroup>
             <Kbd>{keys.shift}</Kbd>
@@ -712,6 +724,32 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
         </p>
       )}
     </Command>
+  );
+}
+
+/** `cmdk` takes a Return from anywhere inside it and chooses the highlighted row. */
+const keepReturnFromTheList = (event: KeyboardEvent) => {
+  if (event.key === "Enter") event.stopPropagation();
+};
+
+/** What the palette is for, in the title bar that a dialog has. */
+function PaletteTitleBar({ component, changing }: PaletteTitleBarProps) {
+  const Icon = component ? TYPE_ICON[typeIconName(component)] : SquarePlus;
+  const tone = component ? CATEGORY_TEXT[component.category] : "text-muted-foreground";
+  const title = changing === undefined ? "Add a component" : `Change ${changing} to…`;
+
+  return (
+    <div className="-mx-1 mb-2 flex min-h-10 shrink-0 items-center gap-2.5 bg-muted py-1.5 pr-2 pl-4">
+      <Icon aria-hidden className={cn("size-4 shrink-0", tone)} />
+      <p className="min-w-0 flex-1 text-base leading-6 font-semibold wrap-anywhere">{title}</p>
+      <DialogClose
+        render={<Button type="button" variant="ghost" size="icon-sm" />}
+        onKeyDown={keepReturnFromTheList}
+      >
+        <X aria-hidden />
+        <span className="sr-only">Close</span>
+      </DialogClose>
+    </div>
   );
 }
 

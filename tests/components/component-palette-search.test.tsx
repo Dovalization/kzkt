@@ -128,3 +128,24 @@ describe("the palette opened from a port, with a search typed", () => {
     expect(screen.getAllByRole("option")[0]).toHaveTextContent("SQL store · PostgreSQL");
   });
 });
+
+describe("the palette's title bar", () => {
+  it("says what the palette is for, and closes from the keyboard without choosing a row", async () => {
+    render(
+      <CanvasProviders scene={clientScene}>
+        <CaptureInteraction />
+        <ComponentPalette onPlace={() => undefined} />
+      </CanvasProviders>,
+    );
+    act(() => {
+      tap.store?.getState().setPaletteOpen(true);
+    });
+    expect(await screen.findByRole("dialog", { name: "Add a component" })).toBeVisible();
+
+    screen.getByRole("button", { name: "Close" }).focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(tap.store?.getState().isPaletteOpen).toBe(false);
+    expect(tap.store?.getState().gesture.kind).toBe("idle");
+  });
+});
