@@ -130,13 +130,34 @@ describe("the cause of a loud status", () => {
     await userEvent.click(now);
     const panel = within(await screen.findByRole("dialog", { name: "Status" }));
 
+    // The rule that explains a full pool says it, as the panel of the status on the board does.
+    expect(
+      panel.getByText(/so it refuses requests while it has spare capacity\./),
+    ).toBeInTheDocument();
+    const link = panel.getByRole("button", { name: "Order ledger" });
+    expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
+  });
+
+  it("says the status's own sentence, not the rule's message, while a scenario withholds its findings", async () => {
+    const { now } = open({
+      scenarioId: "checkout.fan-out",
+      nodeId: "orders",
+      trafficFactor: 1,
+      // A scenario pins its traffic, so a small pool fills it.
+      patch: { replicas: 1, autoscale: { maxReplicas: 1 }, params: { concurrency: 16 } },
+      isScenario: true,
+    });
+    if (!now) throw new Error("the status should be a button");
+
+    await userEvent.click(now);
+    const panel = within(await screen.findByRole("dialog", { name: "Status" }));
+
     expect(
       panel.getByText(
         "Every thread waits on a call, so it refuses requests while it still has capacity.",
       ),
     ).toBeInTheDocument();
-    const link = panel.getByRole("button", { name: "Order ledger" });
-    expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
+    expect(panel.queryByText(/while it has spare capacity/)).not.toBeInTheDocument();
   });
 
   it("is one hot shard, which names no node", () => {
