@@ -36,7 +36,7 @@ describe("the load bar", () => {
   it("keeps the meter's colour for a status that the fill does not show", () => {
     const { fill } = drawBar("queueing", 0.25);
 
-    expect(fill).toHaveClass("bg-(--canvas-gauge)/55");
+    expect(fill).toHaveClass("bg-(--canvas-gauge)/45");
   });
 
   it("is full, and no more, past the capacity", () => {
