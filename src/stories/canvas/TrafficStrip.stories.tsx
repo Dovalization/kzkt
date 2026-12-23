@@ -259,6 +259,18 @@ export const OneRowAt1440KeepsTheCloseButtonInside: Story = {
 
 const PIN_NAME = /^4\.25×, where Order ledger /;
 
+/** The tag is the factor, then each node with its icon, so its words stand in several elements. */
+const expectPinTag = async () => {
+  const tag = await waitFor(() => {
+    const shown = document.querySelector('[data-slot="tooltip-content"]');
+    if (!shown) throw new Error("No tag is open");
+    return shown;
+  });
+
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveTextContent("4.25×Order ledgerCheckout API");
+};
+
 /** The quick read: hovering a pin names the multiple and the nodes, in the tone of the first. */
 export const APinShowsItsTagOnHover: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
@@ -273,7 +285,7 @@ export const APinShowsItsTagOnHover: Story = {
 
     await userEvent.hover(pin);
 
-    await expect(await screen.findByText("4.25× · Order ledger, Checkout API")).toBeVisible();
+    await expectPinTag();
   },
 };
 
@@ -291,7 +303,7 @@ export const APinShowsItsTagOnFocus: Story = {
 
     pin.focus();
 
-    await expect(await screen.findByText("4.25× · Order ledger, Checkout API")).toBeVisible();
+    await expectPinTag();
   },
 };
 
@@ -314,7 +326,8 @@ export const APressOpensThePanelOfThePin: Story = {
     const panel = await screen.findByRole("dialog", { name: /^Headroom 4\.25×/ });
     await expect(within(panel).getByText("Order ledger")).toBeVisible();
     await expect(within(panel).getByText("Checkout API")).toBeVisible();
-    await expect(within(panel).getByText(/starts shedding above/)).toBeVisible();
+    await expect(within(panel).getByText("Bottlenecks")).toBeVisible();
+    await expect(within(panel).getByText(/^refuses above/)).toBeVisible();
 
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Headroom / })).toBeNull());

@@ -49,25 +49,40 @@ describe("buildPinGroups", () => {
 });
 
 describe("buildPinTag", () => {
+  const entry = (name: string, factor?: string) => ({ nodeId: name, name, factor });
+
   it("names one node after its factor", () => {
-    expect(buildPinTag([buildPoint("Order ledger", 4.25)], readName)).toBe("4.25× · Order ledger");
+    expect(buildPinTag([buildPoint("Order ledger", 4.25)], readName)).toEqual({
+      sharedFactor: "4.25×",
+      entries: [entry("Order ledger")],
+      hiddenCount: 0,
+    });
   });
 
   it("names the nodes of a tie after the one factor", () => {
     const tie = [buildPoint("Order ledger", 4.25), buildPoint("Checkout API", 4.25)];
 
-    expect(buildPinTag(tie, readName)).toBe("4.25× · Order ledger, Checkout API");
+    expect(buildPinTag(tie, readName)).toMatchObject({
+      sharedFactor: "4.25×",
+      entries: [entry("Order ledger"), entry("Checkout API")],
+    });
   });
 
   it("gives each node its own factor when the factors differ", () => {
     const near = [buildPoint("Order ledger", 4.25), buildPoint("Checkout API", 4.5)];
 
-    expect(buildPinTag(near, readName)).toBe("4.25× Order ledger, 4.5× Checkout API");
+    expect(buildPinTag(near, readName)).toMatchObject({
+      sharedFactor: undefined,
+      entries: [entry("Order ledger", "4.25×"), entry("Checkout API", "4.5×")],
+    });
   });
 
   it("names two entries and counts the rest", () => {
     const crowd = ["a", "b", "c", "d"].map((nodeId) => buildPoint(nodeId, 3));
 
-    expect(buildPinTag(crowd, readName)).toBe("3× · a, b +2 more");
+    expect(buildPinTag(crowd, readName)).toMatchObject({
+      entries: [entry("a"), entry("b")],
+      hiddenCount: 2,
+    });
   });
 });
