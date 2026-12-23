@@ -53,6 +53,23 @@ const argsFor = (id: string, trafficFactor: number) => ({
  */
 export const RetriesWithoutATimeout: Story = { args: argsFor(EDGE.ordersToRecords, 1) };
 
+/** An edge that carries nothing has nothing to measure, and its caller is the reason. */
+export const CarriesNothing: Story = {
+  args: argsFor(EDGE.ordersToRecords, 0),
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector("[data-slot=status-section]");
+    await expect(section).toHaveAttribute("data-compact", "true");
+    await expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+      /sends nothing$/,
+    );
+    await expect(section?.querySelector("[data-slot=status-corner]")).toBeNull();
+    // With no corner, the word and its way out still stand in one column.
+    const word = section?.firstElementChild?.children[1]?.getBoundingClientRect();
+    const wayOut = section?.querySelector("[data-slot=status-way-out]")?.getBoundingClientRect();
+    await expect(wayOut?.left).toBe(word?.left);
+  },
+};
+
 /** The same edge under load, where the readings turn and the wait shows. */
 export const UnderLoad: Story = { args: argsFor(EDGE.ordersToRecords, 12) };
 

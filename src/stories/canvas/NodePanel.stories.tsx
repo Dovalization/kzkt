@@ -226,6 +226,21 @@ const solveWithNodeDown = (nodeId: string) => {
   );
 };
 
+/** With no traffic there is nothing to measure: the status is two lines, and its caller is why. */
+export const StatusOfANodeWithNoTraffic: Story = {
+  args: argsFor(NODE.orders, 0),
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector("[data-slot=status-section]");
+    await expect(section).toHaveAttribute("data-compact", "true");
+    await expect(section?.querySelector("[data-slot=status-way-out]")).toHaveTextContent(
+      /sends nothing$/,
+    );
+    await expect(section?.querySelector("[data-slot=status-corner-name]")).toHaveTextContent(
+      "Capacity",
+    );
+  },
+};
+
 /** A node with no replicas answers nothing, so its panel has one line and no meter. */
 export const StatusPanelOfANodeThatIsDown: Story = {
   args: { ...argsFor(NODE.ledger, 1), state: solveWithNodeDown(NODE.ledger).nodes[NODE.ledger] },

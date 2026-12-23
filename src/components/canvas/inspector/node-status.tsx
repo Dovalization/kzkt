@@ -9,6 +9,8 @@ import { ERROR_FLOOR, formatRps, formatUtilisation, plural } from "@/shared/lib/
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
+import { useSolvedDesign } from "../solution-provider";
+import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { CeilingFormula } from "./reading-sources";
 import { StatusSection } from "./status-section";
@@ -112,6 +114,7 @@ export function NodeStatusSection({
   nameAs,
 }: NodeStatusSectionProps) {
   const findings = useFindings().filter(isOnThisNode(node.id));
+  const design = useSolvedDesign();
   const isWithheld = useFindingsWithheld();
 
   const shedTick = shedAbove < 1 ? shedAbove : undefined;
@@ -123,10 +126,24 @@ export function NodeStatusSection({
   const hasBar = hasCeiling && !isSource;
   const nominalRps = getNominalRps(node, component, state.replicas);
   const meterReading = getMeterReading(state, nominalRps);
+  const isIdle = state.status === "idle";
+  const isDown = state.status === "down";
+  const isCompact = isIdle || isDown;
+  const callerIds = [
+    ...new Set(
+      design.edges.filter((edge) => edge.to.nodeId === node.id).map((edge) => edge.from.nodeId),
+    ),
+  ];
   // A client sends, and a third-party API is offered: neither has a capacity to fill.
-  const corner = hasBar
+  const measuredCorner = hasBar
     ? { figure: utilisationText, name: buildUtilisationName("Utilisation") }
     : { figure: offeredText, name: isSource ? "Sends" : "Offered" };
+  // With nothing to measure, the corner says what the node could do, or what it fails.
+  const idleCorner = hasBar
+    ? { figure: `${formatRps(nominalRps)} rps`, name: "Capacity" }
+    : undefined;
+  const downCorner = state.offeredRps > 0 ? { figure: "100%", name: "Errors" } : undefined;
+  const corner = isIdle ? idleCorner : isDown ? downCorner : measuredCorner;
   const figures = readings
     .filter((each) => FIGURE_LABELS.includes(each.label))
     .map((each) => toFigure(each, state));
@@ -138,8 +155,13 @@ export function NodeStatusSection({
   });
   const issues =
     findings.length > 0 ? <Issues findings={findings} /> : getQuietWayOut(state.status);
+  const idleReason = isSource ? (
+    "no traffic in the workload"
+  ) : (
+    <SilentCallers callerIds={callerIds} />
+  );
   // In a scenario the issues are the exercise, so the section claims none.
-  const wayOut = now.cause ?? statusWayOut ?? (isWithheld ? null : issues);
+  const wayOut = isIdle ? idleReason : (now.cause ?? statusWayOut ?? (isWithheld ? null : issues));
   // Where the second line names a cause or a limit, the panel gives the issues after the cause.
   const hasIssuesBelow = wayOut !== issues && !isWithheld && findings.length > 0;
   const issuesLine = hasIssuesBelow && (
@@ -182,6 +204,7 @@ export function NodeStatusSection({
       corner={corner}
       bar={bar}
       figures={figures}
+      isCompact={isCompact}
     />
   );
 }

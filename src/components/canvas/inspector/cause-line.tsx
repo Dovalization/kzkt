@@ -24,6 +24,11 @@ interface CauseLinkProps {
   nodeId: string;
 }
 
+interface SilentCallersProps {
+  /** The nodes that call this one, each once. */
+  callerIds: readonly string[];
+}
+
 /** A cause as words, and the node that it names last, when it names one. */
 export interface CauseWords {
   words: string;
@@ -54,6 +59,24 @@ export function CauseLine({ words, nodeId }: CauseLineProps) {
     <>
       <span className="shrink-0">{words}</span>
       {nodeId !== undefined && <CauseLink nodeId={nodeId} />}
+    </>
+  );
+}
+
+/**
+ * Why a node or an edge carries nothing: nothing calls it, or what calls it sends nothing. One
+ * caller is named, as a link; more are counted.
+ */
+export function SilentCallers({ callerIds }: SilentCallersProps) {
+  const [onlyCaller] = callerIds;
+  if (onlyCaller === undefined) return <span className="shrink-0">nothing calls it</span>;
+  if (callerIds.length > 1) {
+    return <span className="shrink-0">{`${String(callerIds.length)} callers send nothing`}</span>;
+  }
+  return (
+    <>
+      <CauseLink nodeId={onlyCaller} />
+      <span className="shrink-0">sends nothing</span>
     </>
   );
 }

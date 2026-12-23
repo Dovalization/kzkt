@@ -7,6 +7,7 @@ import { ERROR_FLOOR } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { useSolveInput } from "../solution-provider";
+import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { Issues, StatusWord } from "./node-status";
 import { StatusSection } from "./status-section";
@@ -70,7 +71,10 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
   const isCarrying = carried.readRps + carried.writeRps > 0;
   const bar = isCarrying && <LoadBar readRps={carried.readRps} writeRps={carried.writeRps} />;
   const carries = readings.all.find((reading) => reading.label === "Carries");
-  const corner = carries && { figure: carries.value, name: carries.source ?? carries.label };
+  // An edge that carries nothing has nothing to measure, and its caller is the reason.
+  const corner = isCarrying
+    ? carries && { figure: carries.value, name: carries.source ?? carries.label }
+    : undefined;
 
   const shownReadings = readings.all.filter((reading) => FIGURE_LABELS.includes(reading.label));
   const figures: StatusFigure[] = shownReadings.map((reading) => ({
@@ -85,7 +89,11 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
 
   const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
-  const wayOut = now.cause ?? (isWithheld ? null : issues);
+  const wayOut = isCarrying ? (
+    (now.cause ?? (isWithheld ? null : issues))
+  ) : (
+    <SilentCallers callerIds={[edge.from.nodeId]} />
+  );
 
   return (
     <StatusSection
@@ -95,6 +103,7 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
       corner={corner}
       bar={bar}
       figures={figures}
+      isCompact={!isCarrying}
     />
   );
 }
