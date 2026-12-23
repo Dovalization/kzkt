@@ -5,11 +5,25 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 
 interface ArrowToProps {
-  className?: string;
+  className?: string | undefined;
 }
 
 interface TextWithArrowsProps {
   text: string;
+}
+
+interface FromToProps {
+  from: string;
+  to: string;
+}
+
+function ArrowGlyph({ className }: ArrowToProps) {
+  return (
+    <ArrowRight
+      aria-hidden
+      className={cn("inline size-[1em] shrink-0 align-[-0.125em] text-muted-foreground", className)}
+    />
+  );
 }
 
 /** The arrow between two names or two values on screen. A screen reader hears "to". */
@@ -18,14 +32,27 @@ export function ArrowTo({ className }: ArrowToProps) {
   return (
     <>
       {" "}
-      <ArrowRight
-        aria-hidden
-        className={cn(
-          "inline size-[1em] shrink-0 align-[-0.125em] text-muted-foreground",
-          className,
-        )}
-      />
+      <ArrowGlyph className={className} />
       <span className="sr-only">to</span>{" "}
+    </>
+  );
+}
+
+/** Two names with the arrow between them. Where they wrap, the line breaks after the arrow. */
+export function FromTo({ from, to }: FromToProps) {
+  const lastWordStart = from.lastIndexOf(" ") + 1;
+  const leadingWords = from.slice(0, lastWordStart);
+  const lastWord = from.slice(lastWordStart);
+
+  // A browser breaks beside an icon even next to a no-break space, so the last word and the arrow
+  // are held together as one run that does not wrap.
+  return (
+    <>
+      {leadingWords}
+      <span className="whitespace-nowrap">
+        {lastWord} <ArrowGlyph />
+      </span>
+      <span className="sr-only">to</span> {to}
     </>
   );
 }
