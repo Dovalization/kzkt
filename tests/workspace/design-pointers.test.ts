@@ -6,7 +6,12 @@ import {
   readRememberedBranch,
   writeRememberedBranch,
 } from "@/workspace/storage/last-branch";
-import { readRecentDesigns, renameRecent, writeRecentDesign } from "@/workspace/storage/recent";
+import {
+  readRecentDesigns,
+  removeRecentDesigns,
+  renameRecent,
+  writeRecentDesign,
+} from "@/workspace/storage/recent";
 
 /**
  * The two pointers that name a design, after a rename. Plan 4, step 1.
@@ -70,6 +75,19 @@ describe("the recent designs, after a rename", () => {
     expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
       { repositoryId: REPOSITORY, design: "checkout-v2", openedAtMs: 2 },
       { repositoryId: "github.com/acme/other", design: "checkout", openedAtMs: 1 },
+    ]);
+  });
+});
+
+describe("the recent designs, after a repository leaves this browser", () => {
+  it("lists only the designs of the other repositories", () => {
+    writeRecentDesign(WORKSPACE, "github.com/acme/other", "ledger", 1);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 2);
+
+    removeRecentDesigns(WORKSPACE, REPOSITORY);
+
+    expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
+      { repositoryId: "github.com/acme/other", design: "ledger", openedAtMs: 1 },
     ]);
   });
 });
