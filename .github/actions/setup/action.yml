@@ -39,13 +39,11 @@ runs:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
+    # No `--with-deps` and no `install-deps`: the runner image has each library that Chromium
+    # needs, and those steps added only fonts (Chinese, Japanese and Thai faces, GNU FreeFont, GNU
+    # Unifont and X11 fonts), from an apt mirror that took up to two minutes. The app bundles its own
+    # faces. Each job gets the same fonts, whether the cache hit or not.
     - name: Install Chromium
       if: inputs.browser == 'true' && steps.browser-cache.outputs.cache-hit != 'true'
       shell: bash
-      run: pnpm exec playwright install --with-deps chromium
-
-    # The system libraries are not in the cache, only the browser.
-    - name: Install Chromium's system libraries
-      if: inputs.browser == 'true' && steps.browser-cache.outputs.cache-hit == 'true'
-      shell: bash
-      run: pnpm exec playwright install-deps chromium
+      run: pnpm exec playwright install chromium
