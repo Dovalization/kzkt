@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { headersOfAnEmptyRequest } from "./fixtures/next-headers";
+
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type { JWT } from "next-auth/jwt";
 
@@ -29,7 +31,7 @@ const signIn = async ({
   authProviderId: string;
   accountId: string;
 }) => {
-  vi.doMock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+  vi.doMock("next/headers", headersOfAnEmptyRequest);
   vi.doMock("next-auth/jwt", () => ({ getToken: () => Promise.resolve(before) }));
   const { parseConnections } = await import("@/git-provider/identity");
   const { readingJwtCallback } = await import("@/shared/infra/session-jwt");
