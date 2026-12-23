@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -50,16 +51,20 @@ function PanelThatAnswersNothing() {
 }
 
 describe("the corner of a node that answers nothing", () => {
-  it("shows a muted dash, and says why to a screen reader and on hover", () => {
+  it("shows a muted dash, and says why to a screen reader and on hover", async () => {
     const { container } = render(
       <CanvasProviders scene={scene}>
         <PanelThatAnswersNothing />
       </CanvasProviders>,
     );
-    const corner = container.querySelector("[data-slot=status-corner]");
+    const corner = container.querySelector<HTMLElement>("[data-slot=status-corner]");
+    if (!corner) throw new Error("the status should have a corner");
     const reason = "It answers no requests, so there is no utilisation to show.";
 
     expect(corner).toHaveTextContent(`—${reason}`);
-    expect(corner?.querySelector(`[title="${reason}"]`)).not.toBeNull();
+    await userEvent.hover(within(corner).getByText("—"));
+    expect(
+      await screen.findByText(reason, { selector: "[data-slot=tooltip-content]" }),
+    ).toBeVisible();
   });
 });
