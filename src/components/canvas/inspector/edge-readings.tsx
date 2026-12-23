@@ -91,7 +91,7 @@ const toFailureWords = (
   return { words: "from", nodeId: edge.to.nodeId };
 };
 
-/** The status of an edge as the first row of the health card, with its cause under it. */
+/** The status of an edge, as its status section gives it: the word, and the cause under it. */
 const buildStatusCell = (
   { edge, state, status, timeoutMs }: EdgeSourcesInput,
   design: Pick<Design, "nodes">,
