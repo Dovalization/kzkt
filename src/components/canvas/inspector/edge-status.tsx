@@ -9,7 +9,7 @@ import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { useSolveInput } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
-import { Issues, StatusWord } from "./node-status";
+import { Issues, IssuesLine, StatusWord } from "./node-status";
 import { StatusSection } from "./status-section";
 
 import type { EdgeReadings } from "./edge-readings";
@@ -89,6 +89,8 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
 
   const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
+  // Where the second line names a cause or the silent caller, the panel gives the issues after it.
+  const hasIssuesBelow = !isWithheld && findings.length > 0 && (!isCarrying || now.cause != null);
   const wayOut = isCarrying ? (
     (now.cause ?? (isWithheld ? null : issues))
   ) : (
@@ -98,7 +100,13 @@ export function EdgeStatusSection({ edge, state, readings }: EdgeStatusSectionPr
   return (
     <StatusSection
       icon={<CellIcon cell={now} className="shrink-0" />}
-      word={<StatusWord now={now} bar={bar} />}
+      word={
+        <StatusWord
+          now={now}
+          bar={bar}
+          after={hasIssuesBelow && <IssuesLine findings={findings} />}
+        />
+      }
       wayOut={wayOut}
       corner={corner}
       bar={bar}
