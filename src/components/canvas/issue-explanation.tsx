@@ -13,8 +13,9 @@ interface IssueExplanationProps {
   /** Where the issue is, as a link to the node or the edge. */
   place: ReactNode;
   /** Paragraphs are parted by a line break. */
-  whyItMatters: string;
-  howToFix: string;
+  meaning: string;
+  /** Absent while a rule states its whole explanation as one text. */
+  howToFix?: string | undefined;
   /** The button that previews the fix, where the rule has one. */
   fix?: ReactNode;
 }
@@ -25,15 +26,15 @@ interface ParagraphsProps {
 }
 
 /**
- * What an issue says about itself: the level in the title bar, the claim and its place, why it
- * matters and how to fix it. The caller gives the surface, 384 px wide.
+ * What an issue says about itself: the level in the title bar, the claim and its place, what it
+ * means and how to fix it. The caller gives the surface, 384 px wide.
  */
 export function IssueExplanation({
   severity,
   title,
   message,
   place,
-  whyItMatters,
+  meaning,
   howToFix,
   fix,
 }: IssueExplanationProps) {
@@ -49,8 +50,8 @@ export function IssueExplanation({
         <p>{message}</p>
         <p>{place}</p>
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <Paragraphs heading="Why it matters" text={whyItMatters} />
-          <Paragraphs heading="How to fix it" text={howToFix} />
+          <Paragraphs heading="What it means" text={meaning} />
+          {howToFix !== undefined && <Paragraphs heading="How to fix it" text={howToFix} />}
         </div>
         {fix && <div className="flex justify-end pt-1">{fix}</div>}
       </PanelCardBody>

@@ -40,7 +40,7 @@ export const WithAFix: Story = {
     message:
       "This edge retries and has no timeout, so each attempt can wait as long as the slowest response takes.",
     place: PLACE,
-    whyItMatters:
+    meaning:
       "When the target gets slow, the caller keeps its connections open longer and opens more of them.",
     howToFix:
       "Set a timeout. The suggested one never cuts off a call that would succeed, up to 8× today's traffic. A tighter one gives up sooner, but fails more calls.",
@@ -53,7 +53,7 @@ export const WithAFix: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("heading", { name: "Why it matters" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "What it means" })).toBeVisible();
     await expect(panel.getByRole("heading", { name: "How to fix it" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Preview fix" })).toBeVisible();
   },
@@ -65,7 +65,7 @@ export const WarningWithNoFix: Story = {
     title: "Thread pool full, utilisation low",
     message: "Every thread waits on a call, so it refuses requests while it still has capacity.",
     place: <span className="underline decoration-dotted underline-offset-4">Checkout API</span>,
-    whyItMatters: "Its utilisation looks low, so it does not look like the node to fix.",
+    meaning: "Its utilisation looks low, so it does not look like the node to fix.",
     howToFix: "Read the node it waits on. Give that node room first, then add threads here.",
   },
 };
