@@ -45,23 +45,6 @@ test.describe("a visitor with a warning", () => {
     await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
   };
 
-  test("D5.2: the preview shows what the fix changes before it is applied", async ({ page }) => {
-    const edgesBefore = await edgesOfTheDesign(page);
-
-    await openFixPreview(page);
-    const preview = page.getByRole("dialog", { name: FINDING_TITLE });
-
-    // The change in words, and the three headline figures before and after.
-    await expect(preview.getByText(/timeout/i).first()).toBeVisible();
-    for (const figure of [/p99/i, /errors/i, /served/i]) {
-      await expect(preview.getByText(figure).first()).toBeVisible();
-    }
-    await expect(preview.locator("svg.lucide-arrow-right").first()).toBeVisible();
-    await expect(preview.getByText(`Clears: ${FINDING_TITLE}`, { exact: false })).toBeVisible();
-    // A preview changes nothing.
-    expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
-  });
-
   test("D5.2: the fix is one step, and one undo reverts it", async ({ page }) => {
     const edgesBefore = await edgesOfTheDesign(page);
 

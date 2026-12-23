@@ -38,6 +38,17 @@ const holdsQuery = (component: ComponentDefinition, query: string): boolean => {
   return holdsProduct || holdsInName;
 };
 
+/** The names that D1.3 of JOURNEYS.md lists, each with the component that it must list first. */
+const NAMED_PRODUCTS = [
+  ["Postgres", "SQL store"],
+  ["Redis", "Cache"],
+  ["Kafka", "Event stream"],
+  ["SQS", "Message queue"],
+  ["Nginx", "Load balancer"],
+  ["S3", "Object store"],
+  ["Elasticsearch", "Search index"],
+] as const;
+
 const topRankedComponents = (query: string): ComponentDefinition[] => {
   const scored = registeredComponents.map((component) => ({
     component,
@@ -50,6 +61,10 @@ const topRankedComponents = (query: string): ComponentDefinition[] => {
 describe("the palette's ranking of a product name and of its words", () => {
   it("reads products from the registry", () => {
     expect(productQueries.length).toBeGreaterThan(100);
+  });
+
+  it.each(NAMED_PRODUCTS)("lists for %j first the %s (D1.3)", (product, title) => {
+    expect(topRankedComponents(product)[0]?.title).toBe(title);
   });
 
   it.each(productQueries)("lists only components that hold %j at the top", (query) => {

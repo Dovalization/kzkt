@@ -119,7 +119,7 @@ describe("Change component…, from the node's ⋯ menu", () => {
     ).toBeVisible();
   });
 
-  it("changes the component, keeps the name and the edges, and one undo brings it back", async () => {
+  it("changes the component, keeps the name and the edges, and one undo brings it back (O1.6)", async () => {
     const user = userEvent.setup();
     open();
 
