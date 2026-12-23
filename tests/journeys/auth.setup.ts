@@ -1,5 +1,9 @@
 import { test as setup } from "@playwright/test";
 
+/** Each route that a journey opens, in the order the journeys need them. */
+const ROUTES_TO_COMPILE = ["/", "/designs", "/designs/import", "/scenarios"];
+const BOARD_ROUTES_TO_COMPILE = ["/designs/new", "/scenarios/checkout.fan-out"];
+
 /**
  * One sign-in for the whole run, with the developer sign-in of the dev server.
  *
@@ -17,4 +21,23 @@ setup("sign in as a developer", async ({ page }) => {
     localStorage.clear();
   });
   await page.context().storageState({ path: "tests/journeys/.auth/developer.json" });
+});
+
+/**
+ * The dev server compiles a route on its first request, and the board's route is the largest. On a
+ * runner with four cores the first compile can take longer than a journey waits for a page. Each
+ * shard starts its own server, so each one compiles here, once, before a journey starts its clock.
+ * This context is closed after it, so a design that it makes reaches no journey.
+ */
+setup("compile the routes that the journeys open", async ({ page }) => {
+  setup.setTimeout(360_000);
+
+  for (const route of ROUTES_TO_COMPILE) {
+    await page.goto(route);
+  }
+  // `/designs/new` moves on to the address of the new design, a second route to compile.
+  for (const route of BOARD_ROUTES_TO_COMPILE) {
+    await page.goto(route);
+    await page.locator(".board canvas").waitFor({ timeout: 240_000 });
+  }
 });
