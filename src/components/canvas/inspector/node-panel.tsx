@@ -2,21 +2,16 @@
 
 import { Fragment, useId } from "react";
 
-import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
-import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 import { Activity } from "lucide-react";
 
-import { findNodeCause } from "@/board/node-cause";
-import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCostUnits, formatErrorRate, plural } from "@/shared/lib/format";
+import { formatCostUnits, plural } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
-import { useSolution, useSolveInput } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { ClientTrafficSection } from "./client-traffic-section";
 import { ComponentGuess } from "./component-guess";
@@ -30,13 +25,12 @@ import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
 import { NodeName, useNameEditing } from "./node-name";
 import { NodeOwners } from "./node-owners";
-import { buildNodeReadings } from "./node-readings";
 import { NodeStatusSection } from "./node-status";
 import { NotesSection } from "./notes-section";
 import { ObservedSection } from "./observed-figures";
 import { isParamPair, ParamLine, ParamPairLine } from "./param-field";
 import { RateLimitField } from "./rate-limit-field";
-import { buildCostSource, buildReadingSources, OfferedRows } from "./reading-sources";
+import { buildCostSource, OfferedRows } from "./reading-sources";
 import { ResilienceSection } from "./resilience-section";
 import { SelectionActionsMenu } from "./selection-actions-menu";
 import {
@@ -47,14 +41,9 @@ import {
   SettingLine,
   toMarkedLabel,
 } from "./setting-line";
-import {
-  describeRateLimit,
-  findClassesAboveTheirLimit,
-  formatUtilisationReading,
-  STATUS_LABEL,
-} from "./status";
 import { useBlastRadius } from "./use-blast-radius";
 import { useHealthCells } from "./use-health-cells";
+import { useNodeStatus } from "./use-node-status";
 
 import type { ChosenSource } from "./figure-source";
 import type { SettingItem } from "./node-layout";
@@ -124,19 +113,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
    */
   const costTier = toTermSoftTier(component, "costUnits");
 
-  // This component's own limits, the ones `node-state.ts` reads (A79).
-  const shedAbove = component.baseline.shedAbove ?? 1;
-  const utilisationReading = state ? formatUtilisationReading(state.utilisation, shedAbove) : "";
-  const statusReading =
-    state?.status === "limited"
-      ? `${formatErrorRate(getRefusedShare(state))} refused`
-      : utilisationReading;
-  // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
-  const hasCeiling =
-    component.baseline.replicaCapacityRps !== undefined ||
-    component.baseline.concurrency !== undefined;
-  const rateLimitCaption =
-    node.rateLimitRps === undefined ? "" : describeRateLimit(node.rateLimitRps);
+  const { shedAbove, hasCeiling, readings, cellInput } = useNodeStatus(node, component, state);
   const isSource = component.archetype === "client";
   // A node with no capacity has none to lose, and asks nothing.
   const hasCapacityToLose = (component.baseline.replicaCapacityRps ?? 0) > 0;
@@ -167,56 +144,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       label
     );
 
-  const isAnsweringNothing = state !== undefined && hasNoAnswers(state);
-  const solution = useSolution();
-  const { design, workload } = useSolveInput();
-  const classesAboveTheirLimit = findClassesAboveTheirLimit(
-    node.rateLimitRps,
-    state?.byRequestClass,
-    workload.requestClasses,
-  );
-  const errorSources = findErrorSources(node.id, { design, workload }, solution);
-  const cause =
-    state &&
-    findNodeCause({
-      state,
-      edges: design.edges,
-      shedAbove,
-      mainErrorSource: errorSources.main,
-    });
-  const hasSources = state !== undefined && !hasNoAnswers(state);
-  const readings =
-    state &&
-    buildNodeReadings(component.archetype, state, {
-      ...(hasSources && {
-        sources: buildReadingSources({
-          node,
-          component,
-          state,
-          cause,
-          errorSources,
-          waitSources: findWaitSources(node.id, design, solution),
-        }),
-      }),
-    });
-  const failedShare =
-    state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;
-  const { cells: healthCells } = useHealthCells({
-    nodeId: node.id,
-    status: state?.status ?? "idle",
-    statusLabel: state ? STATUS_LABEL[state.status] : "",
-    statusValue: statusReading,
-    limits: {
-      utilisation: state?.utilisation ?? 0,
-      shedAbove: shedAbove < 1 ? shedAbove : undefined,
-      rateLimitNote: rateLimitCaption || undefined,
-      classesAboveTheirLimit,
-    },
-    hasNoAnswers: isAnsweringNothing,
-    failedShare,
-    cause,
-    blastRadius: blastRadiusWork,
-  });
+  const { cells: healthCells } = useHealthCells({ ...cellInput, blastRadius: blastRadiusWork });
   // A client is where the traffic enters: it has no capacity to run out of and takes nothing with it.
   const hasCard = state !== undefined && !isSource;
   const nowCell = healthCells.find((cell) => cell.kind === "now");

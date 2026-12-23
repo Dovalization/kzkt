@@ -37,6 +37,7 @@ import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
 import type { Design, Edge, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState, NodeState } from "kzkt/simulation/output";
+import type { RequestClass } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
 
 interface EdgeReadingsInput {
@@ -293,6 +294,28 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
 const getWaitWords = (edge: Edge, target: NodeState | undefined): string | undefined => {
   if (edge.mode === "async" && edge.awaited !== true) return "None";
   return target !== undefined && hasNoAnswers(target) ? "no response" : undefined;
+};
+
+/**
+ * Which request class this edge is critical FOR, when that is not all of them.
+ *
+ * The sentence above it is true of the edge and vague about the traffic:
+ * `setsCallerWait` on the headline is the worst request class's answer, so an edge
+ * that sets the wait for writes and not for reads has always said "this is the
+ * call it is waiting on" without saying which call. Per request class flags make the
+ * qualifier available, and it is added only when it narrows something —
+ * naming every request class would be the same sentence with a list stapled on.
+ */
+export const getCriticalRequestClassLabel = (
+  state: EdgeState,
+  requestClasses: readonly RequestClass[],
+): string | undefined => {
+  const critical = requestClasses.filter(
+    (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
+  );
+  if (critical.length === 0 || critical.length === requestClasses.length) return undefined;
+
+  return ` for ${critical.map((each) => each.label).join(" and ")}`;
 };
 
 /**

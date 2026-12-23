@@ -51,7 +51,8 @@ export const RING_TONE: Record<Tone, string> = {
 
 /** The outline of a floating window in a colour, at the strength that every window has. */
 export const WINDOW_RING_TONE: Record<Tone, string> = {
-  "status-idle": "ring-status-idle/45",
+  // A quiet status colours nothing.
+  "status-idle": "ring-border",
   warning: "ring-warning/45",
   "status-shedding": "ring-status-shedding/45",
   "status-saturated": "ring-status-saturated/45",

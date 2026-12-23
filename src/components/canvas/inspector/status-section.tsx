@@ -206,7 +206,8 @@ export function StatusSection({
       data-compact={isCompact}
       inert={isText}
       onFocus={recordWhereTheFocusIs}
-      className="flex flex-col py-3"
+      // A card is itself a link, so no name in it looks like one.
+      className={cn("flex flex-col py-3", isText && "**:no-underline")}
     >
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2", sizes.margin)}>
         <span className={cn("flex h-6 items-center", sizes.icon)}>
