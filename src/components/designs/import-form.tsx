@@ -14,6 +14,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { readImportFile } from "@/components/designs/read-import-file";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EdgeIcon, NodeIcon } from "@/components/ui/icons";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/shared/lib/format";
@@ -484,9 +485,15 @@ function ImportPreview({ preview }: ImportPreviewProps) {
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
-      <p className="text-sm">
-        {plural(placedNodeCount, "node", "nodes")},{" "}
-        {plural(preview.design.edges.length, "edge", "edges")}.
+      <p className="flex items-center gap-4 text-sm">
+        <span className="flex items-center gap-1.5">
+          <NodeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          {plural(placedNodeCount, "node", "nodes")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <EdgeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          {plural(preview.design.edges.length, "edge", "edges")}
+        </span>
       </p>
 
       {rateSentence && (

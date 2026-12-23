@@ -27,7 +27,7 @@ import {
   toLinkedSubject,
 } from "@/board/subject-links";
 import { ArrowTo } from "@/components/ui/arrow-to";
-import { TYPE_ICON } from "@/components/ui/icons";
+import { EdgeIcon, TYPE_ICON } from "@/components/ui/icons";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
@@ -171,6 +171,8 @@ export const buildSubjectSelection = (subject: LinkedSubject): Selection => {
 const NAME_UNDERLINE =
   "underline decoration-canvas-node-selected/50 decoration-dotted decoration-1 underline-offset-3 group-hover/subject:decoration-canvas-node-selected group-hover/subject:decoration-solid group-focus-visible/subject:decoration-canvas-node-selected group-focus-visible/subject:decoration-solid";
 
+const SUBJECT_ICON_CLASS = "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge";
+
 /** The group's label after the group icon, which the selection bar's Group action also wears. */
 function GroupName({ groupId }: GroupNameProps) {
   const label = useDesign(
@@ -179,7 +181,7 @@ function GroupName({ groupId }: GroupNameProps) {
 
   return (
     <>
-      <Group aria-hidden className="mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge" />
+      <Group aria-hidden className={SUBJECT_ICON_CLASS} />
       <span className={NAME_UNDERLINE}>{label ?? groupId.slice(0, 8)}</span>
     </>
   );
@@ -191,19 +193,22 @@ function NodeName({ nodeId, design }: NodeNameProps) {
     component &&
     createElement(TYPE_ICON[typeIconName(component)], {
       "aria-hidden": true,
-      className: "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge",
+      className: SUBJECT_ICON_CLASS,
     });
-  const name = getNodeDisplayName(nodeId, design, components);
 
   return (
     <>
       {icon}
-      <span className={NAME_UNDERLINE}>{name}</span>
+      <EndName nodeId={nodeId} design={design} />
     </>
   );
 }
 
-/** The two ends, each with its icon, the arrow between them, and what tells it from another edge. */
+function EndName({ nodeId, design }: NodeNameProps) {
+  return <span className={NAME_UNDERLINE}>{getNodeDisplayName(nodeId, design, components)}</span>;
+}
+
+/** The edge icon, the two ends with the arrow between them, and what tells it from another edge. */
 function EdgeName({ edgeId, design }: EdgeNameProps) {
   const requestClasses = useDesign((state) => state.workload.requestClasses);
   const edge = getEdge(design, edgeId);
@@ -213,10 +218,11 @@ function EdgeName({ edgeId, design }: EdgeNameProps) {
   const ends = [edge.from.nodeId, edge.to.nodeId];
   return (
     <>
+      <EdgeIcon aria-hidden className={SUBJECT_ICON_CLASS} />
       {ends.map((nodeId, index) => (
         <Fragment key={`${String(index)}:${nodeId}`}>
           {index > 0 && <ArrowTo />}
-          <NodeName nodeId={nodeId} design={design} />
+          <EndName nodeId={nodeId} design={design} />
         </Fragment>
       ))}
       {displayName.qualifier && (

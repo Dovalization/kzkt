@@ -1,5 +1,5 @@
 import { components } from "@/components/canvas/registry";
-import { TYPE_ICON } from "@/components/ui/icons";
+import { NodeIcon, TYPE_ICON } from "@/components/ui/icons";
 import { CATEGORY_BACKGROUND } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -49,7 +49,8 @@ export function ScenarioCrests({ scenario }: ScenarioCrestsProps) {
           );
         })}
       </ul>
-      <span aria-hidden className="text-xs text-muted-foreground-subtle">
+      <span aria-hidden className="flex items-center gap-1 text-xs text-muted-foreground-subtle">
+        {!isEntryOnly && <NodeIcon className="size-3 shrink-0" />}
         {caption}
       </span>
     </div>

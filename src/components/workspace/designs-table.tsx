@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
+import { NodeIcon } from "@/components/ui/icons";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
@@ -160,7 +161,14 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
   const editedAt =
     row.editedAtMs === undefined ? MISSING_FIGURE : formatEditedAt(row.editedAtMs, readAtMs);
   const nodeCount =
-    row.nodeCount === undefined ? MISSING_FIGURE : plural(row.nodeCount, "node", "nodes");
+    row.nodeCount === undefined ? (
+      MISSING_FIGURE
+    ) : (
+      <span className="flex items-center gap-1.5">
+        <NodeIcon aria-hidden className="size-3.5 shrink-0" />
+        {plural(row.nodeCount, "node", "nodes")}
+      </span>
+    );
 
   const forget = (id: string) => {
     onForget(id, row.title);
