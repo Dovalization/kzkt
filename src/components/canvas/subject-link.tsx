@@ -32,6 +32,7 @@ import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesign } from "./design-provider";
+import { TABBABLE } from "./inspector/beside-the-inspector";
 import { useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 
@@ -64,6 +65,19 @@ interface EdgeNameProps {
  * then reports the link drawn under the still pointer as entered.
  */
 const lastClickByBoard = new WeakMap<InteractionStore, Point>();
+
+const INSPECTOR_HEADER = "[data-slot=sidebar-container] section[aria-label]";
+
+/**
+ * A link in the inspector goes with the panel that it changes, and the focus with it. The focus
+ * then goes to the top of the new panel, so Tab goes on from the subject that the link named.
+ */
+const focusTheNewPanel = (): void => {
+  window.requestAnimationFrame(() => {
+    if (document.activeElement !== document.body) return;
+    document.querySelector(INSPECTOR_HEADER)?.querySelector<HTMLElement>(TABBABLE)?.focus();
+  });
+};
 
 /**
  * A node, an edge or a group that the frame names. A hover or a focus lights it on the board, or points to
@@ -114,6 +128,7 @@ export function SubjectLink({ subject, onSelect, className }: SubjectLinkProps) 
     interaction.getState().setSelection(selection);
     interaction.getState().requestReveal(subject);
     onSelect?.();
+    focusTheNewPanel();
   };
 
   const content: ReactNode =

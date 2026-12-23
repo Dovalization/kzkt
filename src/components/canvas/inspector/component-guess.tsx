@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 
 import { useDesignStore } from "../design-provider";
 import { useInteractionStore } from "../interaction-provider";
+import { focusAfter } from "./beside-the-inspector";
 
 import type { NodeInstance } from "kzkt/design/design";
 
@@ -32,9 +33,13 @@ export function ComponentGuess({ node, nodeName }: ComponentGuessProps) {
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const [isOpen, setOpen] = useState(false);
+  const tagRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   if (node.provenance?.componentId?.source !== "assumed") return null;
 
+  // The tag goes with the guess, so the focus goes on to the control after it.
   const unsetGuess = () => {
+    if (tagRef.current) focusAfter(tagRef.current, panelRef.current);
     setOpen(false);
     design
       .getState()
@@ -53,11 +58,11 @@ export function ComponentGuess({ node, nodeName }: ComponentGuessProps) {
 
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
-      <PopoverTrigger render={tag}>
+      <PopoverTrigger ref={tagRef} render={tag}>
         <GuessIcon aria-hidden />
         Guessed
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label="Guessed component">
+      <PopoverContent ref={panelRef} align="start" aria-label="Guessed component">
         <PopoverDescription>
           The import guessed this component from the manifest.
         </PopoverDescription>

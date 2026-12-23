@@ -38,7 +38,8 @@ interface EditInPlaceProps {
 /**
  * A text that is edited where it shows. At rest it is a button with a pencil on hover and on
  * focus. A click or Enter starts the edit at the same size. Enter or a blur keeps the text, and
- * Escape drops the edit.
+ * Escape drops the edit. After Enter or Escape the focus is on the button again, so Tab goes on
+ * from the text.
  */
 export function EditInPlace({
   editing,
@@ -50,23 +51,33 @@ export function EditInPlace({
   children,
 }: EditInPlaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const isReturningFocusRef = useRef(false);
   const hintId = useId();
 
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (!editing.isEditing || !input) return;
-
-    input.focus();
-    input.select();
+    if (editing.isEditing && input) {
+      // The field is in the header, which is always in view. A scroll would change its form.
+      input.focus({ preventScroll: true });
+      input.select();
+      return;
+    }
+    if (!isReturningFocusRef.current) return;
+    isReturningFocusRef.current = false;
+    buttonRef.current?.focus({ preventScroll: true });
   }, [editing.isEditing]);
 
   const handleKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "Enter") {
       event.preventDefault();
+      isReturningFocusRef.current = true;
       editing.commit();
       return;
     }
-    if (event.key === "Escape") editing.cancel();
+    if (event.key !== "Escape") return;
+    isReturningFocusRef.current = true;
+    editing.cancel();
   };
 
   if (editing.isEditing) {
@@ -95,6 +106,7 @@ export function EditInPlace({
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         aria-describedby={hintId}
         onClick={editing.start}

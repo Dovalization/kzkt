@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectNode } from "./board";
+import { selectEdge, selectNode } from "./board";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -66,5 +66,38 @@ test.describe("the focus after an action", () => {
           ?.owners,
     );
     expect(owners).toEqual(["payments-team"]);
+  });
+
+  const INSPECTOR = '[data-slot="sidebar-container"]';
+
+  for (const key of ["Enter", "Escape"]) {
+    test(`${key} in a node's name gives the focus back to the name`, async ({ page }) => {
+      await selectNode(page, "Checkout API");
+      const inspector = page.locator(INSPECTOR);
+
+      await inspector.getByRole("button", { name: "Checkout API", exact: true }).click();
+      const field = inspector.getByRole("textbox", { name: "Name" });
+      await expect(field).toBeFocused();
+      await field.fill("Checkout API v2");
+      await page.keyboard.press(key);
+
+      const name = key === "Enter" ? "Checkout API v2" : "Checkout API";
+      await expect(inspector.getByRole("button", { name, exact: true })).toBeFocused();
+    });
+  }
+
+  test("Enter in an edge's label gives the focus back to the label", async ({ page }) => {
+    await selectEdge(page, "orders-records");
+    const inspector = page.locator(INSPECTOR);
+
+    await inspector.getByRole("button", { name: "fetch line items", exact: true }).click();
+    const field = inspector.getByRole("textbox", { name: "Label" });
+    await expect(field).toBeFocused();
+    await field.fill("fetch line items and prices");
+    await page.keyboard.press("Enter");
+
+    await expect(
+      inspector.getByRole("button", { name: "fetch line items and prices", exact: true }),
+    ).toBeFocused();
   });
 });

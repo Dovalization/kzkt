@@ -250,7 +250,7 @@ export const HeaderCompact: Story = {
   },
 };
 
-/** A label that is being typed holds the header whole through a scroll. It folds when the edit ends. */
+/** A label that is being typed holds the header whole through a scroll. It folds when the focus leaves. */
 export const ALabelBeingTypedHoldsTheHeader: Story = {
   args: argsFor(EDGE.ordersToLedger, 1),
   decorators: [canvasHarness({ className: "w-(--inspector-width)" })],
@@ -268,10 +268,15 @@ export const ALabelBeingTypedHoldsTheHeader: Story = {
     );
     await expect(panel.getByText("Caller wait p50")).toBeVisible();
 
+    // The focus goes back to the label, so the header holds its form until the focus leaves it.
     await userEvent.keyboard("{Enter}");
+    const label = panel.getByRole("button", { name: "record the sale" });
+    await waitFor(() => expect(label).toHaveFocus());
+    await expect(panel.getByText("Caller wait p50")).toBeVisible();
+    await expect(canvasElement.querySelector("[data-slot=sidebar-content]")?.scrollTop).toBe(60);
+
+    label.blur();
     await waitFor(() => expect(panel.queryByText("Caller wait p50")).toBeNull());
-    scrollTo(canvasElement, 0);
-    await waitFor(() => expect(panel.getByText("Caller wait p50")).toBeVisible());
   },
 };
 
