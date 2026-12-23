@@ -4,7 +4,7 @@ import { cloneElement, useMemo, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
 import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
-import { getNode } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { compareSolves } from "kzkt/simulation/solve-diff";
@@ -34,7 +34,7 @@ import {
   useHigherLoadCheck,
 } from "./use-higher-load-check";
 
-import type { FixAsk } from "./solve-protocol";
+import type { FixAsk, FixResolution } from "./solve-protocol";
 import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { FixUnreachableReason } from "kzkt/design/fix";
@@ -296,39 +296,52 @@ const subjectLabel = (
     ? getNodeDisplayName(subject.id, input.design, components)
     : getEdgeDisplayName(subject.id, input.design, components, input.workload.requestClasses);
 
-/**
- * `FixUnreachable`'s own message names its subject by raw id — accurate for
- * a stack trace, unreadable in a dialog. Each reason has one "why", so this
- * rebuilds the sentence from the finding's own subjects (already in hand —
- * `resolveFixForFinding` was called with the same `finding`) resolved through
- * the same `getNodeDisplayName`/`getEdgeDisplayName` chain every other label in this file goes
- * through, rather than parsing the thrown string.
- */
-const describeUnreachable = (
-  finding: Pick<Finding, "subjects">,
-  reason: FixUnreachableReason,
+/** The node that a capacity fix would size: the subject itself, or the target of the edge. */
+const getSizedNodeLabel = (
+  subject: FindingSubject,
   input: NamedInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
-  const labels = finding.subjects
-    .map((subject) => subjectLabel(subject, input, components))
-    .join(", ");
-  return reason === "statedRateLimit"
-    ? `No fix can be worked out for ${labels} — the node it would size states a rate limit, so the rate it is offered is not the rate it serves.`
-    : `No amount of capacity on ${labels} clears this — the offered load exceeds what any amount of capacity here can serve.`;
+  const edge = subject.kind === "edge" ? getEdge(input.design, subject.id) : undefined;
+  return getNodeDisplayName(edge?.to.nodeId ?? subject.id, input.design, components);
 };
 
+/** Why more replicas do not clear the finding, and what does. */
+const UNREACHABLE_SENTENCES: Record<
+  FixUnreachableReason,
+  (names: { node: string; subject: string }) => string
+> = {
+  beyondCapacity: ({ node }) =>
+    `No number of replicas of ${node} can serve this load, because each copy takes every write. Send it fewer writes.`,
+  fixedReplicas: ({ node, subject }) =>
+    `A provider runs ${node}, so you cannot add replicas to it. Raise the timeout on ${subject}.`,
+  timeoutTooShort: ({ node, subject }) =>
+    `More replicas of ${node} do not help: with capacity to spare, too many calls still take longer than the timeout. Raise the timeout on ${subject}, or find what makes ${node} slow.`,
+  failsWithCapacity: ({ node }) =>
+    `More replicas of ${node} do not help: it fails calls with capacity to spare. Look first at the nodes that ${node} calls.`,
+};
+
+/**
+ * `FixUnreachable`'s own message names its subject by raw id, for a stack trace. This says the
+ * same thing with the names on the board.
+ */
+const describeUnreachable = (
+  resolution: Extract<FixResolution, { kind: "unreachable" }>,
+  input: NamedInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): string =>
+  UNREACHABLE_SENTENCES[resolution.reason]({
+    node: getSizedNodeLabel(resolution.subject, input, components),
+    subject: subjectLabel(resolution.subject, input, components),
+  });
+
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
-const buildOutcome = (
-  pending: PendingFix,
-  work: FixWork,
-  finding: Pick<Finding, "subjects">,
-): Outcome | undefined => {
+const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
   if (work.kind === "none") return undefined;
   if (work.kind === "working") return { kind: "working" };
   const { input, solution } = pending.ask;
   if (work.resolution.kind === "unreachable") {
-    const message = describeUnreachable(finding, work.resolution.reason, input, components);
+    const message = describeUnreachable(work.resolution, input, components);
     return { kind: "unreachable", message };
   }
 
@@ -360,8 +373,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const [pending, setPending] = useState<PendingFix | undefined>(undefined);
   const work = useFixResolution(pending?.ask);
   const outcome = useMemo(
-    () => (pending ? buildOutcome(pending, work, finding) : undefined),
-    [pending, work, finding],
+    () => (pending ? buildOutcome(pending, work) : undefined),
+    [pending, work],
   );
   const loadCheckRequest = outcome?.kind === "preview" ? outcome.preview.loadCheck : undefined;
   const loadCheck = useHigherLoadCheck(loadCheckRequest);

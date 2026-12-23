@@ -301,26 +301,14 @@ export const Fix = z.object({
         marginFactor: z.number(),
       }),
       /**
-       * Inverts `skewPenalty`/`utilisation`'s closed-form capacity formula
-       * for the minimum `replicas` (and `shards`, where replicas
-       * alone cannot) that clears a node-kind rule's own stated boundary. No
-       * authored number: the boundary comes from `match` itself, and the
-       * offered load comes from the solve already in hand.
+       * The three capacity kinds size a node by solving the design at each candidate size, from
+       * the replicas it has now (and `shards`, where replicas alone cannot), until the figure
+       * that `match` states clears its boundary. None has an authored number. They differ in the
+       * figure: a node's own `utilisation`, or the `timeoutRate` or the `amplification` of the
+       * edge into it.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
-      /**
-       * Inverts `getEdgeTimeoutRate`'s exceedance formula, through the same
-       * capacity arithmetic, for the minimum `replicas` on an edge's `to`
-       * node that clears the edge's own stated `timeoutRate` boundary.
-       */
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
-      /**
-       * The one kind that calls `solve()` more than once: bisects
-       * `replicas` (and `shards`, where replicas alone cannot) on an edge's
-       * `to` node until the edge's own `amplification` clears its stated
-       * boundary — a genuine fixed-point output with no closed form to
-       * invert.
-       */
       z.object({ kind: z.literal("scaleOutSearch") }),
     ])
     .optional(),

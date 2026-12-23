@@ -25,7 +25,8 @@ export interface FixAsk {
 }
 
 export type FixResolution =
-  { kind: "command"; command: Command } | { kind: "unreachable"; reason: FixUnreachableReason };
+  | { kind: "command"; command: Command }
+  | { kind: "unreachable"; reason: FixUnreachableReason; subject: FindingSubject };
 
 /** `baseline` is the live answer for `input`, sent so the worker solves once rather than twice. */
 export interface ImpactAsk {
@@ -69,7 +70,9 @@ export const resolveFixAsk = (ask: FixAsk): FixResolution => {
     );
     return { kind: "command", command };
   } catch (error) {
-    if (error instanceof FixUnreachable) return { kind: "unreachable", reason: error.reason };
+    if (error instanceof FixUnreachable) {
+      return { kind: "unreachable", reason: error.reason, subject: error.subject };
+    }
     throw error;
   }
 };

@@ -1,21 +1,7 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { solve } from "kzkt/simulation/solver";
-import { getPoolWaitMeanMs } from "kzkt/simulation/solver/closed-network";
-import { getEdgeNetworkMs, isAwaited } from "kzkt/simulation/solver/edge";
-import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
-import {
-  getChargedRps,
-  getNodeLatencyMs,
-  getNodeStretchFactor,
-  getQueuedServiceRatio,
-  hasMeasuredServiceTime,
-  resolveCapacity,
-  toCapacity,
-  writeChargeMultiplier,
-  writeCostMultiplier,
-  writeServiceRatio,
-} from "kzkt/simulation/solver/node";
-import { toWriteRequestClassIds } from "kzkt/simulation/workload";
+import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
+import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
 import { getEdge, getNode } from "./lookup";
@@ -25,13 +11,17 @@ import type { Command } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
-import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
 
 /**
- * Why a fix is out of reach: the capacity search exhausted its bound without clearing, or the node
- * it would size states a rate limit, so its solved `offeredRps` is not the rate its fleet serves.
+ * Why more replicas do not clear a finding:
+ *
+ * - `beyondCapacity`: the node is full at any size, because each copy takes each write.
+ * - `fixedReplicas`: a provider runs the node, so the design has no replicas to add.
+ * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
+ * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  */
-export type FixUnreachableReason = "beyondCapacity" | "statedRateLimit";
+export type FixUnreachableReason =
+  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity";
 
 /**
  * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
@@ -41,10 +31,13 @@ export type FixUnreachableReason = "beyondCapacity" | "statedRateLimit";
  */
 export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
+  /** The one subject with no fix, because a finding can name several. */
+  readonly subject: FindingSubject;
 
-  constructor(message: string, reason: FixUnreachableReason) {
+  constructor(message: string, reason: FixUnreachableReason, subject: FindingSubject) {
     super(message);
     this.reason = reason;
+    this.subject = subject;
   }
 }
 
@@ -141,102 +134,12 @@ const getPredicateThreshold = (value: unknown, field: string): number => {
   );
 };
 
-/** `resolved`, with the candidate's shard count in place of the declared one. */
-const withShards = (resolved: ResolvedCapacity, shards: number): ResolvedCapacity => ({
-  ...resolved,
-  sharding: { ...resolved.sharding, shards: shards },
-});
-
-const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: number): number =>
-  toCapacity(replicas, withShards(resolved, shards)).effectiveRps;
-
-/**
- * What share of a node's offered load is writes, from the solved state.
- *
- * The walk reads a per request class map; a fix has one scalar `offeredRps` off
- * `NodeState` and the request class split beside it, so the share is what carries
- * the same fact across. Zero for a design with no write request class, which is
- * every design authored before `RequestClass.kind` and so keeps them
- * identical to the digit.
- */
-const writeShareOf = (context: FixContext, nodeId: string): number => {
-  const state = context.solution.nodes[nodeId];
-  if (!state?.byRequestClass || state.offeredRps <= 0) return 0;
-
-  const writeRequestClassIds = toWriteRequestClassIds(context.input.workload);
-  const writes = Object.entries(state.byRequestClass).reduce(
-    (sum, [requestClassId, rates]) =>
-      writeRequestClassIds.has(requestClassId) ? sum + rates.offeredRps : sum,
-    0,
-  );
-
-  return writes / state.offeredRps;
-};
-
-/**
- * A candidate fleet's offered load, charged for its writes — the walk's
- * `getChargedRpsAt`, for a caller that has a rate and a share rather than a map.
- *
- * Recomputed per candidate rather than once, because the multiplier moves with
- * `replicas` and `shards`: those are the two things the search is varying,
- * and a write's cost is a function of both.
- */
-const getFleetChargedRps = (
-  load: { offeredRps: number; writeShare: number },
-  resolved: ResolvedCapacity,
-  fleet: { replicas: number; shards: number },
-): number =>
-  getChargedRps(
-    load.offeredRps,
-    load.offeredRps * load.writeShare,
-    writeChargeMultiplier(
-      "datastore",
-      fleet.replicas,
-      toCapacity(fleet.replicas, withShards(resolved, fleet.shards)),
-      resolved,
-    ),
-  );
-
-/**
- * A candidate fleet's drain plateau — the walk's, for the same caller: one
- * replica's queue at one replica's rate, stretched by how much longer the
- * average request queued at one machine takes than a read.
- */
-const getDrainPlateauMs = (
-  load: { offeredRps: number; writeShare: number },
-  resolved: ResolvedCapacity,
-  fleet: { replicas: number; shards: number },
-): number => {
-  const capacity = toCapacity(fleet.replicas, withShards(resolved, fleet.shards));
-  const queuedRatio = getQueuedServiceRatio({
-    offeredRps: load.offeredRps,
-    writeRps: load.offeredRps * load.writeShare,
-    replicationFactor: writeCostMultiplier("datastore", fleet.replicas, capacity),
-    writeServiceRatio: writeServiceRatio(resolved),
-  });
-
-  return ((resolved.queueCapacity * fleet.replicas * queuedRatio) / capacity.nominalRps) * 1000;
-};
-
-/**
- * The mean time a request holds a thread at a node with no calls of its own,
- * when its queue is full: its own work, not inflated, over the reads and the
- * writes it serves. `getHoldingTimeMeanMs` in the walk, for that one case.
- */
-const getOwnHoldMeanMs = (resolved: ResolvedCapacity, writeShare: number): number => {
-  const readMs = toMean(resolved.serviceTimeMs.p50, resolved.serviceTimeMs.p99);
-  const writeMs = resolved.writeServiceTimeMs
-    ? toMean(resolved.writeServiceTimeMs.p50, resolved.writeServiceTimeMs.p99)
-    : readMs;
-
-  return (1 - writeShare) * readMs + writeShare * writeMs;
-};
-
 /**
  * The smallest integer `n ≥ from` for which `clears(n)` holds, given
- * `clears` is monotonic — false up to some point, true from then on, which
- * every capacity-based fix in this file satisfies: more replicas never
- * makes latency or utilisation worse. Doubles to find an upper bound, then
+ * `clears` is monotonic — false up to some point, true from then on. More
+ * replicas of a node can also send more load to what it calls, so a capacity
+ * fix is not always monotonic. The answer still clears, because each candidate
+ * is tried, but a smaller one can exist. Doubles to find an upper bound, then
  * bisects within it.
  * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
  * a fix genuinely out of capacity's reach, not a failure of the search.
@@ -273,45 +176,6 @@ interface CapacityFix {
   replicas: number;
   shard?: { paramKey: string; count: number };
 }
-
-/**
- * The smallest capacity that clears, in the shape every capacity-based fix here
- * shares: `replicas` alone at the current `shards` first, because each machine
- * past one for each shard adds a share of a copy of the hottest shard. Only if
- * that never clears, which a write charge that grows with each copy can cause,
- * `replicas = shards = N` jointly — raising `shards` moves `hottestShardShare`
- * too, so the two cannot be searched independently. `clearsAt` is the only
- * thing that differs between fixes.
- *
- * Without a `shardParamKey` the joint branch has no command to issue, so the
- * honest answer is then that no fix is within reach.
- */
-const findClearingCapacity = (
-  rule: Rule,
-  subjectId: string,
-  shards: number,
-  shardParamKey: string | undefined,
-  clearsAt: (replicas: number, atShards: number) => boolean,
-): CapacityFix => {
-  const buildOutOfReachError = (): Error =>
-    new FixUnreachable(
-      `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
-      "beyondCapacity",
-    );
-
-  const replicasAlone = findSmallestClearing(
-    1,
-    (n) => clearsAt(n, shards),
-    CAPACITY_SEARCH_GIVE_UP_AT,
-  );
-  if (replicasAlone !== undefined) return { replicas: replicasAlone };
-
-  if (shards <= 1 || shardParamKey === undefined) throw buildOutOfReachError();
-
-  const joint = findSmallestClearing(shards + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
-  if (joint === undefined) throw buildOutOfReachError();
-  return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
-};
 
 /**
  * Everything a value source may read, gathered once.
@@ -370,202 +234,131 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
   return { edge, toNode };
 };
 
-/** A stated rate limit admits less than the solved `offeredRps`, so a replay of that rate is not what the fleet serves. */
-const assertNoStatedRateLimit = (rule: Rule, subjectId: string, node: NodeInstance): void => {
-  if (node.rateLimitRps !== undefined) {
-    throw new FixUnreachable(
-      `resolveFix: "${rule.id}" cannot fix "${subjectId}" — "${node.id}" states a rate limit, so the rate it was offered is not the rate its fleet serves`,
-      "statedRateLimit",
-    );
+type CapacityFixKind = Exclude<NonNullable<Fix["valueFrom"]>["kind"], "callerWait">;
+
+/** The solved figure that each capacity search brings under the threshold of its rule. */
+const CAPACITY_READINGS: Record<
+  CapacityFixKind,
+  {
+    field: string;
+    subjectKind: FindingSubject["kind"];
+    read: (solution: SolveResult, subjectId: string) => number | undefined;
   }
+> = {
+  replicasForUtilisation: {
+    field: "utilisation",
+    subjectKind: "node",
+    read: (solution, nodeId) => solution.nodes[nodeId]?.utilisation,
+  },
+  replicasForTimeoutRate: {
+    field: "timeoutRate",
+    subjectKind: "edge",
+    read: (solution, edgeId) => solution.edges[edgeId]?.timeoutRate,
+  },
+  scaleOutSearch: {
+    field: "amplification",
+    subjectKind: "edge",
+    read: (solution, edgeId) => solution.edges[edgeId]?.amplification,
+  },
 };
 
-/**
- * The minimum `replicas` — and, if replicas alone cannot, `shards` too — that
- * brings a node's `utilisation` under the threshold its rule states.
- */
-const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
-  const { rule, subject, design, components, solution } = context;
+/** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
+const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
+  const { rule, subject, design } = context;
+  if (CAPACITY_READINGS[kind].subjectKind === "edge")
+    return requireEdgeSubject(context, kind).toNode;
 
   if (subject.kind !== "node") {
-    throw new Error(
-      `resolveFix: "${rule.id}"'s replicasForUtilisation value source needs a node subject`,
-    );
+    throw new Error(`resolveFix: "${rule.id}"'s ${kind} value source needs a node subject`);
   }
   const node = getNode(design, subject.id);
   if (!node) {
     throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
   }
-  assertNoStatedRateLimit(rule, subject.id, node);
-  const offeredRps = solution.nodes[subject.id]?.offeredRps;
-  if (offeredRps === undefined) {
-    throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
-  }
+  return node;
+};
 
-  const threshold = getPredicateThreshold(getPredicateAt("utilisation", rule), "utilisation");
-  const component = components.get(node.componentId);
-  const resolved = resolveCapacity(node, component);
-  // Charged, because `NodeState.utilisation` is — the number the finding fired
-  // on. Searching the raw rate would clear a threshold the board still shows
-  // crossed, which is the shape scope-sharding §8 records
-  // between two copies of one formula.
-  const writeShare = writeShareOf(context, node.id);
-  const clearsAt = (replicas: number, atShards: number): boolean =>
-    getFleetChargedRps({ offeredRps, writeShare }, resolved, {
-      replicas,
-      shards: atShards,
-    }) /
-      getEffectiveRps(resolved, replicas, atShards) <
-    threshold;
+const readUnreachableReason = (
+  largest: SolveResult,
+  nodeId: string,
+  subject: FindingSubject,
+  kind: CapacityFixKind,
+): FixUnreachableReason => {
+  const node = largest.nodes[nodeId];
+  const isFull = node?.status === "saturated" || node?.status === "shedding";
+  if (isFull || kind === "replicasForUtilisation") return "beyondCapacity";
+  if (kind === "replicasForTimeoutRate") return "timeoutTooShort";
 
-  return findClearingCapacity(
-    rule,
-    subject.id,
-    resolved.sharding.shards,
-    findParamKeyFor(component, "shards"),
-    clearsAt,
-  );
+  const timeoutRate = largest.edges[subject.id]?.timeoutRate ?? 0;
+  return timeoutRate > (node?.errorRate ?? 0) ? "timeoutTooShort" : "failsWithCapacity";
 };
 
 /**
- * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
- * `shards` too — that brings the edge's own `timeoutRate` under the
- * threshold its rule states.
+ * The smallest capacity that brings the rule's own figure under its threshold, from the replicas
+ * the node has now: `replicas` alone at the current `shards` first, because each machine past one
+ * for each shard adds a share of a copy of the hottest shard. Only if that never clears, which a
+ * write charge that grows with each copy can cause, `replicas = shards = N` jointly.
+ *
+ * Each candidate is a solve of the whole design. A formula for one node cannot see that a retry,
+ * a hop or a second caller moves with the size of that node, and the board can.
  */
-const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
-  const { rule, subject, design, components, solution } = context;
-
-  const { edge, toNode } = requireEdgeSubject(context, "replicasForTimeoutRate");
-
-  if (edge.retry !== undefined) {
-    throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — a declared retry makes its offered load depend on the very capacity this fix would change`,
-    );
-  }
-  if (typeof edge.timeoutMs !== "number") {
-    throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — its timeoutMs is declared per request class, not as one uniform value`,
-    );
-  }
-  const timeoutMs = edge.timeoutMs;
-
-  const hasCallWait = design.edges.some(
-    (candidate) => candidate.from.nodeId === toNode.id && isAwaited(candidate),
-  );
-  if (hasCallWait) {
-    throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${toNode.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
-    );
-  }
-
-  assertNoStatedRateLimit(rule, subject.id, toNode);
-  const offeredRps = solution.nodes[toNode.id]?.offeredRps;
-  if (offeredRps === undefined) {
-    throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);
-  }
-
-  const threshold = getPredicateThreshold(getPredicateAt("timeoutRate", rule), "timeoutRate");
-  const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
-  const writeShare = writeShareOf(context, toNode.id);
-  const ownHoldMs = getOwnHoldMeanMs(resolved, writeShare);
-
-  if (resolved.concurrency * 1000 < resolved.replicaCapacityRps * ownHoldMs) {
-    throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — the thread pool of "${toNode.id}" fills before its rate, so a candidate's rate is not what it serves`,
-    );
-  }
-
-  // `walkNode`'s own congestion multiplier and bounded-queue drain cap,
-  // replayed for a candidate. `shedAbove` still applies: a shedding node's
-  // SERVED rate sets the operating point, as in the real walk — and the load is
-  // charged for its writes there too, so a write-heavy target is replayed at
-  // the utilisation the board shows it at rather than at its raw rate.
-  const clearsAt = (replicas: number, atShards: number): boolean => {
-    const effectiveRps = getEffectiveRps(resolved, replicas, atShards);
-    if (effectiveRps <= 0) return false;
-    const charged = getFleetChargedRps({ offeredRps, writeShare }, resolved, {
-      replicas,
-      shards: atShards,
-    });
-    const admittedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
-    const stretchFactor = getNodeStretchFactor(
-      resolved,
-      admittedRps / effectiveRps,
-      hasMeasuredServiceTime(toNode, components.get(toNode.componentId)),
-    );
-    const drainMs = getDrainPlateauMs({ offeredRps, writeShare }, resolved, {
-      replicas,
-      shards: atShards,
-    });
-    const isQueueFull = charged >= effectiveRps;
-    const poolWait = isQueueFull
-      ? getPoolWaitMeanMs(
-          resolved.concurrency * replicas,
-          toCapacity(replicas, withShards(resolved, atShards)).nominalRps,
-          ownHoldMs,
-        )
-      : 0;
-    const nodeP99 = getNodeLatencyMs(
-      resolved.serviceTimeMs.p99,
-      stretchFactor,
-      drainMs,
-      isQueueFull,
-      poolWait,
-    );
-    const nodeP50 = getNodeLatencyMs(
-      resolved.serviceTimeMs.p50,
-      stretchFactor,
-      drainMs,
-      isQueueFull,
-      poolWait,
-    );
-
-    return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
-  };
-
-  return findClearingCapacity(
-    rule,
-    subject.id,
-    resolved.sharding.shards,
-    findParamKeyFor(components.get(toNode.componentId), "shards"),
-    clearsAt,
-  );
-};
-
-/**
- * The minimum `replicas` on an edge's `to` node — and, if replicas alone cannot,
- * `shards` too — that brings the edge's own `amplification` under the
- * threshold its rule states.
- */
-const findCapacityBySearch = (context: FixContext): CapacityFix => {
+const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): CapacityFix => {
   const { rule, subject, design, components, input } = context;
+  const { field, read } = CAPACITY_READINGS[kind];
+  const node = requireSizedNode(context, kind);
+  const threshold = getPredicateThreshold(getPredicateAt(field, rule), field);
 
-  const { toNode } = requireEdgeSubject(context, "scaleOutSearch");
+  const component = components.get(node.componentId);
+  if (component?.fixedReplicas) {
+    throw new FixUnreachable(
+      `resolveFix: "${rule.id}" cannot add replicas to "${node.id}", which a provider runs`,
+      "fixedReplicas",
+      subject,
+    );
+  }
 
-  const threshold = getPredicateThreshold(getPredicateAt("amplification", rule), "amplification");
-  const component = components.get(toNode.componentId);
-  const resolved = resolveCapacity(toNode, component);
+  const shards = resolveCapacity(node, component).sharding.shards;
   const shardParamKey = findParamKeyFor(component, "shards");
 
-  const clearsAt = (replicas: number, atShards: number): boolean => {
-    const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
-    if (shardParamKey !== undefined && atShards !== resolved.sharding.shards) {
-      commands.push({
-        op: "setParam",
-        nodeId: toNode.id,
-        key: shardParamKey,
-        value: atShards,
-      });
+  const solveAt = (replicas: number, atShards: number): SolveResult => {
+    const commands: Command[] = [{ op: "setReplicas", nodeId: node.id, replicas }];
+    if (shardParamKey !== undefined && atShards !== shards) {
+      commands.push({ op: "setParam", nodeId: node.id, key: shardParamKey, value: atShards });
     }
-    const { design: candidateDesign } = applyCommands(design, commands);
-    const candidateSolution = solve({ ...input, design: candidateDesign }, { components });
-    if (candidateSolution.status !== "converged") return false;
-
-    const amplification = candidateSolution.edges[subject.id]?.amplification;
-    return amplification !== undefined && amplification < threshold;
+    const { design: candidate } = applyCommands(design, commands);
+    return solve({ ...input, design: candidate }, { components });
+  };
+  const clearsAt = (replicas: number, atShards: number): boolean => {
+    const candidate = solveAt(replicas, atShards);
+    const reading = read(candidate, subject.id);
+    return candidate.status === "converged" && reading !== undefined && reading < threshold;
   };
 
-  return findClearingCapacity(rule, subject.id, resolved.sharding.shards, shardParamKey, clearsAt);
+  const currentReplicas = Math.max(1, node.replicas);
+  const replicasAlone = findSmallestClearing(
+    currentReplicas,
+    (replicas) => clearsAt(replicas, shards),
+    CAPACITY_SEARCH_GIVE_UP_AT,
+  );
+  if (replicasAlone !== undefined) return { replicas: replicasAlone };
+
+  const joint =
+    shards > 1 && shardParamKey !== undefined
+      ? findSmallestClearing(
+          Math.max(shards + 1, currentReplicas),
+          (count) => clearsAt(count, count),
+          CAPACITY_SEARCH_GIVE_UP_AT,
+        )
+      : undefined;
+  if (joint !== undefined && shardParamKey !== undefined) {
+    return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
+  }
+
+  throw new FixUnreachable(
+    `resolveFix: "${rule.id}" has no capacity fix within reach for "${subject.id}"`,
+    readUnreachableReason(solveAt(CAPACITY_SEARCH_GIVE_UP_AT, shards), node.id, subject, kind),
+    subject,
+  );
 };
 
 /**
@@ -613,27 +406,6 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
   return { kind: "node", nodeId: endpoint === "from" ? edge.from.nodeId : edge.to.nodeId };
 };
 
-/** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */
-const getFixedCapacity = (
-  context: FixContext,
-  valueFrom: NonNullable<Fix["valueFrom"]>,
-): CapacityFix => {
-  switch (valueFrom.kind) {
-    case "replicasForUtilisation":
-      return getReplicasForUtilisation(context);
-    case "replicasForTimeoutRate":
-      return getReplicasForTimeoutRate(context);
-    case "scaleOutSearch":
-      return findCapacityBySearch(context);
-    default:
-      // `callerWait` is the only remaining kind, and it names `timeoutMs`
-      // rather than `replicas`.
-      throw new Error(
-        `resolveFix: "${context.rule.id}" fixes "replicas" from a "${valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
-      );
-  }
-};
-
 /**
  * What a fix on a node changes. `replicas` is the only node field any shipped
  * rule names, and a capacity search may raise `shards` with it when replicas
@@ -656,7 +428,13 @@ const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Co
     return [{ op: "setReplicas", nodeId, replicas: getClearingThreshold(stated, fix.field) }];
   }
 
-  const capacity = getFixedCapacity(context, fix.valueFrom);
+  if (fix.valueFrom.kind === "callerWait") {
+    throw new Error(
+      `resolveFix: "${rule.id}" fixes "replicas" from a "callerWait" value source, which resolveFix cannot build a command for yet`,
+    );
+  }
+
+  const capacity = findClearingCapacity(context, fix.valueFrom.kind);
   const commands: Command[] = [{ op: "setReplicas", nodeId, replicas: capacity.replicas }];
   if (capacity.shard) {
     commands.push({
@@ -770,6 +548,21 @@ export const resolveFix = (
 };
 
 /**
+ * One size for each node. Two callers of one node can each ask for their own, and only the
+ * largest clears both.
+ */
+const keepLargestSize = (commands: readonly Command[]): Command[] => {
+  const largest = new Map<string, number>();
+  commands.forEach((command) => {
+    if (command.op !== "setReplicas") return;
+    largest.set(command.nodeId, Math.max(largest.get(command.nodeId) ?? 0, command.replicas));
+  });
+  return commands.filter(
+    (command) => command.op !== "setReplicas" || command.replicas === largest.get(command.nodeId),
+  );
+};
+
+/**
  * `resolveFix` for every subject one finding names, as the single `Command`
  * that applying "the fix" for that finding actually is.
  *
@@ -789,16 +582,15 @@ export const resolveFixForFinding = (
 ): Command => {
   const seen = new Set<string>();
   const solveAtTraffic = buildTrafficSolver(design, input, components);
-  const commands = finding.subjects
-    .flatMap((subject) =>
-      resolveFix(rule, subject, design, components, solution, input, solveAtTraffic),
-    )
-    .filter((command) => {
-      const key = JSON.stringify(command);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  const resolved = finding.subjects.flatMap((subject) =>
+    resolveFix(rule, subject, design, components, solution, input, solveAtTraffic),
+  );
+  const commands = keepLargestSize(resolved).filter((command) => {
+    const key = JSON.stringify(command);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 
   const [only, ...rest] = commands;
   if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s finding named no subjects`);
