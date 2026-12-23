@@ -805,14 +805,23 @@ export const bindRepository = (
 
     startBranch: async (name: string, from?: string) => {
       await ready;
+      // The refusal comes out sideways, as `dropBranch`'s answer does, because the queue swallows.
+      const outcome: { refusal?: unknown } = {};
       await enqueue(async () => {
         // Branching from where you stand carries the working tree with it,
         // uncommitted work included — which is what somebody means by "not on
         // main after all". From anywhere else it is a checkout, and
         // `createBranch` records why the two cannot be the same call.
-        await createBranch(workspaceId, repositoryId, name, from);
+        try {
+          await createBranch(workspaceId, repositoryId, name, from);
+        } catch (error) {
+          outcome.refusal = error;
+          return;
+        }
         await refresh();
       });
+      // The caller moves the address to the branch, so it has to know that there is one.
+      if (outcome.refusal !== undefined) throw outcome.refusal;
     },
 
     dropBranch: async (name: string) => {
