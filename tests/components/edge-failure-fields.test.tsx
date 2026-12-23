@@ -89,7 +89,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge goes back to synchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await chooseCall(/^Sync$/);
+    await chooseCall(/^Synchronous$/);
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("awaited");
@@ -98,7 +98,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge becomes plain asynchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await chooseCall(/^Async$/);
+    await chooseCall(/^Asynchronous$/);
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("awaited");
