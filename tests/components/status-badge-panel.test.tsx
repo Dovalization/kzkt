@@ -242,13 +242,21 @@ describe("the kept panel of an issue", () => {
     expect(tap.store?.getState().kept).toBeDefined();
   });
 
-  it("gives the focus to the selection's menu after Apply, where the panel goes with its issue", async () => {
+  it.each([
+    ["the selection's menu", "expanded", "More actions"],
+    ["the control that shows the inspector, where it is closed", "collapsed", "Show the inspector"],
+  ])("gives the focus to %s after Apply", async (_where, state, target) => {
     render(
       <CanvasProviders scene={oneReplicaStore}>
         <CaptureInteraction />
         <StatusBadgeTooltip hostRef={hostRef} />
-        <button type="button" data-selection-actions="">
-          More actions
+        <div data-state={state}>
+          <button type="button" data-selection-actions="">
+            More actions
+          </button>
+        </div>
+        <button type="button" data-inspector-toggle="">
+          Show the inspector
         </button>
       </CanvasProviders>,
     );
@@ -272,7 +280,7 @@ describe("the kept panel of an issue", () => {
       expect(tap.store?.getState().kept).toBeUndefined();
     });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: target })).toHaveFocus();
     });
   });
 });

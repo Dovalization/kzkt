@@ -21,7 +21,7 @@ import { buildRenderableNodes } from "@/render/graph-layer";
 import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
-import { findSelectionActions } from "./find-selection-actions";
+import { findFocusForSelection } from "./find-selection-actions";
 import { useFindings } from "./findings-provider";
 import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
@@ -194,7 +194,11 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
         {body}
         {pressable && hasFix && (
           <div className="flex justify-end">
-            <FixAction finding={pressable} rule={rule} findFocusAfterApply={findSelectionActions} />
+            <FixAction
+              finding={pressable}
+              rule={rule}
+              findFocusAfterApply={findFocusForSelection}
+            />
           </div>
         )}
       </PanelCardBody>
