@@ -10,7 +10,8 @@ const finding = (ruleId: string, nodeIds: string[]): Finding => ({
   subjects: nodeIds.map((id) => ({ kind: "node", id })),
   title: ruleId,
   message: `${ruleId} message`,
-  explain: "",
+  meaning: "",
+  howToFix: "",
 });
 
 const nodes = {
