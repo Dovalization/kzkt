@@ -58,6 +58,10 @@ describe("diffDesigns", () => {
     expect(isEmptyDiff(diffDesigns(CHAIN, CHAIN))).toBe(true);
   });
 
+  it("says nothing about owners that are equal but were read twice", () => {
+    expect(diffDesigns(CHAIN, structuredClone(CHAIN)).ownersChanged).toEqual([]);
+  });
+
   it("reports a node added and a node removed, not one of each as a change", () => {
     const grown = after({
       op: "addNode",
