@@ -192,6 +192,35 @@ export const EdgeTitle: Story = {
   },
 };
 
+const CARRIED = [
+  { readRps: 6200, writeRps: 3400 },
+  { readRps: 9100, writeRps: 58 },
+  { readRps: 58, writeRps: 9100 },
+  { readRps: 0, writeRps: 684 },
+  { readRps: 2300, writeRps: 0 },
+] as const;
+
+/** What an edge carries, in the place of the meter. The smallest part here is under 1%. */
+export const CarriedBars: Story = {
+  render: () => (
+    <div data-size="card" className="flex w-72 flex-col gap-2">
+      {CARRIED.map(({ readRps, writeRps }) => (
+        <LoadBar
+          key={`${String(readRps)}-${String(writeRps)}`}
+          readRps={readRps}
+          writeRps={writeRps}
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const parts = [...canvasElement.querySelectorAll('[data-slot="load-bar-part"]')];
+    const widths = parts.map((part) => part.getBoundingClientRect().width);
+
+    await expect(Math.min(...widths)).toBeGreaterThanOrEqual(3);
+  },
+};
+
 export const NotesAndTags: Story = {
   render: () => (
     <div className="flex flex-col">
