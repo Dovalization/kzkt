@@ -63,6 +63,9 @@ describe("BranchDialog", () => {
       "There is already a branch called scale-up.",
     );
     expect(barTone()).toBe("neutral");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAccessibleDescription(
+      /already a branch called scale-up/,
+    );
     expect(onStart).not.toHaveBeenCalled();
   });
 });
