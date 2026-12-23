@@ -1,4 +1,4 @@
-import { RequestClassKindTag } from "@/components/canvas/inspector/request-class-kind-tag";
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -43,7 +43,10 @@ const FILL_OF_STATUS: Partial<Record<NodeStatus, string>> = {
   saturated: "bg-status-saturated/55",
 };
 
-/** Text of 12 px needs a contrast of 4.5 on the fill, which 55% does not give (3.6 against 4.8). */
+/**
+ * Text of 12 px needs a contrast of 4.5 on the fill. The blue gives 3.6 at 55% and 4.8 at 45%.
+ * The orange and the red of a status give 4.6 and 5.3 at 55%, so they stay there.
+ */
 const METER_FILL = "bg-(--canvas-gauge)/45";
 
 const TRACK = "relative h-4.5 w-full shrink-0 bg-(--canvas-meter-track) in-data-[size=card]:h-4";
