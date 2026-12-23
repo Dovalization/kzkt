@@ -254,6 +254,19 @@ describe("isDisjoint", () => {
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
   });
 
+  it("is true when each side added a node of its own", () => {
+    const mine = after({
+      op: "addNode",
+      node: { id: "cache", componentId: "cache", replicas: 1 },
+    });
+    const theirs = after({
+      op: "addNode",
+      node: { id: "queue", componentId: "queue", replicas: 1 },
+    });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
+  });
+
   it("is false when both moved the same node's replicas", () => {
     const mine = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
     const theirs = after({ op: "setReplicas", nodeId: "db", replicas: 9 });
