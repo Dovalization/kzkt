@@ -98,7 +98,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     open("call");
 
     await user.click(callField());
-    await user.click(await screen.findByRole("menuitem", { name: "Confirm Sync" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Confirm Synchronous" }));
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("provenance");
@@ -110,7 +110,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     open("call");
 
     await user.click(callField());
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Async$/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Asynchronous$/ }));
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("provenance");

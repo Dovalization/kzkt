@@ -138,7 +138,7 @@ describe("the label of an edge, in its header", () => {
     const user = userEvent.setup();
     open("fetch line items");
 
-    screen.getByRole("button", { name: "Call: Sync" }).focus();
+    screen.getByRole("button", { name: "Call: Synchronous" }).focus();
     await user.tab();
     expect(labelButton("fetch line items")).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -159,20 +159,20 @@ describe("the call of an edge, in its header", () => {
     const user = userEvent.setup();
     open();
 
-    screen.getByRole("button", { name: "Call: Sync" }).focus();
+    screen.getByRole("button", { name: "Call: Synchronous" }).focus();
     await user.keyboard("{Enter}");
     const items = await screen.findAllByRole("menuitemradio");
 
     expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
-      "Sync",
-      "Async",
+      "Synchronous",
+      "Asynchronous",
       "Awaited",
     ]);
     expect(screen.getByRole("menuitemradio", { name: "Awaited" })).toHaveAccessibleDescription(
-      "Async, and the caller waits for the reply.",
+      "Asynchronous, and the caller waits for a reply",
     );
     await user.keyboard("{ArrowDown}{Enter}");
 
-    expect(await screen.findByRole("button", { name: "Call: Async" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Call: Asynchronous" })).toBeVisible();
   });
 });
