@@ -2,7 +2,7 @@
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { RING_TONE } from "@/shared/lib/colours";
+import { WINDOW_RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import type { ScreenRect } from "@/board/picking";
@@ -14,7 +14,7 @@ import type { ComponentProps, ReactNode, RefObject } from "react";
  * pass to be HTML over the canvas.
  *
  * The tone is the point of the edge. A panel is keyed to the mark that raised it, so the ring is
- * `RING_TONE` rather than the neutral `ring-foreground/10`. The disc and its explanation cannot
+ * `WINDOW_RING_TONE` rather than the neutral `ring-foreground/10`. The disc and its explanation cannot
  * disagree about what red means.
  */
 interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
@@ -54,7 +54,7 @@ const HOVER_PANEL_WIDTH = {
 export function HoverPanel({ tone, width = "wide", className, ...props }: HoverPanelProps) {
   return (
     <TooltipContent
-      className={cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width], RING_TONE[tone], className)}
+      className={cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width], WINDOW_RING_TONE[tone], className)}
       {...props}
     />
   );
@@ -97,7 +97,7 @@ export function MarkTooltip({
   };
 
   if (kept) {
-    const shell = cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width ?? "wide"], RING_TONE[tone]);
+    const shell = cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width ?? "wide"], WINDOW_RING_TONE[tone]);
     // A press on the board is the board's to read: it keeps another mark's panel or closes this one.
     const handleOpenChange = (open: boolean, details: { reason: string; event: Event }) => {
       const { target } = details.event;
