@@ -1,14 +1,5 @@
-# The check this repo already had, run by something other than a person
-# remembering to.
-#
-# `pnpm check` is the whole gate locally, so CI runs it rather than a
-# re-listed sequence of its parts — a workflow that enumerates the steps
-# itself drifts from the script the moment either changes, and then green
-# means two different things depending on where you ran it.
-#
-# The story suite does not run here. On this runner the browser lost its
-# connection to the suite's server partway through, so the suite runs on the
-# Mac before each push instead (`.husky/pre-push`, ADR-043).
+# A pull request runs what its change can reach, in parallel jobs. A push to main runs every
+# suite whole, split over several machines. `required` is the one check the branch rule asks for.
 name: check
 
 on:
@@ -16,43 +7,164 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
-  # A second push to the same branch cancels the first — the older answer is
-  # about a commit nobody is waiting on any more.
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # None of these authenticate anything here. `auth.config.ts` throws without them, and
+  # AUTH_SECRET and WORKSPACE_KEY_SECRET only have to clear the 32-character floor in `env.ts`.
+  AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
+  AUTH_GITHUB_ID: ci
+  AUTH_GITHUB_SECRET: ci
+  WORKSPACE_KEY_SECRET: this-is-not-a-key-secret-it-only-has-to-be-long-enough
+
 jobs:
-  check:
+  select:
     runs-on: ubuntu-latest
-    # A ceiling for the whole job. The default is six hours, which is not a
-    # timeout so much as a licence for a hung step to burn a day of minutes.
-    timeout-minutes: 30
-
-    env:
-      # None of these authenticate anything here — they exist because
-      # `auth.config.ts` throws without them, which is what makes a missing
-      # secret a failed build rather than a broken sign-in later. AUTH_SECRET
-      # and WORKSPACE_KEY_SECRET only have to clear the 32-character floor in
-      # `env.ts`.
-      AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
-      AUTH_GITHUB_ID: ci
-      AUTH_GITHUB_SECRET: ci
-      WORKSPACE_KEY_SECRET: this-is-not-a-key-secret-it-only-has-to-be-long-enough
-
+    timeout-minutes: 5
+    outputs:
+      prose-only: ${{ steps.pull-request.outputs.prose-only || 'false' }}
+      unit: ${{ steps.pull-request.outputs.unit || 'all' }}
+      stories: ${{ steps.pull-request.outputs.stories || 'all' }}
+      journeys: ${{ steps.pull-request.outputs.journeys || 'all' }}
+      build: ${{ steps.pull-request.outputs.build || 'true' }}
+      related-files: ${{ steps.pull-request.outputs.related-files }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      # Reads the version from `packageManager` in package.json, so CI and a
-      # laptop cannot disagree about which pnpm ran.
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-
+        if: github.event_name == 'pull_request'
+        with:
+          # The diff against the base needs the history between the two.
+          fetch-depth: 0
+      # Node runs the script as it is: it imports only Node's own modules, and Node strips its types.
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        if: github.event_name == 'pull_request'
         with:
           node-version: 24
-          cache: pnpm
+      - name: Select the checks this change can reach
+        if: github.event_name == 'pull_request'
+        id: pull-request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/select-checks.ts "$BASE_SHA"
 
-      - run: pnpm install --frozen-lockfile
+  static:
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm build:registry
+      - run: pnpm format:check
+      - run: pnpm check:ste
+      - name: The tests that read prose
+        if: needs.select.outputs.prose-only == 'true'
+        run: >-
+          pnpm exec vitest run --project node tests/docs-links.test.ts
+          tests/docs-citations.test.ts tests/event-simulation/error-table.test.ts
+          scripts/check-code-style.test.ts scripts/check-ste-terms.test.ts
+      - if: needs.select.outputs.prose-only != 'true'
+        run: pnpm lint
+      - if: needs.select.outputs.prose-only != 'true'
+        run: pnpm typecheck
+      - if: needs.select.outputs.prose-only != 'true'
+        run: pnpm check:style-rules
 
-      - name: Check
-        run: pnpm check
+  unit:
+    needs: select
+    if: needs.select.outputs.unit != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.select.outputs.unit == 'all' && '[1, 2, 3]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm build:registry
+      - name: The whole suite, a third of it
+        if: needs.select.outputs.unit == 'all'
+        run: pnpm exec vitest run --project node --project dom --shard=${{ matrix.shard }}/3
+      - name: The tests related to the change
+        if: needs.select.outputs.unit == 'related'
+        env:
+          RELATED_FILES: ${{ needs.select.outputs.related-files }}
+        # One path per word: no path in this repository has a space.
+        run: pnpm exec vitest related --run --passWithNoTests --project node --project dom $RELATED_FILES
+
+  stories:
+    needs: select
+    if: needs.select.outputs.stories != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.select.outputs.stories == 'all' && '[1, 2]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+        with:
+          browser: "true"
+      - run: pnpm build:registry
+      - name: Every story, half of them
+        if: needs.select.outputs.stories == 'all'
+        run: pnpm exec vitest run --project stories --shard=${{ matrix.shard }}/2
+      - name: The stories related to the change
+        if: needs.select.outputs.stories == 'related'
+        env:
+          RELATED_FILES: ${{ needs.select.outputs.related-files }}
+        run: pnpm exec vitest related --run --passWithNoTests --project stories $RELATED_FILES
+
+  journeys:
+    needs: select
+    if: needs.select.outputs.journeys != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+        with:
+          browser: "true"
+      - run: pnpm test:journeys
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: journey-traces
+          path: test-results/
+          retention-days: 7
+
+  build:
+    needs: select
+    if: needs.select.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+
+  # Green only when each job that ran is green. A job the selection skipped counts as passed, and
+  # `always()` keeps this job from being skipped with it, which would leave the rule waiting.
+  required:
+    needs: [select, static, unit, stories, journeys, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every needed job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
