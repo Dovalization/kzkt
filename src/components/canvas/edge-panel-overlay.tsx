@@ -28,7 +28,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
-import { useInteraction } from "./interaction-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 
@@ -62,7 +62,10 @@ const STATUS_DETAIL: Partial<Record<EdgeStatus, (track: FlowTrack) => string>> =
  * test; `hover-target.ts` records what point this one uses and why.
  */
 export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
-  const hovered = useInteraction((state) => state.hovered);
+  const resting = useInteraction((state) => state.hovered);
+  const kept = useInteraction((state) => state.kept);
+  const interaction = useInteractionStore();
+  const hovered = kept?.mark ?? resting;
   // The declaration follows the selection, which is the signal for "this is the edge I am working on".
   // The panel lives only while hovering, so the screen anchor it was measured against is never stale.
   const selectedEdges = useInteraction((state) => state.selection.edges);
@@ -76,6 +79,13 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
 
   // A disc and a line raise the same panel: one component, one ring, one subject.
   if (!isEdgeHovered || !content) return null;
+
+  const keptPanel = kept && {
+    isFromKeyboard: kept.isFromKeyboard,
+    onDismiss: () => {
+      interaction.getState().setKept(undefined);
+    },
+  };
 
   return (
     <MarkTooltip
@@ -95,6 +105,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
        */
       side={hovered.panelSide}
       align="center"
+      kept={keptPanel}
     >
       {content.body}
     </MarkTooltip>

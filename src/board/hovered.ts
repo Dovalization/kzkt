@@ -8,6 +8,16 @@ import type { EdgeSide } from "kzkt/design/design";
  */
 
 /**
+ * A mark whose panel was kept open, by a press on the mark or by Enter on the selection. A kept
+ * panel holds its links and buttons, so it is a popover and not a tooltip. It closes on Escape, on
+ * a press elsewhere and when the camera moves, because it stands at a point of the screen.
+ */
+export interface KeptMark {
+  mark: Extract<Hovered, { kind: "badgeGroup" | "edge" | "edgeBadge" }>;
+  isFromKeyboard: boolean;
+}
+
+/**
  * What the pointer is over, at rest.
  *
  * Steppers resolve to their node: a hover is about which THING you are

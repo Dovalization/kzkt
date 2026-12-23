@@ -13,6 +13,7 @@ import {
   buildBoardShowing,
   findNodesInScreenRect,
   getHitNodeId,
+  type Hit,
   pickAt,
   toScreenRect,
 } from "@/board/picking";
@@ -390,6 +391,14 @@ export function attachViewportControls({
       buildCurrentBoardShowing(),
     );
 
+    // A press on a mark keeps its panel open, and neither selects nor drags what is under it.
+    const isMark = hit?.kind === "badgeGroup" || hit?.kind === "edgeBadge";
+    if (isMark && event.button === 0) {
+      keepPanel(hit, point, false);
+      return;
+    }
+    interaction.getState().setKept(undefined);
+
     if (!hit) {
       interaction.getState().setGesture({
         kind: "marquee",
@@ -500,6 +509,50 @@ export function attachViewportControls({
     );
     setSelection(outcome.selection);
     if (outcome.gesture) setGesture(outcome.gesture);
+  };
+
+  const keepPanel = (hit: Hit, point: Point, isFromKeyboard: boolean) => {
+    const mark = buildHoverTarget(
+      hit,
+      design.getState().design,
+      components,
+      buildCurrentProjector(),
+      point,
+      buildCurrentBoardShowing(),
+    );
+    const isKeepable =
+      mark?.kind === "badgeGroup" || mark?.kind === "edge" || mark?.kind === "edgeBadge";
+    if (!isKeepable) return;
+
+    interaction.getState().setHovered(undefined);
+    interaction.getState().setKept({ mark, isFromKeyboard });
+  };
+
+  /**
+   * Enter on one selected node or edge keeps the panel of its worst mark open, with the focus in
+   * it. A node with no mark keeps Enter for whatever else reads it.
+   */
+  const onPanelKey = (event: KeyboardEvent) => {
+    const isPlainEnter = event.key === "Enter" && !event.metaKey && !event.ctrlKey;
+    if (!isPlainEnter || event.target !== document.body) return;
+    const { selection, gesture } = interaction.getState();
+    const count = selection.nodes.size + selection.edges.size + selection.groups.size;
+    if (gesture.kind !== "idle" || count !== 1) return;
+
+    const [nodeId] = selection.nodes;
+    const [edgeId] = selection.edges;
+    const showing = buildCurrentBoardShowing();
+    const hasNodeMark = nodeId !== undefined && showing.badgeGroupCounts?.has(nodeId) === true;
+    const hit: Hit | undefined = hasNodeMark
+      ? { kind: "badgeGroup", nodeId, index: 0 }
+      : edgeId === undefined
+        ? undefined
+        : { kind: "edge", edgeId };
+    if (!hit) return;
+
+    event.preventDefault();
+    const { width, height } = getScreenSize();
+    keepPanel(hit, { x: width / 2, y: height / 2 }, true);
   };
 
   /** The events that `onMenuKey` sends, which address the selection and hit nothing. */
@@ -842,6 +895,7 @@ export function attachViewportControls({
   host.addEventListener("contextmenu", onContextMenu);
   // The window, because nothing on the board can hold the focus.
   window.addEventListener("keydown", onMenuKey);
+  window.addEventListener("keydown", onPanelKey);
   host.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     const { hovered, setHovered } = interaction.getState();
@@ -859,6 +913,7 @@ export function attachViewportControls({
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("contextmenu", onContextMenu);
     window.removeEventListener("keydown", onMenuKey);
+    window.removeEventListener("keydown", onPanelKey);
     host.removeEventListener("dblclick", onDoubleClick);
     host.removeEventListener("pointermove", onPointerMove);
     host.removeEventListener("pointerleave", onPointerLeave);
