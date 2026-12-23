@@ -6,6 +6,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useContext,
   useEffect,
 } from "react";
 
@@ -28,6 +29,7 @@ import {
 } from "@/board/subject-links";
 import { ArrowTo } from "@/components/ui/arrow-to";
 import { EdgeIcon, TYPE_ICON } from "@/components/ui/icons";
+import { PlainNamesContext } from "@/components/ui/plain-names";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
@@ -108,6 +110,7 @@ export function SubjectLink({ subject, onSelect, isOneLine = false, className }:
   const edges = useDesign((state) => state.design.edges);
   const design = { nodes, edges };
 
+  const isPlain = useContext(PlainNamesContext);
   const subjectId = getSubjectId(subject);
   const subjectKind = subject.kind;
   useEffect(() => {
@@ -158,6 +161,10 @@ export function SubjectLink({ subject, onSelect, isOneLine = false, className }:
   ) : (
     <GroupName groupId={subject.groupId} />
   );
+
+  if (isPlain) {
+    return <span className={cn("font-medium text-foreground", className)}>{content}</span>;
+  }
 
   return (
     <button

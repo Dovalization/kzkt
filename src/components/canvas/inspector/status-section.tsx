@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
+import { PlainNamesContext } from "@/components/ui/plain-names";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -198,13 +199,12 @@ export function StatusSection({
     wordRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus();
   }, [isCompact]);
 
-  return (
+  const section = (
     <div
       data-slot="status-section"
       data-size={size}
       data-name-as={nameAs}
       data-compact={isCompact}
-      inert={isText}
       onFocus={recordWhereTheFocusIs}
       // A card is itself a link, so no name in it looks like one.
       className={cn("flex flex-col py-3", isText && "**:no-underline")}
@@ -273,6 +273,8 @@ export function StatusSection({
       )}
     </div>
   );
+
+  return <PlainNamesContext value={isText}>{section}</PlainNamesContext>;
 }
 
 /** Text that its column cuts, with the whole of it on a hover or a focus, as a cut name has. */
