@@ -37,6 +37,9 @@ describe("a new design in a repository that cannot be made", () => {
 
     expect(barTone()).toBe("neutral");
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveAccessibleDescription(
+      /already has a design called checkout/,
+    );
   });
 
   it("turns its bar red where the whole action failed", async () => {

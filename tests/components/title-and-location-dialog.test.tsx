@@ -152,6 +152,9 @@ describe("the title and location dialog", () => {
     await saveAs("");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A design needs a title.");
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveAccessibleDescription(
+      "A design needs a title.",
+    );
     expect(barTone()).toBe("neutral");
   });
 

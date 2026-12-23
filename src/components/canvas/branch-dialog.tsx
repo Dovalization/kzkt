@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { GitBranchPlus } from "lucide-react";
 
@@ -91,6 +91,8 @@ export function BranchDialog({
   };
 
   const name = toBranchName(typed);
+  const nameErrorId = useId();
+  const isNameWrong = failure?.isWhole === false;
 
   const onSubmit = () => {
     if (isCreating) return;
@@ -143,25 +145,33 @@ export function BranchDialog({
         </DialogDescription>
 
         <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Name</span>
-            <Input
-              autoFocus
-              aria-invalid={failure?.isWhole === false}
-              value={typed}
-              placeholder="scale-up"
-              onChange={(event) => {
-                setTyped(event.target.value);
-              }}
-              onKeyDown={onKeyDown}
-            />
+          <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1">
+              <span className="text-sm text-muted-foreground">Name</span>
+              <Input
+                autoFocus
+                value={typed}
+                placeholder="scale-up"
+                aria-invalid={isNameWrong}
+                aria-describedby={isNameWrong ? nameErrorId : undefined}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                }}
+                onKeyDown={onKeyDown}
+              />
+            </label>
+            {isNameWrong && (
+              <p id={nameErrorId} role="alert" className="text-sm text-destructive">
+                {failure.reason}
+              </p>
+            )}
             {/* Only when it differs, so the ordinary case says nothing. */}
             {name !== typed && (
               <span className="text-xs text-muted-foreground-subtle">
                 git will take this as <BranchName>{name}</BranchName>.
               </span>
             )}
-          </label>
+          </div>
 
           {/*
             Always the same control, disabled when it has nothing to offer.
@@ -201,7 +211,7 @@ export function BranchDialog({
           </label>
         </div>
 
-        {failure && (
+        {failure?.isWhole && (
           <p role="alert" className="text-sm text-destructive">
             {failure.reason}
           </p>
