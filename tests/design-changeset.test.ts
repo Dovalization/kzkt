@@ -45,7 +45,8 @@ const CHAIN: Design = {
       // A stated entry, so `unsetProvenance` has one to remove.
       provenance: { replicaCapacityRps: { source: "measured" } },
     },
-    { id: "db", componentId: "nosql-store", replicas: 1 },
+    // An autoscaler, so `unsetAutoscale` has one to remove.
+    { id: "db", componentId: "nosql-store", replicas: 1, autoscale: { maxReplicas: 4 } },
   ],
   edges: [
     edge("client-api", "client", "api"),
