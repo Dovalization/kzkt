@@ -10,6 +10,7 @@ import {
 } from "kzkt/simulation/traffic-sweep";
 
 import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
+import { findStatusExplanation } from "@/board/status-explanations";
 import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -23,6 +24,7 @@ import {
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
+import { useFindings } from "../findings-provider";
 import { useHeadroom } from "../headroom-provider";
 import {
   BASE_FACTOR,
@@ -84,6 +86,8 @@ interface StatusDetailInput {
   /** The share of requests that fail, coloured, when they fail behind a quiet status. */
   failure: ReactNode;
   cause: NodeCause | undefined;
+  /** The message of the rule that explains the status, which the board's panel says too. */
+  explanation: string | undefined;
 }
 
 export interface StatusLimits {
@@ -161,7 +165,13 @@ const getStatusMeaning = (status: NodeStatus, cause: NodeCause | undefined): str
  * The panel of the status: the utilisation, what the status means, and the cause with its node
  * inline. The bar above it shows where the node sheds, so no row repeats the thresholds.
  */
-const buildStatusDetail = ({ status, limits, failure, cause }: StatusDetailInput): ReactNode => {
+const buildStatusDetail = ({
+  status,
+  limits,
+  failure,
+  cause,
+  explanation,
+}: StatusDetailInput): ReactNode => {
   const causeSentence = cause && <NodeCauseSentence cause={cause} />;
   if (status === "down") {
     return (
@@ -174,7 +184,7 @@ const buildStatusDetail = ({ status, limits, failure, cause }: StatusDetailInput
 
   const { utilisation, shedAbove, rateLimitNote } = limits;
   const utilisationText = formatUtilisation(utilisation, shedAbove);
-  const meaning = failure ? FAILING_MEANING : getStatusMeaning(status, cause);
+  const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
   const utilisationTone = getStatusTone(status);
   return (
     <>
@@ -223,6 +233,7 @@ const withCause = (
   now: HealthCellWords,
   { failedShare, cause, status, limits }: HealthCellsInput,
   design: Design,
+  explanation: string | undefined,
 ): HealthCellWords => {
   const failure = failedShare && (
     <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
@@ -243,7 +254,7 @@ const withCause = (
     }),
     name: causeWords ? `${name}, ${formatCause(causeWords, design)}` : name,
     cause: causeWords && <CauseLine {...causeWords} />,
-    detail: buildStatusDetail({ status, limits, failure, cause }),
+    detail: buildStatusDetail({ status, limits, failure, cause, explanation }),
   };
 };
 
@@ -661,11 +672,13 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 /** The words of the three cells of a node's health card. */
 export function useHealthCells(input: HealthCellsInput): HealthCells {
   const { design } = useSolveInput();
+  const findings = useFindings();
   const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  const now = withCause(buildNowCell(input), input, design);
+  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
+  const now = withCause(buildNowCell(input), input, design, explanation);
 
   return { cells: [now, headroom, dies] };
 }
