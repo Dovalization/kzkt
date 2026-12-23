@@ -202,6 +202,13 @@ describe("addEdge", () => {
     );
   });
 
+  it("refuses the id of an edge that is in the design", () => {
+    expect(() => apply(chain(), { op: "addEdge", edge: edge("api-db", "client", "db") })).toThrow(
+      /already in this design/,
+    );
+  });
+});
+
 describe("patchEdge", () => {
   const withTimeout = () =>
     apply(chain(), {
