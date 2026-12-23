@@ -1463,6 +1463,8 @@ The inspector shows three groups, in this order:
      right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
      limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
      or a focus on the row opens its panel.
+   - The headroom comes from the design's own traffic, and the slider does not change it. A node
+     that gives way at the traffic of now reads "at its limit now", and its panel keeps the factor.
    - A node that is down or has no traffic has no Resilience section. A component with no
      capacity of its own has none either.
    - The cause explains the word that the board shows, and only when the figure does not say it.

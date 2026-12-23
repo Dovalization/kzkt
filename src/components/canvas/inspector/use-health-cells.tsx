@@ -323,6 +323,9 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
   const point = headroom.points?.find((candidate) => candidate.nodeId === nodeId);
   const range = headroom.nodeRanges.get(nodeId) ?? NO_SOLVES_YET;
 
+  // The ladder ignores the slider, so a node can already be past the limit that its factor names.
+  const isPastItsLimitNow = !QUIET_STATUSES.includes(status);
+
   const buildSettled = (): SettledHeadroomCell => {
     const base = { kind: "headroom" as const, label: "Headroom" };
 
@@ -342,7 +345,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           compactFigure: figure,
           caption: NO_LIMIT_REACHED,
           name: `Headroom ${spokenFigure}, ${NO_LIMIT_REACHED}`,
-          answer: `no limit up to ${CEILING}`,
+          answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : `no limit up to ${CEILING}`,
           heading: (
             <>
               Headroom{" "}
@@ -375,7 +378,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         compactFigure: figure,
         caption,
         name: caption ? `Headroom ${figure}, ${caption}` : `Headroom ${figure}`,
-        answer: formatLimitAnswer(point.status, figure),
+        answer: isPastItsLimitNow ? AT_ITS_LIMIT_NOW : formatLimitAnswer(point.status, figure),
         heading: (
           <>
             Headroom{" "}
