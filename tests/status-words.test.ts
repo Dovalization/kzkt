@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { describeRateLimit, formatUtilisationReading } from "@/components/canvas/inspector/status";
+import {
+  describeRateLimit,
+  findClassesAboveTheirLimit,
+  formatUtilisationReading,
+} from "@/components/canvas/inspector/status";
 
 /**
  * A79: a state word sat beside a figure of load, and nothing said where each state starts.
@@ -23,5 +27,37 @@ describe("describeRateLimit", () => {
     expect(describeRateLimit({ byRequestClass: { checkout: 10 } })).toBe(
       "Refuses above its rate limit for each request class.",
     );
+  });
+});
+
+describe("findClassesAboveTheirLimit", () => {
+  const requestClasses = [
+    { id: "orders", label: "Orders", entryNodeId: "client", traffic: { share: 0.4 } },
+    { id: "browse", label: "Browsing", entryNodeId: "client", traffic: { share: 0.6 } },
+  ];
+  const at = (orders: number, browse: number) => ({
+    orders: { offeredRps: orders, throughputRps: orders, errorRate: 0 },
+    browse: { offeredRps: browse, throughputRps: browse, errorRate: 0 },
+  });
+
+  it("gives each class that arrives above its own limit, what arrives over the limit", () => {
+    const limit = { byRequestClass: { orders: 200 }, default: 400 };
+    expect(findClassesAboveTheirLimit(limit, at(420, 780), requestClasses)).toEqual([
+      { label: "Orders", reading: "420 / 200 rps" },
+      { label: "Browsing", reading: "780 / 400 rps" },
+    ]);
+  });
+
+  it("leaves out a class within its limit, and one with no limit", () => {
+    expect(
+      findClassesAboveTheirLimit({ byRequestClass: { orders: 200 } }, at(420, 780), requestClasses),
+    ).toEqual([{ label: "Orders", reading: "420 / 200 rps" }]);
+    expect(
+      findClassesAboveTheirLimit({ byRequestClass: { orders: 500 } }, at(420, 780), requestClasses),
+    ).toEqual([]);
+  });
+
+  it("gives nothing for a limit on all traffic, which the sentence names", () => {
+    expect(findClassesAboveTheirLimit(100, at(420, 780), requestClasses)).toEqual([]);
   });
 });
