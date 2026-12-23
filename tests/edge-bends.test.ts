@@ -421,15 +421,20 @@ describe("sliding a segment", () => {
  * to a different question.
  */
 describe("a route with no room", () => {
-  const apart = (gap: number): Design => ({
+  const apart = (gap: number, drop = 0): Design => ({
     ...design(),
-    layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + gap, y: 0 } },
+    layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + gap, y: drop } },
   });
 
   it("still offers one handle, on the longest segment it has", () => {
     // A 24-unit run between the stubs: under the 36-pixel clearance at zoom 1,
     // so it arrives through the fallback rather than past the filter.
     expect(handlesIn(apart(72))).toHaveLength(1);
+
+    // A step of 20 between two runs of 12, all under the clearance: the step is the longest.
+    const [handle, ...others] = handlesIn(apart(72, 20));
+    expect(others).toHaveLength(0);
+    expect(handle?.isHorizontal).toBe(false);
   });
 
   it("offers the roomy ones instead as soon as there are any", () => {
