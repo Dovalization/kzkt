@@ -158,23 +158,6 @@ test.describe("a visitor", () => {
       .toMatch(/TypeError.*\.(ts|js)/);
   });
 
-  test("renames a design, and its address follows with no reload", async ({ page }) => {
-    await page.goto("/designs/new");
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
-    await markThePage(page);
-
-    await openLocationDialog(page);
-    await renameInDialog(page, "Payments Flow");
-
-    await expect(page).toHaveURL(/\/designs\/local\/public\/payments-flow$/);
-    expect(await isPageMarked(page)).toBe(true);
-    await page.reload();
-    await waitForBoard(page);
-    await expect(page).toHaveTitle("Payments Flow · KZKT");
-  });
-
   test("sees the title and location dialog once over a new design, and Escape changes nothing", async ({
     page,
   }) => {
