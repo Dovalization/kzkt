@@ -1,7 +1,7 @@
 "use client";
 import { toSimpleWorkload } from "kzkt/simulation/workload";
 
-import { RequestClassKindTag } from "./request-class-kind-tag";
+import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";

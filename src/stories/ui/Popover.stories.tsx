@@ -3,7 +3,6 @@ import {
   Popover,
   PopoverContent,
   PopoverDescription,
-  PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -32,12 +31,10 @@ export const Default: Story = {
     <Popover defaultOpen>
       <PopoverTrigger render={<Button variant="outline" />}>Traffic</PopoverTrigger>
       <PopoverContent>
-        <PopoverHeader>
-          <PopoverTitle>WorkloadInput</PopoverTitle>
-          <PopoverDescription>
-            Fixed by the scenario — the mix is fixed, the multiplier is not.
-          </PopoverDescription>
-        </PopoverHeader>
+        <PopoverTitle>WorkloadInput</PopoverTitle>
+        <PopoverDescription>
+          Fixed by the scenario — the mix is fixed, the multiplier is not.
+        </PopoverDescription>
       </PopoverContent>
     </Popover>
   ),
@@ -50,9 +47,7 @@ export const Sides: Story = {
         <Popover key={side} defaultOpen>
           <PopoverTrigger render={<Button variant="outline" />}>{side}</PopoverTrigger>
           <PopoverContent side={side}>
-            <PopoverHeader>
-              <PopoverTitle>Anchored {side}</PopoverTitle>
-            </PopoverHeader>
+            <PopoverTitle>Anchored {side}</PopoverTitle>
           </PopoverContent>
         </Popover>
       ))}
