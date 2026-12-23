@@ -90,18 +90,15 @@ const panelText = () =>
     .join(" ");
 
 describe("the panel of a full pool's mark", () => {
-  it("names the node that the threads wait on as a link, under the load bar", async () => {
+  it("says the rule that explains the status, links the node, and takes no second mark", async () => {
     open();
-    const texts: string[] = [];
-    for (const index of [0, 1, 2]) {
-      hoverBadgeGroup(index);
-      texts.push(panelText());
-      if (screen.queryByText(/Every thread waits on a call/)) break;
-    }
+    // The errors lead the row, so the status mark is the second group.
+    hoverBadgeGroup(1);
 
-    expect(await screen.findByText(/Every thread waits on a call/)).toBeInTheDocument();
+    expect(await screen.findByText(/Each thread of this node waits on a call/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
-    expect(texts.at(-1)).toContain("Pool exhausted");
+    expect(panelText()).toContain("Pool exhausted");
+    expect(panelText()).not.toContain("Thread pool full");
   });
 
   it("stays open as a popover where it is kept, and Escape closes it", async () => {
