@@ -57,3 +57,43 @@ describe("the load bar", () => {
     expect(tick).toBeNull();
   });
 });
+
+const drawCarried = (readRps: number, writeRps: number) => {
+  const { container } = render(<LoadBar readRps={readRps} writeRps={writeRps} />);
+  return {
+    parts: [...container.querySelectorAll<HTMLElement>('[data-slot="load-bar-part"]')],
+    labels: container.querySelector<HTMLElement>('[data-slot="load-bar-labels"]'),
+  };
+};
+
+describe("the bar of what an edge carries", () => {
+  it("says the reads and the writes in words", () => {
+    drawCarried(9100, 480);
+
+    expect(screen.getByRole("img", { name: "Reads 9.1k rps, writes 480 rps" })).toBeInTheDocument();
+  });
+
+  it("gives each kind the width of its share", () => {
+    const { parts } = drawCarried(750, 250);
+
+    expect(parts.map((part) => [part.dataset.kind, part.style.width])).toEqual([
+      ["read", "75%"],
+      ["write", "25%"],
+    ]);
+  });
+
+  it("names two kinds at the two ends", () => {
+    const { labels } = drawCarried(9100, 480);
+
+    expect(labels).toHaveClass("justify-between");
+    expect(labels).toHaveTextContent("R9.1kW480");
+  });
+
+  it("names one kind in the centre, and gives the other no part", () => {
+    const { parts, labels } = drawCarried(0, 684);
+
+    expect(parts.map((part) => part.dataset.kind)).toEqual(["write"]);
+    expect(labels).toHaveClass("justify-center");
+    expect(screen.getByRole("img", { name: "Writes 684 rps" })).toBeInTheDocument();
+  });
+});
