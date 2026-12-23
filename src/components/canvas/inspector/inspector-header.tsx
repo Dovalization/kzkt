@@ -49,6 +49,9 @@ export const splitFigure = (value: string): { figure: string; unit: string } => 
   return { figure: match?.[1] ?? value, unit: match?.[2] ?? "" };
 };
 
+/** A field in the header with the focus, a control with the keyboard's focus, or an open popup. */
+const HOLDS_THE_FORM = 'input:focus, textarea:focus, :focus-visible, [aria-expanded="true"]';
+
 const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,6 +65,10 @@ const canAnimate = (element: Element): element is HTMLElement =>
  *
  * Past a short scroll the header turns compact. The layout changes once, and FLIP plays the change,
  * so only transform moves. Under reduced motion it changes at once.
+ *
+ * The header keeps its form while something in it is edited, as a name or an open menu, or while a
+ * control in it has the keyboard's focus: a change of form draws the field again, and the edit
+ * would lose its text and its selection, or the keyboard its place.
  */
 export function InspectorHeader({ title, canCompact, whole, compact }: InspectorHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
@@ -87,6 +94,7 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
     };
 
     const syncCompactness = () => {
+      if (header.querySelector(HOLDS_THE_FORM)) return;
       const scrolled = scroller.scrollTop;
       const wasCompact = isCompactRef.current;
       // A panel that cannot stay scrolled once the header shrinks would bounce between the two.
@@ -110,10 +118,19 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
     // the top and undoes the change.
     scroller.style.overflowAnchor = "none";
     scroller.addEventListener("scroll", syncCompactness, { passive: true });
+    // An edit that ends gives the header the form of the scroll that it held back. When a field goes, the focus lands on its next holder after focusout, so the form waits a frame.
+    const settle = { frame: 0 };
+    const syncWhenTheFocusSettles = () => {
+      cancelAnimationFrame(settle.frame);
+      settle.frame = requestAnimationFrame(syncCompactness);
+    };
+    header.addEventListener("focusout", syncWhenTheFocusSettles);
     syncCompactness();
 
     return () => {
       scroller.removeEventListener("scroll", syncCompactness);
+      header.removeEventListener("focusout", syncWhenTheFocusSettles);
+      cancelAnimationFrame(settle.frame);
       resizeObserver.disconnect();
       scroller.style.scrollPaddingTop = "";
       scroller.style.overflowAnchor = "";
