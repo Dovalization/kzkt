@@ -122,6 +122,19 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
   return refs.length > 0;
 };
 
+/**
+ * Git looks for the remote's commit in this copy before it sends, and where somebody else pushed
+ * first the copy does not have it. That is a push refused, not a thing that is missing.
+ */
+const toRefusedPush = async (error: unknown): Promise<unknown> => {
+  const { code, data } = (error ?? {}) as { code?: string; data?: { what?: string } };
+  const isUnknownCommit = code === "NotFoundError" && /^[0-9a-f]{40}$/.test(data?.what ?? "");
+  if (!isUnknownCommit) return error;
+
+  const { Errors } = await loadGit();
+  return new Errors.PushRejectedError("not-fast-forward");
+};
+
 export const pushBranch = async (
   workspaceId: string,
   id: RepositoryId,
@@ -136,6 +149,8 @@ export const pushBranch = async (
     corsProxy: GIT_PROXY,
     ref: branch,
     remoteRef: `refs/heads/${branch}`,
+  }).catch(async (error: unknown) => {
+    throw await toRefusedPush(error);
   });
   await flushWorkspace(workspaceId);
 };
