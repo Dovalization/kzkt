@@ -63,6 +63,22 @@ const argsFor = (id: string, trafficFactor: number) => {
 /** An app server keeping up: params, readings, derivation, caveats. */
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
+/** An empty In production is one line, as wide as the panel lets it be, and nothing on it is cut. */
+export const InProductionEmptyIsOneLine: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByText("In production", { exact: true });
+    const line = heading.closest("button");
+    const folded = line?.querySelector<HTMLElement>(".truncate");
+    if (!line || !folded) throw new Error("an empty In production should be a folded line");
+
+    await expect(folded).toHaveTextContent("Compare with your dashboard");
+    await expect(folded.scrollWidth).toBeLessThanOrEqual(folded.clientWidth);
+    const oneLineHeight = Number.parseFloat(getComputedStyle(heading).lineHeight);
+    await expect(heading.getBoundingClientRect().height).toBeLessThanOrEqual(oneLineHeight);
+  },
+};
+
 /**
  * An empty "Scales to hold" shows the default figure "70", with "% util" beside it in one column. The
  * figure is mono and the word is sans, and a screen reader hears "% utilisation".

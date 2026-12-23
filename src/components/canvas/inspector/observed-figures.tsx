@@ -175,9 +175,11 @@ export function ObservedSection({ node, component, state }: ObservedSectionProps
           aria-expanded={isOpen}
           aria-controls={contentId}
           onClick={toggle}
-          className="-m-1 flex w-[calc(100%+0.5rem)] items-center gap-3 rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="-m-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
-          <span id={headingId}>In production</span>
+          <span id={headingId} className="shrink-0 whitespace-nowrap">
+            In production
+          </span>
           {!isOpen && (
             <span className="ml-auto min-w-0 truncate text-sm font-normal text-muted-foreground">
               {foldedText}
