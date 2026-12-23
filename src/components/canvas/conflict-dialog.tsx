@@ -8,7 +8,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
-import { GitBranch } from "lucide-react";
+import { GitBranch, GitPullRequestClosed } from "lucide-react";
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { BranchName } from "@/components/ui/branch-name";
@@ -258,18 +258,18 @@ export function ConflictDialog() {
     return (
       <Dialog open onOpenChange={onKeptDialogChange}>
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+          <DialogHeader icon={<GitBranch aria-hidden />} tone="warning">
             <DialogTitle>Your commit is on {kept}</DialogTitle>
-            <DialogDescription>
-              <BranchName>{repository.snapshot.branch}</BranchName>
-              {/* Explicit, because the description dropped the space a line break left here. */}
-              {" is now the repository’s version. Your commit stays on that branch, in this "}
-              browser, until you push it or delete it.
-            </DialogDescription>
           </DialogHeader>
+          <DialogDescription>
+            <BranchName>{repository.snapshot.branch}</BranchName>
+            {/* Explicit, because the description dropped the space a line break left here. */}
+            {" is now the repository’s version. Your commit stays on that branch, in this "}
+            browser, until you push it or delete it.
+          </DialogDescription>
           <DialogFooter>
             <Button
-              variant="ghost"
+              variant="outline"
               disabled={isWorking}
               onClick={() => {
                 onKeptDialogChange(false);
@@ -412,7 +412,7 @@ export function ConflictDialog() {
   return (
     <Dialog open onOpenChange={onDialogChange}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogHeader icon={<GitPullRequestClosed aria-hidden />} tone="warning">
           {/*
             **Two sentences for one state, which is what `reason` is for.** The
             situation is identical either way — two designs, no shared commit —
@@ -429,23 +429,23 @@ export function ConflictDialog() {
               <>Conflict on {branch}</>
             )}
           </DialogTitle>
-          <DialogDescription>
-            {diverged.reason === "migrated" ? (
-              <>
-                This browser held <BranchName>{branch}</BranchName> as a snapshot rather than a
-                clone, so its history shared no commit with the repository and had to be replaced.
-                The repository is at <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and the work
-                you had not committed is still here — {choices}.
-              </>
-            ) : (
-              <>
-                The repository&rsquo;s <BranchName>{branch}</BranchName> is at{" "}
-                <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and this clone has changes of its
-                own. {origin}
-              </>
-            )}
-          </DialogDescription>
         </DialogHeader>
+        <DialogDescription>
+          {diverged.reason === "migrated" ? (
+            <>
+              This browser held <BranchName>{branch}</BranchName> as a snapshot rather than a clone,
+              so its history shared no commit with the repository and had to be replaced. The
+              repository is at <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and the work you had
+              not committed is still here — {choices}.
+            </>
+          ) : (
+            <>
+              The repository&rsquo;s <BranchName>{branch}</BranchName> is at{" "}
+              <CommitId>{diverged.sha.slice(0, 7)}</CommitId>, and this clone has changes of its
+              own. {origin}
+            </>
+          )}
+        </DialogDescription>
 
         {attribution !== undefined && (
           <div className="flex flex-col gap-1 text-sm">

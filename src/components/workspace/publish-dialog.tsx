@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Upload } from "lucide-react";
+import { CloudUpload, Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -146,6 +146,7 @@ export function PublishDialog({
 
   const isWaiting = targets.kind === "loading" || targets.kind === "unopened";
   const obstacle = toPublishObstacle(targets);
+  const headerTone = obstacle?.isFailure ? "destructive" : "neutral";
   const listed =
     targets.kind === "loaded" && targets.listing.kind === "listed" ? targets.listing.targets : [];
   const onLeave = () => {
@@ -164,22 +165,19 @@ export function PublishDialog({
       )}
 
       <DialogContent className="flex max-h-[70vh] flex-col gap-4">
+        <DialogHeader icon={<CloudUpload aria-hidden />} tone={headerTone}>
+          <DialogTitle>Publish this design</DialogTitle>
+        </DialogHeader>
         {isWaiting ? (
           // As tall as the shortest answer with a button, so that the answer does not move the dialog.
-          <DialogHeader className="min-h-27">
-            <DialogTitle>Publish this design</DialogTitle>
-            <DialogDescription className="flex items-center gap-2">
-              <Spinner aria-hidden className="size-4" />
-              Asking your Git provider…
-            </DialogDescription>
-          </DialogHeader>
+          <DialogDescription className="flex min-h-19 items-start gap-2">
+            <Spinner aria-hidden className="mt-0.5 size-4" />
+            Asking your Git provider…
+          </DialogDescription>
         ) : (
-          <DialogHeader>
-            <DialogTitle>Publish this design</DialogTitle>
-            <DialogDescription className={obstacle?.isFailure ? "text-destructive" : undefined}>
-              {obstacle?.sentence ?? LISTED_DESCRIPTION}
-            </DialogDescription>
-          </DialogHeader>
+          <DialogDescription className={obstacle?.isFailure ? "text-destructive" : undefined}>
+            {obstacle?.sentence ?? LISTED_DESCRIPTION}
+          </DialogDescription>
         )}
 
         {obstacle && obstacle.steps.length > 0 && (

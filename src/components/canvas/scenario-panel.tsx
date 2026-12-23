@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { gradeDesign } from "kzkt/scenario/objective";
-import { Check, ChevronDown, Target, X } from "lucide-react";
+import { Check, ChevronDown, RotateCcw, Target, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
@@ -222,6 +222,7 @@ function ResetToStarterDialog({
         </Button>
       }
       title="Reset to the starter?"
+      icon={<RotateCcw aria-hidden />}
       subject={{ icon: <Target aria-hidden className="size-7" />, name: title }}
       consequences="This puts the scenario back to the problem as it was authored, at its own traffic. The design on the board is discarded and cannot be recovered."
       confirmLabel="Reset to the starter"

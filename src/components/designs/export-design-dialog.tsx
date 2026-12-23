@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Copy, Download } from "lucide-react";
+import { Copy, Download, FileCode } from "lucide-react";
 
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { Button } from "@/components/ui/button";
@@ -92,12 +92,12 @@ export function ExportDesignDialog({ fileName, readText, trigger }: ExportDesign
     <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
+        <DialogHeader icon={<FileCode aria-hidden />}>
           <DialogTitle>Export {fileName}</DialogTitle>
-          <DialogDescription>
-            Copy the text, or download the file. The import form takes either.
-          </DialogDescription>
         </DialogHeader>
+        <DialogDescription>
+          Copy the text, or download the file. The import form takes either.
+        </DialogDescription>
 
         <Textarea
           ref={designFileRef}

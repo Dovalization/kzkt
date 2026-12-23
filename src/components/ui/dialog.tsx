@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { TriangleExclamationPoint, XIcon } from "lucide-react";
+import { Trash, TriangleExclamationPoint, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,7 +57,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border duration-100 outline-none sm:max-w-sm has-[>[data-tone=warning]]:ring-warning/50 has-[>[data-tone=destructive]]:ring-destructive/50 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
         {...props}
@@ -66,9 +66,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={
-              <Button variant="ghost" className="absolute top-2.5 right-2.5" size="icon-sm" />
-            }
+            render={<Button variant="ghost" className="absolute top-1.5 right-2" size="icon-sm" />}
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -79,9 +77,37 @@ function DialogContent({
   );
 }
 
-function DialogHeader({ className, ...props }: ComponentProps<"div">) {
+/** A dialog about something wrong says so in the colour of its bar and its outline. */
+type DialogTone = "neutral" | "warning" | "destructive";
+
+const DIALOG_BAR_TONE: Record<DialogTone, string> = {
+  neutral: "bg-muted [&>svg]:text-muted-foreground",
+  warning: "bg-warning/12 [&>svg]:text-warning",
+  destructive: "bg-destructive/12 [&>svg]:text-destructive",
+};
+
+/** The title bar: the icon of what opened the dialog, and the title. */
+function DialogHeader({
+  icon,
+  tone = "neutral",
+  className,
+  children,
+  ...props
+}: ComponentProps<"div"> & { icon: ReactNode; tone?: DialogTone }) {
   return (
-    <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />
+    <div
+      data-slot="dialog-header"
+      data-tone={tone}
+      className={cn(
+        "-mx-4 -mt-4 flex min-h-10 items-center gap-2.5 rounded-t-lg py-2 pr-11 pl-4 [&>svg]:size-4 [&>svg]:shrink-0",
+        DIALOG_BAR_TONE[tone],
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      {children}
+    </div>
   );
 }
 
@@ -96,16 +122,13 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border bg-muted/50 p-4 sm:flex-row sm:justify-end",
-        className,
-      )}
+      className={cn("flex flex-wrap justify-end gap-2", className)}
       {...props}
     >
-      {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
       )}
+      {children}
     </div>
   );
 }
@@ -114,7 +137,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("pr-8 text-xl leading-tight font-semibold", className)}
+      className={cn("min-w-0 text-base leading-6 font-semibold wrap-anywhere", className)}
       {...props}
     />
   );
@@ -141,8 +164,10 @@ interface DestructiveDialogProps {
    */
   trigger: ReactElement;
   title: string;
+  /** The icon of the control that opens it. */
+  icon?: ReactNode;
   /**
-   * The thing itself, set large and centred.
+   * The thing itself, in a row of its own.
    *
    * A title reading `Delete "X"?` says what will happen; this says WHICH one,
    * and it is the half a mis-click gets wrong. `meta` is for the facts that
@@ -176,6 +201,7 @@ interface DestructiveDialogProps {
 function DestructiveDialog({
   trigger,
   title,
+  icon = <Trash aria-hidden />,
   subject,
   warning,
   consequences,
@@ -228,17 +254,21 @@ function DestructiveDialog({
         className="sm:max-w-lg"
         {...(confirmPhrase === undefined && { initialFocus: cancelRef })}
       >
-        <DialogHeader>
+        <DialogHeader icon={icon}>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
         {subject && (
-          <div className="flex flex-col items-center gap-1 border-b border-border pb-4 text-center">
-            {subject.icon && <span className="mb-1 text-muted-foreground">{subject.icon}</span>}
-            <span className="text-base leading-tight font-semibold break-all text-foreground">
+          <div className="flex items-center gap-2 rounded-md bg-background px-3 py-3">
+            {subject.icon && (
+              <span className="text-muted-foreground [&>svg]:size-4">{subject.icon}</span>
+            )}
+            <span className="min-w-0 flex-1 text-sm font-semibold break-all text-foreground">
               {subject.name}
             </span>
-            {subject.meta && <span className="text-sm text-muted-foreground">{subject.meta}</span>}
+            {subject.meta && (
+              <span className="shrink-0 text-sm text-muted-foreground">{subject.meta}</span>
+            )}
           </div>
         )}
 
@@ -278,6 +308,9 @@ function DestructiveDialog({
         )}
 
         <DialogFooter>
+          <DialogClose ref={cancelRef} render={<Button variant="outline" />}>
+            Cancel
+          </DialogClose>
           <Button
             variant="destructive"
             disabled={!isArmed}
@@ -287,13 +320,6 @@ function DestructiveDialog({
           >
             {confirmLabel}
           </Button>
-          {/* Cancel is a real button rather than only the corner X, which is
-              easy to miss and easier to mis-hit. It sits last, which in this
-              footer puts it rightmost — where the hand returning from the
-              field lands. */}
-          <DialogClose ref={cancelRef} render={<Button variant="outline" />}>
-            Cancel
-          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
