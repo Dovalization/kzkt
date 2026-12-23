@@ -16,6 +16,8 @@ import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
 import { useSolvedDesign } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
+import { DOWN_LINE } from "./health-card-words";
+import { NoValue } from "./reading";
 import { CeilingFormula } from "./reading-sources";
 import { StatusLine, StatusSection } from "./status-section";
 import { getQuietWayOut, getStatusWayOut } from "./status-way-out";
@@ -125,9 +127,11 @@ export function NodeStatusSection({
   const isWithheld = useFindingsWithheld();
 
   const shedTick = shedAbove < 1 ? shedAbove : undefined;
-  const utilisationText = hasNoAnswers(state)
-    ? "—"
-    : formatUtilisation(state.utilisation, shedTick);
+  const utilisationFigure = hasNoAnswers(state) ? (
+    <NoValue reason={DOWN_LINE} />
+  ) : (
+    formatUtilisation(state.utilisation, shedTick)
+  );
   const offeredText = `${formatRps(state.offeredRps)} rps`;
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
@@ -146,7 +150,7 @@ export function NodeStatusSection({
   ];
   // A client sends, and a third-party API is offered: neither has a capacity to fill.
   const measuredCorner = hasBar
-    ? { figure: utilisationText, name: buildUtilisationName("Utilisation") }
+    ? { figure: utilisationFigure, name: buildUtilisationName("Utilisation") }
     : { figure: offeredText, name: isSource ? "Sends" : "Offered" };
   // With nothing to measure, the corner says what the node could do, or what it fails.
   const idleCorner = hasBar
