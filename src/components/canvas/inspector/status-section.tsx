@@ -1,10 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { HoverPanel } from "../hover-panel";
 import { splitFigure } from "./inspector-header";
 import { NoValue } from "./reading";
 
@@ -30,6 +32,10 @@ export interface StatusFigure {
 }
 
 export type StatusForm = "section" | "line";
+
+interface CutTextProps {
+  text: string;
+}
 
 interface StatusSectionProps {
   size?: StatusSize | undefined;
@@ -221,11 +227,11 @@ export function StatusSection({
         <span
           data-slot="status-way-out"
           className={cn(
-            "flex min-w-0 items-baseline gap-1 whitespace-nowrap text-muted-foreground",
+            "flex min-w-0 items-baseline gap-1 overflow-x-clip whitespace-nowrap text-muted-foreground",
             sizes.second,
           )}
         >
-          {wayOut}
+          {typeof wayOut === "string" ? <CutText text={wayOut} /> : wayOut}
         </span>
         {corner && (
           <span
@@ -254,6 +260,44 @@ export function StatusSection({
         </div>
       )}
     </div>
+  );
+}
+
+/** Text that its column cuts, with the whole of it on a hover or a focus, as a cut name has. */
+function CutText({ text }: CutTextProps) {
+  const [isOpen, setOpen] = useState(false);
+  const [isCut, setCut] = useState(false);
+  const textRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const shown = textRef.current;
+    if (!shown) return;
+    const measure = () => setCut(shown.scrollWidth > shown.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(shown);
+    return () => observer.disconnect();
+  }, [text]);
+
+  const handleOpenChange = (open: boolean) => setOpen(open && isCut);
+
+  return (
+    <Tooltip open={isOpen} onOpenChange={handleOpenChange}>
+      <TooltipTrigger
+        render={
+          <span
+            ref={textRef}
+            tabIndex={isCut ? 0 : undefined}
+            className="min-w-0 truncate rounded-sm focus-ring"
+          />
+        }
+      >
+        {text}
+      </TooltipTrigger>
+      <HoverPanel tone="status-idle" width="chip" side="top" className="font-sans text-xs">
+        {text}
+      </HoverPanel>
+    </Tooltip>
   );
 }
 
