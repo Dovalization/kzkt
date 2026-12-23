@@ -82,6 +82,28 @@ test.describe("an edit in the header", () => {
     expect(await readHeaderForms(page)).toEqual([]);
   });
 
+  test("an owner typed key by key keeps every key, and the header keeps its form", async ({
+    page,
+  }) => {
+    await selectNode(page, "Checkout API");
+    await page.waitForTimeout(1500);
+    await recordHeaderForms(page);
+
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await page.keyboard.type("payments", { delay: KEY_DELAY_MS });
+    await scrollTheInspector(page);
+    await page.keyboard.type("-team", { delay: KEY_DELAY_MS });
+    await page.keyboard.press("Enter");
+
+    const owners = await page.evaluate(
+      () =>
+        window.designStore?.getState().design.nodes.find((node) => node.label === "Checkout API")
+          ?.owners,
+    );
+    expect(owners).toEqual(["payments-team"]);
+    expect(await readHeaderForms(page)).toEqual([]);
+  });
+
   test("an edge's label typed key by key keeps every key, and the header keeps its form", async ({
     page,
   }) => {
