@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
+import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildNodeMarks } from "@/board/status-explanations";
@@ -34,6 +35,7 @@ export function KeptMarkKeeper() {
             buildNodeMarks(findings, solution).get(mark.nodeId),
           )
         : [];
+    const isIssueMark = mark.kind === "edgeBadge" && mark.badge === "finding";
     const isThere =
       mark.kind === "badgeGroup"
         ? groups.some((group) => group.badges.some((each) => each.label === badge))
@@ -41,7 +43,8 @@ export function KeptMarkKeeper() {
           hasEdgePanel(
             solution.edges[mark.edgeId]?.attemptedRps ?? 0,
             mark.kind === "edgeBadge" ? mark.badge : undefined,
-          );
+          ) &&
+          !(isIssueMark && !buildWorstFindingBySubject(findings, "edge").has(mark.edgeId));
     if (!isThere) interaction.getState().setKept(undefined);
   }, [kept, interaction, solution, design, findings]);
 
