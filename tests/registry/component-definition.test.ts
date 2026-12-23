@@ -116,6 +116,27 @@ const expectIssues = ({ input, schema = ComponentDefinition, issues }: Row) => {
 const SCHEMA_ROWS: Row[] = [
   { name: "accepts the base component", input: BASE_COMPONENT, issues: [] },
   {
+    name: "accepts search terms that neither the name nor a product holds",
+    input: componentWith({ products: ["PostgreSQL"], searchTerms: ["pg", "database"] }),
+    issues: [],
+  },
+  {
+    name: "refuses a search term that repeats the name or a product",
+    input: componentWith({ products: ["PostgreSQL"], searchTerms: ["postgresql", "Test store"] }),
+    issues: [
+      {
+        path: ["searchTerms", 0],
+        message:
+          'search term "postgresql" repeats the name or a product, which the palette already matches',
+      },
+      {
+        path: ["searchTerms", 1],
+        message:
+          'search term "Test store" repeats the name or a product, which the palette already matches',
+      },
+    ],
+  },
+  {
     name: "accepts a concurrency equal to what Little's Law needs for reads",
     input: withBaseline({ concurrency: 10 }),
     issues: [],

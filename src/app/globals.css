@@ -283,14 +283,6 @@
   --status-down: #8b5cf6;
 
   /*
-   * A starred component in the palette. The app's one amber, named for what it
-   * MEANS here rather than borrowed as `--warning`: nothing is wrong with a
-   * component somebody keeps reaching for, and a class spelling `text-warning`
-   * on a star is how a colour's meaning drifts from its name.
-   */
-  --starred: var(--warning);
-
-  /*
    * An added file in a list of git changes. The one green in the frame: git's A, M and D keep
    * the colours of a diff, because each other tool shows them that way (UI.md §8.3).
    */
@@ -379,7 +371,6 @@
   --color-status-shedding: var(--status-shedding);
   --color-status-saturated: var(--status-saturated);
   --color-status-down: var(--status-down);
-  --color-starred: var(--starred);
   --color-diff-added: var(--diff-added);
 
   /* Cursor identity, so a roster avatar and a pointer wear one class. */

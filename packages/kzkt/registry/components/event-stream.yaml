@@ -16,6 +16,10 @@ products:
   - Pulsar
   - Azure Event Hubs
 
+searchTerms:
+  - stream
+  - log
+
 caveats:
   - Does not replace a queue for work that must be done exactly once by exactly one worker
   - Does not remove on read — a slow consumer builds lag, it does not block the others

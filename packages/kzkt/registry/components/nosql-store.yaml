@@ -19,6 +19,14 @@ products:
   - Firestore
   - Cosmos DB
 
+searchTerms:
+  - ddb
+  - db
+  - database
+  - dynamo
+  - mongo
+  - document
+
 caveats:
   - Does not gain capacity for a hot shard until there are more replicas than shards
   - Does not give you cross-shard transactions

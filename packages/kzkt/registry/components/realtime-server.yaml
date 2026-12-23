@@ -18,6 +18,9 @@ products:
   - Ably
   - WebSocket server
 
+searchTerms:
+  - ws
+
 caveats:
   - Does not state a request rate; the rate it sustains is the limit divided by how long a connection stays
   - Does not belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge makes the caller wait on the whole session

@@ -20,6 +20,18 @@ products:
   - Rails
   - FastAPI
 
+searchTerms:
+  - k8s
+  - pod
+  - container
+  - service
+  - backend
+  - api
+  - vm
+  - ec2
+  - fn
+  - lambda
+
 caveats:
   - Does not hold state between requests — scaling out is a replica count, not a migration
   - Does not absorb the latency of its dependencies; it inherits it and queues

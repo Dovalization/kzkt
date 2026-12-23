@@ -17,6 +17,10 @@ products:
   - Akamai
   - Azure Front Door
 
+searchTerms:
+  - edge
+  - cache
+
 caveats:
   - Does not help writes or personalised, per-request responses — anything
     that varies by caller bypasses the cache and reaches origin every time

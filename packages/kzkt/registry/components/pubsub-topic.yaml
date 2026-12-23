@@ -18,6 +18,10 @@ products:
   - NATS
   - EventBridge
 
+searchTerms:
+  - pubsub
+  - fanout
+
 caveats:
   - Does not retain — a subscriber added tomorrow gets nothing that was
     published today, which is the whole difference from event-stream

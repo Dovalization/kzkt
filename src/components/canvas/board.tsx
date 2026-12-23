@@ -51,7 +51,7 @@ import { BoardContextMenu } from "./board-context-menu";
 import { readAnimateOnOpenChoice } from "./board-preferences";
 import { useBottomPanel } from "./bottom-panel";
 import { ComponentPalette } from "./component-palette";
-import { recordInsertion } from "./component-preferences";
+import { recordAddition, recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
@@ -644,6 +644,7 @@ export function Board() {
       // open. `component-preferences.ts` has why it is not the node id.
       const sourceArchetype = source?.archetype;
       if (sourceArchetype) recordInsertion(sourceArchetype, componentId);
+      recordAddition(componentId);
 
       interaction.getState().setSelection(buildNodeSelection([nodeId]));
       interaction.getState().requestNameFocus(nodeId);

@@ -17,6 +17,11 @@ products:
   - Algolia
   - Meilisearch
 
+searchTerms:
+  - es
+  - fts
+  - full text
+
 caveats:
   - Does not give ACID transactions — no multi-document commits, no rollback
   - Does not index in real time — a write is searchable after a refresh

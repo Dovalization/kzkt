@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { ComponentPalette } from "@/components/canvas/component-palette";
@@ -62,6 +62,10 @@ const openPaletteFromTheClientPort = () => {
     store.getState().setPaletteOpen(true, { x: 200, y: 0 });
   });
 };
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
@@ -147,5 +151,135 @@ describe("the palette's title bar", () => {
 
     expect(tap.store?.getState().isPaletteOpen).toBe(false);
     expect(tap.store?.getState().gesture.kind).toBe("idle");
+  });
+});
+
+const openPalette = async () => {
+  render(
+    <CanvasProviders scene={clientScene}>
+      <CaptureInteraction />
+      <ComponentPalette onPlace={() => undefined} />
+    </CanvasProviders>,
+  );
+  act(() => {
+    tap.store?.getState().setPaletteOpen(true);
+  });
+  return await screen.findByRole("combobox");
+};
+
+const COMPONENT_COUNT = 20;
+
+describe("the palette's search field", () => {
+  it("has no clear button while the field is empty", async () => {
+    await openPalette();
+
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+  });
+
+  it("clears the search with the × in the field, and the focus stays in the field", async () => {
+    const field = await openPalette();
+    await userEvent.type(field, "pg");
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+  });
+
+  it("clears the search at the first Escape and closes at the second", async () => {
+    const field = await openPalette();
+    await userEvent.type(field, "pg");
+
+    await userEvent.keyboard("{Escape}");
+    expect(field).toHaveValue("");
+    expect(tap.store?.getState().isPaletteOpen).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    expect(tap.store?.getState().isPaletteOpen).toBe(false);
+  });
+
+  it("says how many components it shows, of all of them", async () => {
+    const field = await openPalette();
+    expect(
+      screen.getByText(`${COMPONENT_COUNT} of ${COMPONENT_COUNT} components`),
+    ).toBeInTheDocument();
+
+    await userEvent.type(field, "pg");
+
+    expect(screen.getByText(`1 of ${COMPONENT_COUNT} components`)).toBeInTheDocument();
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("SQL store · PostgreSQL");
+  });
+});
+
+/** As though this browser had added these components this often, before the palette opens. */
+const storeAdditions = (additions: [componentId: string, count: number][]) => {
+  localStorage.setItem("kzkt.palette.added", JSON.stringify(additions));
+};
+
+describe("the palette's group of frequently used components", () => {
+  it("is first, and counts each component once although it is listed twice", async () => {
+    storeAdditions([
+      ["load-balancer", 2],
+      ["sql-store", 3],
+      ["app-server", 5],
+    ]);
+    await openPalette();
+
+    expect(screen.getByText("Frequently used")).toBeInTheDocument();
+    const [firstRow, secondRow, thirdRow] = screen.getAllByRole("option");
+    expect([firstRow, secondRow, thirdRow].map((row) => row?.textContent)).toEqual([
+      "App server",
+      "SQL store",
+      "Load balancer",
+    ]);
+    expect(firstRow).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("option", { name: "SQL store" })).toHaveLength(2);
+    expect(
+      screen.getByText(`${COMPONENT_COUNT} of ${COMPONENT_COUNT} components`),
+    ).toBeInTheDocument();
+  });
+
+  it("is not there before three different components were added", async () => {
+    storeAdditions([
+      ["sql-store", 3],
+      ["app-server", 5],
+    ]);
+    await openPalette();
+
+    expect(screen.queryByText("Frequently used")).toBeNull();
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("Client");
+  });
+
+  it("is not there while a person searches", async () => {
+    storeAdditions([
+      ["load-balancer", 2],
+      ["sql-store", 3],
+      ["app-server", 5],
+    ]);
+    const field = await openPalette();
+
+    await userEvent.type(field, "sql");
+
+    expect(screen.queryByText("Frequently used")).toBeNull();
+    expect(screen.getAllByRole("option", { name: "SQL store" })).toHaveLength(1);
+  });
+
+  it("is not there when the palette asks what follows a pulled edge", async () => {
+    render(
+      <CanvasProviders scene={clientScene}>
+        <CaptureInteraction />
+        <ComponentPalette onPlace={() => undefined} />
+      </CanvasProviders>,
+    );
+    storeAdditions([
+      ["load-balancer", 2],
+      ["sql-store", 3],
+      ["app-server", 5],
+    ]);
+    openPaletteFromTheClientPort();
+    await screen.findByRole("combobox");
+
+    expect(screen.queryByText("Frequently used")).toBeNull();
   });
 });

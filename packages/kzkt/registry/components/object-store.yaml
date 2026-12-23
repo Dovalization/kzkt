@@ -19,6 +19,12 @@ products:
   - MinIO
   - Cloudflare R2
 
+searchTerms:
+  - gcs
+  - bucket
+  - blob
+  - files
+
 caveats:
   - Does not queue — a request past the limit is refused immediately, so a
     burst that a database would absorb in a backlog arrives here as errors
