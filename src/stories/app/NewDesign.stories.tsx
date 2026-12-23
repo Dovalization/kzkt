@@ -282,7 +282,7 @@ export const NothingToWrite: Story = {
     const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
     await expect(await within(homes).findByText("No repository to write to yet")).toBeVisible();
     await expect(
-      within(homes).getByRole("link", { name: "Choose repositories on GitHub" }),
+      within(homes).getByRole("link", { name: "Add repositories on GitHub" }),
     ).toHaveAttribute("href", "https://github.com/apps/kzkt/installations/new");
     await expect(within(homes).getByText("No project to write to yet")).toBeVisible();
     await expect(
@@ -350,5 +350,46 @@ export const ConnectionRefused: Story = {
       "href",
       "/connect/github?host=github.com",
     );
+  },
+};
+
+/** Answers each git request as GitHub does during an outage, for the length of the story. */
+const withGitHubDown = () => {
+  const realFetch = window.fetch;
+  window.fetch = async (input, init) => {
+    const address = input instanceof Request ? input.url : input.toString();
+    return address.includes("/api/git/")
+      ? new Response("No server is currently available to service your request.", {
+          status: 503,
+          headers: { "x-answered-by": "git-provider" },
+        })
+      : await realFetch(input, init);
+  };
+  return () => {
+    window.fetch = realFetch;
+  };
+};
+
+/** A step that failed says why above the buttons. The title stays, and "Create" tries again. */
+export const TheHostIsNotAvailable: Story = {
+  args: {
+    store: { workspaceId: "story-new-design-host-down", addressSegment: "ada" },
+    gitProviders: [{ gitProvider: "github", isConnected: true }],
+    fetchTargets: githubRepository,
+  },
+  beforeEach: withGitHubDown,
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await owner.findByRole("textbox", { name: "Title" }), "Snowy windmill");
+    await userEvent.click(await owner.findByRole("radio", { name: /ada\/designs/ }));
+    await userEvent.click(owner.getByRole("button", { name: "Create" }));
+
+    const message = await owner.findByRole("alert", undefined, { timeout: 10_000 });
+    await expect(message).toHaveTextContent("GitHub is not available.");
+    await expect(message).toHaveTextContent("503 Service Unavailable");
+    await expect(owner.getByRole("textbox", { name: "Title" })).toHaveValue("Snowy windmill");
+    await expect(owner.getByRole("button", { name: "Create" })).toBeEnabled();
   },
 };

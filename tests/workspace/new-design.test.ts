@@ -84,7 +84,7 @@ describe("a new design in a repository", () => {
     const workspace = await seed();
 
     await expect(create(workspace, TAKEN)).rejects.toThrow(
-      "This repository already has a design called checkout. Give this one another name.",
+      "There is a design called checkout already. Give this one another name.",
     );
     expect(await readFile(workspace, ID, TAKEN)).toBe("title: Ours\n");
     expect(pushBranch).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe("a new design in a repository", () => {
     await remoteGets(workspace, "new-one.design.yaml", "title: Theirs\n");
 
     await expect(create(workspace, "new-one.design.yaml")).rejects.toThrow(
-      "already has a design called new-one",
+      "There is a design called new-one already.",
     );
     expect(await readFile(workspace, ID, "new-one.design.yaml")).toBe("title: Theirs\n");
   });
@@ -133,7 +133,7 @@ describe("a new design in a repository", () => {
     await writeFile(workspace, ID, OTHER, "title: Edited\n");
 
     await expect(create(workspace, "new-one.design.yaml")).rejects.toThrow(
-      "Commit your changes on draft first, then create a design.",
+      "Your changes on draft are not committed. Commit them first, then try again.",
     );
     expect(await readFile(workspace, ID, OTHER)).toBe("title: Edited\n");
   });

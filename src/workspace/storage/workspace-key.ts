@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AppFailure } from "@/shared/errors/app-failure";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 /**
@@ -22,12 +23,12 @@ const fetchWorkspaceKey = async (workspaceId: string): Promise<CryptoKey> => {
   const response = await fetch("/api/workspace-key", { cache: "no-store" });
   if (!response.ok) {
     announceIfUnauthorized(response.status);
-    throw new Error("Sign in to open your local designs.");
+    throw new AppFailure("signed-out");
   }
 
   const answer = KeyResponse.parse(await response.json());
   if (answer.workspaceId !== workspaceId) {
-    throw new Error("These local designs belong to an account that is not signed in.");
+    throw new AppFailure("signed-out");
   }
   return await crypto.subtle.importKey("raw", fromBase64Url(answer.key), "AES-GCM", false, [
     "encrypt",

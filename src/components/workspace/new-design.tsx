@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { FilePlus, Plus } from "lucide-react";
@@ -11,21 +11,24 @@ import { BranchName } from "@/components/ui/branch-name";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
-import { DesignNameTakenError } from "@/workspace/design-name-taken";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
@@ -35,6 +38,8 @@ import { StoreIcon } from "./store-icon";
 
 import type { ConnectionPlace, PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { GitProvider } from "@/git-provider/identity";
+import type { Repository } from "@/git-provider/repository";
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
@@ -98,7 +103,7 @@ type RepositoryRow =
 
 /** GitHub grants repositories through its app; GitLab grants what a project role allows. */
 const NOTHING_TO_WRITE: Record<GitProvider, { detail: string; action: string }> = {
-  github: { detail: "No repository to write to yet", action: "Choose repositories" },
+  github: { detail: "No repository to write to yet", action: "Add repositories" },
   gitlab: { detail: "No project to write to yet", action: "Create a project" },
 };
 
@@ -110,6 +115,8 @@ const NOTHING_TO_WRITE: Record<GitProvider, { detail: string; action: string }> 
  * default.
  */
 const THIS_BROWSER = "";
+
+const CREATE_FAILED = "Could not create the design";
 
 /**
  * A repository, as one option's value.
@@ -136,14 +143,26 @@ export function NewDesign({
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
-  /** `isNameTaken` marks a fault of the field, which keeps the title bar neutral. */
-  const [failure, setFailure] = useState<{ reason: string; isNameTaken: boolean }>();
-  const isOpenRef = useRef(false);
+  const [failure, setFailure] = useState<{
+    error: AppError;
+    repository?: Repository | undefined;
+  }>();
+  /** A fault of the field, which stands under it and not above the buttons. */
+  const isNameTaken = failure?.error.code === "name-taken";
+  const isHereRef = useRef(true);
   const titleErrorId = useId();
 
+  useEffect(() => {
+    isHereRef.current = true;
+    return () => {
+      isHereRef.current = false;
+    };
+  }, []);
+
+  /** The window stays for as long as the design is being made. */
   const onOpenChange = (open: boolean) => {
+    if (isCreating) return;
     setIsOpen(open);
-    isOpenRef.current = open;
     if (open) setFailure(undefined);
     if (!open || targets !== undefined) return;
 
@@ -188,17 +207,20 @@ export function NewDesign({
         : "This browser can clear designs that are kept only here.";
 
   const create = () => {
+    // Enter comes here too, and a second press must not start a second design.
+    if (isCreating) return;
     setIsCreating(true);
     setFailure(undefined);
 
-    const started = chosen
+    const repository = chosen && {
+      gitProvider: chosen.gitProvider,
+      host: chosen.host,
+      projectPath: chosen.projectPath,
+    };
+    const started = repository
       ? createDesignInRepository({
           workspaceId,
-          origin: {
-            gitProvider: chosen.gitProvider,
-            host: chosen.host,
-            projectPath: chosen.projectPath,
-          },
+          origin: repository,
           branch: chosen.defaultBranch,
           designPath: toDesignPathFromTitle(title),
           title,
@@ -212,20 +234,20 @@ export function NewDesign({
 
     void started
       .then((href) => {
-        router.push(href);
+        // A person who left the page meanwhile is not moved to the design.
+        if (isHereRef.current) router.push(href);
       })
       .catch((error: unknown) => {
-        const reason = error instanceof Error ? error.message : undefined;
-        setFailure({
-          reason: reason ?? "That design could not be created.",
-          isNameTaken: error instanceof DesignNameTakenError,
+        const caught = readCaughtError(error, {
+          gitProviderName: repository && GIT_PROVIDER_NAME[repository.gitProvider],
         });
+        setFailure({ error: caught, repository });
         setIsCreating(false);
-        // A dialog that was closed in the meantime cannot show it.
-        if (!isOpenRef.current) {
+        // A page that was left has no window to show it in.
+        if (!isHereRef.current) {
           toast.add({
-            title: "Could not create the design",
-            description: reason,
+            title: CREATE_FAILED,
+            description: caught.reason,
             type: "error",
           });
         }
@@ -262,6 +284,10 @@ export function NewDesign({
       [values.indexOf(next)]?.focus();
   };
 
+  const failureAction = failure && (
+    <FailureAction error={failure.error} repository={failure.repository} />
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
@@ -269,11 +295,8 @@ export function NewDesign({
         New design
       </DialogTrigger>
 
-      <DialogContent className="flex flex-col gap-4">
-        <DialogHeader
-          icon={<FilePlus aria-hidden />}
-          tone={failure && !failure.isNameTaken ? "destructive" : "neutral"}
-        >
+      <DialogContent className="flex flex-col gap-4" isCloseDisabled={isCreating}>
+        <DialogHeader icon={<FilePlus aria-hidden />}>
           <DialogTitle>New design</DialogTitle>
         </DialogHeader>
 
@@ -286,22 +309,26 @@ export function NewDesign({
                 setTitle(event.target.value);
               }}
               autoFocus
-              aria-invalid={failure?.isNameTaken}
-              aria-describedby={failure?.isNameTaken ? titleErrorId : undefined}
+              readOnly={isCreating}
+              aria-disabled={isCreating}
+              className="aria-disabled:opacity-50"
+              aria-invalid={isNameTaken}
+              aria-describedby={isNameTaken ? titleErrorId : undefined}
               onKeyDown={onKeyDown}
             />
           </label>
-          {failure?.isNameTaken && (
+          {failure && isNameTaken && (
             <p id={titleErrorId} role="alert" className="text-sm text-destructive">
-              {failure.reason}
+              {failure.error.reason} {failure.error.nextStep}
             </p>
           )}
 
           <div
             role="radiogroup"
             aria-label="Where it goes"
+            inert={isCreating}
             onKeyDown={onDestinationKeyDown}
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-4 inert:opacity-50"
           >
             <div className="flex flex-col gap-1.5 text-sm">
               <span>In this browser</span>
@@ -388,14 +415,20 @@ export function NewDesign({
             ))}
         </div>
 
-        {failure && !failure.isNameTaken && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure.reason}
-          </p>
+        {failure && !isNameTaken && (
+          <FailureMessage title={CREATE_FAILED} error={failure.error} action={failureAction} />
         )}
 
         <DialogFooter>
-          <Button onClick={create} isPending={isCreating} pendingLabel="Creating…">
+          <DialogClose render={<Button variant="outline" />} disabled={isCreating}>
+            Cancel
+          </DialogClose>
+          <Button
+            onClick={create}
+            isPending={isCreating}
+            pendingLabel="Creating…"
+            focusableWhenDisabled
+          >
             Create
           </Button>
         </DialogFooter>
