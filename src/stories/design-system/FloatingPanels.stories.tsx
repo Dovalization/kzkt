@@ -2,6 +2,7 @@ import { Gauge } from "lucide-react";
 import { expect } from "storybook/test";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
+import { FromTo } from "@/components/ui/arrow-to";
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { LoadBar } from "@/components/ui/load-bar";
 import {
@@ -167,6 +168,27 @@ export const LoadBarInACard: Story = {
     const bar = canvasElement.querySelector('[data-slot="load-bar"]');
 
     await expect(bar?.clientHeight).toBe(16);
+  },
+};
+
+/** The title of an edge wraps after its arrow. Here it is as narrow as it can be. */
+export const EdgeTitle: Story = {
+  render: () => (
+    <PanelCard width="narrow">
+      <PanelCardHeader>
+        <PanelCardTitle className="w-min">
+          <FromTo from="Telemetry firehose" to="Threshold alerts" />
+        </PanelCardTitle>
+      </PanelCardHeader>
+    </PanelCard>
+  ),
+  play: async ({ canvasElement }) => {
+    const title = canvasElement.querySelector('[data-slot="panel-card-title"]');
+    const arrow = title?.querySelector("svg");
+
+    const titleLeft = title?.getBoundingClientRect().left ?? 0;
+
+    await expect(arrow?.getBoundingClientRect().left).toBeGreaterThan(titleLeft + 1);
   },
 };
 
