@@ -16,6 +16,7 @@ import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
 
 const pushBranch = vi.fn();
 const isPreMigration = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const fetchRemote = vi.fn<() => Promise<void>>(async () => undefined);
 
 /**
  * `remote.ts` is the only module in this context that touches the wire, which
@@ -56,7 +57,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
       force: true,
     });
   },
-  fetchRemote: async () => undefined,
+  fetchRemote: () => fetchRemote(),
   pushBranch: (...args: unknown[]) => pushBranch(...args),
   isPreMigration: (...args: unknown[]) => isPreMigration(...args),
   deleteRemoteBranch: async () => undefined,
@@ -586,6 +587,26 @@ describe("when the remote has moved", () => {
     // not changed, while the dialog reopened over it.
     expect(await binding.sync()).toBe("diverged");
     expect(await binding.sync()).toBe("diverged");
+  });
+
+  it("says that the repository cannot be reached where the choice was, and offers it again", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await remoteMovesTo(home.workspaceId, home.repositoryId, home.designPath, remote);
+    await binding.sync();
+    expect(seen.at(-1)?.state).toBe("behind");
+
+    fetchRemote.mockRejectedValueOnce(new Error("HTTP Error: 502 Bad Gateway"));
+    expect(await binding.sync()).toBe("unreachable");
+    expect(seen.at(-1)).toMatchObject({
+      state: "unreachable",
+      failure: "HTTP Error: 502 Bad Gateway",
+    });
+
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)?.state).toBe("behind");
   });
 
   it("leaves the tree alone when there are uncommitted edits, and says why", async () => {

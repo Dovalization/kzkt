@@ -136,6 +136,9 @@ export const bindRepository = (
     isDesignAbsent: false,
   };
 
+  /** The refusal of a push that waits for a choice, held while the remote cannot be reached. */
+  const heldRefusal = { failure: undefined as string | undefined };
+
   const designText = (): string => {
     const { design, workload } = store.getState();
     return buildDesignFile(design, workload);
@@ -739,8 +742,18 @@ export const bindRepository = (
 
       try {
         await fetchRemote(workspaceId, repositoryId);
-      } catch {
+      } catch (error) {
+        // The choice after a refused push needs the remote, so the refusal gives way to the reason.
+        if (pushState.lastPush === "rejected") {
+          heldRefusal.failure = pushState.failure;
+          const reason = error instanceof Error ? error.message : String(error);
+          publish({ lastPush: "unreachable", failure: reason });
+        }
         return "unreachable";
+      }
+      if (heldRefusal.failure !== undefined) {
+        publish({ lastPush: "rejected", failure: heldRefusal.failure });
+        heldRefusal.failure = undefined;
       }
 
       const before = pushState.basedOn;
