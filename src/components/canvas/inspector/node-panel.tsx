@@ -496,7 +496,7 @@ function FleetFigure({ label, value, mark, source }: FleetFigureWords) {
 
   return (
     <div data-slot="fleet-figure" className="col-span-2 flex min-w-0 flex-col gap-1.5">
-      <span className="flex items-baseline gap-1 text-xs text-muted-foreground [&_svg]:size-3">
+      <span className="flex h-5 items-center gap-1 text-xs text-muted-foreground [&_svg]:size-3">
         {source ?? label}
         {mark}
       </span>
