@@ -1,0 +1,135 @@
+import { expect, waitFor, within } from "storybook/test";
+
+import { buildNodeSelection } from "@/board/store";
+import { Canvas } from "@/components/canvas/canvas";
+
+import { designScene, NODE } from "./harness";
+import { type BrowserInput, importBrowserInput } from "./real-pointer";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The board's menu from a keyboard. The board is drawn in Pixi and takes no focus, so the menu key
+ * and Shift+F10 open the menu that a right-click opens, and Escape gives the focus back.
+ *
+ * The steps need the trusted keys of `vitest/browser`. A person who opens the story in Storybook
+ * gets the page and no steps.
+ */
+const meta = {
+  title: "Canvas/BoardKeyboard",
+  component: Canvas,
+  decorators: [
+    (Story) => (
+      <div className="h-[800px] w-[1280px]">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    account: <span>A</span>,
+    scene: designScene(),
+  },
+} satisfies Meta<typeof Canvas>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const countNodes = (): number => window.designStore?.getState().design.nodes.length ?? 0;
+
+const expectNodes = (count: number): Promise<void> =>
+  waitFor(() => {
+    expect(countNodes()).toBe(count);
+  });
+
+const openBoard = async (canvasElement: HTMLElement): Promise<BrowserInput | undefined> => {
+  const input = await importBrowserInput();
+  await input?.page.viewport(1280, 800);
+  await waitFor(
+    () => {
+      expect(canvasElement.querySelector(".board canvas")).not.toBeNull();
+    },
+    { timeout: 10_000 },
+  );
+  return input;
+};
+
+// A menu is drawn in a portal, outside the story.
+const screen = within(document.body);
+
+const waitForNoMenu = (): Promise<void> =>
+  waitFor(() => {
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+const selectTheCheckout = (): void => {
+  window.interactionStore?.getState().setSelection(buildNodeSelection([NODE.orders]));
+};
+
+export const DuplicatesFromTheMenu: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const before = countNodes();
+    selectTheCheckout();
+
+    await input.userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    const duplicate = await screen.findByRole("menuitem", { name: "Duplicate" });
+    // "Change component…" comes first for one node, so Duplicate is the second item.
+    await input.userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await waitFor(() => {
+      expect(duplicate).toHaveFocus();
+    });
+    await input.userEvent.keyboard("{Enter}");
+
+    await expectNodes(before + 1);
+    await waitForNoMenu();
+  },
+};
+
+export const SelectsAllAndGivesTheFocusBack: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const before = countNodes();
+    const frameButton = screen.getByRole("button", { name: "Frame the whole design" });
+
+    frameButton.focus();
+    await input.userEvent.keyboard("{ContextMenu}");
+    await expect(await screen.findByRole("menuitem", { name: "Select all" })).toBeVisible();
+    await input.userEvent.keyboard("{Escape}");
+    await waitForNoMenu();
+    await waitFor(() => {
+      expect(frameButton).toHaveFocus();
+    });
+
+    // Select all, then the same key again, reaches every node with no pointer.
+    await input.userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await screen.findByRole("menuitem", { name: "Select all" });
+    await input.userEvent.keyboard("{ArrowDown}{Enter}");
+    await waitForNoMenu();
+    await input.userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await screen.findByRole("menuitem", { name: "Duplicate" });
+    await input.userEvent.keyboard("{ArrowDown}{Enter}");
+
+    await expectNodes(before * 2);
+    await waitForNoMenu();
+  },
+};
+
+export const KeysWithNoMenuOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const before = countNodes();
+    selectTheCheckout();
+
+    await input.userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
+    await expectNodes(before + 1);
+
+    await input.userEvent.keyboard("{Escape}");
+    await input.userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+    await input.userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
+    await expectNodes((before + 1) * 2);
+  },
+};
