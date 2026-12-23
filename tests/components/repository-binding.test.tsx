@@ -330,6 +330,14 @@ describe("binding a design to its repository", () => {
     expect(binding.draftMessage()).toEqual({ subject: "Changed the traffic", body: "" });
   });
 
+  it("says that a branch could not be made, and stays on the branch it was on", async () => {
+    const { binding, home } = await bound();
+
+    await expect(binding.startBranch("main")).rejects.toThrow("already exists");
+
+    expect(await readCurrentBranch(home.workspaceId, home.repositoryId)).toBe("main");
+  });
+
   it("makes no push when there is nothing to commit", async () => {
     const { binding } = await bound();
 
