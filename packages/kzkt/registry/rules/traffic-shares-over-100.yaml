@@ -5,9 +5,8 @@ introducedIn: "0.2.0"
 title: Traffic shares over 100%
 
 message: >-
-  The declared shares on this node's outgoing edges add up to more than 100%
-  for one request class. A share is a fraction of requests that makes that call,
-  set for each edge. It is not a split of this node's traffic.
+  The shares that you set on this node's outgoing edges add up to more than
+  100% for one request class.
 
 explain: >-
   Each edge has its own share, so the shares do not have to add up to 100%.

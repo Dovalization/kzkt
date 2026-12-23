@@ -4,8 +4,8 @@ severity: warn
 title: Fan-out into a loaded dependency
 
 message: >-
-  Each request on this edge becomes several calls, and what it calls is close to
-  its limit.
+  Each request on this edge becomes several calls, and its target is close to
+  its limit or past it.
 
 explain: >-
   The fan-out is where this load comes from, and it grows with the traffic. The

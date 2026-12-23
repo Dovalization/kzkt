@@ -4,8 +4,8 @@ severity: error
 title: Retries with no timeout
 
 message: >-
-  This edge retries and has no timeout, so each attempt can wait as long as the
-  slowest answer takes.
+  This edge retries and has no timeout, so each attempt can wait as long as
+  the slowest response takes.
 
 explain: >-
   As the target slows down, the caller holds its connections open longer and
