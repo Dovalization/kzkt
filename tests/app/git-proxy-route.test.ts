@@ -108,3 +108,29 @@ describe("the type of the git proxy's answer", () => {
     expect(answer.headers.has("set-cookie")).toBe(false);
   });
 });
+
+describe("who answered", () => {
+  it("is marked on an answer of the Git provider, whatever its status", async () => {
+    session.value = { user: { id: "ada" } };
+    answerWith("Repository not found.", 404, {});
+
+    const answer = await send(REFS);
+
+    expect(answer.status).toBe(404);
+    expect(answer.headers.get("x-answered-by")).toBe("git-provider");
+  });
+
+  it("is not marked where the proxy refuses, and a Git provider with no answer is a refusal", async () => {
+    session.value = { user: { id: "ada" } };
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const answer = await send(REFS);
+
+    expect(answer.status).toBe(502);
+    expect(await answer.text()).toBe("no-answer");
+    expect(answer.headers.get("x-answered-by")).toBeNull();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+});

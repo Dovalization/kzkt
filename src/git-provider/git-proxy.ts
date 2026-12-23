@@ -2,7 +2,18 @@ import { GitProviderHost } from "./identity";
 
 /** Why the proxy said no. Named, because three of these are not errors. */
 export type ProxyRefusal =
-  "bad-path" | "not-signed-in" | "not-connected" | "too-large" | "too-many-requests" | "not-git";
+  | "bad-path"
+  | "not-signed-in"
+  | "not-connected"
+  | "too-large"
+  | "too-many-requests"
+  | "not-git"
+  /** The Git provider gave no answer to the proxy. */
+  | "no-answer";
+
+/** An answer of the Git provider has this header, and one that the proxy or the server makes has none. */
+export const ANSWERED_BY_HEADER = "x-answered-by";
+export const GIT_PROVIDER_ANSWER = "git-provider";
 
 /**
  * The largest request body the proxy will forward.

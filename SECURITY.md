@@ -26,6 +26,7 @@ them:
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
 - An answer goes out with one of the four types of git, or as plain text, so a browser never reads it as a page of the app. `tests/app/git-proxy-route.test.ts` tests this.
+- An answer that the Git provider gave has a mark, so the app never takes a refusal of its own for one of the Git provider.
 
 **The key route is the second exception.** `src/app/api/workspace-key/` gives the signed-in
 account the key of its "My local designs" (ADR-047). It derives the key with HKDF from
