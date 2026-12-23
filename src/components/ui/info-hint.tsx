@@ -49,6 +49,15 @@ const ICON_TRIGGER =
 const NAME_TRIGGER =
   "focus-ring cursor-default text-left underline decoration-muted-foreground-subtle decoration-dotted underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground data-[popup-open]:text-foreground data-[popup-open]:decoration-foreground";
 
+/** What a popover that opens tells the others, with its button, so that one a hover opened closes. */
+const POPOVER_OPENED_EVENT = "info-popover-opened";
+
+/** Marks the button of a popover that a press or a focus in it keeps open. */
+const KEPT_ATTRIBUTE = "data-kept";
+
+/** How far outside the box around a button and its panel the pointer may stray on its way. */
+const WAY_MARGIN_PX = 8;
+
 /** What Base UI writes on the invisible stops around a popover that is open. */
 const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
 
@@ -58,7 +67,10 @@ const FOCUS_GUARD_ATTRIBUTE = "data-base-ui-focus-guard";
  * A `Popover`, as `RuleReference` is, because a tooltip opens on neither a tap nor Enter. The
  * button opens it on hover, on keyboard focus and on a press or tap. A press on the button, or a
  * press or a focus in the popover, keeps it open: then the pointer that leaves does not close it,
- * and only Escape, a press elsewhere or a second press on the button does.
+ * and only Escape, a press elsewhere or a second press on the button does. A pointer on its way from
+ * the button to the popover keeps it open at any speed, also when it stops. While one is kept, a
+ * hover opens no other, and a press or a keyboard focus on another button opens that one and closes
+ * the first. A button inside a popover opens its own on hover, and the first stays.
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was. Focus that
  * moves into the popover, or into a dialog opened from it, keeps it open, and focus that leaves them
@@ -86,6 +98,42 @@ export function InfoPopover({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | undefined>(undefined);
+  // A hover close that came while the pointer was still on its way to the panel.
+  const [isCloseDeferred, setCloseDeferred] = useState(false);
+
+  const setHeld = (isNowHeld: boolean) => {
+    isHeld.current = isNowHeld;
+    triggerRef.current?.toggleAttribute(KEPT_ATTRIBUTE, isNowHeld);
+  };
+
+  // Base UI keeps a panel that a hover opened while the pointer stays level with it, also when the
+  // pointer rests on another mark and that one opens. While one is kept, a hover opens no other.
+  // So another popover that opens came by a hover past an open one, or by a press or a focus, and
+  // this one closes then.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const trigger = triggerRef.current;
+    const handleAnotherOpened = (event: Event) => {
+      if (!(event instanceof CustomEvent) || event.detail === trigger) return;
+      const isOpenedFromThisPanel =
+        event.detail instanceof Node && popupRef.current?.contains(event.detail) === true;
+      if (isOpenedFromThisPanel) return;
+      setCloseDeferred(false);
+      setOpen(false);
+    };
+    document.addEventListener(POPOVER_OPENED_EVENT, handleAnotherOpened);
+    document.dispatchEvent(new CustomEvent(POPOVER_OPENED_EVENT, { detail: trigger }));
+    return () => {
+      document.removeEventListener(POPOVER_OPENED_EVENT, handleAnotherOpened);
+      trigger?.removeAttribute(KEPT_ATTRIBUTE);
+    };
+  }, [isOpen]);
+
+  const isAnotherKept = (): boolean => {
+    const kept = document.querySelector(`[${KEPT_ATTRIBUTE}]`);
+    const isInAPanel = triggerRef.current?.closest("[data-slot=popover-content]") != null;
+    return kept !== null && kept !== triggerRef.current && !isInAPanel;
+  };
 
   useEffect(
     () => () => {
@@ -93,6 +141,43 @@ export function InfoPopover({
     },
     [],
   );
+
+  const isOnTheWay = (x: number, y: number): boolean => {
+    const trigger = triggerRef.current?.getBoundingClientRect();
+    const popup = popupRef.current?.getBoundingClientRect();
+    if (!trigger || !popup) return false;
+    const left = Math.min(trigger.left, popup.left) - WAY_MARGIN_PX;
+    const right = Math.max(trigger.right, popup.right) + WAY_MARGIN_PX;
+    const top = Math.min(trigger.top, popup.top) - WAY_MARGIN_PX;
+    const bottom = Math.max(trigger.bottom, popup.bottom) + WAY_MARGIN_PX;
+    return x >= left && x <= right && y >= top && y <= bottom;
+  };
+
+  // Base UI gives up on the way to the panel when the pointer is slow or stops for 40 ms. This
+  // waits instead, and closes once the pointer leaves the box around the button and the panel.
+  useEffect(() => {
+    if (!isCloseDeferred) return undefined;
+    const hidePanel = () => {
+      setCloseDeferred(false);
+      if (!isHeld.current) setOpen(false);
+    };
+    const handleMove = (event: PointerEvent) => {
+      const target = event.target instanceof Node ? event.target : null;
+      const hasArrived =
+        popupRef.current?.contains(target) === true ||
+        triggerRef.current?.contains(target) === true;
+      if (hasArrived) {
+        setCloseDeferred(false);
+        return;
+      }
+      if (isOnTheWay(event.clientX, event.clientY)) return;
+      hidePanel();
+    };
+    document.addEventListener("pointermove", handleMove);
+    return () => {
+      document.removeEventListener("pointermove", handleMove);
+    };
+  }, [isCloseDeferred]);
 
   const keepOpen = () => {
     window.clearTimeout(closeTimerRef.current);
@@ -103,22 +188,24 @@ export function InfoPopover({
   const handleFocus = () => {
     keepOpen();
     if (isPressedByPointer.current || isOpen) return;
-    isHeld.current = false;
+    setHeld(false);
     setOpen(true);
   };
   const handleClick = () => {
     isPressedByPointer.current = false;
   };
   const markHeld = () => {
-    isHeld.current = true;
+    setHeld(true);
   };
   const markHeldOnFocus = () => {
     keepOpen();
     markHeld();
   };
-  const handleOpenChange = (open: boolean, { reason }: PopoverRootChangeEventDetails) => {
+  const handleOpenChange = (open: boolean, { reason, event }: PopoverRootChangeEventDetails) => {
+    setCloseDeferred(false);
     if (open) {
-      isHeld.current = reason === "trigger-press";
+      if (reason === "trigger-hover" && isAnotherKept()) return;
+      setHeld(reason === "trigger-press");
       setOpen(true);
       return;
     }
@@ -127,8 +214,16 @@ export function InfoPopover({
       markHeld();
       return;
     }
-    if (reason === "trigger-hover" && isHeld.current) return;
-    isHeld.current = false;
+    if (reason === "trigger-hover") {
+      if (isHeld.current) return;
+      const isPointerOnTheWay =
+        event instanceof MouseEvent && isOnTheWay(event.clientX, event.clientY);
+      if (isPointerOnTheWay) {
+        setCloseDeferred(true);
+        return;
+      }
+    }
+    setHeld(false);
     setOpen(false);
   };
   const handleBlur = (event: FocusEvent) => {
