@@ -10,6 +10,7 @@ const binding = vi.hoisted(() => ({
     failure: undefined as string | undefined,
     branch: "main",
     commitsAhead: 1,
+    changes: [],
   },
   home: {},
   sync: vi.fn(() => Promise.resolve("current")),
@@ -22,7 +23,7 @@ vi.mock("@/components/canvas/design-provider", () => ({
 }));
 
 const showWith = (state: string, failure?: string) => {
-  binding.snapshot = { state, failure, branch: "main", commitsAhead: 1 };
+  binding.snapshot = { state, failure, branch: "main", commitsAhead: 1, changes: [] };
   render(<RepositoryFailure />);
 };
 
