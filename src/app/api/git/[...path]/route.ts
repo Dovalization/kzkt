@@ -7,6 +7,7 @@ import {
   createRateLimiter,
   isWithinSizeCap,
   type ProxyRefusal,
+  toAnswerType,
 } from "@/git-provider/git-proxy";
 import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
@@ -46,7 +47,11 @@ const REFUSAL_STATUS: Record<ProxyRefusal, number> = {
   "too-many-requests": 429,
 };
 
-const refuse = (why: ProxyRefusal) => new Response(why, { status: REFUSAL_STATUS[why] });
+/** A browser reads an answer as the type that it states, and guesses no other. */
+const NO_SNIFF = { "X-Content-Type-Options": "nosniff" };
+
+const refuse = (why: ProxyRefusal) =>
+  new Response(why, { status: REFUSAL_STATUS[why], headers: NO_SNIFF });
 
 const forward = async (request: Request, raw: unknown): Promise<Response> => {
   const parsed = Params.safeParse(raw);
@@ -98,7 +103,8 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
   return new Response(answer.body, {
     status: answer.status,
     headers: {
-      "Content-Type": answer.headers.get("content-type") ?? "application/octet-stream",
+      ...NO_SNIFF,
+      "Content-Type": toAnswerType(answer.headers.get("content-type")),
       "Cache-Control": "no-store",
     },
   });
