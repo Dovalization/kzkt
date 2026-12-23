@@ -96,6 +96,20 @@ export const isWithinSizeCap = (contentLength: string | null, hasBody: boolean):
   return Number(contentLength) <= MAX_BODY_BYTES;
 };
 
+/** The types of git's smart HTTP protocol. A client compares the exact one before it reads an answer. */
+const GIT_ANSWER_TYPE = /^application\/x-git-(?:upload|receive)-pack-(?:advertisement|result)$/;
+
+/**
+ * The type that an answer of the Git provider goes out with: git's own, and plain text for all else.
+ *
+ * The answer comes from this app's origin, so a browser must never read it as a page of the app.
+ */
+export const toAnswerType = (upstreamType: string | null): string => {
+  const [type = ""] = (upstreamType ?? "").split(";");
+  const name = type.trim().toLowerCase();
+  return GIT_ANSWER_TYPE.test(name) ? name : "text/plain; charset=utf-8";
+};
+
 export interface RateLimiter {
   /** Whether this caller may make another request now. Records it if so. */
   tryAcquire: (key: string, nowMs: number) => boolean;

@@ -25,6 +25,7 @@ them:
 - The host must be the host of this deployment's client (`AUTH_GITHUB_HOST`, `AUTH_GITLAB_HOST`). `/connect` refuses all other hosts.
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
+- An answer goes out with one of the four types of git, or as plain text, so a browser never reads it as a page of the app. `tests/git-proxy-route.test.ts` tests this.
 
 **The key route is the second exception.** `src/app/api/workspace-key/` gives the signed-in
 account the key of its "My local designs" (ADR-047). It derives the key with HKDF from
