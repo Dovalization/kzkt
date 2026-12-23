@@ -57,9 +57,7 @@ export const Default: Story = {
   },
   play: async ({ canvas }) => {
     // Also where some repositories are chosen: it is the way to add one.
-    await expect(
-      canvas.getByRole("link", { name: "Choose repositories on GitHub" }),
-    ).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Add repositories on GitHub" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/connect\/github\/repositories\?host=github\.com&returnTo=/),
     );
@@ -110,7 +108,7 @@ export const NestedProjectPath: Story = {
     canChooseRepositories: false,
   },
   play: async ({ canvas }) => {
-    expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
+    expect(canvas.queryByRole("link", { name: /add repositories/i })).toBeNull();
   },
 };
 
@@ -130,8 +128,8 @@ export const NeedsInstall: Story = {
     host: "github.com",
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("link", { name: /choose repositories/i })).toBeVisible();
-    await expect(canvas.getByText(/choose which repositories KZKT may use/i)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /add repositories/i })).toBeVisible();
+    await expect(canvas.getByText(/add the repositories that hold your designs/i)).toBeVisible();
   },
 };
 
@@ -163,7 +161,7 @@ export const CredentialRejected: Story = {
     // The install link must NOT be offered here: it is the wrong remedy, and
     // offering it is exactly what sent somebody to the wrong screen.
     await expect(canvas.getByRole("link", { name: "Reconnect GitHub" })).toBeVisible();
-    expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
+    expect(canvas.queryByRole("link", { name: /add repositories/i })).toBeNull();
   },
 };
 

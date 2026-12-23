@@ -215,7 +215,7 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
       kind: "choose-repositories",
       gitProvider,
       host,
-      label: "Choose repositories",
+      label: "Add repositories",
     } as const;
     return (
       <AccessStep

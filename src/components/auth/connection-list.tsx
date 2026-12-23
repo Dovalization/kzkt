@@ -136,7 +136,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
                 href={repositoryChoiceHref}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
               >
-                Choose repositories
+                Add repositories
               </a>
             )}
             {!isSignInConnection && (

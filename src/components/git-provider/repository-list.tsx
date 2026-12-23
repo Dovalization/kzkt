@@ -54,13 +54,13 @@ export function RepositoryList({
   }
 
   const choice = { kind: "choose-repositories", gitProvider, host } as const;
-  const choiceLabel = `Choose repositories on ${gitProviderName}`;
+  const choiceLabel = `Add repositories on ${gitProviderName}`;
 
   if (standing.kind === "nothing-chosen") {
     return (
       <ConnectionStep steps={canChooseRepositories ? [{ ...choice, label: choiceLabel }] : []}>
         {canChooseRepositories
-          ? `Connected to ${gitProviderName}. Choose which repositories KZKT may use.`
+          ? `Connected to ${gitProviderName}. Add the repositories that hold your designs.`
           : `Connected to ${gitProviderName}, and no repositories came back.`}
       </ConnectionStep>
     );
