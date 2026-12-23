@@ -140,6 +140,20 @@ export const ThreeAtOnce: Story = {
   play: () => show(COPIED, STAYING, NOT_SYNCED),
 };
 
+/** What moves in the pile is what the card's transition names: a jump is a property it left out. */
+export const Motion: Story = {
+  render: () => <span />,
+  play: async () => {
+    await show(COPIED);
+    const card = document.querySelector("[data-slot=toast]") as HTMLElement;
+    const moving = getComputedStyle(card).transitionProperty;
+
+    await expect(moving).toContain("translate");
+    await expect(moving).toContain("scale");
+    await expect(moving).toContain("height");
+  },
+};
+
 /** The close button is not drawn at rest, and is there for the keyboard. */
 export const CloseByKeyboard: Story = {
   render: () => <span />,
