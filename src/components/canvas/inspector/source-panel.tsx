@@ -13,7 +13,7 @@ export const SMALLEST_SHOWN_SHARE = 0.00005;
 const TWO_DECIMALS_BELOW = 0.001;
 
 interface SourcePanelProps {
-  /** The reading that it explains, as its row writes it: "p99". */
+  /** The reading that it explains, as its row writes it: "p99". Its name opens the panel. */
   reading: string;
   value: string;
   /** A function gets `close`, for content that closes the panel when it is used. */
@@ -41,11 +41,12 @@ interface CallLabelProps {
   nodeId: string;
 }
 
-/** The ⓘ beside a figure that has a cause, and the panel that it opens. */
+/** The dotted name of a figure that has a cause, and the panel that it opens. */
 export function SourcePanel({ reading, value, children }: SourcePanelProps) {
   return (
     <span className="self-center">
       <InfoPopover
+        label={reading}
         buttonLabel={`Why ${reading} is ${value}`}
         popoverLabel={reading}
         side="left"

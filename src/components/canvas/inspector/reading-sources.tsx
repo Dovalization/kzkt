@@ -161,7 +161,7 @@ const buildCostPanel = ({ node, state }: ReadingSourcesInput): ReactNode => {
 };
 
 /**
- * The ⓘ beside each figure that has a cause, and the panel that it opens. A figure with nothing to
+ * The dotted name of each figure that has a cause, and the panel that it opens. A figure with nothing to
  * explain has no mark, so a healthy node is five plain figures.
  */
 export const buildReadingSources = (
