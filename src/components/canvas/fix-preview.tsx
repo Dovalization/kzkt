@@ -1,18 +1,15 @@
 "use client";
 
-import { cloneElement, useMemo, useState } from "react";
+import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
 import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
-import { getEdge, getNode } from "kzkt/design/lookup";
+import { getNode } from "kzkt/design/lookup";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
-import { Wrench } from "lucide-react";
+import { Check, Wrench } from "lucide-react";
 
-import { toLinkedSubject } from "@/board/subject-links";
-import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,36 +19,38 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/shared/lib/format";
-import { findLargeSizes, type LargeSize } from "@/simulation/large-sizes";
-import { findMovedLimits, type MovedLimit } from "@/simulation/moved-limits";
+import { PanelCardFooter } from "@/components/ui/panel";
+import { formatErrorRate, formatLatency, plural } from "@/shared/lib/format";
+import { findLargeSizes } from "@/simulation/large-sizes";
+import { findMovedLimits } from "@/simulation/moved-limits";
 
-import { useDesign, useDesignStore } from "./design-provider";
+import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
-import { TIMEOUT_FIELD } from "./inspector/edge-fields";
-import { Reading } from "./inspector/reading";
+import { listSubjectChanges, type SubjectChange } from "./fix-changes";
+import {
+  type FigureMove,
+  formatServedChange,
+  listFigureMoves,
+  readHeadline,
+  SERVED_DECIMAL_COUNT,
+} from "./fix-figures";
+import { FixLines } from "./fix-lines";
+import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
+import { listSizedNodeIds, writeFixReason } from "./fix-reason";
+import { describeNoFix } from "./no-fix";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { runWithUndoToast } from "./undo-toast";
 import { type FixWork, useFixResolution } from "./use-fix-resolution";
-import {
-  type HigherLoadCheck,
-  type LoadCheckRequest,
-  useHigherLoadCheck,
-} from "./use-higher-load-check";
+import { type LoadCheckRequest, useHigherLoadCheck } from "./use-higher-load-check";
 import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { FixAsk, FixResolution } from "./solve-protocol";
-import type { LinkedSubject } from "@/board/subject-links";
-import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
-import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
-import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
-import type { SolveComparison } from "kzkt/simulation/solve-diff";
+import type { Finding, SolveInput } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 /**
@@ -66,8 +65,6 @@ import type { ReactElement } from "react";
  * still crashes loudly, on purpose.
  */
 
-const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
-
 interface FixPreviewProps {
   finding: Finding;
   rule: ChangeRule;
@@ -79,82 +76,19 @@ interface FixPreviewProps {
   trigger?: ReactElement<{ onClick?: () => void }>;
 }
 
+interface ApplyButtonProps {
+  tone: ReturnType<typeof readApplyTone>;
+  onApply: () => void;
+}
+
 interface Preview {
   command: Command;
-  solves: SolveComparison;
-  findings: FindingsComparison;
-  /**
-   * Where the headline numbers END UP, not only how far they moved.
-   *
-   * The dialog showed deltas alone, and a delta cannot say how bad the result
-   * is: `retry-without-timeout` on a saturated App Server reported "+22.8%
-   * errors" while taking the system from 77% failing to **100%** — a fix that
-   * cleared its finding and left nothing succeeding, which reads as a
-   * reasonable trade until you know the destination.
-   */
-  currentSystem: SolveResult["system"];
-  resultingSystem: SolveResult["system"];
-  /** Where the fix moves the limit to. Empty where nothing new refuses requests. */
-  movedLimits: readonly MovedLimit[];
-  /** The nodes that the fix makes more than ten times as large. */
-  largeSizes: readonly LargeSize[];
+  changes: readonly SubjectChange[];
+  moves: readonly FigureMove[];
+  effects: FixEffects;
   /** The design now and the design the fix makes, to solve again above the slider. */
   loadCheck: LoadCheckRequest;
 }
-
-interface Headline {
-  p99Ms: number;
-  errorRate: number;
-  /** Requests per second that actually succeed — `totalRps` net of failures. */
-  throughputRps: number;
-}
-
-export const headline = (system: SolveResult["system"]): Headline => ({
-  p99Ms: system.p99,
-  errorRate: system.errorRate,
-  throughputRps: system.totalRps * (1 - system.errorRate),
-});
-
-/** The most decimals the served rates are printed with. A drop below that is not one. */
-const SERVED_DECIMALS = 2;
-
-/**
- * Whether applying this would leave the system doing LESS work than it does
- * now, which is the one outcome a control labelled "Apply fix" must not present
- * as an improvement.
- *
- * Goodput rather than any single headline, because the headlines disagree by
- * design: adding a timeout is SUPPOSED to lower p99 and raise errors, so
- * "errors went up" fires on every good timeout fix and says nothing. What
- * separates a trade from a regression is whether fewer requests come back at
- * the end of it.
- */
-export const servesLess = (
-  before: SolveResult["system"],
-  after: SolveResult["system"],
-): boolean => {
-  const beforeRps = headline(before).throughputRps;
-  const afterRps = headline(after).throughputRps;
-  return (
-    afterRps < beforeRps && afterRps.toFixed(SERVED_DECIMALS) !== beforeRps.toFixed(SERVED_DECIMALS)
-  );
-};
-
-/**
- * The served rates before and after, precise enough to show the drop that `servesLess` reads:
- * the compact form when it already tells them apart, otherwise the fewest decimals that do.
- */
-export const formatServedChange = (beforeRps: number, afterRps: number): string => {
-  const compactBefore = formatRps(beforeRps);
-  const compactAfter = formatRps(afterRps);
-  const decimals = [0, 1, SERVED_DECIMALS].find(
-    (count) => beforeRps.toFixed(count) !== afterRps.toFixed(count),
-  );
-  if (compactBefore !== compactAfter || decimals === undefined) {
-    return `${compactBefore} → ${compactAfter}`;
-  }
-  return `${beforeRps.toFixed(decimals)} → ${afterRps.toFixed(decimals)}`;
-};
 
 /**
  * What the toast after "Apply fix" says moved: each headline that changes at the precision the
@@ -162,10 +96,10 @@ export const formatServedChange = (beforeRps: number, afterRps: number): string 
  * toast never claims a gain the preview does not show.
  */
 export const describeFixMoves = (
-  preview: Pick<Preview, "currentSystem" | "resultingSystem" | "findings">,
+  preview: Pick<FixEffects, "currentSystem" | "resultingSystem" | "findings">,
 ): string => {
-  const before = headline(preview.currentSystem);
-  const after = headline(preview.resultingSystem);
+  const before = readHeadline(preview.currentSystem);
+  const after = readHeadline(preview.resultingSystem);
   const readings = [
     { label: "p99", from: formatLatency(before.p99Ms), to: formatLatency(after.p99Ms) },
     {
@@ -176,8 +110,8 @@ export const describeFixMoves = (
     {
       label: "served",
       change: formatServedChange(before.throughputRps, after.throughputRps),
-      from: before.throughputRps.toFixed(SERVED_DECIMALS),
-      to: after.throughputRps.toFixed(SERVED_DECIMALS),
+      from: before.throughputRps.toFixed(SERVED_DECIMAL_COUNT),
+      to: after.throughputRps.toFixed(SERVED_DECIMAL_COUNT),
     },
   ];
   const moved = readings
@@ -198,10 +132,11 @@ export const describeFixMoves = (
 type Outcome =
   | { kind: "working" }
   | { kind: "preview"; preview: Preview }
-  | { kind: "unreachable"; noFix: NoFix };
+  | { kind: "unreachable"; resolution: Extract<FixResolution, { kind: "unreachable" }> };
 
 /** What a click on the trigger captured: the question for the worker, and the findings now. */
 interface PendingFix {
+  ruleId: string;
   ask: FixAsk;
   currentFindings: Finding[];
 }
@@ -301,83 +236,13 @@ const describeCommand = (
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 };
 
-const subjectLabel = (
-  subject: FindingSubject,
-  input: NamedInput,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): string =>
-  subject.kind === "node"
-    ? getNodeDisplayName(subject.id, input.design, components)
-    : getEdgeDisplayName(subject.id, input.design, components, input.workload.requestClasses);
-
-/** What the dialog says where more replicas do not help, and the button to what does. */
-interface NoFix {
-  message: string;
-  /** `field` is the selector of the setting to put the cursor in. */
-  action: { label: string; subject: LinkedSubject; field?: string };
-}
-
-interface FixNames {
-  node: string;
-  subject: string;
-}
-
-/** Why more replicas do not clear the finding, and what does. */
-const UNREACHABLE_SENTENCES: Record<FixUnreachableReason, (names: FixNames) => string> = {
-  beyondCapacity: ({ node }) =>
-    `No number of replicas of ${node} can serve this load, because each copy takes every write. Send it fewer writes.`,
-  fixedReplicas: ({ node, subject }) =>
-    `A provider runs ${node}, so you cannot add replicas to it. Raise the timeout on ${subject}.`,
-  timeoutTooShort: ({ node, subject }) =>
-    `More replicas of ${node} do not help: with capacity to spare, too many calls still take longer than the timeout. Raise the timeout on ${subject}, or find what makes ${node} slow.`,
-  failsWithCapacity: ({ node }) =>
-    `More replicas of ${node} do not help: it fails calls with capacity to spare. Look first at the nodes that ${node} calls.`,
-  unsettled: ({ node }) =>
-    `KZKT cannot find a size for ${node}: with more replicas, the solve does not settle.`,
-};
-
-const REASONS_ABOUT_THE_TIMEOUT: ReadonlySet<FixUnreachableReason> = new Set([
-  "fixedReplicas",
-  "timeoutTooShort",
-]);
-
-/**
- * `FixUnreachable`'s own message names its subject by raw id, for a stack trace. This says the
- * same thing with the names on the board, and offers the edge or the node to change.
- */
-const describeNoFix = (
-  { reason, subject }: Extract<FixResolution, { kind: "unreachable" }>,
-  input: NamedInput,
-  components: ReadonlyMap<string, ComponentDefinition>,
-): NoFix => {
-  const edge = subject.kind === "edge" ? getEdge(input.design, subject.id) : undefined;
-  const nodeId = edge?.to.nodeId ?? subject.id;
-  const node = getNodeDisplayName(nodeId, input.design, components);
-  const message = UNREACHABLE_SENTENCES[reason]({
-    node,
-    subject: subjectLabel(subject, input, components),
-  });
-  const action =
-    edge && REASONS_ABOUT_THE_TIMEOUT.has(reason)
-      ? { label: "Show timeout", subject: toLinkedSubject("edge", edge.id), field: TIMEOUT_FIELD }
-      : { label: `Show ${node}`, subject: toLinkedSubject("node", nodeId) };
-
-  return { message, action };
-};
-
-/** The nodes that a fix gives another size. */
-const listSizedNodeIds = (command: Command): ReadonlySet<string> => {
-  const commands = command.op === "batch" ? command.commands : [command];
-  return new Set(commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : [])));
-};
-
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
 const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
   if (work.kind === "none") return undefined;
   if (work.kind === "working") return { kind: "working" };
   const { input, solution } = pending.ask;
   if (work.resolution.kind === "unreachable") {
-    return { kind: "unreachable", noFix: describeNoFix(work.resolution, input, components) };
+    return { kind: "unreachable", resolution: work.resolution };
   }
 
   const { command } = work.resolution;
@@ -387,16 +252,23 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
     rules,
     buildRuleContext(candidate, after, components, input.workload),
   );
+  const sizedNodeIds = listSizedNodeIds(command);
   return {
     kind: "preview",
     preview: {
       command,
-      solves: compareSolves(solution, after),
-      findings: compareFindings(pending.currentFindings, candidateFindings),
-      currentSystem: solution.system,
-      resultingSystem: after.system,
-      movedLimits: findMovedLimits(solution, after, listSizedNodeIds(command)),
-      largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
+      changes: listSubjectChanges(command, input.design, components),
+      moves: listFigureMoves(solution.system, after.system),
+      effects: {
+        design: input.design,
+        currentSystem: solution.system,
+        resultingSystem: after.system,
+        findings: compareFindings(pending.currentFindings, candidateFindings),
+        remainingIssue: candidateFindings.find((each) => each.ruleId === pending.ruleId),
+        sizedNodeIds,
+        movedLimits: findMovedLimits(solution, after, sizedNodeIds),
+        largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
+      },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },
   };
@@ -408,6 +280,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const currentFindings = useFindings();
   const designStore = useDesignStore();
   const showInInspector = useShowInInspector();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<PendingFix | undefined>(undefined);
   const work = useFixResolution(pending?.ask);
   const outcome = useMemo(
@@ -419,6 +292,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
   const run = () => {
     setPending({
+      ruleId: rule.id,
       ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
       currentFindings,
     });
@@ -426,10 +300,10 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
   const apply = () => {
     if (outcome?.kind !== "preview") return;
-    const { command } = outcome.preview;
+    const { command, effects } = outcome.preview;
     const message = {
       title: `Applied: ${describeCommand(command, input, components)}.`,
-      description: describeFixMoves(outcome.preview),
+      description: describeFixMoves(effects),
     };
     runWithUndoToast(
       designStore,
@@ -441,10 +315,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     setPending(undefined);
   };
 
-  const showWhatHelps = () => {
-    if (outcome?.kind !== "unreachable") return;
-    const { subject, field } = outcome.noFix.action;
-    showInInspector(subject, field);
+  const clearOutcome = (): void => {
     setPending(undefined);
   };
 
@@ -453,12 +324,32 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   // open. Named rather than inlined onto `onOpenChange`: `Dialog` calls it
   // with `open` on every transition, not just on close.
   const discardOutcomeIfClosed = (open: boolean): void => {
-    if (!open) setPending(undefined);
+    if (!open) clearOutcome();
   };
 
-  const dialogTitle = `Fix: ${rule.title}`;
-  const changeText =
-    outcome?.kind === "preview" ? describeCommand(outcome.preview.command, input, components) : "";
+  const noFix =
+    outcome?.kind === "unreachable"
+      ? describeNoFix(outcome.resolution, input.design, components, clearOutcome)
+      : undefined;
+  const showWhatHelps = () => {
+    if (!noFix) return;
+    showInInspector(noFix.action.subject, noFix.action.field);
+    clearOutcome();
+  };
+
+  const preview = outcome?.kind === "preview" ? outcome.preview : undefined;
+  const message = preview && findFixMessage(preview.effects, loadCheck);
+  const clearedCount = preview ? countCleared(preview.effects) : 0;
+  const applyTone = readApplyTone(message);
+  const reason =
+    preview &&
+    writeFixReason({
+      rule,
+      command: preview.command,
+      design: preview.effects.design,
+      components,
+      onSelect: clearOutcome,
+    });
 
   return (
     <>
@@ -471,69 +362,71 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       )}
 
       <Dialog open={pending !== undefined} onOpenChange={discardOutcomeIfClosed}>
-        {outcome?.kind === "working" && (
-          <DialogContent>
+        {outcome && (
+          // The names in it light their nodes and edges on the board, so the board stays sharp.
+          <DialogContent
+            initialFocus={cancelRef}
+            overlayClassName="supports-backdrop-filter:backdrop-blur-none"
+            className="gap-0 sm:max-w-105"
+          >
             <DialogHeader icon={<Wrench aria-hidden />}>
-              <DialogTitle>{dialogTitle}</DialogTitle>
+              <DialogTitle>{rule.title}</DialogTitle>
             </DialogHeader>
 
-            <p className="text-sm text-muted-foreground">Working out the fix…</p>
+            <div className="pt-2.5">
+              {outcome.kind === "working" && (
+                <p className="leading-6 text-muted-foreground">Working out the fix…</p>
+              )}
+              {noFix && (
+                <>
+                  <h3 className="mb-1 leading-5 font-semibold text-foreground">{noFix.title}</h3>
+                  <p className="leading-5 text-muted-foreground">{noFix.message}</p>
+                </>
+              )}
+              {preview && (
+                <div ref={keepFootInPlace}>
+                  <FixLines
+                    changes={preview.changes}
+                    moves={preview.moves}
+                    design={preview.effects.design}
+                    onSelect={clearOutcome}
+                  />
+                  <div aria-live="polite">
+                    {message && (
+                      <div className="pt-3">
+                        <FixMessageBox
+                          message={message}
+                          effects={preview.effects}
+                          onSelect={clearOutcome}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
-            <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <DialogFooter className="items-center pt-3">
+              {clearedCount > 0 && (
+                <p className="mr-auto flex items-center gap-1.5 text-improved">
+                  <Check aria-hidden className="size-3.75" />
+                  {clearedCount === 1
+                    ? "Issue cleared"
+                    : `${plural(clearedCount, "issue", "issues")} cleared`}
+                </p>
+              )}
+              <DialogClose ref={cancelRef} render={<Button variant="outline" />}>
+                {noFix ? "Close" : "Cancel"}
+              </DialogClose>
+              {noFix && <Button onClick={showWhatHelps}>{noFix.action.label}</Button>}
+              {preview && <ApplyButton tone={applyTone} onApply={apply} />}
             </DialogFooter>
-          </DialogContent>
-        )}
 
-        {outcome?.kind === "preview" && (
-          <DialogContent>
-            <DialogHeader icon={<Wrench aria-hidden />}>
-              <DialogTitle>{dialogTitle}</DialogTitle>
-            </DialogHeader>
-
-            <p className="text-sm text-foreground">
-              <TextWithArrows text={changeText} />
-            </p>
-
-            <PreviewReadings preview={outcome.preview} />
-
-            {outcome.preview.findings.cleared.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Clears:{" "}
-                {outcome.preview.findings.cleared.map((cleared) => cleared.title).join(", ")}
-              </p>
+            {reason && (
+              <PanelCardFooter className="-mx-4 mt-3.5 -mb-4 rounded-b-lg px-4">
+                {reason}
+              </PanelCardFooter>
             )}
-            {outcome.preview.findings.appeared.length > 0 && (
-              <p className="text-sm text-destructive">
-                Introduces:{" "}
-                {outcome.preview.findings.appeared.map((appeared) => appeared.title).join(", ")}
-              </p>
-            )}
-
-            <LargeSizeNote sizes={outcome.preview.largeSizes} />
-            <MovedLimitNote limits={outcome.preview.movedLimits} />
-            <RegressionNote preview={outcome.preview} />
-            <HigherLoadNote check={loadCheck} />
-
-            <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-              <ApplyButton preview={outcome.preview} loadCheck={loadCheck} onApply={apply} />
-            </DialogFooter>
-          </DialogContent>
-        )}
-
-        {outcome?.kind === "unreachable" && (
-          <DialogContent>
-            <DialogHeader icon={<Wrench aria-hidden />}>
-              <DialogTitle>{dialogTitle}</DialogTitle>
-            </DialogHeader>
-
-            <p className="text-sm text-foreground">{outcome.noFix.message}</p>
-
-            <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
-              <Button onClick={showWhatHelps}>{outcome.noFix.action.label}</Button>
-            </DialogFooter>
           </DialogContent>
         )}
       </Dialog>
@@ -541,154 +434,46 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   );
 }
 
-/**
- * The three headline readings, as `now → after` rather than as deltas.
- *
- * A delta cannot say how bad the result is. `sync.without-timeout-into-saturated` on
- * a saturated checkout reported "+29% errors" while taking the system from 71%
- * failing to 100% — a reasonable-looking trade, and a design where nothing comes
- * back. `served` is the row that says it outright.
- */
-function PreviewReadings({ preview }: { preview: Preview }) {
-  const before = headline(preview.currentSystem);
-  const after = headline(preview.resultingSystem);
-  const servedChange = formatServedChange(before.throughputRps, after.throughputRps);
+/** Nothing where the issue of the window stays, because the others are not what the fix is for. */
+const countCleared = ({ findings, remainingIssue }: FixEffects): number =>
+  remainingIssue ? 0 : findings.cleared.length;
 
-  return (
-    <div className="flex flex-col gap-1">
-      <Reading
-        label="p99"
-        value={`${formatLatency(before.p99Ms)} → ${formatLatency(after.p99Ms)}`}
-        isWorse={preview.solves.p99Ms > 0 && isVisibleChange(preview.solves.p99Ms)}
-      />
-      <Reading
-        label="errors"
-        value={`${formatErrorRate(before.errorRate)} → ${formatErrorRate(after.errorRate)}`}
-        isWorse={preview.solves.errorRate > 0 && isVisibleChange(preview.solves.errorRate * 100, 1)}
-      />
-      <Reading
-        label="served"
-        value={servedChange}
-        isWorse={servesLess(preview.currentSystem, preview.resultingSystem)}
-      />
-    </div>
-  );
-}
+/**
+ * The check above the slider can end while the pointer is on its way to a button. The dialog is
+ * centred, so a message that comes then would move the buttons down by half of its height. This
+ * lets the dialog grow upwards alone, from the height that it opened with.
+ */
+const keepFootInPlace = (body: HTMLElement | null): (() => void) | undefined => {
+  const popup = body?.closest<HTMLElement>("[data-slot=dialog-content]");
+  if (!popup || typeof ResizeObserver === "undefined") return undefined;
+
+  const openingHeight = popup.offsetHeight;
+  const observer = new ResizeObserver(() => {
+    popup.style.marginTop = `${String((openingHeight - popup.offsetHeight) / 2)}px`;
+  });
+  observer.observe(popup);
+  return () => {
+    observer.disconnect();
+    popup.style.marginTop = "";
+  };
+};
 
 /**
  * Applying is never refused — the fix is still the rule's honest answer, and a
  * gate here would be a gate on editing. What changes is that a regression stops
  * being offered in the same words as an improvement, at this traffic or above it.
+ *
+ * It is as wide as its longer label from the start, so it does not move when the check changes it.
  */
-function ApplyButton({
-  preview,
-  loadCheck,
-  onApply,
-}: {
-  preview: Preview;
-  loadCheck: HigherLoadCheck;
-  onApply: () => void;
-}) {
-  const isLossAtHigherLoad = loadCheck.kind === "checked" && loadCheck.loss !== undefined;
-  const regresses =
-    servesLess(preview.currentSystem, preview.resultingSystem) || isLossAtHigherLoad;
-  const isDoubtful = preview.movedLimits.length > 0 || preview.largeSizes.length > 0;
-
+function ApplyButton({ tone, onApply }: ApplyButtonProps) {
   return (
-    <Button onClick={onApply} variant={regresses ? "destructive" : "default"}>
-      {regresses || isDoubtful ? "Apply anyway" : "Apply fix"}
+    <Button onClick={onApply} variant={tone === "destructive" ? "destructive" : "default"}>
+      <span className="grid *:[grid-area:1/1]">
+        <span aria-hidden className="invisible">
+          Apply anyway
+        </span>
+        <span>{tone === "none" ? "Apply fix" : "Apply anyway"}</span>
+      </span>
     </Button>
   );
-}
-
-/** A size that clears the finding and that nobody should buy before they look at its cause. */
-function LargeSizeNote({ sizes }: { sizes: readonly LargeSize[] }) {
-  const nodes = useDesign((state) => state.design.nodes);
-
-  return sizes.map(({ nodeId, times, cause }) => {
-    const name = getNodeDisplayName(nodeId, { nodes }, components);
-    return (
-      <p key={nodeId} className="text-sm text-destructive">
-        {name} gets {Math.round(times)} times today&apos;s size, so look first at the {cause}.
-      </p>
-    );
-  });
-}
-
-/** Where the added capacity only lets the load through to the next limit, and which one that is. */
-function MovedLimitNote({ limits }: { limits: readonly MovedLimit[] }) {
-  const nodes = useDesign((state) => state.design.nodes);
-  if (limits.length === 0) return null;
-
-  const named = limits.map(({ nodeId, refusedShare }) => {
-    const name = getNodeDisplayName(nodeId, { nodes }, components);
-    return `${name} then refuses ${formatErrorRate(refusedShare)} of its requests`;
-  });
-  return (
-    <p className="text-sm text-destructive">
-      This moves the limit and does not remove it. {NAME_LIST.format(named)}.
-    </p>
-  );
-}
-
-/**
- * The sentence the deltas could not say.
- *
- * A user who sees "+29% errors" beside a cleared finding reads a trade. The
- * same user seeing that the system ends up serving nothing does not — and the
- * numbers alone were never going to carry that, because `served → 0` is the
- * only row where the destination is the whole story.
- */
-function RegressionNote({ preview }: { preview: Preview }) {
-  if (!servesLess(preview.currentSystem, preview.resultingSystem)) return null;
-
-  return (
-    <p className="text-sm text-destructive">
-      This serves fewer requests than the design does now. Clearing the finding is not the same as
-      improving the system.
-    </p>
-  );
-}
-
-const formatTrafficFactor = (trafficFactor: number): string => `${trafficFactor.toString()}×`;
-
-const formatCheckedRange = (trafficFactors: readonly number[]): string => {
-  const lowest = trafficFactors.at(0);
-  const highest = trafficFactors.at(-1);
-  if (lowest === undefined || highest === undefined) return "";
-  return lowest === highest
-    ? formatTrafficFactor(lowest)
-    : `${formatTrafficFactor(lowest)} to ${formatTrafficFactor(highest)}`;
-};
-
-/** The loss above the slider, as the dialog says it: where it starts, and how bad it gets. */
-export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
-  const percentAtFrom = Math.round(loss.lossShareAtFrom * 100);
-  const worstPercent = Math.round(loss.worstLossShare * 100);
-  const amount =
-    worstPercent > percentAtFrom
-      ? `up to ${worstPercent.toString()}%`
-      : `${worstPercent.toString()}%`;
-  return `From ${formatTrafficFactor(loss.fromTrafficFactor)} this serves ${amount} less.`;
-};
-
-/**
- * What the fix does at higher traffic than the slider shows. The readings above are for one
- * multiple, and a timeout that holds there can turn slow calls into failures at a busier one.
- */
-function HigherLoadNote({ check }: { check: HigherLoadCheck }) {
-  if (check.kind === "none") return null;
-
-  const range = formatCheckedRange(check.trafficFactors);
-  if (check.kind === "checking") {
-    return <p className="text-sm text-muted-foreground">Checking {range}…</p>;
-  }
-  if (!check.loss) {
-    return (
-      <p className="text-sm text-muted-foreground">Checked {range}: serves as much as before.</p>
-    );
-  }
-
-  const sentence = describeHigherLoadLoss(check.loss);
-  return <p className="text-sm text-destructive">{sentence}</p>;
 }

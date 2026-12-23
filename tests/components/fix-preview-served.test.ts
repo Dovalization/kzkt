@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatServedChange } from "@/components/canvas/fix-preview";
+import { formatServedChange } from "@/components/canvas/fix-figures";
 
 describe("formatServedChange", () => {
   it("keeps the compact form when it already tells the two rates apart", () => {

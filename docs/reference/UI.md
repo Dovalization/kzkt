@@ -1417,8 +1417,14 @@ The frame follows the board's rule in §3: green is not a colour for "good". A n
 shows in grey. A met objective is in the foreground colour, with a check icon. The legend's
 "Healthy" row has a neutral grey dot.
 
-There is one exception: the file marks of git, A, M and D. They keep the colours of a diff. Each
-other tool shows them in these colours, so a person reads them that way.
+There are two exceptions:
+
+- **The file marks of git, A, M and D.** They keep the colours of a diff. Each other tool shows them
+  in these colours, so a person reads them that way.
+- **The fix preview.** A figure that the fix makes better is green, and one that it makes worse is
+  red. The same green says "Issue cleared". The preview compares two designs, so the colour says which
+  way a figure goes, and not that the design is good. The cost has no colour, because it
+  goes up with the capacity that a fix adds.
 
 ### 8.4 Warm colour only for a fault
 

@@ -97,7 +97,7 @@ const applyFromTheStatus = async (opening: "hover" | "press"): Promise<void> => 
   await input.userEvent.click(wrench);
   const apply = await screen.findByRole("button", { name: /^Apply (fix|anyway)$/ });
   await movePointerTo(input, atWrench, apply);
-  expect(screen.getByRole("dialog", { name: `Fix: ${FINDING_TITLE}` })).toBeVisible();
+  expect(screen.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
   await input.userEvent.click(apply);
 
   await waitFor(() => {

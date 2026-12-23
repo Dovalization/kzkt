@@ -164,13 +164,7 @@ export const Fixing: Story = {
      * dialog says so, and its button leads to the ledger (ADR-052).
      */
     await expect(
-      await screen.findByText(
-        /^No number of replicas of Order ledger can serve this load/,
-        undefined,
-        {
-          timeout: 10_000,
-        },
-      ),
+      await screen.findByText("More replicas do not help", undefined, { timeout: 10_000 }),
     ).toBeVisible();
     await expect(screen.getByRole("button", { name: "Show Order ledger" })).toBeVisible();
   },

@@ -1,0 +1,265 @@
+import { getEdge } from "kzkt/design/lookup";
+import { TriangleExclamationPoint, X } from "lucide-react";
+
+import { toLinkedSubject } from "@/board/subject-links";
+import { formatErrorRate, plural } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
+
+import { servesLess } from "./fix-figures";
+import { SubjectLink } from "./subject-link";
+
+import type { HigherLoadCheck } from "./use-higher-load-check";
+import type { HigherLoadLoss } from "@/simulation/higher-load-check";
+import type { LargeSize } from "@/simulation/large-sizes";
+import type { MovedLimit } from "@/simulation/moved-limits";
+import type { Design } from "kzkt/design/design";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
+import type { ReactNode } from "react";
+
+/**
+ * The one warning of a fix preview: what does not go as a person expects from a fix. What goes as
+ * expected is not said. Where a fix has more than one of these, the worst is the message.
+ */
+
+const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
+export interface FixEffects {
+  design: Design;
+  currentSystem: SolveResult["system"];
+  resultingSystem: SolveResult["system"];
+  findings: FindingsComparison;
+  /** The issue that the fix is for, where the design still has it after the fix. */
+  remainingIssue: Finding | undefined;
+  /** The nodes that the fix gives another size. */
+  sizedNodeIds: ReadonlySet<string>;
+  /** The nodes that refuse requests after the fix, which is news. */
+  movedLimits: readonly MovedLimit[];
+  /** The nodes that the fix makes more than ten times as large. */
+  largeSizes: readonly LargeSize[];
+}
+
+type FixMessage =
+  | { kind: "servesLess"; limit: MovedLimit | undefined }
+  | { kind: "servesLessAtHigherLoad"; loss: HigherLoadLoss }
+  | { kind: "movesLimit"; limit: MovedLimit }
+  | { kind: "keepsIssue"; issue: Finding }
+  | { kind: "makesLarge"; size: LargeSize }
+  | { kind: "addsIssues" };
+
+type MessageTone = "warning" | "destructive";
+
+const MESSAGE_TONE: Record<FixMessage["kind"], MessageTone> = {
+  servesLess: "destructive",
+  servesLessAtHigherLoad: "destructive",
+  movesLimit: "warning",
+  keepsIssue: "warning",
+  makesLarge: "warning",
+  addsIssues: "warning",
+};
+
+const isIssueAt = (nodeId: string, issue: Finding | undefined, design: Design): boolean =>
+  issue?.subjects.some(({ kind, id }) =>
+    kind === "node" ? id === nodeId : getEdge(design, id)?.to.nodeId === nodeId,
+  ) ?? false;
+
+/** The full node to name: the one that the issue moved to, or else the one that refuses the most. */
+const pickLimit = ({ movedLimits, remainingIssue, design }: FixEffects): MovedLimit | undefined => {
+  const worstFirst = [...movedLimits].sort((left, right) => right.refusedShare - left.refusedShare);
+  return (
+    worstFirst.find((limit) => isIssueAt(limit.nodeId, remainingIssue, design)) ?? worstFirst[0]
+  );
+};
+
+export const findFixMessage = (
+  effects: FixEffects,
+  loadCheck: HigherLoadCheck,
+): FixMessage | undefined => {
+  const limit = pickLimit(effects);
+  const loss = loadCheck.kind === "checked" ? loadCheck.loss : undefined;
+  const [largeSize] = effects.largeSizes;
+
+  if (servesLess(effects.currentSystem, effects.resultingSystem)) {
+    return { kind: "servesLess", limit };
+  }
+  if (loss) return { kind: "servesLessAtHigherLoad", loss };
+  if (limit) return { kind: "movesLimit", limit };
+  if (effects.remainingIssue) return { kind: "keepsIssue", issue: effects.remainingIssue };
+  if (largeSize) return { kind: "makesLarge", size: largeSize };
+  return effects.findings.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
+};
+
+/** How the button that applies the fix reads beside the message. A new issue alone is no doubt. */
+export const readApplyTone = (message: FixMessage | undefined): MessageTone | "none" =>
+  message === undefined || message.kind === "addsIssues" ? "none" : MESSAGE_TONE[message.kind];
+
+export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
+  const percentAtFrom = Math.round(loss.lossShareAtFrom * 100);
+  const worstPercent = Math.round(loss.worstLossShare * 100);
+  const amount =
+    worstPercent > percentAtFrom
+      ? `Up to ${worstPercent.toString()}%`
+      : `${worstPercent.toString()}%`;
+  return `${amount} fewer requests from ${loss.fromTrafficFactor.toString()}× the traffic.`;
+};
+
+interface FixMessageBoxProps {
+  message: FixMessage;
+  effects: FixEffects;
+  /** Runs after a click on a node or an edge in the message has selected it. */
+  onSelect: () => void;
+}
+
+interface NodeInTextProps {
+  nodeId: string;
+  onSelect: () => void;
+}
+
+interface RemainingPlacesProps {
+  issue: Finding;
+  effects: FixEffects;
+  onSelect: () => void;
+}
+
+const BOX_TONE: Record<MessageTone, string> = {
+  warning: "bg-warning/10 ring-warning/40 [&>svg]:text-warning",
+  destructive: "bg-destructive/10 ring-destructive/40 [&>svg]:text-destructive",
+};
+
+export function FixMessageBox({ message, effects, onSelect }: FixMessageBoxProps) {
+  const tone = MESSAGE_TONE[message.kind];
+  const Icon = tone === "warning" ? TriangleExclamationPoint : X;
+  const { title, body } = writeMessage(message, effects, onSelect);
+
+  return (
+    <div
+      data-slot="fix-message"
+      className={cn(
+        "flex items-start gap-2.75 rounded-md px-3 py-2.5 ring-1 [&>svg]:mt-px [&>svg]:size-4.5 [&>svg]:shrink-0",
+        BOX_TONE[tone],
+      )}
+    >
+      <Icon aria-hidden />
+      <div className="min-w-0 leading-5">
+        <p className="font-semibold text-foreground">{title}</p>
+        {body && <p className="text-muted-foreground">{body}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A node named in the message, with the weight of the text around it. */
+function NodeInText({ nodeId, onSelect }: NodeInTextProps) {
+  const node = toLinkedSubject("node", nodeId);
+  return <SubjectLink subject={node} onSelect={onSelect} className="font-[inherit]" />;
+}
+
+/** The sentences that follow the first one, each of which the fix can have or not. */
+const listFurtherSentences = (effects: FixEffects, limit: MovedLimit | undefined): string[] => {
+  const otherFullNodes = effects.movedLimits.length - (limit ? 1 : 0);
+  const newIssues = effects.findings.appeared.length;
+  return [
+    ...(otherFullNodes > 0
+      ? [`${plural(otherFullNodes, "other node is", "other nodes are")} full too.`]
+      : []),
+    ...(newIssues > 0 ? [`This adds ${plural(newIssues, "issue", "issues")}.`] : []),
+  ];
+};
+
+const writeMessage = (
+  message: FixMessage,
+  effects: FixEffects,
+  onSelect: () => void,
+): { title: ReactNode; body?: ReactNode } => {
+  const { design, remainingIssue, sizedNodeIds, findings } = effects;
+
+  switch (message.kind) {
+    case "servesLess": {
+      const { limit } = message;
+      const isIssueThere = limit && isIssueAt(limit.nodeId, remainingIssue, design);
+      const issueSentence = isIssueThere ? "This issue moves there." : "This issue is not cleared.";
+      const further = [
+        ...(remainingIssue ? [issueSentence] : []),
+        ...listFurtherSentences(effects, limit),
+      ].join(" ");
+      return {
+        title: "Serves fewer requests than now",
+        body: (limit !== undefined || further !== "") && (
+          <>
+            {limit && (
+              <>
+                <NodeInText nodeId={limit.nodeId} onSelect={onSelect} />{" "}
+                {sizedNodeIds.has(limit.nodeId) ? "is still full" : "is full next"}, and refuses{" "}
+                {formatErrorRate(limit.refusedShare)} of its requests.{" "}
+              </>
+            )}
+            {further}
+          </>
+        ),
+      };
+    }
+    case "servesLessAtHigherLoad":
+      return {
+        title: "Serves less when traffic grows",
+        body: [
+          describeHigherLoadLoss(message.loss),
+          ...(remainingIssue ? ["This issue is not cleared."] : []),
+        ].join(" "),
+      };
+    case "movesLimit": {
+      const { nodeId, refusedShare } = message.limit;
+      const isStillFull = sizedNodeIds.has(nodeId);
+      const isIssueThere = isIssueAt(nodeId, remainingIssue, design);
+      const refusal = `It ${isStillFull ? "still" : "then"} refuses ${formatErrorRate(refusedShare)} of its requests`;
+      return {
+        title: (
+          <>
+            <NodeInText nodeId={nodeId} onSelect={onSelect} />{" "}
+            {isStillFull ? "is still full" : "is full next"}
+          </>
+        ),
+        body: [
+          `${refusal}${isIssueThere ? ", so this issue moves there" : ""}.`,
+          ...(remainingIssue && !isIssueThere ? ["This issue is not cleared."] : []),
+          ...listFurtherSentences(effects, message.limit),
+        ].join(" "),
+      };
+    }
+    case "keepsIssue":
+      return {
+        title: "This issue is not cleared",
+        body: <RemainingPlaces issue={message.issue} effects={effects} onSelect={onSelect} />,
+      };
+    case "makesLarge": {
+      const { nodeId, times, cause } = message.size;
+      return {
+        title: (
+          <>
+            <NodeInText nodeId={nodeId} onSelect={onSelect} /> gets {Math.round(times)} times larger
+          </>
+        ),
+        body: `Look first at the ${cause}.`,
+      };
+    }
+    case "addsIssues":
+      return {
+        title: `This adds ${plural(findings.appeared.length, "issue", "issues")}`,
+        body: `${NAME_LIST.format(findings.appeared.map((finding) => finding.title))}.`,
+      };
+  }
+};
+
+/** Where the issue is after the fix: its first place as a link, and how many more there are. */
+function RemainingPlaces({ issue, effects, onSelect }: RemainingPlacesProps) {
+  const [first, ...others] = issue.subjects;
+  if (!first) return null;
+  const place = toLinkedSubject(first.kind, first.id);
+
+  return (
+    <>
+      It is now on <SubjectLink subject={place} onSelect={onSelect} className="font-[inherit]" />
+      {others.length > 0 && ` and ${plural(others.length, "other place", "other places")}`}.{" "}
+      {listFurtherSentences(effects, undefined).join(" ")}
+    </>
+  );
+}

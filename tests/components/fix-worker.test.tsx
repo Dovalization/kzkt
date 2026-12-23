@@ -61,10 +61,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The change in words. The arrow between the ends is drawn, and a screen reader hears "to". */
-const isTheChange = (_content: string, element: Element | null): boolean =>
-  element?.tagName === "P" &&
-  /^Sets the timeout on Checkout API to Order records to 97ms/.test(element.textContent);
+/** The arrow between the values is drawn, and a screen reader hears "to". */
+const THE_CHANGE = /Checkout API to Order records.*Timeout None to 97ms/;
 
 describe("a fix worked out on a worker", () => {
   it("says it is working until the worker replies, then shows the fix", async () => {
@@ -78,7 +76,7 @@ describe("a fix worked out on a worker", () => {
     });
 
     expect(screen.queryByText("Working out the fix…")).toBeNull();
-    expect(screen.getByText(isTheChange)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent(THE_CHANGE);
   });
 
   it("keeps one preview once the fix lands, so the check above the slider can finish", async () => {
@@ -104,7 +102,8 @@ describe("a fix worked out on a worker", () => {
 
     expect(checkWorkers.length).toBeGreaterThan(0);
     expect(checkWorkers.some((checkWorker) => checkWorker.isTerminated)).toBe(false);
-    expect(screen.getByText("Checked 2× to 8×: serves as much as before.")).toBeInTheDocument();
+    expect(screen.queryByText("Serves less when traffic grows")).toBeNull();
+    expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 
   it("drops the worker when the dialog closes before the reply", async () => {
@@ -124,6 +123,6 @@ describe("a fix worked out on a worker", () => {
       worker.fail();
     });
 
-    expect(screen.getByText(isTheChange)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent(THE_CHANGE);
   });
 });

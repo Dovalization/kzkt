@@ -27,7 +27,7 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
-import { EdgeCallMenu } from "./edge-call-menu";
+import { EdgeCallMenu, toEdgeCall } from "./edge-call-menu";
 import {
   CarriesLine,
   EdgeBreakerField,
@@ -171,7 +171,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     sourceName,
   );
 
-  const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
+  const modeValue = toEdgeCall(edge);
   const displayName = getEdgeDisplayNameParts(edge.id, design, components, requestClasses);
   const title = getEdgeDisplayName(edge.id, design, components, requestClasses);
   const headerTitle = displayName?.ends ?? title;

@@ -18,6 +18,7 @@ import { toSourceMark } from "./edge-fields";
 import { SOURCE } from "./figure-source";
 
 import type { FigureSource } from "./figure-source";
+import type { Edge } from "kzkt/design/design";
 
 export type EdgeCall = "sync" | "async" | "awaited";
 
@@ -26,6 +27,15 @@ const CALLS = [
   { value: "async", label: "Asynchronous", help: "The caller does not wait" },
   { value: "awaited", label: "Awaited", help: "Asynchronous, and the caller waits for a reply" },
 ] as const satisfies readonly { value: EdgeCall; label: string; help: string }[];
+
+export const toEdgeCall = ({ mode, awaited }: Pick<Edge, "mode" | "awaited">): EdgeCall =>
+  mode === "async" && awaited === true ? "awaited" : mode;
+
+/** The name of an edge's call, as the menu writes it. */
+export const getCallLabel = (edge: Pick<Edge, "mode" | "awaited">): string => {
+  const call = toEdgeCall(edge);
+  return CALLS.find((each) => each.value === call)?.label ?? call;
+};
 
 const isEdgeCall = (value: unknown): value is EdgeCall =>
   CALLS.some((call) => call.value === value);

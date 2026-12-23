@@ -65,26 +65,19 @@ describe("a fix preview at higher traffic", () => {
   it("says where a timeout from the 1× wait starts to serve less, and how bad it gets", async () => {
     await preview("checkout.fan-out", "retry.without-timeout", withTightTimeout);
 
-    expect(await screen.findByText("From 4× this serves up to 72% less.")).toBeInTheDocument();
-    expect(screen.queryByText(/serves fewer requests than the design does now/)).toBeNull();
+    expect(await screen.findByText("Serves less when traffic grows")).toBeInTheDocument();
+    expect(screen.getByText("Up to 72% fewer requests from 4× the traffic.")).toBeInTheDocument();
+    expect(screen.queryByText("Serves fewer requests than now")).toBeNull();
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
-  it("says the checkout's own retry fix serves as much as before", async () => {
-    await preview("checkout.fan-out", "retry.without-timeout");
+  it.each([
+    ["checkout.fan-out", "retry.without-timeout"],
+    ["ingest.write-path", "spof.single-instance-store"],
+  ])("says nothing where no multiple loses traffic: %s, %s", async (starterId, ruleId) => {
+    await preview(starterId, ruleId);
 
-    expect(
-      await screen.findByText("Checked 2× to 8×: serves as much as before."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
-  });
-
-  it("says the fix serves as much as before where no multiple loses traffic", async () => {
-    await preview("ingest.write-path", "spof.single-instance-store");
-
-    expect(
-      await screen.findByText("Checked 2× to 8×: serves as much as before."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+    expect(screen.queryByText("Serves less when traffic grows")).toBeNull();
   });
 });
