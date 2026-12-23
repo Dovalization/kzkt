@@ -63,7 +63,8 @@ export function RequestClassLatencies() {
         </caption>
         <thead>
           <tr className="font-mono text-xs text-muted-foreground">
-            <th className="font-normal">
+            {/* The name takes the width that the figures leave: `max-w-0` alone takes none. */}
+            <th className="w-full font-normal">
               <span className="sr-only">Request class</span>
             </th>
             <th scope="col" className="pl-4 text-right font-normal">
@@ -95,7 +96,10 @@ function LatencyRow({ row }: LatencyRowProps) {
 
   return (
     <tr>
-      <th scope="row" className="max-w-0 truncate text-left font-normal text-muted-foreground">
+      <th
+        scope="row"
+        className="w-full max-w-0 truncate text-left font-normal text-muted-foreground"
+      >
         {row.label}
       </th>
       <td className="pl-4 text-right font-mono text-foreground">{p50}</td>
