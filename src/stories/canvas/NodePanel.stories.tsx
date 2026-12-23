@@ -661,9 +661,33 @@ export const HeaderAtRest: Story = {
     const formula = header().getByRole("button", { name: "Formula for utilisation" });
     const label = header().getByText("Healthy", { exact: true });
     await expect(Math.abs(centreOf(formula) - centreOf(label))).toBeLessThanOrEqual(1);
-    for (const label of ["Offered", "p50", "p99", "Errors", "Cost"]) {
+    for (const label of ["Offered", "p50", "p99", "Errors"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
+  },
+};
+
+/** An autoscaled fleet says how many replicas run now and what they cost, after its fields. */
+export const AnAutoscaledFleetSaysWhatItRunsAndCosts: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    const figures = [...canvasElement.querySelectorAll("[data-slot=fleet-figure]")].map(
+      (figure) => figure.textContent,
+    );
+
+    await expect(figures).toEqual([expect.stringMatching(/^Running\d+replicas$/), "Cost4units"]);
+  },
+};
+
+/** A fixed fleet has no Running: its replicas are the field above. Its cost stays in the Fleet. */
+export const AFixedFleetSaysWhatItCosts: Story = {
+  args: argsFor(NODE.records, 1),
+  play: async ({ canvasElement }) => {
+    const figures = [...canvasElement.querySelectorAll("[data-slot=fleet-figure]")].map(
+      (figure) => figure.textContent,
+    );
+
+    await expect(figures).toEqual([expect.stringMatching(/^Cost(rule of thumb)?[\d.]+units?$/)]);
   },
 };
 
@@ -690,7 +714,7 @@ export const ComponentOnHover: Story = {
 
 /**
  * Scrolled past 24 px: the name and the status share a line, and Offered, p99 and Errors stay. The
- * kind, p50 and Cost fold away. It grows back whole under 20 px.
+ * kind and p50 fold away. It grows back whole under 20 px.
  */
 export const HeaderCompact: Story = {
   args: argsFor(NODE.orders, 1),
@@ -700,7 +724,7 @@ export const HeaderCompact: Story = {
     const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await scrollTheInspector(canvasElement, 60);
-    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
     await expect(header().getByRole("button", { name: "Healthy, 10% utilisation" })).toBeVisible();
     await expect(
@@ -709,7 +733,6 @@ export const HeaderCompact: Story = {
     for (const label of ["Offered", "p99", "Errors"]) {
       await expect(header().getByText(label)).toBeVisible();
     }
-    await expect(header().queryByText("p50")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
     // The compact card shows no label, and names each cell in full.
     await expect(header().queryByText("Healthy")).toBeNull();
@@ -717,7 +740,7 @@ export const HeaderCompact: Story = {
     await expect(header().getByRole("button", { name: /^If this dies/ })).toBeVisible();
 
     await scrollTheInspector(canvasElement, 10);
-    await waitFor(() => expect(panel.getByText("Cost")).toBeVisible());
+    await waitFor(() => expect(header().getByText("p50")).toBeVisible());
   },
 };
 
@@ -731,7 +754,7 @@ export const HeaderCompactFailing: Story = {
     const header = () => within(panel.getByRole("region", { name: "History cache, now" }));
 
     await scrollTheInspector(canvasElement, 60);
-    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     const tile = await header().findByRole(
       "button",
       { name: "Failing, 2.2% errors, from Order ledger" },
@@ -752,7 +775,7 @@ export const HeaderCompactPoolExhausted: Story = {
     const header = () => within(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await scrollTheInspector(canvasElement, 60);
-    await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
     const status = header().getByRole("button", { name: /^Pool exhausted, / });
     await expect(status.querySelector("svg")).toHaveClass("lucide-layers");
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
@@ -782,7 +805,7 @@ export const HeaderCompactUnderReducedMotion: Story = {
 
     try {
       await scrollTheInspector(canvasElement, 60);
-      await waitFor(() => expect(header().queryByText("Cost")).toBeNull());
+      await waitFor(() => expect(header().queryByText("p50")).toBeNull());
       await expect(animations.count).toBe(0);
     } finally {
       window.matchMedia = originalMatchMedia;

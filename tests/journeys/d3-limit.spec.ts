@@ -36,7 +36,7 @@ const waitForHeadroom = async (page: Page): Promise<void> => {
   await expect(page.getByRole("button", { name: /^[\d.]+×, where / }).first()).toBeVisible();
 };
 
-/** A figure of the node inspector, read from its row: `Cost 4 units`, `Healthy 3%`. */
+/** A figure of the node inspector, read from its text: `Cost 4 units`, `Healthy 3%`. */
 const inspectorFigure = async (page: Page, row: RegExp): Promise<number> => {
   const inspectorText = await page.evaluate(() => document.body.innerText);
   const match = row.exec(inspectorText);
@@ -44,7 +44,8 @@ const inspectorFigure = async (page: Page, row: RegExp): Promise<number> => {
   return Number.parseFloat(match[1]);
 };
 
-const COST_ROW = /Cost\s+([\d.]+)\s*units/;
+// Cost stands in Fleet, where the mark of its weight can come between the name and the figure.
+const COST_ROW = /Cost\D*?([\d.]+)\s*units?/;
 const USAGE_ROW = /(?:No traffic|Healthy|Pool exhausted|Saturated|Shedding|Down)\s+([\d.]+)%/;
 
 test("D3.1: the board names the nodes that give way, and the multiple of the traffic", async ({
