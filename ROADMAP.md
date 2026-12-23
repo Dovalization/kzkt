@@ -43,7 +43,7 @@ The engine and the document:
 
 The board, identity and the rest are 002, 012, 021, 022, 025, 027, 031, 032 and 048.
 
-**Nine decisions were reversed, and both halves of each are kept.** That is the point of
+**Ten decisions were reversed, and both halves of each are kept.** That is the point of
 the record: a superseded ADR is the evidence the question was asked before, and the reason
 the answer changed.
 
@@ -58,6 +58,7 @@ the answer changed.
 | 037 the edge default is now fixed      | 039           | "Fixed" marked every end and so marked none. An end is yours or the board's   |
 | 042 a public board that keeps nothing  | 046           | A reload lost the work. A design starts with no account, and the tab keeps it |
 | 046 a design starts with no account    | 047           | A closed tab lost the work. A design in this browser has two homes            |
+| 043 the story suite runs on the Mac    | 052           | The public runner is larger, and the suite passed there ten times in ten      |
 
 Two more reversals have no superseded half, because the thing they reversed was never
 written as a record: 002 the square-on camera, and 006 the conditional sizing claim.
