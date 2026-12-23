@@ -2,7 +2,7 @@
 
 import { createElement, useState } from "react";
 
-import { Gauge } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TYPE_ICON } from "@/components/ui/icons";
@@ -31,7 +31,7 @@ import {
   WriteLimitLever,
 } from "./headroom";
 import { buildPinGroups, buildPinTag, type PinTag } from "./headroom-pin-groups";
-import { formatPastCeiling, type HeadroomBand } from "./headroom-range-words";
+import { type HeadroomBand } from "./headroom-range-words";
 import { HoverPanel } from "./hover-panel";
 import { STATUS_VERB } from "./inspector/status";
 import { useInteractionStore } from "./interaction-provider";
@@ -154,7 +154,7 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
  */
 function CapMark({ max }: { max: number }) {
   const interaction = useInteractionStore();
-  const { figure, spokenFigure } = formatPastCeiling(max);
+  const ceiling = formatFactor(max);
 
   return (
     <Tooltip>
@@ -162,7 +162,7 @@ function CapMark({ max }: { max: number }) {
         render={
           <button
             type="button"
-            aria-label={`Headroom ${spokenFigure}`}
+            aria-label={`If traffic grows: no limit up to ${ceiling}`}
             style={{ left: toTrackPosition(max, max) }}
             onClick={() => {
               interaction.getState().setTrafficFactor(max);
@@ -184,7 +184,7 @@ function CapMark({ max }: { max: number }) {
         className="text-xs"
       >
         <span aria-hidden>
-          Headroom <span className="font-mono">{figure}</span>
+          If traffic grows: no limit up to <span className="font-mono">{ceiling}</span>
         </span>
       </HoverPanel>
     </Tooltip>
@@ -275,12 +275,12 @@ function PinGroup({ group, isLanding, max }: PinGroupProps) {
       </Tooltip>
 
       <PopoverContent
-        aria-label={`Headroom ${formatFactor(firstFactor)}`}
+        aria-label={`If traffic grows: ${formatFactor(firstFactor)}`}
         align="start"
         className="w-80 gap-0 overflow-hidden p-0 ring-border"
       >
-        <PanelCardHeader icon={<Gauge aria-hidden />}>
-          <PanelCardTitle>Headroom</PanelCardTitle>
+        <PanelCardHeader icon={<TrendingUp aria-hidden />}>
+          <PanelCardTitle>If traffic grows</PanelCardTitle>
           <PanelCardFigure>{formatFactor(firstFactor)}</PanelCardFigure>
         </PanelCardHeader>
         <PanelCardBody>

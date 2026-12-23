@@ -116,7 +116,6 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const ungroupKeys = [keyNames.primary, keyNames.shift, "G"];
   const selectAllKeys = [keyNames.primary, "A"];
   const paletteKeys = [keyNames.primary, keyNames.shift, "P"];
-  const hasItemsAbovePalette = actions.length > 0 || canUngroup || !hasSelection;
 
   return (
     <ContextMenu onOpenChange={handleOpenChange}>
@@ -155,25 +154,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
             <MenuKeys keys={ungroupKeys} />
           </ContextMenuItem>
         )}
-        {!hasSelection && (
-          <ContextMenuItem aria-keyshortcuts="Meta+A Control+A" onClick={selectAll}>
-            <SquareDashedMousePointer />
-            Select all
-            <MenuKeys keys={selectAllKeys} />
-          </ContextMenuItem>
-        )}
-        {hasItemsAbovePalette && <ContextMenuSeparator />}
-        {/*
-          Opens the palette rather than adding anything. A right-click has a point on the board, so
-          it could drop a component there — but which one, and a menu of nineteen components inside
-          a context menu is the browse this palette exists to be.
-        */}
-        <ContextMenuItem aria-keyshortcuts="Meta+Shift+P Control+Shift+P" onClick={addNode}>
-          <SquarePlus />
-          Add a component
-          <MenuKeys keys={paletteKeys} />
-        </ContextMenuItem>
-        {hasSelection && (
+        {hasSelection ? (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem
@@ -184,6 +165,25 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
               <deleteAction.Icon />
               {deleteAction.label}
               {deleteAction.keys && <MenuKeys keys={deleteAction.keys} />}
+            </ContextMenuItem>
+          </>
+        ) : (
+          <>
+            <ContextMenuItem aria-keyshortcuts="Meta+A Control+A" onClick={selectAll}>
+              <SquareDashedMousePointer />
+              Select all
+              <MenuKeys keys={selectAllKeys} />
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            {/*
+              Opens the palette rather than adding anything. A right-click has a point on the
+              board, so it could drop a component there — but which one, and a menu of nineteen
+              components inside a context menu is the browse this palette exists to be.
+            */}
+            <ContextMenuItem aria-keyshortcuts="Meta+Shift+P Control+Shift+P" onClick={addNode}>
+              <SquarePlus />
+              Add a component
+              <MenuKeys keys={paletteKeys} />
             </ContextMenuItem>
           </>
         )}

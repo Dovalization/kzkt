@@ -16,7 +16,7 @@ import { useDesign, useDesignStore } from "../design-provider";
 import { useInteractionStore } from "../interaction-provider";
 import { useScenario, useSolveInput } from "../solution-provider";
 import { BaseRateInput } from "./base-rate-input";
-import { ReadWriteRange } from "./read-write-slider";
+import { ReadWriteRange, Share } from "./read-write-slider";
 import { SettingGrid, SettingGroup, SettingLine } from "./setting-line";
 
 import type { LineAbout } from "./setting-line";
@@ -140,9 +140,9 @@ export function ClientTrafficSection({ nodeId }: ClientTrafficSectionProps) {
                   disabled={isLocked}
                   onWriteShareChange={writeShare}
                 />
-                <span className="flex justify-between font-mono text-xs text-muted-foreground">
-                  <span>{100 - writePercent}%</span>
-                  <span>{writePercent}%</span>
+                <span className="flex justify-between text-xs">
+                  <Share kind="read" percent={100 - writePercent} />
+                  <Share kind="write" percent={writePercent} />
                 </span>
               </span>
             </SettingLine>

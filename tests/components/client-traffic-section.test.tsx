@@ -63,7 +63,8 @@ describe("a client's traffic in its inspector", () => {
     expect(baseRate).toHaveValue("1000");
     expect(baseRate).toHaveAccessibleDescription(/before the traffic multiplier/);
     expect(screen.getByRole("slider", { name: "Reads / writes" })).toHaveValue("65");
-    expect(screen.getByText("65%")).toBeInTheDocument();
+    expect(screen.getByText("65%").parentElement).toHaveTextContent("65% reads");
+    expect(screen.getByText("35%").parentElement).toHaveTextContent("35% writes");
   });
 
   it("sets the split of this client's request classes and keeps their ids", () => {

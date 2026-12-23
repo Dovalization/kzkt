@@ -391,7 +391,7 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
       {headroomLine}
 
       <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-semibold text-foreground">Headroom by node</p>
+        <p className="text-sm font-semibold text-foreground">If traffic grows</p>
         {points.map((point) => {
           const { label, detail, note } = readBreakingPoint(point);
 
