@@ -132,7 +132,7 @@ export const HeadroomNamesTheThreadPool: Story = {
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     await expect(
-      within(healthCell(canvasElement, /^Headroom /)).getByText("concurrency limit"),
+      within(healthCell(canvasElement, /^Headroom /)).getByText(/^concurrency limit at /),
     ).toBeVisible();
   },
 };
@@ -277,6 +277,23 @@ export const HeadroomPanelPastTheTop: Story = {
     await expect(panel.getByText("Traffic")).toBeVisible();
     await expect(panel.queryByText("Holds at")).toBeNull();
     await expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeVisible();
+  },
+};
+
+/** Resilience has a row for more traffic and a row for a stop, each with its answer in words. */
+export const ResilienceSaysWhatHappensLater: Story = {
+  args: argsFor(NODE.orders, 1),
+  play: async ({ canvasElement }) => {
+    await waitForSettledHeadroom(canvasElement);
+    const section = canvasElement.querySelector<HTMLElement>("[data-slot=resilience]");
+    if (!section) throw new Error("the node should have a Resilience section");
+    const rows = within(section);
+    await expect(rows.getByText("If traffic grows")).toBeVisible();
+    await expect(rows.getByText("If this dies")).toBeVisible();
+    await expect(rows.getByText(/ at \d+(\.\d+)?×$/)).toBeVisible();
+    await waitFor(() => expect(rows.getByText(/^(node goes|nodes go) down$/)).toBeVisible(), {
+      timeout: HEADROOM_TIMEOUT_MS,
+    });
   },
 };
 

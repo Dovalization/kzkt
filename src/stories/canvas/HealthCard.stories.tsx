@@ -137,8 +137,14 @@ const meta = {
       <NodeHeader
         title="Order ledger"
         subtitle="SQL store · Storage"
-        status={<p className="p-4 text-sm text-muted-foreground">The status of the node</p>}
-        card={<HealthCard cells={cells} />}
+        status={
+          <>
+            <p className="p-4 text-sm text-muted-foreground">The status of the node</p>
+            <div className="px-4 pb-4">
+              <HealthCard cells={cells} />
+            </div>
+          </>
+        }
         compactCard={<CompactHealthCard cells={cells} />}
         compactReadings={readings}
       />

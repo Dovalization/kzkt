@@ -1434,9 +1434,9 @@ field converts it.
 
 The inspector shows three groups, in this order:
 
-1. **Now:** the status, then the health card. The status is a section on the margins of the
-   inspector, with no frame. The health card under it is one muted surface with two rows: the
-   headroom and "If this dies". The card needs no ask (ADR-052).
+1. **Now:** the status, then Resilience. The status is a section on the margins of the
+   inspector, with no frame. Resilience under it is a section with two rows: "If traffic grows"
+   and "If this dies". Its rows need no ask (ADR-052).
    - The first line of the status has the icon of the status at 18 px and the status word at
      16 px, 600. At its right is the utilisation, at 16 px in the mono face.
    - The second line never wraps. At the left is the way out, at 14 px and quiet. A thin line
@@ -1459,8 +1459,12 @@ The inspector shows three groups, in this order:
    - The status word opens the panel of the status. For a full pool, that panel also has "What
      its threads can serve", with its formula. The issues are not in that panel: they have their
      own.
-   - The labels of the rows of the health card are 12 px and quiet. Each row is 32 px high and
-     has one line: an icon, a label, a figure and a caption. A 1 px rule divides the rows.
+   - Each row of Resilience is 32 px high. The label is at the left, quiet. The answer is at the
+     right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
+     limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
+     or a focus on the row opens its panel.
+   - A node that is down or has no traffic has no Resilience section. A component with no
+     capacity of its own has none either.
    - The cause explains the word that the board shows, and only when the figure does not say it.
      `src/board/node-cause.ts` decides it.
      - "Failing" is a quiet status with 1% errors or more, as on the board. Its figure is the

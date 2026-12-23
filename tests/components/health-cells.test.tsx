@@ -87,14 +87,16 @@ describe("the three cells", () => {
         <NodePanelProbe nodeId="history" />
       </CanvasProviders>,
     );
-    const card = within(
-      document.querySelector<HTMLElement>("[data-slot=health-card]") ?? document.body,
+    const resilience = within(
+      document.querySelector<HTMLElement>("[data-slot=resilience]") ?? document.body,
     );
     const status = within(
       document.querySelector<HTMLElement>("[data-slot=status-section]") ?? document.body,
     );
     const now = status.getAllByRole("button")[0];
-    const headroom = card.getAllByRole("button").find((each) => each.dataset.cell === "headroom");
+    const headroom = resilience
+      .getAllByRole("button")
+      .find((each) => each.dataset.cell === "headroom");
 
     expect(now).toHaveAccessibleName(/^Failing, /);
     expect(headroom).toHaveAccessibleName("Headroom at least 16×, no limit reached");
@@ -222,14 +224,14 @@ describe("what breaks if this dies", () => {
   it.each([
     ["orders", true],
     ["client", false],
-  ])("are in the node panel of %s: %s", (nodeId, hasCard) => {
+  ])("are in the Resilience section of the node panel of %s: %s", (nodeId, hasResilience) => {
     render(
       <CanvasProviders scene={scene}>
         <NodePanelProbe nodeId={nodeId} />
       </CanvasProviders>,
     );
 
-    expect(document.querySelector("[data-slot=health-card]") !== null).toBe(hasCard);
+    expect(document.querySelector("[data-slot=resilience]") !== null).toBe(hasResilience);
   });
 
   it("does not change the design it asks about", () => {
