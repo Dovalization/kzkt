@@ -4,8 +4,9 @@ import { screen, within } from "@testing-library/react";
 
 import { hasNoAnswers } from "@/board/node-figures";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
-import { CompactHealthCard, HealthCard } from "@/components/canvas/inspector/health-card";
+import { Announcements, CompactHealthCard } from "@/components/canvas/inspector/health-card";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { ResilienceSection } from "@/components/canvas/inspector/resilience-section";
 import { STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { useBlastRadius } from "@/components/canvas/inspector/use-blast-radius";
 import { useHealthCells } from "@/components/canvas/inspector/use-health-cells";
@@ -18,8 +19,9 @@ type DesignStore = ReturnType<typeof useDesignStore>;
 export const probeTap: { store?: DesignStore } = {};
 
 /**
- * The health card of one node, full and compact, built the way the node panel builds it. A node
- * with no capacity, as a client, asks for no blast radius.
+ * The cells of one node, drawn as the node panel draws them: the rows of Resilience in the whole
+ * form, the compact card in the compact header, and one set of live regions. A node with no
+ * capacity, as a client, asks for no blast radius.
  */
 export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
   const store = useDesignStore();
@@ -51,14 +53,17 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
     blastRadius,
   });
 
+  const laterCells = cells.filter((cell) => cell.kind !== "now");
+  // As the node panel: a node that is down or has no traffic has nothing to look ahead at.
+  const hasResilience = hasCapacityToLose && status !== "down" && status !== "idle";
+
   return (
     <>
-      <div data-testid="full">
-        <HealthCard cells={cells} />
-      </div>
+      <div data-testid="full">{hasResilience && <ResilienceSection cells={laterCells} />}</div>
       <div data-testid="compact">
         <CompactHealthCard cells={cells} />
       </div>
+      <Announcements cells={cells} />
     </>
   );
 }
@@ -75,7 +80,7 @@ export function NodePanelProbe({ nodeId }: { nodeId: string }) {
 
 type CellKind = "now" | "headroom" | "dies";
 
-/** One cell of the full card, or of the compact card. */
+/** A row of Resilience, or a cell of the compact card. The status has a cell in the compact card only. */
 export const cellOf = (kind: CellKind, card: "full" | "compact" = "full"): HTMLElement => {
   const cell = within(screen.getByTestId(card))
     .getAllByRole("button")

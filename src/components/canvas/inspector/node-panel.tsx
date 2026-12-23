@@ -28,7 +28,7 @@ import { ComponentLine } from "./component-line";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { toSourceMark } from "./edge-fields";
 import { FormulaInfo } from "./formula-info";
-import { CompactHealthCard } from "./health-card";
+import { Announcements, CompactHealthCard } from "./health-card";
 import { splitFigure } from "./inspector-header";
 import { NodeHeader } from "./node-header";
 import { placeOnGrid, SECTION_HEADING, toSectionItems } from "./node-layout";
@@ -271,6 +271,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         compactCard={hasCard && <CompactHealthCard cells={healthCells} />}
         compactReadings={readings?.compact ?? []}
       />
+      {hasCard && <Announcements cells={healthCells} />}
 
       {hasResilience && (
         <>

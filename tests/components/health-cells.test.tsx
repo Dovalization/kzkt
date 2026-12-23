@@ -1,4 +1,4 @@
-import { act, render, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
@@ -15,8 +15,8 @@ import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 import type { CanvasScene } from "@/app/scenes";
 
 /**
- * The health card once its answers land (ADR-052). With no `Worker` every solve is inline, so the
- * card is settled from the first render.
+ * The cells of a node once their answers land (ADR-052): the rows of Resilience, and the compact
+ * card. With no `Worker` every solve is inline, so the cells are settled from the first render.
  */
 
 const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
@@ -52,9 +52,19 @@ describe("the three cells", () => {
   it("name each cell with its full words", () => {
     selectNode("orders");
 
-    expect(cellOf("now")).toHaveAccessibleName("Healthy, 10% utilisation");
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit");
-    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies, \d+ nodes? go(es)? down with it$/);
+    expect(cellOf("now", "compact")).toHaveAccessibleName("Healthy, 10% utilisation");
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: concurrency limit at 4.25×");
+    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies: \d+ nodes? go(es)? down$/);
+  });
+
+  it("keep three live regions in the node panel, under every form of its header", () => {
+    render(
+      <CanvasProviders scene={scene}>
+        <NodePanelProbe nodeId="orders" />
+      </CanvasProviders>,
+    );
+
+    expect(document.querySelectorAll("[role=status]")).toHaveLength(3);
   });
 
   it("show the status, the headroom and the count in the compact card", () => {
@@ -68,9 +78,8 @@ describe("the three cells", () => {
   it("show ≥16× past the top rung, and say it in words to a screen reader", () => {
     selectNode("records");
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom at least 16×, no limit reached");
-    expect(within(cellOf("headroom")).getByText("≥16×")).toBeInTheDocument();
-    expect(within(cellOf("headroom")).getByText("no limit reached")).toBeInTheDocument();
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: no limit up to 16×");
+    expect(cellOf("headroom")).toHaveTextContent("no limit up to 16×");
     expect(within(cellOf("headroom", "compact")).getByText("≥16×")).toBeInTheDocument();
   });
 
@@ -122,7 +131,7 @@ describe("the panels past the ends of the ladder", () => {
         ?.getState()
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
-    const panel = await openPanel(cellOf("now"));
+    const panel = await openPanel(cellOf("now", "compact"));
 
     expect(await findPanel()).toHaveTextContent(/^Down/);
     expect(
@@ -139,8 +148,8 @@ describe("the panels past the ends of the ladder", () => {
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
 
-    expect(within(cellOf("now")).getByText("—")).toBeInTheDocument();
-    expect(cellOf("now")).toHaveAccessibleName("Down, no utilisation to show");
+    expect(within(cellOf("now", "compact")).getByText("—")).toBeInTheDocument();
+    expect(cellOf("now", "compact")).toHaveAccessibleName("Down, no utilisation to show");
     expect(within(cellOf("now", "compact")).getByText("—")).toBeInTheDocument();
   });
 
@@ -151,7 +160,7 @@ describe("the panels past the ends of the ladder", () => {
         ?.getState()
         .dispatch({ op: "setReplicas", nodeId: "records", replicas: 0 }, "test");
     });
-    const panel = await openPanel(cellOf("headroom"));
+    const panel = await openPanel(cellOf("headroom", "compact"));
 
     expect(await findPanel()).toHaveTextContent(/^No headroom/);
     expect(
@@ -160,14 +169,14 @@ describe("the panels past the ends of the ladder", () => {
     expect(panel.queryByText("What happens")).not.toBeInTheDocument();
     expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
 
-    // The row gives no factor, as the Now row gives no utilisation, and keeps the cause.
-    expect(within(cellOf("headroom")).getByText("—")).toBeInTheDocument();
-    expect(within(cellOf("headroom")).queryByText("≤1×")).not.toBeInTheDocument();
-    expect(within(cellOf("headroom")).getByText("no replicas running")).toBeInTheDocument();
-    expect(cellOf("headroom")).toHaveAccessibleName(
+    // The cell gives no factor, as the status gives no utilisation, and its name keeps the cause.
+    // A node that is down has no Resilience section.
+    expect(within(cellOf("headroom", "compact")).getByText("—")).toBeInTheDocument();
+    expect(within(cellOf("headroom", "compact")).queryByText("≤1×")).not.toBeInTheDocument();
+    expect(cellOf("headroom", "compact")).toHaveAccessibleName(
       "Headroom, nothing to measure, no replicas running",
     );
-    expect(within(cellOf("headroom", "compact")).getByText("—")).toBeInTheDocument();
+    expect(screen.queryByText("If traffic grows")).not.toBeInTheDocument();
   });
 });
 
@@ -178,7 +187,7 @@ describe("what breaks if this dies", () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("dies"));
 
-    expect(within(cellOf("dies")).getByText(/^nodes? go(es)? down with it$/)).toBeInTheDocument();
+    expect(cellOf("dies")).toHaveTextContent(/^If this dies7 nodes go down$/);
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
     // Seven go down. The worst five are named, and the rest are counted.
@@ -201,12 +210,8 @@ describe("what breaks if this dies", () => {
   it("says nothing else goes down in words, and never shows a 0", () => {
     selectNode("mailer");
 
-    // The calmest answer is no louder than a caption.
-    expect(within(cellOf("dies")).getByText("Nothing else goes down")).toHaveClass(
-      "text-xs",
-      "text-muted-foreground-subtle",
-    );
-    expect(cellOf("dies")).toHaveAccessibleName("If this dies, nothing else goes down");
+    expect(cellOf("dies")).toHaveTextContent(/^If this diesnothing else goes down$/);
+    expect(cellOf("dies")).toHaveAccessibleName("If this dies: nothing else goes down");
     expect(within(cellOf("dies", "compact")).getByText("—")).toBeInTheDocument();
     expect(cellOf("dies", "compact")).toHaveAccessibleName("If this dies, nothing else goes down");
     [cellOf("dies"), cellOf("dies", "compact")].forEach((cell) => {
@@ -217,8 +222,11 @@ describe("what breaks if this dies", () => {
   it("shows a muted dash for a node with no capacity to lose", () => {
     selectNode("client");
 
-    expect(within(cellOf("dies")).getByText("—")).toHaveClass("text-muted-foreground-subtle");
-    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies: not checked/);
+    // A node with no capacity has no Resilience section, so the compact card alone says it.
+    expect(within(cellOf("dies", "compact")).getByText("—")).toHaveClass(
+      "text-muted-foreground-subtle",
+    );
+    expect(cellOf("dies", "compact")).toHaveAccessibleName(/^If this dies: not checked/);
   });
 
   it.each([
@@ -258,7 +266,7 @@ describe("the hover panels", () => {
   it("are each cell's description, so a focus reads the name and then the detail", () => {
     selectNode("orders");
 
-    expect(cellOf("headroom")).toHaveAccessibleName("Headroom 4.25×, concurrency limit");
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: concurrency limit at 4.25×");
     expect(cellOf("headroom")).toHaveAccessibleDescription(
       /Holds at\s*4×\s*What happens\s*concurrency limit/,
     );
@@ -267,7 +275,7 @@ describe("the hover panels", () => {
 
   it("say in the Now panel the utilisation and what the status means, with no rows of thresholds", async () => {
     selectNode("orders");
-    const panel = await openPanel(cellOf("now"));
+    const panel = await openPanel(cellOf("now", "compact"));
 
     expect(await findPanel()).toHaveTextContent(/^Healthy/);
     expect(panel.getByText("Utilisation")).toBeInTheDocument();

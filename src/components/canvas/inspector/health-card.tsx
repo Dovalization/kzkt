@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, type RefObject, useId, useRef } from "react";
+import { type ReactNode, type RefObject, useId, useRef } from "react";
 
 import { Activity, Gauge, Unplug } from "lucide-react";
 
@@ -52,10 +52,8 @@ export interface HealthCellWords {
   spokenAnswer?: string | undefined;
 }
 
-interface HealthCardProps {
+interface AnnouncementsProps {
   cells: readonly HealthCellWords[];
-  /** A mark in the corner of the first cell, as the ⓘ that opens the formula for utilisation. */
-  info?: ReactNode;
 }
 
 interface CompactHealthCardProps {
@@ -192,118 +190,16 @@ export function CellTrigger({ cell, cardRef, className, children, name }: CellTr
 }
 
 /**
- * The cause as a subtitle of the status: smaller and quieter, on the left edge of the status word,
- * with a line from the status icon to it.
+ * What a screen reader hears when a cell changes: the start of a run, and its answer. A live region
+ * that mounts with its words already in it is not announced, so the inspector keeps these mounted
+ * under every form of its header, and only their words change.
  */
-function CauseLine({ cause }: { cause: ReactNode }) {
-  return (
-    <div
-      data-slot="health-cause"
-      className="col-span-full grid h-6 grid-cols-subgrid items-start font-sans text-xs text-muted-foreground"
-    >
-      <span aria-hidden className="relative h-4">
-        <span className="absolute -top-px left-[6.5px] h-[9.5px] w-[9.5px] rounded-bl-[4px] border-b border-l border-muted-foreground-subtle" />
-      </span>
-      <span className="col-span-4 flex min-w-0 items-baseline gap-1 whitespace-nowrap">
-        {cause}
-      </span>
-    </div>
-  );
-}
-
-// A live region that mounts with its words already in it is not announced, so each one stays
-// mounted and only its words change.
-function Announcements({ cells }: { cells: readonly HealthCellWords[] }) {
+export function Announcements({ cells }: AnnouncementsProps) {
   return cells.map((cell) => (
     <span key={cell.kind} role="status" className="sr-only">
       {cell.announcement}
     </span>
   ));
-}
-
-/**
- * The status, the headroom and what a stop takes with it, one row each at the top of a node's
- * inspector (ADR-053). The rows share their columns, so the figures end on one line and the
- * captions start on one line. Each row is one line high in every state, and a status with a cause
- * has the cause under it, before the next rule.
- *
- * The card is set in the figure's font, so the figure column's `5ch` is the width of "4.25×".
- */
-export function HealthCard({ cells, info }: HealthCardProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  return (
-    <TooltipProvider closeDelay={0}>
-      <div
-        ref={cardRef}
-        data-slot="health-card"
-        data-flip="health-card"
-        className="grid grid-cols-[14px_max-content_minmax(calc(5ch+4px),max-content)_1fr_12px] gap-x-[7px] rounded-md bg-muted px-2.5 font-mono text-sm"
-      >
-        {cells.map((cell, index) => {
-          const rowInfo = index === 0 ? info : undefined;
-          const hasInfo = Boolean(rowInfo);
-          const wideFigureSpan = hasInfo ? "col-span-2" : "col-span-3";
-
-          return (
-            <Fragment key={cell.kind}>
-              <div
-                className={cn(
-                  "col-span-full grid grid-cols-subgrid items-center",
-                  // The 6 px under a status with a cause go to the cause, so no focus ring crosses it.
-                  cell.cause ? "h-[26px] pt-1.5" : "h-8",
-                  index > 0 && "border-t border-border",
-                )}
-              >
-                <CellTrigger
-                  cell={cell}
-                  cardRef={cardRef}
-                  className={cn(
-                    "grid h-full grid-cols-subgrid items-center",
-                    hasInfo ? "col-span-4" : "col-span-full",
-                  )}
-                >
-                  <CellIcon cell={cell} className="size-3.5" />
-                  <span
-                    className={cn(
-                      "font-sans whitespace-nowrap",
-                      cell.kind === "now"
-                        ? "text-sm font-medium text-foreground"
-                        : "text-xs text-muted-foreground",
-                    )}
-                  >
-                    {cell.label}
-                  </span>
-                  {cell.isFigureWide ? (
-                    <span className={cn("flex items-center font-sans", wideFigureSpan)}>
-                      {cell.figure}
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-right whitespace-nowrap tabular-nums">
-                        {cell.figure}
-                      </span>
-                      <span
-                        className={cn(
-                          "min-w-0 truncate font-sans text-xs text-muted-foreground-subtle",
-                          !hasInfo && "col-span-2",
-                        )}
-                      >
-                        {cell.caption}
-                      </span>
-                    </>
-                  )}
-                </CellTrigger>
-                {rowInfo && <span className="flex items-center">{rowInfo}</span>}
-              </div>
-              {cell.cause && <CauseLine cause={cell.cause} />}
-            </Fragment>
-          );
-        })}
-      </div>
-      <Announcements cells={cells} />
-    </TooltipProvider>
-  );
 }
 
 /** The card in the compact header: an icon and a figure in each cell. The status is its icon. */
@@ -327,7 +223,6 @@ export function CompactHealthCard({ cells }: CompactHealthCardProps) {
           </CellTrigger>
         ))}
       </div>
-      <Announcements cells={cells} />
     </TooltipProvider>
   );
 }
