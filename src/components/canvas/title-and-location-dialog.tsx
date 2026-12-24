@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DescriptionField } from "@/components/workspace/description-field";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
@@ -162,6 +163,8 @@ function TitleAndLocationForm({
   const changeDesignStore = useChangeDesignStore();
   const router = useRouter();
   const [draft, setDraft] = useState(title);
+  const [savedDescription] = useState(() => store.getState().design.meta?.description ?? "");
+  const [description, setDescription] = useState(savedDescription);
   const [place, setPlace] = useState<Place>("shared");
   const [failure, setFailure] = useState<SaveFailure>();
   const titleId = useId();
@@ -211,6 +214,12 @@ function TitleAndLocationForm({
       if (renamed.kind === "failed") {
         return { kind: "change", title: "Could not rename the design", error: renamed.error };
       }
+    }
+    // As the title, outside the undo of the board: a person who writes it wrong writes it again.
+    if (description.trim() !== savedDescription) {
+      store.getState().dispatch({ op: "setDescription", description }, "changed the description", {
+        skipUndo: true,
+      });
     }
     if (target === undefined || change === undefined) return undefined;
 
@@ -288,7 +297,7 @@ function TitleAndLocationForm({
   };
   const isTitleWrong = failure?.kind === "title";
   const signInHref = `/sign-in?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
-  const description = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
+  const placeNote = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -336,6 +345,8 @@ function TitleAndLocationForm({
         )}
       </div>
 
+      <DescriptionField value={description} onValueChange={setDescription} />
+
       {choice.kind === "visitor" && (
         <p className="text-sm leading-relaxed text-muted-foreground">
           Kept in this browser. {SHARED_DESCRIPTION}{" "}
@@ -367,7 +378,7 @@ function TitleAndLocationForm({
               My local designs
             </SegmentedControlItem>
           </SegmentedControl>
-          <p className="text-muted-foreground">{description}</p>
+          <p className="text-muted-foreground">{placeNote}</p>
         </div>
       )}
 
