@@ -2,7 +2,13 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { buildDefaultWorkload, readWriteRequestClassesFrom } from "kzkt/simulation/workload";
+import {
+  buildDefaultWorkload,
+  readWriteRequestClassesFrom,
+  withRequestClassAdded,
+  withRequestClassRemoved,
+  withShare,
+} from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
 import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
@@ -1261,6 +1267,71 @@ describe("an edit that stays off the undo stack", () => {
     });
 
     expect(canRedo(design.getState())).toBe(true);
+  });
+});
+
+describe("undo of a removed or added request class gives the shares back", () => {
+  const classOf = (id: string, traffic: { share: number } | { rps: number }) => ({
+    id,
+    label: id,
+    entryNodeId: "client",
+    traffic,
+  });
+  const start = {
+    ...buildDefaultWorkload("client"),
+    requestClasses: [
+      classOf("a", { share: 0.4 }),
+      classOf("b", { share: 0.2 }),
+      classOf("c", { share: 0.4 }),
+      classOf("batch", { rps: 40 }),
+    ],
+  };
+  const open = () => createDesignStore(chain(), start, {});
+  const trafficOf = (design: ReturnType<typeof open>) =>
+    design.getState().workload.requestClasses.map((each) =>
+      "share" in each.traffic ? Math.round(each.traffic.share * 1e6) / 1e4 : "fixed",
+    );
+  const removeC = (design: ReturnType<typeof open>) => {
+    const { workload, setWorkload } = design.getState();
+    setWorkload(withRequestClassRemoved(workload, "c"));
+  };
+
+  it("gives each share back, and undo, redo and undo again agree", () => {
+    const design = open();
+    removeC(design);
+    expect(trafficOf(design)).toEqual([66.6667, 33.3333, "fixed"]);
+
+    design.getState().undo();
+    expect(trafficOf(design)).toEqual([40, 20, 40, "fixed"]);
+    expect(design.getState().workload.requestClasses).toEqual(start.requestClasses);
+
+    design.getState().redo();
+    expect(trafficOf(design)).toEqual([66.6667, 33.3333, "fixed"]);
+
+    design.getState().undo();
+    expect(design.getState().workload.requestClasses).toEqual(start.requestClasses);
+  });
+
+  it("fills the base rate when a share was typed before the undo", () => {
+    const design = open();
+    removeC(design);
+    const { workload, setWorkload } = design.getState();
+    setWorkload(withShare(workload, "a", 0.9));
+
+    design.getState().undo();
+    expect(trafficOf(design)).toEqual([54, 6, 40, "fixed"]);
+
+    design.getState().redo();
+    expect(trafficOf(design)).toEqual([90, 10, "fixed"]);
+  });
+
+  it("gives the shares from before back when an added class is undone", () => {
+    const design = open();
+    const { workload, setWorkload } = design.getState();
+    setWorkload(withRequestClassAdded(workload, { id: "d", label: "d", entryNodeId: "client" }));
+
+    design.getState().undo();
+    expect(design.getState().workload.requestClasses).toEqual(start.requestClasses);
   });
 });
 

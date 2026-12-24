@@ -1,4 +1,5 @@
 import {
+  restoreRequestClasses,
   withRequestClassAdded,
   withRequestClassRemoved,
   withShare,
@@ -160,5 +161,66 @@ describe("withRequestClassRemoved and withRequestClassAdded", () => {
 
     expect(read(partial)).toEqual([0.4, 0.2]);
     expectShares(withSharesFilled(partial), [2 / 3, 1 / 3]);
+  });
+});
+
+describe("restoreRequestClasses", () => {
+  const a = onShare("a", 0.4);
+  const b = onShare("b", 0.2);
+  const c = onShare("c", 0.4);
+  const whole = workloadOf(a, b, c);
+  const removed = withRequestClassRemoved(whole, "c");
+
+  const restore = (current: WorkloadInput): WorkloadInput => ({
+    ...current,
+    requestClasses: restoreRequestClasses(
+      current.requestClasses,
+      whole.requestClasses,
+      removed.requestClasses,
+    ),
+  });
+
+  it("gives back each share where no traffic was changed since", () => {
+    expect(restore(removed).requestClasses).toEqual(whole.requestClasses);
+  });
+
+  it("gives back shares that did not fill the headline rate", () => {
+    const partial = workloadOf(onShare("a", 0.4), onShare("b", 0.2));
+    const after = withRequestClassRemoved(partial, "b").requestClasses;
+
+    expect(restoreRequestClasses(after, partial.requestClasses, after)).toEqual(
+      partial.requestClasses,
+    );
+  });
+
+  it("gives the returning class its share, and fills the rest in the ratio of now", () => {
+    expectShares(restore(withShare(removed, "a", 0.8)), [0.48, 0.12, 0.4]);
+  });
+
+  it("keeps a name that was changed since", () => {
+    const renamed = {
+      ...removed,
+      requestClasses: removed.requestClasses.map((each) => ({ ...each, label: `${each.id}!` })),
+    };
+
+    expect(restore(renamed).requestClasses.map((each) => each.label)).toEqual(["a!", "b!", "c"]);
+  });
+
+  it("fills the headline rate when the class that goes back is the one that was added", () => {
+    const two = workloadOf(onShare("a", 0.65), onShare("b", 0.35));
+    const added = withRequestClassAdded(two, { id: "c", label: "c", entryNodeId: "client" });
+    const typed = withShare(added, "c", 0.5);
+
+    expectShares(
+      {
+        ...typed,
+        requestClasses: restoreRequestClasses(
+          typed.requestClasses,
+          two.requestClasses,
+          added.requestClasses,
+        ),
+      },
+      [0.65, 0.35],
+    );
   });
 });
