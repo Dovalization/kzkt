@@ -1,5 +1,4 @@
 import { assertReadableVersion } from "@/components/canvas/design-file";
-import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
@@ -66,8 +65,8 @@ export interface ConflictContext {
   hasRemote: boolean;
   branch: () => string;
   diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
-  /** Uncommitted work, which is the only thing taking theirs would destroy. */
-  isDirty: () => boolean;
+  /** Throws over uncommitted work, which is the only thing that taking theirs would destroy. */
+  assertNothingToLose: () => Promise<void>;
   hasReplayable: () => boolean;
   /**
    * Put the working tree's design back on the board.
@@ -129,7 +128,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     hasRemote,
     branch,
     diverged,
-    isDirty,
+    assertNothingToLose,
     reloadFromDisk,
     replayOnto,
     enqueue,
@@ -160,12 +159,11 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       const taken = diverged();
       if (!hasRemote || taken === undefined) throw new Error(NO_OTHER_VERSION);
       assertReadableVersion(taken.text, branch());
-      // The one thing it would destroy. Refused rather than confirmed — see
-      // the module note.
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        // The one thing it would destroy. Refused rather than confirmed — see the module note.
+        await assertNothingToLose();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
         // The board follows the file in the same turn, before a write of the old board can come.
@@ -205,12 +203,12 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       const taken = diverged();
       if (taken === undefined) throw new Error(NO_OTHER_VERSION);
       assertReadableVersion(taken.text, branch());
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        await assertNothingToLose();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });

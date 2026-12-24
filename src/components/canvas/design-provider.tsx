@@ -197,6 +197,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     ),
   );
   const binding = useRef<RepositoryBinding | null>(null);
+  /** The writes of the binding before this one, which go on after it stops. */
+  const lastWrites = useRef<Promise<void> | undefined>(undefined);
   /** The home `binding` writes to, read when a move of home starts. */
   const bindingHome = useRef<RepositoryHome | undefined>(undefined);
   /** The last `BoundHome` the binding effect saw, so that only its first run finishes a move. */
@@ -370,6 +372,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
       const running = bindRepository(store, home, handleSnapshot, {
         keepsStore: move.isOpen,
         onNotApplied: showNotApplied,
+        after: lastWrites.current,
       });
       binding.current = running;
       bindingHome.current = home;
@@ -377,7 +380,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
       return () => {
         binder.isBound = false;
         binding.current = null;
-        running.stop();
+        // It stops listening at once, and the next binding of this store waits for its writes.
+        lastWrites.current = running.drain();
         finishMove();
       };
     }

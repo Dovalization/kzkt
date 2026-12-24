@@ -238,6 +238,21 @@ describe("a move of home", () => {
     expect(await fileAt(RENAMED_PATH)).toContain("replicas: 7");
   });
 
+  it("keeps an edit whose write still waits when the same design is bound again", async () => {
+    const { store, fileAt, scaleTo, bindAgainAt } = await mountInRepository();
+
+    // The first write has begun with its text when the second edit comes, and then the page is new.
+    scaleTo(12);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    scaleTo(120);
+    bindAgainAt("checkout.design.yaml");
+
+    await waitFor(async () => {
+      expect(await fileAt("checkout.design.yaml")).toContain("replicas: 120");
+    });
+    expect(store.getState().design.nodes[0]?.replicas).toBe(120);
+  });
+
   it("clears the hold when the bind after a move fails", async () => {
     const { store, repository, home } = await mountInRepository();
     const disk = getWorkspaceFilesystem(home.workspaceId).promises;

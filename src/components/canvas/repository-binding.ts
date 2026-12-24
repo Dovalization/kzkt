@@ -115,9 +115,27 @@ export interface BindOptions {
    * of home: the move wrote the store's text, so a difference is an edit made while it ran.
    */
   keepsStore?: boolean;
+  /**
+   * The writes of the binding before this one, on the same store. The first read here lets the file
+   * win, so it waits until the file has the edits that were made before.
+   */
+  after?: Promise<void> | undefined;
   /** The labels of edits that a file from the disk took off the board, because they do not apply on it. */
   onNotApplied?: (labels: readonly string[]) => void;
 }
+
+/** Long for a write, and short for a person: a disk that hangs must not keep the design closed. */
+const OLD_BINDING_WAIT_MS = 5000;
+
+const waitAtMost = async (work: Promise<void> | undefined, limitMs: number): Promise<void> => {
+  if (work === undefined) return;
+  const timer: { id?: ReturnType<typeof setTimeout> } = {};
+  const limit = new Promise<void>((resolve) => {
+    timer.id = setTimeout(resolve, limitMs);
+  });
+  await Promise.race([work, limit]);
+  clearTimeout(timer.id);
+};
 
 /** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
 const handleUnreadableVersion = (error: unknown): void => {
@@ -128,7 +146,7 @@ export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
-  { keepsStore = false, onNotApplied = () => undefined }: BindOptions = {},
+  { keepsStore = false, onNotApplied = () => undefined, after }: BindOptions = {},
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
@@ -372,6 +390,7 @@ export const bindRepository = (
   };
 
   const ready = enqueue(async () => {
+    await waitAtMost(after, OLD_BINDING_WAIT_MS);
     const from = origin();
 
     if (from === undefined) {
@@ -651,6 +670,32 @@ export const bindRepository = (
    */
   const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
+  /**
+   * For work that writes over the files, in its own turn. The snapshot can be old: another tab
+   * writes to the same files, and an edit made a moment ago waits behind this turn.
+   */
+  const assertNothingToLose = async (): Promise<void> => {
+    const changes = await readChanges(workspaceId, repositoryId);
+    if (changes.length === 0 && !unwritten.hasAny()) return;
+
+    await refresh();
+    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+  };
+
+  const assertReadableBranch = async (name: string): Promise<void> => {
+    const tip =
+      (await readBranchTip(workspaceId, repositoryId, name)) ??
+      (await readRemoteTrackingOid(workspaceId, repositoryId, name));
+    if (tip === undefined) return;
+    assertReadableVersion(await readFileAt(workspaceId, repositoryId, tip, designPath), name);
+  };
+
+  /** Puts the file on the board after work that wrote over it, in the same turn. */
+  const loadFile = async (): Promise<void> => {
+    const file = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
+    if (file) unwritten.load(file);
+  };
+
   /** Whether replaying would carry anything across. */
   const hasReplayableWork = (): boolean => {
     const base = parseDesignFile(pushState.diverged?.base?.text);
@@ -678,12 +723,9 @@ export const bindRepository = (
     hasRemote: remote !== undefined,
     branch: () => pushState.branch,
     diverged: () => pushState.diverged,
-    isDirty: () => pushState.changes.length > 0,
+    assertNothingToLose,
     hasReplayable: hasReplayableWork,
-    reloadFromDisk: async () => {
-      const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-      if (adopted) unwritten.load(adopted);
-    },
+    reloadFromDisk: loadFile,
     /*
      * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
      * changeset holds none of them and `mergeBeside` settles each against the base.
@@ -815,18 +857,10 @@ export const bindRepository = (
     switchTo: async (name: string) => {
       await ready;
       await runInQueue(async () => {
-        const target =
-          (await readBranchTip(workspaceId, repositoryId, name)) ??
-          (await readRemoteTrackingOid(workspaceId, repositoryId, name));
-        if (target !== undefined) {
-          assertReadableVersion(
-            await readFileAt(workspaceId, repositoryId, target, designPath),
-            name,
-          );
-        }
+        await assertNothingToLose();
+        await assertReadableBranch(name);
         await checkoutBranch(workspaceId, repositoryId, name);
-        const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-        if (adopted) unwritten.load(adopted);
+        await loadFile();
         await refresh();
       });
     },
@@ -841,7 +875,13 @@ export const bindRepository = (
         //
         // The refresh comes after a refusal too: a branch that was made and not switched to is in
         // the list.
+        const isFromHead = from === undefined || from === pushState.branch;
+        if (!isFromHead) {
+          await assertNothingToLose();
+          await assertReadableBranch(from);
+        }
         await createBranch(workspaceId, repositoryId, name, from).finally(refresh);
+        if (!isFromHead) await loadFile();
       });
     },
 

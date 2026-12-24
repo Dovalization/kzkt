@@ -291,3 +291,87 @@ describe("a version that this build cannot read", () => {
     binding.stop();
   });
 });
+
+describe("work that writes over the files, asked for while the panel does not know of an edit", () => {
+  it("refuses a switch for an edit that was made a moment ago", async () => {
+    const { binding, setLabel, readDisk, findLabel } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+
+    setLabel("typed just now");
+    const switching = binding.switchTo("other");
+    await expect(switching).rejects.toMatchObject({
+      code: "uncommitted-changes",
+      facts: { branch: "main" },
+    });
+
+    expect(findLabel()).toBe("typed just now");
+    expect(await readDisk()).toContain("typed just now");
+    binding.stop();
+  });
+
+  it("refuses it for an edit that is made while the switch waits for its turn", async () => {
+    const { binding, setLabel, findLabel } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+
+    const switching = binding.switchTo("other");
+    setLabel("typed while it waits");
+
+    await expect(switching).rejects.toMatchObject({ code: "uncommitted-changes" });
+    expect(findLabel()).toBe("typed while it waits");
+    binding.stop();
+  });
+
+  it("refuses a switch, a branch from another one, and their version, for an edit of another tab", async () => {
+    const { binding, seen, design, toText, pushTheirs, home, readDisk } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    const otherTab = toText({ ...design, title: "Edited in another tab" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, otherTab);
+    expect(seen.at(-1)?.changes).toEqual([]);
+
+    const refusal = { code: "uncommitted-changes" };
+    await expect(binding.switchTo("other")).rejects.toMatchObject(refusal);
+    await expect(binding.startBranch("third", "other")).rejects.toMatchObject(refusal);
+    expect(await binding.sync()).toBe("diverged");
+    await expect(binding.takeTheirs()).rejects.toMatchObject(refusal);
+    await expect(binding.replayOntoTheirs()).rejects.toMatchObject(refusal);
+
+    expect(await readDisk()).toBe(otherTab);
+    expect(seen.at(-1)?.changes).toHaveLength(1);
+    binding.stop();
+  });
+
+  it("puts the design of the other branch on the board, where a new branch starts from it", async () => {
+    const { store, binding, seen, design, toText, home } = await mount();
+    await binding.startBranch("other");
+    const text = toText({ ...design, title: "On the other branch" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, text);
+    await commit(home.workspaceId, home.repositoryId, "Another title", AUTHOR);
+    await binding.switchTo("main");
+    expect(store.getState().design.title).toBe(design.title);
+
+    await binding.startBranch("third", "other");
+
+    expect(store.getState().design.title).toBe("On the other branch");
+    expect(seen.at(-1)?.branch).toBe("third");
+    binding.stop();
+  });
+});
+
+describe("a second binding of the same board", () => {
+  it("does not wait for ever for a first one that hangs", async () => {
+    const { store, binding, home } = await mount();
+    binding.stop();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+
+    const second = bindRepository(store, home, () => undefined, { after: new Promise(() => {}) });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+
+    await expect(second.ready).resolves.toBeUndefined();
+    second.stop();
+  });
+});
