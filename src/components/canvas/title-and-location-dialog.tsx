@@ -22,11 +22,11 @@ import {
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DescriptionField } from "@/components/workspace/description-field";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { PlaceOption } from "@/components/workspace/place-row";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
@@ -39,13 +39,19 @@ import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 
 /** `sessionStorage` key: the address of a new design, so the dialog opens once on its first open. */
 export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.title-and-location.first-open";
 
 const SHARED_DESCRIPTION = "Anybody who uses this browser profile can open it.";
 const MINE_DESCRIPTION = "Encrypted, and opens only when you are signed in.";
+const PLACE_KEYS: ReadonlySet<string> = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "ArrowLeft",
+  "ArrowRight",
+]);
 
 const REGENERATE_LABEL = "Regenerate name";
 
@@ -289,15 +295,19 @@ function TitleAndLocationForm({
         setFailure({ kind: "change", title, error: readCaughtError(error) });
       });
   };
-  const handlePlaceChange = (value: unknown) => {
-    setPlace(value === "mine" ? "mine" : "shared");
+  const handlePlaceKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!PLACE_KEYS.has(event.key)) return;
+    event.preventDefault();
+    const other: Place = place === "mine" ? "shared" : "mine";
+    setPlace(other);
+    const otherIndex = other === "shared" ? 0 : 1;
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[otherIndex]?.focus();
   };
   const handleCopy = () => {
     void submitChange("copy");
   };
   const isTitleWrong = failure?.kind === "title";
   const signInHref = `/sign-in?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
-  const placeNote = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -364,21 +374,33 @@ function TitleAndLocationForm({
       {choice.kind === "shared" && (
         <div className="flex flex-col gap-1.5 text-sm">
           <span id="kept-in">Kept in</span>
-          <SegmentedControl
+          <div
+            role="radiogroup"
             aria-labelledby="kept-in"
-            value={place}
-            onValueChange={handlePlaceChange}
+            onKeyDown={handlePlaceKeyDown}
+            className="flex flex-col divide-y divide-border overflow-hidden rounded-md border border-border"
           >
-            <SegmentedControlItem value="shared" className="inline-flex items-center gap-1.5">
-              <StoreIcon store={SHARED_STORE} className="size-3.5" />
-              Shared in this browser
-            </SegmentedControlItem>
-            <SegmentedControlItem value="mine" className="inline-flex items-center gap-1.5">
-              <StoreIcon store={choice.accountStore} className="size-3.5" />
-              My local designs
-            </SegmentedControlItem>
-          </SegmentedControl>
-          <p className="text-muted-foreground">{placeNote}</p>
+            <PlaceOption
+              isSelected={place === "shared"}
+              tabIndex={place === "shared" ? 0 : -1}
+              onSelect={() => {
+                setPlace("shared");
+              }}
+              icon={<StoreIcon store={SHARED_STORE} />}
+              name="Shared in this browser"
+              detail={SHARED_DESCRIPTION}
+            />
+            <PlaceOption
+              isSelected={place === "mine"}
+              tabIndex={place === "mine" ? 0 : -1}
+              onSelect={() => {
+                setPlace("mine");
+              }}
+              icon={<StoreIcon store={choice.accountStore} />}
+              name="My local designs"
+              detail={MINE_DESCRIPTION}
+            />
+          </div>
         </div>
       )}
 
