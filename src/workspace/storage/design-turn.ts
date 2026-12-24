@@ -99,11 +99,21 @@ const waitForLock = async (
 /** Locks that this tab lets go of when its last writes are on disk. They are not of another tab. */
 const lettingGo = new Map<string, Promise<void>>();
 
+export interface NextTurn {
+  /** The files are there. The old name is free. */
+  keep: () => void;
+  /** The files stayed. The new name is free. */
+  release: () => void;
+}
+
 export interface DesignTurn {
   /** Resolves when this tab has the design: true, or false where `signal` ended it. */
   take: (name: string, waiting: { signal: AbortSignal; onWaiting: () => void }) => Promise<boolean>;
-  /** The design has another name now, and this tab keeps it. */
-  moveTo: (name: string) => Promise<void>;
+  /**
+   * Takes the name that the design is about to get, before its files move. `taken` where another tab
+   * has a design of that name: both would write to one file.
+   */
+  takeNext: (name: string) => Promise<NextTurn | "taken">;
   /** Work that has to end before another tab gets the design. */
   keepUntil: (work: Promise<unknown>) => void;
   /** Lets go of the design when the last write is on disk. A `take` of the same name takes it back. */
@@ -137,6 +147,7 @@ export const createDesignTurn = (): DesignTurn => {
       if (locks === undefined || state.held?.name === name) return true;
 
       await lettingGo.get(name);
+      if (signal.aborted) return false;
       const release =
         (await requestLock(locks, name, { ifAvailable: true })) ??
         (await (async () => {
@@ -152,12 +163,19 @@ export const createDesignTurn = (): DesignTurn => {
       return true;
     },
 
-    moveTo: async (name) => {
-      const isHeldElsewhere = state.held !== undefined && state.held.name !== name;
-      if (locks === undefined || !isHeldElsewhere) return;
+    takeNext: async (name) => {
+      const isOtherName = state.held !== undefined && state.held.name !== name;
+      if (locks === undefined || !isOtherName) {
+        return { keep: () => undefined, release: () => undefined };
+      }
       const release = await requestLock(locks, name, { ifAvailable: true });
-      // Nobody has a design of that name open, so a refusal is a page that says so. Keep the old one.
-      if (release !== undefined) keep(name, release);
+      if (release === undefined) return "taken";
+      return {
+        keep: () => {
+          keep(name, release);
+        },
+        release,
+      };
     },
 
     keepUntil: (work) => {
@@ -176,8 +194,10 @@ export const createDesignTurn = (): DesignTurn => {
         await Promise.allSettled(state.work.splice(0));
         await waitForPendingWrites();
         if (!state.isLeaving) return;
+        // Not `held`: a move that ended meanwhile gave the design another name.
+        const last = state.held;
         state.held = undefined;
-        held.release();
+        last?.release();
       };
       const leaving = releaseLater().finally(() => {
         if (lettingGo.get(held.name) === leaving) lettingGo.delete(held.name);

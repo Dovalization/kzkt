@@ -116,6 +116,16 @@ test("a rename takes the design along, and its new address is taken too", async 
   const third = await context.newPage();
   await third.goto(before);
   await expect(third.getByRole("heading", { name: /This browser has no design/ })).toBeVisible();
+
+  // The third tab is at the old name, so the design cannot get it back while that tab is there.
+  await page.locator("header").getByTitle("Payments Flow").click();
+  await locationDialog(page)
+    .getByRole("textbox", { name: "Title" })
+    .fill(before.split("/").at(-1)?.replace("-", " ") ?? "");
+  await locationDialog(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/is open in another tab\./)).toBeVisible();
+  await expect(page).toHaveURL(/\/payments-flow$/);
+  await page.keyboard.press("Escape");
   await third.close();
 
   await page.goto("about:blank");

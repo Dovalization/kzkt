@@ -13,9 +13,10 @@ export interface RepositoryActions {
    * The answer says what a caller should tell somebody, because "nothing happened" has three meanings that
    * must not look alike: already current, diverged with the conflict dialog open to say so, and refused
    * with no dialog, because the version of the remote cannot be read. `failure` on the snapshot carries
-   * the reason for the last two. It throws where the remote does not answer.
+   * the reason for the last two. `stopped` is for nobody: the page went while the remote answered. It
+   * throws where the remote does not answer.
    */
-  sync(): Promise<"current" | "updated" | "diverged" | "refused">;
+  sync(): Promise<"current" | "updated" | "diverged" | "refused" | "stopped">;
   /**
    * Take the remote's version of this design, on a branch that diverged. It is refused over a dirty tree,
    * because the reset overwrites the files, and it throws that refusal.

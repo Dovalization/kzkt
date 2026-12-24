@@ -60,6 +60,7 @@ import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failu
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
 import { initialSnapshot } from "./repository-snapshot";
+import { createWriteQueue } from "./write-queue";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
@@ -323,44 +324,10 @@ export const bindRepository = (
     });
   };
 
-  /*
-   * Writes are chained rather than fired. Two edits in flight at once could land
-   * in either order, and the loser would be the file left on disk — a
-   * last-write-wins race where "last" is whichever IndexedDB transaction
-   * finished second.
-   */
-  const queue = { tail: Promise.resolve() };
-  const enqueue = (work: () => Promise<void>): Promise<void> => {
-    queue.tail = queue.tail.then(work).catch((error: unknown) => {
-      /*
-       * Swallowed on purpose: throwing here breaks the chain for every LATER
-       * write, and the previous file is still intact either way.
-       *
-       * **The reason travels with it.** It said only "could not write to this
-       * browser's storage", which is the same sentence for a quota, a revoked
-       * database and a bug in this code — and the one time it fired, that
-       * sentence was all anybody had to go on.
-       */
-      publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
-    });
-    return queue.tail;
-  };
-
-  /**
-   * Work in the queue that somebody asked for and waits for. It takes its turn as any write does, and
-   * its caller is told where it fails: the queue would swallow that, and the caller say it was done.
-   */
-  const runInQueue = async (work: () => Promise<void>): Promise<void> => {
-    const outcome: { refusal?: Error } = {};
-    await enqueue(async () => {
-      try {
-        await work();
-      } catch (error) {
-        outcome.refusal = error instanceof Error ? error : new Error(String(error));
-      }
-    });
-    if (outcome.refusal !== undefined) throw outcome.refusal;
-  };
+  const queue = createWriteQueue((error) => {
+    publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
+  });
+  const { enqueue, runInQueue } = queue;
 
   /**
    * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it
@@ -384,6 +351,10 @@ export const bindRepository = (
     await writeFile(workspaceId, repositoryId, designPath, text);
     markWritten();
     // A slow write ends after the board went on, and the disk then has the older text.
+    if (unwritten.hasAny()) await writeStore();
+  };
+
+  const writeUnwritten = async (): Promise<void> => {
     if (unwritten.hasAny()) await writeStore();
   };
 
@@ -605,6 +576,8 @@ export const bindRepository = (
         remoteTrackingOid,
       );
 
+      // The counts too: one that was made while the fetch ran is wrong.
+      await refresh();
       publish({
         lastPush: "rejected",
         basedOn: remoteTrackingOid,
@@ -755,6 +728,7 @@ export const bindRepository = (
     assertNothingToLose,
     hasReplayable: hasReplayableWork,
     runFileChange,
+    writeUnwritten,
     reloadFromDisk: loadFile,
     /*
      * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
@@ -799,12 +773,7 @@ export const bindRepository = (
 
     drain: async () => {
       unsubscribe();
-      const settle = async (): Promise<void> => {
-        const tail = queue.tail;
-        await tail;
-        if (queue.tail !== tail) await settle();
-      };
-      await settle();
+      await queue.stop();
     },
 
     async commit(message: string) {
@@ -816,7 +785,7 @@ export const bindRepository = (
       // In its turn, so the edits that were made before it are in the files.
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
-        if (unwritten.hasAny()) await writeStore();
+        await writeUnwritten();
         made.oid = await commit(workspaceId, repositoryId, message, author);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
@@ -839,9 +808,9 @@ export const bindRepository = (
     },
 
     hasReplayable: hasReplayableWork,
-    takeTheirs: answers.takeTheirs,
-    keepMine: answers.keepMine,
-    replayOntoTheirs: answers.replayOntoTheirs,
+    takeTheirs: () => queue.addAnswer(answers.takeTheirs()),
+    keepMine: () => queue.addAnswer(answers.keepMine()),
+    replayOntoTheirs: () => queue.addAnswer(answers.replayOntoTheirs()),
 
     async sync() {
       await ready;
@@ -865,6 +834,8 @@ export const bindRepository = (
 
       const before = pushState.basedOn;
       const failed = pushState.failure;
+      // The page has gone while the fetch ran, and the next one opened the files as they are.
+      if (queue.isStopped()) return "stopped";
       await runInQueue(reconcile);
 
       // By state, not by a change of state: a second check of the same

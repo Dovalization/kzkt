@@ -173,7 +173,13 @@ describe("a design that two tabs open", () => {
   it("goes with its new name after a rename, and the old name is free", async () => {
     const [before, after] = [nextName(), nextName()];
     const first = await openTab(before);
-    await first.turn.moveTo(after);
+    const next = await first.turn.takeNext(after);
+    if (next === "taken") throw new Error("Nobody has that name.");
+    // The files move here, and both names are of this tab.
+    const early = await openTab(after);
+    expect(early.seen.isOpen).toBe(false);
+    early.asking.abort();
+    next.keep();
 
     const atOldName = await openTab(before);
     const atNewName = await openTab(after);
@@ -185,6 +191,61 @@ describe("a design that two tabs open", () => {
     expect(atNewName.seen.isOpen).toBe(true);
     atOldName.turn.release();
     atNewName.turn.release();
+  });
+
+  it("cannot get a name that another tab has, and gives a name back when its files stayed", async () => {
+    const [mine, theirs, free] = [nextName(), nextName(), nextName()];
+    const first = await openTab(mine);
+    const second = await openTab(theirs);
+    expect(await first.turn.takeNext(theirs)).toBe("taken");
+
+    const next = await first.turn.takeNext(free);
+    if (next === "taken") throw new Error("Nobody has that name.");
+    next.release();
+    const third = await openTab(free);
+    expect(third.seen.isOpen).toBe(true);
+    expect((await openTab(mine)).seen.isOpen).toBe(false);
+    for (const { turn } of [first, second, third]) turn.release();
+  });
+
+  it("is given back under its new name, where the page goes while the files move", async () => {
+    const [before, after] = [nextName(), nextName()];
+    const first = await openTab(before);
+    const next = await first.turn.takeNext(after);
+    if (next === "taken") throw new Error("Nobody has that name.");
+    const moving = { finish: () => {} };
+    first.turn.keepUntil(
+      new Promise<void>((resolve) => {
+        moving.finish = resolve;
+      }),
+    );
+    first.turn.release();
+    await settle();
+    next.keep();
+    moving.finish();
+    await settle();
+
+    const atOldName = await openTab(before);
+    const atNewName = await openTab(after);
+    expect([atOldName.seen.isOpen, atNewName.seen.isOpen]).toEqual([true, true]);
+    atOldName.turn.release();
+    atNewName.turn.release();
+  });
+
+  it("shows no other tab to a page that React makes twice at once", async () => {
+    const name = nextName();
+    const turn = createDesignTurn();
+    const onWaiting = vi.fn();
+    const first = new AbortController();
+    void turn.take(name, { signal: first.signal, onWaiting });
+    first.abort();
+    turn.release();
+    const isTaken = await turn.take(name, { signal: new AbortController().signal, onWaiting });
+
+    expect(isTaken).toBe(true);
+    expect(onWaiting).not.toHaveBeenCalled();
+    turn.release();
+    await settle();
   });
 
   it("opens again in the same tab with no word of another one", async () => {

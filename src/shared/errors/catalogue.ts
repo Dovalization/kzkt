@@ -172,6 +172,11 @@ export const CATALOGUE = {
     writeNextStep: () => "Give this one another name.",
     actions: ["retry"],
   },
+  "open-in-another-tab": {
+    writeReason: ({ designName }) => `A design called ${designName} is open in another tab.`,
+    writeNextStep: () => "Close it there, then try again.",
+    actions: ["retry"],
+  },
   "storage-full": {
     writeReason: () => "This browser has no space left.",
     writeNextStep: () => "Free some space on this device, then try again.",
