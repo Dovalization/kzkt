@@ -449,6 +449,9 @@ const buildReplicasRow = (state: NodeState): CardRow => {
  * a second opinion about which rows a node has would put a mark beside the wrong word.
  * The text and the badges are two renderings of this list.
  */
+/** The figures that have no end value where the load never settles. A client's wait is one. */
+const FIGURES_OF_END_VALUES: ReadonlySet<Figure> = new Set([...FIGURES_OF_ANSWERS, CLIENT_P99]);
+
 export interface BodyRowOptions {
   shedAbove?: number | undefined;
   /** The label of the node a full pool waits on, which takes the `call wait` row. */
@@ -472,13 +475,13 @@ export const buildBodyRows = (
   if (!state) return replicaRows;
 
   const taken = STATUS_ROWS[state.status];
-  const hasNoEndValue = hasNoAnswers(state) || unsettled !== undefined;
+  const isAnsweringNothing = hasNoAnswers(state);
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     if (figure === CALL_WAIT && waitedOnLabel !== undefined)
       return [{ label: "waits on", value: formatWaitedOnLabel(waitedOnLabel) }];
 
-    if (hasNoEndValue && FIGURES_OF_ANSWERS.has(figure)) {
+    if (isAnsweringNothing && FIGURES_OF_ANSWERS.has(figure)) {
       return [{ label: figure.label, value: "—", isMuted: true }];
     }
 
@@ -486,6 +489,9 @@ export const buildBodyRows = (
 
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
+    if (unsettled !== undefined && FIGURES_OF_END_VALUES.has(figure)) {
+      return [{ label: figure.label, value: "—", isMuted: true }];
+    }
 
     if (figure.label !== taken) return [{ label: figure.label, value }];
 

@@ -63,6 +63,12 @@ describe("a card whose load never settles", () => {
     expect(rows[0]).toEqual({ label: "replicas" });
     expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
   });
+
+  it("shows a muted dash for the wait of a client that calls into the loop", () => {
+    const rows = buildBodyRows(state(), "client", { hasFixedReplicas: true, unsettled: "waits" });
+
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
 });
 
 describe("a card whose replicas nobody sets", () => {
