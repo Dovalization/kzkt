@@ -6,7 +6,7 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { readCaughtError } from "@/shared/errors/to-app-error";
-import { readLog } from "@/workspace/storage/history";
+import { readFileChangedAtMs } from "@/workspace/storage/history";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
 import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
@@ -24,7 +24,7 @@ export type StoreDesignRow =
       title: string;
       /** Absent when the file cannot be read. */
       nodeCount: number | undefined;
-      /** The repository's last commit. Absent before the first one. */
+      /** When the file last changed. Absent when it cannot be told. */
       editedAtMs: number | undefined;
     }
   | { kind: "sealed"; repository: WorkspaceRepository };
@@ -39,7 +39,6 @@ const readDesignRow = async (
   workspaceId: string,
   repository: WorkspaceRepository,
   design: string,
-  editedAtMs: number | undefined,
 ): Promise<StoreDesignRow> => {
   const designPath = toDesignPath(design);
   const text = await readFile(workspaceId, repository.repository.id, designPath).catch(
@@ -47,6 +46,12 @@ const readDesignRow = async (
   );
   const parsed = text === undefined ? undefined : tryParseDesignText(text);
   const document = parsed?.kind === "parsed" ? parsed.document : undefined;
+  const editedAtMs = await readFileChangedAtMs(
+    workspaceId,
+    repository.repository.id,
+    designPath,
+    text ?? "",
+  );
   const fileTitle = document?.title.trim() ?? "";
   const nodeCount = document === undefined ? undefined : Object.keys(document.nodes).length;
 
@@ -66,11 +71,8 @@ const readRepositoryRows = async (
 ): Promise<StoreDesignRow[]> => {
   if (!repository.isReadable) return [{ kind: "sealed", repository }];
 
-  const [lastCommit] = await readLog(workspaceId, repository.repository.id, 1);
   return await Promise.all(
-    repository.designs.map((design) =>
-      readDesignRow(workspaceId, repository, design, lastCommit?.authoredAtMs),
-    ),
+    repository.designs.map((design) => readDesignRow(workspaceId, repository, design)),
   );
 };
 

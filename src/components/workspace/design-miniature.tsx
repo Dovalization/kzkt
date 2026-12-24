@@ -7,13 +7,16 @@ import { CATEGORY_TEXT } from "@/shared/lib/colours";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
-import type { MiniatureCrest, MiniatureName, MiniatureVariant } from "@/board/miniature";
+import type { Miniature, MiniatureCrest, MiniatureName, MiniatureVariant } from "@/board/miniature";
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 interface DesignMiniatureProps {
   design: Design;
-  /** `thumbnail` for a row or a card, `preview` for the large drawing that names the nodes. */
+  /**
+   * `thumbnail` for a row, `preview` for the large drawing that names the nodes, `card` for a
+   * box of any shape, which the ground fills and the drawing stands in the middle of.
+   */
   variant: MiniatureVariant;
   className?: string;
 }
@@ -35,6 +38,7 @@ interface MiniatureNameTextProps {
 const VARIANT_MARKS = {
   thumbnail: { edgeWidth: 4, edgeDash: undefined, gridStep: 57 },
   preview: { edgeWidth: 1.7, edgeDash: "4 3.5", gridStep: 19 },
+  card: { edgeWidth: 2.3, edgeDash: "6 4.5", gridStep: 27 },
 } as const satisfies Record<
   MiniatureVariant,
   { edgeWidth: number; edgeDash: string | undefined; gridStep: number }
@@ -42,6 +46,21 @@ const VARIANT_MARKS = {
 
 const VIEW_BOX = `0 0 ${String(MINIATURE_BOX.width)} ${String(MINIATURE_BOX.height)}`;
 const GLYPH_SHARE_OF_DIAMETER = 0.56;
+
+/** The move that puts the middle of what is drawn at the middle of the box. */
+const getCentringOffset = (miniature: Miniature): Point => {
+  const points = [
+    ...miniature.crests.map((crest) => crest.centre),
+    ...miniature.edges.flatMap((edge) => edge.points),
+  ];
+  if (points.length === 0) return { x: 0, y: 0 };
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return {
+    x: (MINIATURE_BOX.width - Math.min(...xs) - Math.max(...xs)) / 2,
+    y: (MINIATURE_BOX.height - Math.min(...ys) - Math.max(...ys)) / 2,
+  };
+};
 
 const buildPathData = (points: readonly Point[]): string =>
   points
@@ -62,6 +81,18 @@ export function DesignMiniature({ design, variant, className }: DesignMiniatureP
   const shownNames = variant === "preview" ? miniature.names : [];
   const gridFill = `url(#${gridId})`;
   const gridPath = `M${String(marks.gridStep)} 0H0V${String(marks.gridStep)}`;
+  const isCard = variant === "card";
+  // A box of another shape than the drawing shows past the view box, so the ground goes there.
+  const ground = isCard
+    ? {
+        x: -MINIATURE_BOX.width,
+        y: -MINIATURE_BOX.height,
+        width: MINIATURE_BOX.width * 3,
+        height: MINIATURE_BOX.height * 3,
+      }
+    : { x: 0, y: 0, width: MINIATURE_BOX.width, height: MINIATURE_BOX.height };
+  const offset = isCard ? getCentringOffset(miniature) : { x: 0, y: 0 };
+  const drawingTransform = `translate(${offset.x.toFixed(2)} ${offset.y.toFixed(2)})`;
   const edgePaths = miniature.edges.map((edge) => ({
     edgeId: edge.edgeId,
     pathData: buildPathData(edge.points),
@@ -74,7 +105,7 @@ export function DesignMiniature({ design, variant, className }: DesignMiniatureP
       data-variant={variant}
       viewBox={VIEW_BOX}
       preserveAspectRatio="xMidYMid meet"
-      className={cn("block size-full", className)}
+      className={cn("block size-full", isCard && "overflow-visible", className)}
     >
       <defs>
         <pattern
@@ -92,29 +123,31 @@ export function DesignMiniature({ design, variant, className }: DesignMiniatureP
           />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" className="fill-(--canvas-field)" />
-      <rect width="100%" height="100%" fill={gridFill} />
-      {edgePaths.map((edge) => (
-        <path
-          key={edge.edgeId}
-          d={edge.pathData}
-          fill="none"
-          strokeWidth={edgeWidth}
-          strokeDasharray={marks.edgeDash}
-          strokeLinejoin="round"
-          className="stroke-canvas-edge"
-        />
-      ))}
-      {miniature.crests.map((crest) => (
-        <MiniatureCrestMark key={crest.nodeId} crest={crest} radius={crestRadius} />
-      ))}
-      {shownNames.map((name) => (
-        <MiniatureNameText
-          key={name.nodeId}
-          name={name}
-          fontSizeUnits={miniature.nameFontSizeUnits}
-        />
-      ))}
+      <rect {...ground} className="fill-(--canvas-field)" />
+      <rect {...ground} fill={gridFill} />
+      <g transform={drawingTransform}>
+        {edgePaths.map((edge) => (
+          <path
+            key={edge.edgeId}
+            d={edge.pathData}
+            fill="none"
+            strokeWidth={edgeWidth}
+            strokeDasharray={marks.edgeDash}
+            strokeLinejoin="round"
+            className="stroke-canvas-edge"
+          />
+        ))}
+        {miniature.crests.map((crest) => (
+          <MiniatureCrestMark key={crest.nodeId} crest={crest} radius={crestRadius} />
+        ))}
+        {shownNames.map((name) => (
+          <MiniatureNameText
+            key={name.nodeId}
+            name={name}
+            fontSizeUnits={miniature.nameFontSizeUnits}
+          />
+        ))}
+      </g>
     </svg>
   );
 }

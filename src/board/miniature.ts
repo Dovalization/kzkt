@@ -19,7 +19,7 @@ export const MINIATURE_BOX = { width: 380, height: 228 } as const;
  * A crest has a size for each class of drawing, in box units. The row's drawing is small on
  * screen, so its crest is larger in the box than the preview's, where a name stands beside it.
  */
-export const MINIATURE_CREST_RADIUS = { thumbnail: 17, preview: 15 } as const;
+export const MINIATURE_CREST_RADIUS = { thumbnail: 17, preview: 15, card: 15 } as const;
 
 export type MiniatureVariant = keyof typeof MINIATURE_CREST_RADIUS;
 
