@@ -2,12 +2,6 @@ import { z } from "zod";
 
 import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 
-/**
- * Slashes are the separator, so a segment cannot contain one, and the string
- * cannot start or end with one. Beyond that this is deliberately lax: a
- * provider's own rules for what a project may be called are the provider's, and
- * guessing at them here would refuse a repository that exists.
- */
 const isControlCharacter = (character: string): boolean => {
   const code = character.charCodeAt(0);
   return code < 0x20 || code === 0x7f;
@@ -24,6 +18,16 @@ const isNamedPart = (part: string): boolean =>
 /** A path whose every part names something, so that it stays inside the folder it is read under. */
 export const isNamedPath = (path: string): boolean => path.split("/").every(isNamedPart);
 
+/** One segment of an address that names one part: a name, and no slash inside it. */
+export const isNamedSegment = (segment: string): boolean =>
+  !segment.includes("/") && isNamedPart(segment);
+
+/**
+ * Slashes are the separator, so a segment cannot contain one, and the string
+ * cannot start or end with one. Beyond that this is deliberately lax: a
+ * provider's own rules for what a project may be called are the provider's, and
+ * guessing at them here would refuse a repository that exists.
+ */
 export const ProjectPath = z
   .string()
   .trim()

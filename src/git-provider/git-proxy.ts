@@ -42,6 +42,9 @@ export interface Upstream {
   host: string;
 }
 
+/** What one segment of a repository path on GitHub or GitLab can hold, and git's endpoints too. */
+const REPOSITORY_PATH_SEGMENT = /^[A-Za-z0-9_.-]+$/;
+
 /**
  * The upstream, or `undefined` if the path is not one this may forward.
  *
@@ -50,9 +53,6 @@ export interface Upstream {
  * smuggles a second URL past the host check; an endpoint that is not git's
  * turns this into a general-purpose authenticated proxy for the whole host.
  */
-/** What one segment of a repository path on GitHub or GitLab can hold, and git's endpoints too. */
-const REPOSITORY_PATH_SEGMENT = /^[A-Za-z0-9_.-]+$/;
-
 export const buildUpstream = (
   segments: readonly string[],
   search: string,
