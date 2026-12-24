@@ -191,6 +191,42 @@ export const deleteRemoteBranch = async (
 
 const GIT_PROVIDER_KEY = "kzkt.gitProvider";
 
+const readOriginConfig = async (workspaceId: string, id: RepositoryId) => {
+  const { getConfig } = await loadGit();
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+
+  const [url, gitProvider] = await Promise.all([
+    getConfig({ ...repositoryOnDisk, path: "remote.origin.url" }).catch(() => undefined),
+    getConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY }).catch(() => undefined),
+  ]);
+  return { url: url as unknown, gitProvider: gitProvider as unknown };
+};
+
+/**
+ * Whether the folder has the clone of exactly this address. The provider name comes with the first
+ * open of a design, so a clone with none is told by its address alone.
+ */
+export const isCloneOf = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+): Promise<boolean> => {
+  const { url, gitProvider } = await readOriginConfig(workspaceId, id);
+  const isSameProvider = gitProvider === undefined || gitProvider === origin.gitProvider;
+  return url === toRemoteUrl(origin) && isSameProvider;
+};
+
+/** Throws where the folder has a repository with another address. */
+export const assertNoOtherOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+): Promise<void> => {
+  const { url } = await readOriginConfig(workspaceId, id);
+  if (url === undefined || (await isCloneOf(workspaceId, id, origin))) return;
+  throw new Error(`The folder ${id} has another repository than ${toRemoteUrl(origin)}`);
+};
+
 /**
  * Record where this working copy came from.
  *
@@ -199,9 +235,9 @@ const GIT_PROVIDER_KEY = "kzkt.gitProvider";
  * one function establishes both facts, including for a repository that arrived
  * some other way. The provider name is the half git has no place for.
  *
- * Idempotent, and written on every open rather than only on creation: an
- * address is not a moving target, so a copy made before this was recorded gets
- * it the next time it is opened.
+ * Idempotent, and written on every open rather than only on creation: a clone that
+ * no design was opened from has no provider name yet. It never gives a repository
+ * another address than the one it has.
  */
 export const writeOrigin = async (
   workspaceId: string,
@@ -210,6 +246,7 @@ export const writeOrigin = async (
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
   const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  await assertNoOtherOrigin(workspaceId, id, origin);
 
   await setConfig({ ...repositoryOnDisk, path: "remote.origin.url", value: toRemoteUrl(origin) });
   await setConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
@@ -231,20 +268,14 @@ export const removeOrigin = async (workspaceId: string, id: RepositoryId): Promi
  *
  * **`undefined` is a real state**, not a missing value: `git init` with no
  * remote is a repository with zero destinations, which is what `scratch` is.
- * A copy made before this was recorded also answers `undefined` and gains an
- * origin the next time its design is opened.
+ * A clone that no design was opened from also answers `undefined`, and gains its
+ * provider name the first time that one is.
  */
 export const readOrigin = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Repository | undefined> => {
-  const { getConfig } = await import("isomorphic-git");
-  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
-
-  const [url, gitProvider] = await Promise.all([
-    getConfig({ ...repositoryOnDisk, path: "remote.origin.url" }).catch(() => undefined),
-    getConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY }).catch(() => undefined),
-  ]);
+  const { url, gitProvider } = await readOriginConfig(workspaceId, id);
   if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
 
   // The inverse of `toRemoteUrl`, and deliberately narrow: anything this did not
