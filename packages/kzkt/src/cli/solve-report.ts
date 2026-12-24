@@ -59,7 +59,7 @@ const SOURCE_ORDER: readonly InputSource[] = [
 const SOURCE_WORDS: Record<InputSource, string> = {
   measured: "measured",
   derived: "derived",
-  assumed: "filled in by the import",
+  assumed: "inferred by the import",
   stated: "set by you",
   default: "registry default",
 };

@@ -103,7 +103,7 @@ test.describe("O1.1: Kubernetes manifests", () => {
 
     expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
     expect(design.rate.source).toBe("assumed");
-    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("filled in");
+    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("inferred");
   });
 });
 

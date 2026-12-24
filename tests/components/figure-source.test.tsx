@@ -90,7 +90,7 @@ describe("the source of a figure, in the inspector", () => {
     [
       "a figure that the import assumed",
       { params: { serviceTimeP50Ms: 20 }, provenance: { serviceTimeP50Ms: { source: "assumed" } } },
-      "Filled in",
+      "Inferred",
     ],
   ])("names %s", (_what, api, word) => {
     open(design(api));

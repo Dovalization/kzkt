@@ -208,7 +208,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
               <label htmlFor={baseRateId} className="sr-only">
                 Base rate
               </label>
-              {isRateAssumed && <Noted note={ASSUMED_RATE_NOTE}>filled in</Noted>}
+              {isRateAssumed && <Noted note={ASSUMED_RATE_NOTE}>inferred</Noted>}
             </span>
             <BaseRateField id={baseRateId} disabled={isLocked} />
           </div>
