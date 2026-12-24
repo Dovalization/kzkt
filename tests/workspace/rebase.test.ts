@@ -429,6 +429,7 @@ describe("a step that the disk refused halfway", () => {
       if (args[0].includes("refs/heads")) throw new Error("There is no space.");
       await write(...(args as Parameters<typeof write>));
     });
+    const workspace = (expect.getState().currentTestName ?? "").replace(/[^a-z0-9]+/gi, "-");
     await expect(applyRebase(workspace, REPOSITORY, outlook)).rejects.toThrow("no space");
     spy.mockRestore();
 
