@@ -1,10 +1,12 @@
 import { AppFailure } from "@/shared/errors/app-failure";
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
-import { writeFiles } from "@/workspace/storage/file-step";
+import { LINK, readFileOid, writeFiles } from "@/workspace/storage/file-step";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid } from "@/workspace/storage/history";
 import { listDelta, readFilesAt, type TreeFiles } from "@/workspace/storage/tree-files";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+
+import type { FileChange } from "@/workspace/status";
 
 /** Refs: where a repository is pointing, and how far it has drifted. */
 
@@ -166,7 +168,13 @@ export const checkoutBranch = async (
   const after = await readFilesAt(workspaceId, id, oid);
 
   // The files first: a branch that is ahead of its files reads as a change that takes it back.
-  await writeFiles(workspaceId, id, listDelta(before, after), new Set());
+  await writeFiles(workspaceId, id, listDelta(before, after), new Set()).catch(
+    async (error: unknown) => {
+      // Back to this branch, as far as the disk takes it. What it does not take, a second try finds.
+      await writeFiles(workspaceId, id, listDelta(after, before), new Set()).catch(() => undefined);
+      throw error;
+    },
+  );
   await writeRef({
     ...repositoryOnDisk,
     ref: "HEAD",
@@ -195,6 +203,33 @@ export const deleteBranch = async (
     .catch(() => false);
   await flushWorkspace(workspaceId);
   return removed;
+};
+
+/**
+ * The changes that a switch to this branch would write over. A file that is there already as the branch
+ * has it is none: a switch that the disk stopped halfway leaves those, and a second try goes on.
+ */
+export const listWorkUnderSwitch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<FileChange[]> => {
+  const changes = await readChanges(workspaceId, id);
+  const target =
+    (await readBranchTip(workspaceId, id, name)) ??
+    (await readRemoteTrackingOid(workspaceId, id, name));
+  if (changes.length === 0 || target === undefined) return changes;
+
+  const files = await readFilesAt(workspaceId, id, target);
+  const areThere = await Promise.all(
+    changes.map(async ({ path }) => {
+      const file = files.get(path);
+      const onDisk = await readFileOid(workspaceId, id, path);
+      if (onDisk === LINK) return file?.mode === "120000";
+      return onDisk === (file?.type === "blob" ? file.oid : undefined);
+    }),
+  );
+  return changes.filter((_, index) => !areThere[index]);
 };
 
 /**
@@ -244,7 +279,7 @@ export const ensureOnBranch = async (
 
   // `readChanges`, and not `statusMatrix`: the checkout below is forced, and CLAUDE.md says
   // why `statusMatrix` can call an edit clean.
-  if ((await readChanges(workspaceId, id)).length > 0) return "uncommitted";
+  if ((await listWorkUnderSwitch(workspaceId, id, name)).length > 0) return "uncommitted";
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";

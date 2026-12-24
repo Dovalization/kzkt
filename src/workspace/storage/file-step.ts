@@ -27,6 +27,25 @@ export const readKind = async (
   return stat.isSymbolicLink() ? "link" : "file";
 };
 
+/** In place of the name of a file on disk: a link that is not committed is a change like any other. */
+export const LINK = "link";
+
+/** What git would call the file on disk, or `undefined` where there is none. */
+export const readFileOid = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<string | undefined> => {
+  const link = await findLinkOn(workspaceId, id, path);
+  // Behind a link is no file of this repository.
+  if (link !== undefined) return link === path ? LINK : undefined;
+  const fullPath = toWorkspacePath(id, path);
+  if ((await readKind(workspaceId, fullPath)) !== "file") return undefined;
+  const { hashBlob } = await loadGit();
+  const content = await getWorkspaceFilesystem(workspaceId).promises.readFile(fullPath);
+  return (await hashBlob({ object: content })).oid;
+};
+
 /** Whether a folder holds other folders only, at any depth. Git knows none of them. */
 const isEmptyFolder = async (workspaceId: string, fullPath: string): Promise<boolean> => {
   if ((await readKind(workspaceId, fullPath)) !== "folder") return false;

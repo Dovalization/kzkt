@@ -1,5 +1,5 @@
-import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
-import { readKind, writeFiles } from "@/workspace/storage/file-step";
+import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
+import { readFileOid, writeFiles } from "@/workspace/storage/file-step";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { mergeBase, readHeadOid } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
@@ -12,7 +12,7 @@ import {
   type TreeFiles,
   writeFolder,
 } from "@/workspace/storage/tree-files";
-import { findLinkOn, loadGit, readChanges } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 import type { FileChange } from "@/workspace/status";
 
@@ -38,25 +38,6 @@ export type RebaseOutlook =
   | { kind: "conflict"; paths: readonly string[]; comparablePaths: readonly string[] }
   /** Two histories with no one commit in common, so nobody can say who changed what. */
   | { kind: "unrelated" };
-
-/** In place of the name of a file on disk: a link that is not committed is a change like any other. */
-const LINK = "link";
-
-/** What git would call the file on disk, or `undefined` where there is none. */
-const readFileOid = async (
-  workspaceId: string,
-  id: RepositoryId,
-  path: string,
-): Promise<string | undefined> => {
-  const link = await findLinkOn(workspaceId, id, path);
-  // Behind a link is no file of this repository.
-  if (link !== undefined) return link === path ? LINK : undefined;
-  const fullPath = toWorkspacePath(id, path);
-  if ((await readKind(workspaceId, fullPath)) !== "file") return undefined;
-  const { hashBlob } = await loadGit();
-  const content = await getWorkspaceFilesystem(workspaceId).promises.readFile(fullPath);
-  return (await hashBlob({ object: content })).oid;
-};
 
 /** The commits of this copy since `base`, oldest first, each with what it did to the files. */
 const readOwnCommits = async (

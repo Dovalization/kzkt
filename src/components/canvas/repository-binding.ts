@@ -25,6 +25,7 @@ import {
   deleteBranch,
   listBranches,
   listRemoteTrackingBranches,
+  listWorkUnderSwitch,
   readBranchTip,
   readCurrentBranch,
   readRemoteReachableOids,
@@ -161,8 +162,7 @@ export const bindRepository = (
   { unwritten, keepsStore = false, after }: BindOptions,
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
-  // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
-  // HEAD is actually on within the first tick.
+  // `main` for a repository with no remote, until the first `refresh` reads where HEAD is.
   const openedAt = remote?.branch ?? "main";
 
   /*
@@ -180,7 +180,6 @@ export const bindRepository = (
   };
 
   const readFacts = () => readErrorFacts(remote, pushState.branch);
-
   /** The refusal of a push that waits for a choice, held while the remote cannot be reached. */
   const heldRefusal = { failure: undefined as RepositoryProblem | undefined };
 
@@ -680,8 +679,8 @@ export const bindRepository = (
   const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
   /**
-   * For work that writes over the files, in its own turn. The snapshot can be old: another tab
-   * writes to the same files, and an edit made a moment ago waits behind this turn.
+   * For work that writes over the files, in its own turn. The snapshot can be old: another tab writes
+   * to the same files, and an edit made a moment ago waits behind this turn.
    */
   const assertNothingToLose = async (onlyPath?: string, theirText?: string): Promise<void> => {
     if (theirText !== undefined && !unwritten.hasAny()) {
@@ -698,6 +697,13 @@ export const bindRepository = (
       if (!(await hasChanges())) return;
     }
 
+    await refresh();
+    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+  };
+
+  const assertNothingUnderSwitch = async (name: string): Promise<void> => {
+    await boardFile.writeUnwritten();
+    if ((await listWorkUnderSwitch(workspaceId, repositoryId, name)).length === 0) return;
     await refresh();
     throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
   };
@@ -894,7 +900,7 @@ export const bindRepository = (
     switchTo: async (name: string) => {
       await ready;
       await runInQueue(async () => {
-        await assertNothingToLose();
+        await assertNothingUnderSwitch(name);
         await assertReadableBranch(name);
         await runFileChange(() => checkoutBranch(workspaceId, repositoryId, name));
         await refresh();
@@ -904,13 +910,8 @@ export const bindRepository = (
     startBranch: async (name: string, from?: string) => {
       await ready;
       await runInQueue(async () => {
-        // Branching from where you stand carries the working tree with it,
-        // uncommitted work included — which is what somebody means by "not on
-        // main after all". From anywhere else it is a checkout, and
-        // `createBranch` records why the two cannot be the same call.
-        //
-        // The refresh comes after a refusal too: a branch that was made and not switched to is in
-        // the list.
+        // From where you stand, a branch carries uncommitted work along. From anywhere else it is a
+        // switch, see `createBranch`. The refresh comes after a refusal too: the branch can be made.
         const createNamed = () => createBranch(workspaceId, repositoryId, name, from);
         // The branch on disk, because another tab can have moved it since the panel looked.
         const isFromHead =
@@ -919,7 +920,7 @@ export const bindRepository = (
           await createNamed().finally(refresh);
           return;
         }
-        await assertNothingToLose();
+        await assertNothingUnderSwitch(from);
         await assertReadableBranch(from);
         await runFileChange(createNamed);
         await refresh();

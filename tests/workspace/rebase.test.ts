@@ -450,6 +450,85 @@ describe("a switch to a branch where a path is another kind of thing", () => {
   });
 });
 
+describe("a switch that the disk stops halfway", () => {
+  /** Every write from the `first` on is refused, also those that would put the files back. */
+  const switchOnFullDisk = async (first: number) => {
+    const round = Number.isFinite(first) ? first : 0;
+    const repository = await mount([], {}, { isCloned: true, round });
+    const { disk, workspace } = repository;
+    await repository.pushTheirs(
+      { "a.yaml": "A-sale\n", "docs/y.yaml": null, "n.yaml": "N-sale\n" },
+      {
+        lib: { ...LIB, oid: "2".repeat(40) },
+        "to-docs": await repository.toFile("a.yaml", "120000"),
+        "x.yaml": await repository.toFile("a.yaml", "120000"),
+      },
+    );
+    const value = await git.resolveRef({ ...disk, ref: "refs/remotes/origin/main" });
+    await git.writeRef({ ...disk, ref: "refs/heads/sale", value });
+    const writes = { count: 0 };
+    // A link is in the list of files only, and a file has content that takes space.
+    const write = disk.fs.promises.writeFile.bind(disk.fs.promises);
+    const spy = vi.spyOn(disk.fs.promises, "writeFile").mockImplementation(async (...args) => {
+      writes.count += 1;
+      if (writes.count >= first) throw new Error("There is no space.");
+      await write(...(args as Parameters<typeof write>));
+    });
+    const outcome = await checkoutBranch(workspace, REPOSITORY, "sale").then(
+      () => "moved",
+      () => "stopped",
+    );
+    spy.mockRestore();
+    return { repository, outcome, count: writes.count };
+  };
+
+  it("goes on at the second try, from each write", async () => {
+    const { count } = await switchOnFullDisk(Number.POSITIVE_INFINITY);
+    expect(count).toBeGreaterThan(5);
+    const outcomes: string[] = [];
+    for (const first of Array.from({ length: count }, (_, index) => index + 1)) {
+      const { repository, outcome } = await switchOnFullDisk(first);
+      const { workspace } = repository;
+      outcomes.push(outcome);
+      expect(await ensureOnBranch(workspace, REPOSITORY, "sale"), `write ${first}`).toMatch(
+        outcome === "moved" ? "already" : "moved",
+      );
+      expect(await repository.listChanges()).toEqual([]);
+      expect(await repository.read("a.yaml")).toBe("A-sale\n");
+      expect(await repository.readHead("to-docs")).toBe("a.yaml");
+    }
+    expect(outcomes).toContain("stopped");
+  });
+
+  it("is refused at the second try for work of mine, and keeps it", async () => {
+    const { repository } = await switchOnFullDisk(2);
+    await repository.apply({ "x2.yaml": "mine\n" });
+    expect(await ensureOnBranch(repository.workspace, REPOSITORY, "sale")).toBe("uncommitted");
+    expect(await repository.read("x2.yaml")).toBe("mine\n");
+  });
+
+  it("leaves every file as it was, where the disk takes writes again at once", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    const { disk, workspace } = repository;
+    await repository.pushTheirs({ "a.yaml": "A-sale\n", "x.yaml": "X-sale\n", "n.yaml": "N\n" });
+    const value = await git.resolveRef({ ...disk, ref: "refs/remotes/origin/main" });
+    await git.writeRef({ ...disk, ref: "refs/heads/sale", value });
+    const write = disk.fs.promises.writeFile.bind(disk.fs.promises);
+    const refusal = { isGiven: false };
+    const spy = vi.spyOn(disk.fs.promises, "writeFile").mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith("n.yaml") && !refusal.isGiven) {
+        refusal.isGiven = true;
+        throw new Error("There is no space.");
+      }
+      await write(...(args as Parameters<typeof write>));
+    });
+    await expect(checkoutBranch(workspace, REPOSITORY, "sale")).rejects.toThrow("no space");
+    spy.mockRestore();
+    expect(await repository.listChanges()).toEqual([]);
+    expect(await repository.read("a.yaml")).toBe("A1\n");
+  });
+});
+
 describe("folders with nothing in them, where they have a file of that name", () => {
   const leaveFolders = async (repository: Awaited<ReturnType<typeof mount>>) => {
     const { mkdir } = repository.disk.fs.promises;
