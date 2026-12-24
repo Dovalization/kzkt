@@ -114,7 +114,7 @@ test.describe("O2.2: an OpenTelemetry trace export", () => {
 
   test.beforeAll(async ({ browser }, testInfo) => {
     const page = await openSharedPage(browser, testInfo);
-    await uploadToImport(page, "OpenTelemetry trace", {
+    await uploadToImport(page, "OpenTelemetry", {
       name: "otel-demo-traces.jsonl.gz",
       mimeType: "application/gzip",
       buffer: readFileSync(TRACES),
