@@ -3,7 +3,7 @@ import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { findMovedLimits } from "@/simulation/moved-limits";
+import { findMovedLimits, findWorstLimit } from "@/simulation/moved-limits";
 
 import type { Design } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
@@ -35,6 +35,16 @@ const solveWithReplicas = (replicas: number, storeReplicas: number): SolveResult
   const workload = { ...buildDefaultWorkload("client"), rps: 9000 };
   return solve({ design, workload, registryVersion: "test", trafficFactor: 1 }, { components });
 };
+
+describe("findWorstLimit", () => {
+  it("names the node that refuses the largest share of its requests", () => {
+    expect(findWorstLimit(solveWithReplicas(1, 4))).toBe("api");
+  });
+
+  it("names nothing where no node refuses requests", () => {
+    expect(findWorstLimit(solveWithReplicas(40, 40))).toBeUndefined();
+  });
+});
 
 describe("findMovedLimits", () => {
   it("names the store that fills once the service in front of it has capacity", () => {
