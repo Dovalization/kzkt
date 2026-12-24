@@ -1,6 +1,9 @@
-import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
+import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
-import { loadGit, readChanges, readFile } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+
+import type { FileChange } from "@/workspace/status";
+import type { TreeFile } from "@/workspace/storage/tree-files";
 
 export interface CommitAuthor {
   name: string;
@@ -15,25 +18,46 @@ export interface Commit {
   authoredAtMs: number;
 }
 
-/**
- * The files of the last commit with one of them as it is on disk. The index can also have a file that
- * somebody else staged, such as the deletion of another design.
- */
-const buildTreeOfOne = async (
+/** A file or a link on disk, as git keeps it. A file that was committed before stays as runnable as it was. */
+const writeEntry = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
-): Promise<string> => {
-  const { readFilesAt, toDisk, writeFolder } = await import("@/workspace/storage/tree-files");
+  committedMode: string | undefined,
+): Promise<TreeFile> => {
   const { writeBlob } = await loadGit();
+  const fs = getWorkspaceFilesystem(workspaceId);
+  const fullPath = toWorkspacePath(id, path);
+  const stats = await fs.promises.lstat(fullPath);
+  const isLink = stats.isSymbolicLink();
+  // LightningFS writes `a` as `./a`.
+  const target = isLink ? (await fs.promises.readlink(fullPath)).replace(/^\.\//, "") : "";
+  const blob = isLink
+    ? new TextEncoder().encode(target)
+    : ((await fs.promises.readFile(fullPath)) as Uint8Array);
+  const oid = await writeBlob({ fs, dir: toRepositoryRoot(id), blob });
+  if (isLink) return { oid, mode: "120000", type: "blob" };
+
+  const isFileThere = committedMode?.startsWith("100") === true;
+  const modeOnDisk = (stats.mode & 0o111) === 0 ? "100644" : "100755";
+  return { oid, mode: isFileThere ? committedMode : modeOnDisk, type: "blob" };
+};
+
+/**
+ * The files of the last commit with these changes. Git's index is not asked: it can have a file that
+ * somebody else staged, or one of a branch that a switch did not reach, and no list shows those.
+ */
+const buildTreeWith = async (
+  workspaceId: string,
+  id: RepositoryId,
+  changes: readonly FileChange[],
+): Promise<string> => {
+  const { readFilesAt, writeFolder } = await import("@/workspace/storage/tree-files");
   const head = await readHeadOid(workspaceId, id);
   const files = new Map(head === undefined ? [] : await readFilesAt(workspaceId, id, head));
-  const text = await readFile(workspaceId, id, path);
-  if (text === undefined) files.delete(path);
-  else {
-    const blob = new TextEncoder().encode(text);
-    const oid = await writeBlob({ ...toDisk(workspaceId, id), blob });
-    files.set(path, { oid, mode: files.get(path)?.mode ?? "100644", type: "blob" });
+  for (const { path, kind } of changes) {
+    if (kind === "deleted") files.delete(path);
+    else files.set(path, await writeEntry(workspaceId, id, path, files.get(path)?.mode));
   }
   return await writeFolder(workspaceId, id, [...files]);
 };
@@ -73,8 +97,8 @@ export const commit = async (
       : await add({ fs, dir, filepath: change.path });
   }, Promise.resolve());
 
-  const tree = onlyPath === undefined ? undefined : await buildTreeOfOne(workspaceId, id, onlyPath);
-  const oid = await writeCommit({ fs, dir, message, author, ...(tree !== undefined && { tree }) });
+  const tree = await buildTreeWith(workspaceId, id, changes);
+  const oid = await writeCommit({ fs, dir, message, author, tree });
   await flushWorkspace(workspaceId);
   return oid;
 };
