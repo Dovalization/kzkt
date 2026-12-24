@@ -4,6 +4,7 @@ import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { NumberInput } from "@/components/ui/number-input";
 import { OptionText } from "@/components/ui/option-text";
 import {
   Select,
@@ -13,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { sharePercent } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 
 import { useTextBuffer } from "../use-text-buffer";
 
@@ -39,6 +41,7 @@ interface RequestRowProps {
 }
 
 interface CellSelectProps {
+  className?: string;
   value: string;
   options: readonly Option[];
   ariaLabel: string;
@@ -85,10 +88,10 @@ export function RequestsTable({
           <th scope="col" className={`w-28 ${COLUMN}`}>
             Share
           </th>
-          <th scope="col" className={`w-32 ${COLUMN}`}>
+          <th scope="col" className={`w-34 ${COLUMN}`}>
             Entry point
           </th>
-          <th scope="col" className="w-9">
+          <th scope="col" className="w-8">
             <span className="sr-only">Remove</span>
           </th>
         </tr>
@@ -162,8 +165,7 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
       </td>
       <td className={CELL}>
         <span className="flex items-center">
-          <input
-            type="number"
+          <NumberInput
             aria-label={`Share of ${name}`}
             min={0}
             step={isShare ? 5 : 100}
@@ -172,12 +174,13 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
               handleAmountChange(event.target.value);
             }}
             onBlur={resetText}
-            className={`${CELL_FIELD} min-w-0 flex-1 font-mono`}
+            className={`${CELL_FIELD} w-14 shrink-0 pr-1 font-mono`}
           />
           <CellSelect
             value={isShare ? "share" : "fixed"}
             options={SHARE_UNITS}
             ariaLabel={`Unit of the share of ${name}`}
+            className="min-w-0 flex-1 pr-2 pl-1 text-muted-foreground"
             onValueChange={setUnit}
           />
         </span>
@@ -187,6 +190,7 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
           value={requestClass.entryNodeId}
           options={entryOptions}
           ariaLabel={`Entry point of ${name}`}
+          className="px-2"
           onValueChange={(entryNodeId) => {
             onChange({ ...requestClass, entryNodeId });
           }}
@@ -217,7 +221,7 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
 }
 
 /** The one list of the app, in a cell of the table. */
-function CellSelect({ value, options, ariaLabel, onValueChange }: CellSelectProps) {
+function CellSelect({ className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
   const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
 
   return (
@@ -230,7 +234,10 @@ function CellSelect({ value, options, ariaLabel, onValueChange }: CellSelectProp
     >
       <SelectTrigger
         aria-label={ariaLabel}
-        className="w-full rounded-none border-0 bg-transparent px-3 data-[size=default]:h-9 dark:bg-transparent"
+        className={cn(
+          "w-full rounded-none border-0 bg-transparent px-3 data-[size=default]:h-9 dark:bg-transparent",
+          className,
+        )}
       >
         <SelectValue />
       </SelectTrigger>

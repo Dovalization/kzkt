@@ -251,6 +251,8 @@ describe("the traffic strip, over the header and the inspector", () => {
       .readWorkload()
       .requestClasses.map((each) => ("share" in each.traffic ? each.traffic.share : 0));
     expect(shares).toHaveLength(3);
+    const entries = frame.readWorkload().requestClasses.map((each) => each.entryNodeId);
+    expect(new Set(entries).size).toBe(1);
     expect(shares.reduce((total, share) => total + share, 0)).toBeCloseTo(1);
     expect(dialog).toHaveTextContent(
       "A new request starts with the settings of Checkout on every connection.",
