@@ -157,6 +157,12 @@ export const CATALOGUE = {
     writeNextStep: WAIT,
     actions: ["retry"],
   },
+  /** An object of git is lost, as a browser that refused a write could leave it (ADR-057). */
+  "history-incomplete": {
+    writeReason: () => "A part of the history is missing in this browser.",
+    writeNextStep: () => "Export the design file to keep what is on the board.",
+    actions: ["export-design"],
+  },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",
     writeNextStep: () => "Reload the page to see what is there now.",

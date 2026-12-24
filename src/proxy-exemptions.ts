@@ -91,6 +91,45 @@ export function isExemptRoute(pathname: string): boolean {
 }
 
 /**
+ * The shape of each route in `src/app` that is not an API route. Matched without regard to case, so
+ * that a spelling the router might also accept never counts as unknown.
+ * `tests/app/proxy.test.ts` lists the routes on disk and fails on one that has no shape here.
+ */
+const ROUTE_SHAPES: readonly RegExp[] = [
+  /^\/$/i,
+  /^\/connections$/i,
+  /^\/connect\/[^/]+(?:\/(?:callback|installed|repositories))?$/i,
+  /^\/designs(?:\/[^/]+)*$/i,
+  /^\/scenarios(?:\/[^/]+)?$/i,
+  /^\/sign-in$/i,
+];
+
+/** The path as the router reads it, or nothing where it cannot be decoded. */
+const toRoutePath = (pathname: string): string | undefined => {
+  try {
+    const decoded = decodeURIComponent(pathname).replace(/\/{2,}/g, "/");
+    return decoded.length > 1 ? decoded.replace(/\/$/, "") : decoded;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether a route of the app, or a file, answers this path. An address that is neither has nothing
+ * to protect, so the gate lets it through to the "not found" page.
+ *
+ * It fails closed: a path that does not decode counts as known, and so does any path whose last part
+ * names a file, such as the rest of `public/` and the icons.
+ */
+export function isKnownRoute(pathname: string): boolean {
+  const routePath = toRoutePath(pathname);
+  if (routePath === undefined) return true;
+
+  const lastPart = routePath.slice(routePath.lastIndexOf("/") + 1);
+  return lastPart.includes(".") || ROUTE_SHAPES.some((shape) => shape.test(routePath));
+}
+
+/**
  * Whether a path is an API route, for deciding the SHAPE of a refusal rather
  * than whether to refuse — see `proxy.ts`.
  *
