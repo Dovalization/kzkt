@@ -1,5 +1,5 @@
 import { CopyDetails } from "@/components/ui/copy-details";
-import { buildErrorDetails, describeErrorDetail } from "@/shared/errors/error-details";
+import { describeErrorDetail } from "@/shared/errors/error-details";
 import { cn } from "@/shared/utils/cn";
 
 import type { AppError } from "@/shared/errors/app-error";
@@ -11,17 +11,10 @@ interface FailureDetailProps {
   className?: string;
 }
 
-/** The version that `buildVersionMetadata` puts in each page. */
-const readVersion = (): string | undefined =>
-  document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
-
 /** What was really said, on one line, and the copy of all of it. Nothing where there is nothing to add. */
 export function FailureDetail({ title, error, className }: FailureDetailProps) {
   const detail = describeErrorDetail(error);
   if (detail === undefined) return null;
-
-  const buildText = () =>
-    buildErrorDetails({ title, error, version: readVersion(), browser: navigator.userAgent });
 
   return (
     <div
@@ -31,7 +24,7 @@ export function FailureDetail({ title, error, className }: FailureDetailProps) {
       <span title={detail} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
         {detail}
       </span>
-      <CopyDetails buildText={buildText} />
+      <CopyDetails title={title} error={error} />
     </div>
   );
 }

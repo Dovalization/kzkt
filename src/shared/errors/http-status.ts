@@ -39,6 +39,9 @@ const STATUS_TEXT: ReadonlyMap<number, string> = new Map([
   [511, "Network Authentication Required"],
 ]);
 
+/** "Service Unavailable". */
+export const getHttpStatusText = (status: number): string | undefined => STATUS_TEXT.get(status);
+
 /** "503 Service Unavailable". */
 export const formatHttpStatus = (status: number): string =>
   [status.toString(), STATUS_TEXT.get(status)].filter(Boolean).join(" ");

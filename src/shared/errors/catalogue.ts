@@ -51,6 +51,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Check your connection, then try again.",
     actions: ["retry"],
   },
+  /** A page from before a deployment asked for a part of the app that the deployment removed. */
+  "app-updated": {
+    writeReason: () => "A new version is available.",
+    writeNextStep: () => "Reload the page to use it.",
+    actions: ["reload"],
+  },
   "too-many-requests": {
     writeReason: () => "There were too many requests in a short time.",
     writeNextStep: () => "Wait a minute, then try again.",
@@ -150,6 +156,17 @@ export const CATALOGUE = {
     writeReason: () => "Another change to where this design is kept is not finished.",
     writeNextStep: WAIT,
     actions: ["retry"],
+  },
+  /** A design file of another version, or one that somebody changed by hand. */
+  "file-unreadable": {
+    writeReason: () => "This version of the app cannot read the file.",
+    writeNextStep: () => "Download it to keep what is in it.",
+    actions: ["download"],
+  },
+  "branch-missing": {
+    writeReason: ({ branch }) => `This repository has no branch called ${branch}.`,
+    writeNextStep: () => "Open the design from the list of designs.",
+    actions: ["open-designs"],
   },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",
