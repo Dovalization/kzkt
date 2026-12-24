@@ -18,7 +18,7 @@ import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Repository } from "@/workspace/repository";
@@ -26,7 +26,6 @@ import type { ReactNode } from "react";
 
 interface RepositoryDesignProps {
   workspaceId: string;
-  repositoryId: string;
   origin: Repository;
   /** The design's path in the repository, with its extension. */
   designPath: string;
@@ -57,7 +56,6 @@ export function RepositoryDesign(props: RepositoryDesignProps) {
 
 function RepositoryDesignInTurn({
   workspaceId,
-  repositoryId,
   origin,
   designPath,
   design,
@@ -83,6 +81,7 @@ function RepositoryDesignInTurn({
        * conflict dialog, which needs the board this function has not mounted
        * yet. `repository-binding.ts` does it once the store exists.
        */
+      const repositoryId = await findCloneId(workspaceId, origin);
       await ensureClone(workspaceId, repositoryId, origin, branch);
 
       const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
@@ -202,18 +201,7 @@ function RepositoryDesignInTurn({
     // other. Leaning on that would make the history this records depend on a
     // coupling nothing enforces — `writeRecentDesign` takes the name, so the name is
     // a dependency.
-  }, [
-    workspaceId,
-    repositoryId,
-    origin,
-    design,
-    designPath,
-    defaultBranch,
-    author,
-    wanted,
-    router,
-    pathname,
-  ]);
+  }, [workspaceId, origin, design, designPath, defaultBranch, author, wanted, router, pathname]);
 
   if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 
