@@ -1,5 +1,6 @@
 import "client-only";
 
+import { AppFailure } from "@/shared/errors/app-failure";
 import { SESSION_READ_PATH } from "@/shared/infra/session-read";
 import {
   type Repository,
@@ -9,6 +10,7 @@ import {
 } from "@/workspace/repository";
 import { toAnswerReadingHttp } from "@/workspace/storage/answer-reading-http";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { listRemoteTrackingBranches, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { SILENCE_LIMIT_MS, toSilenceLimitedHttp } from "@/workspace/storage/silence-limit";
 import { loadGit } from "@/workspace/storage/working-tree";
 
@@ -142,23 +144,76 @@ const toRefusedPush = async (error: unknown): Promise<unknown> => {
   return refusal;
 };
 
+/** Whether the remote has no branch, asked of the remote itself. */
+const isRemoteEmpty = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+  const { getConfig, listServerRefs } = await loadGit();
+  const url = (await getConfig({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    path: "remote.origin.url",
+  })) as string;
+  const refs = await listServerRefs({
+    http: await loadWebHttp(),
+    corsProxy: GIT_PROXY,
+    url,
+    prefix: "refs/heads/",
+    forPush: true,
+    protocolVersion: 1,
+  });
+  return refs.length === 0;
+};
+
+/**
+ * A branch that the remote does not have yet has to start from a commit that it has. For a branch that
+ * it has, git asks this itself. A remote with no commit takes any first branch.
+ */
+const assertSharedHistory = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<void> => {
+  if (await isRemoteEmpty(workspaceId, id)) return;
+
+  // A repository that never had a remote has none of its commits, and a fetch would leave them here.
+  if ((await listRemoteTrackingBranches(workspaceId, id)).length > 0) {
+    // What is here about the remote can be old, or be about another one.
+    await fetchRemote(workspaceId, id);
+    const theirs = await readRemoteReachableOids(workspaceId, id);
+    const { log } = await loadGit();
+    const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+    if ((await log({ ...disk, ref: branch })).some(({ oid }) => theirs.has(oid))) return;
+  }
+  throw new AppFailure("unrelated-history", { branch });
+};
+
+const NO_COMMIT = "0".repeat(40);
+
 export const pushBranch = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
 ): Promise<void> => {
-  const { push } = await loadGit();
+  const { Errors, push } = await loadGit();
+  const send = async (isNewBranchAllowed: boolean) =>
+    await push({
+      fs: getWorkspaceFilesystem(workspaceId),
+      http: await loadWebHttp(),
+      dir: toRepositoryRoot(id),
+      corsProxy: GIT_PROXY,
+      ref: branch,
+      remoteRef: `refs/heads/${branch}`,
+      onPrePush: ({ remoteRef }) => isNewBranchAllowed || remoteRef.oid !== NO_COMMIT,
+    });
 
-  await push({
-    fs: getWorkspaceFilesystem(workspaceId),
-    http: await loadWebHttp(),
-    dir: toRepositoryRoot(id),
-    corsProxy: GIT_PROXY,
-    ref: branch,
-    remoteRef: `refs/heads/${branch}`,
-  }).catch(async (error: unknown) => {
-    throw await toRefusedPush(error);
-  });
+  await send(false)
+    .catch(async (error: unknown) => {
+      if (!(error instanceof Errors.UserCanceledError)) throw error;
+      await assertSharedHistory(workspaceId, id, branch);
+      await send(true);
+    })
+    .catch(async (error: unknown) => {
+      throw await toRefusedPush(error);
+    });
   await flushWorkspace(workspaceId);
 };
 
