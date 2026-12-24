@@ -5,9 +5,11 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
+import { findUnknownEntries, findUnreadKeys } from "./slips";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
+import type { FileSlip } from "./slips";
 import type { z } from "zod";
 
 export interface ParsedDocument<T> {
@@ -23,6 +25,8 @@ export interface ParsedDocument<T> {
    * present, which is how a report knows to annotate at file level and say so.
    */
   positions: PositionMap | undefined;
+  /** What the file says and nothing reads. The document does not have it. */
+  slips: readonly FileSlip[];
   /** The version the file declared, when that was not the current one. */
   migratedFromSchemaVersion: number | undefined;
   /** The schema line the file declared, absent exactly when the version is. */
@@ -94,7 +98,7 @@ const toYamlText = (value: unknown): string => {
 export const toDesignText = (document: DesignDocument): string => toYamlText(document);
 
 /** `nodes.zeta.replicas`, `workload.profiles.peak.requestClasses.reads` — a `FormatError`'s spelling. */
-const formatPath = (pathParts: readonly PropertyKey[]): string =>
+export const formatPath = (pathParts: readonly PropertyKey[]): string =>
   pathParts
     .map((part) => (typeof part === "number" ? `[${part}]` : `.${String(part)}`))
     .join("")
@@ -190,6 +194,7 @@ export const parseVersionedText = <T>(
 
   return {
     document: result.data,
+    slips: findUnreadKeys(zodSchema, migrated.value),
     positions:
       migrated.migratedFromSchemaVersion === undefined
         ? buildPositionsIn(parsed, lineCounter)
@@ -207,7 +212,7 @@ export const parseVersionedText = <T>(
 export const parseDesignText = (text: string): ParsedDocument<DesignDocument> => {
   const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, text);
   assertNoSecretKeys(parsed.document.nodes);
-  return parsed;
+  return { ...parsed, slips: [...parsed.slips, ...findUnknownEntries(parsed.document)] };
 };
 
 /** A design file read for a person, who needs the reason when it does not parse. */

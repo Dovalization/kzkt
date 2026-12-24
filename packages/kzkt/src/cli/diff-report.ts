@@ -1,3 +1,5 @@
+import { describeSlip } from "kzkt/design/format/slips";
+
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
 
 import type { DesignComparison, DiffResult } from "./diff";
@@ -73,6 +75,14 @@ const formatSentence = (entry: DesignComparison, paint: Paint): string => {
   }
 };
 
+const listSlipSentences = (result: DiffResult): string[] =>
+  result.slipsByFile.flatMap(({ path, slips }) =>
+    slips.map(
+      ({ line, slip }) =>
+        `${path}${line === undefined ? "" : `:${line.toString()}`} — ${describeSlip(slip)}`,
+    ),
+  );
+
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
   result.designs.every((entry) => entry.kind === "unchanged");
@@ -93,8 +103,13 @@ export const formatDiff = (
     return format === "markdown" ? "### KZKT\n\nNo designs found.\n" : "No designs found.\n";
   }
 
+  const slipSentences = listSlipSentences(result);
   if (format === "human") {
-    return `${result.designs.map((entry) => wrap(formatSentence(entry, paint), "  ", "    ")).join("\n")}\n`;
+    const sentences = [
+      ...result.designs.map((entry) => formatSentence(entry, paint)),
+      ...slipSentences,
+    ];
+    return `${sentences.map((sentence) => wrap(sentence, "  ", "    ")).join("\n")}\n`;
   }
 
   /*
@@ -103,9 +118,13 @@ export const formatDiff = (
    * be scaffolding around three words.
    */
   const body = result.designs.map((entry) => `- ${formatSentence(entry, plain)}`).join("\n");
+  const notes =
+    slipSentences.length === 0
+      ? ""
+      : `\n\n### In the files\n\n${slipSentences.map((sentence) => `- ${sentence}`).join("\n")}`;
   const closing = isQuietResult(result)
     ? "\n\nNothing in this pull request changes what these designs do."
     : "";
 
-  return `### What this changes\n\n${body}${closing}\n`;
+  return `### What this changes\n\n${body}${closing}${notes}\n`;
 };
