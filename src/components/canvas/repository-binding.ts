@@ -25,6 +25,7 @@ import {
   deleteBranch,
   listBranches,
   listRemoteTrackingBranches,
+  listWorkUnderSwitch,
   readBranchTip,
   readCurrentBranch,
   readRemoteReachableOids,
@@ -663,8 +664,8 @@ export const bindRepository = (
   const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
   /**
-   * For work that writes over the files, in its own turn. The snapshot can be old: another tab
-   * writes to the same files, and an edit made a moment ago waits behind this turn.
+   * For work that writes over the files, in its own turn. The snapshot can be old: another tab writes
+   * to the same files, and an edit made a moment ago waits behind this turn.
    */
   const assertNothingToLose = async (onlyPath?: string, theirText?: string): Promise<void> => {
     if (theirText !== undefined && !unwritten.hasAny()) {
@@ -681,6 +682,13 @@ export const bindRepository = (
       if (!(await hasChanges())) return;
     }
 
+    await refresh();
+    throw toUncommittedFailure(pushState);
+  };
+
+  const assertNothingUnderSwitch = async (name: string): Promise<void> => {
+    await boardFile.writeUnwritten();
+    if ((await listWorkUnderSwitch(workspaceId, repositoryId, name)).length === 0) return;
     await refresh();
     throw toUncommittedFailure(pushState);
   };
@@ -865,19 +873,11 @@ export const bindRepository = (
       return await buildBundle(workspaceId, repositoryId);
     },
 
-    /**
-     * Move to a branch, and put on screen whatever it holds.
-     *
-     * The checkout rewrites the working tree — `git checkout`'s own behaviour,
-     * which `refs.ts` records rather than softens — so the store has to
-     * adopt what landed. Without that the board would keep showing the branch
-     * you left while the disk held the one you moved to, which is the
-     * disagreement this phase exists to not have.
-     */
+    /** Move to a branch, and put on the board whatever it holds: the switch writes the files anew. */
     switchTo: async (name: string) => {
       await ready;
       await runInQueue(async () => {
-        await assertNothingToLose();
+        await assertNothingUnderSwitch(name);
         await assertReadableBranch(name);
         await runFileChange(() => checkoutBranch(workspaceId, repositoryId, name));
         await refresh();
@@ -887,13 +887,8 @@ export const bindRepository = (
     startBranch: async (name: string, from?: string) => {
       await ready;
       await runInQueue(async () => {
-        // Branching from where you stand carries the working tree with it,
-        // uncommitted work included — which is what somebody means by "not on
-        // main after all". From anywhere else it is a checkout, and
-        // `createBranch` records why the two cannot be the same call.
-        //
-        // The refresh comes after a refusal too: a branch that was made and not switched to is in
-        // the list.
+        // From where you stand, a branch carries uncommitted work along. From anywhere else it is a
+        // switch, see `createBranch`. The refresh comes after a refusal too: the branch can be made.
         const createNamed = () => createBranch(workspaceId, repositoryId, name, from);
         // The branch on disk, because another tab can have moved it since the panel looked.
         const isFromHead =
@@ -902,7 +897,7 @@ export const bindRepository = (
           await createNamed().finally(refresh);
           return;
         }
-        await assertNothingToLose();
+        await assertNothingUnderSwitch(from);
         await assertReadableBranch(from);
         await runFileChange(createNamed);
         await refresh();
