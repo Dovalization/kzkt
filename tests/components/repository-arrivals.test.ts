@@ -668,6 +668,29 @@ describe("a second binding of the same board", () => {
     expect(await readDisk()).toContain("fourth");
   });
 
+  it("writes again after a write that hung and then put its older text on disk", async () => {
+    const { store, binding, home, unwritten, setLabel, readDisk, expectOnDisk } = await mount();
+    gates.hold("write", true);
+    setLabel("older");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const next = bindRepository(store, home, () => undefined, {
+      unwritten,
+      after: binding.drain(),
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    await next.ready;
+    setLabel("newer");
+    await expectOnDisk("newer");
+    await next.drain();
+
+    gates.release("write");
+    await binding.drain();
+    expect(await readDisk()).toContain("newer");
+  });
+
   it("does not wait for ever for a first one that hangs", async () => {
     const { store, binding, home, unwritten } = await mount();
     binding.stop();
