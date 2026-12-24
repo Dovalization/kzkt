@@ -52,7 +52,7 @@ interface HeaderLayout {
   fadingParts: HTMLElement[];
 }
 
-/** Past this share of the fold, the compact form is the one that takes the pointer and the keys. */
+/** At this share of the fold, the parts that both forms have are drawn by the compact form. */
 const HALF_FOLD = 0.5;
 /** The change between the two forms runs by itself for this long, once a scroll has started it. */
 const FOLD_DURATION_MS = 350;
@@ -95,6 +95,7 @@ const getFontSize = (element: Element): number =>
 const findFadingParts = (element: Element): HTMLElement[] =>
   [...element.children].flatMap((child): HTMLElement[] => {
     if (!(child instanceof HTMLElement) || child.dataset.flip !== undefined) return [];
+    if (child.dataset.hoverOnly !== undefined) return [];
     return child.querySelector("[data-flip]") ? findFadingParts(child) : [child];
   });
 
@@ -185,8 +186,8 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
   const backgroundRef = useRef<HTMLDivElement>(null);
   const wholeRef = useRef<HTMLDivElement>(null);
   const compactRef = useRef<HTMLDivElement>(null);
-  const [isFoldedPastHalf, setFoldedPastHalf] = useState(false);
-  const isCompact = canCompact && isFoldedPastHalf;
+  const [isCompactTarget, setCompactTarget] = useState(false);
+  const isCompact = canCompact && isCompactTarget;
 
   useEffect(() => {
     const header = headerRef.current;
@@ -239,14 +240,17 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
 
       // Each moving part is drawn once: the whole form's own until the half, where the two stand on
       // the same place, and the compact form's after it. The one drawn is the live one.
-      compactForm.style.visibility = isPastHalf ? "visible" : "hidden";
+      // Opacity rather than visibility, so the live form's controls keep their place in the
+      // order of Tab while a part of them is out of sight.
+      compactForm.style.visibility = "visible";
+      compactForm.style.opacity = isPastHalf ? "1" : "0";
       const isMoving = fold > 0 && fold < 1;
       moves.forEach(({ wholePart, compactPart, offsetX, offsetY, scaleX, scaleY }) => {
         const shownScaleX = interpolate(scaleX, 1, fold);
         const shownScaleY = interpolate(scaleY, 1, fold);
         const wholeMove = `translate(${String(-offsetX * fold)}px, ${String(-offsetY * fold)}px) scale(${String(shownScaleX / scaleX)}, ${String(shownScaleY / scaleY)})`;
         const compactMove = `translate(${String(offsetX * (1 - fold))}px, ${String(offsetY * (1 - fold))}px) scale(${String(shownScaleX)}, ${String(shownScaleY)})`;
-        wholePart.style.visibility = isPastHalf ? "hidden" : "";
+        wholePart.style.opacity = isPastHalf ? "0" : "";
         wholePart.style.transform = isMoving && !isPastHalf ? wholeMove : "";
         compactPart.style.transform = isMoving && isPastHalf ? compactMove : "";
       });
@@ -259,8 +263,21 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
             ? `translateY(${String(READINGS_RISE_PX * (1 - readingsShare))}px)`
             : "";
       });
+    };
 
-      setFoldedPastHalf(isPastHalf);
+    /**
+     * While the header changes, its parts move under a pointer that stands still, so the hover
+     * would come and go: nothing in it takes the pointer, and what only a hover shows stays hidden.
+     * Its transitions stop too: a button with `transition-all` animates the visibility it inherits,
+     * so the whole form's ⋯ stayed in sight for the rest of the change after the forms changed place.
+     */
+    const handleChangeStart = () => {
+      header.setAttribute("data-changing", "");
+      header.style.pointerEvents = "none";
+    };
+    const handleChangeEnd = () => {
+      header.removeAttribute("data-changing");
+      header.style.pointerEvents = "";
     };
 
     const handleFrame = (time: number) => {
@@ -273,6 +290,7 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       drawFold(easeInOut(motion.progress));
       if (motion.progress === motion.target) {
         motion.frame = 0;
+        handleChangeEnd();
         return;
       }
       motion.frame = requestAnimationFrame(handleFrame);
@@ -280,14 +298,19 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
 
     const moveTo = (target: number) => {
       motion.target = target;
+      // The form that a change goes to takes the pointer and the keys from its first frame, so a
+      // focus that arrives during the change lands in the form that stays.
+      setCompactTarget(target === 1);
       if (prefersReducedMotion()) {
         cancelAnimationFrame(motion.frame);
         motion.frame = 0;
         motion.progress = target;
         drawFold(target);
+        handleChangeEnd();
         return;
       }
       if (motion.frame !== 0 || motion.progress === target) return;
+      handleChangeStart();
       motion.lastTime = 0;
       motion.frame = requestAnimationFrame(handleFrame);
     };
@@ -323,20 +346,34 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       settle.frame = requestAnimationFrame(handleScroll);
     };
     header.addEventListener("focusout", handleFocusOut);
+    // A keyboard needs the form to stand still, so a focus that enters during a change ends it.
+    const handleFocusIn = () => {
+      if (motion.frame === 0) return;
+      cancelAnimationFrame(motion.frame);
+      motion.frame = 0;
+      motion.progress = motion.target;
+      drawFold(motion.target);
+      handleChangeEnd();
+    };
+    header.addEventListener("focusin", handleFocusIn);
     resetLayout();
     handleScroll();
 
     return () => {
       scroller.removeEventListener("scroll", handleScroll);
       header.removeEventListener("focusout", handleFocusOut);
+      header.removeEventListener("focusin", handleFocusIn);
       cancelAnimationFrame(settle.frame);
       cancelAnimationFrame(motion.frame);
+      handleChangeEnd();
       resizeObserver.disconnect();
       scroller.style.scrollPaddingTop = "";
       scroller.style.paddingBottom = "";
       scroller.style.overflowAnchor = "";
       header.style.height = "";
       background.style.backgroundColor = "";
+      compactForm.style.visibility = "";
+      compactForm.style.opacity = "";
       if (!layout.current) return;
       const { moves, fadingParts } = layout.current;
       clearMotion([...moves.flatMap(({ wholePart }) => [wholePart]), ...fadingParts]);
@@ -348,7 +385,7 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       ref={headerRef}
       aria-label={`${title}, now`}
       data-compact={isCompact ? "" : undefined}
-      className="sticky top-0 z-10 overflow-hidden"
+      className="sticky top-0 z-10 overflow-hidden [&[data-changing]_*]:transition-none [&[data-changing]_[data-hover-only]]:invisible"
     >
       <div
         ref={backgroundRef}

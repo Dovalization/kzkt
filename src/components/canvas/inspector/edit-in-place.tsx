@@ -115,14 +115,15 @@ export function EditInPlace({
         aria-describedby={hintId}
         onClick={editing.start}
         className={cn(
-          "group -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left outline-none",
+          "group/edit -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md border border-transparent px-1.5 text-left outline-none",
           className,
         )}
       >
         {children}
         <Pencil
           aria-hidden
-          className="ml-auto size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          data-hover-only
+          className="ml-auto size-4 shrink-0 text-muted-foreground opacity-0 group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100"
         />
       </button>
       <span id={hintId} hidden>

@@ -220,17 +220,49 @@ describe("the node header as the panel scrolls", () => {
     expect(getHeader().style.height).toBe("330px");
   });
 
-  it("gives the pointer and the keys to the compact form once it has folded", () => {
+  it("takes no pointer during the change, and hides what only a hover shows until it ends", () => {
+    const passTime = stubFrames();
+    const { scrollTo } = mountScrolled();
+
+    scrollTo(50);
+    passTime(16);
+    expect(getHeader()).toHaveAttribute("data-changing");
+    expect(getHeader().style.pointerEvents).toBe("none");
+    expect(getHeader()).toHaveClass("[&[data-changing]_[data-hover-only]]:invisible");
+
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).not.toHaveAttribute("data-changing");
+    expect(getHeader().style.pointerEvents).toBe("");
+  });
+
+  it("gives the pointer and the keys to the form that a change goes to, from its start", () => {
     const passTime = stubFrames();
     const { scrollTo } = mountScrolled();
 
     scrollTo(100);
-    expect(getForm("compact")).toHaveAttribute("inert");
-    passTime(PAST_THE_CHANGE_MS);
     expect(getForm("whole")).toHaveAttribute("inert");
     expect(getForm("compact")).not.toHaveAttribute("inert");
     expect(getForm("compact")).toHaveTextContent("The compact status");
     expect(screen.getAllByRole("heading", { name: "Checkout API" })).toHaveLength(1);
+
+    passTime(PAST_THE_CHANGE_MS);
+    scrollTo(0);
+    expect(getForm("whole")).not.toHaveAttribute("inert");
+    expect(getForm("compact")).toHaveAttribute("inert");
+  });
+
+  it("ends a change at once when the focus enters the header, so the form stands still", () => {
+    const passTime = stubFrames();
+    const { scrollTo } = mountScrolled(CARD, <button type="button">Rename</button>);
+
+    scrollTo(50);
+    passTime(32);
+    act(() => {
+      screen.getByRole("button", { name: "Rename", hidden: true }).focus();
+    });
+    expect(getHeader().style.height).toBe("130px");
+    expect(getHeader()).not.toHaveAttribute("data-changing");
+    expect(getReadings().style.opacity).toBe("1");
   });
 
   it("keeps some scroll in the compact form of a panel that scrolled only a little", () => {
