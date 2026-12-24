@@ -52,6 +52,9 @@ rule fires on says so here, because a build can go red with no change to the des
   breaker, failed at the target and timed out. Each request class has the two fields too. The
   edge also has `derivations`, the working of its rate, amplification, failure share and caller
   wait p99. No figure that a solve gave before changes.
+- **`kzkt` reads a design file that starts with a byte-order mark.** It did not see such a file as
+  a design, so `check` passed a folder that holds a broken one. A build can go red with no change
+  to the design. `kzkt fmt` removes the mark.
 
 ## 0.3.0 (2026-12-16)
 

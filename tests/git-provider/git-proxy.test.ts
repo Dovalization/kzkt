@@ -190,3 +190,27 @@ describe("the rate limiter", () => {
     expect(limiter.tryAcquire("gone", 501)).toBe(true);
   });
 });
+
+describe("a path that goes out is exactly the path that was checked", () => {
+  it("refuses a segment with a character that no repository path holds", () => {
+    [
+      ["owner", "repo?", "x", "info", "refs"],
+      ["owner", "repo#", "x", "info", "refs"],
+      ["owner", "repo", "%2e%2e", "info", "refs"],
+      ["owner", "repo", "..\\..\\other", "info", "refs"],
+      ["owner", "re po", "info", "refs"],
+      ["owner@host", "repo", "info", "refs"],
+    ].forEach((rest) => {
+      expect(refs("github.com", ...rest)).toBeUndefined();
+    });
+  });
+
+  it("forwards the names that repositories have: dots, dashes, underscores and nested groups", () => {
+    expect(refs("github.com", "acme-co", "my_repo.v2", "info", "refs")?.pathname).toBe(
+      "/acme-co/my_repo.v2/info/refs",
+    );
+    expect(refs("gitlab.com", "group", "sub.group", "project.git", "info", "refs")?.pathname).toBe(
+      "/group/sub.group/project.git/info/refs",
+    );
+  });
+});
