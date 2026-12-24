@@ -38,7 +38,8 @@ stays as it was.
 
 ## `roadmaps/`: an archive
 
-A record here is true on its dates. What is true now is in `reference/`. One record for each phase: what shipped, what the project decided, and what the build found.
+A record here is true on its dates. What is true now is in `reference/`. One record for each
+phase: what shipped, what the project decided, and what the build found.
 [`roadmaps/interludes.md`](roadmaps/interludes.md) holds the work between the phases. The plan
 and the status of each phase are in [`ROADMAP.md`](../ROADMAP.md).
 
