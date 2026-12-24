@@ -599,8 +599,10 @@ export const bindRepository = (
         await refresh();
         return;
       }
-      if (outlook.kind === "conflict" && !outlook.paths.includes(designPath)) {
-        const failure = toOtherDesignFailure(outlook.paths);
+      const others = outlook.kind === "conflict" ? outlook.comparablePaths : [];
+      // A file that they do not have cannot be compared anywhere, so the window opens here.
+      if (others.length > 0 && !others.includes(designPath)) {
+        const failure = toOtherDesignFailure(others);
         await refresh();
         publish({ failure: { step: "sync", error: toAppError(failure, readFacts()) } });
         throw failure;

@@ -25,9 +25,16 @@ const BEA = { name: "Bea", email: "bea@example.com", timestamp: 1, timezoneOffse
 
 type Changes = Record<string, string | null>;
 
+const LIB: TreeFile = { oid: "1".repeat(40), mode: "160000", type: "commit" };
+
 const BASE: Changes = { "a.yaml": "A0\n", "x.yaml": "X0\n", "docs/y.yaml": "Y0\n" };
 
-const mount = async (mine: readonly Changes[], uncommitted: Changes = {}) => {
+/** `isCloned` gives the base a submodule and a link to a folder, as a clone puts them on disk. */
+const mount = async (
+  mine: readonly Changes[],
+  uncommitted: Changes = {},
+  { isCloned = false } = {},
+) => {
   const workspace = (expect.getState().currentTestName ?? "").replace(/[^a-z0-9]+/gi, "-");
   const disk = { fs: getWorkspaceFilesystem(workspace), dir: `/${REPOSITORY}` };
   const apply = async (changes: Changes) => {
@@ -36,9 +43,25 @@ const mount = async (mine: readonly Changes[], uncommitted: Changes = {}) => {
       else await writeFile(workspace, REPOSITORY, path, text);
     }
   };
+  const toFile = async (text: string, mode = "100644"): Promise<TreeFile> => ({
+    oid: await git.writeBlob({ ...disk, blob: new TextEncoder().encode(text) }),
+    mode,
+    type: "blob",
+  });
   await initRepository(workspace, REPOSITORY);
   await apply(BASE);
-  const base = (await commit(workspace, REPOSITORY, "Base", AUTHOR)) ?? "";
+  const plainBase = (await commit(workspace, REPOSITORY, "Base", AUTHOR)) ?? "";
+  const clone = async (): Promise<string> => {
+    const files = new Map(await readFilesAt(workspace, REPOSITORY, plainBase));
+    files.set("lib", LIB).set("to-docs", await toFile("docs", "120000"));
+    const tree = await writeFolder(workspace, REPOSITORY, [...files]);
+    const cloned = { tree, parent: [], author: BEA, committer: BEA, message: "Base" };
+    const value = await git.writeCommit({ ...disk, commit: cloned });
+    await git.writeRef({ ...disk, ref: "refs/heads/main", value, force: true });
+    await git.checkout({ ...disk, ref: "main", force: true });
+    return value;
+  };
+  const base = isCloned ? await clone() : plainBase;
   const setTheirs = (value: string) =>
     git.writeRef({ ...disk, ref: "refs/remotes/origin/main", value, force: true });
   await setTheirs(base);
@@ -48,11 +71,6 @@ const mount = async (mine: readonly Changes[], uncommitted: Changes = {}) => {
   }
   await apply(uncommitted);
 
-  const toFile = async (text: string, mode = "100644"): Promise<TreeFile> => ({
-    oid: await git.writeBlob({ ...disk, blob: new TextEncoder().encode(text) }),
-    mode,
-    type: "blob",
-  });
   /** What Bea pushed on top of the base. */
   const pushTheirs = async (changes: Changes, extras: Record<string, TreeFile> = {}) => {
     const files = new Map(await readFilesAt(workspace, REPOSITORY, base));
@@ -96,8 +114,6 @@ const mount = async (mine: readonly Changes[], uncommitted: Changes = {}) => {
     log: () => git.log(disk),
   };
 };
-
-const LIB: TreeFile = { oid: "1".repeat(40), mode: "160000", type: "commit" };
 
 describe("my commits on top of theirs", () => {
   it("keep their message, their author and their time", async () => {
@@ -152,6 +168,8 @@ describe("my commits on top of theirs", () => {
     expect(await repository.listChanges()).toEqual([]);
     const link = await repository.disk.fs.promises.lstat(`/${REPOSITORY}/link`);
     expect(link.isSymbolicLink()).toBe(true);
+    const run = await repository.disk.fs.promises.lstat(`/${REPOSITORY}/run.sh`);
+    expect(run.mode & 0o111).not.toBe(0);
 
     await repository.apply({ "a.yaml": "A2\n" });
     await repository.commitAll();
@@ -216,7 +234,94 @@ describe("my commits on top of theirs", () => {
   it("do not take away a file with no commit in a folder that they made a file", async () => {
     const { pushTheirs, plan } = await mount([], { "docs/new.yaml": "mine\n" });
     await pushTheirs({ "docs/y.yaml": null, docs: "now a file\n" });
-    expect(await plan()).toEqual({ kind: "conflict", paths: ["docs/new.yaml"] });
+    const paths = ["docs/new.yaml"];
+    expect(await plan()).toEqual({ kind: "conflict", paths, comparablePaths: [] });
+  });
+});
+
+describe("a path that is another kind of thing in their version", () => {
+  it.each<[string, Changes, Record<string, TreeFile>, string, string | undefined]>([
+    ["a submodule goes", { lib: null }, {}, "lib", undefined],
+    ["a submodule is a file now", { lib: "a file\n" }, {}, "lib", "a file\n"],
+    [
+      "a submodule is a folder now",
+      { lib: null, "lib/inside.yaml": "I\n" },
+      {},
+      "lib/inside.yaml",
+      "I\n",
+    ],
+    ["a link to a folder is a file now", { "to-docs": "a file\n" }, {}, "to-docs", "a file\n"],
+    [
+      "a link to a folder is a folder now",
+      { "to-docs": null, "to-docs/y.yaml": "I\n" },
+      {},
+      "to-docs/y.yaml",
+      "I\n",
+    ],
+    ["a file is a submodule now", {}, { "x.yaml": LIB }, "x.yaml", undefined],
+  ])("%s, under a commit of mine", async (_name, changes, extras, path, text) => {
+    const repository = await mount([{ "a.yaml": "A1\n" }], {}, { isCloned: true });
+    await repository.pushTheirs(changes, extras);
+    await repository.rebase();
+
+    const { lstat } = repository.disk.fs.promises;
+    const isThere = await lstat(`/${REPOSITORY}/${path}`).then(
+      () => true,
+      () => false,
+    );
+    expect(isThere).toBe(text !== undefined);
+    if (isThere) expect(await repository.read(path)).toBe(text);
+    expect(await repository.read("docs/y.yaml")).toBe("Y0\n");
+    expect(await repository.readHead("a.yaml")).toBe("A1\n");
+    expect(await repository.listChanges()).toEqual([]);
+    expect((await repository.log()).map(({ commit: { message } }) => message.trim())).toEqual([
+      "Mine 1",
+      "Theirs",
+      "Base",
+    ]);
+  });
+
+  it.each<[string, readonly Changes[], Changes, Changes, string]>([
+    [
+      "a commit of mine adds a file to a folder that is a file now",
+      [{ "docs/new.yaml": "mine\n" }],
+      {},
+      { "docs/y.yaml": null, docs: "now a file\n" },
+      "docs/new.yaml",
+    ],
+    [
+      "a commit of mine changes a file that is a folder now",
+      [{ "x.yaml": "X-mine\n" }],
+      {},
+      { "x.yaml": null, "x.yaml/inside.yaml": "I\n" },
+      "x.yaml",
+    ],
+    [
+      "a change of mine with no commit is in a file that is a folder now",
+      [{ "a.yaml": "A1\n" }],
+      { "x.yaml": "X-mine\n" },
+      { "x.yaml": null, "x.yaml/inside.yaml": "I\n" },
+      "x.yaml",
+    ],
+    [
+      "a commit of mine adds a file there, and the next one takes it away",
+      [{ "docs/new.yaml": "mine\n" }, { "docs/new.yaml": null }],
+      {},
+      { "docs/y.yaml": null, docs: "now a file\n" },
+      "docs/new.yaml",
+    ],
+  ])("is a question where %s", async (_name, mine, uncommitted, theirs, path) => {
+    const { pushTheirs, plan } = await mount(mine, uncommitted);
+    await pushTheirs(theirs);
+    expect(await plan()).toEqual({ kind: "conflict", paths: [path], comparablePaths: [] });
+  });
+
+  it("is no question where I made the same place another thing, and they left it", async () => {
+    const repository = await mount([{ "x.yaml": null }, { "x.yaml/inside.yaml": "mine\n" }]);
+    await repository.pushTheirs({ "docs/y.yaml": "Y-theirs\n" });
+    await repository.rebase();
+    expect(await repository.read("x.yaml/inside.yaml")).toBe("mine\n");
+    expect(await repository.listChanges()).toEqual([]);
   });
 });
 
@@ -273,7 +378,7 @@ describe("a step that the disk refused halfway", () => {
     spy.mockRestore();
 
     expect(await repository.read("a.yaml")).toBe("A-theirs\n");
-    expect(await repository.plan()).toEqual({ kind: "conflict", paths: ["a.yaml"] });
+    expect(await repository.plan()).toMatchObject({ kind: "conflict", paths: ["a.yaml"] });
     await repository.rebase("a.yaml");
     expect(await repository.readHead("a.yaml")).toBe("A-theirs\n");
     expect(await repository.listChanges()).toEqual([]);

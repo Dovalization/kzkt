@@ -2,7 +2,6 @@ import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspac
 import {
   flushWorkspace,
   getWorkspaceFilesystem,
-  isMissingPathError,
   orWhenMissing,
 } from "@/workspace/storage/filesystem";
 import { mergeBase, readHeadOid } from "@/workspace/storage/history";
@@ -19,6 +18,8 @@ import {
 } from "@/workspace/storage/tree-files";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
+import type { FileChange } from "@/workspace/status";
+
 export interface RebasePlan {
   kind: "clean";
   branch: string;
@@ -34,8 +35,11 @@ export interface RebasePlan {
 
 export type RebaseOutlook =
   | RebasePlan
-  /** Files that both sides changed. */
-  | { kind: "conflict"; paths: readonly string[] }
+  /**
+   * Files that both sides changed. `comparablePaths` are the ones that they have too, so a board with
+   * that file can show the two versions.
+   */
+  | { kind: "conflict"; paths: readonly string[]; comparablePaths: readonly string[] }
   /** Two histories with no one commit in common, so nobody can say who changed what. */
   | { kind: "unrelated" };
 
@@ -85,6 +89,35 @@ const readOwnCommits = async (
   return { commits, baseFiles: trees[0] ?? none, before: trees.at(-1) ?? none };
 };
 
+/** Files that cannot be beside each other: one has the name of a folder that another one is in. */
+const listClashes = (paths: ReadonlySet<string>): string[] =>
+  [...paths].flatMap((path) => {
+    const names = path.split("/");
+    const folders = names.map((_, end) => names.slice(0, end).join("/"));
+    const above = folders.filter((folder) => paths.has(folder));
+    return above.length === 0 ? [] : [path, ...above];
+  });
+
+/** The clashes in each commit of mine on top of theirs, and then in the files on disk. */
+const listClashesOnTop = (
+  theirs: TreeFiles,
+  deltas: readonly TreeDelta[],
+  changes: readonly FileChange[],
+): string[] => {
+  const tip = { files: theirs };
+  const clashes: string[] = [];
+  for (const delta of deltas) {
+    tip.files = applyDelta(tip.files, delta);
+    clashes.push(...listClashes(new Set(tip.files.keys())));
+  }
+  const onDisk = new Set(tip.files.keys());
+  for (const { path, kind } of changes) {
+    if (kind === "deleted") onDisk.delete(path);
+    else onDisk.add(path);
+  }
+  return [...clashes, ...listClashes(onDisk)];
+};
+
 /**
  * What it takes to put the work of this copy on top of the version of the remote, file by file. It
  * changes nothing. `exceptPath` is a file that the caller settles, so mine is left out.
@@ -108,12 +141,12 @@ export const planRebase = async (
 
   const { commits, baseFiles, before } = await readOwnCommits(workspaceId, id, head, base);
   const theirs = await readFilesAt(workspaceId, id, theirOid);
-  const uncommittedPaths = new Set((await readChanges(workspaceId, id)).map(({ path }) => path));
-  if (exceptPath !== undefined) uncommittedPaths.delete(exceptPath);
+  const changes = (await readChanges(workspaceId, id)).filter(({ path }) => path !== exceptPath);
+  const uncommittedPaths = new Set(changes.map(({ path }) => path));
   const committedPaths = new Set(commits.flatMap(({ delta }) => delta.map(({ path }) => path)));
   if (exceptPath !== undefined) committedPaths.delete(exceptPath);
 
-  const paths: string[] = [];
+  const paths = new Set<string>();
   const deletedHere = new Set<string>();
   const keptPaths = new Set<string>();
   for (const { path, file: theirFile } of listDelta(baseFiles, theirs)) {
@@ -127,30 +160,50 @@ export const planRebase = async (
 
     const isDeletedHere = isUncommitted ? onDisk === undefined : myFile === undefined;
     if (isDeletedHere) deletedHere.add(path);
-    else if (theirFile !== undefined) paths.push(path);
+    else if (theirFile !== undefined) paths.add(path);
     else if (isDiskOther) keptPaths.add(path);
   }
-  // A file of theirs where I have a folder with something in it that only this disk has.
-  const added = listDelta(before, theirs).filter(({ path, file }) => file && !before.has(path));
-  for (const { path } of added) {
-    const inside = [...uncommittedPaths].find((each) => each.startsWith(`${path}/`));
-    if (inside !== undefined) paths.push(inside);
-  }
-  if (paths.length > 0) return { kind: "conflict", paths };
 
   const kept = commits.map(({ oid, delta }) => ({
     oid,
     delta: delta.filter(({ path }) => path !== exceptPath && !deletedHere.has(path)),
   }));
+  const deltas = kept.map(({ delta }) => delta);
+  for (const path of listClashesOnTop(theirs, deltas, changes)) {
+    if (committedPaths.has(path) || uncommittedPaths.has(path)) paths.add(path);
+  }
+  if (paths.size > 0) {
+    const comparablePaths = [...paths].filter((path) => theirs.has(path));
+    return { kind: "conflict", paths: [...paths], comparablePaths };
+  }
   return { kind: "clean", branch, before, theirs, theirOid, commits: kept, keptPaths };
+};
+
+/** What is at a path on disk. A submodule is an empty folder there. */
+const readKind = async (
+  workspaceId: string,
+  fullPath: string,
+): Promise<"file" | "folder" | "link" | "nothing"> => {
+  const stat = await getWorkspaceFilesystem(workspaceId)
+    .promises.lstat(fullPath)
+    .catch(orWhenMissing(undefined));
+  if (stat === undefined) return "nothing";
+  if (stat.isDirectory()) return "folder";
+  return stat.isSymbolicLink() ? "link" : "file";
 };
 
 /** Takes a file away, and the folders that have nothing in them after it. */
 const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
   const disk = getWorkspaceFilesystem(workspaceId).promises;
-  await disk.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
-    if (!isMissingPathError(error)) throw error;
-  });
+  const fullPath = toWorkspacePath(id, path);
+  const kind = await readKind(workspaceId, fullPath);
+  if (kind === "folder") {
+    // As git does: the folder of a submodule stays where somebody put files in it.
+    if ((await disk.readdir(fullPath)).length > 0) return;
+    await disk.rmdir(fullPath);
+  } else if (kind !== "nothing") {
+    await disk.unlink(fullPath);
+  }
   const folders = path.split("/").slice(0, -1);
   while (folders.length > 0) {
     const folder = toWorkspacePath(id, folders.join("/"));
@@ -178,12 +231,25 @@ const createFile = async (
   }
   const fullPath = toWorkspacePath(id, path);
   const { blob } = await readBlob({ ...toDisk(workspaceId, id), oid });
+  const kind = await readKind(workspaceId, fullPath);
+  if (kind === "folder") await disk.rmdir(fullPath);
+  // A write to a link goes to the file that it points to.
+  if (kind === "link" || (kind === "file" && mode === LINK_MODE)) await disk.unlink(fullPath);
   if (mode === LINK_MODE) {
-    await disk.unlink(fullPath).catch(orWhenMissing(undefined));
     await disk.symlink(new TextDecoder().decode(blob), fullPath);
     return;
   }
   await disk.writeFile(fullPath, blob, { mode: mode === RUNNABLE_MODE ? 0o777 : 0o666 });
+};
+
+/** Git keeps no file for a submodule, so the one that was there goes. */
+const makeRoomForSubmodule = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<void> => {
+  const kind = await readKind(workspaceId, toWorkspacePath(id, path));
+  if (kind === "file" || kind === "link") await deleteFile(workspaceId, id, path);
 };
 
 /**
@@ -206,6 +272,7 @@ const writeFiles = async (
   for (const { path, file } of delta) {
     if (file === undefined) continue;
     if (file.type === "blob") await createFile(workspaceId, id, path, file);
+    else await makeRoomForSubmodule(workspaceId, id, path);
     const mode = Number.parseInt(file.mode, 8);
     await updateIndex({ ...disk, filepath: path, oid: file.oid, mode, add: true });
   }
@@ -236,4 +303,25 @@ export const applyRebase = async (
   await writeFiles(workspaceId, id, listDelta(before, tip.files), keptPaths);
   await writeRef({ ...disk, ref: `refs/heads/${branch}`, value: tip.oid, force: true });
   await flushWorkspace(workspaceId);
+};
+
+/**
+ * Puts the branch and its files where the remote has them. Commits that only this copy has are on no
+ * branch after it, and the caller has kept them. The checkout of isomorphic-git does not do: it leaves
+ * a folder that became a file, and it refuses a submodule that did.
+ */
+export const takeRemoteVersion = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<void> => {
+  const [head, theirOid] = await Promise.all([
+    readHeadOid(workspaceId, id),
+    readRemoteTrackingOid(workspaceId, id, branch),
+  ]);
+  if (head === undefined || theirOid === undefined) return;
+  const before = await readFilesAt(workspaceId, id, head);
+  const theirs = await readFilesAt(workspaceId, id, theirOid);
+  const plan = { kind: "clean", branch, before, theirs, theirOid, commits: [] } as const;
+  await applyRebase(workspaceId, id, { ...plan, keptPaths: new Set() });
 };

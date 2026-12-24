@@ -3,7 +3,7 @@ import { toDesignName } from "kzkt/design/format/discover";
 import { assertReadableVersion } from "@/components/canvas/design-file";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
-import { applyRebase, planRebase } from "@/workspace/storage/rebase";
+import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   createBranch,
   ensureBranchAt,
@@ -11,7 +11,6 @@ import {
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
@@ -211,7 +210,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     // those would wait for the other, so the whole of theirs comes, and all of mine is on the backup.
     await assertNothingToLose();
     return {
-      run: () => resetToRemoteBranch(workspaceId, repositoryId, branch()),
+      run: () => takeRemoteVersion(workspaceId, repositoryId, branch()),
       otherDesigns: outlook.kind === "conflict" ? outlook.paths.map(toDesignName) : [],
     };
   };
