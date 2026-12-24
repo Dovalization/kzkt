@@ -15,7 +15,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 const description =
-  "Assemble a system from ready-made components, then run traffic through it and watch what saturates.";
+  "How much traffic can your system take? Build it on a board, turn the traffic up, and see what breaks first.";
 
 const origin = env.AUTH_URL ?? "http://localhost:3000";
 

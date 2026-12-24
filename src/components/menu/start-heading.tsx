@@ -35,7 +35,7 @@ export function StartHeading({ stores }: StartHeadingProps) {
       <div className="in-data-[has-designs]:hidden">
         <PageHeading
           title="How much traffic can your system take?"
-          lede="Build it on a board, turn the traffic up, and see what gives way first."
+          lede="Build it on a board, turn the traffic up, and see what breaks first."
         />
       </div>
       <div className="hidden in-data-[has-designs]:block">
