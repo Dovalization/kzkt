@@ -1,5 +1,5 @@
 import {
-  restoreRequestClasses,
+  buildRestoredRequestClasses,
   withRequestClassAdded,
   withRequestClassRemoved,
   withShare,
@@ -164,7 +164,7 @@ describe("withRequestClassRemoved and withRequestClassAdded", () => {
   });
 });
 
-describe("restoreRequestClasses", () => {
+describe("buildRestoredRequestClasses", () => {
   const a = onShare("a", 0.4);
   const b = onShare("b", 0.2);
   const c = onShare("c", 0.4);
@@ -173,7 +173,7 @@ describe("restoreRequestClasses", () => {
 
   const restore = (current: WorkloadInput): WorkloadInput => ({
     ...current,
-    requestClasses: restoreRequestClasses(
+    requestClasses: buildRestoredRequestClasses(
       current.requestClasses,
       whole.requestClasses,
       removed.requestClasses,
@@ -188,7 +188,7 @@ describe("restoreRequestClasses", () => {
     const partial = workloadOf(onShare("a", 0.4), onShare("b", 0.2));
     const after = withRequestClassRemoved(partial, "b").requestClasses;
 
-    expect(restoreRequestClasses(after, partial.requestClasses, after)).toEqual(
+    expect(buildRestoredRequestClasses(after, partial.requestClasses, after)).toEqual(
       partial.requestClasses,
     );
   });
@@ -214,7 +214,7 @@ describe("restoreRequestClasses", () => {
     expectShares(
       {
         ...typed,
-        requestClasses: restoreRequestClasses(
+        requestClasses: buildRestoredRequestClasses(
           typed.requestClasses,
           two.requestClasses,
           added.requestClasses,
