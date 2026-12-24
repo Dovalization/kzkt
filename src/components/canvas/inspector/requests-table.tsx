@@ -88,7 +88,7 @@ export function RequestsTable({
           <th scope="col" className={`w-28 ${COLUMN}`}>
             Share
           </th>
-          <th scope="col" className={`w-34 ${COLUMN}`}>
+          <th scope="col" className={cn("w-34", COLUMN, "px-2")}>
             Entry point
           </th>
           <th scope="col" className="w-8">
