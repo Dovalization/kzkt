@@ -174,7 +174,7 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
               handleAmountChange(event.target.value);
             }}
             onBlur={resetText}
-            className={`${CELL_FIELD} w-14 shrink-0 pr-1 font-mono`}
+            className={cn(CELL_FIELD, "w-14 shrink-0 pr-1 font-mono")}
           />
           <CellSelect
             value={isShare ? "share" : "fixed"}
@@ -190,7 +190,7 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
           value={requestClass.entryNodeId}
           options={entryOptions}
           ariaLabel={`Entry point of ${name}`}
-          className="px-2"
+          className="px-2 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate *:data-[slot=select-value]:text-left"
           onValueChange={(entryNodeId) => {
             onChange({ ...requestClass, entryNodeId });
           }}
