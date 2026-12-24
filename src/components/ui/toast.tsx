@@ -7,11 +7,19 @@ import { Broom, CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-re
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
-import { FAILURE_ICON, FAILURE_TINT } from "@/components/ui/failure-look";
+import { FailureDetail } from "@/components/ui/failure-detail";
+import { FAILURE_DETAIL_EDGE, FAILURE_ICON, FAILURE_TINT } from "@/components/ui/failure-look";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { FocusEvent, MouseEvent, ReactNode } from "react";
+
+/** What failed, for the line at the foot of a red card. `showFailure` gives it. */
+interface ToastFailure {
+  title: string;
+  error: AppError;
+}
 
 /**
  * `toast` is Base UI's own "global manager" pattern: created once here and
@@ -19,7 +27,7 @@ import type { FocusEvent, MouseEvent, ReactNode } from "react";
  * `design-provider.tsx`'s store subscription calls `toast.add(...)` with no
  * hook and no component of its own.
  */
-const manager = ToastPrimitive.createToastManager();
+const manager = ToastPrimitive.createToastManager<ToastFailure>();
 
 type ToastType = "success" | "info" | "warning" | "error" | "loading";
 
@@ -174,7 +182,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
       // few visible millimetres of card edge, and their text peeking out of
       // that sliver reads as a rendering fault rather than as depth.
       className={cn(
-        "flex min-h-11 items-center gap-3 px-3.5 py-2.5 transition-opacity duration-200",
+        "transition-opacity duration-200",
         "data-behind:opacity-0 data-expanded:opacity-100",
         className,
       )}
@@ -350,7 +358,7 @@ const drawArrows = (text: ReactNode): ReactNode =>
 const SAID_BY_ITS_ALERT = { "aria-hidden": false, "aria-live": "off" } as const;
 
 function ToastPile() {
-  const { toasts, update, close } = ToastPrimitive.useToastManager();
+  const { toasts, update, close } = ToastPrimitive.useToastManager<ToastFailure>();
   const closedAtMs = useRef(Number.NEGATIVE_INFINITY);
   const openToasts = toasts.filter((item) => item.transitionStatus !== "ending");
   const shownToasts = openToasts.filter((item) => !item.limited);
@@ -435,17 +443,20 @@ function ToastPile() {
           {...(item.priority === "high" && SAID_BY_ITS_ALERT)}
         >
           <ToastContent>
-            <ToastIcon type={item.type} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <ToastTitle>{drawArrows(item.title)}</ToastTitle>
-              <ToastDescription>{drawArrows(item.description)}</ToastDescription>
+            <div className="flex min-h-11 items-center gap-3 px-3.5 py-2.5">
+              <ToastIcon type={item.type} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <ToastTitle>{drawArrows(item.title)}</ToastTitle>
+                <ToastDescription>{drawArrows(item.description)}</ToastDescription>
+              </div>
+              {/* The step is taken, so the message goes. */}
+              <ToastAction
+                onClick={() => {
+                  close(item.id);
+                }}
+              />
             </div>
-            {/* The step is taken, so the message goes. */}
-            <ToastAction
-              onClick={() => {
-                close(item.id);
-              }}
-            />
+            {item.data && <FailureDetail {...item.data} className={FAILURE_DETAIL_EDGE} />}
             <ToastClose />
           </ToastContent>
         </Toast>

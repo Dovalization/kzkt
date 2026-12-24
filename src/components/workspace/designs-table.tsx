@@ -5,12 +5,14 @@ import Link from "next/link";
 import { sceneHref } from "@/app/scenes";
 import { NodeIcon } from "@/components/ui/icons";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
-import { toast, toNamedMessage } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { formatEditedAt } from "@/components/workspace/edited-at";
+import { showFailure } from "@/components/workspace/show-failure";
 import { StoreName } from "@/components/workspace/store-icon";
 import { useStoreDesigns } from "@/components/workspace/use-store-designs";
 import { DesignExport, ForgetRepository } from "@/components/workspace/workspace-list";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { plural } from "@/shared/lib/format";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { removeRepository } from "@/workspace/storage/workspace";
@@ -82,24 +84,14 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
   const storeHref = sceneHref.localStore(store.addressSegment);
 
   const forget = (id: string, name: string) => {
-    const handleFailure = () => {
-      toast.add({
-        ...toNamedMessage({
-          action: "Could not remove",
-          name,
-          thing: "the design",
-          sentence: "It stays in this browser.",
-        }),
-        type: "error",
-      });
+    const handleFailure = (error: unknown) => {
+      const title = { action: "Could not remove", name, thing: "the design" };
+      showFailure({ title, error: readCaughtError(error) });
     };
 
     void removeRepository(store.workspaceId, id)
       .then((isGone) => {
-        if (!isGone) {
-          handleFailure();
-          return;
-        }
+        if (!isGone) throw new AppFailure("storage-failed");
 
         // A repository that has left this browser is not somewhere anybody was recently.
         removeRecentDesigns(store.workspaceId, id);

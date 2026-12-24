@@ -10,7 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Noted } from "@/components/ui/noted";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { showFailure } from "@/components/workspace/show-failure";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { scanDesigns } from "@/git-provider/design-scan";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
 import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
 
@@ -66,8 +69,16 @@ export function RepositoryDesigns({
         toast.add(PULL_SAID[outcome]);
         setFetchedAt(Date.now());
       })
-      .catch(() => {
-        toast.add({ title: "Could not reach the repository", type: "error" });
+      .catch((error: unknown) => {
+        showFailure({
+          title: "Could not pull the repository",
+          error: readCaughtError(error, {
+            gitProviderName: GIT_PROVIDER_NAME[repository.gitProvider],
+          }),
+          repository,
+          isOnRepositoryPage: true,
+          steps: { retry: { children: "Try again", onClick: onPull } },
+        });
       })
       .finally(() => {
         setIsPulling(false);

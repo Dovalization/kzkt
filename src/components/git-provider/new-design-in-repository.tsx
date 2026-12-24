@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { showFailure } from "@/components/workspace/show-failure";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { readCaughtError } from "@/shared/errors/to-app-error";
@@ -105,11 +105,7 @@ export function NewDesignInRepository({
       setFailure(caught);
       // A page that was left has no window to show it in.
       if (!isHereRef.current) {
-        toast.add({
-          title: CREATE_FAILED,
-          description: caught.reason,
-          type: "error",
-        });
+        showFailure({ title: CREATE_FAILED, error: caught, repository });
       }
       return;
     }
