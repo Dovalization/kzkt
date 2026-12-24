@@ -60,11 +60,10 @@ names a file whose content is not there.**
   object with no content. That is worse than the error, because it looks saved.
 - **A patch of the package.** The class uses the option `backend`, so an update of LightningFS needs
   no patch to be made again. It does use names that the package calls private.
-- **Guards around a write in place.** The first version of the class saved the index before a write over
-  a file and before a new file took the inode of a deleted one. It gave a file its name before its
-  content. A save between the two then named a file with no content, and a delete during such a save
-  took the content of a new file. A switch of branch that deleted one file and added 60 saved the
-  index 62 times.
+- **Guards around a write in place.** The first version of the class gave a file its name before its
+  content, and saved the index before a risky write. A save between the name and the content then named
+  a file with no content. A delete during such a save took the content of a new file. A switch of
+  branch that deleted one file and added 60 saved the index 62 times.
 - **Another file system, such as OPFS.** It moves every design of every user, for a fault that the
   class ends.
 
