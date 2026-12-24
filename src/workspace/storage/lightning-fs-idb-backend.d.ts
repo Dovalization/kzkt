@@ -8,6 +8,8 @@ declare module "@isomorphic-git/lightning-fs/src/IdbBackend.js" {
 
   export default class IdbBackend {
     constructor(databaseName: string, storeName: string);
+    /** Of `idb-keyval`, which its package types without the fields that `createFileStore` uses. */
+    readonly _store: unknown;
     saveSuperblock(superblock: unknown): Promise<void>;
     loadSuperblock(): Promise<FS.SuperBlock>;
     readFile(inode: number | string): Promise<Uint8Array<ArrayBuffer> | undefined>;

@@ -35,7 +35,7 @@ const isSame = (left: unknown, right: unknown): boolean =>
 type Settled<T> = { value: T; mine: "unchanged" | "carried" | "dropped" };
 
 /** One thing that both sides hold. Mine only where theirs did not move, and never both. */
-const settle = <T>(base: T, mine: T, theirs: T): Settled<T> => {
+export const settle = <T>(base: T, mine: T, theirs: T): Settled<T> => {
   if (isSame(base, mine) || isSame(mine, theirs)) return { value: theirs, mine: "unchanged" };
   if (isSame(base, theirs)) return { value: mine, mine: "carried" };
   return { value: theirs, mine: "dropped" };
