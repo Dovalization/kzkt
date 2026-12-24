@@ -50,8 +50,11 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
 const gates = vi.hoisted(() => {
   const open = new Map<string, () => void>();
   const waiting = new Map<string, Promise<void>>();
+  /** Steps that only the first caller waits at. */
+  const once = new Set<string>();
   return {
-    hold: (name: string) => {
+    hold: (name: string, isOnce = false) => {
+      if (isOnce) once.add(name);
       waiting.set(
         name,
         new Promise((resolve) => {
@@ -67,7 +70,9 @@ const gates = vi.hoisted(() => {
     pass: async (name: string) => {
       if (!waiting.has(name)) return;
       gates.reached.add(name);
-      await waiting.get(name);
+      const gate = waiting.get(name);
+      if (once.delete(name)) waiting.delete(name);
+      await gate;
     },
   };
 });
@@ -86,14 +91,25 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
     writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
       if (refused.has("write")) throw new DOMException("There is no space.", "QuotaExceededError");
       await gates.pass("write");
+      calls.write += 1;
       await actual.writeFile(...args);
     },
   };
 });
+/** How often each count walked the histories, and how often the design was written. */
+const calls = vi.hoisted(() => ({ ahead: 0, behind: 0, write: 0 }));
 vi.mock("@/workspace/storage/refs", async (importActual) => {
   const actual = await importActual<typeof RefsModule>();
   return {
     ...actual,
+    countCommitsAhead: async (...args: Parameters<typeof actual.countCommitsAhead>) => {
+      calls.ahead += 1;
+      return await actual.countCommitsAhead(...args);
+    },
+    countCommitsBehind: async (...args: Parameters<typeof actual.countCommitsBehind>) => {
+      calls.behind += 1;
+      return await actual.countCommitsBehind(...args);
+    },
     readRemoteReachableOids: async (...args: Parameters<typeof actual.readRemoteReachableOids>) => {
       await gates.pass("logs");
       return await actual.readRemoteReachableOids(...args);
@@ -146,8 +162,9 @@ const mount = async () => {
   const seen: LocalRepositorySnapshot[] = [];
   const onNotApplied = vi.fn<(labels: readonly string[]) => void>();
   const home = { repositoryId, workspaceId, designPath: DESIGN, author: AUTHOR, remote };
+  const unwritten = createUnwrittenEdits(store, onNotApplied);
   const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
-    unwritten: createUnwrittenEdits(store, onNotApplied),
+    unwritten,
   });
   await binding.ready;
 
@@ -213,6 +230,7 @@ const mount = async () => {
     readDisk,
     findLabel,
     onNotApplied,
+    unwritten,
     home,
     workload,
     nodeId,
@@ -333,7 +351,9 @@ describe("a version that this build cannot read", () => {
     await binding.drain();
 
     const again = createDesignStore(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
-    const reopened = bindRepository(again, home, (snapshot) => seen.push({ ...snapshot }));
+    const reopened = bindRepository(again, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(again),
+    });
     await reopened.ready;
 
     expect(again.getState().design.nodes[0]?.label).toBe("not committed");
@@ -467,6 +487,115 @@ describe("work that writes over the files, asked for while the panel does not kn
   });
 });
 
+describe("the cost of an edit", () => {
+  it("is no walk of the history, until a commit or a fetch moves a branch", async () => {
+    const { binding, seen, design, toText, pushTheirs, setLabel, expectOnDisk } = await mount();
+    setLabel("one");
+    await expectOnDisk("one");
+    await binding.commit("Mine");
+    expect(seen.at(-1)).toMatchObject({ commitsAhead: 1, incoming: 0 });
+
+    const before = { ...calls };
+    for (const label of ["two", "three", "four"]) {
+      setLabel(label);
+      await expectOnDisk(label);
+    }
+    await binding.sync();
+    expect({ ahead: calls.ahead, behind: calls.behind }).toEqual({
+      ahead: before.ahead,
+      behind: before.behind,
+    });
+    expect(seen.at(-1)).toMatchObject({ commitsAhead: 1, incoming: 0 });
+
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    await binding.sync();
+    await binding.commit("Mine again");
+    expect(seen.at(-1)).toMatchObject({ commitsAhead: 2, incoming: 1 });
+    binding.stop();
+  });
+
+  it("sees a commit that another branch of the remote got", async () => {
+    const { binding, seen, setLabel, expectOnDisk, home } = await mount();
+    setLabel("one");
+    await expectOnDisk("one");
+    await binding.commit("Mine");
+    expect(seen.at(-1)?.commitsAhead).toBe(1);
+
+    const { resolveRef, writeRef } = await import("isomorphic-git");
+    const at = await openRepository(home.workspaceId, home.repositoryId);
+    const value = await resolveRef({ ...at, ref: "HEAD" });
+    await writeRef({ ...at, ref: "refs/remotes/origin/review", value, force: true });
+    await binding.sync();
+
+    expect(seen.at(-1)?.commitsAhead).toBe(0);
+    binding.stop();
+  });
+
+  it("is one write or two for a whole drag", async () => {
+    const { binding, typeReplicas, readDisk } = await mount();
+    calls.write = 0;
+    for (const replicas of Array.from({ length: 100 }, (_, index) => index + 2)) {
+      typeReplicas(replicas);
+    }
+    await binding.drain();
+
+    expect(calls.write).toBeLessThanOrEqual(2);
+    expect(await readDisk()).toContain("replicas: 101");
+  });
+
+  it("is nothing for a file that is only opened, however somebody wrote it", async () => {
+    const { binding, design, toText, home, readDisk } = await mount();
+    await binding.drain();
+    const byHand = `# Checked with the team\n${toText({ ...design, title: "By hand" })}`;
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, byHand);
+
+    const store = createDesignStore(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+    const unwritten = createUnwrittenEdits(store);
+    const opened = bindRepository(store, home, () => undefined, { unwritten });
+    await opened.ready;
+    await opened.drain();
+
+    expect(store.getState().design.title).toBe("By hand");
+    expect(await readDisk()).toBe(byHand);
+  });
+});
+
+describe("a commit, pressed while an edit waits to be written", () => {
+  it("has the edit in it", async () => {
+    const { binding, home, setLabel } = await mount();
+    gates.hold("write");
+    setLabel("typed before the commit");
+    const committing = binding.commit("Mine");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+    gates.release("write");
+    await committing;
+
+    const { readFileAt } = await import("@/workspace/storage/working-tree");
+    const { readHeadOid } = await import("@/workspace/storage/history");
+    const head = (await readHeadOid(home.workspaceId, home.repositoryId)) ?? "";
+    expect(await readFileAt(home.workspaceId, home.repositoryId, head, DESIGN)).toContain(
+      "typed before the commit",
+    );
+    binding.stop();
+  });
+});
+
+describe("cards that only this copy moved, and a version that arrives", () => {
+  it("keep their places on disk too", async () => {
+    const { binding, store, design, nodeId, toText, pushTheirs, expectOnDisk } = await mount();
+    store.getState().dispatch({ op: "move", nodeId, to: { x: 4321, y: 88 } }, "moved it");
+    await expectOnDisk("4321");
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+
+    expect(await binding.sync()).toBe("updated");
+    await binding.drain();
+
+    expect(store.getState().design.title).toBe("Theirs");
+    await expectOnDisk("title: Theirs");
+    await expectOnDisk("4321");
+  });
+});
+
 describe("a switch that fails after the files changed", () => {
   it("leaves the board and the panel on the branch that the files are on", async () => {
     const { store, binding, seen, design, toText, home, setLabel, readDisk, expectOnDisk } =
@@ -492,13 +621,13 @@ describe("a switch that fails after the files changed", () => {
 
 describe("a second binding of the same board", () => {
   it("does not touch the files before the writes of the first one ended", async () => {
-    const { store, binding, home, setLabel, expectOnDisk } = await mount();
+    const { store, binding, home, unwritten, setLabel, expectOnDisk } = await mount();
     gates.hold("write");
     setLabel("typed");
     await vi.waitFor(() => expect(gates.reached).toContain("write"));
 
     const report = vi.fn();
-    const second = bindRepository(store, home, report, { after: binding.drain() });
+    const second = bindRepository(store, home, report, { unwritten, after: binding.drain() });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(report).not.toHaveBeenCalled();
 
@@ -510,44 +639,44 @@ describe("a second binding of the same board", () => {
   });
 
   it("keeps the edits that wait behind a write which does not end", async () => {
-    const { store, binding, seen, home, setLabel, findLabel, expectOnDisk } = await mount();
-    const unwritten = createUnwrittenEdits(store);
-    binding.stop();
-    const first = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
-      unwritten,
-    });
-    await first.ready;
+    const { store, binding, home, unwritten, setLabel, findLabel, readDisk, expectOnDisk } =
+      await mount();
     setLabel("first");
     await expectOnDisk("first");
-    await first.drain();
-
-    const slow = bindRepository(store, home, () => undefined, { unwritten });
-    await slow.ready;
-    gates.hold("write");
+    gates.hold("write", true);
     setLabel("second");
     await vi.waitFor(() => expect(gates.reached).toContain("write"));
     setLabel("third");
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
-    const next = bindRepository(store, home, () => undefined, { unwritten, after: slow.drain() });
+    const next = bindRepository(store, home, () => undefined, {
+      unwritten,
+      after: binding.drain(),
+    });
     await vi.advanceTimersByTimeAsync(5000);
     vi.useRealTimers();
     await next.ready;
     expect(findLabel()).toBe("third");
+    setLabel("fourth");
+    await expectOnDisk("fourth");
 
+    // The write that hung lands now, with its older text.
     gates.release("write");
-    await expectOnDisk("third");
+    await binding.drain();
     await next.drain();
-    expect(findLabel()).toBe("third");
-    await expectOnDisk("third");
+    expect(findLabel()).toBe("fourth");
+    expect(await readDisk()).toContain("fourth");
   });
 
   it("does not wait for ever for a first one that hangs", async () => {
-    const { store, binding, home } = await mount();
+    const { store, binding, home, unwritten } = await mount();
     binding.stop();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
 
-    const second = bindRepository(store, home, () => undefined, { after: new Promise(() => {}) });
+    const second = bindRepository(store, home, () => undefined, {
+      unwritten,
+      after: new Promise(() => {}),
+    });
     await vi.advanceTimersByTimeAsync(5000);
     vi.useRealTimers();
 
@@ -613,7 +742,26 @@ describe("a field that somebody goes on typing in", () => {
 
     expect(board.findReplicas()).toBe(1);
     store.getState().redo();
-    expect(board.findReplicas()).toBe(12);
+    expect(board.findReplicas()).toBe(120);
+    binding.stop();
+  });
+
+  it("keeps it a step of undo after an undo and a redo of it", async () => {
+    const { binding, store, toText, pushTheirs, ...board } = await mount();
+    board.typeReplicas(12);
+    await board.expectOnDisk("replicas: 12");
+    await board.commitAndPush();
+    await pushTheirs(toText({ ...store.getState().design, title: "Theirs" }));
+
+    await board.syncDuring(() => {
+      board.typeReplicas(120);
+      store.getState().undo();
+      store.getState().redo();
+    });
+
+    expect(board.findReplicas()).toBe(120);
+    store.getState().undo();
+    expect(board.findReplicas()).toBe(1);
     binding.stop();
   });
 });

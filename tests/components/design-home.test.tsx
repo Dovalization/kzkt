@@ -274,6 +274,27 @@ describe("a move of home", () => {
     expect(store.getState().design.nodes[0]?.replicas).toBe(120);
   });
 
+  it("keeps an edit whose write failed when the same design is bound again", async () => {
+    const { store, fileAt, home, scaleTo, bindAgainAt } = await mountInRepository();
+    const disk = getWorkspaceFilesystem(home.workspaceId).promises;
+    const refusing = vi.spyOn(disk, "writeFile").mockRejectedValue(new Error("no space"));
+    scaleTo(120);
+    await waitFor(() => {
+      expect(refusing).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(held.repository?.snapshot.failure).toBeDefined();
+    });
+    refusing.mockRestore();
+
+    bindAgainAt(home.designPath);
+
+    await waitFor(async () => {
+      expect(await fileAt(home.designPath)).toContain("replicas: 120");
+    });
+    expect(store.getState().design.nodes[0]?.replicas).toBe(120);
+  });
+
   it("clears the hold when the bind after a move fails", async () => {
     const { store, repository, home } = await mountInRepository();
     const disk = getWorkspaceFilesystem(home.workspaceId).promises;

@@ -316,6 +316,18 @@ export const readRemoteTrackingOid = async (
   }).catch(() => undefined);
 };
 
+/** The commit of each branch of the remote, as of the last fetch. */
+export const readRemoteTrackingOids = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string[]> => {
+  const branches = await listRemoteTrackingBranches(workspaceId, id);
+  const oids = await Promise.all(
+    branches.map((branch) => readRemoteTrackingOid(workspaceId, id, branch)),
+  );
+  return oids.filter((oid) => oid !== undefined);
+};
+
 export const readRemoteReachableOids = async (
   workspaceId: string,
   id: RepositoryId,

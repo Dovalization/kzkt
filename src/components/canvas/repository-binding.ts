@@ -16,8 +16,6 @@ import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
-  countCommitsAhead,
-  countCommitsBehind,
   createBranch,
   deleteBranch,
   listBranches,
@@ -48,6 +46,7 @@ import { ensureClone } from "@/workspace/storage/workspace";
 import { removeRepository } from "@/workspace/storage/workspace";
 
 import { arriveAtBranch } from "./branch-arrival";
+import { createBranchCounter } from "./branch-counts";
 import { describeChanges } from "./describe-changes";
 import {
   assertReadableVersion,
@@ -61,10 +60,10 @@ import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failu
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
 import { initialSnapshot } from "./repository-snapshot";
-import { createUnwrittenEdits, type UnwrittenEdits } from "./unwritten-edits";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
+import type { UnwrittenEdits } from "./unwritten-edits";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
 import type { Repository } from "@/workspace/repository";
@@ -121,7 +120,7 @@ export interface BindOptions {
    */
   after?: Promise<void> | undefined;
   /** Of this store, and the same one for each binding of it. */
-  unwritten?: UnwrittenEdits;
+  unwritten: UnwrittenEdits;
 }
 
 /** Long for a write, and short for a person: a disk that hangs must not keep the design closed. */
@@ -146,7 +145,7 @@ export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
-  { keepsStore = false, unwritten = createUnwrittenEdits(store), after }: BindOptions = {},
+  { unwritten, keepsStore = false, after }: BindOptions,
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
@@ -247,6 +246,8 @@ export const bindRepository = (
     });
   };
 
+  const countCommits = createBranchCounter(workspaceId, repositoryId);
+
   /**
    * Ask the repository where it stands, and say so.
    *
@@ -255,8 +256,8 @@ export const bindRepository = (
    * Asking them concurrently would answer about wherever HEAD used to be.
    *
    * Deliberately cheap — this runs on every edit. It compares two oids to know
-   * whether anything is unpushed; WHAT is unpushed costs a log walk and a blob
-   * diff per commit, and only a push needs that.
+   * whether anything is unpushed. HOW MANY commits is a walk of the history, and
+   * `createBranchCounter` makes it only after one of the commits moved.
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
@@ -273,6 +274,7 @@ export const bindRepository = (
       ]);
 
     await rememberHead(localHead);
+    const { aheadCount, behindCount } = await countCommits(current, localHead, remoteTrackingOid);
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
@@ -312,15 +314,8 @@ export const bindRepository = (
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
       remoteSha: remoteTrackingOid ?? pushState.remoteSha,
-      // Counted only when there is something to count. The comparison above is
-      // two oids; the count is a log walk, and paying for it on every edit to
-      // learn "zero" would be the expensive way to say nothing.
-      commitsAhead: hasCommitsAhead
-        ? await countCommitsAhead(workspaceId, repositoryId, current)
-        : 0,
-      // Cheap in the same way and for the same reason: both walk refs that are
-      // already on disk, and neither reaches the network to do it.
-      incoming: await countCommitsBehind(workspaceId, repositoryId, current),
+      commitsAhead: aheadCount,
+      incoming: behindCount,
     });
   };
 
@@ -380,10 +375,12 @@ export const bindRepository = (
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
-  const writeStore = async () => {
+  const writeStore = async (): Promise<void> => {
     const { text, markWritten } = unwritten.buildWrite();
     await writeFile(workspaceId, repositoryId, designPath, text);
     markWritten();
+    // A slow write ends after the board went on, and the disk then has the older text.
+    if (unwritten.hasAny()) await writeStore();
   };
 
   const ready = enqueue(async () => {
@@ -477,6 +474,9 @@ export const bindRepository = (
     if (state.design === previous.design && state.workload === previous.workload) return;
     const markWriteLanded = markWritePending();
     void enqueue(async () => {
+      // A drag asks for a write with each move of the pointer, and one write takes all of them. A file
+      // that was only put on the board is on disk as it is.
+      if (!unwritten.hasAny()) return;
       try {
         await writeStore();
       } finally {
@@ -626,6 +626,8 @@ export const bindRepository = (
         if (adopted === undefined) return;
         const design = isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design;
         unwritten.load({ design, workload: adopted.workload });
+        // The file has their cards and paths, and the board has the ones of this copy.
+        if (isSidecarOnly) await writeStore();
       },
     );
 
@@ -803,12 +805,14 @@ export const bindRepository = (
 
       // A commit is several files, and a page that goes in the middle of them loses it.
       const markCommitLanded = markWritePending();
-      const oid = await commit(workspaceId, repositoryId, message, author).finally(
-        markCommitLanded,
-      );
+      const made: { oid: string | undefined } = { oid: undefined };
+      // In its turn, so the edits that were made before it are in the files.
+      await runInQueue(async () => {
+        made.oid = await commit(workspaceId, repositoryId, message, author);
+      }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.
-      if (oid === undefined) return false;
+      if (made.oid === undefined) return false;
 
       await refresh();
       return sendUnpushed();

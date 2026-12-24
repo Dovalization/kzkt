@@ -11,7 +11,10 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 interface StoreWrite {
   text: string;
-  /** Called once the text is on disk. */
+  /**
+   * Called once the text is on disk, whatever the disk had before. Where the board went on meanwhile,
+   * or got another file, `hasAny` says so after it.
+   */
   markWritten: () => void;
 }
 
@@ -55,16 +58,14 @@ export const createUnwrittenEdits = (
     const state = store.getState();
     const { mark } = written;
     const isSameLog = state.base === mark.base;
-    const since = removeCancelledEntries(
-      state.history.filter((entry) => !isSameLog || entry.logPosition > mark.position),
-    );
+    const since = state.history.filter((entry) => !isSameLog || entry.logPosition > mark.position);
     const last = isSameLog
       ? state.history.find((entry) => entry.logPosition === mark.position)
       : undefined;
-    const isLastChanged =
-      last !== mark.entry && !since.some((entry) => entry.undoesLogPosition === mark.position);
 
-    const edits = isLastChanged && last !== undefined ? [last, ...since] : since;
+    // What came after it can take it back or give it back, and each of those needs the entry first.
+    const edits =
+      last === undefined || last === mark.entry ? removeCancelledEntries(since) : [last, ...since];
     return edits.map(({ command, label, logPosition }) => ({
       command,
       label,
@@ -74,7 +75,8 @@ export const createUnwrittenEdits = (
   const hasNewWorkload = () => store.getState().workload !== written.mark.workload;
 
   return {
-    hasAny: () => listEdits().length > 0 || hasNewWorkload(),
+    hasAny: () =>
+      store.getState().base !== written.mark.base || listEdits().length > 0 || hasNewWorkload(),
 
     buildWrite: () => {
       const { design, workload } = store.getState();
@@ -82,8 +84,7 @@ export const createUnwrittenEdits = (
       return {
         text: buildDesignFile(design, workload),
         markWritten: () => {
-          // A file that came while this text was on its way started another log.
-          if (store.getState().base === mark.base) written.mark = mark;
+          written.mark = mark;
         },
       };
     },

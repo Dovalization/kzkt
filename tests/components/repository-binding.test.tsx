@@ -90,6 +90,7 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
 });
 
 import { bindRepository } from "@/components/canvas/repository-binding";
+import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
 import { readFile } from "@/workspace/storage/working-tree";
 
@@ -213,7 +214,9 @@ const bound = async () => {
     remote: { ...HOME.remote, text },
   };
 
-  const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }));
+  const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+    unwritten: createUnwrittenEdits(store),
+  });
   await binding.ready;
 
   return { store, seen, binding, nodeId, home };
@@ -448,7 +451,9 @@ describe("reopening a design that has uncommitted work", () => {
       buildDefaultWorkload(nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
-    const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }));
+    const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(reopened),
+    });
     await binding.ready;
 
     // The edit is still there and still uncommitted. Writing the store over the
@@ -481,7 +486,9 @@ describe("reopening a design that has uncommitted work", () => {
       release.open = resolve;
     });
 
-    const binding = bindRepository(reopened, home, () => {});
+    const binding = bindRepository(reopened, home, () => {}, {
+      unwritten: createUnwrittenEdits(reopened),
+    });
     await reached;
     edit(reopened);
     held.gate = undefined;
@@ -942,6 +949,7 @@ describe("when the remote has moved", () => {
         },
       },
       (snapshot) => seen.push({ ...snapshot }),
+      { unwritten: createUnwrittenEdits(reopened) },
     );
     await binding.ready;
 
@@ -987,6 +995,7 @@ describe("when the remote has moved", () => {
       reopened,
       { ...first.home, remote: { ...first.home.remote, headSha: sha, text: remote } },
       () => undefined,
+      { unwritten: createUnwrittenEdits(reopened) },
     );
     await binding.ready;
 
