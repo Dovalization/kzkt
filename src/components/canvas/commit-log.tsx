@@ -7,6 +7,8 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
+import { showFailure } from "@/components/workspace/show-failure";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
@@ -133,6 +135,11 @@ export function CommitLog() {
       }))
       .then(({ found, held }) => {
         if (live.mounted) setLog({ entries: found, held, readAt: Date.now() });
+      })
+      .catch((error: unknown) => {
+        if (live.mounted) {
+          showFailure({ title: "Could not read the history", error: readCaughtError(error) });
+        }
       });
 
     return () => {

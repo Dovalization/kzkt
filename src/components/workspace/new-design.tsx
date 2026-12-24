@@ -26,7 +26,8 @@ import { showFailure } from "@/components/workspace/show-failure";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
-import { readCaughtError } from "@/shared/errors/to-app-error";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
@@ -142,6 +143,8 @@ export function NewDesign({
   const [title, setTitle] = useState("");
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
+  /** Why the repositories are not in the list. */
+  const [listingError, setListingError] = useState<AppError>();
   const [isCreating, setIsCreating] = useState(false);
   const [failure, setFailure] = useState<{
     error: AppError;
@@ -159,17 +162,32 @@ export function NewDesign({
     };
   }, []);
 
+  /** Nothing is kept of a question that failed, so the next opening asks again. */
+  const askForTargets = () => {
+    setListingError(undefined);
+    void fetchTargets()
+      .then((answer) => {
+        if (answer.success && answer.data.kind !== "unavailable") {
+          setTargets(answer.data);
+          return;
+        }
+        const error = answer.success
+          ? toAppError(new AppFailure("repository-unavailable"))
+          : answer.error;
+        announceIfSignedOut(error);
+        setListingError(error);
+      })
+      .catch((error: unknown) => {
+        setListingError(readCaughtError(error));
+      });
+  };
+
   /** The window stays for as long as the design is being made. */
   const onOpenChange = (open: boolean) => {
     if (isCreating) return;
     setIsOpen(open);
     if (open) setFailure(undefined);
-    if (!open || targets !== undefined) return;
-
-    void fetchTargets().then((answer) => {
-      if (!answer.success) announceIfSignedOut(answer.error);
-      setTargets(answer.success ? answer.data : { kind: "unavailable" });
-    });
+    if (open && targets === undefined) askForTargets();
   };
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
@@ -279,6 +297,14 @@ export function NewDesign({
       .querySelectorAll<HTMLButtonElement>('[role="radio"]')
       [values.indexOf(next)]?.focus();
   };
+
+  // Somebody with no connection has no repositories to miss.
+  const shownListingError = isNothingConnected ? undefined : listingError;
+  const askAgain = (
+    <Button variant="outline" size="sm" onClick={askForTargets}>
+      Try again
+    </Button>
+  );
 
   const failureAction = failure && (
     <FailureAction error={failure.error} repository={failure.repository} />
@@ -413,6 +439,13 @@ export function NewDesign({
 
         {failure && !isNameTaken && (
           <FailureMessage title={CREATE_FAILED} error={failure.error} action={failureAction} />
+        )}
+        {shownListingError && (
+          <FailureMessage
+            title="Could not list your repositories"
+            error={shownListingError}
+            action={<FailureAction error={shownListingError} controls={{ retry: askAgain }} />}
+          />
         )}
 
         <DialogFooter>

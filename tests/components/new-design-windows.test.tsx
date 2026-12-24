@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { NewDesign } from "@/components/workspace/new-design";
 
+import type { PublishTargets } from "@/app/designs/actions";
+import type { Result } from "@/shared/utils/result";
+
 const createDesignInRepository = vi.hoisted(() => vi.fn());
 vi.mock("@/workspace/storage/new-design", () => ({ createDesignInRepository }));
 const push = vi.hoisted(() => vi.fn());
@@ -186,5 +189,38 @@ describe.each(Object.entries(WINDOWS))("%s", (_name, designWindow) => {
     await end();
 
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the list of repositories in New design", () => {
+  it("is asked for again after a question that got no answer", async () => {
+    const user = userEvent.setup();
+    const listed = {
+      kind: "listed" as const,
+      targets: [{ ...TARGET, defaultBranch: "main", isPrivate: true }],
+      choosable: [],
+    };
+    const fetchTargets = vi
+      .fn<() => Promise<Result<PublishTargets>>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ success: true, data: listed });
+    render(
+      <NewDesign
+        store={{ workspaceId: "w", addressSegment: "public" }}
+        author={AUTHOR}
+        gitProviders={[{ gitProvider: "github", isConnected: true }]}
+        storage={{ persist: async () => true, persisted: async () => true }}
+        fetchTargets={fetchTargets}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "New design" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not list your repositoriesThere is no connection to the server.",
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("radio", { name: /acme/ })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

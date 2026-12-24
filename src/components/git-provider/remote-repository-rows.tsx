@@ -5,8 +5,11 @@ import { useEffect, useState } from "react";
 import { sceneHref } from "@/app/scenes";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
+import { showFailure } from "@/components/workspace/show-failure";
 import { RepositoryRow } from "@/components/workspace/workspace-list";
 import { getRepositoryName, getRepositoryOwner } from "@/git-provider/repository";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { toRepositoryId } from "@/workspace/repository";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
@@ -43,11 +46,15 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
   }, [workspaceId]);
 
   const forget = (id: string) => {
-    void removeRepository(workspaceId, id).then((isGone) => {
-      if (!isGone) return;
-      removeRecentDesigns(workspaceId, id);
-      setHeld((current) => new Map([...current].filter(([each]) => each !== id)));
-    });
+    void removeRepository(workspaceId, id)
+      .then((isGone) => {
+        if (!isGone) throw new AppFailure("storage-failed");
+        removeRecentDesigns(workspaceId, id);
+        setHeld((current) => new Map([...current].filter(([each]) => each !== id)));
+      })
+      .catch((error: unknown) => {
+        showFailure({ title: "Could not remove the repository", error: readCaughtError(error) });
+      });
   };
 
   return (
