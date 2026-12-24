@@ -261,13 +261,13 @@ describe("the marks beside the figures", () => {
       .queryAllByRole("button", { name: /^Why / })
       .map((mark) => mark.getAttribute("aria-label") ?? "");
 
-  it("are absent on a healthy node", () => {
+  it("are only the mark of Cost on a healthy node, which says what a unit is", () => {
     open({ scenarioId: "checkout.fan-out", nodeId: "orders", trafficFactor: 1 });
 
-    expect(marks()).toEqual([]);
+    expect(marks()).toEqual([expect.stringMatching(/^Why Cost is [\d.]+ units?$/)]);
   });
 
-  it("are absent on a node that answers nothing", () => {
+  it("are only the mark of Cost on a node that answers nothing", () => {
     open({
       scenarioId: "checkout.fan-out",
       nodeId: "records",
@@ -275,17 +275,18 @@ describe("the marks beside the figures", () => {
       patch: { replicas: 0 },
     });
 
-    expect(marks()).toEqual([]);
+    expect(marks()).toEqual(["Why Cost is 0 units"]);
   });
 
-  it("say which replicas a grown fleet pays for", async () => {
+  it("say what each replica costs, how many run, and what a unit is", async () => {
     open({ scenarioId: "checkout.fan-out", nodeId: "mailer", trafficFactor: 4 });
     expect(marks()).toEqual(["Why Cost is 6 units"]);
 
     await userEvent.click(screen.getByRole("button", { name: /^Why Cost/ }));
     const panel = within(await screen.findByRole("dialog", { name: "Cost" }));
-    expect(panel.getByText("Replicas running").nextSibling).toHaveTextContent("5");
-    expect(panel.getByText("Replicas set").nextSibling).toHaveTextContent("3 to 30");
+    expect(panel.getByText("Each replica").nextSibling).toHaveTextContent(/^1\.2 units$/);
+    expect(panel.getByText("Running").nextSibling).toHaveTextContent(/^5 replicas$/);
+    expect(panel.getByText("One unit is what one replica of an app server costs.")).toBeVisible();
   });
 
   const readErrorsPanel = async () => {

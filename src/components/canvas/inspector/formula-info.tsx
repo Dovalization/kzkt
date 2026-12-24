@@ -18,13 +18,15 @@ import type { ResultUnit } from "./formula-numbers";
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 interface FormulaInfoProps {
   /** What the formula works out. It names the button: "Formula for utilisation". */
   subject: string;
   /** The figure's name, dotted, in the place of the ⓘ, and the title of the panel. */
   label: string;
+  /** The mark that the board gives the figure, at the left of the title bar. */
+  icon?: ReactElement | undefined;
   /** What follows the formula in the same panel, as the rates that it was worked out from. */
   after?: ReactNode;
   derivation: Derivation;
@@ -43,6 +45,7 @@ interface FormulaInfoProps {
 export function FormulaInfo({
   subject,
   label,
+  icon,
   after,
   derivation,
   resultUnit,
@@ -64,7 +67,7 @@ export function FormulaInfo({
     >
       {(close) => (
         <PanelCard data-slot="formula-panel">
-          <PanelCardHeader>
+          <PanelCardHeader {...(icon && { icon })}>
             <PanelCardTitle>{label}</PanelCardTitle>
             <PanelCardFigure>{result}</PanelCardFigure>
           </PanelCardHeader>

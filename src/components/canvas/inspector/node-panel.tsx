@@ -6,6 +6,7 @@ import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-source
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
+import { Activity } from "lucide-react";
 
 import { findNodeCause } from "@/board/node-cause";
 import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
@@ -155,6 +156,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <FormulaInfo
         subject="Formula for utilisation"
         label={label}
+        icon={<Activity aria-hidden />}
         after={<OfferedRows state={state} />}
         derivation={state.derivation}
         resultUnit="percent"
@@ -238,7 +240,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           label: "Cost",
           value: formatCostUnits(state.costUnits),
           mark: costTier && <ConfidenceMark {...costTier} />,
-          source: buildCostSource({ node, state }),
+          source: buildCostSource({ component, state }),
         },
       ]
     : [];
