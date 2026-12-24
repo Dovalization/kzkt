@@ -26,6 +26,9 @@ const CODE_OF_STATUS: ReadonlyMap<number, AppErrorCode> = new Map([
 const NO_ANSWER_MESSAGE =
   /^(?:failed to fetch|network ?error|load failed|fetch failed|the network connection was lost)/i;
 
+/** `isomorphic-git` names what it did not find: an object here, and a branch or a path otherwise. */
+const GIT_OBJECT_NAME = /^[0-9a-f]{40}$/;
+
 /** What a Git provider says where the branch moved while the push was on its way. */
 const MOVED_BRANCH = /fast-forward|fetch first|failed to update ref/i;
 
@@ -98,6 +101,9 @@ const read = (error: unknown): Reading => {
   if (code === HTTP_ERROR) return readHttpError(foreign);
   if (code === "PushRejectedError") return { code: "newer-commits" };
   if (code === "GitPushError") return readPushError(foreign);
+  if (code === "NotFoundError" && GIT_OBJECT_NAME.test(toText(foreign.data.what))) {
+    return { code: "history-incomplete", said: message };
+  }
   if (name === "RepositorySilentError") return { code: "repository-silent" };
   if (name === "TypeError" && NO_ANSWER_MESSAGE.test(message)) return { code: "no-network" };
 
