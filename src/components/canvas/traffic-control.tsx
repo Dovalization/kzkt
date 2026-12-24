@@ -70,7 +70,7 @@ export function TrafficControl() {
     >
       <span className="flex items-center gap-1.5">
         <Activity aria-hidden className="size-3.5 shrink-0" />
-        <span className="font-mono text-foreground">
+        <span data-figure="total" className="font-mono text-foreground">
           <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
         </span>
         {isRateAssumed && (
@@ -102,7 +102,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
     const isAllWrites = writePercent === 100;
     return (
       <span className="flex items-center gap-1.5">
-        <span className="font-mono text-foreground">
+        <span data-figure="read-share" className="font-mono text-foreground">
           <LiveFigure width={4}>{`${String(isAllWrites ? 100 : 100 - writePercent)}%`}</LiveFigure>
         </span>
         <span>{isAllWrites ? "writes" : "reads"}</span>
@@ -117,7 +117,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
           <RequestClassKindTag isNamed kind={entry.kind} />
           {/* Before its own figure, where it cannot read as the next one's (A25). */}
           {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
-          <span className="font-mono text-foreground">
+          <span data-figure={`rate-${entry.requestClassId}`} className="font-mono text-foreground">
             <LiveFigure width={5}>{formatRps(entry.rps)}</LiveFigure>
           </span>
         </span>

@@ -83,20 +83,22 @@ and `InspectorSheetButton`. `src/stories/canvas/PageWidths.stories.tsx` checks t
 390 px.
 
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
-The bar is a container, and its own width decides. Below 1,352 px it drops "Slowest" and the
-class name. Below 1,129 px it drops "of the N% answered". Below 914 px it drops the word "errors"
-and keeps the red share. Below 845 px the gap between the pieces goes from 16 px to 8 px.
+The bar is a container, and its own width decides. Below 1,068 px it drops "Slowest" and the
+request name. Below 891 px it drops the p50. Below 804 px it drops the word "errors" and keeps
+the red share. Below 763 px the gap between the pieces goes from 16 px to 8 px.
 
-The bar holds one row down to 769 px. A wider bar loses nothing. The title of the readings keeps
-the class name and the share answered, so no figure loses its meaning. A screen reader still reads
+Each figure has a place of a fixed width, so a run of the traffic moves nothing. A request name
+longer than 16 characters is cut with a mark. The note on the readings keeps the whole name and
+the share of the requests that are answered, so no figure loses its meaning. A screen reader still reads
 each word that the bar gives up. Each width is the narrowest
 one-row width of the bar in the state before it, plus 4 px. The corpus scenarios at ×16 and
 checkout at ×6 gave the measurements.
 
-The sweep controls sit in the traffic bar. A panel over the board would hide what the sweep shows.
+The controls of a sweep sit in the traffic strip, left of the slider: Play, which is Stop while a
+run goes, and Loop. The slider is the progress of the run. A run stops when the strip closes.
 
 **The traffic strip is a panel over the top of the board** _(decided 2026-12-19)_. The chip in the
-traffic bar opens it. It holds the slider, the base rate, the request classes, the entry point
+traffic bar opens it. It holds the controls of a sweep, the factor with the rate under it, the slider, the base rate, the request classes, the entry point
 and Details. It is as wide as the board's cell. It has one row when the strip is 90 rem wide or
 more, and two rows when it is narrower. The strip decides this from its own width, not from the
 window. It reports its height as `--traffic-strip-height`. The inspector and the scenario panel

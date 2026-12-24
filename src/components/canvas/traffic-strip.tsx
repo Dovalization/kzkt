@@ -10,13 +10,15 @@ import {
   withoutRpsSource,
   withRps,
 } from "kzkt/simulation/workload";
-import { ChevronDown, Play, X } from "lucide-react";
+import { ChevronDown, Play, Repeat, Square, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Noted } from "@/components/ui/noted";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { formatFactor, formatRps } from "@/shared/lib/format";
+import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatFactor } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { HeadroomPanel, useSweepPlay } from "./headroom";
@@ -28,10 +30,10 @@ import { BaseRatePanel } from "./inspector/base-rate-panel";
 import { FieldSelect } from "./inspector/field-select";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { LiveFigure } from "./live-figure";
 import { components } from "./registry";
 import { RequestClassLatencies, useAnsweredNote } from "./request-class-latency";
-import { useScenario, useSolution, useSolveInput } from "./solution-provider";
+import { useScenario, useSolveInput } from "./solution-provider";
+import { TrafficReadout } from "./traffic-readout";
 
 /**
  * Where the slider can go. 8x is the milestone's own saturation case. The step is the
@@ -84,7 +86,6 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     ceilingFactor: TRAFFIC.max,
   });
   const scenario = useScenario();
-  const solution = useSolution();
   const { workload, design } = useSolveInput();
   const stripRef = useRef<HTMLElement>(null);
   const baseRateId = useId();
@@ -133,7 +134,6 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const rateSource = workload.provenance?.rps?.source;
   const isRateAssumed = rateSource === "assumed";
-  const readout = `${formatFactor(trafficFactor)} = ${formatRps(solution.system.totalRps)} rps`;
   const requestClassesText = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
     : `${String(workload.requestClasses.length)} requests`;
@@ -162,28 +162,16 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
       aria-label="Traffic"
       className="traffic-strip @container border-b border-border bg-card/90 backdrop-blur-sm"
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-5 gap-y-4 px-4 pt-2.5 pb-3 @min-[90rem]:grid-cols-[auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
-        <Button variant="outline" disabled={isSweeping} onClick={play} className="gap-1.5">
-          <Play aria-hidden className="size-3.5" />
-          {isSweeping ? "Running…" : "Play"}
-        </Button>
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-5 gap-y-4 px-4 pt-2.5 pb-3 @min-[90rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
+        <SweepControls onPlay={play} />
+
+        <TrafficReadout />
 
         {/*
-          A label row and a control row, as each field beside it. `--thumb` is the width of the
-          thumb: its centre moves from half of it to the track's end less half of it, and the
-          marks and the numbers take the same path.
+          `--thumb` is the width of the thumb: its centre moves from half of it to the track's end
+          less half of it, and the marks and the numbers take the same path.
         */}
-        <div className="flex min-w-0 flex-col gap-1 [--thumb:1rem]">
-          <span className="flex h-5 items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Traffic</span>
-            <Noted
-              note="The multiple of the base rate, and the rps that enters the design at it."
-              className="font-mono text-foreground"
-            >
-              <LiveFigure width={16}>{readout}</LiveFigure>
-            </Noted>
-          </span>
-
+        <div className="min-w-0 [--thumb:1rem]">
           <div className="relative h-8">
             <input
               type="range"
@@ -208,7 +196,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="col-span-3 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
+        <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
             <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
               <BaseRatePanel source={rateSource} onConfirm={handleConfirmRate} />
@@ -304,7 +292,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           size="icon"
           aria-label="Close the traffic strip"
           onClick={onClose}
-          className="col-start-3 row-start-1 @min-[90rem]:col-auto @min-[90rem]:row-auto"
+          className="col-start-4 row-start-1 @min-[90rem]:col-auto @min-[90rem]:row-auto"
         >
           <X aria-hidden />
         </Button>
@@ -326,4 +314,57 @@ function BaseRateField({ id, disabled }: { id: string; disabled: boolean }) {
   };
 
   return <BaseRateInput id={id} workload={workload} disabled={disabled} onRateChange={writeRate} />;
+}
+
+/**
+ * Play, or Stop while a run goes, and whether a run starts again at its end. One place and one
+ * size for each, so a run moves nothing.
+ */
+function SweepControls({ onPlay }: { onPlay: () => void }) {
+  const interaction = useInteractionStore();
+  const isSweeping = useInteraction((state) => state.sweep !== undefined);
+  const isLooping = useInteraction((state) => state.isSweepLooping);
+  const runLabel = isSweeping ? "Stop" : `Play the traffic from 1× to ${formatFactor(TRAFFIC.max)}`;
+
+  const handleRun = (): void => {
+    if (isSweeping) interaction.getState().stopSweep();
+    else onPlay();
+  };
+  const handleLoop = (isOn: boolean): void => {
+    interaction.getState().setSweepLoop(isOn);
+  };
+
+  return (
+    <TooltipProvider>
+      <div className="flex h-8 items-center gap-4">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button variant="outline" size="icon" aria-label={runLabel} onClick={handleRun} />
+            }
+          >
+            {isSweeping ? (
+              <Square aria-hidden className="size-3 fill-current" />
+            ) : (
+              <Play aria-hidden />
+            )}
+          </TooltipTrigger>
+          <TooltipContent>{runLabel}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Switch
+                icon={Repeat}
+                aria-label="Loop"
+                checked={isLooping}
+                onCheckedChange={handleLoop}
+              />
+            }
+          />
+          <TooltipContent>Start again at the end</TooltipContent>
+        </Tooltip>
+      </div>
+    </TooltipProvider>
+  );
 }

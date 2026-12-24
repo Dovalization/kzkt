@@ -38,11 +38,11 @@ export const UnderLoad: Story = {
 };
 
 /**
- * Past the point where the system refuses requests, the latency has a population: the p99
- * beside it is of the traffic that the system is still answering. The share says how much
- * that is, so a p99 that falls while the errors climb reads as what it is.
+ * Past the point where the system refuses requests, the latency has a population: the p50 and
+ * the p99 are of the traffic that the system still answers. The note on the readings says how
+ * much that is, and the bar keeps one shape.
  */
-export const SaysWhatShareIsAnswered: Story = {
+export const SaysWhatShareIsAnsweredInTheNote: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16 })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -50,16 +50,12 @@ export const SaysWhatShareIsAnswered: Story = {
     // The traffic factor is applied by an effect, so the share arrives a render after the bar.
     await waitFor(
       () =>
-        expect(canvasElement.querySelector('[data-reading="answered"]')).toHaveTextContent(
-          /^of the \d+(\.\d)?% answered$/,
-        ),
+        expect(
+          canvas.getByText(/of the \d+(\.\d)?% of the requests that are answered\.$/),
+        ).toBeInTheDocument(),
       AFTER_THE_SOLVE,
     );
-    // The row keeps the shape it has below the floor: the p50, then the p99 with its share.
-    await expect(canvas.getByText(/^p50/)).toBeVisible();
-    await expect(canvas.getByText(/^p99/)).toHaveTextContent(
-      /^p99 \S+ of the \d+(\.\d)?% answered$/,
-    );
+    await expect(canvas.getByText(/^p99/)).toHaveTextContent(/^p99 \S+$/);
   },
 };
 
@@ -139,21 +135,8 @@ const expectGivenUpButAnnounced = async (element: HTMLElement): Promise<void> =>
 /** What a screen reader gets from the bar, at any width: every word, whether it shows or not. */
 const expectEveryWordAnnounced = async (bar: HTMLElement): Promise<void> => {
   await expect(bar).toHaveTextContent(/Slowest: \S/);
-  await expect(bar).toHaveTextContent(/of the \d+(\.\d)?% answered/);
   await expect(bar).toHaveTextContent(/\d+(\.\d)?% errors/);
 };
-
-/** The width between the p99 and the words of the share, which should be one space and no more. */
-const readSpaceBeforeShare = (answeredWords: HTMLElement): number => {
-  const latency = answeredWords.previousSibling?.previousSibling;
-  if (!latency) throw new Error("the share has no latency before it");
-
-  const range = document.createRange();
-  range.selectNodeContents(latency);
-  return answeredWords.getBoundingClientRect().left - range.getBoundingClientRect().right;
-};
-
-const ONE_SPACE_MAX_PX = 12;
 
 const readReading = (canvasElement: HTMLElement, name: string): HTMLElement => {
   const reading = canvasElement.querySelector<HTMLElement>(`[data-reading="${name}"]`);
@@ -169,73 +152,51 @@ const readBar = (canvasElement: HTMLElement) => {
   if (!row) throw new Error("the traffic bar has no row");
 
   const errorsWord = canvas.getByText(/errors$/);
-  const errorsFigure = errorsWord.parentElement;
+  const errorsFigure = errorsWord.previousElementSibling as HTMLElement | null;
   if (!errorsFigure) throw new Error("the word errors has no figure beside it");
 
   return {
     bar,
     columnGap: getComputedStyle(row).columnGap,
     slowestClass: readReading(canvasElement, "slowest-class"),
-    answeredWords: readReading(canvasElement, "answered"),
     errorsWord,
     errorsFigure,
     readingsNote: canvas.getByText(/^The request with the slowest p99 is \S/),
   };
 };
 
-/** At 1,500 px and wider the bar says everything, and the p99 and its share read as one phrase. */
+const waitForTheSolve = async (canvasElement: HTMLElement): Promise<void> => {
+  await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible(), AFTER_THE_SOLVE);
+};
+
+const loadedBar = (className: string) => [
+  canvasHarness({ scene: designScene(), trafficFactor: 16, className }),
+];
+
+/** From 1,068 px the bar says everything. */
 export const AtFullWidth: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1500px]" })],
+  decorators: loadedBar("w-[1100px]"),
   play: async ({ canvasElement }) => {
-    await waitFor(
-      () => expect(readBar(canvasElement).answeredWords).toBeVisible(),
-      AFTER_THE_SOLVE,
-    );
+    await waitForTheSolve(canvasElement);
     const bar = readBar(canvasElement);
 
     await expectOnScreen(bar.slowestClass);
     await expectOnScreen(within(canvasElement).getByText(/^p50/));
-    await expectOnScreen(bar.answeredWords);
     await expectOnScreen(bar.errorsWord);
-    await expect(readSpaceBeforeShare(bar.answeredWords)).toBeLessThan(ONE_SPACE_MAX_PX);
     await expectEveryWordAnnounced(bar.bar);
     await expect(bar.columnGap).toBe("16px");
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },
 };
 
-/** The slowest class goes first, and the p50 and the p99 still read as on a calm row, with the share after the p99. */
+/** The slowest class goes first. */
 export const WithoutTheSlowestClass: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1350px]" })],
+  decorators: loadedBar("w-[1000px]"),
   play: async ({ canvasElement }) => {
-    await waitFor(
-      () => expect(readBar(canvasElement).answeredWords).toBeVisible(),
-      AFTER_THE_SOLVE,
-    );
+    await waitForTheSolve(canvasElement);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.slowestClass);
-    await expectOnScreen(within(canvasElement).getByText(/^p50/));
-    await expectOnScreen(bar.answeredWords);
-    await expectOnScreen(bar.errorsWord);
-    await expect(readSpaceBeforeShare(bar.answeredWords)).toBeLessThan(ONE_SPACE_MAX_PX);
-    await expectEveryWordAnnounced(bar.bar);
-    await expect(bar.readingsNote).toHaveTextContent(
-      /The p50 and the p99 are of the \d+(\.\d)?% of the requests that are answered\.$/,
-    );
-    await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
-  },
-};
-
-/** Then the words of the share, which leaves the p50 and the p99. */
-export const WithoutTheWordsOfTheShare: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1180px]" })],
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible(), AFTER_THE_SOLVE);
-    const bar = readBar(canvasElement);
-
-    await expectGivenUpButAnnounced(bar.slowestClass);
-    await expectGivenUpButAnnounced(bar.answeredWords);
     await expectOnScreen(within(canvasElement).getByText(/^p50/));
     await expectOnScreen(bar.errorsWord);
     await expectEveryWordAnnounced(bar.bar);
@@ -245,12 +206,11 @@ export const WithoutTheWordsOfTheShare: Story = {
 
 /** Then the p50, which leaves the p99. */
 export const WithoutTheP50: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1020px]" })],
+  decorators: loadedBar("w-[850px]"),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible(), AFTER_THE_SOLVE);
+    await waitForTheSolve(canvasElement);
     const bar = readBar(canvasElement);
 
-    await expectGivenUpButAnnounced(bar.answeredWords);
     await expectGivenUpButAnnounced(within(canvasElement).getByText(/^p50/));
     await expectOnScreen(bar.errorsWord);
     await expectEveryWordAnnounced(bar.bar);
@@ -260,12 +220,11 @@ export const WithoutTheP50: Story = {
 
 /** Then the word errors, and the red share stays. */
 export const WithoutTheWordErrors: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[880px]" })],
+  decorators: loadedBar("w-[780px]"),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible(), AFTER_THE_SOLVE);
+    await waitForTheSolve(canvasElement);
     const bar = readBar(canvasElement);
 
-    await expectGivenUpButAnnounced(bar.answeredWords);
     await expectGivenUpButAnnounced(bar.errorsWord);
     await expectOnScreen(bar.errorsFigure);
     await expectEveryWordAnnounced(bar.bar);
@@ -276,9 +235,9 @@ export const WithoutTheWordErrors: Story = {
 
 /** Last the gap between the pieces, from 16 to 8 px. */
 export const WithTheGapClosed: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[800px]" })],
+  decorators: loadedBar("w-[750px]"),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible(), AFTER_THE_SOLVE);
+    await waitForTheSolve(canvasElement);
     const bar = readBar(canvasElement);
 
     await expectGivenUpButAnnounced(bar.errorsWord);
@@ -288,16 +247,15 @@ export const WithTheGapClosed: Story = {
   },
 };
 
-/** A calm row gives up its p50 at the same width, so it stays on one row down to 800 px too. */
+/** A calm row gives up the same words at the same widths, so it stays on one row too. */
 export const CalmAtTheNarrowest: Story = {
-  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 1, className: "w-[800px]" })],
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 1, className: "w-[750px]" })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const bar = canvasElement.querySelector<HTMLElement>("header.traffic-bar");
     if (!bar) throw new Error("the story shows no traffic bar");
 
     await waitFor(() => expect(canvas.getByText(/^p50/)).toBeVisible());
-    await expect(canvasElement.querySelector('[data-reading="answered"]')).toBeNull();
     await expectGivenUpButAnnounced(canvas.getByText(/^p50/));
     await expect(bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },
