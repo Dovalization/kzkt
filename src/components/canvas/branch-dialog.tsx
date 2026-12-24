@@ -31,7 +31,7 @@ import { toBranchName } from "@/git-provider/commit-message";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 
 import type { AppError } from "@/shared/errors/app-error";
-import type { ChangeEvent, KeyboardEvent, ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 
 /**
  * Naming a branch, with the derived name already in the field.
@@ -236,7 +236,10 @@ export function BranchDialog({
               disabled={branches.length <= 1 || isDirty}
               onValueChange={onFromChange}
             >
-              <SelectTrigger aria-labelledby={fromLabelId} className="w-full data-[size=default]:h-9">
+              <SelectTrigger
+                aria-labelledby={fromLabelId}
+                className="w-full data-[size=default]:h-9"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

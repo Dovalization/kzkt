@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import { expect, screen } from "storybook/test";
 
 import { FieldSelect } from "@/components/canvas/inspector/field-select";
@@ -85,7 +86,9 @@ const LINES = [
 
 /** An option whose name does not say what it does has a line, and a quieter one for a limit. */
 export const WithLines: Story = {
-  render: () => <FieldSelect value="none" options={LINES} onValueChange={() => {}} />,
+  render: () => (
+    <FieldSelect ariaLabel="Fallback" value="none" options={LINES} onValueChange={() => {}} />
+  ),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("combobox"));
 
