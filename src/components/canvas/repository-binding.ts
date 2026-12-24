@@ -7,6 +7,7 @@ import {
   conflictAnswers,
   readMergeBase,
   toOtherDesignFailure,
+  toUncommittedFailure,
 } from "@/components/canvas/conflict-resolution";
 import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { pendingHistory } from "@/design/store";
@@ -63,7 +64,7 @@ import {
 import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failure";
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
-import { initialSnapshot } from "./repository-snapshot";
+import { initialSnapshot, splitChanges } from "./repository-snapshot";
 import { createWriteQueue } from "./write-queue";
 
 import type { RepositoryActions } from "./repository-actions";
@@ -161,9 +162,9 @@ export const bindRepository = (
   { unwritten, keepsStore = false, after }: BindOptions,
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
-  // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
-  // HEAD is actually on within the first tick.
+  // `main` for a repository with no remote, until the first `refresh` reads where HEAD is.
   const openedAt = remote?.branch ?? "main";
+  const ownPath = remote === undefined ? undefined : designPath;
 
   /*
    * The mutable state, in a const-owned object rather than bindings that
@@ -180,7 +181,6 @@ export const bindRepository = (
   };
 
   const readFacts = () => readErrorFacts(remote, pushState.branch);
-
   /** The refusal of a push that waits for a choice, held while the remote cannot be reached. */
   const heldRefusal = { failure: undefined as RepositoryProblem | undefined };
 
@@ -243,6 +243,7 @@ export const bindRepository = (
         isDesignAbsent: pushState.isDesignAbsent,
       }),
       changes: pushState.changes,
+      otherChanges: pushState.otherChanges,
       uncommittedText: pushState.uncommittedText,
       branches: pushState.branches,
       remoteBranches: pushState.remoteBranches,
@@ -307,7 +308,7 @@ export const bindRepository = (
     const isDesignAbsent = onDisk === undefined && localHead !== undefined;
 
     publish({
-      changes: pending,
+      ...splitChanges(pending, ownPath),
       uncommittedText: pending.some(({ path }) => path === designPath) ? onDisk : undefined,
       /*
        * **The union, which is what a clone made possible.** `listBranches` is
@@ -699,7 +700,7 @@ export const bindRepository = (
     }
 
     await refresh();
-    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+    throw toUncommittedFailure(pushState);
   };
 
   const assertReadableBranch = async (name: string): Promise<void> => {
@@ -818,7 +819,7 @@ export const bindRepository = (
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
         await boardFile.writeUnwritten();
-        made.oid = await commit(workspaceId, repositoryId, message, author);
+        made.oid = await commit(workspaceId, repositoryId, message, author, ownPath);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.

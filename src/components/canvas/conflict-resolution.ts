@@ -14,6 +14,7 @@ import {
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
+import type { LocalRepositorySnapshot } from "@/components/canvas/repository-snapshot";
 import type { RepositoryId } from "@/workspace/repository";
 import type { CommitAuthor } from "@/workspace/storage/history";
 
@@ -140,6 +141,18 @@ const NO_OTHER_VERSION = "There is no other version to choose from.";
 /** For a file that both sides changed, and that no choice about the design on the board settles. */
 export const toOtherDesignFailure = ([path = ""]: readonly string[]): AppFailure =>
   new AppFailure("other-design-differs", { designName: toDesignName(path) });
+
+/** For work that a step would write over. This design first, because the person is at it. */
+export const toUncommittedFailure = ({
+  branch,
+  changes,
+  otherChanges,
+}: Pick<LocalRepositorySnapshot, "branch" | "changes" | "otherChanges">): AppFailure => {
+  const [other] = changes.length > 0 ? [] : otherChanges;
+  return other === undefined
+    ? new AppFailure("uncommitted-changes", { branch })
+    : new AppFailure("other-design-uncommitted", { designName: toDesignName(other.path) });
+};
 
 interface TheirStep {
   run: () => Promise<unknown>;

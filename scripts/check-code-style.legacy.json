@@ -541,7 +541,6 @@
       "ConflictDialog": 2
     },
     "src/components/canvas/git-controls.tsx": {
-      "BranchActions": 1,
       "GitControls": 1,
       "RemoteActions": 1
     },

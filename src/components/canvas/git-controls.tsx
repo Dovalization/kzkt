@@ -30,9 +30,11 @@ import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { downloadBackup } from "@/components/canvas/download-backup";
 import { COMMIT_ACTION, useGitPanelRequest } from "@/components/canvas/git-panel-request";
+import { OtherChanges } from "@/components/canvas/other-changes";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
 import { readRepositoryError } from "@/components/canvas/repository-origin";
+import { hasWorkUnderSwitch } from "@/components/canvas/repository-snapshot";
 import { StatusItem } from "@/components/canvas/status-bar";
 import { StatusIcon } from "@/components/canvas/status-icon";
 import { offerToPropose, syncAndSend } from "@/components/canvas/sync-repository";
@@ -125,6 +127,7 @@ interface GitPanelProps {
   branches: string[];
   onSwitch: (name: string) => void;
   changes: FileChange[];
+  otherChanges: FileChange[];
   /** The repository's default branch — the one an address with no query means. */
   fallback: string;
   /** Whether the branch list is expanded, owned above so a switch can close it. */
@@ -215,7 +218,8 @@ export function GitControls() {
 
   if (!repository) return null;
 
-  const { state, changes, branch, branches, remoteBranches, hasRemote } = repository.snapshot;
+  const { state, changes, otherChanges, branch, branches, remoteBranches, hasRemote } =
+    repository.snapshot;
   // Nothing was pushed when there is nowhere to push to.
   const stateLabel = state === "saved" && !hasRemote ? "Saved" : LABEL[state];
 
@@ -259,7 +263,7 @@ export function GitControls() {
     setIsListOpen(!isListOpen);
   };
 
-  const isLineAboveForm = isListOpen && changes.length > 0;
+  const isLineAboveForm = isListOpen && hasWorkUnderSwitch(repository.snapshot);
   const problemTone = toProblemTone(state);
   const ringClass = problemTone === undefined ? "ring-border" : PROBLEM_RING[problemTone];
 
@@ -339,6 +343,7 @@ export function GitControls() {
         <GitPanel
           branch={branch}
           changes={changes}
+          otherChanges={otherChanges}
           state={state}
           remote={repository.home.remote}
           remoteBranches={remoteBranches}
@@ -362,6 +367,7 @@ export function GitControls() {
             onCommitted={onCommitted}
             onOpenHistory={handleLeave}
           />
+          <OtherChanges repository={repository} onLeave={handleLeave} />
         </div>
 
         <NamedActions value>
@@ -392,6 +398,7 @@ function GitPanel({
   isListOpen,
   onToggleBranches,
   changes,
+  otherChanges,
   state,
   remote,
   remoteBranches,
@@ -507,6 +514,7 @@ function GitPanel({
             remote={remote?.host}
             onRemote={remoteBranches}
             changes={changes}
+            otherChanges={otherChanges}
             onSwitch={onSwitch}
             onDelete={onDelete}
           />
@@ -534,7 +542,9 @@ function GitPanel({
  * `CommitForm` already reads it, so the guess tracks the draft.
  */
 function BranchActions({ repository }: { repository: BoundRepository }) {
-  const { branch, branches, changes } = repository.snapshot;
+  const { branch, branches } = repository.snapshot;
+  const isDirty = hasWorkUnderSwitch(repository.snapshot);
+  const suggested = toBranchName(repository.draftMessage().subject);
   const toAddress = useBranchAddress();
 
   // The dialog says why a branch could not be made, so the refusal goes back to it.
@@ -552,8 +562,8 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
     <BranchDialog
       current={branch}
       branches={branches}
-      isDirty={changes.length > 0}
-      suggested={toBranchName(repository.draftMessage().subject)}
+      isDirty={isDirty}
+      suggested={suggested}
       onStart={onStartBranch}
       onSwitch={onSwitch}
       trigger={<ActionRow icon={<GitBranchPlus className="size-3.5" />} label="Create branch" />}
