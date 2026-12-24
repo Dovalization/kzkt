@@ -45,6 +45,8 @@ export const toChangeset = (
   afterDesign: Design,
   nodeLabel: NodeLabelLookup = getLabelOrId,
   requestClasses: readonly RequestClassTitle[] = [],
+  /** The design that the edits are made on, where it is not `base`. */
+  onto: Design = base,
 ): LabelledCommand[] => {
   const diff = diffDesigns(base, afterDesign);
 
@@ -226,13 +228,26 @@ export const toChangeset = (
           : `${nodeLabel(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
-  /** The same as `withKeptSource`, for an edge, which holds its sources in one field. */
-  const withKeptEdgeSources = (edgeId: string, patch: EdgePatch): EdgePatch => {
-    const provenance = getEdge(afterDesign, edgeId)?.provenance;
-    if (provenance === undefined || "provenance" in patch) return patch;
-    return Object.keys(patch).some((field) => field in provenance)
-      ? { ...patch, provenance }
-      : patch;
+  /**
+   * The same as `withKeptSource`, for an edge. It holds its sources in one field, so a patch of that
+   * field writes all of them. Only the sources of what this side changed are from here, or a figure of
+   * the other side would read as measured, and nobody measured it.
+   */
+  const withOwnEdgeSources = (edgeId: string, patch: EdgePatch): EdgePatch => {
+    const { provenance: _all, ...ownPatch } = patch;
+    const before = getEdge(base, edgeId)?.provenance ?? {};
+    const after = getEdge(afterDesign, edgeId)?.provenance ?? {};
+    const isOwn = (field: string): boolean =>
+      field in ownPatch || before[field]?.source !== after[field]?.source;
+
+    const ownSources = Object.entries(after).filter(([field]) => isOwn(field));
+    const isOnlyValues = ownSources.length === 0 && !("provenance" in patch);
+    if (isOnlyValues) return patch;
+
+    const theirs = getEdge(onto, edgeId)?.provenance ?? {};
+    const theirSources = Object.entries(theirs).filter(([field]) => !isOwn(field));
+    const sources = Object.fromEntries([...theirSources, ...ownSources]);
+    return { ...ownPatch, provenance: Object.keys(sources).length === 0 ? undefined : sources };
   };
 
   const connections: LabelledCommand[] = [
@@ -251,7 +266,7 @@ export const toChangeset = (
       return [{ command, label }];
     }),
     ...diff.edgesChanged.map(({ edgeId, patch }) => ({
-      command: { op: "patchEdge" as const, edgeId, patch: withKeptEdgeSources(edgeId, patch) },
+      command: { op: "patchEdge" as const, edgeId, patch: withOwnEdgeSources(edgeId, patch) },
       label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
     })),
   ];

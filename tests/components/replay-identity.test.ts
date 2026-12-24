@@ -10,6 +10,7 @@ import { mergeBeside } from "@/design/merge-beside";
 import { createDesignStore } from "@/design/store";
 
 import type { NodeLabelLookup } from "kzkt/design/changeset";
+import type { Edge, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 
 /**
@@ -39,7 +40,7 @@ const replayOnto = (store: Store, text: string, baseText: string | undefined) =>
         .replay(
           beside.design,
           beside.workload,
-          toChangeset(base.design, mine.design, name, mine.workload.requestClasses),
+          toChangeset(base.design, mine.design, name, mine.workload.requestClasses, beside.design),
         )
     : store.getState().rebase(beside.design, beside.workload);
   return { replayed: [...beside.carried, ...replayed], dropped: [...beside.dropped, ...dropped] };
@@ -319,7 +320,7 @@ const candidates = (store: Store): Candidate[] => {
       { op: "setProvenance", nodeId: n0, field: "someFigure", source: "measured" },
     ]),
     many("a component with its source again", [
-      { op: "setComponent", nodeId: n1, component: "cache" },
+      { op: "setComponent", nodeId: n1, component: "queue" },
       { op: "setProvenance", nodeId: n1, field: "componentId", source: "measured" },
     ]),
     many("a rate limit with its source again", [
@@ -396,5 +397,69 @@ describe("my edits, made again on a version that changed nothing", () => {
 
   it.each(names.map((name) => [name]))("give my design: %s", (name) => {
     expect(listFaults(name)).toEqual([]);
+  });
+});
+
+describe("my edits of an edge, made again on a version that changed the same edge", () => {
+  const MEASURED = { source: "measured" } as const;
+
+  /** Both sides start from an edge with a measured timeout and a measured network time. */
+  const replayEdge = (theirPatch: EdgePatch, myPatch: EdgePatch): Edge => {
+    const store = open();
+    const edgeId = store.getState().design.edges[0]?.id ?? "";
+    const patchBy = (patch: EdgePatch) => {
+      store.getState().dispatch({ op: "patchEdge", edgeId, patch }, "patched");
+    };
+    patchBy({
+      timeoutMs: 200,
+      networkMs: 5,
+      provenance: { timeoutMs: MEASURED, networkMs: MEASURED },
+    });
+    const baseText = fileOf(store);
+    patchBy(theirPatch);
+    const theirText = fileOf(store);
+    const base = parseDesignFile(baseText);
+    if (base === undefined) throw new Error("The base did not parse.");
+    store.getState().load(base.design, base.workload);
+    patchBy(myPatch);
+
+    replayOnto(store, theirText, baseText);
+    const edge = store.getState().design.edges.find(({ id }) => id === edgeId);
+    if (edge === undefined) throw new Error("The edge is gone.");
+    return edge;
+  };
+
+  it("give their figure no source that they did not give it", () => {
+    const edge = replayEdge(
+      { timeoutMs: 900 },
+      { networkMs: 7, provenance: { timeoutMs: MEASURED, networkMs: MEASURED } },
+    );
+
+    expect(edge).toMatchObject({ timeoutMs: 900, networkMs: 7 });
+    expect(edge.provenance).toEqual({ networkMs: MEASURED });
+  });
+
+  it("leave a source that they gave to another figure", () => {
+    const marked = { timeoutMs: MEASURED, networkMs: MEASURED, fanout: MEASURED };
+    expect(
+      replayEdge(
+        { provenance: marked },
+        { networkMs: 7, provenance: { timeoutMs: MEASURED, networkMs: MEASURED } },
+      ).provenance,
+    ).toEqual(marked);
+  });
+
+  it("change no source where mine changed only the label", () => {
+    const marked = { timeoutMs: MEASURED, networkMs: MEASURED, fanout: MEASURED };
+    const edge = replayEdge({ timeoutMs: 900, provenance: marked }, { label: "Mine" });
+
+    expect(edge).toMatchObject({ timeoutMs: 900, label: "Mine", provenance: marked });
+  });
+
+  it("take away the source that I took away, and no other", () => {
+    const edge = replayEdge({ timeoutMs: 900 }, { provenance: { timeoutMs: MEASURED } });
+
+    expect(edge.timeoutMs).toBe(900);
+    expect(edge.provenance).toBeUndefined();
   });
 });
