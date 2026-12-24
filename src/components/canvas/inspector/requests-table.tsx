@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { withShare, withTrafficUnit } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { Noted } from "@/components/ui/noted";
 import { NumberInput } from "@/components/ui/number-input";
 import { OptionText } from "@/components/ui/option-text";
 import {
@@ -19,10 +21,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { useTextBuffer } from "../use-text-buffer";
-
-import type { RequestClass } from "kzkt/simulation/workload";
-import type { SyntheticEvent } from "react";
+import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
+import type { KeyboardEvent, SyntheticEvent } from "react";
 
 interface Option {
   value: string;
@@ -31,16 +31,21 @@ interface Option {
 }
 
 interface RequestsTableProps {
-  requestClasses: readonly RequestClass[];
+  workload: WorkloadInput;
   entryOptions: readonly Option[];
-  onChange: (index: number, next: RequestClass) => void;
-  onRemove: (index: number) => void;
+  onCommit: (next: WorkloadInput) => void;
+  onRemove: (id: string) => void;
 }
 
 interface RequestRowProps {
   requestClass: RequestClass;
+  workload: WorkloadInput;
+  /** The share as the table shows it, in percent. */
+  shownPercent: number | undefined;
+  isOnlyShare: boolean;
   entryOptions: readonly Option[];
-  onChange: (next: RequestClass) => void;
+  onCommit: (next: WorkloadInput) => void;
+  onEditedChange: (id: string | undefined) => void;
   onRemove: () => void;
 }
 
@@ -69,16 +74,42 @@ const CELL = "border-l border-border p-0";
 /** A field with no frame of its own: the lines of the table are its frame. */
 const CELL_FIELD = "h-9 w-full bg-transparent px-3 text-sm focus-ring rounded-none";
 
+const ONLY_SHARE_NOTE = "The only request on a share, so it takes all of the base rate.";
+
+/**
+ * The shares in percent with one decimal. Where they fill the base rate, the shown figures add up
+ * to 100 too: the largest takes the rest of the rounding, but never the one that a person types.
+ */
+const getShownPercents = (
+  requestClasses: readonly RequestClass[],
+  editedId: string | undefined,
+): Map<string, number> => {
+  const shared = requestClasses.flatMap((each) =>
+    "share" in each.traffic
+      ? [{ id: each.id, share: each.traffic.share, percent: sharePercent(each.traffic.share) }]
+      : [],
+  );
+  const shown = new Map(shared.map((each) => [each.id, each.percent]));
+  const total = shared.reduce((sum, each) => sum + each.share, 0);
+  const [largest] = shared
+    .filter((each) => each.id !== editedId)
+    .sort((first, second) => second.share - first.share);
+  if (Math.abs(total - 1) > 1e-6 || !largest) return shown;
+
+  const restTenths = 1000 - shared.reduce((sum, each) => sum + Math.round(each.percent * 10), 0);
+  return shown.set(largest.id, (Math.round(largest.percent * 10) + restTenths) / 10);
+};
+
 /**
  * Each request of the workload on one line, all of it edited in place. The `id` of a request is
  * not shown and never changes: `carries` and every `byRequestClass` key name it.
  */
-export function RequestsTable({
-  requestClasses,
-  entryOptions,
-  onChange,
-  onRemove,
-}: RequestsTableProps) {
+export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: RequestsTableProps) {
+  const [editedId, setEditedId] = useState<string>();
+  const { requestClasses } = workload;
+  const shownPercents = getShownPercents(requestClasses, editedId);
+  const sharedCount = shownPercents.size;
+
   return (
     <table className="w-full table-fixed border-collapse">
       <thead>
@@ -101,25 +132,41 @@ export function RequestsTable({
         </tr>
       </thead>
       <tbody>
-        {requestClasses.map((requestClass, index) => (
-          <RequestRow
-            key={requestClass.id}
-            requestClass={requestClass}
-            entryOptions={entryOptions}
-            onChange={(next) => {
-              onChange(index, next);
-            }}
-            onRemove={() => {
-              onRemove(index);
-            }}
-          />
-        ))}
+        {requestClasses.map((requestClass) => {
+          const shownPercent = shownPercents.get(requestClass.id);
+          const handleRemove = (): void => {
+            onRemove(requestClass.id);
+          };
+
+          return (
+            <RequestRow
+              key={requestClass.id}
+              requestClass={requestClass}
+              workload={workload}
+              shownPercent={shownPercent}
+              isOnlyShare={sharedCount === 1}
+              entryOptions={entryOptions}
+              onCommit={onCommit}
+              onEditedChange={setEditedId}
+              onRemove={handleRemove}
+            />
+          );
+        })}
       </tbody>
     </table>
   );
 }
 
-function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestRowProps) {
+function RequestRow({
+  requestClass,
+  workload,
+  shownPercent,
+  isOnlyShare,
+  entryOptions,
+  onCommit,
+  onEditedChange,
+  onRemove,
+}: RequestRowProps) {
   const isShare = "share" in requestClass.traffic;
   const name = requestClass.label || "Unnamed request";
 
@@ -129,26 +176,61 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
     setNameCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth);
   };
 
-  const getAmount = (): number => {
-    if ("share" in requestClass.traffic) return sharePercent(requestClass.traffic.share);
-    return typeof requestClass.traffic.rps === "number" ? requestClass.traffic.rps : 0;
+  const onChange = (next: RequestClass): void => {
+    onCommit({
+      ...workload,
+      requestClasses: workload.requestClasses.map((each) => (each.id === next.id ? next : each)),
+    });
   };
-  const { text, setText, resetText } = useTextBuffer(String(getAmount()));
+
+  // What the person types, and the workload from before the first key of it. A share is worked out
+  // from that workload at each key, so a figure on the way to another takes no ratio away.
+  const [draft, setDraft] = useState<string>();
+  const editStartRef = useRef<WorkloadInput>(undefined);
+  const fixedRps =
+    "rps" in requestClass.traffic && typeof requestClass.traffic.rps === "number"
+      ? requestClass.traffic.rps
+      : 0;
+  const amount = shownPercent ?? fixedRps;
+  const isLocked = isShare && isOnlyShare && amount === 100;
+  const lockNote = isLocked ? ONLY_SHARE_NOTE : undefined;
+
+  const resetEdit = (): void => {
+    editStartRef.current = undefined;
+    setDraft(undefined);
+    onEditedChange(undefined);
+  };
 
   const handleAmountChange = (raw: string): void => {
-    setText(raw);
-    const amount = Number(raw);
-    if (raw === "" || Number.isNaN(amount)) return;
-    onChange({ ...requestClass, traffic: isShare ? { share: amount / 100 } : { rps: amount } });
+    if (isLocked) return;
+    const start = (editStartRef.current ??= workload);
+    setDraft(raw);
+    onEditedChange(requestClass.id);
+    if (raw === "") {
+      onCommit(start);
+      return;
+    }
+    const typed = Number(raw);
+    if (Number.isNaN(typed)) return;
+    if (isShare) onCommit(withShare(start, requestClass.id, typed / 100));
+    else onChange({ ...requestClass, traffic: { rps: typed } });
+  };
+
+  // Escape gives the edit up and leaves the popup open. A second one closes it.
+  const handleAmountKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== "Escape" || !editStartRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onCommit(editStartRef.current);
+    resetEdit();
   };
 
   const setKind = (kind: string): void => {
     onChange({ ...requestClass, kind: kind === "write" ? "write" : "read" });
   };
 
-  // A share and a rate are different quantities, so a change of unit restates the number.
   const setUnit = (unit: string): void => {
-    onChange({ ...requestClass, traffic: unit === "share" ? { share: 0.5 } : { rps: 500 } });
+    onCommit(withTrafficUnit(workload, requestClass.id, unit === "share" ? "share" : "fixed"));
   };
 
   return (
@@ -183,17 +265,27 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
       </td>
       <td className={CELL}>
         <span className="flex items-center">
-          <NumberInput
-            aria-label={`Share of ${name}`}
-            min={0}
-            step={isShare ? 5 : 100}
-            value={text}
-            onChange={(event) => {
-              handleAmountChange(event.target.value);
-            }}
-            onBlur={resetText}
-            className={cn(CELL_FIELD, "w-14 shrink-0 pr-1 font-mono")}
-          />
+          <Noted
+            note={lockNote}
+            render={
+              <NumberInput
+                aria-label={`Share of ${name}`}
+                min={0}
+                max={isShare ? 100 : undefined}
+                step={isShare ? 5 : 100}
+                readOnly={isLocked}
+                value={draft ?? String(amount)}
+                onChange={(event) => {
+                  handleAmountChange(event.target.value);
+                }}
+                onKeyDown={handleAmountKeyDown}
+                onBlur={resetEdit}
+                className={cn(CELL_FIELD, "w-14 shrink-0 pr-1 font-mono")}
+              />
+            }
+          >
+            {null}
+          </Noted>
           <CellSelect
             value={isShare ? "share" : "fixed"}
             options={SHARE_UNITS}

@@ -96,6 +96,42 @@ describe("the traffic strip", () => {
     expect(screen.getByRole("region", { name: "Traffic" })).toBeVisible();
   });
 
+  it("gives a typed share up on Escape, and closes the popup on the next one", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
+    await user.click(await screen.findByRole("button", { name: "Split further" }));
+    await user.click(screen.getByRole("button", { name: "Add a request" }));
+    const field = screen.getByRole("spinbutton", { name: "Share of New request" });
+    await user.clear(field);
+    await user.type(field, "80");
+    expect(screen.getByRole("spinbutton", { name: /^Share of (?!New)/ })).toHaveValue("20");
+
+    await user.keyboard("{Escape}");
+    expect(field).toHaveValue("50");
+    expect(screen.getByRole("dialog", { name: "Requests" })).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Requests" })).toBeNull();
+  });
+
+  it("locks the share of the only request at the whole base rate, and says why", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
+    await user.click(await screen.findByRole("button", { name: "Split further" }));
+    const field = screen.getByRole("spinbutton", { name: /^Share of / });
+
+    expect(field).toHaveAttribute("readonly");
+    expect(field).toHaveAccessibleDescription(
+      "The only request on a share, so it takes all of the base rate.",
+    );
+  });
+
   it("holds the base rate, the request classes, the entry point and Details", async () => {
     const user = userEvent.setup();
     renderBoard();

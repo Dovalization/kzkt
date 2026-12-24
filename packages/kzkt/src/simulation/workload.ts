@@ -179,29 +179,116 @@ export const withoutRpsSource = (workload: WorkloadInput): WorkloadInput => {
 export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
   rps === workload.rps ? workload : { ...withoutRpsSource(workload), rps };
 
+type ShareRequestClass = RequestClass & { traffic: { share: number } };
+
+const isOnShare = (requestClass: RequestClass): requestClass is ShareRequestClass =>
+  "share" in requestClass.traffic;
+
 /**
- * The workload with one more class, which takes 1/(n+1) of the traffic that the n classes with a
- * share carry. Each of them keeps its ratio to the others, so the headline rate does not move
- * (A70). A class with a fixed rate does not change. With no class on a share, the new one takes
- * all of the headline rate.
+ * The classes on a share, but the one excepted, scaled to carry `total` between them. Each keeps
+ * its ratio to the others. Where all of them carry nothing, they take equal parts.
+ */
+const scaleShares = (
+  requestClasses: readonly RequestClass[],
+  total: number,
+  exceptId?: string,
+): RequestClass[] => {
+  const scaled = requestClasses
+    .filter(isOnShare)
+    .filter((requestClass) => requestClass.id !== exceptId);
+  const carried = scaled.reduce((sum, requestClass) => sum + requestClass.traffic.share, 0);
+
+  return requestClasses.map((requestClass) => {
+    if (!isOnShare(requestClass) || requestClass.id === exceptId) return requestClass;
+    const part = carried > 0 ? requestClass.traffic.share / carried : 1 / scaled.length;
+    return { ...requestClass, traffic: { share: part * total } };
+  });
+};
+
+/** The workload with the classes on a share scaled so that together they are the headline rate. */
+export const withSharesFilled = (workload: WorkloadInput): WorkloadInput => ({
+  ...workload,
+  requestClasses: scaleShares(workload.requestClasses, 1),
+});
+
+/**
+ * The workload with one class at `share` of the headline rate, and the others on a share taking
+ * the rest in the ratio that they have in `start`. A caller that follows typed figures passes the
+ * workload from before the first of them, so a figure on the way loses no ratio. A class that is
+ * the only one on a share takes all of it.
+ */
+export const withShare = (start: WorkloadInput, id: string, share: number): WorkloadInput => {
+  const shared = start.requestClasses.filter(isOnShare);
+  if (!shared.some((requestClass) => requestClass.id === id)) return start;
+
+  const taken = shared.length === 1 ? 1 : Math.min(1, Math.max(0, share));
+  return {
+    ...start,
+    requestClasses: scaleShares(start.requestClasses, 1 - taken, id).map((requestClass) =>
+      requestClass.id === id ? { ...requestClass, traffic: { share: taken } } : requestClass,
+    ),
+  };
+};
+
+/**
+ * The workload with one class on a fixed rate or back on a share. To a fixed rate it keeps the
+ * rate that it has now. To a share it takes the part that a new class takes. The others on a
+ * share then fill the headline rate.
+ */
+export const withTrafficUnit = (
+  workload: WorkloadInput,
+  id: string,
+  unit: "share" | "fixed",
+): WorkloadInput => {
+  const changed = workload.requestClasses.find((requestClass) => requestClass.id === id);
+  if (!changed || isOnShare(changed) === (unit === "share")) return workload;
+
+  if (isOnShare(changed)) {
+    const headlineRps = typeof workload.rps === "number" ? workload.rps : 0;
+    const rps = Math.round(changed.traffic.share * headlineRps * 100) / 100;
+    return withSharesFilled({
+      ...workload,
+      requestClasses: workload.requestClasses.map((requestClass) =>
+        requestClass === changed ? { ...changed, traffic: { rps } } : requestClass,
+      ),
+    });
+  }
+
+  const sharedCount = workload.requestClasses.filter(isOnShare).length;
+  const taken = 1 / (sharedCount + 1);
+  return {
+    ...workload,
+    requestClasses: scaleShares(workload.requestClasses, sharedCount * taken).map((requestClass) =>
+      requestClass.id === id ? { ...requestClass, traffic: { share: taken } } : requestClass,
+    ),
+  };
+};
+
+/** The workload without one class, and the others on a share filling the headline rate. */
+export const withRequestClassRemoved = (workload: WorkloadInput, id: string): WorkloadInput =>
+  withSharesFilled({
+    ...workload,
+    requestClasses: workload.requestClasses.filter((requestClass) => requestClass.id !== id),
+  });
+
+/**
+ * The workload with one more class, which takes 1/(n+1) of the headline rate beside the n classes
+ * with a share. Each of them keeps its ratio to the others, so the headline rate of shares that
+ * filled it does not move (A70). A class with a fixed rate does not change. With no class on a
+ * share, the new one takes all of the headline rate.
  */
 export const withRequestClassAdded = (
   workload: WorkloadInput,
   added: Omit<RequestClass, "traffic">,
 ): WorkloadInput => {
-  const shares = workload.requestClasses.flatMap((requestClass) =>
-    "share" in requestClass.traffic ? [requestClass.traffic.share] : [],
-  );
-  const shareTotal = shares.length === 0 ? 1 : shares.reduce((total, share) => total + share, 0);
-  const keptFraction = shares.length / (shares.length + 1);
-  const scaled = workload.requestClasses.map((requestClass) =>
-    "share" in requestClass.traffic
-      ? { ...requestClass, traffic: { share: requestClass.traffic.share * keptFraction } }
-      : requestClass,
-  );
+  const sharedCount = workload.requestClasses.filter(isOnShare).length;
+  const taken = 1 / (sharedCount + 1);
   return {
     ...workload,
-    requestClasses: [...scaled, { ...added, traffic: { share: shareTotal / (shares.length + 1) } }],
+    requestClasses: [
+      ...scaleShares(workload.requestClasses, sharedCount / (sharedCount + 1)),
+      { ...added, traffic: { share: taken } },
+    ],
   };
 };
 
@@ -274,8 +361,6 @@ export const readWriteRequestClassesFrom = (source: string, writeShare: number):
     traffic: { share: writeShare },
   },
 ];
-
-type ShareRequestClass = RequestClass & { traffic: { share: number } };
 
 const toFreeId = (wanted: string, taken: ReadonlySet<string>): string => {
   if (!taken.has(wanted)) return wanted;

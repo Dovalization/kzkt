@@ -6,6 +6,8 @@ import {
   toSimpleWorkload,
   withClientWriteShare,
   withRequestClassAdded,
+  withRequestClassRemoved,
+  withSharesFilled,
 } from "kzkt/simulation/workload";
 import { Lightbulb, Plus } from "lucide-react";
 
@@ -19,7 +21,7 @@ import { ReadWriteSlider } from "./read-write-slider";
 import { RequestsTable } from "./requests-table";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
-import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
@@ -30,7 +32,8 @@ const FOOT_BUTTON =
 
 /**
  * One read and one write, each a share, at one entry point: what the slider over the table can
- * move. The shares need not add up to 100 %, so the slider stays while a person types them.
+ * move. A file can carry shares that do not fill the base rate, so the split is of what they carry
+ * until a first edit.
  */
 const toPairSplit = (workload: WorkloadInput) => {
   const { requestClasses } = workload;
@@ -101,7 +104,7 @@ export function WorkloadPanel() {
     const current = store.getState().workload;
     const currentSplit = toPairSplit(current) ?? toSimpleWorkload(current);
     if (!currentSplit) return;
-    commit(withClientWriteShare(current, currentSplit.source, share));
+    commit(withSharesFilled(withClientWriteShare(current, currentSplit.source, share)));
   };
 
   // The table is never left for the slider while it is open: a split that stops being simple in the
@@ -130,18 +133,8 @@ export function WorkloadPanel() {
     );
   }
 
-  const setRequestClassAt = (index: number, next: RequestClass) => {
-    commit({
-      ...workload,
-      requestClasses: workload.requestClasses.map((each, at) => (at === index ? next : each)),
-    });
-  };
-
-  const removeRequestClassAt = (index: number) => {
-    commit({
-      ...workload,
-      requestClasses: workload.requestClasses.filter((_, at) => at !== index),
-    });
+  const removeRequestClass = (id: string) => {
+    commit(withRequestClassRemoved(workload, id));
   };
 
   const addRequestClass = () => {
@@ -174,10 +167,10 @@ export function WorkloadPanel() {
         </p>
       ) : (
         <RequestsTable
-          requestClasses={workload.requestClasses}
+          workload={workload}
           entryOptions={entryOptions}
-          onChange={setRequestClassAt}
-          onRemove={removeRequestClassAt}
+          onCommit={commit}
+          onRemove={removeRequestClass}
         />
       )}
       <Button variant="ghost" onClick={addRequestClass} className={FOOT_BUTTON}>

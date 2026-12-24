@@ -71,3 +71,26 @@ export const RemovingARequestClass: Story = {
     await expect(await screen.findByText(/remove this request\?/i)).toBeVisible();
   },
 };
+
+/** A typed share moves the other rows while the person types, and Escape gives the start back. */
+export const TypingAShare: Story = {
+  decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
+    const [first, second] = await canvas.findAllByRole("spinbutton", { name: /^Share of / });
+    if (!first || !(second instanceof HTMLInputElement) || !(first instanceof HTMLInputElement)) {
+      throw new Error("the story scene should have two requests");
+    }
+    const firstAtStart = first.value;
+    const secondAtStart = second.value;
+
+    await userEvent.clear(first);
+    await expect(second).toHaveValue(secondAtStart);
+    await userEvent.type(first, "80");
+    await expect(second).toHaveValue("20");
+
+    await userEvent.keyboard("{Escape}");
+    await expect(first).toHaveValue(firstAtStart);
+    await expect(second).toHaveValue(secondAtStart);
+  },
+};
