@@ -83,13 +83,38 @@ describe("a design that two tabs open", () => {
     await settle();
     expect(second.seen.isOpen).toBe(false);
 
+    markLanded();
+    await settle();
+    expect(second.seen.isOpen).toBe(false);
+
+    // The work can make another write, and that one counts too.
+    const markLastLanded = markWritePending();
     work.finish();
     await settle();
     expect(second.seen.isOpen).toBe(false);
 
-    markLanded();
+    markLastLanded();
     await settle();
     expect(second.seen.isOpen).toBe(true);
+    second.turn.release();
+  });
+
+  it("stays with a page that takes it back while its last write is on its way", async () => {
+    const name = nextName();
+    const never = new AbortController().signal;
+    const turn = createDesignTurn();
+    await turn.take(name, { signal: never, onWaiting: () => undefined });
+    const markLanded = markWritePending();
+    turn.release();
+    await settle();
+    await turn.take(name, { signal: never, onWaiting: () => undefined });
+    markLanded();
+    await settle();
+
+    const second = await openTab(name);
+    expect(second.seen.isOpen).toBe(false);
+    turn.release();
+    await settle();
     second.turn.release();
   });
 
@@ -130,6 +155,19 @@ describe("a design that two tabs open", () => {
     const third = await openTab(name);
     expect(third.seen).toEqual({ isOpen: true, isWaiting: false });
     third.turn.release();
+  });
+
+  it("is free after a page that has gone before it got an answer", async () => {
+    const name = nextName();
+    const asking = new AbortController();
+    const turn = createDesignTurn();
+    const taking = turn.take(name, { signal: asking.signal, onWaiting: () => undefined });
+    asking.abort();
+    expect(await taking).toBe(false);
+
+    const second = await openTab(name);
+    expect(second.seen).toEqual({ isOpen: true, isWaiting: false });
+    second.turn.release();
   });
 
   it("goes with its new name after a rename, and the old name is free", async () => {
