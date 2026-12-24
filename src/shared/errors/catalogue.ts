@@ -51,6 +51,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Check your connection, then try again.",
     actions: ["retry"],
   },
+  /** A page from before a deployment asked for a part of the app that the deployment removed. */
+  "app-updated": {
+    writeReason: () => "A new version is available.",
+    writeNextStep: () => "Reload the page to use it.",
+    actions: ["reload"],
+  },
   "too-many-requests": {
     writeReason: () => "There were too many requests in a short time.",
     writeNextStep: () => "Wait a minute, then try again.",
