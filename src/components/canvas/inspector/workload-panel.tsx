@@ -25,7 +25,8 @@ export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
 
 /** A row of its own at the foot of the panel, which does one thing. */
-const FOOT_BUTTON = "w-full justify-start gap-2 rounded-none border-t border-border px-4 py-5";
+const FOOT_BUTTON =
+  "w-full justify-start gap-2 rounded-none border-x-0 border-t border-b-0 border-t-border px-4 py-5";
 
 /**
  * One read and one write, each a share, at one entry point: what the slider over the table can
@@ -144,11 +145,9 @@ export function WorkloadPanel() {
   };
 
   const addRequestClass = () => {
-    // Entering at the first node rather than at nothing. A request class whose
-    // `entryNodeId` names no node injects no traffic at all, which reads as a
-    // broken solver rather than an unfinished edit — and there is no
-    // "finish configuring this" step anywhere else in this tool either.
-    const source = nodes[0]?.id;
+    // Entering where the first request enters, else at the first node, never at nothing: a request
+    // whose `entryNodeId` names no node injects no traffic, which reads as a broken solver.
+    const source = workload.requestClasses[0]?.entryNodeId ?? nodes[0]?.id;
     if (!source) return;
 
     const id = buildRequestClassId(workload.requestClasses);
