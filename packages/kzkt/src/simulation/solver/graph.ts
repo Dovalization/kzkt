@@ -482,7 +482,11 @@ export const getDivergence = (
 };
 
 /** A cycle whose load still grew when the solve stopped, by whether a capacity limit is on it. */
-export type DivergingCycle = "unlimited" | "limited";
+/** A cycle that feeds load back into itself: whether any node on it has a capacity limit, and its nodes. */
+export interface DivergingCycle {
+  kind: "unlimited" | "limited";
+  nodeIds: readonly string[];
+}
 
 /**
  * The cycle that feeds load back into itself, where there is one. Its calls can be async, so
@@ -516,11 +520,42 @@ const findDivergingCycle = (
     return kept.length === nodeIds.length ? kept : keepOnCycles(kept);
   };
 
+  // The nodes that a growing node reaches and that reach it back, so a second cycle that settles is left out.
+  const keepGrowingLoops = (onCycles: readonly string[]): readonly string[] => {
+    const remaining = new Set(onCycles);
+    const between = edges.filter(
+      ({ from, to }) => remaining.has(from.nodeId) && remaining.has(to.nodeId),
+    );
+    const reach = (start: string, isForward: boolean): ReadonlySet<string> => {
+      const reached = new Set([start]);
+      const visit = (nodeId: string): void => {
+        for (const { from, to } of between) {
+          const [near, far] = isForward ? [from.nodeId, to.nodeId] : [to.nodeId, from.nodeId];
+          if (near !== nodeId || reached.has(far)) continue;
+          reached.add(far);
+          visit(far);
+        }
+      };
+      visit(start);
+      return reached;
+    };
+    const kept = new Set<string>();
+    for (const nodeId of onCycles.filter(isDiverging)) {
+      const downstream = reach(nodeId, true);
+      for (const upstream of reach(nodeId, false)) {
+        if (downstream.has(upstream)) kept.add(upstream);
+      }
+    }
+    return onCycles.filter((nodeId) => kept.has(nodeId));
+  };
+
   const unlimited = [...nodes]
     .filter(([, entry]) => entry.resolved.replicaCapacityRps <= 0)
     .map(([nodeId]) => nodeId);
-  if (keepOnCycles(unlimited).some(isDiverging)) return "unlimited";
-  return keepOnCycles([...nodes.keys()]).some(isDiverging) ? "limited" : undefined;
+  const unlimitedLoop = keepGrowingLoops(keepOnCycles(unlimited));
+  if (unlimitedLoop.length > 0) return { kind: "unlimited", nodeIds: unlimitedLoop };
+  const limitedLoop = keepGrowingLoops(keepOnCycles([...nodes.keys()]));
+  return limitedLoop.length > 0 ? { kind: "limited", nodeIds: limitedLoop } : undefined;
 };
 
 export interface LastIteration {
