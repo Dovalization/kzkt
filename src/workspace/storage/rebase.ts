@@ -205,6 +205,24 @@ export const planRebase = async (
   return { kind: "clean", branch, before, theirs, theirOid, commits: kept, keptPaths };
 };
 
+/** Whether a folder holds other folders only, at any depth. Git knows none of them. */
+const isEmptyFolder = async (workspaceId: string, fullPath: string): Promise<boolean> => {
+  if ((await readKind(workspaceId, fullPath)) !== "folder") return false;
+  const names = await getWorkspaceFilesystem(workspaceId).promises.readdir(fullPath);
+  const inside = names.map((name) => isEmptyFolder(workspaceId, `${fullPath}/${name}`));
+  return (await Promise.all(inside)).every(Boolean);
+};
+
+/** Takes a folder away with the folders in it, and leaves one that holds anything else as it is. */
+const removeEmptyFolder = async (workspaceId: string, fullPath: string): Promise<void> => {
+  if (!(await isEmptyFolder(workspaceId, fullPath))) return;
+  const disk = getWorkspaceFilesystem(workspaceId).promises;
+  for (const name of await disk.readdir(fullPath)) {
+    await removeEmptyFolder(workspaceId, `${fullPath}/${name}`);
+  }
+  await disk.rmdir(fullPath);
+};
+
 /** Takes a file away, and the folders that have nothing in them after it. */
 const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
   const link = await findLinkOn(workspaceId, id, path);
@@ -214,8 +232,7 @@ const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): 
   const kind = await readKind(workspaceId, fullPath);
   if (kind === "folder") {
     // As git does: the folder of a submodule stays where somebody put files in it.
-    if ((await disk.readdir(fullPath)).length > 0) return;
-    await disk.rmdir(fullPath);
+    await removeEmptyFolder(workspaceId, fullPath);
   } else if (kind !== "nothing") {
     await disk.unlink(fullPath);
   }
@@ -248,7 +265,7 @@ const createFile = async (
   const fullPath = toWorkspacePath(id, path);
   const { blob } = await readBlob({ ...toDisk(workspaceId, id), oid });
   const kind = await readKind(workspaceId, fullPath);
-  if (kind === "folder") await disk.rmdir(fullPath);
+  if (kind === "folder") await removeEmptyFolder(workspaceId, fullPath);
   // A write to a link goes to the file that it points to.
   const isLinkNext = kind === "file" && mode === LINK_MODE;
   if (kind === "link" || isLinkNext) await disk.unlink(fullPath);

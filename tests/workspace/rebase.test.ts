@@ -374,6 +374,56 @@ describe("a path that is another kind of thing in their version", () => {
   });
 });
 
+describe("folders with nothing in them, where they have a file of that name", () => {
+  const leaveFolders = async (repository: Awaited<ReturnType<typeof mount>>) => {
+    const { mkdir } = repository.disk.fs.promises;
+    for (const path of ["old", "old/empty", "old/one", "old/one/two"]) {
+      await mkdir(`/${REPOSITORY}/${path}`);
+    }
+  };
+
+  it.each([
+    ["nothing of mine", []],
+    ["a commit of mine", [{ "a.yaml": "A1\n" }]],
+  ])("go, with %s", async (_name, mine: Changes[]) => {
+    const repository = await mount(mine);
+    await leaveFolders(repository);
+    await repository.pushTheirs({ old: "now a file\n" });
+
+    expect(await pullBranch(repository.workspace, REPOSITORY)).toBe(
+      mine.length === 0 ? "updated" : "kept",
+    );
+    if (mine.length > 0) await repository.rebase();
+    expect(await repository.read("old")).toBe("now a file\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+
+  it("stay where one of them holds a file that is in no commit", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await leaveFolders(repository);
+    await repository.apply({ "old/one/two/mine.txt": "mine\n" });
+    await repository.pushTheirs({ old: "now a file\n" });
+
+    const paths = ["old/one/two/mine.txt"];
+    expect(await repository.plan()).toMatchObject({ kind: "conflict", paths });
+    expect(await repository.read("old/one/two/mine.txt")).toBe("mine\n");
+  });
+
+  it("stay, all of them, where the file came after the question", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await leaveFolders(repository);
+    await repository.pushTheirs({ old: "now a file\n" });
+    const outlook = await repository.plan();
+    if (outlook.kind !== "clean") throw new Error(`The plan is ${outlook.kind}.`);
+    await repository.apply({ "old/one/two/mine.txt": "mine\n" });
+
+    await expect(applyRebase(repository.workspace, REPOSITORY, outlook)).rejects.toThrow();
+    expect(await repository.read("old/one/two/mine.txt")).toBe("mine\n");
+    const { readdir } = repository.disk.fs.promises;
+    expect(await readdir(`/${REPOSITORY}/old`)).toEqual(["empty", "one"]);
+  });
+});
+
 describe("a link on disk to another repository", () => {
   const NEXT = "beside";
 
