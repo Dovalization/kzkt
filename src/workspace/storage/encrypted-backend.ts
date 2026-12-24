@@ -17,6 +17,15 @@ export type SealBackup = "downloaded" | "nothing-to-copy";
 
 export type StoredKind = "encrypted" | "plain";
 
+/** The index names a file whose content never arrived, or is gone. */
+export class MissingContentError extends Error {
+  override name = "MissingContentError";
+
+  constructor(inode: number) {
+    super(`File ${inode} has no content in this browser.`);
+  }
+}
+
 export interface EncryptedBackend extends FS.IDB, Pick<IdbBackend, "unlink"> {
   /** What a file's bytes are on disk, read past the decryption. */
   readStoredKind: (inode: number) => Promise<StoredKind>;
@@ -107,7 +116,7 @@ export const createEncryptedBackend = (
 
   const readStored = async (inode: number): Promise<Uint8Array<ArrayBuffer>> => {
     const stored = await inner.readFile(inode);
-    if (stored === undefined) throw new Error(`File ${inode} has no content in this browser.`);
+    if (stored === undefined) throw new MissingContentError(inode);
     return stored;
   };
 
