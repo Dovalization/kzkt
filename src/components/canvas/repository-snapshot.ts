@@ -1,5 +1,6 @@
 import { toLocalRepositoryState } from "@/workspace/local-repository-state";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
 import type { FileChange } from "@/workspace/status";
 
@@ -99,19 +100,18 @@ export interface LocalRepositorySnapshot {
    * silently re-fetched to stay current would spend a request on every edit.
    */
   incoming: number;
-  /**
-   * Why the last push could not be made, in words somebody can read.
-   *
-   * A sentence rather than the error it came from, for the same reason
-   * `PushStatus` exists: what `pushBranch` throws is the remote context's
-   * shape, and a component drawing a line of text should not be the thing that
-   * knows how to phrase a quota or a rejected ref.
-   */
-  failure: string | undefined;
+  /** Why the design or its commits are not where they should be. */
+  failure: RepositoryProblem | undefined;
 }
 
-/** How a failure to write begins. A backup answers it, and a second try does not. */
-export const STORAGE_FAILURE_START = "Could not write to this browser's storage";
+export interface RepositoryProblem {
+  /**
+   * What was being done. A backup answers a `save` that failed, because the design is on the board
+   * and nowhere else. A second try answers the other two.
+   */
+  step: "save" | "push" | "sync";
+  error: AppError;
+}
 
 export const initialSnapshot = (
   headSha: string,

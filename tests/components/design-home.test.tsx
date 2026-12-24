@@ -252,7 +252,10 @@ describe("a move of home", () => {
 
     expect(outcome).toMatchObject({ kind: "moved" });
     await waitFor(() => {
-      expect(held.repository?.snapshot.failure).toMatch(/The disk is full/);
+      expect(held.repository?.snapshot.failure).toMatchObject({
+        step: "save",
+        error: { response: "The disk is full." },
+      });
     });
     expect(store.getState().hold).toBeNull();
     refusal.mockRestore();

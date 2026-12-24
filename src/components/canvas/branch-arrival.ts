@@ -1,5 +1,8 @@
+import { AppFailure } from "@/shared/errors/app-failure";
+import { toAppError } from "@/shared/errors/to-app-error";
 import { createBranch, ensureOnBranch, readCurrentBranch } from "@/workspace/storage/refs";
 
+import type { RepositoryProblem } from "./repository-snapshot";
 import type { RepositoryId } from "@/workspace/repository";
 
 /**
@@ -22,7 +25,7 @@ export interface ArrivalTarget {
 }
 
 /** What the bar has to say when the copy did not land where the address asked. */
-export type ArrivalNotice = { unknownBranch: string } | { failure: string };
+export type ArrivalNotice = { unknownBranch: string } | { failure: RepositoryProblem };
 
 /**
  * Put the working copy on the branch the address named.
@@ -66,7 +69,8 @@ export const arriveAtBranch = async ({
     return undefined;
   }
 
+  const branch = await readCurrentBranch(workspaceId, repositoryId);
   return {
-    failure: `This clone has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
+    failure: { step: "sync", error: toAppError(new AppFailure("uncommitted-changes", { branch })) },
   };
 };

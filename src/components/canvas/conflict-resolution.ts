@@ -1,3 +1,4 @@
+import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
@@ -89,6 +90,7 @@ export interface ConflictContext {
     text: string,
     baseText: string | undefined,
   ) => { replayed: string[]; dropped: string[] } | undefined;
+  /** Work that takes its turn after the writes. It throws what the work threw. */
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
@@ -111,10 +113,12 @@ export interface ReplayedOntoTheirs extends TakenTheirs {
 }
 
 export interface ConflictAnswers {
-  takeTheirs: () => Promise<TakenTheirs | undefined>;
-  keepMine: () => Promise<string | undefined>;
-  replayOntoTheirs: () => Promise<ReplayedOntoTheirs | undefined>;
+  takeTheirs: () => Promise<TakenTheirs>;
+  keepMine: () => Promise<string>;
+  replayOntoTheirs: () => Promise<ReplayedOntoTheirs>;
 }
+
+const NO_OTHER_VERSION = "There is no other version to choose from.";
 
 export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
@@ -152,11 +156,10 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
   return {
     async takeTheirs() {
-      const taken = diverged();
-      if (!hasRemote || taken === undefined) return undefined;
+      if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
       // The one thing it would destroy. Refused rather than confirmed — see
       // the module note.
-      if (isDirty()) return undefined;
+      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
@@ -174,7 +177,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     },
 
     async keepMine() {
-      if (!hasRemote) return undefined;
+      if (!hasRemote) throw new Error(NO_OTHER_VERSION);
 
       const used = new Set(await listBranches(workspaceId, repositoryId));
       const stem = `${branch()}-local`;
@@ -199,7 +202,8 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
     async replayOntoTheirs() {
       const taken = diverged();
-      if (taken === undefined || isDirty()) return undefined;
+      if (taken === undefined) throw new Error(NO_OTHER_VERSION);
+      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
@@ -219,7 +223,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
           await refresh();
         });
         await reloadFromDisk();
-        return undefined;
+        throw new Error("The version of the repository could not be read.");
       }
 
       /*

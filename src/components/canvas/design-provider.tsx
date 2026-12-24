@@ -16,6 +16,7 @@ import {
   writeAttempt,
 } from "@/scenario/storage/attempt";
 import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
+import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { env } from "@/shared/infra/env";
 import { plural } from "@/shared/lib/format";
@@ -435,23 +436,35 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
   };
 
+  /** There is none while the files of the design move. What was asked for then is not done, and says so. */
+  const readBinding = (): RepositoryBinding => {
+    if (binding.current === null) throw new AppFailure("change-in-progress");
+    return binding.current;
+  };
+
   const boundRepository: BoundRepository | null = home
     ? {
         snapshot: repositoryAt,
-        // `?? false` the way `sync` already does it: no binding means the work
-        // did not reach the remote, which is the honest answer.
-        commit: async (message) => (await binding.current?.commit(message)) ?? false,
-        push: async () => (await binding.current?.push()) ?? false,
-        sendBranch: async (name) => (await binding.current?.sendBranch(name)) ?? false,
-        sync: async () => (await binding.current?.sync()) ?? "unreachable",
-        takeTheirs: async () => await binding.current?.takeTheirs(),
-        keepMine: async () => await binding.current?.keepMine(),
-        replayOntoTheirs: async () => await binding.current?.replayOntoTheirs(),
+        commit: async (message) => await readBinding().commit(message),
+        push: async () => await readBinding().push(),
+        sendBranch: async (name) => {
+          await readBinding().sendBranch(name);
+        },
+        sync: async () => await readBinding().sync(),
+        takeTheirs: async () => await readBinding().takeTheirs(),
+        keepMine: async () => await readBinding().keepMine(),
+        replayOntoTheirs: async () => await readBinding().replayOntoTheirs(),
         hasReplayable: () => binding.current?.hasReplayable() ?? false,
         bundle: async () => await binding.current?.bundle(),
-        switchTo: async (name) => await binding.current?.switchTo(name),
-        startBranch: async (name, from) => await binding.current?.startBranch(name, from),
-        dropBranch: async (name) => (await binding.current?.dropBranch(name)) ?? false,
+        switchTo: async (name) => {
+          await readBinding().switchTo(name);
+        },
+        startBranch: async (name, from) => {
+          await readBinding().startBranch(name, from);
+        },
+        dropBranch: async (name) => {
+          await readBinding().dropBranch(name);
+        },
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,

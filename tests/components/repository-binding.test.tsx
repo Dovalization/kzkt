@@ -7,6 +7,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 import { RepositorySilentError } from "@/workspace/storage/silence-limit";
@@ -266,7 +267,7 @@ describe("binding a design to its repository", () => {
     // `unpushed` because the reason it has not travelled is the failure — and a
     // thrown push that is not a `PushRejectedError` is exactly that.
     expect(seen.at(-1)?.state).toBe("unreachable");
-    expect(seen.at(-1)?.failure).toBe("network");
+    expect(seen.at(-1)?.failure).toMatchObject({ step: "push", error: { response: "network" } });
   });
 
   it("blames a silent repository, not this browser's storage, for what failed on open", async () => {
@@ -276,7 +277,10 @@ describe("binding a design to its repository", () => {
     const { seen } = await bound();
 
     await vi.waitFor(() =>
-      expect(seen.at(-1)?.failure).toBe("The repository took too long to respond."),
+      expect(seen.at(-1)?.failure).toMatchObject({
+        step: "sync",
+        error: { code: "repository-silent" },
+      }),
     );
   });
 
@@ -618,11 +622,15 @@ describe("when the remote has moved", () => {
     await binding.sync();
     expect(seen.at(-1)?.state).toBe("behind");
 
-    fetchRemote.mockRejectedValueOnce(new Error("HTTP Error: 502 Bad Gateway"));
-    expect(await binding.sync()).toBe("unreachable");
+    const badGateway = Object.assign(new Error("HTTP Error: 502"), {
+      code: "HttpError",
+      data: { statusCode: 502, response: "", isFromGitProvider: true },
+    });
+    fetchRemote.mockRejectedValueOnce(badGateway);
+    await expect(binding.sync()).rejects.toBe(badGateway);
     expect(seen.at(-1)).toMatchObject({
       state: "unreachable",
-      failure: "HTTP Error: 502 Bad Gateway",
+      failure: { step: "sync", error: { status: 502, reason: "GitHub is not available." } },
     });
 
     expect(await binding.sync()).toBe("diverged");
@@ -641,7 +649,7 @@ describe("when the remote has moved", () => {
     // is the one answer that loses work silently.
     expect(store.getState().design.title).not.toBe("Theirs");
     expect(seen.at(-1)?.state).toBe("behind");
-    expect(seen.at(-1)?.failure).toContain("work of its own");
+    expect(seen.at(-1)?.failure?.error.code).toBe("versions-differ");
 
     /*
      * **The bytes travel with the refusal**, which is what turns this from a
@@ -852,7 +860,7 @@ describe("when the remote has moved", () => {
     const taken = await binding.takeTheirs();
 
     const backup = `main-mine-${mine?.slice(0, 7) ?? ""}`;
-    expect(taken?.kept).toBe(backup);
+    expect(taken.kept).toBe(backup);
     expect(store.getState().design.title).toBe("Theirs");
     expect(await readHeadOid(home.workspaceId, home.repositoryId)).toBe(sha);
     expect(await listBranches(home.workspaceId, home.repositoryId)).toContain(backup);
@@ -861,8 +869,12 @@ describe("when the remote has moved", () => {
     // The backup is local until asked, and asking pushes that branch, not HEAD's.
     expect(pushedBranch()).toBe("main");
     pushBranch.mockImplementation(landsPush);
-    expect(await binding.sendBranch(backup)).toBe(true);
+    await binding.sendBranch(backup);
     expect(pushedBranch()).toBe(backup);
+
+    // A push that fails is told to the caller, who keeps the offer on screen.
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+    await expect(binding.sendBranch(backup)).rejects.toThrow("network");
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {
@@ -979,6 +991,57 @@ describe("when the remote has moved", () => {
     await binding.ready;
 
     expect(reopened.getState().design.title).toBe("Theirs");
+    binding.stop();
+  });
+
+  describe("an answer to a conflict that cannot be given", () => {
+    const inConflict = async () => {
+      pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+      const mounted = await bound();
+      const { store, binding, seen, home, nodeId } = mounted;
+      const remote = theirs(store);
+      store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+      await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+      await binding.commit("scale the app tier");
+      await remoteMoved(binding, home, remote);
+      return { ...mounted, disk: getWorkspaceFilesystem(home.workspaceId).promises };
+    };
+
+    it.each(["takeTheirs", "keepMine", "replayOntoTheirs"] as const)(
+      "%s throws where the disk refuses it, and the choice stays",
+      async (answer) => {
+        const { binding, seen, disk } = await inConflict();
+        const refusal = vi
+          .spyOn(disk, "writeFile")
+          .mockRejectedValue(new Error("The disk is full."));
+
+        await expect(binding[answer]()).rejects.toThrow("The disk is full.");
+        refusal.mockRestore();
+
+        expect(seen.at(-1)?.diverged).toBeDefined();
+        binding.stop();
+      },
+    );
+
+    it("refuses the version of the repository over changes that are not committed", async () => {
+      const { store, binding, seen, nodeId } = await inConflict();
+      store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scaled it to 9");
+      await vi.waitFor(() => expect(seen.at(-1)?.changes).not.toHaveLength(0));
+
+      await expect(binding.takeTheirs()).rejects.toMatchObject({ code: "uncommitted-changes" });
+      binding.stop();
+    });
+  });
+});
+
+describe("a branch that cannot be deleted", () => {
+  it("refuses the branch that the board is on, and names it", async () => {
+    const { binding } = await bound();
+
+    await expect(binding.dropBranch("main")).rejects.toMatchObject({
+      code: "branch-in-use",
+      facts: { branch: "main" },
+    });
     binding.stop();
   });
 });

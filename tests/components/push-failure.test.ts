@@ -1,50 +1,52 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { toPushFailure } from "@/components/canvas/push-failure";
+import { toPushFailure, toQueueFailure } from "@/components/canvas/push-failure";
+import { RepositorySilentError } from "@/workspace/storage/silence-limit";
 
-const gitError = (message: string, fields: object): Error =>
-  Object.assign(new Error(message), fields);
+const FACTS = { gitProviderName: "GitHub", branch: "main" };
+
+const httpError = (statusCode: number, response: string, isFromGitProvider = false): Error =>
+  Object.assign(new Error(`HTTP Error: ${statusCode.toString()}`), {
+    code: "HttpError",
+    data: { statusCode, response, isFromGitProvider },
+  });
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
 describe("toPushFailure", () => {
-  it("reads a refusal as rejected, and says what to press", () => {
-    const refusal = gitError('Push rejected. Use "force: true" to override.', {
-      code: "PushRejectedError",
-    });
+  it("reads a refusal as rejected, with the choice of a version", () => {
+    const refusal = Object.assign(new Error("Push rejected."), { code: "PushRejectedError" });
 
-    expect(toPushFailure(refusal, "main")).toEqual({
+    expect(toPushFailure(refusal, FACTS)).toMatchObject({
       lastPush: "rejected",
-      failure: "Somebody pushed a newer version. Press Sync to compare the two.",
+      failure: { step: "push", error: { code: "versions-differ" } },
     });
   });
 
-  it("reads the git proxy's not-connected answer as not connected, with no raw error", () => {
-    const notConnected = gitError("HTTP Error: 404 Not Found", {
-      code: "HttpError",
-      data: { statusCode: 404, statusMessage: "Not Found", response: "not-connected" },
-    });
-
-    expect(toPushFailure(notConnected, "main")).toEqual({
+  it("reads the git proxy's not-connected answer as not connected, with nothing more to say", () => {
+    expect(toPushFailure(httpError(404, "not-connected"), FACTS)).toEqual({
       lastPush: "not-connected",
       failure: undefined,
     });
   });
 
-  it("reads any other HTTP error as unreachable, with its message", () => {
-    const serverError = gitError("HTTP Error: 502 Bad Gateway", {
-      code: "HttpError",
-      data: { statusCode: 502, statusMessage: "Bad Gateway", response: "" },
-    });
-
-    expect(toPushFailure(serverError, "main")).toEqual({
+  it("says what the Git provider answered where the push did not arrive", () => {
+    expect(toPushFailure(httpError(503, "Unavailable", true), FACTS)).toMatchObject({
       lastPush: "unreachable",
-      failure: "HTTP Error: 502 Bad Gateway",
+      failure: { step: "push", error: { status: 503, reason: "GitHub is not available." } },
     });
   });
+});
 
-  it("names the branch when the thrown value is not an Error", () => {
-    expect(toPushFailure("offline", "feature/cache")).toEqual({
-      lastPush: "unreachable",
-      failure: "feature/cache could not be pushed to the remote.",
-    });
+describe("toQueueFailure", () => {
+  it.each([
+    ["a full disk", new DOMException("No space.", "QuotaExceededError"), "save", "storage-full"],
+    ["an error that nobody knows", new Error("The disk is full."), "save", "unexpected-error"],
+    ["a repository that is silent", new RepositorySilentError(), "sync", "repository-silent"],
+    ["a Git provider that is down", httpError(502, "", true), "sync", "repository-unavailable"],
+  ])("reads %s", (_case, thrown, step, code) => {
+    expect(toQueueFailure(thrown, FACTS)).toMatchObject({ step, error: { code } });
   });
 });

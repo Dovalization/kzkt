@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast, toNamedMessage } from "@/components/ui/toast";
+import { type FailureTitle, showFailure } from "@/components/workspace/show-failure";
 import { describeBesideChanges, mergeBeside } from "@/design/merge-beside";
 import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
 
@@ -31,8 +32,10 @@ import { CommitForm } from "./commit-form";
 import { describeChanges } from "./describe-changes";
 import { parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
+import { COMMIT_ACTION } from "./git-panel-request";
 import { Reading } from "./inspector/reading";
 import { components } from "./registry";
+import { readRepositoryError } from "./repository-origin";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { DesignFileContent } from "@/design/merge-beside";
@@ -138,22 +141,26 @@ export function ConflictDialog() {
     if (!isOpen) setDismissed(diverged);
   };
 
+  const showNotDone = (title: FailureTitle, thrown: unknown) => {
+    if (!repository) return;
+    showFailure({
+      title,
+      ...readRepositoryError(thrown, repository),
+      steps: { commit: COMMIT_ACTION },
+    });
+  };
+
   const onTakeTheirs = () => {
     setIsWorking(true);
     void repository
       ?.takeTheirs()
       .then((taken) => {
-        if (taken === undefined) {
-          toast.add({
-            title: "Could not take theirs",
-            description: "Commit your changes first.",
-            type: "error",
-          });
-          return;
-        }
         setKept(taken.kept);
         if (taken.kept === undefined)
           toast.add({ title: "Took the repository's version", type: "success" });
+      })
+      .catch((error: unknown) => {
+        showNotDone("Could not take the repository's version", error);
       })
       .finally(() => {
         setIsWorking(false);
@@ -164,29 +171,20 @@ export function ConflictDialog() {
     setIsWorking(true);
     void repository
       ?.sendBranch(name)
-      .then((sent) => {
-        toast.add(
-          sent
-            ? {
-                ...toNamedMessage({
-                  action: "Pushed",
-                  name,
-                  thing: "the branch",
-                  sentence: "Your commit exists somewhere else too.",
-                }),
-                type: "success",
-              }
-            : {
-                ...toNamedMessage({
-                  action: "Could not push",
-                  name,
-                  thing: "the branch",
-                  sentence: "It stays in this browser.",
-                }),
-                type: "error",
-              },
-        );
-        if (sent) setKept(undefined);
+      .then(() => {
+        toast.add({
+          ...toNamedMessage({
+            action: "Pushed",
+            name,
+            thing: "the branch",
+            sentence: "Your commit exists somewhere else too.",
+          }),
+          type: "success",
+        });
+        setKept(undefined);
+      })
+      .catch((error: unknown) => {
+        showNotDone({ action: "Could not push", name, thing: "the branch" }, error);
       })
       .finally(() => {
         setIsWorking(false);
@@ -202,24 +200,20 @@ export function ConflictDialog() {
     setIsWorking(true);
     void repository
       ?.dropBranch(name)
-      .then((isGone) => {
-        toast.add(
-          isGone
-            ? {
-                ...toNamedMessage({
-                  action: "Deleted",
-                  name,
-                  thing: "the branch",
-                  sentence: "The commit only it had is gone with it.",
-                }),
-                type: "success",
-              }
-            : {
-                ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
-                type: "error",
-              },
-        );
-        if (isGone) setKept(undefined);
+      .then(() => {
+        toast.add({
+          ...toNamedMessage({
+            action: "Deleted",
+            name,
+            thing: "the branch",
+            sentence: "The commit only it had is gone with it.",
+          }),
+          type: "success",
+        });
+        setKept(undefined);
+      })
+      .catch((error: unknown) => {
+        showNotDone({ action: "Could not delete", name, thing: "the branch" }, error);
       })
       .finally(() => {
         setIsWorking(false);
@@ -231,19 +225,18 @@ export function ConflictDialog() {
     void repository
       ?.keepMine()
       .then((name) => {
-        toast.add(
-          name === undefined
-            ? { title: "Could not keep this version", type: "error" }
-            : {
-                ...toNamedMessage({
-                  action: "Kept your version on",
-                  name,
-                  thing: "a branch",
-                  sentence: "In this browser only, until you push it.",
-                }),
-                type: "success",
-              },
-        );
+        toast.add({
+          ...toNamedMessage({
+            action: "Kept your version on",
+            name,
+            thing: "a branch",
+            sentence: "In this browser only, until you push it.",
+          }),
+          type: "success",
+        });
+      })
+      .catch((error: unknown) => {
+        showNotDone("Could not keep your version", error);
       })
       .finally(() => {
         setIsWorking(false);
@@ -255,11 +248,6 @@ export function ConflictDialog() {
     void repository
       ?.replayOntoTheirs()
       .then((outcome) => {
-        if (!outcome) {
-          toast.add({ title: "Could not replay your edits", type: "error" });
-          return;
-        }
-
         setKept(outcome.kept);
         // The dropped ones are the point. An edit that silently did not apply
         // is the destructive failure `rebasedPatch`'s own comment names.
@@ -272,6 +260,9 @@ export function ConflictDialog() {
                 type: "warning" as const,
               }),
         });
+      })
+      .catch((error: unknown) => {
+        showNotDone("Could not replay your edits", error);
       })
       .finally(() => {
         setIsWorking(false);
