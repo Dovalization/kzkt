@@ -1,6 +1,7 @@
 import { buildSpanDependencyKey, getMessageDirection } from "./dependencies";
 import { findEntryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
+import { addToGroup } from "./groups";
 import { findRequestEntrySpans, MIN_TAIL_REQUEST_COUNT, quantile } from "./timing";
 
 import type { OtelSpan } from "./trace";
@@ -27,8 +28,9 @@ export const getSpanWindowMs = (spans: readonly OtelSpan[]): number | undefined 
   );
   if (timed.length === 0) return undefined;
 
-  const firstStartMs = Math.min(...timed.map((each) => each.startMs));
-  const lastEndMs = Math.max(...timed.map((each) => each.endMs));
+  // Not `Math.min(...list)`: a large export has more spans than a call can take as arguments.
+  const firstStartMs = timed.reduce((first, each) => Math.min(first, each.startMs), Infinity);
+  const lastEndMs = timed.reduce((last, each) => Math.max(last, each.endMs), -Infinity);
 
   return lastEndMs - firstStartMs;
 };
@@ -37,7 +39,7 @@ export const getSpanWindowMs = (spans: readonly OtelSpan[]): number | undefined 
 const buildEntrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
   const byService = new Map<string, OtelSpan[]>();
   findRequestEntrySpans(spans).forEach((span) => {
-    byService.set(span.serviceName, [...(byService.get(span.serviceName) ?? []), span]);
+    addToGroup(byService, span.serviceName, span);
   });
 
   return byService;
@@ -57,7 +59,7 @@ const buildCallSpansByDependency = (
     const key = buildSpanDependencyKey(span);
     if (key === undefined || getMessageDirection(span) === "consume") return;
 
-    byDependency.set(key, [...(byDependency.get(key) ?? []), span]);
+    addToGroup(byDependency, key, span);
   });
 
   return byDependency;
