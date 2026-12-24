@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { SourceLinks } from "@/components/ui/source-links";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useKeyNames } from "@/components/ui/use-key-names";
 import {
@@ -251,6 +252,7 @@ export function LegendPopover() {
             ))}
           </TabsPanel>
         </Tabs>
+        <SourceLinks className="shrink-0 flex-col border-t border-border p-3 text-xs text-muted-foreground" />
       </PopoverContent>
     </Popover>
   );

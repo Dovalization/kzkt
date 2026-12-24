@@ -10,8 +10,8 @@ import { ContinuePanel } from "@/components/menu/continue-panel";
 import { MenuPanel } from "@/components/menu/menu-panel";
 import { ScenarioList } from "@/components/menu/scenario-list";
 import { buttonVariants } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/page-footer";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
-import { VersionFooter } from "@/components/ui/version-footer";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 import { SHARED_STORE } from "@/workspace/local-store";
@@ -71,7 +71,7 @@ export default async function MenuPage() {
         </MenuPanel>
       </div>
 
-      <VersionFooter commitSha={commitSha} />
+      <PageFooter commitSha={commitSha} />
     </PageShell>
   );
 }
