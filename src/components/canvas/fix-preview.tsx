@@ -25,10 +25,7 @@ import { findMovedLimits } from "@/simulation/moved-limits";
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
-import {
-  type FigureMove,
-  listFigureMoves,
-} from "./fix-figures";
+import { type FigureMove, listFigureMoves } from "./fix-figures";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
 import { listSizedNodeIds, writeFixReason } from "./fix-reason";
@@ -42,9 +39,8 @@ import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { FixAsk, FixResolution } from "./solve-protocol";
 import type { Command } from "kzkt/design/history";
-import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { Finding, SolveInput } from "kzkt/simulation/output";
+import type { Finding } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 /**
