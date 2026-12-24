@@ -14,9 +14,12 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { readImportFile } from "@/components/designs/read-import-file";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { EdgeIcon, NodeIcon } from "@/components/ui/icons";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
@@ -24,6 +27,7 @@ import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-withou
 import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
@@ -231,9 +235,10 @@ export function ImportForm({ home }: ImportFormProps) {
   const [read, setRead] = useState<{
     text: string;
     result: ImportedDesign | null;
-    failure?: string;
+    error?: AppError;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [fileFault, setFileFault] = useState<string>();
+  const [createError, setCreateError] = useState<AppError>();
   const [isPending, startTransition] = useTransition();
   /**
    * Which read the newest input asked for. `parse` is async — it dynamically
@@ -269,8 +274,7 @@ export function ImportForm({ home }: ImportFormProps) {
         },
         (cause: unknown) => {
           if (readGeneration.current !== generation) return;
-          const failure = cause instanceof Error ? cause.message : String(cause);
-          setRead({ text: manifestText, result: null, failure });
+          setRead({ text: manifestText, result: null, error: toAppError(cause) });
         },
       );
     }, PREVIEW_DEBOUNCE_MS);
@@ -280,11 +284,16 @@ export function ImportForm({ home }: ImportFormProps) {
     };
   }, [manifestText, config]);
 
+  const clearFaults = () => {
+    setFileFault(undefined);
+    setCreateError(undefined);
+  };
+
   const onSourceChange = (next: ImportSource) => {
     if (next === source) return;
     setSource(next);
     setManifestText("");
-    setError(null);
+    clearFaults();
   };
 
   const handleSourceTabChange: SourceTabChangeHandler = (value, details) => {
@@ -295,11 +304,11 @@ export function ImportForm({ home }: ImportFormProps) {
     if (!file) return;
     void readImportFile(file).then(
       (text) => {
-        setError(null);
+        clearFaults();
         setManifestText(text);
       },
       () => {
-        setError(
+        setFileFault(
           `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
         );
       },
@@ -309,12 +318,15 @@ export function ImportForm({ home }: ImportFormProps) {
   /** Only ever the read that matches what is in the box now. */
   const current = read?.text === manifestText ? read : null;
   const preview = current?.result ?? null;
-  const isEmptyRead = current !== null && current.result === null;
-  const emptyReadMessage = current?.failure ?? config.nothingRead;
+  // The reader's own words about the file stand under it. Anything else failed, and is no fault of it.
+  const isFileRefused = current?.error?.code === "file-unreadable";
+  const readError = isFileRefused ? undefined : current?.error;
+  const isEmptyRead = current !== null && current.result === null && readError === undefined;
+  const emptyReadMessage = current?.error?.response ?? config.nothingRead;
 
   const onConfirm = () => {
     if (!preview) return;
-    setError(null);
+    clearFaults();
 
     startTransition(async () => {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
@@ -337,9 +349,7 @@ export function ImportForm({ home }: ImportFormProps) {
         });
         router.push(sceneHref.localDesign(home.store.addressSegment, created.design));
       } catch (cause) {
-        setError(
-          `That design could not be created: ${cause instanceof Error ? cause.message : String(cause)}`,
-        );
+        setCreateError(readCaughtError(cause));
       }
     });
   };
@@ -372,11 +382,26 @@ export function ImportForm({ home }: ImportFormProps) {
 
           {isEmptyRead && <ImportProblem message={emptyReadMessage} />}
 
-          {error && <ImportProblem message={error} />}
+          {fileFault && <ImportProblem message={fileFault} />}
+          {readError && (
+            <FailureMessage
+              title="Could not read the import"
+              error={readError}
+              action={<FailureAction error={readError} />}
+            />
+          )}
         </TabsPanel>
       </Tabs>
 
       {preview && <ImportPreview preview={preview} />}
+
+      {createError && (
+        <FailureMessage
+          title="Could not create the design"
+          error={createError}
+          action={<FailureAction error={createError} />}
+        />
+      )}
 
       <div className="flex gap-2">
         <Button

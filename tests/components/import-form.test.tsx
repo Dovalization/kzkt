@@ -364,6 +364,27 @@ describe("ImportForm", () => {
     createDesignWithoutRemoteFrom.mockClear();
   });
 
+  it("says why the design could not be created, and keeps what was imported", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    createDesignWithoutRemoteFrom.mockRejectedValueOnce(
+      new DOMException("No space for it.", "QuotaExceededError"),
+    );
+    render(<ImportForm home={WORKSPACE_HOME} />);
+    await userEvent.click(textbox());
+    await userEvent.paste(GUESSED_MANIFESTS);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save and open" })).toBeEnabled();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Save and open" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not create the designThis browser has no space left.",
+    );
+    expect(textbox()).toHaveValue(GUESSED_MANIFESTS);
+    expect(screen.getByRole("button", { name: "Save and open" })).toBeEnabled();
+  });
+
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
     const user = userEvent.setup();
     render(<ImportForm home={WORKSPACE_HOME} />);

@@ -1,3 +1,4 @@
+import { FormatError } from "kzkt/design/format/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppFailure } from "@/shared/errors/app-failure";
@@ -31,6 +32,12 @@ describe("an error that this app did not throw", () => {
       undefined,
     ],
     ["Safari with no network", new TypeError("Load failed"), "no-network", undefined],
+    [
+      "a design file that this build does not read",
+      new FormatError("nodes.api", "has no component"),
+      "file-unreadable",
+      "nodes.api — has no component",
+    ],
     [
       "a branch that moved during the push",
       pushError("\n  - refs/heads/main: failed to update ref"),
