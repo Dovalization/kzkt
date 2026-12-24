@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlainNamesContext } from "@/components/ui/plain-names";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 

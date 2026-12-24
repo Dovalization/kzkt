@@ -54,6 +54,7 @@ interface CallLabelProps {
   /** The words before the name of the node: "From", "Waits on". */
   verb: string;
   nodeId: string;
+  onSelect?: (() => void) | undefined;
 }
 
 /** The dotted name of a figure that has a cause, and the panel that it opens. */
@@ -92,10 +93,11 @@ export function SourcePanel({
 }
 
 /** The panel has room for a long name, so it goes on to a second line and is never cut. */
-export function CallLabel({ verb, nodeId }: CallLabelProps) {
+export function CallLabel({ verb, nodeId, onSelect }: CallLabelProps) {
+  const subject = { kind: "node", nodeId } as const;
   return (
     <span className="whitespace-normal">
-      {verb} <SubjectLink subject={{ kind: "node", nodeId }} />
+      {verb} <SubjectLink subject={subject} {...(onSelect && { onSelect })} />
     </span>
   );
 }

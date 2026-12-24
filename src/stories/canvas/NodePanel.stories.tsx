@@ -214,7 +214,10 @@ export const TabGoesThroughThePanels: Story = {
   },
 };
 
-/** The store sheds first. The panel of its status, its title bar level with the word, has the bar whose tick shows where. */
+/**
+ * The store sheds first. The panel of its status, its title bar level with the word and holding the
+ * utilisation, has the bar whose tick shows where.
+ */
 export const StatusPanelHasTheBar: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
@@ -227,9 +230,11 @@ export const StatusPanelHasTheBar: Story = {
       const titleBox = titleBar.getBoundingClientRect();
       expect(Math.abs(titleBox.top + titleBox.height / 2 - statusMiddle)).toBeLessThan(1);
     });
+    await expect(titleBar).toHaveTextContent(/^Healthy\d+(\.\d+)?%$/);
     await expect(dialog.querySelector("[data-slot=load-bar]")).toBeVisible();
     await expect(dialog.querySelector("[data-slot=load-bar-tick]")).toBeVisible();
     await expect(panel.getByText("Inside every limit it declares.")).toBeVisible();
+    await expect(panel.queryByText("Utilisation")).toBeNull();
     await expect(panel.queryByText("Sheds above")).toBeNull();
     await expect(panel.queryByText("Saturates at")).toBeNull();
   },

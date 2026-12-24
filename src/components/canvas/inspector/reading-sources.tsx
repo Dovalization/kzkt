@@ -44,7 +44,15 @@ interface ReadingSourcesInput {
 const CALLS_SHOWN_COUNT = 5;
 
 /** The share of the offered rate that fails at the node, after what its rate limit refused. */
-const describeOwnErrors = ({ state, cause }: ReadingSourcesInput): string => {
+type ErrorsInput = Pick<ReadingSourcesInput, "state" | "cause" | "errorSources">;
+
+interface ErrorsRowsProps {
+  input: ErrorsInput;
+  /** Runs when a node named in a row is pressed. */
+  onSelect?: (() => void) | undefined;
+}
+
+const describeOwnErrors = ({ state, cause }: ErrorsInput): string => {
   if (state.ceilingDerivation) return "Refused here, pool full";
   if (cause?.kind === "hot-shard") return "Refused here, hot shard full";
   const isAtCapacity = state.status === "saturated" || state.status === "shedding";
@@ -119,41 +127,58 @@ const buildP99Panel = ({ state, waitSources }: ReadingSourcesInput): ReactNode =
   );
 };
 
-const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
-  const { state, errorSources } = input;
-  if (state.errorRate < ERROR_FLOOR) return undefined;
-
-  const errorsText = formatErrorRate(state.errorRate);
+/** The share refused by the rate limit, the share that fails at the node, and the calls that fail. */
+const findErrorShares = ({ state, errorSources }: ErrorsInput) => {
   const limitedShare = getRefusedShare(state);
   const ownShare = Math.max(0, errorSources.nodeErrorRate - limitedShare);
   const calls = errorSources.calls.filter((call) => call.errorRate >= SMALLEST_SHOWN_SHARE);
+  return { limitedShare, ownShare, calls };
+};
+
+/** Where the errors of a node come from, a row for each place, as its Errors panel lists them. */
+export function ErrorsRows({ input, onSelect }: ErrorsRowsProps) {
+  const { limitedShare, ownShare, calls } = findErrorShares(input);
   const hiddenCount = Math.max(0, calls.length - CALLS_SHOWN_COUNT);
   const ownLabel = describeOwnErrors(input);
   const hasOwnRow = ownShare >= SMALLEST_SHOWN_SHARE;
-  const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
-  const sum = shares.reduce((total, share) => total + share, 0);
-  const isMoreThanTheFigure = roundedErrorPercent(sum) > roundedErrorPercent(state.errorRate);
 
   return (
-    <SourcePanel
-      reading="Errors"
-      value={errorsText}
-      icon={<X aria-hidden />}
-      footer={
-        isMoreThanTheFigure &&
-        "One request can fail in more than one place, so these add up to more."
-      }
-    >
+    <>
       {limitedShare > 0 && <ShareRow label="Refused by the rate limit" share={limitedShare} />}
       {hasOwnRow && <ShareRow label={ownLabel} share={ownShare} />}
       {calls.slice(0, CALLS_SHOWN_COUNT).map((call) => (
         <ShareRow
           key={call.nodeId}
-          label={<CallLabel verb="From" nodeId={call.nodeId} />}
+          label={<CallLabel verb="From" nodeId={call.nodeId} onSelect={onSelect} />}
           share={call.errorRate}
         />
       ))}
       {hiddenCount > 0 && <PanelLine>and {String(hiddenCount)} more</PanelLine>}
+    </>
+  );
+}
+
+/** The foot of the Errors panel, where the rows add up to more than the figure. */
+export const describeErrorsOverlap = (input: ErrorsInput): string | undefined => {
+  const { limitedShare, ownShare, calls } = findErrorShares(input);
+  const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
+  const sum = shares.reduce((total, share) => total + share, 0);
+  const isMoreThanTheFigure = roundedErrorPercent(sum) > roundedErrorPercent(input.state.errorRate);
+  return isMoreThanTheFigure
+    ? "One request can fail in more than one place, so these add up to more."
+    : undefined;
+};
+
+const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
+  const { state } = input;
+  if (state.errorRate < ERROR_FLOOR) return undefined;
+
+  const errorsText = formatErrorRate(state.errorRate);
+  const footer = describeErrorsOverlap(input);
+
+  return (
+    <SourcePanel reading="Errors" value={errorsText} icon={<X aria-hidden />} footer={footer}>
+      <ErrorsRows input={input} />
     </SourcePanel>
   );
 };

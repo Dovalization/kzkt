@@ -87,8 +87,6 @@ export const useNodeStatus = (
       statusLabel: state ? STATUS_LABEL[state.status] : "",
       statusValue: statusReading,
       limits: {
-        utilisation: state?.utilisation ?? 0,
-        shedAbove: shedAbove < 1 ? shedAbove : undefined,
         rateLimitNote: rateLimitCaption || undefined,
         classesAboveTheirLimit,
       },

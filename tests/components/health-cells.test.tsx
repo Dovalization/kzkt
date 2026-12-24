@@ -258,13 +258,13 @@ describe("the panels of the rows", () => {
     expect(await findPanel()).toHaveTextContent(/^If this dies/);
   });
 
-  it("say in the Now panel the utilisation and what the status means, with no rows of thresholds", async () => {
+  it("say in the Now panel what the status means, with no rows of utilisation or thresholds", async () => {
     selectNode("orders");
     const dialog = await openStatusPanel();
     const panel = within(dialog);
 
     expect(dialog).toHaveTextContent(/^Healthy/);
-    expect(panel.getByText("Utilisation")).toBeInTheDocument();
+    expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
     expect(panel.getByText("Inside every limit it declares.")).toBeInTheDocument();
     expect(panel.queryByText("Sheds above")).not.toBeInTheDocument();
     expect(panel.queryByText("Saturates at")).not.toBeInTheDocument();

@@ -19,7 +19,6 @@ import {
   formatFactor,
   formatLatency,
   formatRps,
-  formatUtilisation,
   isVisibleChange,
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -93,9 +92,6 @@ interface StatusDetailInput {
 }
 
 export interface StatusLimits {
-  utilisation: number;
-  /** Where it starts to shed, as a share. Absent when it sheds nothing before it saturates. */
-  shedAbove: number | undefined;
   /** Where a stated rate limit starts to refuse, as a sentence. */
   rateLimitNote: string | undefined;
   classesAboveTheirLimit: readonly ClassAboveItsLimit[];
@@ -166,8 +162,8 @@ const getStatusMeaning = (status: NodeStatus, cause: NodeCause | undefined): str
 };
 
 /**
- * The panel of the status: the utilisation, what the status means, and the cause with its node
- * inline. The bar above it shows where the node sheds, so no row repeats the thresholds.
+ * The panel of the status: what the status means, and the cause with its node inline. Its title
+ * bar has the utilisation, and the bar above shows where the node sheds.
  */
 const buildStatusDetail = ({
   status,
@@ -186,16 +182,10 @@ const buildStatusDetail = ({
     );
   }
 
-  const { utilisation, shedAbove, rateLimitNote, classesAboveTheirLimit } = limits;
-  const utilisationText = formatUtilisation(utilisation, shedAbove);
+  const { rateLimitNote, classesAboveTheirLimit } = limits;
   const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
-  const utilisationTone = getStatusTone(status);
   return (
     <>
-      <PanelRow
-        label="Utilisation"
-        value={<span className={utilisationTone}>{utilisationText}</span>}
-      />
       {failure && <PanelRow label="Errors" value={failure} />}
       <PanelLine>{meaning}</PanelLine>
       {causeSentence}

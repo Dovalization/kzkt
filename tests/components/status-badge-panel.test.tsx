@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { useSolution } from "@/components/canvas/solution-provider";
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
+import { formatErrorRate } from "@/shared/lib/format";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
+import type { SolveResult } from "kzkt/simulation/output";
 
 /** An app server whose threads all wait on a slow third party, so it refuses with room to spare. */
 const fullPool: CanvasScene = {
@@ -50,14 +53,16 @@ const fullPool: CanvasScene = {
   },
 };
 
-const tap: { store?: InteractionStore } = {};
+const tap: { store?: InteractionStore; solution?: SolveResult } = {};
 
 function CaptureInteraction() {
   const store = useInteractionStore();
+  const solution = useSolution();
 
   useEffect(() => {
     tap.store = store;
-  }, [store]);
+    tap.solution = solution;
+  }, [store, solution]);
 
   return null;
 }
@@ -99,6 +104,30 @@ describe("the panel of a full pool's mark", () => {
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
     expect(panelText()).toContain("Pool exhausted");
     expect(panelText()).not.toContain("Thread pool full");
+  });
+
+  it("has the utilisation in its title bar, as the top of the inspector does, and leaves the share refused to Errors", async () => {
+    open();
+    hoverBadgeGroup(1);
+    await screen.findByText(/Every thread waits on a call/);
+    const api = tap.solution?.nodes.api;
+    const utilisationText = `${String(Math.round((api?.utilisation ?? 0) * 100))}%`;
+
+    expect(api?.status).toBe("queueing");
+    expect(screen.getByText(utilisationText)).toBeInTheDocument();
+    expect(panelText()).not.toContain("Utilisation");
+    expect(panelText()).not.toContain(" rps");
+  });
+
+  it("lists in Errors where the errors come from, as the inspector's Errors panel does", async () => {
+    open();
+    hoverBadgeGroup(0);
+    const ownRow = (await screen.findByText("Refused here, pool full")).parentElement;
+    const errorRate = tap.solution?.nodes.api?.errorRate ?? 0;
+
+    expect(ownRow).toHaveTextContent(/^Refused here, pool full\d+(\.\d+)?%$/);
+    expect(panelText()).toMatch(new RegExp(`^Errors${formatErrorRate(errorRate)}`));
+    expect(panelText()).not.toContain("Waits on");
   });
 
   it("stays open as a popover where it is kept, and Escape closes it", async () => {
@@ -238,7 +267,7 @@ describe("the kept panel of an issue", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
 
-    expect(await screen.findByRole("dialog", { name: /^Fix:/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Apply/ })).toBeInTheDocument();
     expect(tap.store?.getState().kept).toBeDefined();
   });
 
