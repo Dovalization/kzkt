@@ -32,6 +32,10 @@ interface InfoPopoverProps {
    * The button's name must contain it, so that a person who says what they see reaches it.
    */
   label?: ReactNode;
+  /** A whole row is the trigger, with no dotted line under it: the row draws its own way in. */
+  isRowTrigger?: boolean;
+  /** Data attributes for the button, by which a test finds one row among several. */
+  triggerAttributes?: Record<`data-${string}`, string>;
   popoverClassName?: string | undefined;
   className?: string | undefined;
   /** The side of the button, or of `anchorSelector`'s element, that the popover opens on. */
@@ -50,6 +54,8 @@ interface InfoPopoverProps {
 
 const ICON_TRIGGER =
   "focus-ring inline-flex size-4 shrink-0 items-center justify-center rounded-full align-text-bottom text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground";
+
+const ROW_TRIGGER = "focus-ring cursor-default text-left";
 
 const NAME_TRIGGER =
   "focus-ring cursor-default text-left underline decoration-muted-foreground-subtle decoration-dotted underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground data-[popup-open]:text-foreground data-[popup-open]:decoration-foreground";
@@ -81,6 +87,8 @@ export function InfoPopover({
   buttonLabel,
   popoverLabel,
   label,
+  isRowTrigger = false,
+  triggerAttributes,
   popoverClassName,
   className,
   side = "top",
@@ -243,6 +251,11 @@ export function InfoPopover({
     },
   };
   const content = typeof children === "function" ? children(handleClose) : children;
+  const triggerClass = isRowTrigger
+    ? ROW_TRIGGER
+    : label === undefined
+      ? ICON_TRIGGER
+      : NAME_TRIGGER;
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
@@ -259,7 +272,8 @@ export function InfoPopover({
           <button
             type="button"
             aria-label={buttonLabel}
-            className={cn(label === undefined ? ICON_TRIGGER : NAME_TRIGGER, className)}
+            className={cn(triggerClass, className)}
+            {...triggerAttributes}
           />
         }
       >

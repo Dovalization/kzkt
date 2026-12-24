@@ -99,7 +99,6 @@ const buildStatusCell = (
       figure: undefined,
       caption: undefined,
       name: label,
-      heading: label,
     };
   }
 
@@ -120,7 +119,6 @@ const buildStatusCell = (
     caption,
     cause: <CauseLine {...cause} />,
     name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
-    heading: <span className={TEXT_TONE[tone]}>{label}</span>,
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />

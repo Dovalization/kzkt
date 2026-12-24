@@ -89,7 +89,7 @@ function SliderAt({ trafficFactor }: { trafficFactor: number }) {
 }
 
 describe("the row of more traffic in Resilience", () => {
-  it("says that a node past its limit now is at it, and its panel keeps the factor", async () => {
+  it("says that a node past its limit now is at it, and its panel gives the traffic of its limit", async () => {
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should carry checkout.fan-out");
     const design = { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
@@ -107,7 +107,10 @@ describe("the row of more traffic in Resilience", () => {
       name: "If traffic grows: at its limit now, concurrency limit at 4.25×",
     });
     expect(row).toHaveTextContent(/^If traffic growsat its limit now$/);
-    expect(row).toHaveAccessibleDescription(/Holds at\s*4×/);
+    await userEvent.click(row);
+    const panel = await screen.findByRole("dialog", { name: "If traffic grows" });
+    expect(panel).toHaveTextContent(/^If traffic grows\s*at its limit/);
+    expect(panel).toHaveTextContent(/Its limit\s*[\d.]+k? rps/);
   });
 });
 

@@ -1,20 +1,24 @@
 "use client";
 
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type ReactNode } from "react";
 
-import { Activity, Gauge, Unplug } from "lucide-react";
+import { Activity, TrendingUp, Unplug } from "lucide-react";
 
-import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
-import { isAnotherPanelKept, useOneOpenPanel } from "@/components/ui/use-one-open-panel";
+import { InfoPopover } from "@/components/ui/info-hint";
+import {
+  PanelCard,
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardFooter,
+  PanelCardHeader,
+  PanelCardTitle,
+} from "@/components/ui/panel";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { HoverPanel } from "../hover-panel";
 import { StatusIcon } from "../status-icon";
-import { PanelHeading } from "./health-panel";
 
 import type { Tone } from "@/shared/lib/colours";
-import type { TooltipRootChangeEventDetails } from "@base-ui/react/tooltip";
 import type { NodeStatus } from "kzkt/primitives";
 import type { LucideIcon } from "lucide-react";
 
@@ -40,10 +44,16 @@ export interface HealthCellWords {
   caption: ReactNode;
   /** The full words, for a screen reader. */
   name: string;
-  /** The answer at the top of the hover panel, after the icon of the cell. */
-  heading: ReactNode;
-  /** What the hover panel says under its heading. */
+  /** The rows of the panel. */
   detail?: ReactNode;
+  /** The figure at the right of the panel's title bar: "4.25×", "at its limit", "7 nodes". */
+  panelFigure?: ReactNode;
+  /** The figure at the right of the title bar is words, so it keeps the sans face. */
+  isPanelFigureWords?: boolean;
+  /** The tone of the panel's title bar, where the answer is a warning. */
+  panelTone?: Tone | undefined;
+  /** Why the answer is what it is, in the strip at the foot of the panel. */
+  footer?: ReactNode;
   /** Announced once when it changes: the start of a run, and its answer. */
   announcement?: string | undefined;
   /** The answer as one phrase, on its row of Resilience: "capacity at 2×", "4 nodes go down". */
@@ -63,20 +73,15 @@ interface CellIconProps {
 
 interface CellTriggerProps {
   cell: HealthCellWords;
-  /** The card, which every panel opens beside, whichever row raised it. */
-  cardRef: RefObject<HTMLDivElement | null>;
+  /** The row's own name, which titles its panel: "If traffic grows". */
+  title: string;
   className: string;
   children: ReactNode;
   /** A name in place of the cell's, where the trigger shows other words than the cell. */
   name?: string | undefined;
 }
 
-interface CellPanelProps {
-  cell: HealthCellWords;
-  cardRef: RefObject<HTMLDivElement | null>;
-}
-
-const CELL_ICON = { now: Activity, headroom: Gauge, dies: Unplug } as const;
+const CELL_ICON = { now: Activity, headroom: TrendingUp, dies: Unplug } as const;
 
 /** The shape of an answer still at work, in the place of its figure. Its motion is in `globals.css`. */
 export function WorkingSweep() {
@@ -112,78 +117,41 @@ export function CellIcon({ cell, className }: CellIconProps) {
 }
 
 /**
- * A panel never opens over a row, or the pointer could not move down to the next row. Without room
- * on the board side it stays there and overflows, rather than moving above or under the card.
+ * A row of Resilience and the panel that it opens beside the inspector: a press or the keyboard's
+ * focus opens it and a press keeps it, as for the panels of the figures, since it holds links.
  */
-const BESIDE_THE_CARD = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
+export function CellTrigger({ cell, title, className, children, name }: CellTriggerProps) {
+  const Icon = CELL_ICON[cell.kind];
+  const icon = <Icon aria-hidden />;
+  const header = cell.panelTone ? { tone: cell.panelTone, icon } : { icon };
 
-/** Every panel opens beside the card, on the board side, level with the top of the card. */
-function CellPanel({ cell, cardRef }: CellPanelProps) {
   return (
-    <HoverPanel
-      tone={cell.tone}
-      anchor={cardRef}
+    <InfoPopover
+      label={children}
+      isRowTrigger
+      triggerAttributes={{ "data-cell": cell.kind }}
+      buttonLabel={name ?? cell.name}
+      popoverLabel={title}
+      className={className}
       side="left"
-      sideOffset={8}
+      sideOffset={12}
       align="start"
-      collisionAvoidance={BESIDE_THE_CARD}
-      className="w-96"
+      anchorSelector="[data-slot=sidebar-container]"
+      popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
     >
-      <div data-slot="health-panel" className="flex flex-col gap-2 p-3">
-        <PanelHeading>
-          <CellIcon cell={cell} className="text-foreground" />
-          <span className="min-w-0">{cell.heading}</span>
-        </PanelHeading>
-        {cell.detail && <div className="flex flex-col">{cell.detail}</div>}
-      </div>
-    </HoverPanel>
-  );
-}
-
-/**
- * A cell is a button so that a keyboard reaches it, and its panel opens on a focus as on a hover.
- * It does nothing when pressed: everything it has to say is in the panel.
- */
-export function CellTrigger({ cell, cardRef, className, children, name }: CellTriggerProps) {
-  const descriptionId = useId();
-  const describedBy = cell.detail ? descriptionId : undefined;
-  const [isOpen, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  useOneOpenPanel({ isOpen, triggerRef, hideForAnother: () => setOpen(false) });
-
-  const handleOpenChange = (open: boolean, { reason }: TooltipRootChangeEventDetails) => {
-    const isHoverPastAKeptPanel =
-      open && reason === "trigger-hover" && isAnotherPanelKept(triggerRef.current);
-    if (!isHoverPastAKeptPanel) setOpen(open);
-  };
-
-  return (
-    <>
-      <Tooltip open={isOpen} onOpenChange={handleOpenChange}>
-        <TooltipTrigger
-          ref={triggerRef}
-          render={
-            <button
-              type="button"
-              aria-label={name ?? cell.name}
-              aria-describedby={describedBy}
-              data-cell={cell.kind}
-              className={cn("cursor-default text-left focus-ring", className)}
-            />
-          }
-        >
-          {children}
-        </TooltipTrigger>
-        <CellPanel cell={cell} cardRef={cardRef} />
-      </Tooltip>
-      {/*
-        The panel exists only while it is open, which can be after a focus is announced. A hidden
-        copy is always there, and a screen reader reads a hidden description all the same.
-      */}
-      <div id={descriptionId} hidden>
-        {cell.detail}
-      </div>
-    </>
+      <PanelCard data-slot="health-panel">
+        <PanelCardHeader {...header}>
+          <PanelCardTitle>{title}</PanelCardTitle>
+          {cell.panelFigure && (
+            <PanelCardFigure className={cn(cell.isPanelFigureWords && "font-sans")}>
+              {cell.panelFigure}
+            </PanelCardFigure>
+          )}
+        </PanelCardHeader>
+        {cell.detail && <PanelCardBody className="gap-0">{cell.detail}</PanelCardBody>}
+        {cell.footer && <PanelCardFooter>{cell.footer}</PanelCardFooter>}
+      </PanelCard>
+    </InfoPopover>
   );
 }
 

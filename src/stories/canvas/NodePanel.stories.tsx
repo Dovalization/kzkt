@@ -126,14 +126,14 @@ const openStatusPanel = async (canvasElement: HTMLElement, name: RegExp) => {
 };
 
 /**
- * The hover panel of a cell, which a keyboard focus opens as a hover does. A story that opens one
- * does it so that axe reads the open panel; the unit tests assert what it says.
+ * The panel of a row of Resilience, which a click opens and keeps. A story that opens one does it
+ * so that axe reads the open panel; the unit tests assert what it says.
  */
 const openCellPanel = async (cell: HTMLElement) => {
-  await userEvent.hover(cell);
+  await userEvent.click(cell);
   return waitFor(() => {
-    const panel = document.querySelector<HTMLElement>("[data-slot=tooltip-content]");
-    if (!panel) throw new Error("no hover panel is open");
+    const panel = document.querySelector<HTMLElement>("[data-slot=health-panel]");
+    if (!panel) throw new Error("no panel of a row is open");
     return within(panel);
   });
 };
@@ -389,7 +389,7 @@ export const IfThisDiesPanel: Story = {
     const panel = await openCellPanel(cell);
     const counted = panel.getByText("nodes", { exact: false, selector: "span" });
     await expect(getComputedStyle(counted).color).toBe(
-      getComputedStyle(panel.getAllByText("100% errors")[0] ?? counted).color,
+      getComputedStyle(panel.getAllByText("100%")[0] ?? counted).color,
     );
     await expect(panel.getByText("and 2 more")).toBeVisible();
     await expect(panel.getByText("Whole design")).toBeVisible();
@@ -406,7 +406,7 @@ export const IfThisDiesPanelNothingElse: Story = {
       { timeout: HEADROOM_TIMEOUT_MS },
     );
     const panel = await openCellPanel(cell);
-    await expect(panel.getByText("Nothing else goes down")).toBeVisible();
+    await expect(panel.getByText("Nothing else goes down.")).toBeVisible();
   },
 };
 
@@ -1064,14 +1064,17 @@ export const FormulaOnThePoolRate: Story = {
   },
 };
 
-/** A node with nothing to explain has plain figures, and the one ⓘ is the utilisation formula. */
+/** A node with nothing to explain: the one mark of a figure is Cost's, and one formula. */
 export const NoPoolRateWhileThePoolHolds: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
+    const marks = panel
+      .getAllByRole("button", { name: /^Why / })
+      .map((mark) => mark.getAttribute("aria-label"));
 
-    await expect(panel.queryByRole("button", { name: /^Why / })).toBeNull();
+    await expect(marks).toEqual([expect.stringMatching(/^Why Cost is /)]);
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
   },
 };
