@@ -7,7 +7,7 @@ import { File, FolderGit2 } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { ConnectionLink } from "@/components/git-provider/connection-link";
-import { Button,buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
