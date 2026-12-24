@@ -12,7 +12,7 @@ import {
   type RequestClassChange,
   toRequestClassChange,
 } from "kzkt/design/request-class-commands";
-import { restoreRequestClasses, toRequestClassEntryRates } from "kzkt/simulation/workload";
+import { buildRestoredRequestClasses, toRequestClassEntryRates } from "kzkt/simulation/workload";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
@@ -282,7 +282,7 @@ export function createDesignStore(
       const classStep = target.requestClasses;
       const restored =
         classStep &&
-        restoreRequestClasses(state.workload.requestClasses, classStep.before, classStep.after);
+        buildRestoredRequestClasses(state.workload.requestClasses, classStep.before, classStep.after);
       const grown: ReversalTarget[] = [
         ...(isUndo ? state.redoable : state.undoable),
         {

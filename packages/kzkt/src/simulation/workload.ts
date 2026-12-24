@@ -286,7 +286,7 @@ const hasSameTraffic = (first: RequestClass, second: RequestClass | undefined): 
  * comes back takes what it had, and the others on a share fill the rest in the ratio that they
  * have now.
  */
-export const restoreRequestClasses = (
+export const buildRestoredRequestClasses = (
   current: readonly RequestClass[],
   before: readonly RequestClass[],
   after: readonly RequestClass[],
