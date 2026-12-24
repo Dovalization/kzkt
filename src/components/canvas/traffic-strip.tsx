@@ -162,46 +162,53 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
       aria-label="Traffic"
       className="traffic-strip @container border-b border-border bg-card/90 backdrop-blur-sm"
     >
-      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-x-4 gap-y-4 px-4 pt-2.5 pb-4 @min-[90rem]:grid-cols-[auto_auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-5 gap-y-4 px-4 pt-2.5 pb-3 @min-[90rem]:grid-cols-[auto_minmax(20rem,1fr)_auto_auto_auto_auto_auto]">
         <Button variant="outline" disabled={isSweeping} onClick={play} className="gap-1.5">
           <Play aria-hidden className="size-3.5" />
           {isSweeping ? "Running…" : "Play"}
         </Button>
 
-        <div className="flex h-8 flex-col justify-center text-sm leading-tight">
-          <span className="text-xs text-muted-foreground">Traffic</span>
-          <Noted
-            note="The multiple of the base rate, and the rps that enters the design at it."
-            className="font-mono text-foreground"
-          >
-            <LiveFigure width={16}>{readout}</LiveFigure>
-          </Noted>
+        {/*
+          A label row and a control row, as each field beside it. `--thumb` is the width of the
+          thumb: its centre moves from half of it to the track's end less half of it, and the
+          marks and the numbers take the same path.
+        */}
+        <div className="flex min-w-0 flex-col gap-1 [--thumb:1rem]">
+          <span className="flex h-5 items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Traffic</span>
+            <Noted
+              note="The multiple of the base rate, and the rps that enters the design at it."
+              className="font-mono text-foreground"
+            >
+              <LiveFigure width={16}>{readout}</LiveFigure>
+            </Noted>
+          </span>
+
+          <div className="relative h-8">
+            <input
+              type="range"
+              aria-label="Traffic multiplier"
+              min={TRAFFIC.min}
+              max={TRAFFIC.max}
+              step={TRAFFIC.step}
+              value={trafficFactor}
+              disabled={isSweeping}
+              onChange={(event) => {
+                interaction.getState().setTrafficFactor(event.target.valueAsNumber);
+              }}
+              className="absolute top-[7px] h-1 w-full cursor-pointer appearance-none rounded-full bg-border disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+            />
+            <HeadroomPins
+              points={headroom.points ?? []}
+              isAnswered={!headroom.isRunning}
+              recoversUpTo={headroom.recoversUpTo}
+              band={band}
+              max={TRAFFIC.max}
+            />
+          </div>
         </div>
 
-        <div className="relative flex h-8 items-center">
-          <input
-            type="range"
-            aria-label="Traffic multiplier"
-            min={TRAFFIC.min}
-            max={TRAFFIC.max}
-            step={TRAFFIC.step}
-            value={trafficFactor}
-            disabled={isSweeping}
-            onChange={(event) => {
-              interaction.getState().setTrafficFactor(event.target.valueAsNumber);
-            }}
-            className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-          />
-          <HeadroomPins
-            points={headroom.points ?? []}
-            isAnswered={!headroom.isRunning}
-            recoversUpTo={headroom.recoversUpTo}
-            band={band}
-            max={TRAFFIC.max}
-          />
-        </div>
-
-        <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
+        <div className="col-span-3 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
             <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
               <BaseRatePanel source={rateSource} onConfirm={handleConfirmRate} />
@@ -239,7 +246,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 </PanelCardHeader>
                 <div className="min-h-0 overflow-y-auto">
                   {isLocked && (
-                    <p className="px-4 pt-4 text-muted-foreground">
+                    <p className="px-3 pt-4 text-muted-foreground">
                       Fixed by <span className="text-foreground">{scenario.title}</span> — not
                       editable while it is active.
                     </p>
@@ -297,7 +304,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           size="icon"
           aria-label="Close the traffic strip"
           onClick={onClose}
-          className="col-start-4 row-start-1 @min-[90rem]:col-auto @min-[90rem]:row-auto"
+          className="col-start-3 row-start-1 @min-[90rem]:col-auto @min-[90rem]:row-auto"
         >
           <X aria-hidden />
         </Button>
