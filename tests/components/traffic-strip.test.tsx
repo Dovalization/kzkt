@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { TrafficControl } from "@/components/canvas/traffic-control";
@@ -116,6 +116,38 @@ describe("the traffic strip", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Requests" })).toBeNull();
+  });
+
+  it("gives the new name the focus at once, and takes it from no field after that", async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(chip());
+    await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
+    await user.click(await screen.findByRole("button", { name: "Split further" }));
+    await user.click(screen.getByRole("button", { name: "Add a request" }));
+    const item = await screen.findByRole("menuitem", { name: /^Share of the base rate/ });
+    // Frames are held back, as on a busy machine, and let go once the person has moved on.
+    const heldFrames: FrameRequestCallback[] = [];
+    const frames = vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) => {
+      heldFrames.push(frame);
+      return heldFrames.length;
+    });
+
+    await user.click(item);
+    const name = screen.getAllByRole("textbox", { name: "Request name" }).at(-1);
+    expect(name).toHaveFocus();
+    const field = screen.getByRole("spinbutton", { name: "Share of New request" });
+    await user.click(field);
+    await user.clear(field);
+    act(() => {
+      for (const frame of heldFrames.splice(0)) frame(performance.now());
+    });
+    await user.type(field, "80");
+    frames.mockRestore();
+
+    expect(field).toHaveValue("80");
+    expect(screen.getByRole("spinbutton", { name: /^Share of (?!New)/ })).toHaveValue("20");
   });
 
   it("locks the share of the only request at the whole base rate, and says why", async () => {
