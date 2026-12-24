@@ -514,6 +514,41 @@ describe("two tabs on one repository, where the save of one was refused", () => 
   }, 20_000);
 });
 
+describe.each([["turns-account"], [SHARED_WORKSPACE_ID]])(
+  "two tabs that take turns, in %s",
+  (workspace) => {
+    it("do not put the content of one over a file of the other", async () => {
+      const first = getWorkspaceFilesystem(workspace).promises;
+      await first.mkdir("/turns");
+      await first.writeFile("/turns/a1", "A1");
+      await first.flush();
+      await settle(900);
+
+      vi.resetModules();
+      const otherTab = await import("@/workspace/storage/filesystem");
+      const second = otherTab.getWorkspaceFilesystem(workspace).promises;
+      // A new file takes two inodes and a write over a file takes one. After this write, the new files
+      // here get the inodes that the first tab would give next.
+      await second.writeFile("/turns/a1", "A1");
+      await second.writeFile("/turns/b1", "B1");
+      await second.writeFile("/turns/b2", "B2");
+      await second.flush();
+      await settle(900);
+
+      await first.writeFile("/turns/a2", "A2");
+      await first.writeFile("/turns/a3", "A3");
+      await first.flush();
+
+      const disk = openAsReload(workspace).promises;
+      const names = ["a1", "a2", "a3", "b1", "b2"];
+      const contents = await Promise.all(
+        names.map((name) => disk.readFile(`/turns/${name}`, "utf8").catch(() => "none")),
+      );
+      expect(contents).toEqual(["A1", "A2", "A3", "B1", "B2"]);
+    }, 10_000);
+  },
+);
+
 describe("an object of git with no content", () => {
   it("is written again by the next commit that needs it", async () => {
     await seed("lost");
