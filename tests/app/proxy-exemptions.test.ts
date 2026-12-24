@@ -1,9 +1,9 @@
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
+import { isApiRoute, isExemptRoute, isKnownRoute } from "@/proxy-exemptions";
 
-import { GATED_PATHS, OPEN_PATHS } from "./proxy-paths";
+import { GATED_PATHS, OPEN_PATHS, UNKNOWN_PATHS } from "./proxy-paths";
 
 /**
  * The one piece of actual decision logic `proxy.ts` has — everything else
@@ -94,6 +94,21 @@ describe("isExemptRoute", () => {
   it("does not treat a route merely starting with the same letters as exempt", () => {
     expect(isExemptRoute("/scenarios-admin")).toBe(false);
     expect(isExemptRoute("/sign-in-review")).toBe(false);
+  });
+});
+
+describe("isKnownRoute", () => {
+  it.each(GATED_PATHS)("knows %s, which a route or a file answers", (path) => {
+    expect(isKnownRoute(path)).toBe(true);
+  });
+
+  it.each(UNKNOWN_PATHS)("knows no route at %s", (path) => {
+    expect(isKnownRoute(path)).toBe(false);
+    expect(isExemptRoute(path)).toBe(false);
+  });
+
+  it("counts a path that does not decode as known, so that the gate stays closed", () => {
+    expect(isKnownRoute("/nothing-here%E0%A4%A")).toBe(true);
   });
 });
 

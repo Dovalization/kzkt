@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
 
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { GATED_PATHS, OPEN_PATHS } from "./proxy-paths";
+import { GATED_PATHS, OPEN_PATHS, UNKNOWN_PATHS } from "./proxy-paths";
 
 import type { NextResponse } from "next/server";
 
@@ -15,6 +17,7 @@ vi.mock("next-auth", () => ({ default: () => ({ auth: (gate: unknown) => gate })
 vi.mock("@/shared/infra/auth.config", () => ({ default: {} }));
 
 import { config, proxy } from "@/proxy";
+import { isExemptRoute, isKnownRoute } from "@/proxy-exemptions";
 
 const ORIGIN = "https://kzkt.example";
 type Gate = (request: NextRequest & { auth: unknown }) => NextResponse;
@@ -48,6 +51,15 @@ describe("a request with no session", () => {
   it.each(OPEN_PATHS)("is let through at %s, with a query and without", (path) => {
     expect(readReturn(path)).toBeNull();
     for (const query of QUERIES) expect(readReturn(`${path}${query}`)).toBeNull();
+  });
+
+  it.each(UNKNOWN_PATHS)("is let through at %s, where no route answers", (path) => {
+    expect(readReturn(path)).toBeNull();
+    for (const query of QUERIES) expect(readReturn(`${path}${query}`)).toBeNull();
+  });
+
+  it.each(["/api/nothing-here", "/api/git"])("is still refused at %s, an API path", (path) => {
+    expect(send(path).status).toBe(401);
   });
 
   it.each(["/api/git/github.com/acme/designs.git/info/refs", "/api/workspace-key"])(
@@ -96,9 +108,36 @@ describe("the paths that the gate sees", () => {
   });
 });
 
-describe("a request with a session", () => {
-  it.each([...GATED_PATHS, "/api/workspace-key"])("is let through at %s", (path) => {
-    expect(send(path, { user: { id: "ada" } }).headers.get("location")).toBeNull();
-    expect(send(path, { user: { id: "ada" } }).status).toBe(200);
+/** Every page and route under `src/app`, as an address: `[name]` is one part, `[...name]` is two. */
+const listAppRoutes = (): string[] => {
+  const appFolder = path.join(import.meta.dirname, "../../src/app");
+  const files = readdirSync(appFolder, { recursive: true, encoding: "utf8" });
+  return files
+    .filter((file) => /(?:^|\/)(?:page\.tsx|route\.ts)$/.test(file))
+    .map((file) => `/${path.dirname(file)}`.replace(/\/\.$/, "/"))
+    .filter((address) => address !== "/api" && !address.startsWith("/api/"))
+    .map((address) => address.replace(/\[\.\.\.[^\]]+\]/g, "a/b").replace(/\[[^\]]+\]/g, "x"));
+};
+
+describe("each route of the app, with no session", () => {
+  const routes = listAppRoutes();
+
+  it("finds the routes on disk", () => {
+    expect(routes).toEqual(expect.arrayContaining(["/", "/connections", "/designs/a/b"]));
   });
+
+  it.each(routes)("%s has a shape, and is open or goes to sign-in", (address) => {
+    expect(isKnownRoute(address)).toBe(true);
+    expect(readReturn(address)).toBe(isExemptRoute(address) ? null : address);
+  });
+});
+
+describe("a request with a session", () => {
+  it.each([...GATED_PATHS, ...UNKNOWN_PATHS, "/api/workspace-key"])(
+    "is let through at %s",
+    (path) => {
+      expect(send(path, { user: { id: "ada" } }).headers.get("location")).toBeNull();
+      expect(send(path, { user: { id: "ada" } }).status).toBe(200);
+    },
+  );
 });
