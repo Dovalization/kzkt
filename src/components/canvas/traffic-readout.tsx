@@ -1,10 +1,9 @@
 "use client";
 
-import { toRequestClassEntryRates } from "kzkt/simulation/workload";
-
 import { Noted } from "@/components/ui/noted";
 import { formatRps } from "@/shared/lib/format";
 
+import { sumEntryRps } from "./entry-rps";
 import { useInteraction } from "./interaction-provider";
 import { useSolveInput } from "./solution-provider";
 
@@ -18,10 +17,7 @@ const NOTE = "The multiple of the base rate, and the rps that enters the design 
 export function TrafficReadout() {
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const { workload } = useSolveInput();
-  const rps = toRequestClassEntryRates(workload, trafficFactor).reduce(
-    (total, entry) => total + entry.rps,
-    0,
-  );
+  const rps = sumEntryRps(workload, trafficFactor);
   const factorText = `${trafficFactor.toFixed(2)}×`;
   const rateText = formatRps(rps);
 

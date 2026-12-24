@@ -8,9 +8,10 @@ import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
+import { sumEntryRps } from "./entry-rps";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { useSolution, useSolveInput } from "./solution-provider";
+import { useSolveInput } from "./solution-provider";
 import { TRAFFIC_STRIP_ID } from "./traffic-strip";
 
 import type { RequestClassEntryRate } from "kzkt/simulation/workload";
@@ -36,7 +37,6 @@ export function TrafficControl() {
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const isOpen = useInteraction((state) => state.isTrafficStripOpen);
-  const solution = useSolution();
   // The RESOLVED workload, so this reads the same claim `solve()` answered.
   const { workload } = useSolveInput();
 
@@ -44,6 +44,7 @@ export function TrafficControl() {
   const entries = [...toRequestClassEntryRates(workload, trafficFactor)].sort(
     (left, right) => Number(left.kind === "write") - Number(right.kind === "write"),
   );
+  const totalRps = sumEntryRps(workload, trafficFactor);
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
@@ -71,7 +72,7 @@ export function TrafficControl() {
       <span className="flex items-center gap-1.5">
         <Activity aria-hidden className="size-3.5 shrink-0" />
         <span data-figure="total" className="font-mono text-foreground">
-          <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
+          <LiveFigure width={9}>{formatRps(totalRps)} rps</LiveFigure>
         </span>
         {isRateAssumed && (
           <span className="flex items-center gap-1 text-xs">
