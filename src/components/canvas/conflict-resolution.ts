@@ -88,6 +88,8 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
+  /** The file is what this answer put there, so the next write does not take it for news. */
+  readFileAgain: () => Promise<unknown>;
   /** Puts the edits that are only on the board into the file, in the turn that asks for it. */
   writeUnwritten: () => Promise<void>;
   /** A step of git that writes over the files, and the board that follows it, in one turn. */
@@ -156,6 +158,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     assertNothingToLose,
     writeUnwritten,
     reloadFromDisk,
+    readFileAgain,
     runFileChange,
     replayOnto,
     enqueue,
@@ -274,6 +277,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         const { run, otherDesigns } = await buildTheirStep();
         Object.assign(held, { kept: await keepMineAside(), otherDesigns });
         await run();
+        await readFileAgain();
       });
 
       const outcome = replayOnto(held.theirs ?? taken.text, taken.base?.text);

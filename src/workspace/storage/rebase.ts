@@ -234,7 +234,8 @@ const createFile = async (
   const kind = await readKind(workspaceId, fullPath);
   if (kind === "folder") await disk.rmdir(fullPath);
   // A write to a link goes to the file that it points to.
-  if (kind === "link" || (kind === "file" && mode === LINK_MODE)) await disk.unlink(fullPath);
+  const isLinkNext = kind === "file" && mode === LINK_MODE;
+  if (kind === "link" || isLinkNext) await disk.unlink(fullPath);
   if (mode === LINK_MODE) {
     await disk.symlink(new TextDecoder().decode(blob), fullPath);
     return;
@@ -243,7 +244,7 @@ const createFile = async (
 };
 
 /** Git keeps no file for a submodule, so the one that was there goes. */
-const makeRoomForSubmodule = async (
+const removeFileForSubmodule = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
@@ -272,7 +273,7 @@ const writeFiles = async (
   for (const { path, file } of delta) {
     if (file === undefined) continue;
     if (file.type === "blob") await createFile(workspaceId, id, path, file);
-    else await makeRoomForSubmodule(workspaceId, id, path);
+    else await removeFileForSubmodule(workspaceId, id, path);
     const mode = Number.parseInt(file.mode, 8);
     await updateIndex({ ...disk, filepath: path, oid: file.oid, mode, add: true });
   }

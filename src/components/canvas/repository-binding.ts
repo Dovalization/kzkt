@@ -45,11 +45,11 @@ import {
   readChanges,
   readFile,
   readFileAt,
-  writeFile,
 } from "@/workspace/storage/working-tree";
 import { ensureClone } from "@/workspace/storage/workspace";
 import { removeRepository } from "@/workspace/storage/workspace";
 
+import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
 import { createBranchCounter } from "./branch-counts";
 import { describeChanges } from "./describe-changes";
@@ -108,6 +108,8 @@ export interface RepositoryBinding extends RepositoryActions {
    * of it that takes bytes the caller already has.
    */
   pull(headSha: string): Promise<void>;
+  /** For a page that somebody comes back to: another tab can have changed the files meanwhile. */
+  readAgain(): Promise<void>;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
   basedOn(): string;
   /** Resolves once the working copy exists and the first write has landed. */
@@ -359,17 +361,7 @@ export const bindRepository = (
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
-  const writeStore = async (): Promise<void> => {
-    const { text, markWritten } = unwritten.buildWrite();
-    await writeFile(workspaceId, repositoryId, designPath, text);
-    markWritten();
-    // A slow write ends after the board went on, and the disk then has the older text.
-    if (unwritten.hasAny()) await writeStore();
-  };
-
-  const writeUnwritten = async (): Promise<void> => {
-    if (unwritten.hasAny()) await writeStore();
-  };
+  const boardFile = createBoardFile(store, home, unwritten, () => pushState.branch);
 
   const ready = enqueue(async () => {
     await waitAtMost(after, OLD_BINDING_WAIT_MS);
@@ -437,14 +429,14 @@ export const bindRepository = (
       pushState.basedOn = (await readRemoteTrackingOid(workspaceId, repositoryId, openedAt)) ?? "";
     }
 
-    const onDisk = await readFile(workspaceId, repositoryId, designPath);
+    const onDisk = await boardFile.read();
     if (onDisk === designText()) {
       await refresh();
       return;
     }
 
     if (keepsStore) {
-      await writeStore();
+      await boardFile.write();
       await refresh();
       return;
     }
@@ -466,7 +458,7 @@ export const bindRepository = (
       // that was only put on the board is on disk as it is.
       if (!unwritten.hasAny()) return;
       try {
-        await writeStore();
+        await boardFile.write();
       } finally {
         markWriteLanded();
       }
@@ -543,6 +535,8 @@ export const bindRepository = (
      * everything below is unnecessary.
      */
     if (mine.some((entry) => entry.oid === remoteTrackingOid)) {
+      // Another tab with another design of this repository can have brought it.
+      await boardFile.loadNewer();
       publish({ basedOn: remoteTrackingOid, failure: undefined });
       await refresh();
       return;
@@ -592,7 +586,7 @@ export const bindRepository = (
           async () => {
             const onDisk = await readFile(workspaceId, repositoryId, designPath);
             // Not the text of the board: a load for an edit made meanwhile takes undo steps away.
-            if (onDisk !== textBefore) await loadFile();
+            if (onDisk !== textBefore) await boardFile.load();
           },
         );
         publish({ ...SETTLED, basedOn: remoteTrackingOid });
@@ -638,12 +632,11 @@ export const bindRepository = (
     await runFileChange(
       () => resetToRemoteBranch(workspaceId, repositoryId, openedAt),
       async () => {
-        const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-        if (adopted === undefined) return;
-        const design = isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design;
-        unwritten.load({ design, workload: adopted.workload });
+        await boardFile.load((file) =>
+          isSidecarOnly ? { ...file, design: withSidecars(file.design, sidecars) } : file,
+        );
         // The file has their cards and paths, and the board has the ones of this copy.
-        if (isSidecarOnly) await writeStore();
+        if (isSidecarOnly) await boardFile.write();
       },
     );
 
@@ -702,7 +695,7 @@ export const bindRepository = (
     if (!(await hasChanges())) {
       if (!unwritten.hasAny()) return;
       // Into the files first, so that there is something to commit, also after a write that failed.
-      await writeStore();
+      await boardFile.write();
       if (!(await hasChanges())) return;
     }
 
@@ -718,17 +711,14 @@ export const bindRepository = (
     assertReadableVersion(await readFileAt(workspaceId, repositoryId, tip, designPath), name);
   };
 
-  /** Puts the file on the board after work that wrote over it, in the same turn. */
-  const loadFile = async (): Promise<void> => {
-    const file = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-    if (file) unwritten.load(file);
-  };
-
   /**
    * A step of git that writes over the files, and then the board follows, in the same turn: a write of
    * the old board cannot come between. A step can also fail after the files changed.
    */
-  const runFileChange = async (step: () => Promise<unknown>, load = loadFile): Promise<void> => {
+  const runFileChange = async (
+    step: () => Promise<unknown>,
+    load = () => boardFile.load(),
+  ): Promise<void> => {
     try {
       await step();
     } catch (error) {
@@ -770,8 +760,9 @@ export const bindRepository = (
     assertNothingToLose,
     hasReplayable: hasReplayableWork,
     runFileChange,
-    writeUnwritten,
-    reloadFromDisk: loadFile,
+    writeUnwritten: boardFile.writeUnwritten,
+    reloadFromDisk: () => boardFile.load(),
+    readFileAgain: boardFile.read,
     /*
      * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
      * changeset holds none of them and `mergeBeside` settles each against the base.
@@ -827,7 +818,7 @@ export const bindRepository = (
       // In its turn, so the edits that were made before it are in the files.
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
-        await writeUnwritten();
+        await boardFile.writeUnwritten();
         made.oid = await commit(workspaceId, repositoryId, message, author);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
@@ -979,6 +970,14 @@ export const bindRepository = (
     draftMessage: () => buildDraftCommitMessage(draftLines()),
 
     basedOn: () => pushState.basedOn,
+
+    readAgain: async () => {
+      await ready;
+      await enqueue(async () => {
+        await boardFile.loadNewer();
+        await refresh();
+      });
+    },
 
     // The page's reading carries the sha the branch was at when the server rendered it, so a head this copy
     // has not seen is worth a fetch and an unchanged one is worth nothing. Without that test this would

@@ -646,6 +646,75 @@ describe("two people who work on two designs of one repository", () => {
     binding.stop();
   });
 
+  /** A second board, on the other design, as another tab has it. */
+  const openOther = async (board: Awaited<ReturnType<typeof mountBeside>>) => {
+    const store = createDesignStore({ ...board.design, title: "Orders" }, board.workload);
+    const seen: LocalRepositorySnapshot[] = [];
+    const home = { ...board.home, designPath: OTHER };
+    const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(store),
+    });
+    await binding.ready;
+    const setLabel = (label: string) => {
+      const command = { op: "setNodeLabel", nodeId: board.nodeId, label } as const;
+      store.getState().dispatch(command, "named");
+    };
+    return { store, seen, binding, setLabel };
+  };
+
+  it("does not undo theirs from a tab that was open before another tab brought it", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    board.setLabel("mine");
+    await board.expectOnDisk("mine");
+    await board.binding.commit("Mine here");
+    await board.pushBoth(board.toText(board.design), board.others("Orders by Bea"));
+    expect(await board.binding.sync()).toBe("updated");
+
+    other.setLabel("mine too");
+    await vi.waitFor(async () => {
+      expect(await board.readOther()).toContain("mine too");
+    });
+    expect(await board.readOther()).toContain("title: Orders by Bea");
+    expect(other.store.getState().design.title).toBe("Orders by Bea");
+    board.binding.stop();
+    other.binding.stop();
+  });
+
+  it.each(["sync", "readAgain"] as const)(
+    "shows in a tab what another tab brought, after %s",
+    async (step) => {
+      const board = await mountBeside();
+      const other = await openOther(board);
+      await board.pushBoth(board.toText(board.design), board.others("Orders by Bea"));
+      expect(await board.binding.sync()).toBe("updated");
+      expect(other.store.getState().design.title).toBe("Orders");
+
+      await other.binding[step]();
+      expect(other.store.getState().design.title).toBe("Orders by Bea");
+      expect(other.seen.at(-1)?.changes).toEqual([]);
+      board.binding.stop();
+      other.binding.stop();
+    },
+  );
+
+  it("does not write over a file that another tab left unreadable", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    const { workspaceId, repositoryId } = board.home;
+    const broken = slip(board.others("Orders"));
+    await writeFile(workspaceId, repositoryId, OTHER, broken);
+    other.setLabel("mine");
+
+    await vi.waitFor(() => {
+      expect(other.seen.at(-1)?.failure?.error.code).toBe("version-unreadable");
+    });
+    expect(await board.readOther()).toBe(broken);
+    expect(other.store.getState().design.nodes[0]?.label).toBe("mine");
+    board.binding.stop();
+    other.binding.stop();
+  });
+
   it("offers their version again after the disk refused it halfway", async () => {
     const { binding, store, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
     setLabel("mine");
