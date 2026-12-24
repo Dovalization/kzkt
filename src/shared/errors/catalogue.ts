@@ -119,6 +119,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose which one to keep.",
     actions: ["choose-version"],
   },
+  /** The file of a version is there, and this build cannot read it. */
+  "version-unreadable": {
+    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeNextStep: () => "Repair the file in the repository, then try again.",
+    actions: ["open-on-git-provider", "retry"],
+  },
   /** The Git provider took the push and refused the change, as a rule of the branch does. */
   "change-refused": {
     writeReason: ({ gitProviderName }) => `${gitProviderName} refused the change.`,

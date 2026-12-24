@@ -1,3 +1,4 @@
+import { assertReadableVersion } from "@/components/canvas/design-file";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
@@ -156,7 +157,9 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
   return {
     async takeTheirs() {
-      if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
+      const taken = diverged();
+      if (!hasRemote || taken === undefined) throw new Error(NO_OTHER_VERSION);
+      assertReadableVersion(taken.text, branch());
       // The one thing it would destroy. Refused rather than confirmed — see
       // the module note.
       if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
@@ -165,13 +168,11 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       await enqueue(async () => {
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
+        // The board follows the file in the same turn, before a write of the old board can come.
+        await reloadFromDisk();
         clearDivergence();
         await refresh();
       });
-
-      // The board follows the file, or the canvas would still be showing the
-      // version that was just replaced.
-      await reloadFromDisk();
 
       return { kept: held.kept };
     },
@@ -203,6 +204,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     async replayOntoTheirs() {
       const taken = diverged();
       if (taken === undefined) throw new Error(NO_OTHER_VERSION);
+      assertReadableVersion(taken.text, branch());
       if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       // Theirs FIRST, at the git level, so the tracking base moves and the

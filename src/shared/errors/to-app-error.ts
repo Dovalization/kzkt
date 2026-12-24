@@ -126,7 +126,7 @@ const build = ({ code, status, said }: Reading, facts: AppErrorFacts): AppError 
  */
 export const toAppError = (error: unknown, facts: AppErrorFacts = {}): AppError =>
   error instanceof AppFailure
-    ? build({ code: error.code }, { ...facts, ...error.facts })
+    ? build({ code: error.code, said: error.said }, { ...facts, ...error.facts })
     : build(read(error), facts);
 
 /** `toAppError` for a screen that caught the error. The console keeps what was thrown. */

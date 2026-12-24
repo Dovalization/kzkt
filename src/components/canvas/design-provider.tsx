@@ -156,6 +156,14 @@ const namedBriefly = (labels: readonly string[]): string => {
       ]);
 };
 
+const showNotApplied = (labels: readonly string[]): void => {
+  toast.add({
+    title: `Could not reapply ${plural(labels.length, "edit", "edits")}`,
+    description: `Not applied: ${namedBriefly(labels)}.`,
+    type: "error",
+  });
+};
+
 export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
@@ -281,11 +289,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     // ordinary, and the relay delivers those without announcement all day. The
     // interruption is owed only when work of YOURS was at stake.
     if (dropped.length > 0) {
-      toast.add({
-        title: `Could not reapply ${plural(dropped.length, "edit", "edits")}`,
-        description: `Not applied: ${namedBriefly(dropped)}.`,
-        type: "error",
-      });
+      showNotApplied(dropped);
     } else if (replayed.length > 0) {
       toast.add({
         title: "This design changed somewhere else",
@@ -363,7 +367,10 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         if (isBehind && !wasBehind.current) router.refresh();
         wasBehind.current = isBehind;
       };
-      const running = bindRepository(store, home, handleSnapshot, { keepsStore: move.isOpen });
+      const running = bindRepository(store, home, handleSnapshot, {
+        keepsStore: move.isOpen,
+        onNotApplied: showNotApplied,
+      });
       binding.current = running;
       bindingHome.current = home;
       void running.ready.then(finishMove, finishMove);
