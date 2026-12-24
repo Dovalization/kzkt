@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { writeRef } from "isomorphic-git";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { toRepositoryId } from "@/workspace/repository";
+import { toOldRepositoryId, toRepositoryId } from "@/workspace/repository";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
@@ -70,6 +70,17 @@ beforeEach(() => {
 });
 
 describe("a new design in a repository", () => {
+  it("goes into the clone that is here, also where its folder is an older one", async () => {
+    const workspace = freshWorkspace();
+    const oldId = toOldRepositoryId(ORIGIN);
+    await asCloned(workspace, oldId, "main", [{ path: TAKEN, text: "title: Ours\n" }]);
+
+    await create(workspace, "new.design.yaml");
+
+    expect(await readFile(workspace, oldId, "new.design.yaml")).toContain("title: New one");
+    expect(pushBranch).toHaveBeenCalledWith(workspace, oldId, "main");
+  });
+
   it("is committed and pushed on the branch it is asked for", async () => {
     const workspace = await seed();
 

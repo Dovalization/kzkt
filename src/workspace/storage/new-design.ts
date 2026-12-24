@@ -8,7 +8,6 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { AppFailure } from "@/shared/errors/app-failure";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
-import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import {
   countCommitsBehind,
@@ -18,7 +17,9 @@ import {
 } from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
 import { readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
+
+import type { Repository, RepositoryId } from "@/workspace/repository";
 
 /**
  * Puts a copy that this browser had already on `branch`, with what the remote holds now.
@@ -72,7 +73,7 @@ export const createDesignInRepository = async ({
   title: string;
   author: { name: string; email: string };
 }): Promise<{ design: string }> => {
-  const repositoryId = toRepositoryId(origin);
+  const repositoryId = await findCloneId(workspaceId, origin);
 
   const { isCloned } = await ensureClone(workspaceId, repositoryId, origin, branch);
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
