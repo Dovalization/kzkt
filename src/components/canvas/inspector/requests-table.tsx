@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { withShare, withTrafficUnit } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
@@ -18,11 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { sharePercent } from "@/shared/lib/format";
+import { formatRps, sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
-import type { KeyboardEvent, SyntheticEvent } from "react";
+import type { KeyboardEvent, ReactNode, Ref, SyntheticEvent } from "react";
 
 interface Option {
   value: string;
@@ -43,13 +43,25 @@ interface RequestRowProps {
   /** The share as the table shows it, in percent. */
   shownPercent: number | undefined;
   isOnlyShare: boolean;
+  /** Whether the row came here by a change of unit, so that its unit takes the focus back. */
+  isUnitFocusDue: boolean;
   entryOptions: readonly Option[];
   onCommit: (next: WorkloadInput) => void;
   onEditedChange: (id: string | undefined) => void;
+  onUnitChange: (id: string) => void;
+  onUnitFocused: () => void;
   onRemove: () => void;
 }
 
+interface GroupTableProps {
+  amountHead: "Share" | "Rate";
+  /** The title of the group. None where all requests stand in one table. */
+  labelledBy: string | undefined;
+  children: ReactNode;
+}
+
 interface CellSelectProps {
+  ref?: Ref<HTMLButtonElement>;
   className?: string;
   value: string;
   options: readonly Option[];
@@ -73,6 +85,16 @@ const CELL = "border-l border-border p-0";
 
 /** A field with no frame of its own: the lines of the table are its frame. */
 const CELL_FIELD = "h-9 w-full bg-transparent px-3 text-sm focus-ring rounded-none";
+
+const GROUP_TITLE =
+  "flex items-baseline justify-between gap-3 px-3 pb-0.5 text-sm text-muted-foreground";
+
+const FIGURE = "font-mono text-foreground";
+
+const getFixedRps = (requestClass: RequestClass): number =>
+  "rps" in requestClass.traffic && typeof requestClass.traffic.rps === "number"
+    ? requestClass.traffic.rps
+    : 0;
 
 const ONLY_SHARE_NOTE = "The only request on a share, so it takes all of the base rate.";
 
@@ -101,17 +123,108 @@ const getShownPercents = (
 };
 
 /**
- * Each request of the workload on one line, all of it edited in place. The `id` of a request is
- * not shown and never changes: `carries` and every `byRequestClass` key name it.
+ * Each request of the workload on one line, all of it edited in place. While one is on a fixed
+ * rate, which comes on top of the base rate and does not move with the traffic, the shares and
+ * the fixed rates are two tables, each under its own title. The order of the requests in the
+ * workload does not change. The `id` of a request is not shown and never changes: `carries` and
+ * every `byRequestClass` key name it.
  */
 export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: RequestsTableProps) {
   const [editedId, setEditedId] = useState<string>();
+  // A change of unit moves a row to the other table, and its unit keeps the focus there.
+  const [unitFocusId, setUnitFocusId] = useState<string>();
+  const sharedTitleId = useId();
+  const fixedTitleId = useId();
   const { requestClasses } = workload;
   const shownPercents = getShownPercents(requestClasses, editedId);
-  const sharedCount = shownPercents.size;
+  const shared = requestClasses.filter((each) => "share" in each.traffic);
+  const fixed = requestClasses.filter((each) => !("share" in each.traffic));
+  const hasFixed = fixed.length > 0;
+  const sharedPercent = sharePercent(
+    shared.reduce((sum, each) => sum + ("share" in each.traffic ? each.traffic.share : 0), 0),
+  );
+  const baseRate = formatRps(typeof workload.rps === "number" ? workload.rps : 0);
+  const fixedRate = formatRps(fixed.reduce((sum, each) => sum + getFixedRps(each), 0));
+
+  const handleUnitFocused = (): void => {
+    setUnitFocusId(undefined);
+  };
+
+  const toRow = (requestClass: RequestClass) => {
+    const shownPercent = shownPercents.get(requestClass.id);
+    const isUnitFocusDue = unitFocusId === requestClass.id;
+    const handleRemove = (): void => {
+      onRemove(requestClass.id);
+    };
+
+    return (
+      <RequestRow
+        key={requestClass.id}
+        requestClass={requestClass}
+        workload={workload}
+        shownPercent={shownPercent}
+        isOnlyShare={shared.length === 1}
+        isUnitFocusDue={isUnitFocusDue}
+        entryOptions={entryOptions}
+        onCommit={onCommit}
+        onEditedChange={setEditedId}
+        onUnitChange={setUnitFocusId}
+        onUnitFocused={handleUnitFocused}
+        onRemove={handleRemove}
+      />
+    );
+  };
+
+  const sharedLabelledBy = hasFixed ? sharedTitleId : undefined;
 
   return (
-    <table className="w-full table-fixed border-collapse">
+    <>
+      {shared.length > 0 && (
+        <section key="shared">
+          {hasFixed && (
+            <p className={cn(GROUP_TITLE, "pt-3")}>
+              <span id={sharedTitleId} className="font-semibold text-foreground">
+                Share the base rate
+              </span>
+              <span>
+                <span className={FIGURE}>{sharedPercent}%</span> of{" "}
+                <span className={FIGURE}>{baseRate} rps</span>
+              </span>
+            </p>
+          )}
+          <GroupTable amountHead="Share" labelledBy={sharedLabelledBy}>
+            {shared.map(toRow)}
+          </GroupTable>
+        </section>
+      )}
+      {hasFixed && (
+        <section key="fixed">
+          <p
+            className={cn(
+              GROUP_TITLE,
+              shared.length > 0 ? "border-t border-border pt-3.5" : "pt-3",
+            )}
+          >
+            <span id={fixedTitleId} className="font-semibold text-foreground">
+              Fixed rate, on top
+            </span>
+            <span>
+              <span className={FIGURE}>+{fixedRate} rps</span>, at any traffic
+            </span>
+          </p>
+          <GroupTable amountHead="Rate" labelledBy={fixedTitleId}>
+            {fixed.map(toRow)}
+          </GroupTable>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** One table of requests with its own column names. The widths are the same in each. */
+function GroupTable({ amountHead, labelledBy, children }: GroupTableProps) {
+  return (
+    <table aria-labelledby={labelledBy} className="w-full table-fixed border-collapse">
       <thead>
         <tr>
           <th scope="col" className={COLUMN}>
@@ -121,7 +234,7 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
             Type
           </th>
           <th scope="col" className={`w-28 ${COLUMN}`}>
-            Share
+            {amountHead}
           </th>
           <th scope="col" className={cn("w-34", COLUMN, "px-2")}>
             Entry point
@@ -131,28 +244,7 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
           </th>
         </tr>
       </thead>
-      <tbody>
-        {requestClasses.map((requestClass) => {
-          const shownPercent = shownPercents.get(requestClass.id);
-          const handleRemove = (): void => {
-            onRemove(requestClass.id);
-          };
-
-          return (
-            <RequestRow
-              key={requestClass.id}
-              requestClass={requestClass}
-              workload={workload}
-              shownPercent={shownPercent}
-              isOnlyShare={sharedCount === 1}
-              entryOptions={entryOptions}
-              onCommit={onCommit}
-              onEditedChange={setEditedId}
-              onRemove={handleRemove}
-            />
-          );
-        })}
-      </tbody>
+      <tbody>{children}</tbody>
     </table>
   );
 }
@@ -162,9 +254,12 @@ function RequestRow({
   workload,
   shownPercent,
   isOnlyShare,
+  isUnitFocusDue,
   entryOptions,
   onCommit,
   onEditedChange,
+  onUnitChange,
+  onUnitFocused,
   onRemove,
 }: RequestRowProps) {
   const isShare = "share" in requestClass.traffic;
@@ -187,11 +282,9 @@ function RequestRow({
   // from that workload at each key, so a figure on the way to another takes no ratio away.
   const [draft, setDraft] = useState<string>();
   const editStartRef = useRef<WorkloadInput>(undefined);
-  const fixedRps =
-    "rps" in requestClass.traffic && typeof requestClass.traffic.rps === "number"
-      ? requestClass.traffic.rps
-      : 0;
-  const amount = shownPercent ?? fixedRps;
+  const amount = shownPercent ?? getFixedRps(requestClass);
+  const amountName = isShare ? "share" : "rate";
+  const unitRef = useRef<HTMLButtonElement>(null);
   const isLocked = isShare && isOnlyShare && amount === 100;
   const lockNote = isLocked ? ONLY_SHARE_NOTE : undefined;
 
@@ -230,8 +323,21 @@ function RequestRow({
   };
 
   const setUnit = (unit: string): void => {
+    onUnitChange(requestClass.id);
     onCommit(withTrafficUnit(workload, requestClass.id, unit === "share" ? "share" : "fixed"));
   };
+
+  // A frame later, after the list of units has closed and let go of the focus.
+  useEffect(() => {
+    if (!isUnitFocusDue) return;
+    const frame = requestAnimationFrame(() => {
+      unitRef.current?.focus();
+      onUnitFocused();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [isUnitFocusDue, onUnitFocused]);
 
   return (
     <tr className="group/request border-t border-border">
@@ -269,7 +375,7 @@ function RequestRow({
             note={lockNote}
             render={
               <NumberInput
-                aria-label={`Share of ${name}`}
+                aria-label={isShare ? `Share of ${name}` : `Rate of ${name}`}
                 min={0}
                 max={isShare ? 100 : undefined}
                 step={isShare ? 5 : 100}
@@ -289,7 +395,8 @@ function RequestRow({
           <CellSelect
             value={isShare ? "share" : "fixed"}
             options={SHARE_UNITS}
-            ariaLabel={`Unit of the share of ${name}`}
+            ref={unitRef}
+            ariaLabel={`Unit of the ${amountName} of ${name}`}
             className="min-w-0 flex-1 pr-2 pl-1 text-muted-foreground"
             onValueChange={setUnit}
           />
@@ -331,7 +438,7 @@ function RequestRow({
 }
 
 /** The one list of the app, in a cell of the table. */
-function CellSelect({ className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
+function CellSelect({ ref, className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
   const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
 
   return (
@@ -343,6 +450,7 @@ function CellSelect({ className, value, options, ariaLabel, onValueChange }: Cel
       }}
     >
       <SelectTrigger
+        ref={ref}
         aria-label={ariaLabel}
         className={cn(
           "w-full rounded-none border-0 bg-transparent px-3 data-[size=default]:h-9 dark:bg-transparent",

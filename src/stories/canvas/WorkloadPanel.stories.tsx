@@ -1,9 +1,10 @@
-import { expect, screen } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { WorkloadPanel } from "@/components/canvas/inspector/workload-panel";
 
 import { canvasHarness, designScene, scenarioScene } from "./harness";
 
+import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -28,6 +29,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const PANEL = "w-(--inspector-width) border border-border bg-card p-4";
+
+/** The design of the stories, with requests on a fixed rate beside its shares, or in their place. */
+const ratedScene = (rates: number[], { isShareKept = true } = {}): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should give a design scene");
+  const { workload } = scene.design;
+  if (!workload) throw new Error("the story scene should carry a workload");
+  const [first] = workload.requestClasses;
+  if (!first) throw new Error("the story scene should carry a request");
+  const rated = rates.map((rps, index) => ({
+    ...first,
+    id: `rated-${String(index)}`,
+    label: index === 0 ? "Nightly export" : "Health checks",
+    traffic: { rps },
+  }));
+  const kept = isShareKept ? workload.requestClasses : [];
+
+  return {
+    ...scene,
+    design: { ...scene.design, workload: { ...workload, requestClasses: [...kept, ...rated] } },
+  };
+};
 
 /** Yours to edit: entry point, rate, and the read/write split. */
 export const OnADocument: Story = {
@@ -92,5 +115,54 @@ export const TypingAShare: Story = {
     await userEvent.keyboard("{Escape}");
     await expect(first).toHaveValue(firstAtStart);
     await expect(second).toHaveValue(secondAtStart);
+  },
+};
+
+/** A request on a fixed rate comes on top of the base rate, in a table of its own. */
+export const OneFixedRate: Story = {
+  decorators: [canvasHarness({ scene: ratedScene([500]), className: PANEL })],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("table", { name: "Share the base rate" })).toBeVisible();
+    await expect(canvas.getByRole("table", { name: "Fixed rate, on top" })).toBeVisible();
+    await expect(canvas.getByText("+500 rps")).toBeVisible();
+  },
+};
+
+/** The fixed rates are added up beside their title. */
+export const TwoFixedRates: Story = {
+  decorators: [canvasHarness({ scene: ratedScene([500, 250]), className: PANEL })],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("+750 rps")).toBeVisible();
+  },
+};
+
+/** With no request on a share there is no table of shares. */
+export const OnlyFixedRates: Story = {
+  decorators: [
+    canvasHarness({ scene: ratedScene([500, 250], { isShareKept: false }), className: PANEL }),
+  ],
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("table", { name: "Share the base rate" })).toBeNull();
+    await expect(canvas.getByRole("table", { name: "Fixed rate, on top" })).toBeVisible();
+  },
+};
+
+/** A change of unit moves the row to the other table, and the focus goes with it. */
+export const ChangingTheUnit: Story = {
+  decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
+    const [unit] = await canvas.findAllByRole("combobox", { name: /^Unit of the share of / });
+    if (!unit) throw new Error("expected a unit for each request");
+    const name = (unit.getAttribute("aria-label") ?? "").replace("Unit of the share of ", "");
+
+    await userEvent.click(unit);
+    await userEvent.click(await screen.findByRole("option", { name: "rps" }));
+
+    const fixedTable = await canvas.findByRole("table", { name: "Fixed rate, on top" });
+    const moved = within(fixedTable).getByRole("combobox", { name: `Unit of the rate of ${name}` });
+    await waitFor(async () => {
+      await expect(moved).toHaveFocus();
+    });
   },
 };
