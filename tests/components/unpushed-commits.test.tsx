@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UnpushedCommits } from "@/components/workspace/unpushed-commits";
 
+import type { Repository } from "@/workspace/repository";
+
 /** A person who disconnected learns that the work in this browser is still here. */
 
 const countCommitsAhead = vi.fn<(store: string, id: string, branch: string) => Promise<number>>();
@@ -14,9 +16,16 @@ vi.mock("@/workspace/storage/refs", () => ({
     countCommitsAhead(store, id, branch),
   readCurrentBranch: () => readCurrentBranch(),
 }));
+vi.mock("@/workspace/storage/workspace", () => ({
+  findCloneId: (_store: string, { projectPath }: Repository) =>
+    Promise.resolve(`the folder of ${projectPath}`),
+}));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(query.text) }));
 
-const renderCount = () => render(<UnpushedCommits workspaceId="ada" repositoryId="designs" />);
+const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/designs" };
+const FOLDER = "the folder of acme/designs";
+
+const renderCount = () => render(<UnpushedCommits workspaceId="ada" origin={ORIGIN} />);
 
 beforeEach(() => {
   query.text = "";
@@ -33,7 +42,7 @@ describe("commits that a person has not pushed", () => {
     renderCount();
 
     expect(await screen.findByText(sentence)).toBeDefined();
-    expect(countCommitsAhead).toHaveBeenCalledWith("ada", "designs", "main");
+    expect(countCommitsAhead).toHaveBeenCalledWith("ada", FOLDER, "main");
   });
 
   it("counts the branch that the address names", async () => {
@@ -42,7 +51,7 @@ describe("commits that a person has not pushed", () => {
     renderCount();
 
     await screen.findByText("1 commit not pushed yet.");
-    expect(countCommitsAhead).toHaveBeenCalledWith("ada", "designs", "feat/x");
+    expect(countCommitsAhead).toHaveBeenCalledWith("ada", FOLDER, "feat/x");
   });
 
   it("says nothing where this browser has no copy, or every commit was pushed", async () => {
