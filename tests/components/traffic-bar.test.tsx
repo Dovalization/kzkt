@@ -169,7 +169,7 @@ interface DropWidths {
 
 const readDropWidths = (container: HTMLElement): DropWidths => {
   const readWidth = (element: Element | null | undefined): number => {
-    const match = /@max-\[(\d+)px\]/.exec(element?.getAttribute("class") ?? "");
+    const match = /@max-\[(\d+)px\]:(?:sr-only|gap)/.exec(element?.getAttribute("class") ?? "");
     if (!match?.[1]) throw new Error(`no container query on ${element?.outerHTML ?? "nothing"}`);
     return Number(match[1]);
   };
