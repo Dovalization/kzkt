@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
 import { applyRebase, planRebase } from "@/workspace/storage/rebase";
+import { checkoutBranch, ensureOnBranch, readCurrentBranch } from "@/workspace/storage/refs";
 import { readFilesAt, writeFolder } from "@/workspace/storage/tree-files";
 import {
   initRepository,
@@ -371,6 +372,130 @@ describe("a path that is another kind of thing in their version", () => {
     await repository.rebase();
     expect(await repository.read("x.yaml/inside.yaml")).toBe("mine\n");
     expect(await repository.listChanges()).toEqual([]);
+  });
+});
+
+describe("a switch to a branch where a path is another kind of thing", () => {
+  it.each<[string, Changes, Record<string, TreeFile>, string, string | undefined]>([
+    ["a folder is a file", { "docs/y.yaml": null, docs: "a file\n" }, {}, "docs", "a file\n"],
+    [
+      "a file is a folder",
+      { "x.yaml": null, "x.yaml/inside.yaml": "I\n" },
+      {},
+      "x.yaml/inside.yaml",
+      "I\n",
+    ],
+    ["a submodule is a file", { lib: "a file\n" }, {}, "lib", "a file\n"],
+    [
+      "a submodule is a folder",
+      { lib: null, "lib/inside.yaml": "I\n" },
+      {},
+      "lib/inside.yaml",
+      "I\n",
+    ],
+    [
+      "a link to a folder is a folder",
+      { "to-docs": null, "to-docs/y.yaml": "I\n" },
+      {},
+      "to-docs/y.yaml",
+      "I\n",
+    ],
+    ["a file is a submodule", {}, { "x.yaml": LIB }, "x.yaml", undefined],
+  ])("%s there: it moves, and comes back", async (_name, changes, extras, path, text) => {
+    const repository = await mount([{ "a.yaml": "A1\n" }], {}, { isCloned: true });
+    const { workspace, disk } = repository;
+    const files = await repository.listHead();
+    await repository.pushTheirs(changes, extras);
+    const value = await git.resolveRef({ ...disk, ref: "refs/remotes/origin/main" });
+    await git.writeRef({ ...disk, ref: "refs/remotes/origin/sale", value });
+
+    expect(await ensureOnBranch(workspace, REPOSITORY, "sale")).toBe("moved");
+    if (text !== undefined) expect(await repository.read(path)).toBe(text);
+    expect(await repository.listChanges()).toEqual([]);
+    const there = await repository.listHead();
+    await repository.apply({ "a.yaml": "A-sale\n" });
+    await repository.commitAll();
+    expect(await repository.listHead()).toEqual(there);
+
+    expect(await ensureOnBranch(workspace, REPOSITORY, "main")).toBe("moved");
+    expect(await repository.listHead()).toEqual(files);
+    expect(await repository.listChanges()).toEqual([]);
+    expect(await repository.read("a.yaml")).toBe("A1\n");
+    expect(await repository.read("docs/y.yaml")).toBe("Y0\n");
+    expect(await repository.read("x.yaml")).toBe("X0\n");
+    const link = await disk.fs.promises.lstat(`/${REPOSITORY}/to-docs`);
+    expect(link.isSymbolicLink()).toBe(true);
+  });
+
+  it("stays where it is after a write that the disk refused, with every file of mine", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    const { workspace, disk } = repository;
+    await repository.pushTheirs({ "a.yaml": "A-sale\n", "x.yaml": "X-sale\n" });
+    const value = await git.resolveRef({ ...disk, ref: "refs/remotes/origin/main" });
+    await git.writeRef({ ...disk, ref: "refs/heads/sale", value });
+    const write = disk.fs.promises.writeFile.bind(disk.fs.promises);
+    const spy = vi.spyOn(disk.fs.promises, "writeFile").mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith("x.yaml")) throw new Error("There is no space.");
+      await write(...(args as Parameters<typeof write>));
+    });
+    await expect(checkoutBranch(workspace, REPOSITORY, "sale")).rejects.toThrow("no space");
+    spy.mockRestore();
+
+    expect(await readCurrentBranch(workspace, REPOSITORY)).toBe("main");
+    expect(await repository.readHead("a.yaml")).toBe("A1\n");
+    await checkoutBranch(workspace, REPOSITORY, "sale");
+    expect(await repository.read("x.yaml")).toBe("X-sale\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+});
+
+describe("folders with nothing in them, where they have a file of that name", () => {
+  const leaveFolders = async (repository: Awaited<ReturnType<typeof mount>>) => {
+    const { mkdir } = repository.disk.fs.promises;
+    for (const path of ["old", "old/empty", "old/one", "old/one/two"]) {
+      await mkdir(`/${REPOSITORY}/${path}`);
+    }
+  };
+
+  it.each([
+    ["nothing of mine", []],
+    ["a commit of mine", [{ "a.yaml": "A1\n" }]],
+  ])("go, with %s", async (_name, mine: Changes[]) => {
+    const repository = await mount(mine);
+    await leaveFolders(repository);
+    await repository.pushTheirs({ old: "now a file\n" });
+
+    expect(await pullBranch(repository.workspace, REPOSITORY)).toBe(
+      mine.length === 0 ? "updated" : "kept",
+    );
+    if (mine.length > 0) await repository.rebase();
+    expect(await repository.read("old")).toBe("now a file\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+
+  it("stay where one of them holds a file that is in no commit", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await leaveFolders(repository);
+    await repository.apply({ "old/one/two/mine.txt": "mine\n" });
+    await repository.pushTheirs({ old: "now a file\n" });
+
+    const paths = ["old/one/two/mine.txt"];
+    expect(await repository.plan()).toMatchObject({ kind: "conflict", paths });
+    expect(await repository.read("old/one/two/mine.txt")).toBe("mine\n");
+  });
+
+  it("stay, all of them, where the file came after the question", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await leaveFolders(repository);
+    await repository.pushTheirs({ old: "now a file\n" });
+    const outlook = await repository.plan();
+    if (outlook.kind !== "clean") throw new Error(`The plan is ${outlook.kind}.`);
+    await repository.apply({ "old/one/two/mine.txt": "mine\n" });
+
+    await expect(applyRebase(repository.workspace, REPOSITORY, outlook)).rejects.toThrow();
+    expect(await repository.read("old/one/two/mine.txt")).toBe("mine\n");
+    const { readdir } = repository.disk.fs.promises;
+    expect(await readdir(`/${REPOSITORY}/old`)).toEqual(["empty", "one"]);
   });
 });
 

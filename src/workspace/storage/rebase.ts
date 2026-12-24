@@ -1,9 +1,6 @@
 import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
-import {
-  flushWorkspace,
-  getWorkspaceFilesystem,
-  orWhenMissing,
-} from "@/workspace/storage/filesystem";
+import { readKind, writeFiles } from "@/workspace/storage/file-step";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { mergeBase, readHeadOid } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import {
@@ -12,11 +9,10 @@ import {
   readFilesAt,
   toDisk,
   type TreeDelta,
-  type TreeFile,
   type TreeFiles,
   writeFolder,
 } from "@/workspace/storage/tree-files";
-import { assertNoLinkOn, findLinkOn, loadGit, readChanges } from "@/workspace/storage/working-tree";
+import { findLinkOn, loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 import type { FileChange } from "@/workspace/status";
 
@@ -42,22 +38,6 @@ export type RebaseOutlook =
   | { kind: "conflict"; paths: readonly string[]; comparablePaths: readonly string[] }
   /** Two histories with no one commit in common, so nobody can say who changed what. */
   | { kind: "unrelated" };
-
-const LINK_MODE = "120000";
-const RUNNABLE_MODE = "100755";
-
-/** What is at a path on disk. A submodule is an empty folder there. */
-const readKind = async (
-  workspaceId: string,
-  fullPath: string,
-): Promise<"file" | "folder" | "link" | "nothing"> => {
-  const stat = await getWorkspaceFilesystem(workspaceId)
-    .promises.lstat(fullPath)
-    .catch(orWhenMissing(undefined));
-  if (stat === undefined) return "nothing";
-  if (stat.isDirectory()) return "folder";
-  return stat.isSymbolicLink() ? "link" : "file";
-};
 
 /** In place of the name of a file on disk: a link that is not committed is a change like any other. */
 const LINK = "link";
@@ -205,96 +185,6 @@ export const planRebase = async (
   return { kind: "clean", branch, before, theirs, theirOid, commits: kept, keptPaths };
 };
 
-/** Takes a file away, and the folders that have nothing in them after it. */
-const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
-  const link = await findLinkOn(workspaceId, id, path);
-  if (link !== undefined && link !== path) return;
-  const disk = getWorkspaceFilesystem(workspaceId).promises;
-  const fullPath = toWorkspacePath(id, path);
-  const kind = await readKind(workspaceId, fullPath);
-  if (kind === "folder") {
-    // As git does: the folder of a submodule stays where somebody put files in it.
-    if ((await disk.readdir(fullPath)).length > 0) return;
-    await disk.rmdir(fullPath);
-  } else if (kind !== "nothing") {
-    await disk.unlink(fullPath);
-  }
-  const folders = path.split("/").slice(0, -1);
-  while (folders.length > 0) {
-    const folder = toWorkspacePath(id, folders.join("/"));
-    const names = await disk.readdir(folder).catch(orWhenMissing(["gone"]));
-    if (names.length > 0) return;
-    await disk.rmdir(folder);
-    folders.pop();
-  }
-};
-
-const createFile = async (
-  workspaceId: string,
-  id: RepositoryId,
-  path: string,
-  { oid, mode }: TreeFile,
-): Promise<void> => {
-  const { readBlob } = await loadGit();
-  const disk = getWorkspaceFilesystem(workspaceId).promises;
-  const folders = path.split("/").slice(0, -1);
-  if (folders.length > 0) await assertNoLinkOn(workspaceId, id, folders.join("/"));
-  for (const index of folders.keys()) {
-    const folder = toWorkspacePath(id, folders.slice(0, index + 1).join("/"));
-    await disk.mkdir(folder).catch((error: unknown) => {
-      if ((error as { code?: string }).code !== "EEXIST") throw error;
-    });
-  }
-  const fullPath = toWorkspacePath(id, path);
-  const { blob } = await readBlob({ ...toDisk(workspaceId, id), oid });
-  const kind = await readKind(workspaceId, fullPath);
-  if (kind === "folder") await disk.rmdir(fullPath);
-  // A write to a link goes to the file that it points to.
-  const isLinkNext = kind === "file" && mode === LINK_MODE;
-  if (kind === "link" || isLinkNext) await disk.unlink(fullPath);
-  if (mode === LINK_MODE) {
-    await disk.symlink(new TextDecoder().decode(blob), fullPath);
-    return;
-  }
-  await disk.writeFile(fullPath, blob, { mode: mode === RUNNABLE_MODE ? 0o777 : 0o666 });
-};
-
-/** Git keeps no file for a submodule, so the one that was there goes. */
-const removeFileForSubmodule = async (
-  workspaceId: string,
-  id: RepositoryId,
-  path: string,
-): Promise<void> => {
-  const kind = await readKind(workspaceId, toWorkspacePath(id, path));
-  if (kind === "file" || kind === "link") await deleteFile(workspaceId, id, path);
-};
-
-/**
- * Puts the files of the working copy, and the index, where the new commit has them. The next commit is
- * built from the index, so each file is in it with its mode, and a submodule too.
- */
-const writeFiles = async (
-  workspaceId: string,
-  id: RepositoryId,
-  delta: TreeDelta,
-  keptPaths: ReadonlySet<string>,
-): Promise<void> => {
-  const { updateIndex } = await loadGit();
-  const disk = toDisk(workspaceId, id);
-  for (const { path, file } of delta) {
-    if (file !== undefined) continue;
-    if (!keptPaths.has(path)) await deleteFile(workspaceId, id, path);
-    await updateIndex({ ...disk, filepath: path, remove: true, force: true });
-  }
-  for (const { path, file } of delta) {
-    if (file === undefined) continue;
-    if (file.type === "blob") await createFile(workspaceId, id, path, file);
-    else await removeFileForSubmodule(workspaceId, id, path);
-    const mode = Number.parseInt(file.mode, 8);
-    await updateIndex({ ...disk, filepath: path, oid: file.oid, mode, add: true });
-  }
-};
-
 /**
  * Puts the commits of this copy on top of the version of the remote, each with its message and its
  * author. A commit with nothing left in it goes.
@@ -324,8 +214,7 @@ export const applyRebase = async (
 
 /**
  * Puts the branch and its files where the remote has them. Commits that only this copy has are on no
- * branch after it, and the caller has kept them. The checkout of isomorphic-git does not do: it leaves
- * a folder that became a file, and it refuses a submodule that did.
+ * branch after it, and the caller has kept them.
  */
 export const takeRemoteVersion = async (
   workspaceId: string,

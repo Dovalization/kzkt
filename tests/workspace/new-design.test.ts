@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { writeRef } from "isomorphic-git";
+import { checkout, writeRef } from "isomorphic-git";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toOldRepositoryId, toRepositoryId } from "@/workspace/repository";
@@ -58,7 +58,7 @@ const remoteGets = async (workspace: string, path: string, text: string): Promis
   await writeFile(workspace, ID, path, text);
   const theirs = await commit(workspace, ID, `Their ${path}`, AUTHOR);
   await writeRef({ ...git, ref: "refs/heads/main", value: before ?? "", force: true });
-  await checkoutBranch(workspace, ID, "main");
+  await checkout({ ...git, ref: "main", force: true });
   fetchRemote.mockImplementation(async () => {
     await writeRef({ ...git, ref: "refs/remotes/origin/main", value: theirs ?? "", force: true });
   });
