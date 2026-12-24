@@ -38,9 +38,10 @@ export const asCloned = async (
   id: string,
   branch: string,
   files: readonly { path: string; text: string }[],
+  origin = ORIGIN,
 ): Promise<string> => {
   await initRepository(workspaceId, id);
-  await writeOrigin(workspaceId, id, ORIGIN);
+  await writeOrigin(workspaceId, id, origin);
 
   await files.reduce(async (written, file) => {
     await written;
