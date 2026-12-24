@@ -18,6 +18,7 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
+import { CutText } from "@/components/ui/cut-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { plural, toPercent } from "@/shared/lib/format";
@@ -582,12 +583,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             onConfirm={confirmMode}
           />
           {headerQualifier !== undefined && (
-            <span
-              title={headerQualifier}
+            <CutText
+              text={headerQualifier}
+              isFocusable
               className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
-            >
-              {headerQualifier}
-            </span>
+            />
           )}
           <EdgeLabel edge={edge} editing={labelEditing} />
         </div>

@@ -18,6 +18,7 @@ import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
 import { Unreachable } from "@/components/git-provider/unreachable";
+import { CutText } from "@/components/ui/cut-text";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
@@ -252,9 +253,7 @@ async function HostView({ host, store }: HostViewProps) {
               gitProvider={connection.gitProvider}
               className="size-6 shrink-0 text-muted-foreground"
             />
-            <span title={connection.host} className="truncate">
-              {connection.host}
-            </span>
+            <CutText text={connection.host} isFocusable className="truncate" />
           </>
         }
         lede={`${gitProviderName} — designs that live in a repository, read from it and committed back to it.`}

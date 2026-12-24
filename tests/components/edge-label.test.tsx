@@ -130,7 +130,6 @@ describe("the label of an edge, in its header", () => {
 
     expect(labelButton(long)).toBeVisible();
     const shown = screen.getByText(long, { selector: "header span" });
-    expect(shown).toHaveAttribute("title", long);
     expect(shown).toHaveClass("truncate");
   });
 
