@@ -3,16 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
+import { toAppError } from "@/shared/errors/to-app-error";
+
+import type { RepositoryProblem } from "@/components/canvas/repository-snapshot";
 
 const binding = vi.hoisted(() => ({
-  snapshot: {
-    state: "saved",
-    failure: undefined as string | undefined,
-    branch: "main",
-    commitsAhead: 1,
-    changes: [],
+  snapshot: {} as object,
+  home: {
+    remote: {
+      gitProvider: "github",
+      host: "github.com",
+      projectPath: "ada/designs",
+      branch: "main",
+    },
   },
-  home: {},
   sync: vi.fn(() => Promise.resolve("current")),
   push: vi.fn(() => Promise.resolve(true)),
   bundle: vi.fn(() => Promise.resolve(undefined)),
@@ -21,11 +25,21 @@ const binding = vi.hoisted(() => ({
 vi.mock("@/components/canvas/design-provider", () => ({
   useRepositoryBinding: () => binding,
 }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/designs/github.com/ada/designs/checkout",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
-const showWith = (state: string, failure?: string) => {
+const showWith = (state: string, failure?: RepositoryProblem) => {
   binding.snapshot = { state, failure, branch: "main", commitsAhead: 1, changes: [] };
   render(<RepositoryFailure />);
 };
+
+const answerOf = (statusCode: number, response: string) =>
+  toAppError(
+    { code: "HttpError", data: { statusCode, response, isFromGitProvider: true } },
+    { gitProviderName: "GitHub" },
+  );
 
 describe("what the repository popover says when something is wrong", () => {
   beforeEach(() => {
@@ -33,10 +47,11 @@ describe("what the repository popover says when something is wrong", () => {
   });
 
   it("offers to try again, which syncs and then pushes what was not sent", async () => {
-    showWith("unreachable", "HTTP Error: 502 Bad Gateway");
+    showWith("unreachable", { step: "push", error: answerOf(503, "Unavailable") });
 
-    expect(screen.getByText(/Your changes are safe in this browser/)).toBeVisible();
-    expect(screen.getByText("HTTP Error: 502 Bad Gateway")).toBeVisible();
+    expect(screen.getByText(/GitHub is not available\. Your changes are safe/)).toBeVisible();
+    expect(screen.getByText("503 Service Unavailable")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() => {
@@ -45,8 +60,15 @@ describe("what the repository popover says when something is wrong", () => {
     expect(binding.sync).toHaveBeenCalled();
   });
 
+  it("offers to reconnect where a second try is refused in the same way", () => {
+    showWith("unreachable", { step: "push", error: answerOf(401, "Bad credentials") });
+
+    expect(screen.getByRole("link", { name: "Reconnect GitHub" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("offers the choice of a version after a push that the remote refused", async () => {
-    showWith("behind", "main is at 1a2b3c4 on the remote and this clone has work of its own.");
+    showWith("behind");
 
     await userEvent.click(screen.getByRole("button", { name: "Choose a version" }));
 
@@ -54,8 +76,10 @@ describe("what the repository popover says when something is wrong", () => {
   });
 
   it("offers a backup where the browser's storage refused a write", async () => {
-    showWith("unreachable", "Could not write to this browser's storage: quota exceeded");
+    const error = toAppError(new DOMException("No space.", "QuotaExceededError"));
+    showWith("unreachable", { step: "save", error });
 
+    expect(screen.getByText(/This browser has no space left/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
 
     expect(binding.bundle).toHaveBeenCalled();

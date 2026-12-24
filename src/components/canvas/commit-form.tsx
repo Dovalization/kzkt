@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Noted } from "@/components/ui/noted";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/components/ui/toast";
+import { showFailure } from "@/components/workspace/show-failure";
 import { buildCommitMessage } from "@/git-provider/commit-message";
 
 import { useBottomPanel } from "./bottom-panel";
+import { readRepositoryError } from "./repository-origin";
 
 import type { BoundRepository } from "./design-provider";
 import type { DraftCommitMessage } from "@/git-provider/commit-message";
@@ -63,8 +64,8 @@ export function CommitForm({ repository, onCommitted, onOpenHistory }: CommitFor
         setDraft(null);
         onCommitted?.(reached);
       })
-      .catch(() => {
-        toast.add({ title: "Could not commit", type: "error" });
+      .catch((error: unknown) => {
+        showFailure({ title: "Could not commit", ...readRepositoryError(error, repository) });
       })
       .finally(() => {
         setIsCommitting(false);

@@ -32,6 +32,7 @@ import { downloadBackup } from "@/components/canvas/download-backup";
 import { useGitPanelRequest } from "@/components/canvas/git-panel-request";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
+import { readRepositoryError } from "@/components/canvas/repository-origin";
 import { StatusItem } from "@/components/canvas/status-bar";
 import { StatusIcon } from "@/components/canvas/status-icon";
 import { offerToPropose, syncAndSend } from "@/components/canvas/sync-repository";
@@ -46,9 +47,9 @@ import { toast, toNamedMessage } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { usePublishReturn } from "@/components/workspace/publish-return";
+import { showFailure } from "@/components/workspace/show-failure";
 import { toBranchName } from "@/git-provider/commit-message";
 import { toProposal } from "@/git-provider/propose";
-import { readCaughtError } from "@/shared/errors/to-app-error";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -147,15 +148,9 @@ const switchBranch = async (
     await repository.switchTo(name);
     toAddress(name, repository.home);
   } catch (error) {
-    const { reason } = readCaughtError(error);
-    toast.add({
-      ...toNamedMessage({
-        action: "Could not switch to",
-        name,
-        thing: "the branch",
-        sentence: reason,
-      }),
-      type: "error",
+    showFailure({
+      title: { action: "Could not switch to", name, thing: "the branch" },
+      ...readRepositoryError(error, repository),
     });
   }
 };
@@ -238,31 +233,23 @@ export function GitControls() {
   const onDelete = (name: string) => {
     void repository
       .dropBranch(name)
-      .then((isGone) => {
+      .then(() => {
         // Deleting is the one action here with nothing left on screen to show
-        // it worked — the row simply stops being there, which is also what a
-        // refused delete looks like. `dropBranch` answers, so this can say.
-        toast.add(
-          isGone
-            ? {
-                ...toNamedMessage({
-                  action: "Deleted",
-                  name,
-                  thing: "the branch",
-                  sentence: "Any commits only it had are gone with it.",
-                }),
-                type: "success",
-              }
-            : {
-                ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
-                type: "error",
-              },
-        );
-      })
-      .catch(() => {
+        // it worked: the row simply stops being there.
         toast.add({
-          ...toNamedMessage({ action: "Could not delete", name, thing: "the branch" }),
-          type: "error",
+          ...toNamedMessage({
+            action: "Deleted",
+            name,
+            thing: "the branch",
+            sentence: "Any commits only it had are gone with it.",
+          }),
+          type: "success",
+        });
+      })
+      .catch((error: unknown) => {
+        showFailure({
+          title: { action: "Could not delete", name, thing: "the branch" },
+          ...readRepositoryError(error, repository),
         });
       });
   };

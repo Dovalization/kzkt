@@ -8,6 +8,8 @@ import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { removeCancelledEntries } from "@/design/reconcile";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { buildBundle } from "@/workspace/storage/bundle";
@@ -34,7 +36,6 @@ import {
   pushBranch,
   writeOrigin,
 } from "@/workspace/storage/remote";
-import { RepositorySilentError } from "@/workspace/storage/silence-limit";
 import {
   findBranchesHolding,
   initRepository,
@@ -55,12 +56,13 @@ import {
   parseDesignFile,
   withSidecars,
 } from "./design-file";
-import { toPushFailure } from "./push-failure";
+import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failure";
 import { components } from "./registry";
-import { initialSnapshot, STORAGE_FAILURE_START } from "./repository-snapshot";
+import { readErrorFacts } from "./repository-origin";
+import { initialSnapshot } from "./repository-snapshot";
 
 import type { RepositoryActions } from "./repository-actions";
-import type { LocalRepositorySnapshot } from "./repository-snapshot";
+import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
 import type { Repository } from "@/workspace/repository";
@@ -113,9 +115,6 @@ export interface BindOptions {
   keepsStore?: boolean;
 }
 
-const toThrown = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
-
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
@@ -141,8 +140,10 @@ export const bindRepository = (
     isDesignAbsent: false,
   };
 
+  const readFacts = () => readErrorFacts(remote, pushState.branch);
+
   /** The refusal of a push that waits for a choice, held while the remote cannot be reached. */
-  const heldRefusal = { failure: undefined as string | undefined };
+  const heldRefusal = { failure: undefined as RepositoryProblem | undefined };
 
   const designText = (): string => {
     const { design, workload } = store.getState();
@@ -314,15 +315,25 @@ export const bindRepository = (
        * database and a bug in this code — and the one time it fired, that
        * sentence was all anybody had to go on.
        */
-      const said = error instanceof Error ? error.message : String(error);
-      // A repository that did not respond is no fault of this browser's storage.
-      const isSilence = error instanceof RepositorySilentError;
-      publish({
-        lastPush: "unreachable",
-        failure: isSilence ? said : `${STORAGE_FAILURE_START}: ${said}`,
-      });
+      publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
     });
     return queue.tail;
+  };
+
+  /**
+   * Work in the queue that somebody asked for and waits for. It takes its turn as any write does, and
+   * its caller is told where it fails: the queue would swallow that, and the caller say it was done.
+   */
+  const runInQueue = async (work: () => Promise<void>): Promise<void> => {
+    const outcome: { refusal?: Error } = {};
+    await enqueue(async () => {
+      try {
+        await work();
+      } catch (error) {
+        outcome.refusal = error instanceof Error ? error : new Error(String(error));
+      }
+    });
+    if (outcome.refusal !== undefined) throw outcome.refusal;
   };
 
   /**
@@ -468,19 +479,15 @@ export const bindRepository = (
    */
   /**
    * Send what the remote has not seen. `true` when the branch is up there.
-   *
-   * The branch the board is on unless named, and the one that is named is the
-   * backup a reset left behind — the count of unpushed commits is HEAD's, so
-   * it says nothing about another branch.
    */
-  const sendUnpushed = async (name = pushState.branch): Promise<boolean> => {
+  const sendUnpushed = async (): Promise<boolean> => {
     if (remote === undefined) return false;
-    if (name === pushState.branch && pushState.commitsAhead === 0) return true; // Already up there, which is not a failure.
+    if (pushState.commitsAhead === 0) return true; // Already up there, which is not a failure.
 
     try {
-      await pushBranch(workspaceId, repositoryId, name);
+      await pushBranch(workspaceId, repositoryId, pushState.branch);
     } catch (error) {
-      publish(toPushFailure(error, name));
+      publish(toPushFailure(error, readFacts()));
       return false;
     }
 
@@ -572,7 +579,7 @@ export const bindRepository = (
           : {
               diverged: { sha: remoteTrackingOid, text, ...(base === undefined ? {} : { base }) },
             }),
-        failure: `${openedAt} is at ${remoteTrackingOid.slice(0, 7)} on the remote and this clone has work of its own.`,
+        failure: buildVersionsDiffer(),
       });
       return;
     }
@@ -618,8 +625,7 @@ export const bindRepository = (
 
     publish({
       diverged: { sha: remoteTrackingOid, text: theirs, reason: "migrated" },
-      failure:
-        "This design's local history was rebuilt from the repository, and it had uncommitted work.",
+      failure: buildVersionsDiffer(),
     });
   };
 
@@ -694,7 +700,7 @@ export const bindRepository = (
         dropped: [...beside.dropped, ...dropped],
       };
     },
-    enqueue,
+    enqueue: runInQueue,
     clearDivergence: () => {
       publish({ diverged: undefined, lastPush: undefined, failure: undefined });
     },
@@ -741,7 +747,8 @@ export const bindRepository = (
 
     async sendBranch(name: string) {
       await ready;
-      return sendUnpushed(name);
+      await pushBranch(workspaceId, repositoryId, name);
+      await refresh();
     },
 
     hasReplayable: hasReplayableWork,
@@ -759,10 +766,10 @@ export const bindRepository = (
         // The choice after a refused push needs the remote, so the refusal gives way to the reason.
         if (pushState.lastPush === "rejected") {
           heldRefusal.failure = pushState.failure;
-          const reason = error instanceof Error ? error.message : String(error);
-          publish({ lastPush: "unreachable", failure: reason });
+          const failure = { step: "sync" as const, error: readCaughtError(error, readFacts()) };
+          publish({ lastPush: "unreachable", failure });
         }
-        return "unreachable";
+        throw error;
       }
       if (heldRefusal.failure !== undefined) {
         publish({ lastPush: "rejected", failure: heldRefusal.failure });
@@ -798,45 +805,31 @@ export const bindRepository = (
      */
     switchTo: async (name: string) => {
       await ready;
-      const outcome: { refusal?: Error } = {};
-      await enqueue(async () => {
-        try {
-          await checkoutBranch(workspaceId, repositoryId, name);
-        } catch (error) {
-          outcome.refusal = toThrown(error);
-          return;
-        }
+      await runInQueue(async () => {
+        await checkoutBranch(workspaceId, repositoryId, name);
         const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
         if (adopted) store.getState().load(adopted.design, adopted.workload);
         await refresh();
       });
-      // The caller moves the address to the branch, so it has to know that the board is on it.
-      if (outcome.refusal !== undefined) throw outcome.refusal;
     },
 
     startBranch: async (name: string, from?: string) => {
       await ready;
-      // The refusal comes out sideways, as `dropBranch`'s answer does, because the queue swallows.
-      const outcome: { refusal?: Error } = {};
-      await enqueue(async () => {
+      await runInQueue(async () => {
         // Branching from where you stand carries the working tree with it,
         // uncommitted work included — which is what somebody means by "not on
         // main after all". From anywhere else it is a checkout, and
         // `createBranch` records why the two cannot be the same call.
-        try {
-          await createBranch(workspaceId, repositoryId, name, from);
-        } catch (error) {
-          outcome.refusal = toThrown(error);
-        }
-        // Also after a refusal: a branch that was made and not switched to is in the list.
-        await refresh();
+        //
+        // The refresh comes after a refusal too: a branch that was made and not switched to is in
+        // the list.
+        await createBranch(workspaceId, repositoryId, name, from).finally(refresh);
       });
-      // The caller moves the address to the branch, so it has to know that there is one.
-      if (outcome.refusal !== undefined) throw outcome.refusal;
     },
 
     dropBranch: async (name: string) => {
       await ready;
+      if (name === pushState.branch) throw new AppFailure("branch-in-use", { branch: name });
 
       /*
        * **The remote goes first, so a refusal leaves both sides intact.**
@@ -862,37 +855,16 @@ export const bindRepository = (
          * has this branch is read off `refs/remotes/origin/*` above, so the
          * request is only made when there is something to delete.
          */
-        try {
-          await deleteRemoteBranch(workspaceId, repositoryId, name);
-        } catch (error) {
-          publish({
-            failure:
-              error instanceof Error
-                ? error.message
-                : `${name} could not be deleted on the remote.`,
-          });
-          return false;
-        }
+        await deleteRemoteBranch(workspaceId, repositoryId, name);
       }
 
-      /*
-       * The answer comes out sideways rather than through `enqueue`, which
-       * returns `void` because it is a chain every write shares — a queue that
-       * carried each caller's result would need a type per caller.
-       *
-       * It has to come out somehow: `deleteBranch` REFUSES two cases rather
-       * than throwing on them, so a caller that only sees "resolved" would
-       * announce a deletion that never happened. A const-owned holder is the
-       * shape the lint rule names for exactly this — mutation that cannot be
-       * expressed as a return value, kept to one object and one line.
-       */
-      const outcome = { isGone: false };
-      await enqueue(async () => {
-        outcome.isGone = await deleteBranch(workspaceId, repositoryId, name);
+      await runInQueue(async () => {
+        // `deleteBranch` answers a refusal instead of throwing it, so the caller has to be told.
+        if (!(await deleteBranch(workspaceId, repositoryId, name))) {
+          throw new AppFailure("storage-failed");
+        }
         await refresh();
       });
-
-      return outcome.isGone;
     },
 
     draftMessage: () => buildDraftCommitMessage(draftLines()),

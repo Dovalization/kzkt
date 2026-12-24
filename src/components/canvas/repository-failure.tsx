@@ -1,19 +1,28 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { FailureDetail } from "@/components/ui/failure-detail";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { needsAttention } from "@/workspace/local-repository-state";
 
 import { useRepositoryBinding } from "./design-provider";
 import { downloadBackup } from "./download-backup";
-import { STORAGE_FAILURE_START } from "./repository-snapshot";
+import { buildVersionsDiffer } from "./push-failure";
+import { readRepository } from "./repository-origin";
 import { syncAndSend } from "./sync-repository";
 
+import type { BoundRepository } from "./design-provider";
+import type { RepositoryProblem } from "./repository-snapshot";
+
+const TITLE: Record<RepositoryProblem["step"], string> = {
+  save: "Could not save the design in this browser",
+  push: "Could not push the commits",
+  sync: "Could not ask the repository",
+};
+
 interface ProblemProps {
-  text: string;
-  /** The provider's own words, under the sentence that a person can act on. */
-  detail?: string | undefined;
-  actionName: string;
-  onAction: () => void;
+  repository: BoundRepository;
+  problem: RepositoryProblem;
 }
 
 /**
@@ -28,13 +37,24 @@ export function RepositoryFailure() {
   const isSaidElsewhere = state === "not-connected" || state === "absent";
   if (isSaidElsewhere) return null;
   // A push that the remote refused: it holds work this copy does not, and the user chooses.
-  const isChoiceOpen = state === "behind";
-  if (!needsAttention(state) && !isChoiceOpen) {
-    return failure ? <p className="text-xs">{failure}</p> : null;
+  if (state === "behind") {
+    const choice = buildVersionsDiffer();
+    return <Problem repository={repository} problem={choice} />;
   }
+  if (failure === undefined) return null;
+  if (needsAttention(state)) return <Problem repository={repository} problem={failure} />;
 
-  const sync = (): void => {
-    void repository.sync();
+  return (
+    <p className="text-xs">
+      {failure.error.reason} {failure.error.nextStep}
+    </p>
+  );
+}
+
+function Problem({ repository, problem: { step, error } }: ProblemProps) {
+  const handleChoose = (): void => {
+    // The conflict window opens on the answer. Where there is none, this panel says why.
+    void repository.sync().catch(() => undefined);
   };
   const handleTryAgain = (): void => {
     void syncAndSend(repository);
@@ -43,38 +63,41 @@ export function RepositoryFailure() {
     downloadBackup(repository);
   };
 
-  if (isChoiceOpen) {
-    return (
-      <Problem
-        text={failure ?? "The repository has work that this browser does not."}
-        actionName="Choose a version"
-        onAction={sync}
-      />
-    );
-  }
-
-  if (failure?.startsWith(STORAGE_FAILURE_START)) {
-    return <Problem text={failure} actionName="Download backup" onAction={handleBackup} />;
-  }
-
-  return (
-    <Problem
-      text="Cannot reach the repository. Your changes are safe in this browser."
-      detail={failure}
-      actionName="Try again"
-      onAction={handleTryAgain}
-    />
+  const origin = readRepository(repository.home.remote);
+  const isUnsaved = step === "save";
+  const isChoice = error.code === "versions-differ";
+  const secondLine =
+    isUnsaved || isChoice ? error.nextStep : "Your changes are safe in this browser.";
+  const tryAgain = (
+    <Button variant="outline" size="sm" onClick={handleTryAgain}>
+      Try again
+    </Button>
   );
-}
+  const choose = (
+    <Button variant="outline" size="sm" onClick={handleChoose}>
+      Choose a version
+    </Button>
+  );
 
-function Problem({ text, detail, actionName, onAction }: ProblemProps) {
   return (
     <div className="flex flex-col gap-2">
-      <p>{text}</p>
-      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
-      <Button variant="outline" size="sm" className="self-end" onClick={onAction}>
-        {actionName}
-      </Button>
+      <p>
+        {error.reason} {secondLine}
+      </p>
+      <FailureDetail title={TITLE[step]} error={error} />
+      <div className="self-end">
+        {isUnsaved ? (
+          <Button variant="outline" size="sm" onClick={handleBackup}>
+            Download backup
+          </Button>
+        ) : (
+          <FailureAction
+            error={error}
+            repository={origin}
+            controls={{ retry: tryAgain, "choose-version": choose }}
+          />
+        )}
+      </div>
     </div>
   );
 }

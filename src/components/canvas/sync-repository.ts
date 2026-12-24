@@ -1,7 +1,9 @@
 import { toast, toNamedMessage } from "@/components/ui/toast";
+import { showFailure } from "@/components/workspace/show-failure";
 import { toProposal } from "@/git-provider/propose";
 
 import { COMMIT_ACTION } from "./git-panel-request";
+import { readRepositoryError } from "./repository-origin";
 
 import type { BoundRepository } from "./design-provider";
 
@@ -19,10 +21,9 @@ import type { BoundRepository } from "./design-provider";
  * hide: the remote HAS moved and this copy has work of its own. `buildRefusal`
  * says which work, since the two kinds need different next steps.
  */
-const SYNC_SAID: Record<"current" | "updated" | "unreachable", Parameters<typeof toast.add>[0]> = {
+const SYNC_SAID: Record<"current" | "updated", Parameters<typeof toast.add>[0]> = {
   current: { title: "Already up to date", type: "success" },
   updated: { title: "Took the repository's newer version", type: "success" },
-  unreachable: { title: "Could not reach the repository", type: "error" },
 };
 
 /**
@@ -95,10 +96,6 @@ export const syncAndSend = async (repository: BoundRepository): Promise<void> =>
       toast.add(buildRefusal(repository.snapshot));
       return;
     }
-    if (taken === "unreachable") {
-      toast.add(SYNC_SAID[taken]);
-      return;
-    }
 
     if (repository.snapshot.commitsAhead === 0) {
       toast.add(SYNC_SAID[taken]);
@@ -106,7 +103,12 @@ export const syncAndSend = async (repository: BoundRepository): Promise<void> =>
     }
 
     offerToPropose(repository, await repository.push());
-  } catch {
-    toast.add({ title: "Could not reach the repository", type: "error" });
+  } catch (error) {
+    const tryAgain = { children: "Try again", onClick: () => void syncAndSend(repository) };
+    showFailure({
+      title: "Could not sync",
+      ...readRepositoryError(error, repository),
+      steps: { retry: tryAgain },
+    });
   }
 };
