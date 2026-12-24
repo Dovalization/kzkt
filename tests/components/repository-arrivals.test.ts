@@ -440,7 +440,7 @@ describe("two people who work on two designs of one repository", () => {
     const titles: string[] = [];
     const outcomes: unknown[] = [];
 
-    // Each round brings a new version, and refuses one write more to the right.
+    // Each round brings a new version. The disk is full from one write later than in the round before.
     for (const round of Array.from({ length: 12 }, (_, index) => index)) {
       setLabel(`not committed ${round.toString()}`);
       await expectOnDisk(`not committed ${round.toString()}`);
@@ -449,7 +449,7 @@ describe("two people who work on two designs of one repository", () => {
       const refusing = { writes: 0 };
       const spy = vi.spyOn(disk, "writeFile").mockImplementation(async (...args) => {
         refusing.writes += 1;
-        if (refusing.writes === round + 1) throw new Error("There is no space.");
+        if (refusing.writes > round) throw new Error("There is no space.");
         await write(...(args as Parameters<typeof write>));
       });
       const first = await binding.sync().catch(() => "refused");
