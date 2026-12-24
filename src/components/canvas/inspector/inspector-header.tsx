@@ -54,6 +54,12 @@ interface HeaderLayout {
 
 /** Past this share of the fold, the compact form is the one that takes the pointer and the keys. */
 const HALF_FOLD = 0.5;
+/** The change between the two forms runs by itself for this long, once a scroll has started it. */
+const FOLD_DURATION_MS = 350;
+/** A scroll past this from the top folds the header, and only the top itself opens it again. */
+const FOLDS_AFTER_PX = 4;
+/** The compact header always leaves this much to scroll, so the way back to the top is there. */
+const KEPT_SCROLL_PX = 24;
 /** The whole form is gone at this share of the fold, and the two readings start to show here. */
 const WHOLE_GONE_AT = 1 / 2.2;
 const READINGS_FROM = 0.55;
@@ -78,6 +84,9 @@ const prefersReducedMotion = (): boolean =>
 const clampToUnit = (value: number): number => Math.min(1, Math.max(0, value));
 
 const interpolate = (from: number, to: number, share: number): number => from + (to - from) * share;
+
+const easeInOut = (share: number): number =>
+  share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2;
 
 const getFontSize = (element: Element): number =>
   Number.parseFloat(getComputedStyle(element).fontSize);
@@ -156,11 +165,16 @@ export const LiveHeaderFormContext = createContext(true);
  * The top of an inspector: a name, a status and the readings, pinned while the form under it
  * scrolls.
  *
- * The header folds as far as the panel scrolls, with no time and no threshold: its lower edge stays
- * on the content under it, so nothing jumps. The parts that both forms have move from one place to
- * the other, the rest of the whole form fades in the first half, and the two readings of the
- * compact form show in the second. Under reduced motion it still follows the scroll, and the forms
- * change at the half without a fade.
+ * It has two forms, whole and compact, and never rests between them. A scroll from the top starts
+ * the change and a return to the top starts it back; the change then runs by itself, and turns
+ * round from where it is when the scroll does. Every part takes part: the parts that both forms have
+ * move from one place to the other, the rest of the whole form fades in the first half, the two
+ * readings of the compact form show in the second, and the header's height changes, so the content
+ * under it moves with it rather than jumping. Under reduced motion the forms change at once.
+ *
+ * A compact header gives the panel more room, which could let a panel that scrolled a little fit
+ * whole, go back to the top and open the header again. So while it folds, the panel gets room at its
+ * foot, where it needs it, to keep some scroll in the compact form.
  *
  * The header keeps its form while something in it is edited, as a name or an open menu, or while a
  * control in it has the keyboard's focus: a change of form gives the edit to the other form's
@@ -185,9 +199,19 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
     if (!wholeForm || !compactForm) return;
 
     const layout: { current: HeaderLayout | undefined } = { current: undefined };
+    const motion = { progress: 0, target: 0, frame: 0, lastTime: 0 };
+    const basePaddingPx = Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
 
-    const drawFold = () => {
-      if (header.querySelector(HOLDS_THE_FORM)) return;
+    /** The room the panel needs at its foot, at a share of the fold, so that it keeps some scroll. */
+    const findFootRoom = (wholeHeight: number, foldRange: number, fold: number): number => {
+      const addedPx =
+        (Number.parseFloat(scroller.style.paddingBottom) || basePaddingPx) - basePaddingPx;
+      const wholeScrollRange =
+        scroller.scrollHeight - addedPx - header.offsetHeight + wholeHeight - scroller.clientHeight;
+      return fold * Math.max(0, foldRange + KEPT_SCROLL_PX - wholeScrollRange);
+    };
+
+    const drawFold = (fold: number) => {
       const isLayoutStale =
         layout.current?.moves.some(({ wholePart, compactPart }) => {
           const isEitherGone = !wholePart.isConnected || !compactPart.isConnected;
@@ -197,19 +221,17 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       if (!layout.current) return;
       const { wholeHeight, compactHeight, moves, fadingParts } = layout.current;
       const foldRange = Math.max(1, wholeHeight - compactHeight);
-      const fold = clampToUnit(scroller.scrollTop / foldRange);
       const shownHeight = wholeHeight - fold * foldRange;
-      const isReduced = prefersReducedMotion();
+      const footRoomPx = findFootRoom(wholeHeight, foldRange, fold);
       const isPastHalf = fold >= HALF_FOLD;
 
-      header.style.clipPath = `inset(0 0 ${String(wholeHeight - shownHeight - 1)}px 0)`;
-      background.style.height = `${String(shownHeight)}px`;
+      header.style.height = `${String(shownHeight)}px`;
+      scroller.style.paddingBottom =
+        footRoomPx > 0 ? `${String(basePaddingPx + footRoomPx)}px` : "";
       background.style.backgroundColor = `color-mix(in oklab, var(--muted) ${String(fold * 100)}%, var(--sidebar))`;
 
-      const fadedWholeOpacity = 1 - clampToUnit(fold / WHOLE_GONE_AT);
-      const steppedWholeOpacity = isPastHalf ? 0 : 1;
-      const wholeOpacity = isReduced ? steppedWholeOpacity : fadedWholeOpacity;
-      const wholeRise = isReduced ? "" : `translateY(${String(-WHOLE_RISE_PX * fold)}px)`;
+      const wholeOpacity = 1 - clampToUnit(fold / WHOLE_GONE_AT);
+      const wholeRise = fold > 0 ? `translateY(${String(-WHOLE_RISE_PX * fold)}px)` : "";
       fadingParts.forEach((part) => {
         part.style.opacity = String(wholeOpacity);
         part.style.transform = wholeRise;
@@ -218,7 +240,7 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       // Each moving part is drawn once: the whole form's own until the half, where the two stand on
       // the same place, and the compact form's after it. The one drawn is the live one.
       compactForm.style.visibility = isPastHalf ? "visible" : "hidden";
-      const isMoving = !isReduced && fold > 0;
+      const isMoving = fold > 0 && fold < 1;
       moves.forEach(({ wholePart, compactPart, offsetX, offsetY, scaleX, scaleY }) => {
         const shownScaleX = interpolate(scaleX, 1, fold);
         const shownScaleY = interpolate(scaleY, 1, fold);
@@ -229,47 +251,91 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
         compactPart.style.transform = isMoving && isPastHalf ? compactMove : "";
       });
 
-      const fadedReadingsShare = clampToUnit((fold - READINGS_FROM) / (1 - READINGS_FROM));
-      const steppedReadingsShare = isPastHalf ? 1 : 0;
-      const readingsShare = isReduced ? steppedReadingsShare : fadedReadingsShare;
+      const readingsShare = clampToUnit((fold - READINGS_FROM) / (1 - READINGS_FROM));
       compactForm.querySelectorAll<HTMLElement>("[data-fold=appear]").forEach((part) => {
         part.style.opacity = String(readingsShare);
-        part.style.transform = isReduced
-          ? ""
-          : `translateY(${String(READINGS_RISE_PX * (1 - readingsShare))}px)`;
+        part.style.transform =
+          readingsShare < 1
+            ? `translateY(${String(READINGS_RISE_PX * (1 - readingsShare))}px)`
+            : "";
       });
 
       setFoldedPastHalf(isPastHalf);
+    };
+
+    const handleFrame = (time: number) => {
+      const elapsedMs = motion.lastTime === 0 ? 0 : time - motion.lastTime;
+      motion.lastTime = time;
+      const direction = motion.target > motion.progress ? 1 : -1;
+      const progress = motion.progress + (direction * elapsedMs) / FOLD_DURATION_MS;
+      motion.progress =
+        direction > 0 ? Math.min(progress, motion.target) : Math.max(progress, motion.target);
+      drawFold(easeInOut(motion.progress));
+      if (motion.progress === motion.target) {
+        motion.frame = 0;
+        return;
+      }
+      motion.frame = requestAnimationFrame(handleFrame);
+    };
+
+    const moveTo = (target: number) => {
+      motion.target = target;
+      if (prefersReducedMotion()) {
+        cancelAnimationFrame(motion.frame);
+        motion.frame = 0;
+        motion.progress = target;
+        drawFold(target);
+        return;
+      }
+      if (motion.frame !== 0 || motion.progress === target) return;
+      motion.lastTime = 0;
+      motion.frame = requestAnimationFrame(handleFrame);
+    };
+
+    const handleScroll = () => {
+      if (header.querySelector(HOLDS_THE_FORM)) return;
+      if (scroller.scrollTop > FOLDS_AFTER_PX) moveTo(1);
+      else if (scroller.scrollTop < 1) moveTo(0);
     };
 
     const resetLayout = () => {
       layout.current = undefined;
       // A field that takes the focus scrolls in below the whole header, so no form covers it.
       scroller.style.scrollPaddingTop = `${String(wholeForm.offsetHeight)}px`;
-      drawFold();
+      drawFold(easeInOut(motion.progress));
     };
 
+    // The browser keeps what is on screen in place when the header above it changes height, by
+    // moving the scroll, which would take a panel that scrolled a little back to the top.
+    scroller.style.overflowAnchor = "none";
     const resizeObserver = new ResizeObserver(resetLayout);
     resizeObserver.observe(wholeForm);
     resizeObserver.observe(compactForm);
-    scroller.addEventListener("scroll", drawFold, { passive: true });
+    // A setting that makes the panel shorter changes the room that it needs at its foot.
+    [...scroller.children].forEach((child) => {
+      resizeObserver.observe(child);
+    });
+    scroller.addEventListener("scroll", handleScroll, { passive: true });
     // An edit that ends gives the header the form of the scroll that it held back. When a field goes, the focus lands on its next holder after focusout, so the form waits a frame.
     const settle = { frame: 0 };
-    const drawWhenTheFocusSettles = () => {
+    const handleFocusOut = () => {
       cancelAnimationFrame(settle.frame);
-      settle.frame = requestAnimationFrame(drawFold);
+      settle.frame = requestAnimationFrame(handleScroll);
     };
-    header.addEventListener("focusout", drawWhenTheFocusSettles);
+    header.addEventListener("focusout", handleFocusOut);
     resetLayout();
+    handleScroll();
 
     return () => {
-      scroller.removeEventListener("scroll", drawFold);
-      header.removeEventListener("focusout", drawWhenTheFocusSettles);
+      scroller.removeEventListener("scroll", handleScroll);
+      header.removeEventListener("focusout", handleFocusOut);
       cancelAnimationFrame(settle.frame);
+      cancelAnimationFrame(motion.frame);
       resizeObserver.disconnect();
       scroller.style.scrollPaddingTop = "";
-      header.style.clipPath = "";
-      background.style.height = "";
+      scroller.style.paddingBottom = "";
+      scroller.style.overflowAnchor = "";
+      header.style.height = "";
       background.style.backgroundColor = "";
       if (!layout.current) return;
       const { moves, fadingParts } = layout.current;
@@ -282,13 +348,13 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
       ref={headerRef}
       aria-label={`${title}, now`}
       data-compact={isCompact ? "" : undefined}
-      className="sticky top-0 z-10"
+      className="sticky top-0 z-10 overflow-hidden"
     >
       <div
         ref={backgroundRef}
         aria-hidden
         data-header-background
-        className="absolute inset-x-0 top-0 -z-10 h-full bg-sidebar shadow-[0_1px_0_var(--color-border)]"
+        className="absolute inset-0 -z-10 bg-sidebar shadow-[inset_0_-1px_0_var(--color-border)]"
       />
       <div
         ref={wholeRef}
