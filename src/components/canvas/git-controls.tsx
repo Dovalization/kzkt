@@ -603,7 +603,7 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   };
 
   const onDownloadBundle = () => {
-    downloadBackup(repository);
+    downloadBackup(repository, designStore);
   };
 
   // The design as the board holds it now, with the edits not yet committed.
