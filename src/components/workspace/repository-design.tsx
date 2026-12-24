@@ -14,6 +14,7 @@ import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
 import { DesignNotice } from "@/components/workspace/design-notice";
 import { OneTab } from "@/components/workspace/one-tab";
+import { toRepositoryId } from "@/workspace/repository";
 import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
@@ -45,7 +46,9 @@ type Opened =
   | { kind: "unreadable"; text: string; reason: string };
 
 export function RepositoryDesign(props: RepositoryDesignProps) {
-  const { workspaceId, repositoryId, designPath, design } = props;
+  const { workspaceId, origin, designPath, design } = props;
+  // By the address, which is known at once and is one for each repository, in whatever folder it is.
+  const repositoryId = toRepositoryId(origin);
   const lockName = toDesignLockName({ workspaceId, repositoryId, designPath });
   return (
     <OneTab thing="design" lockName={lockName} label={design}>
