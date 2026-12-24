@@ -19,9 +19,18 @@ const NOTHING_TO_COUNT: BranchCounts = { aheadCount: 0, behindCount: 0 };
  * started from is another one, whoever moved it.
  */
 export const createBranchCounter = (workspaceId: string, repositoryId: RepositoryId) => {
-  const last: { key: string; counts: BranchCounts } = { key: "", counts: NOTHING_TO_COUNT };
+  const last = { key: "", counts: NOTHING_TO_COUNT, clearCount: 0 };
 
-  return async (
+  /**
+   * For after a fetch, also one that failed. A fetch moves a branch of the remote before its commits
+   * are on disk, and a count in that moment is wrong under a key that stays right.
+   */
+  const clear = (): void => {
+    last.key = "";
+    last.clearCount += 1;
+  };
+
+  const count = async (
     branch: string,
     localHead: string | undefined,
     remoteTrackingOid: string | undefined,
@@ -31,14 +40,18 @@ export const createBranchCounter = (workspaceId: string, repositoryId: Repositor
     // Every branch of the remote, because a commit that any of them has is not ahead.
     const held = await readRemoteTrackingOids(workspaceId, repositoryId);
     const key = JSON.stringify([branch, localHead, remoteTrackingOid, held]);
-    if (key !== last.key) {
-      last.counts = {
-        aheadCount:
-          localHead === undefined ? 0 : await countCommitsAhead(workspaceId, repositoryId, branch),
-        behindCount: await countCommitsBehind(workspaceId, repositoryId, branch),
-      };
-      last.key = key;
-    }
-    return last.counts;
+    if (key === last.key) return last.counts;
+
+    const { clearCount } = last;
+    const counts = {
+      aheadCount:
+        localHead === undefined ? 0 : await countCommitsAhead(workspaceId, repositoryId, branch),
+      behindCount: await countCommitsBehind(workspaceId, repositoryId, branch),
+    };
+    // A count that began during a fetch ends after it, and is still a wrong one.
+    if (clearCount === last.clearCount) Object.assign(last, { key, counts });
+    return counts;
   };
+
+  return { count, clear };
 };
