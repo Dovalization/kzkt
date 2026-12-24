@@ -1,7 +1,11 @@
+import { describeSlip } from "kzkt/design/format/slips";
+import { formatPath } from "kzkt/design/format/text";
+
 import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
 
 import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 
@@ -79,6 +83,26 @@ export const annotations = (
     line: getLineNumber(subject, positions),
   }));
 };
+
+const SLIP_TITLE: Record<FileSlip["kind"], string> = {
+  "unread-key": "A key that nothing reads",
+  "unknown-entry": "An entry that is not in the design",
+};
+
+/** A slip in the file, as a note: it says something about the text, and no build fails for it. */
+const buildSlipAnnotation = (
+  slip: FileSlip,
+  file: string,
+  positions: PositionMap | undefined,
+): Annotation => ({
+  file,
+  line: positions?.get(formatPath(slip.keyPath))?.line,
+  severity: "info",
+  ruleId: `file.${slip.kind}`,
+  title: SLIP_TITLE[slip.kind],
+  message: describeSlip(slip),
+  profile: undefined,
+});
 
 /**
  * What a finding from a rule new in this version says after its message, in every format — so a
@@ -270,22 +294,21 @@ export const toReport = (
   versions: ReportVersions,
   reportOnly: readonly string[] = [],
 ): Report => ({
-  annotations: outcomes.flatMap((outcome) =>
-    outcome.kind !== "checked"
-      ? []
-      : outcome.profiles.flatMap((each) =>
-          each.findings.flatMap((finding) =>
-            annotations(
-              finding,
-              outcome.design.designPath,
-              // A migrated file has no positions to point at, and says so at
-              // file level rather than guessing — FORMAT §8.4.
-              outcome.migrated ? undefined : positionsFor(outcome.design.designPath),
-              each.profile,
-            ),
-          ),
+  annotations: outcomes.flatMap((outcome) => {
+    if (outcome.kind !== "checked") return [];
+    const { designPath } = outcome.design;
+    // A migrated file has no positions to point at, and says so at
+    // file level rather than guessing — FORMAT §8.4.
+    const positions = outcome.migrated ? undefined : positionsFor(designPath);
+    return [
+      ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),
+      ...outcome.profiles.flatMap((each) =>
+        each.findings.flatMap((finding) =>
+          annotations(finding, designPath, positions, each.profile),
         ),
-  ),
+      ),
+    ];
+  }),
   rejected: outcomes.flatMap((outcome) =>
     outcome.kind === "checked" ? [] : [{ file: outcome.design.designPath, reason: outcome.reason }],
   ),

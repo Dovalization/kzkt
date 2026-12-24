@@ -64,6 +64,34 @@ const slowerLedger = (text: string) =>
     "label: Order ledger\n    params:\n      replicaCapacityRps: 800\n    replicas: 2",
   );
 
+describe("a key that nothing reads, in a file that the change touched", () => {
+  const withSlip = (text: string) =>
+    text.replace("    mode: sync\n", "    mode: sync\n    timeout: 200\n");
+  const SENTENCE =
+    /kzkt\/checkout\.design\.yaml:\d+ — Nothing reads `timeout` here\. Did you mean `timeoutMs`\?/;
+
+  it("is named under the comparison, which cannot see it", () => {
+    plant("base");
+    plant("head", withSlip);
+
+    expect(diff("--format", "markdown")).toBe(OK);
+    expect(written()).toContain("unchanged");
+    expect(written()).toMatch(new RegExp(`### In the files\\n\\n- ${SENTENCE.source}`));
+
+    output.length = 0;
+    expect(diff("--format", "human")).toBe(OK);
+    expect(written().replaceAll(/\n */g, " ")).toMatch(SENTENCE);
+  });
+
+  it("is not named where the change did not touch the file", () => {
+    plant("base", withSlip);
+    plant("head", withSlip);
+
+    expect(diff("--format", "markdown")).toBe(OK);
+    expect(written()).not.toContain("Nothing reads");
+  });
+});
+
 describe("kzkt diff", () => {
   it("reads a folder that the base does not have as a folder with no design", () => {
     mkdirSync(join(sandbox.root, "base"));
