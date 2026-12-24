@@ -1,3 +1,4 @@
+import { assertReadableVersion } from "@/components/canvas/design-file";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
@@ -5,6 +6,7 @@ import {
   ensureBranchAt,
   listBranches,
   readRemoteReachableOids,
+  readRemoteTrackingOid,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
@@ -124,6 +126,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
     workspaceId,
     repositoryId,
+    designPath,
     author,
     hasRemote,
     branch,
@@ -154,6 +157,18 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     return name;
   };
 
+  /**
+   * The version that a reset takes, read before it. The remote can be past the version that the dialog
+   * compared, and one that nobody can read must not replace the files.
+   */
+  const readTheirs = async (): Promise<string | undefined> => {
+    const oid = await readRemoteTrackingOid(workspaceId, repositoryId, branch());
+    const text =
+      oid === undefined ? undefined : await readFileAt(workspaceId, repositoryId, oid, designPath);
+    assertReadableVersion(text, branch());
+    return text;
+  };
+
   return {
     async takeTheirs() {
       if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
@@ -163,15 +178,14 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        await readTheirs();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
+        // The board follows the file in the same turn, before a write of the old board can come.
+        await reloadFromDisk();
         clearDivergence();
         await refresh();
       });
-
-      // The board follows the file, or the canvas would still be showing the
-      // version that was just replaced.
-      await reloadFromDisk();
 
       return { kept: held.kept };
     },
@@ -207,13 +221,17 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
-      const held: { kept: string | undefined } = { kept: undefined };
+      const held: { kept: string | undefined; theirs: string | undefined } = {
+        kept: undefined,
+        theirs: undefined,
+      };
       await enqueue(async () => {
+        held.theirs = await readTheirs();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });
 
-      const outcome = replayOnto(taken.text, taken.base?.text);
+      const outcome = replayOnto(held.theirs ?? taken.text, taken.base?.text);
       if (!outcome) {
         // Theirs is on disk already and the commit is on its backup, so the
         // state is take-theirs. Say so, rather than leave the dialog over a

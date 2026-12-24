@@ -5,11 +5,10 @@ import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
-import { removeCancelledEntries } from "@/design/reconcile";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { AppFailure } from "@/shared/errors/app-failure";
-import { readCaughtError } from "@/shared/errors/to-app-error";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { buildBundle } from "@/workspace/storage/bundle";
@@ -23,6 +22,7 @@ import {
   deleteBranch,
   listBranches,
   listRemoteTrackingBranches,
+  readBranchTip,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
@@ -50,6 +50,7 @@ import { removeRepository } from "@/workspace/storage/workspace";
 import { arriveAtBranch } from "./branch-arrival";
 import { describeChanges } from "./describe-changes";
 import {
+  assertReadableVersion,
   buildDesignFile,
   type DesignFile,
   isSidecarOnlyDifference,
@@ -60,6 +61,7 @@ import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failu
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
 import { initialSnapshot } from "./repository-snapshot";
+import { createUnwrittenEdits, type UnwrittenEdits } from "./unwritten-edits";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
@@ -113,13 +115,20 @@ export interface BindOptions {
    * of home: the move wrote the store's text, so a difference is an edit made while it ran.
    */
   keepsStore?: boolean;
+  /** Of this store, and the same one for each binding of it. */
+  unwritten?: UnwrittenEdits;
 }
+
+/** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
+const handleUnreadableVersion = (error: unknown): void => {
+  if (!(error instanceof AppFailure && error.code === "version-unreadable")) throw error;
+};
 
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
-  { keepsStore = false }: BindOptions = {},
+  { keepsStore = false, unwritten = createUnwrittenEdits(store) }: BindOptions = {},
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
@@ -353,9 +362,11 @@ export const bindRepository = (
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
-  // The store as the binding found it. The first read replays an edit made after this onto the file.
-  const openedWith = store.getState();
-  const openedAtPosition = openedWith.history.at(-1)?.logPosition ?? openedWith.basePosition;
+  const writeStore = async () => {
+    const { text, markWritten } = unwritten.buildWrite();
+    await writeFile(workspaceId, repositoryId, designPath, text);
+    markWritten();
+  };
 
   const ready = enqueue(async () => {
     const from = origin();
@@ -403,7 +414,8 @@ export const bindRepository = (
           unresolvedBranch: remote?.unresolvedBranch,
         });
         if (notice !== undefined) publish(notice);
-        await reconcile();
+        // The panel says that their version cannot be read, and the design here still opens.
+        await reconcile().catch(handleUnreadableVersion);
       }
 
       // Not awaited: the panel is usable without it, and a slow provider should
@@ -428,7 +440,7 @@ export const bindRepository = (
     }
 
     if (keepsStore) {
-      await writeFile(workspaceId, repositoryId, designPath, designText());
+      await writeStore();
       await refresh();
       return;
     }
@@ -438,19 +450,7 @@ export const bindRepository = (
     // is the conservative end: the file stays exactly as it is, and the board
     // shows what the server sent rather than silently rewriting somebody's
     // bytes with our reading of them.
-    if (adopted) {
-      const { history, workload } = store.getState();
-      const editsSinceOpening = removeCancelledEntries(
-        history.filter((entry) => entry.logPosition > openedAtPosition),
-      );
-      const hasNewWorkload = workload !== openedWith.workload;
-      if (editsSinceOpening.length === 0 && !hasNewWorkload) {
-        store.getState().load(adopted.design, adopted.workload);
-      } else {
-        const keptWorkload = hasNewWorkload ? workload : (adopted.workload ?? workload);
-        store.getState().replay(adopted.design, keptWorkload, editsSinceOpening);
-      }
-    }
+    if (adopted) unwritten.load(adopted);
     await refresh();
   });
 
@@ -459,7 +459,7 @@ export const bindRepository = (
     const markWriteLanded = markWritePending();
     void enqueue(async () => {
       try {
-        await writeFile(workspaceId, repositoryId, designPath, designText());
+        await writeStore();
       } finally {
         markWriteLanded();
       }
@@ -538,6 +538,16 @@ export const bindRepository = (
       return;
     }
 
+    // Before anything moves: a version that nobody can read must not replace one that everybody can.
+    const theirs = await readFileAt(workspaceId, repositoryId, remoteTrackingOid, designPath);
+    try {
+      assertReadableVersion(theirs, openedAt);
+    } catch (error) {
+      await refresh();
+      publish({ failure: { step: "sync", error: toAppError(error, readFacts()) } });
+      throw error;
+    }
+
     const localHead = mine.at(0)?.oid;
     const isAhead = localHead !== undefined && !held.has(localHead);
 
@@ -563,8 +573,6 @@ export const bindRepository = (
        * read out of the clone now rather than fetched, because the fetch that
        * moved the tracking ref brought the objects with it.
        */
-      const text = await readFileAt(workspaceId, repositoryId, remoteTrackingOid, designPath);
-
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
         localHead,
@@ -574,10 +582,14 @@ export const bindRepository = (
       publish({
         lastPush: "rejected",
         basedOn: remoteTrackingOid,
-        ...(text === undefined
+        ...(theirs === undefined
           ? {}
           : {
-              diverged: { sha: remoteTrackingOid, text, ...(base === undefined ? {} : { base }) },
+              diverged: {
+                sha: remoteTrackingOid,
+                text: theirs,
+                ...(base === undefined ? {} : { base }),
+              },
             }),
         failure: buildVersionsDiffer(),
       });
@@ -592,12 +604,8 @@ export const bindRepository = (
 
     const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
     if (adopted) {
-      store
-        .getState()
-        .load(
-          isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design,
-          adopted.workload,
-        );
+      const design = isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design;
+      unwritten.load({ design, workload: adopted.workload });
     }
 
     publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
@@ -671,7 +679,7 @@ export const bindRepository = (
     hasReplayable: hasReplayableWork,
     reloadFromDisk: async () => {
       const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-      if (adopted) store.getState().load(adopted.design, adopted.workload);
+      if (adopted) unwritten.load(adopted);
     },
     /*
      * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
@@ -778,9 +786,7 @@ export const bindRepository = (
 
       const before = pushState.basedOn;
       const failed = pushState.failure;
-      await enqueue(async () => {
-        await reconcile();
-      });
+      await runInQueue(reconcile);
 
       // By state, not by a change of state: a second check of the same
       // divergence used to answer "current" while the dialog reopened.
@@ -806,9 +812,18 @@ export const bindRepository = (
     switchTo: async (name: string) => {
       await ready;
       await runInQueue(async () => {
+        const target =
+          (await readBranchTip(workspaceId, repositoryId, name)) ??
+          (await readRemoteTrackingOid(workspaceId, repositoryId, name));
+        if (target !== undefined) {
+          assertReadableVersion(
+            await readFileAt(workspaceId, repositoryId, target, designPath),
+            name,
+          );
+        }
         await checkoutBranch(workspaceId, repositoryId, name);
         const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-        if (adopted) store.getState().load(adopted.design, adopted.workload);
+        if (adopted) unwritten.load(adopted);
         await refresh();
       });
     },
@@ -884,7 +899,7 @@ export const bindRepository = (
         return;
       }
       await enqueue(async () => {
-        await reconcile();
+        await reconcile().catch(handleUnreadableVersion);
       });
     },
   };

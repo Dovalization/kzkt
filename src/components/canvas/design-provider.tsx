@@ -24,6 +24,7 @@ import { plural } from "@/shared/lib/format";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
+import { createUnwrittenEdits } from "./unwritten-edits";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
@@ -156,6 +157,14 @@ const namedBriefly = (labels: readonly string[]): string => {
       ]);
 };
 
+const showNotApplied = (labels: readonly string[]): void => {
+  toast.add({
+    title: `Could not reapply ${plural(labels.length, "edit", "edits")}`,
+    description: `Not applied: ${namedBriefly(labels)}.`,
+    type: "error",
+  });
+};
+
 export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
@@ -217,6 +226,9 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
       ...(seed === undefined ? {} : { seed: { ...seed, history: seed.entries } }),
     });
   });
+
+  // The store as it was made counts as on disk, so the first read keeps what comes after.
+  const [unwritten] = useState(() => createUnwrittenEdits(store, showNotApplied));
 
   /**
    * The server sent a document newer than this store's, so adopt it. The store is built once from the
@@ -281,11 +293,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     // ordinary, and the relay delivers those without announcement all day. The
     // interruption is owed only when work of YOURS was at stake.
     if (dropped.length > 0) {
-      toast.add({
-        title: `Could not reapply ${plural(dropped.length, "edit", "edits")}`,
-        description: `Not applied: ${namedBriefly(dropped)}.`,
-        type: "error",
-      });
+      showNotApplied(dropped);
     } else if (replayed.length > 0) {
       toast.add({
         title: "This design changed somewhere else",
@@ -363,7 +371,10 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         if (isBehind && !wasBehind.current) router.refresh();
         wasBehind.current = isBehind;
       };
-      const running = bindRepository(store, home, handleSnapshot, { keepsStore: move.isOpen });
+      const running = bindRepository(store, home, handleSnapshot, {
+        keepsStore: move.isOpen,
+        unwritten,
+      });
       binding.current = running;
       bindingHome.current = home;
       void running.ready.then(finishMove, finishMove);
@@ -397,7 +408,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
 
     return undefined;
-  }, [store, scene, home, boundHome, router]);
+  }, [store, unwritten, scene, home, boundHome, router]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;
