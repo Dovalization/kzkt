@@ -10,7 +10,9 @@ import { createDesignStore } from "@/design/store";
 
 import type * as RefsModule from "@/workspace/storage/refs";
 import type * as RemoteModule from "@/workspace/storage/remote";
+import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
 import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Another version of the design comes to a board that somebody works on: by a sync, by a switch of
@@ -40,6 +42,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   },
   // A test moves the tracking ref itself, which is all that a fetch does to this copy.
   fetchRemote: async () => undefined,
+  pushBranch: () => Promise.reject(new Error("The remote refused the push.")),
   isPreMigration: async () => false,
 }));
 
@@ -68,6 +71,25 @@ const gates = vi.hoisted(() => {
     },
   };
 });
+/** A read that takes longer than a write which was asked for after it. */
+const reads = vi.hoisted(() => ({ delayMs: 0 }));
+/** The steps that the disk refuses: a write, and the last one of a checkout. */
+const refused = vi.hoisted(() => new Set<"write" | "checkout">());
+vi.mock("@/workspace/storage/working-tree", async (importActual) => {
+  const actual = await importActual<typeof WorkingTreeModule>();
+  return {
+    ...actual,
+    readFile: async (...args: Parameters<typeof actual.readFile>) => {
+      if (reads.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, reads.delayMs));
+      return await actual.readFile(...args);
+    },
+    writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
+      if (refused.has("write")) throw new DOMException("There is no space.", "QuotaExceededError");
+      await gates.pass("write");
+      await actual.writeFile(...args);
+    },
+  };
+});
 vi.mock("@/workspace/storage/refs", async (importActual) => {
   const actual = await importActual<typeof RefsModule>();
   return {
@@ -76,14 +98,20 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
       await gates.pass("logs");
       return await actual.readRemoteReachableOids(...args);
     },
+    resetToRemoteBranch: async (...args: Parameters<typeof actual.resetToRemoteBranch>) => {
+      await gates.pass("reset");
+      return await actual.resetToRemoteBranch(...args);
+    },
     checkoutBranch: async (...args: Parameters<typeof actual.checkoutBranch>) => {
       await gates.pass("checkout");
       await actual.checkoutBranch(...args);
+      if (refused.has("checkout")) throw new Error("The disk refused the last write.");
     },
   };
 });
 
 import { bindRepository } from "@/components/canvas/repository-binding";
+import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit } from "@/workspace/storage/history";
 import { checkoutBranch, readCurrentBranch } from "@/workspace/storage/refs";
@@ -103,7 +131,8 @@ const mount = async () => {
   const nodeId = design.nodes[0]?.id ?? "";
   const workload = buildDefaultWorkload(nodeId);
   const store = createDesignStore(design, workload);
-  const toText = (each: Design) => toDesignText(toDesignDocument(each, workload));
+  const toText = (each: Design, traffic: WorkloadInput = workload) =>
+    toDesignText(toDesignDocument(each, traffic));
   cloneSeed.text = toText(design);
 
   const repositoryId = toRepositoryId(ADDRESS);
@@ -118,7 +147,7 @@ const mount = async () => {
   const onNotApplied = vi.fn<(labels: readonly string[]) => void>();
   const home = { repositoryId, workspaceId, designPath: DESIGN, author: AUTHOR, remote };
   const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
-    onNotApplied,
+    unwritten: createUnwrittenEdits(store, onNotApplied),
   });
   await binding.ready;
 
@@ -141,6 +170,35 @@ const mount = async () => {
   const setLabel = (label: string) => {
     store.getState().dispatch({ op: "setNodeLabel", nodeId, label }, "named the client");
   };
+  /** The replicas field: each key press is one dispatch, and all of them are one step of undo. */
+  const typeReplicas = (replicas: number) => {
+    const label = `scaled to ${replicas.toString()}`;
+    const command = { op: "setReplicas", nodeId, replicas } as const;
+    store.getState().dispatch(command, label, { coalesceKey: `replicas:${nodeId}` });
+  };
+  const findReplicas = () =>
+    store.getState().design.nodes.find((node) => node.id === nodeId)?.replicas;
+  const expectOnDisk = async (text: string) => {
+    await vi.waitFor(async () => {
+      expect(await readDisk()).toContain(text);
+    });
+  };
+  /** A commit and a push that landed. */
+  const commitAndPush = async () => {
+    const { writeRef } = await import("isomorphic-git");
+    const value = (await commit(workspaceId, repositoryId, "Mine", AUTHOR)) ?? "";
+    const at = await openRepository(workspaceId, repositoryId);
+    await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
+  };
+  /** Does `edit` while a sync has the version of the repository in its hands. */
+  const syncDuring = async (edit: () => void) => {
+    gates.hold("logs");
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("logs"));
+    edit();
+    gates.release("logs");
+    return await syncing;
+  };
   const readDisk = async () => (await readFile(workspaceId, repositoryId, DESIGN)) ?? "";
   const findLabel = () => store.getState().design.nodes.find((node) => node.id === nodeId)?.label;
 
@@ -156,11 +214,20 @@ const mount = async () => {
     findLabel,
     onNotApplied,
     home,
+    workload,
+    nodeId,
+    typeReplicas,
+    findReplicas,
+    expectOnDisk,
+    commitAndPush,
+    syncDuring,
   };
 };
 
 afterEach(() => {
   gates.reached.clear();
+  reads.delayMs = 0;
+  refused.clear();
 });
 
 describe("a sync that takes the version of the repository", () => {
@@ -259,15 +326,17 @@ describe("a version that this build cannot read", () => {
   });
 
   it("does not stop the design here from opening", async () => {
-    const { store, binding, seen, design, toText, pushTheirs, home } = await mount();
+    const { binding, seen, design, toText, pushTheirs, home, ...board } = await mount();
+    board.setLabel("not committed");
+    await board.expectOnDisk("not committed");
     await pushTheirs(slip(toText(design)));
-    binding.stop();
+    await binding.drain();
 
     const again = createDesignStore(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
     const reopened = bindRepository(again, home, (snapshot) => seen.push({ ...snapshot }));
     await reopened.ready;
 
-    expect(again.getState().design.title).toBe(store.getState().design.title);
+    expect(again.getState().design.nodes[0]?.label).toBe("not committed");
     expect(seen.at(-1)?.failure?.error.code).toBe("version-unreadable");
     reopened.stop();
   });
@@ -344,6 +413,43 @@ describe("work that writes over the files, asked for while the panel does not kn
     binding.stop();
   });
 
+  it("refuses a branch from the one that the panel shows, where another tab has moved the files", async () => {
+    const { binding, seen, design, toText, home, readDisk } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    await checkoutBranch(home.workspaceId, home.repositoryId, "other");
+    const otherTab = toText({ ...design, title: "Edited in another tab" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, otherTab);
+    expect(seen.at(-1)?.branch).toBe("main");
+
+    const refusal = { code: "uncommitted-changes", facts: { branch: "main" } };
+    await expect(binding.startBranch("third", "main")).rejects.toMatchObject({
+      ...refusal,
+      facts: { branch: "other" },
+    });
+
+    expect(await readDisk()).toBe(otherTab);
+    binding.stop();
+  });
+
+  it("puts an edit whose write failed in the files, so that there is something to commit", async () => {
+    const { binding, seen, setLabel, findLabel, expectOnDisk } = await mount();
+    await binding.startBranch("other");
+    refused.add("write");
+    setLabel("not on disk");
+    await vi.waitFor(() => expect(seen.at(-1)?.failure).toBeDefined());
+
+    // While the disk refuses it, the reason is the disk.
+    await expect(binding.switchTo("main")).rejects.toThrow("no space");
+    refused.clear();
+    await expect(binding.switchTo("main")).rejects.toMatchObject({ code: "uncommitted-changes" });
+
+    expect(seen.at(-1)?.changes).toHaveLength(1);
+    expect(findLabel()).toBe("not on disk");
+    await expectOnDisk("not on disk");
+    binding.stop();
+  });
+
   it("puts the design of the other branch on the board, where a new branch starts from it", async () => {
     const { store, binding, seen, design, toText, home } = await mount();
     await binding.startBranch("other");
@@ -361,7 +467,81 @@ describe("work that writes over the files, asked for while the panel does not kn
   });
 });
 
+describe("a switch that fails after the files changed", () => {
+  it("leaves the board and the panel on the branch that the files are on", async () => {
+    const { store, binding, seen, design, toText, home, setLabel, readDisk, expectOnDisk } =
+      await mount();
+    await binding.startBranch("other");
+    const text = toText({ ...design, title: "On the other branch" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, text);
+    await commit(home.workspaceId, home.repositoryId, "Another title", AUTHOR);
+    await binding.switchTo("main");
+
+    refused.add("checkout");
+    await expect(binding.switchTo("other")).rejects.toThrow("refused the last write");
+    refused.clear();
+
+    expect(store.getState().design.title).toBe("On the other branch");
+    expect(seen.at(-1)?.branch).toBe("other");
+    setLabel("the next edit");
+    await expectOnDisk("the next edit");
+    expect(await readDisk()).toContain("title: On the other branch");
+    binding.stop();
+  });
+});
+
 describe("a second binding of the same board", () => {
+  it("does not touch the files before the writes of the first one ended", async () => {
+    const { store, binding, home, setLabel, expectOnDisk } = await mount();
+    gates.hold("write");
+    setLabel("typed");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+
+    const report = vi.fn();
+    const second = bindRepository(store, home, report, { after: binding.drain() });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(report).not.toHaveBeenCalled();
+
+    gates.release("write");
+    await second.ready;
+    expect(report).toHaveBeenCalled();
+    await expectOnDisk("typed");
+    second.stop();
+  });
+
+  it("keeps the edits that wait behind a write which does not end", async () => {
+    const { store, binding, seen, home, setLabel, findLabel, expectOnDisk } = await mount();
+    const unwritten = createUnwrittenEdits(store);
+    binding.stop();
+    const first = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten,
+    });
+    await first.ready;
+    setLabel("first");
+    await expectOnDisk("first");
+    await first.drain();
+
+    const slow = bindRepository(store, home, () => undefined, { unwritten });
+    await slow.ready;
+    gates.hold("write");
+    setLabel("second");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+    setLabel("third");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const next = bindRepository(store, home, () => undefined, { unwritten, after: slow.drain() });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    await next.ready;
+    expect(findLabel()).toBe("third");
+
+    gates.release("write");
+    await expectOnDisk("third");
+    await next.drain();
+    expect(findLabel()).toBe("third");
+    await expectOnDisk("third");
+  });
+
   it("does not wait for ever for a first one that hangs", async () => {
     const { store, binding, home } = await mount();
     binding.stop();
@@ -373,5 +553,253 @@ describe("a second binding of the same board", () => {
 
     await expect(second.ready).resolves.toBeUndefined();
     second.stop();
+  });
+});
+
+describe("a field that somebody goes on typing in", () => {
+  it("keeps the last key press while a sync runs", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    board.typeReplicas(12);
+    await board.expectOnDisk("replicas: 12");
+    await board.commitAndPush();
+    await pushTheirs(toText({ ...store.getState().design, title: "Theirs" }));
+
+    expect(
+      await board.syncDuring(() => {
+        board.typeReplicas(120);
+      }),
+    ).toBe("updated");
+
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(board.findReplicas()).toBe(120);
+    await board.expectOnDisk("replicas: 120");
+    store.getState().undo();
+    expect(board.findReplicas()).toBe(12);
+    expect(design.nodes[0]?.replicas).toBe(1);
+    binding.stop();
+  });
+
+  it("keeps the last key press while a switch changes the files", async () => {
+    const { binding, home, ...board } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    board.typeReplicas(12);
+    await board.expectOnDisk("replicas: 12");
+    await commit(home.workspaceId, home.repositoryId, "Mine", AUTHOR);
+
+    gates.hold("checkout");
+    const switching = binding.switchTo("other");
+    await vi.waitFor(() => expect(gates.reached).toContain("checkout"));
+    board.typeReplicas(120);
+    gates.release("checkout");
+    await switching;
+
+    expect(board.findReplicas()).toBe(120);
+    await board.expectOnDisk("replicas: 120");
+    binding.stop();
+  });
+
+  it("keeps an undo of it, and not the key press that the undo took back", async () => {
+    const { binding, store, toText, pushTheirs, ...board } = await mount();
+    board.typeReplicas(12);
+    await board.expectOnDisk("replicas: 12");
+    await board.commitAndPush();
+    await pushTheirs(toText({ ...store.getState().design, title: "Theirs" }));
+
+    await board.syncDuring(() => {
+      board.typeReplicas(120);
+      store.getState().undo();
+    });
+
+    expect(board.findReplicas()).toBe(1);
+    store.getState().redo();
+    expect(board.findReplicas()).toBe(12);
+    binding.stop();
+  });
+});
+
+describe("a switch that takes its turn after a sync", () => {
+  it("is refused for the edit that was made during the sync", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+
+    gates.hold("logs");
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("logs"));
+    // It takes its turn after the sync, and before the edit is written.
+    const switching = binding.switchTo("other");
+    switching.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    board.setLabel("typed meanwhile");
+    gates.release("logs");
+    await syncing;
+    await expect(switching).rejects.toMatchObject({ code: "uncommitted-changes" });
+
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(board.findLabel()).toBe("typed meanwhile");
+    await board.expectOnDisk("typed meanwhile");
+    binding.stop();
+  });
+});
+
+describe("the traffic, changed while a sync runs", () => {
+  const renameClasses = (workload: WorkloadInput, label: string): WorkloadInput => ({
+    ...workload,
+    requestClasses: workload.requestClasses.map((each) => ({ ...each, label })),
+  });
+
+  it("stays where their version did not change it", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+
+    await board.syncDuring(() => {
+      store.getState().setWorkload({ ...board.workload, rps: 3000 });
+    });
+
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(store.getState().workload.rps).toBe(3000);
+    await board.expectOnDisk("rps: 3000");
+    expect(board.onNotApplied).not.toHaveBeenCalled();
+    binding.stop();
+  });
+
+  it("gives way to a change of theirs, and says so", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    const theirs = renameClasses(board.workload, "Renamed there");
+    await pushTheirs(toText({ ...design, title: "Theirs" }, theirs));
+
+    await board.syncDuring(() => {
+      store.getState().setWorkload({ ...board.workload, rps: 3000 });
+    });
+
+    expect(store.getState().workload).toEqual(theirs);
+    expect(board.onNotApplied).toHaveBeenCalledWith(["changed the traffic"]);
+    binding.stop();
+  });
+
+  const addClass = (store: ReturnType<typeof createDesignStore>, nodeId: string) => {
+    const { workload } = store.getState();
+    const added = { id: "batch", label: "Batch", entryNodeId: nodeId, traffic: { share: 0 } };
+    store.getState().setWorkload({
+      ...workload,
+      requestClasses: [...workload.requestClasses, added],
+    });
+  };
+  const listClasses = (store: ReturnType<typeof createDesignStore>) =>
+    store.getState().workload.requestClasses.map((each) => each.id);
+
+  it("loses a request class again when it is undone after the sync", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+
+    await board.syncDuring(() => {
+      addClass(store, board.nodeId);
+    });
+    expect(listClasses(store)).toEqual(["default", "batch"]);
+
+    store.getState().undo();
+    expect(listClasses(store)).toEqual(["default"]);
+    store.getState().redo();
+    expect(listClasses(store)).toEqual(["default", "batch"]);
+    binding.stop();
+  });
+
+  it("names a request class that gave way with the traffic", async () => {
+    const { binding, store, design, toText, pushTheirs, ...board } = await mount();
+    await pushTheirs(toText(design, renameClasses(board.workload, "Renamed there")));
+
+    await board.syncDuring(() => {
+      addClass(store, board.nodeId);
+    });
+
+    expect(listClasses(store)).toEqual(["default"]);
+    expect(store.getState().undoable).toEqual([]);
+    expect(board.onNotApplied).toHaveBeenCalledWith([expect.stringContaining("Batch")]);
+    binding.stop();
+  });
+});
+
+describe("undo and redo, used while a sync runs", () => {
+  it("stay what they are: an undo can be redone, and a new title is no step", async () => {
+    const { binding, store, toText, pushTheirs, ...board } = await mount();
+    board.setLabel("mine");
+    await board.expectOnDisk("mine");
+    await board.commitAndPush();
+    await pushTheirs(toText({ ...store.getState().design, title: "Theirs" }));
+
+    await board.syncDuring(() => {
+      store.getState().undo();
+      store
+        .getState()
+        .dispatch({ op: "setTitle", title: "New title" }, "renamed", { skipUndo: true });
+    });
+
+    expect(board.findLabel()).toBeUndefined();
+    expect(store.getState().design.title).toBe("New title");
+    expect(store.getState().undoable).toEqual([]);
+    store.getState().redo();
+    expect(board.findLabel()).toBe("mine");
+    expect(store.getState().undoable.map((each) => each.editLabel)).toEqual(["named the client"]);
+    binding.stop();
+  });
+});
+
+describe("their version, chosen in the dialog", () => {
+  const mountDiverged = async () => {
+    const board = await mount();
+    board.setLabel("mine");
+    await board.expectOnDisk("mine");
+    // The remote refuses the push of it, so only this browser has the commit.
+    await board.binding.commit("Mine");
+    await board.pushTheirs(board.toText({ ...board.design, title: "Theirs" }));
+    expect(await board.binding.sync()).toBe("diverged");
+    return board;
+  };
+
+  it("comes under an edit that is made meanwhile", async () => {
+    const { binding, store, ...board } = await mountDiverged();
+
+    gates.hold("reset");
+    const taking = binding.takeTheirs();
+    await vi.waitFor(() => expect(gates.reached).toContain("reset"));
+    board.typeReplicas(7);
+    reads.delayMs = 30;
+    gates.release("reset");
+    await taking;
+
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(board.findLabel()).toBeUndefined();
+    expect(board.findReplicas()).toBe(7);
+    await board.expectOnDisk("replicas: 7");
+    await board.expectOnDisk("title: Theirs");
+    binding.stop();
+  });
+
+  it("is not taken where a newer one, which nobody compared, cannot be read", async () => {
+    const { binding, store, ...board } = await mountDiverged();
+    const before = await board.readDisk();
+    await board.pushTheirs(slip(board.toText(board.design)));
+
+    const refusal = { code: "version-unreadable" };
+    await expect(binding.takeTheirs()).rejects.toMatchObject(refusal);
+    await expect(binding.replayOntoTheirs()).rejects.toMatchObject(refusal);
+
+    expect(await board.readDisk()).toBe(before);
+    expect(board.findLabel()).toBe("mine");
+    binding.stop();
+  });
+
+  it("is the newest one, where mine is made again on it", async () => {
+    const { binding, store, ...board } = await mountDiverged();
+    await board.pushTheirs(board.toText({ ...board.design, title: "Newer" }));
+
+    await binding.replayOntoTheirs();
+
+    expect(store.getState().design.title).toBe("Newer");
+    expect(board.findLabel()).toBe("mine");
+    await board.expectOnDisk("title: Newer");
+    binding.stop();
   });
 });
