@@ -282,7 +282,11 @@ export function createDesignStore(
       const classStep = target.requestClasses;
       const restored =
         classStep &&
-        buildRestoredRequestClasses(state.workload.requestClasses, classStep.before, classStep.after);
+        buildRestoredRequestClasses(
+          state.workload.requestClasses,
+          classStep.before,
+          classStep.after,
+        );
       const grown: ReversalTarget[] = [
         ...(isUndo ? state.redoable : state.undoable),
         {

@@ -1288,9 +1288,11 @@ describe("undo of a removed or added request class gives the shares back", () =>
   };
   const open = () => createDesignStore(chain(), start, {});
   const trafficOf = (design: ReturnType<typeof open>) =>
-    design.getState().workload.requestClasses.map((each) =>
-      "share" in each.traffic ? Math.round(each.traffic.share * 1e6) / 1e4 : "fixed",
-    );
+    design
+      .getState()
+      .workload.requestClasses.map((each) =>
+        "share" in each.traffic ? Math.round(each.traffic.share * 1e6) / 1e4 : "fixed",
+      );
   const removeC = (design: ReturnType<typeof open>) => {
     const { workload, setWorkload } = design.getState();
     setWorkload(withRequestClassRemoved(workload, "c"));
