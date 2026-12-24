@@ -41,7 +41,9 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
     await writeRef({ ...(await openRepository(workspaceId, id)), ref, value, force: true });
   },
   // A test moves the tracking ref itself, which is all that a fetch does to this copy.
-  fetchRemote: async () => undefined,
+  fetchRemote: async () => {
+    await fetching.during();
+  },
   pushBranch: () => Promise.reject(new Error("The remote refused the push.")),
   isPreMigration: async () => false,
 }));
@@ -96,6 +98,10 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
     },
   };
 });
+/** A log whose commits are not on disk yet reads as empty, and so counts nothing. */
+const countFaults = vi.hoisted(() => ({ isHistoryMissing: false }));
+/** What happens while a fetch downloads. */
+const fetching = vi.hoisted(() => ({ during: async () => {} }));
 /** How often each count walked the histories, and how often the design was written. */
 const calls = vi.hoisted(() => ({ ahead: 0, behind: 0, write: 0 }));
 vi.mock("@/workspace/storage/refs", async (importActual) => {
@@ -108,6 +114,10 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
     },
     countCommitsBehind: async (...args: Parameters<typeof actual.countCommitsBehind>) => {
       calls.behind += 1;
+      if (countFaults.isHistoryMissing) {
+        await gates.pass("count");
+        return 0;
+      }
       return await actual.countCommitsBehind(...args);
     },
     readRemoteReachableOids: async (...args: Parameters<typeof actual.readRemoteReachableOids>) => {
@@ -246,6 +256,8 @@ afterEach(() => {
   gates.reached.clear();
   reads.delayMs = 0;
   refused.clear();
+  fetching.during = async () => {};
+  countFaults.isHistoryMissing = false;
 });
 
 describe("a sync that takes the version of the repository", () => {
@@ -500,17 +512,58 @@ describe("the cost of an edit", () => {
       setLabel(label);
       await expectOnDisk(label);
     }
-    await binding.sync();
     expect({ ahead: calls.ahead, behind: calls.behind }).toEqual({
       ahead: before.ahead,
       behind: before.behind,
     });
+    await binding.sync();
     expect(seen.at(-1)).toMatchObject({ commitsAhead: 1, incoming: 0 });
 
     await pushTheirs(toText({ ...design, title: "Theirs" }));
     await binding.sync();
     await binding.commit("Mine again");
     expect(seen.at(-1)).toMatchObject({ commitsAhead: 2, incoming: 1 });
+    binding.stop();
+  });
+
+  it("counts again after a fetch, which moves a branch before its commits are on disk", async () => {
+    const { binding, seen, design, toText, pushTheirs, setLabel, expectOnDisk } = await mount();
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    countFaults.isHistoryMissing = true;
+    fetching.during = async () => {
+      setLabel("typed during the download");
+      await expectOnDisk("typed during the download");
+      await vi.waitFor(() => expect(calls.behind).toBeGreaterThan(0));
+      countFaults.isHistoryMissing = false;
+    };
+    calls.behind = 0;
+    await binding.sync();
+    setLabel("typed after it");
+    await expectOnDisk("typed after it");
+
+    await vi.waitFor(() => expect(seen.at(-1)).toMatchObject({ incoming: 1 }));
+    binding.stop();
+  });
+
+  it("does not keep a count that began during a fetch and ended after it", async () => {
+    const { binding, seen, design, toText, pushTheirs, setLabel, expectOnDisk } = await mount();
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    fetching.during = async () => {
+      countFaults.isHistoryMissing = true;
+      gates.hold("count", true);
+      setLabel("typed during the download");
+      await vi.waitFor(() => expect(gates.reached).toContain("count"));
+      countFaults.isHistoryMissing = false;
+    };
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("count"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    gates.release("count");
+    await syncing;
+    setLabel("typed after it");
+    await expectOnDisk("typed after it");
+
+    await vi.waitFor(() => expect(seen.at(-1)).toMatchObject({ incoming: 1 }));
     binding.stop();
   });
 
@@ -576,6 +629,33 @@ describe("a commit, pressed while an edit waits to be written", () => {
     expect(await readFileAt(home.workspaceId, home.repositoryId, head, DESIGN)).toContain(
       "typed before the commit",
     );
+    binding.stop();
+  });
+});
+
+describe("a commit after a write that failed", () => {
+  it("has the edit, or is refused with the reason of the disk", async () => {
+    const { binding, home, seen, setLabel, expectOnDisk, readDisk, findLabel } = await mount();
+    const { readFileAt } = await import("@/workspace/storage/working-tree");
+    const { readHeadOid } = await import("@/workspace/storage/history");
+    const readHead = async () =>
+      (await readHeadOid(home.workspaceId, home.repositoryId).then((oid) =>
+        readFileAt(home.workspaceId, home.repositoryId, oid ?? "", DESIGN),
+      )) ?? "";
+    setLabel("first");
+    await expectOnDisk("first");
+    refused.add("write");
+    setLabel("second");
+    await vi.waitFor(() => expect(seen.at(-1)?.failure).toBeDefined());
+
+    await expect(binding.commit("Mine")).rejects.toThrow("no space");
+    expect(await readHead()).not.toContain("first");
+
+    refused.clear();
+    await binding.commit("Mine");
+    expect(await readHead()).toContain("second");
+    expect(await readDisk()).toContain("second");
+    expect(findLabel()).toBe("second");
     binding.stop();
   });
 });

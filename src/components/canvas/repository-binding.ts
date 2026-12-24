@@ -246,7 +246,7 @@ export const bindRepository = (
     });
   };
 
-  const countCommits = createBranchCounter(workspaceId, repositoryId);
+  const branchCounter = createBranchCounter(workspaceId, repositoryId);
 
   /**
    * Ask the repository where it stands, and say so.
@@ -274,7 +274,11 @@ export const bindRepository = (
       ]);
 
     await rememberHead(localHead);
-    const { aheadCount, behindCount } = await countCommits(current, localHead, remoteTrackingOid);
+    const { aheadCount, behindCount } = await branchCounter.count(
+      current,
+      localHead,
+      remoteTrackingOid,
+    );
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
@@ -516,6 +520,9 @@ export const bindRepository = (
     await refresh();
     return true;
   };
+
+  const fetchFromRemote = (): Promise<unknown> =>
+    fetchRemote(workspaceId, repositoryId).finally(branchCounter.clear);
 
   /**
    * Take the remote's newer state when there is nothing here to lose.
@@ -808,6 +815,8 @@ export const bindRepository = (
       const made: { oid: string | undefined } = { oid: undefined };
       // In its turn, so the edits that were made before it are in the files.
       await runInQueue(async () => {
+        // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
+        if (unwritten.hasAny()) await writeStore();
         made.oid = await commit(workspaceId, repositoryId, message, author);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
@@ -839,7 +848,7 @@ export const bindRepository = (
       if (remote === undefined) return "current";
 
       try {
-        await fetchRemote(workspaceId, repositoryId);
+        await fetchFromRemote();
       } catch (error) {
         // The choice after a refused push needs the remote, so the refusal gives way to the reason.
         if (pushState.lastPush === "rejected") {
@@ -966,7 +975,7 @@ export const bindRepository = (
       if (headSha === "" || headSha === pushState.basedOn) return;
 
       try {
-        await fetchRemote(workspaceId, repositoryId);
+        await fetchFromRemote();
       } catch {
         return;
       }
