@@ -50,9 +50,9 @@ const loop: Design = {
     },
   ],
   layout: {
-    client: { x: -336, y: 0 },
+    client: { x: -240, y: 0 },
     billing: { x: 0, y: 0 },
-    webhooks: { x: 336, y: 0 },
+    webhooks: { x: 240, y: 0 },
   },
 };
 
@@ -92,7 +92,7 @@ function WebhooksPanel() {
 /** The bar, the board and the inspector of Webhooks, where the load never settles. */
 export const OnTheBoard: Story = {
   render: () => (
-    <div className="flex w-[1240px] flex-col overflow-hidden rounded-lg border border-border">
+    <div className="flex w-[1080px] flex-col overflow-hidden rounded-lg border border-border">
       <TrafficBar />
       <div className="flex h-[520px]">
         <div className="board relative min-w-0 flex-1 overflow-hidden">
