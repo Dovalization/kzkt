@@ -148,9 +148,17 @@ const readCandidatePaths = (root: string, within = ""): string[] => {
   });
 };
 
+const BYTE_ORDER_MARK = "\uFEFF";
+
+/** Node keeps a byte-order mark, and the mark hides the `schema:` line that makes a file a design. */
+const readText = (path: string): string => {
+  const text = readFileSync(path, "utf8");
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+};
+
 const readIfPresent = (path: string): string | undefined => {
   try {
-    return readFileSync(path, "utf8");
+    return readText(path);
   } catch {
     return undefined;
   }
@@ -159,7 +167,7 @@ const readIfPresent = (path: string): string | undefined => {
 const readSourcesUnder = (root: string): DesignSource[] => {
   const candidates = readCandidatePaths(root).map((path) => ({
     path,
-    text: readFileSync(join(root, path), "utf8"),
+    text: readText(join(root, path)),
   }));
 
   return discoverDesigns(candidates).map((design) => ({
@@ -183,7 +191,7 @@ const readDesignSources = (root: string, paths: readonly string[]): DesignSource
       }));
     }
 
-    const text = readFileSync(absolute, "utf8");
+    const text = readText(absolute);
     if (!claimsToBeADesign(text)) return [];
     const [discovered] = discoverDesigns([{ path: relative(root, absolute), text }]);
     if (discovered === undefined) return [];
@@ -497,9 +505,11 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
         : withConversionStamp(document, read.migratedFromSchemaLine);
     const formatted = toDesignText(stamped);
 
-    if (formatted === source.designText) return;
+    // The file as it is on the disk: a byte-order mark is not canonical form (FORMAT §4.1).
+    const path = join(root, source.design.designPath);
+    if (formatted === readFileSync(path, "utf8")) return;
     changed.push(describeRewrite(source.design.designPath, read));
-    if (!isCheckOnly) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
+    if (!isCheckOnly) writeFileSync(path, formatted, "utf8");
   });
 
   const heading = isCheckOnly ? "Not in canonical form" : "Rewrote";
