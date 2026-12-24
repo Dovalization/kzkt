@@ -99,7 +99,12 @@ describe("a large trace export", () => {
       const large = buildSpans(40_000);
       read(small);
 
-      const growth = timeOf(() => read(large)) / Math.max(1, timeOf(() => read(small)));
+      const growth =
+        timeOf(() => read(large)) /
+        Math.max(
+          1,
+          timeOf(() => read(small)),
+        );
 
       expect(growth, `4x the spans took ${growth.toFixed(1)}x the time`).toBeLessThan(12);
     },
