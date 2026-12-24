@@ -18,8 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { showFailure } from "@/components/workspace/show-failure";
 import { toBranchName } from "@/git-provider/commit-message";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 
@@ -130,7 +130,7 @@ export function BranchDialog({
         setFailure({ title, error, branch: name });
         // A dialog that was closed in the meantime cannot show it.
         if (!isOpenRef.current) {
-          toast.add({ title, description: error.reason, type: "error" });
+          showFailure({ title, error });
         }
       })
       .finally(() => {

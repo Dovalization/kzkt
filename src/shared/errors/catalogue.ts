@@ -72,6 +72,17 @@ export const CATALOGUE = {
     writeNextStep: () => "Connect it, then try again.",
     actions: ["reconnect"],
   },
+  /** Somebody disconnected it in another tab. */
+  "connection-gone": {
+    writeReason: () => "This connection is not there any more.",
+    writeNextStep: () => "Reload the page to see what is there now.",
+    actions: ["reload"],
+  },
+  "sign-in-connection": {
+    writeReason: ({ gitProviderName }) => `You signed in with ${gitProviderName}.`,
+    writeNextStep: () => "Sign out to end this connection.",
+    actions: ["sign-out"],
+  },
   /** The Git provider does not take the credential any more. */
   "connection-refused": {
     writeReason: ({ gitProviderName }) => `${gitProviderName} no longer accepts your connection.`,
@@ -102,6 +113,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose an empty repository.",
     actions: ["choose-repository"],
   },
+  /** The branch moved while this browser had work of its own on it. */
+  "versions-differ": {
+    writeReason: () => "The repository has a version that this browser does not.",
+    writeNextStep: () => "Choose which one to keep.",
+    actions: ["choose-version"],
+  },
   /** The Git provider took the push and refused the change, as a rule of the branch does. */
   "change-refused": {
     writeReason: ({ gitProviderName }) => `${gitProviderName} refused the change.`,
@@ -121,6 +138,11 @@ export const CATALOGUE = {
   "branch-not-switched": {
     writeReason: ({ branch }) => `${branch} was created, but this browser could not switch to it.`,
     writeNextStep: () => "Switch to it now, or later in the list of branches.",
+    actions: ["switch-branch"],
+  },
+  "branch-in-use": {
+    writeReason: ({ branch }) => `This browser is on ${branch}.`,
+    writeNextStep: () => "Switch to another branch first.",
     actions: ["switch-branch"],
   },
   /** A rename or a move of the design is not finished, and the two cannot run at once. */
