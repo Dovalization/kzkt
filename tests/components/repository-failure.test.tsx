@@ -24,6 +24,7 @@ const binding = vi.hoisted(() => ({
 
 vi.mock("@/components/canvas/design-provider", () => ({
   useRepositoryBinding: () => binding,
+  useDesignStore: () => undefined,
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/designs/github.com/ada/designs/checkout",

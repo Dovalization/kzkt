@@ -12,7 +12,8 @@ import process from "node:process";
  * Some tests read the repository from the disk, which no import shows. A test that scans the tree
  * (`git ls-files`, or a recursive `readdirSync`) runs for every pull request. A test or a helper
  * that names a changed file, its file name or its folder runs when that file changes, so a change
- * of `MODEL.md` alone still runs the tests that read their figures from it.
+ * of `MODEL.md` alone still runs the tests that read their figures from it. A data file that only
+ * such readers read runs only them.
  */
 
 export type ChangeKind = "added" | "modified" | "deleted";
@@ -40,6 +41,11 @@ const CODE = /\.(ts|tsx|mts)$/;
 const PROSE = /\.md$/;
 const TEST_SETUP = /^tests\/setup[^/]*\.ts$/;
 const SCANS_THE_TREE = /ls-files|readdirSync\([^;]*recursive: true/;
+/**
+ * Data files that only the tests and scripts that name their path read. A file joins once its
+ * readers are checked: a reader that builds the path from parts is one the name search misses.
+ */
+const READ_BY_NAMED_READERS = new Set(["scripts/check-code-style.legacy.json"]);
 
 const isProse = (path: string): boolean => PROSE.test(path) || path.startsWith("docs/");
 const isStoryConfig = (path: string): boolean => path.startsWith(".storybook/");
@@ -50,10 +56,16 @@ const isUnitTest = (path: string): boolean =>
   path.startsWith("tests/") && !isJourney(path) && CODE.test(path);
 /** A config at the root, a test setup file, or a file that is not code: no import reaches it. */
 const isReachedByNoImport = (path: string): boolean =>
-  !isProse(path) && (!CODE.test(path) || !path.includes("/") || TEST_SETUP.test(path));
+  !isProse(path) &&
+  !READ_BY_NAMED_READERS.has(path) &&
+  (!CODE.test(path) || !path.includes("/") || TEST_SETUP.test(path));
 /** A change that the running app can show: anything but prose, tests and stories. */
 const canReachTheApp = (path: string): boolean =>
-  !isProse(path) && !isUnitTest(path) && !isStory(path) && !isJourney(path);
+  !isProse(path) &&
+  !isUnitTest(path) &&
+  !isStory(path) &&
+  !isJourney(path) &&
+  !READ_BY_NAMED_READERS.has(path);
 
 const toFileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const toFolder = (path: string): string => path.slice(0, Math.max(path.lastIndexOf("/"), 0));

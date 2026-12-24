@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
 import { toSignInReturn } from "@/git-provider/connect-return";
-import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
+import { isApiRoute, isExemptRoute, isKnownRoute } from "@/proxy-exemptions";
 import authConfig from "@/shared/infra/auth.config";
 import { readSignOutMark, withSignOutMark } from "@/shared/infra/sign-out-mark";
 
@@ -49,6 +49,8 @@ const requireSession: Gate = (request) => {
   if (isApiRoute(pathname)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
+
+  if (!isKnownRoute(pathname)) return NextResponse.next();
 
   const signInUrl = new URL("/sign-in", request.url);
   signInUrl.searchParams.set("callbackUrl", toSignInReturn(pathname, search));

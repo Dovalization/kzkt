@@ -7,13 +7,13 @@ record shows that the process had to learn.
 ## How the work was organised
 
 **One phase at a time, and a record of each.** The work went in phases, in the order that
-[`ROADMAP.md`](../ROADMAP.md) gives. Each phase has one file in [`docs/roadmaps/`](roadmaps/) (69 at
-the time of writing, plus `interludes.md` for the work between phases). A record says what
+[`ROADMAP.md`](../ROADMAP.md) gives. Each phase has one file in [`docs/roadmaps/`](roadmaps/), and
+`interludes.md` there holds the work between phases. A record says what
 shipped, what was decided, and what the build found that the plan did not expect. Some of the most
 useful parts of those files are the plans that turned out wrong.
 
-**Each decision is an ADR, with the options that lost.** [`docs/adr/`](adr/) holds 48 of them. A
-decision that changes gets a new record that supersedes the old one, and the old one stays as it
+**Each decision is an ADR, with the options that lost.** The records are in
+[`docs/adr/`](adr/). A decision that changes gets a new record that supersedes the old one, and the old one stays as it
 was, so the reason for anything that looks arbitrary is still there to read.
 
 **Two files are binding on every session.** [`CLAUDE.md`](../CLAUDE.md) holds the invariants (for
@@ -48,7 +48,7 @@ A change had to pass each of these before it could land. Each one is a file in t
   (`packages/kzkt/src/simulation`) may not call the transcendental `Math` functions or use `**`,
   because they round differently in different JavaScript engines. One module of correctly rounded
   versions is the exception.
-- **Style rules that ESLint cannot express** (`scripts/check-code-style.ts`, 51 rules). They check
+- **Style rules that ESLint cannot express** (`scripts/check-code-style.ts`). They check
   file content rather than paths: a server component that imports the renderer, a server-only
   module without its marker, and names that the glossary has retired. Code that broke a rule
   before the rule existed is on a legacy list, and that list can only get shorter.
@@ -56,7 +56,7 @@ A change had to pass each of these before it could land. Each one is a file in t
   project's table of terms to avoid, for Latin abbreviations, and for the length of a heading. The
   full Simplified Technical English checker is a separate tool. `tests/docs/docs-links.test.ts` fails on
   a link or an anchor that leads nowhere.
-- **The tests.** 258 test files run under Vitest. The pre-commit hook (`.husky/pre-commit`) runs
+- **The tests.** They run under Vitest. The pre-commit hook (`.husky/pre-commit`) runs
   the type check, the style rules, and the tests related to what changed. CI runs the rest in
   parallel jobs: the format check, the lint, the whole suite, the story suite, the journeys and
   the build. The story suite renders every Storybook story in Chromium with axe at "error". A

@@ -2,14 +2,24 @@ import { saveAsFile } from "@/components/designs/save-as-file";
 import { toast } from "@/components/ui/toast";
 import { showFailure } from "@/components/workspace/show-failure";
 
+import { buildDesignFile } from "./design-file";
 import { COMMIT_ACTION } from "./git-panel-request";
 import { readRepositoryError } from "./repository-origin";
 
 import type { BoundRepository } from "./design-provider";
+import type { DesignStore } from "@/design/store";
 
 /** The repository as one bundle file, which is the copy that outlives this browser's storage. */
-export const downloadBackup = (repository: BoundRepository): void => {
+export const downloadBackup = (repository: BoundRepository, store: DesignStore): void => {
   const { branch } = repository.snapshot;
+  const exportDesign = {
+    children: "Export design file",
+    onClick: () => {
+      const { design, workload } = store.getState();
+      const fileName = repository.home.designPath.split("/").at(-1) ?? "design.yaml";
+      saveAsFile(buildDesignFile(design, workload), fileName);
+    },
+  };
 
   void repository
     .bundle()
@@ -30,6 +40,7 @@ export const downloadBackup = (repository: BoundRepository): void => {
       showFailure({
         title: "Could not make the backup",
         ...readRepositoryError(error, repository),
+        steps: { "export-design": exportDesign },
       });
     });
 };
