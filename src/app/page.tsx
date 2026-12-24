@@ -23,7 +23,8 @@ const SHOWN_SCENARIO_COUNT = 3;
 export default async function MenuPage() {
   // The start page shows the first three, and /scenarios all of them.
   const shownScenarios = [...buildScenarioRegistry().values()].slice(0, SHOWN_SCENARIO_COUNT);
-  const allScenarios = <PanelLink href={sceneHref.scenarios()} label="All scenarios" />;
+  const scenariosHref = sceneHref.scenarios();
+  const allScenarios = <PanelLink href={scenariosHref} label="All scenarios" />;
   const { kind, store } = await readSessionStore();
   const isSignedIn = kind === "account";
   const stores = isSignedIn ? [store, SHARED_STORE] : [SHARED_STORE];

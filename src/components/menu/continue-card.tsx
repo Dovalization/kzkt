@@ -65,7 +65,10 @@ export function ContinueCard({ opened, content }: ContinueCardProps) {
         </span>
         <span className="flex flex-col px-3 pt-2.25 pb-2.75">
           <span className="flex items-center gap-2.5 text-base font-semibold">
-            <span className="min-w-0 truncate">{content?.title ?? opened.design}</span>
+            {/* A cut title is read whole where the card opens: under the pointer and with the focus. */}
+            <span className="min-w-0 truncate group-hover:whitespace-normal group-focus-visible:whitespace-normal">
+              {content?.title ?? opened.design}
+            </span>
             <Tooltip open={isNamed} onOpenChange={setPointed}>
               <TooltipTrigger
                 render={<span className="ml-auto flex shrink-0 text-muted-foreground" />}
