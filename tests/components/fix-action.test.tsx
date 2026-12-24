@@ -11,6 +11,7 @@ import { FixAction, getFixLabel } from "@/components/canvas/fix-action";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import type { Design } from "kzkt/design/design";
+import type { Finding } from "kzkt/simulation/output";
 
 /** What the board offers for a finding: a fix to preview, a figure to give, or nothing. */
 
@@ -91,9 +92,22 @@ describe("the board's help with a finding", () => {
   });
 
   it("has words for each rule with help, and none for a rule or a solver finding without", () => {
-    expect(getFixLabel(ruleFor(CROSSING))).toBe("Set network time");
-    expect(getFixLabel(ruleFor("retry.storm"))).toBe("Preview fix");
-    expect(getFixLabel(ruleFor("queue.no-consumer"))).toBeUndefined();
-    expect(getFixLabel(undefined)).toBeUndefined();
+    const findingOf = (ruleId: string): Finding => ({
+      ruleId,
+      severity: "error",
+      subjects: [],
+      title: "",
+      message: "",
+      meaning: "",
+      howToFix: "",
+    });
+
+    expect(getFixLabel(ruleFor(CROSSING), findingOf(CROSSING))).toBe("Set network time");
+    expect(getFixLabel(ruleFor("retry.storm"), findingOf("retry.storm"))).toBe("Preview fix");
+    expect(
+      getFixLabel(ruleFor("queue.no-consumer"), findingOf("queue.no-consumer")),
+    ).toBeUndefined();
+    expect(getFixLabel(undefined, findingOf("solve.oscillates"))).toBeUndefined();
+    expect(getFixLabel(undefined, findingOf("solve.did-not-converge"))).toBe("Set a rate limit");
   });
 });

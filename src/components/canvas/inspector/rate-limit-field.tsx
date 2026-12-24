@@ -158,6 +158,7 @@ function LimitInput({ id, ariaLabel, value, onCommit }: LimitInputProps) {
   return (
     <LineInput
       id={id}
+      data-node-field="rateLimitRps"
       aria-label={ariaLabel}
       type="number"
       className="font-mono"

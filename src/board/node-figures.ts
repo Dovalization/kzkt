@@ -13,6 +13,7 @@ import {
 
 import { buildMiddleCut } from "./node-label-fit";
 
+import type { Unsettled } from "@/board/unsettled-nodes";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
@@ -415,6 +416,9 @@ const findStatusLimit = (state: NodeState, shedAbove: number | undefined): strin
   return undefined;
 };
 
+/** A node on a loop whose load never settles, in the red of a failing node. */
+const NEVER_SETTLES_ROW: CardRow = { label: "never settles", isFailing: true };
+
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
@@ -451,12 +455,14 @@ export interface BodyRowOptions {
   waitedOnLabel?: string | undefined;
   /** A component whose replicas nobody sets, such as a client, has no replicas row. */
   hasFixedReplicas?: boolean | undefined;
+  /** On a loop whose load never settles, or waiting on one: its answers have no end value. */
+  unsettled?: Unsettled | undefined;
 }
 
 export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
-  { shedAbove, waitedOnLabel, hasFixedReplicas = false }: BodyRowOptions = {},
+  { shedAbove, waitedOnLabel, hasFixedReplicas = false, unsettled }: BodyRowOptions = {},
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `buildStepperLayout` is pinned to row
@@ -466,13 +472,13 @@ export const buildBodyRows = (
   if (!state) return replicaRows;
 
   const taken = STATUS_ROWS[state.status];
-  const isAnsweringNothing = hasNoAnswers(state);
+  const hasNoEndValue = hasNoAnswers(state) || unsettled !== undefined;
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     if (figure === CALL_WAIT && waitedOnLabel !== undefined)
       return [{ label: "waits on", value: formatWaitedOnLabel(waitedOnLabel) }];
 
-    if (isAnsweringNothing && FIGURES_OF_ANSWERS.has(figure)) {
+    if (hasNoEndValue && FIGURES_OF_ANSWERS.has(figure)) {
       return [{ label: figure.label, value: "—", isMuted: true }];
     }
 
@@ -495,7 +501,8 @@ export const buildBodyRows = (
   });
 
   const isStatusWritten = figures.some((row) => row.status !== undefined);
-  const lead = isStatusWritten ? replicas : buildReplicasRow(state);
+  const lead =
+    unsettled === "loop" ? NEVER_SETTLES_ROW : isStatusWritten ? replicas : buildReplicasRow(state);
   const leadRows = lead.label === "replicas" ? replicaRows : [lead];
   return [...leadRows, ...figures].slice(0, ROWS);
 };

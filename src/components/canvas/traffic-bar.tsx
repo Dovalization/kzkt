@@ -4,6 +4,7 @@ import { carriesItsTraffic } from "kzkt/scenario/objective";
 import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
+import { findUnsettledNodes, formatNoEndValue } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Noted } from "@/components/ui/noted";
@@ -21,6 +22,7 @@ import { ArrangeControl } from "./arrange-control";
 import { BoardSettings } from "./board-settings";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
+import { components } from "./registry";
 import { requestClassLatencies } from "./request-class-latency";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { SweepTransport } from "./sweep-transport";
@@ -81,7 +83,14 @@ export function TrafficBar() {
   const isAnimating = useInteraction((state) => state.isAnimating);
   const solution = useSolution();
   const { design, workload } = useSolveInput();
-  const isMeasurable = carriesItsTraffic(design, workload);
+  const unsettledNodes = findUnsettledNodes(design.edges, solution.findings);
+  const hasNoEndValue = workload.requestClasses.some((requestClass) =>
+    unsettledNodes.has(requestClass.entryNodeId),
+  );
+  const isMeasurable = carriesItsTraffic(design, workload) && !hasNoEndValue;
+  const noEndValueTitle = hasNoEndValue
+    ? formatNoEndValue(unsettledNodes, design, components)
+    : undefined;
 
   // One type's pair, so the p50 and the p99 describe one path (A28). Named only
   // when a second type could be confused with it, and when something was measured:
@@ -91,7 +100,7 @@ export function TrafficBar() {
   const slowestName = isMeasurable && latencies.length > 1 ? slowest?.label : undefined;
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
-  const errorsTitle = isMeasurable ? ERRORS_TITLE : undefined;
+  const errorsTitle = isMeasurable ? ERRORS_TITLE : noEndValueTitle;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
   const slowestClassDrop = hasVisibleErrors ? DROP_SLOWEST_CLASS_BESIDE_SHARE : DROP_SLOWEST_CLASS;
@@ -99,7 +108,8 @@ export function TrafficBar() {
   const answeredTitle =
     hasVisibleErrors &&
     `The p50 and the p99 are of the ${answeredText} of the requests that are answered.`;
-  const readingsTitle = [slowestTitle, answeredTitle].filter(Boolean).join(" ") || undefined;
+  const readingsTitle =
+    noEndValueTitle ?? ([slowestTitle, answeredTitle].filter(Boolean).join(" ") || undefined);
 
   const { setAnimating: setAnimating } = interaction.getState();
   const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
@@ -169,7 +179,9 @@ export function TrafficBar() {
           {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
             node's own P99 and errors rows — one vocabulary, learned once,
             whether the figure is about a node or about the system. */}
-          {!isMeasurable && <span data-reading="no-traffic">{NO_TRAFFIC_TITLE}</span>}
+          {!isMeasurable && !hasNoEndValue && (
+            <span data-reading="no-traffic">{NO_TRAFFIC_TITLE}</span>
+          )}
           <Noted note={readingsTitle} className="flex items-center gap-1.5">
             <Timer aria-hidden className="size-3.5" />
             {slowestName && (

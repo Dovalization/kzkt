@@ -28,6 +28,7 @@ import { NoValue } from "./reading";
 import { CeilingFormula } from "./reading-sources";
 import { StatusLine, StatusSection } from "./status-section";
 import { getQuietWayOut, getStatusWayOut } from "./status-way-out";
+import { useNoEndValue } from "./use-no-end-value";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
@@ -133,12 +134,15 @@ export function NodeStatusSection({
   const design = useSolvedDesign();
   const isWithheld = useFindingsWithheld();
 
+  const noEndValue = useNoEndValue(node.id);
   const shedTick = shedAbove < 1 ? shedAbove : undefined;
-  const utilisationFigure = hasNoAnswers(state) ? (
-    <NoValue reason={DOWN_LINE} />
-  ) : (
-    formatUtilisation(state.utilisation, shedTick)
-  );
+  const noUtilisationReason = hasNoAnswers(state) ? DOWN_LINE : noEndValue?.reason;
+  const utilisationFigure =
+    noUtilisationReason === undefined ? (
+      formatUtilisation(state.utilisation, shedTick)
+    ) : (
+      <NoValue reason={noUtilisationReason} />
+    );
   const offeredText = `${formatRps(state.offeredRps)} rps`;
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
