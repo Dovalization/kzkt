@@ -46,6 +46,13 @@ interface ImportKindCardsProps {
   readingKind: ImportSource | undefined;
 }
 
+interface MarkProps {
+  componentId: string;
+  x: number;
+  y: number;
+  scale?: number;
+}
+
 /** What each kind of file gives, with a small picture of it: not a choice, the file says its kind. */
 export function ImportKindCards({ isFaded, readingKind }: ImportKindCardsProps) {
   return (
@@ -89,13 +96,6 @@ export function ImportKindCards({ isFaded, readingKind }: ImportKindCardsProps) 
       })}
     </ul>
   );
-}
-
-interface MarkProps {
-  componentId: string;
-  x: number;
-  y: number;
-  scale?: number;
 }
 
 /** A mark of the board, as a card of a node wears it. */
