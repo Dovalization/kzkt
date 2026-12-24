@@ -724,6 +724,18 @@ const scrollTheInspector = async (canvasElement: HTMLElement, to: number): Promi
 /** Far enough that the header has folded all the way. */
 const FOLDED_PX = 300;
 
+/** A scroll only starts the change: the header has changed once it stands at the form's height. */
+const waitForTheHeader = async (header: HTMLElement, form: "whole" | "compact"): Promise<void> => {
+  const formElement = header.querySelector(`[data-header-form=${form}]`);
+  await waitFor(() => {
+    expect(header).not.toHaveAttribute("data-changing");
+    expect(header.getBoundingClientRect().height).toBeCloseTo(
+      formElement?.getBoundingClientRect().height ?? NaN,
+      0,
+    );
+  });
+};
+
 /** The form of the header that has the pointer and the keys: both are drawn while it folds. */
 const inTheLiveForm = (header: HTMLElement) => {
   const form = header.querySelector<HTMLElement>("[data-header-form]:not([inert])");
@@ -854,7 +866,8 @@ export const HeaderCompact: Story = {
     const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await scrollTheInspector(canvasElement, FOLDED_PX);
-    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
+    await waitForTheHeader(panel.getByRole("region", { name: "Checkout API, now" }), "compact");
+    await expect(header().queryByText("p50")).toBeNull();
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
     const status = header().getByRole("button", { name: "Healthy, 10% utilisation" });
     await expect(status).toHaveTextContent(/^Healthy$/);
@@ -871,7 +884,8 @@ export const HeaderCompact: Story = {
     await expect(bar?.getBoundingClientRect().height).toBe(4);
 
     await scrollTheInspector(canvasElement, 0);
-    await waitFor(() => expect(header().getByText("p50")).toBeVisible());
+    await waitForTheHeader(panel.getByRole("region", { name: "Checkout API, now" }), "whole");
+    await expect(header().getByText("p50")).toBeVisible();
   },
 };
 
@@ -885,7 +899,7 @@ export const HeaderCompactFailing: Story = {
     const header = () => inTheLiveForm(panel.getByRole("region", { name: "History cache, now" }));
 
     await scrollTheInspector(canvasElement, FOLDED_PX);
-    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
+    await waitForTheHeader(panel.getByRole("region", { name: "History cache, now" }), "compact");
     const status = await header().findByRole(
       "button",
       { name: "Failing, 2.2% errors, from Order ledger" },
@@ -910,7 +924,7 @@ export const HeaderCompactPoolExhausted: Story = {
     const header = () => inTheLiveForm(panel.getByRole("region", { name: "Checkout API, now" }));
 
     await scrollTheInspector(canvasElement, FOLDED_PX);
-    await waitFor(() => expect(header().queryByText("p50")).toBeNull());
+    await waitForTheHeader(panel.getByRole("region", { name: "Checkout API, now" }), "compact");
     const status = header().getByRole("button", { name: /^Pool exhausted, / });
     const line = status.closest("[data-slot=status-line]");
     await expect(line?.querySelector("svg")).toHaveClass("lucide-layers");
@@ -949,7 +963,8 @@ export const HeaderCompactUnderReducedMotion: Story = {
       await expect(wayOut?.style.opacity).toBe("0");
 
       await scrollTheInspector(canvasElement, 0);
-      await waitFor(() => expect(header().getByText("p50")).toBeVisible());
+      await waitForTheHeader(region, "whole");
+      await expect(header().getByText("p50")).toBeVisible();
       await expect(wayOut?.style.opacity).toBe("1");
       await expect(wayOut?.style.transform).toBe("");
     } finally {
@@ -1073,14 +1088,10 @@ export const HeaderChangesOnAScroll: Story = {
     const region = panel.getByRole("region", { name: "Checkout API, now" });
     const content = panel.getByRole("heading", { name: "Resilience" });
     const wholeHeight = region.getBoundingClientRect().height;
-    const compactHeight =
-      region.querySelector("[data-header-form=compact]")?.getBoundingClientRect().height ?? 0;
     const gapAtRest = content.getBoundingClientRect().top - region.getBoundingClientRect().bottom;
 
     await scrollTheInspector(canvasElement, 20);
-    await waitFor(() =>
-      expect(region.getBoundingClientRect().height).toBeCloseTo(compactHeight, 0),
-    );
+    await waitForTheHeader(region, "compact");
     await expect(region).toHaveAttribute("data-compact");
     const fadedParts = [...region.querySelectorAll<HTMLElement>("[data-header-form] *")].filter(
       (part) => {
@@ -1093,7 +1104,8 @@ export const HeaderChangesOnAScroll: Story = {
     await expect(Math.abs(gapCompact + 20 - gapAtRest)).toBeLessThanOrEqual(1);
 
     await scrollTheInspector(canvasElement, 0);
-    await waitFor(() => expect(region.getBoundingClientRect().height).toBeCloseTo(wholeHeight, 0));
+    await waitForTheHeader(region, "whole");
+    await expect(region.getBoundingClientRect().height).toBeCloseTo(wholeHeight, 0);
     await expect(region).not.toHaveAttribute("data-compact");
   },
 };
