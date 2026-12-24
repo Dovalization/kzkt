@@ -6,9 +6,9 @@ import {
 } from "./display-name";
 import { getEdge, getGroup, getNode } from "./lookup";
 
-import type { Design } from "./design";
+import type { Design, EdgePatch } from "./design";
 import type { DesignDiff } from "./diff";
-import type { LabelledCommand } from "./history";
+import type { Command, LabelledCommand } from "./history";
 
 /**
  * What to call a node, on the side it exists.
@@ -88,13 +88,35 @@ export const toChangeset = (
     ];
   });
 
+  /**
+   * A command that writes a value removes the source of the old one. The diff does not list a source
+   * that is the same on both sides, so it goes with the value.
+   */
+  const withKeptSource = (nodeId: string, field: string, command: Command): Command => {
+    const source = getNode(afterDesign, nodeId)?.provenance?.[field]?.source;
+    const isSourceChanged = diff.provenanceChanged.some(
+      (change) => change.nodeId === nodeId && change.field === field,
+    );
+    if (source === undefined || isSourceChanged) return command;
+    const label = `${field} — ${source}`;
+    return {
+      op: "batch",
+      label,
+      commands: [command, { op: "setProvenance", nodeId, field, source }],
+    };
+  };
+
   const settings: LabelledCommand[] = [
     ...diff.componentsChanged.map(({ nodeId, before, after }) => ({
-      command: { op: "setComponent" as const, nodeId, component: after },
+      command: withKeptSource(nodeId, "componentId", {
+        op: "setComponent",
+        nodeId,
+        component: after,
+      }),
       label: `${nodeLabel(nodeId, afterDesign)} — ${before} → ${after}`,
     })),
     ...diff.replicasChanged.map(({ nodeId, before, after }) => ({
-      command: { op: "setReplicas" as const, nodeId, replicas: after },
+      command: withKeptSource(nodeId, "replicas", { op: "setReplicas", nodeId, replicas: after }),
       label: `${nodeLabel(nodeId, afterDesign)} ×${before.toString()} → ×${after.toString()}`,
     })),
     ...diff.paramsChanged.map(({ nodeId, key, before, after }) => ({
@@ -103,7 +125,12 @@ export const toChangeset = (
           ? ({ op: "unsetParam", nodeId, key } as const)
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
-            ({ op: "setParam", nodeId, key, value: after as number | string | boolean } as const),
+            withKeptSource(nodeId, key, {
+              op: "setParam",
+              nodeId,
+              key,
+              value: after as number | string | boolean,
+            }),
       label: `${nodeLabel(nodeId, afterDesign)} ${key} ${formatStated(before)} → ${formatStated(after)}`,
     })),
     ...diff.labelsChanged.map(({ nodeId, before, after }) => ({
@@ -155,7 +182,11 @@ export const toChangeset = (
       command:
         after === undefined
           ? ({ op: "unsetRateLimit", nodeId } as const)
-          : ({ op: "setRateLimit", nodeId, rateLimitRps: after } as const),
+          : withKeptSource(nodeId, "rateLimitRps", {
+              op: "setRateLimit",
+              nodeId,
+              rateLimitRps: after,
+            }),
       label:
         after === undefined
           ? `${nodeLabel(nodeId, afterDesign)} — no rate limit`
@@ -195,20 +226,32 @@ export const toChangeset = (
           : `${nodeLabel(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
+  /** The same as `withKeptSource`, for an edge, which holds its sources in one field. */
+  const withKeptEdgeSources = (edgeId: string, patch: EdgePatch): EdgePatch => {
+    const provenance = getEdge(afterDesign, edgeId)?.provenance;
+    if (provenance === undefined || "provenance" in patch) return patch;
+    return Object.keys(patch).some((field) => field in provenance)
+      ? { ...patch, provenance }
+      : patch;
+  };
+
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
       const edge = getEdge(afterDesign, edgeId);
-      return edge
-        ? [
-            {
-              command: { op: "addEdge" as const, edge },
-              label: `connected ${formatEdgeName(afterDesign, edgeId)}`,
-            },
-          ]
-        : [];
+      if (edge === undefined) return [];
+
+      // A new edge takes its path along, as a new node takes its place.
+      const route = afterDesign.routes?.[edgeId];
+      const label = `connected ${formatEdgeName(afterDesign, edgeId)}`;
+      const add: Command = { op: "addEdge", edge };
+      const command: Command =
+        route === undefined
+          ? add
+          : { op: "batch", label, commands: [add, { op: "setEdgeRoute", edgeId, route }] };
+      return [{ command, label }];
     }),
     ...diff.edgesChanged.map(({ edgeId, patch }) => ({
-      command: { op: "patchEdge" as const, edgeId, patch },
+      command: { op: "patchEdge" as const, edgeId, patch: withKeptEdgeSources(edgeId, patch) },
       label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
     })),
   ];
