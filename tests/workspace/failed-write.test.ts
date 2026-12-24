@@ -9,8 +9,10 @@ import { createEncryptedBackend } from "@/workspace/storage/encrypted-backend";
 import { getWorkspaceDatabaseName, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { hasGitObjectName } from "@/workspace/storage/git-object";
 import { commit } from "@/workspace/storage/history";
-import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
+import { checkoutBranch, createBranch } from "@/workspace/storage/refs";
+import { initRepository, readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
+import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 /**
  * A browser with no space left refuses a write, at any moment of an edit and its commit. Each write
@@ -29,6 +31,10 @@ interface Refusal {
   count: number;
   first: number;
   last: number;
+  /** Saves of the index, which are writes of one record. */
+  indexSaves: number;
+  /** Runs once, when the index is on its way to the disk and what it says is fixed. */
+  onIndexSave?: (() => void) | undefined;
 }
 
 /** By the name of the object store, so each case has a disk of its own and they run side by side. */
@@ -40,6 +46,12 @@ IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Paramete
   const refusal = refusals.get(this.name);
   if (refusal !== undefined) {
     refusal.count += 1;
+    if (args[1] === "!root") {
+      refusal.indexSaves += 1;
+      const { onIndexSave } = refusal;
+      refusal.onIndexSave = undefined;
+      if (onIndexSave !== undefined) queueMicrotask(onIndexSave);
+    }
     if (refusal.count >= refusal.first && refusal.count <= refusal.last) {
       throw new DOMException("There is no space for the write.", "QuotaExceededError");
     }
@@ -48,13 +60,13 @@ IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Paramete
 };
 
 const refuse = (workspace: string, first: number, last: number): Refusal => {
-  const refusal = { count: 0, first, last };
+  const refusal: Refusal = { count: 0, first, last, indexSaves: 0 };
   refusals.set(storeNameOf(workspace), refusal);
   return refusal;
 };
 const giveSpace = (workspace: string) => refusals.delete(storeNameOf(workspace));
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, AFTER_THE_SAVE_MS));
+const settle = (forMs = AFTER_THE_SAVE_MS) => new Promise((resolve) => setTimeout(resolve, forMs));
 
 const seed = async (workspace: string) => {
   await initRepository(workspace, REPOSITORY);
@@ -253,6 +265,214 @@ describe("a file that is deleted, in a browser that refuses a write", () => {
   }, 30_000);
 });
 
+/** Every file that the index on disk names, and that has no content. */
+const listEmptyNames = async (workspace: string): Promise<string[]> => {
+  const disk = openAsReload(workspace).promises;
+  const walk = async (folder: string): Promise<string[]> => {
+    const names = await disk.readdir(folder);
+    const nested = await Promise.all(
+      names.map(async (name) => {
+        const path = folder === "/" ? `/${name}` : `${folder}/${name}`;
+        if ((await disk.lstat(path)).isDirectory()) return await walk(path);
+        const content = await disk.readFile(path).catch(() => undefined);
+        return content === undefined ? [path] : [];
+      }),
+    );
+    return nested.flat();
+  };
+  return await walk("/");
+};
+
+/** `wide` changes the design, deletes one file and adds more. */
+const seedTwoBranches = async (workspace: string, addedFiles: number) => {
+  await seed(workspace);
+  await writeFile(workspace, REPOSITORY, "gone.design.yaml", "title: Gone\n");
+  await commit(workspace, REPOSITORY, "gone", AUTHOR);
+  await createBranch(workspace, REPOSITORY, "wide");
+  await writeFile(workspace, REPOSITORY, DESIGN, "replicas: 2\n");
+  await removeFile(workspace, REPOSITORY, "gone.design.yaml");
+  for (const name of Array.from(
+    { length: addedFiles },
+    (_, index) => `added-${index.toString()}`,
+  )) {
+    await writeFile(workspace, REPOSITORY, `${name}.design.yaml`, `title: ${name}\n`);
+  }
+  await commit(workspace, REPOSITORY, "wide", AUTHOR);
+  await checkoutBranch(workspace, REPOSITORY, "main");
+  await settle();
+};
+
+describe("a switch of branch, in a browser that refuses a write", () => {
+  it("never names a file without its content, also while there is no space", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedTwoBranches("switch-counted", 4);
+    const counted = refuse("switch-counted", NOTHING, NOTHING);
+    await checkoutBranch("switch-counted", REPOSITORY, "wide");
+    await settle();
+    expect(counted.count).toBeGreaterThanOrEqual(7);
+
+    const firsts = Array.from({ length: counted.count }, (_, index) => index + 1);
+    const outcomes = await Promise.all(
+      firsts.map(async (first) => {
+        const workspace = `switch-${first.toString()}`;
+        await seedTwoBranches(workspace, 4);
+        refuse(workspace, first, NOTHING);
+        await checkoutBranch(workspace, REPOSITORY, "wide").catch(() => undefined);
+        const atOnce = await listEmptyNames(workspace);
+        await settle(1500);
+        const whileThereIsNoSpace = await listEmptyNames(workspace);
+        giveSpace(workspace);
+        await checkoutBranch(workspace, REPOSITORY, "wide");
+        await settle();
+        return [
+          ...atOnce,
+          ...whileThereIsNoSpace,
+          ...(await listEmptyNames(workspace)),
+          await openAsReload(workspace).promises.readFile(`/${REPOSITORY}/${DESIGN}`, "utf8"),
+        ];
+      }),
+    );
+
+    expect(outcomes).toEqual(firsts.map(() => ["replicas: 2\n"]));
+  }, 60_000);
+
+  it("saves the index a few times, and not once for each file", async () => {
+    await seedTwoBranches("switch-many", 40);
+    const counted = refuse("switch-many", NOTHING, NOTHING);
+    await checkoutBranch("switch-many", REPOSITORY, "wide");
+    await settle();
+
+    expect(counted.count).toBeGreaterThan(40);
+    expect(counted.indexSaves).toBeLessThanOrEqual(3);
+  }, 20_000);
+});
+
+describe.each([["overlap-account"], [SHARED_WORKSPACE_ID]])(
+  "writes and deletes that overlap, in %s",
+  (workspace) => {
+    it("keep the content of a new file while others are deleted", async () => {
+      const disk = getWorkspaceFilesystem(workspace).promises;
+      await disk.mkdir("/overlap");
+      await disk.writeFile("/overlap/first", "First");
+      await disk.writeFile("/overlap/last", "Last");
+      await disk.flush();
+
+      await disk.unlink("/overlap/first");
+      const saves = refuse(workspace, NOTHING, NOTHING);
+      saves.onIndexSave = () => void disk.unlink("/overlap/last");
+      await Promise.all([disk.flush(), disk.writeFile("/overlap/new", "New")]);
+      await disk.flush();
+      await settle();
+
+      expect(await disk.readdir("/overlap")).toEqual(["new"]);
+      expect(await disk.readFile("/overlap/new", "utf8")).toBe("New");
+      expect(await listEmptyNames(workspace)).toEqual([]);
+    });
+
+    it("keep the content that a save in progress still names", async () => {
+      const disk = getWorkspaceFilesystem(workspace).promises;
+      await disk.mkdir("/saving");
+      await disk.writeFile("/saving/deleted", "Deleted");
+      await disk.flush();
+
+      const saves = refuse(workspace, NOTHING, NOTHING);
+      saves.onIndexSave = () => void disk.unlink("/saving/deleted");
+      await disk.flush();
+      expect(await disk.readdir("/saving")).toEqual([]);
+
+      // The tab is closed here, before the next save.
+      expect(await listEmptyNames(workspace)).toEqual([]);
+      const reloaded = openAsReload(workspace).promises;
+      expect(await reloaded.readFile("/saving/deleted", "utf8")).toBe("Deleted");
+    });
+
+    it("do not bring back a file that is deleted while its new content is on its way", async () => {
+      const disk = getWorkspaceFilesystem(workspace).promises;
+      await disk.mkdir("/deleted");
+      await disk.writeFile("/deleted/file", "Old");
+
+      await Promise.all([disk.writeFile("/deleted/file", "New"), disk.unlink("/deleted/file")]);
+
+      expect(await disk.readdir("/deleted")).toEqual([]);
+    });
+  },
+);
+
+describe("content that no file uses", () => {
+  it("goes when a file is written over or deleted", async () => {
+    const disk = getWorkspaceFilesystem("space").promises;
+    await disk.mkdir("/space");
+    await disk.writeFile("/space/kept", "One");
+    await disk.writeFile("/space/kept", "Two");
+    await disk.writeFile("/space/deleted", "Three");
+    await disk.unlink("/space/deleted");
+    await settle();
+
+    const { ino } = await disk.lstat("/space/kept");
+    const storeName = getWorkspaceDatabaseName("space");
+    const keys = await new Promise((resolve, reject) => {
+      const opening = indexedDB.open(storeName);
+      opening.onerror = () => {
+        reject(new Error("The database did not open."));
+      };
+      opening.onsuccess = () => {
+        const store = opening.result
+          .transaction(storeNameOf("space"))
+          .objectStore(storeNameOf("space"));
+        const reading = store.getAllKeys();
+        reading.onsuccess = () => {
+          opening.result.close();
+          resolve(reading.result);
+        };
+      };
+    });
+    expect(keys).toEqual([ino, "!root"]);
+  });
+
+  it("is not taken from another tab that has the files now", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const disk = getWorkspaceFilesystem("stolen").promises;
+    await disk.mkdir("/stolen");
+    await disk.writeFile("/stolen/file", "Content");
+    await disk.flush();
+
+    // The delete is not saved. The lock is a lease in a browser with no Web Locks, and it ends here.
+    const backend = (disk as unknown as { _backend: { _mutex: { has: () => Promise<boolean> } } })
+      ._backend;
+    refuse("stolen", 1, NOTHING);
+    vi.spyOn(backend._mutex, "has").mockResolvedValueOnce(false);
+    await disk.unlink("/stolen/file");
+    await settle(1200);
+    giveSpace("stolen");
+    await disk.writeFile("/stolen/other", "Other");
+    await disk.flush();
+
+    expect(await listEmptyNames("stolen")).toEqual([]);
+  });
+});
+
+describe("a save that the browser refuses while the files are in use", () => {
+  it("is tried again, although the files are never let go", async () => {
+    await seed("busy");
+    // The content arrives, and no save of the index does.
+    refuse("busy", 2, NOTHING);
+    await writeFile("busy", REPOSITORY, "new.design.yaml", "title: New\n").catch(() => undefined);
+    const reading = setInterval(() => void readFile("busy", REPOSITORY, DESIGN), 200);
+    await settle();
+    giveSpace("busy");
+
+    await vi.waitFor(
+      async () => {
+        const fs = openAsReload("busy");
+        const text = await fs.promises.readFile(`/${REPOSITORY}/new.design.yaml`, "utf8");
+        expect(text).toBe("title: New\n");
+      },
+      { timeout: 4000, interval: 300 },
+    );
+    clearInterval(reading);
+  }, 10_000);
+});
+
 describe("two tabs on one repository, where the save of one was refused", () => {
   it("keep the edits of both, and the second waits for the first", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -338,4 +558,25 @@ describe("a database that does not open", () => {
 
     expect(await readFile("closed", REPOSITORY, DESIGN)).toBe("replicas: 1\n");
   });
+
+  it.each([["refused-open"], [SHARED_WORKSPACE_ID]])(
+    "opens on a second try after the browser refused to open it, in %s",
+    async (workspace) => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      await seed(workspace);
+      // LightningFS has let go of the files, and closed the database.
+      const open = vi.spyOn(indexedDB, "open").mockImplementation(() => {
+        throw new DOMException("Internal error opening backing store.", "UnknownError");
+      });
+      await expect(readFile(workspace, REPOSITORY, DESIGN)).rejects.toThrow("backing store");
+      await settle();
+      const saidOnce = errors.mock.calls.length;
+      await settle(2500);
+      expect(errors.mock.calls.length).toBe(saidOnce);
+      open.mockRestore();
+
+      expect(await readFile(workspace, REPOSITORY, DESIGN)).toBe("replicas: 1\n");
+    },
+    10_000,
+  );
 });
