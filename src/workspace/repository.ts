@@ -31,8 +31,15 @@ export interface LocalRepository {
 export const toRepositoryRoot = (id: RepositoryId): string => `/${id}`;
 
 /** A path inside a repository, from a path relative to its root. */
-export const toWorkspacePath = (id: RepositoryId, path: string): string =>
-  `${toRepositoryRoot(id)}/${path.replace(/^\/+/, "")}`;
+export const toWorkspacePath = (id: RepositoryId, path: string): string => {
+  const relative = path.replace(/^\/+/, "");
+  const parts = relative.split("/");
+  const isLeavingRepository = parts.some(
+    (part) => part === "." || part === ".." || part.includes("\\"),
+  );
+  if (isLeavingRepository) throw new Error(`A path in a repository stays in it: ${path}`);
+  return `${toRepositoryRoot(id)}/${relative}`;
+};
 
 /**
  * Where a repository lives, in the three parts the app addresses it by.
