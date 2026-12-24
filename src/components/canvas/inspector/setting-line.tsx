@@ -3,6 +3,13 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
+import {
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardFooter,
+  PanelCardHeader,
+  PanelCardTitle,
+} from "@/components/ui/panel";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SelectTrigger } from "@/components/ui/select";
@@ -19,15 +26,26 @@ import { SOURCE } from "./figure-source";
 import { SourceChoice } from "./source-choice";
 
 import type { LineSource } from "./source-choice";
-import type { ComponentProps, FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type {
+  ComponentProps,
+  FocusEvent,
+  KeyboardEvent,
+  PointerEvent,
+  ReactElement,
+  ReactNode,
+} from "react";
 
 /** What the panel beside the inspector says about one field of a line. */
 export interface LineAbout {
   /** The setting's full name, as "Service time, p99". */
   name: string;
   help?: string | undefined;
+  /** The field's value with its unit, at the right of the panel's title. */
+  figure?: string | undefined;
   /** One more sentence, as how good the registry's figure is. */
   note?: string | undefined;
+  /** The mark of the figure's source, before the note. The light bulb when there is none. */
+  noteIcon?: ReactElement | undefined;
   source?: LineSource | undefined;
 }
 
@@ -210,6 +228,7 @@ export function SettingLine({
   const [activeIndex, setActiveIndex] = useState(0);
   const active = about[activeIndex] ?? about[0];
   const hasPanel = active !== undefined && describe(active) !== "";
+  const hasPanelBody = active?.help !== undefined || active?.source !== undefined;
 
   useEffect(() => {
     const handleOtherOpen = (openerId: string): void => {
@@ -382,7 +401,7 @@ export function SettingLine({
               initialFocus={false}
               finalFocus={false}
               aria-label={active.name}
-              className="w-96 gap-2 p-3"
+              className="w-96 gap-0 overflow-hidden p-0 ring-border"
               onPointerEnter={() => {
                 window.clearTimeout(timerRef.current);
               }}
@@ -392,13 +411,22 @@ export function SettingLine({
               onKeyDown={handlePanelKey}
               onBlur={handleBlur}
             >
-              <p className="font-semibold">{active.name}</p>
-              {active.help !== undefined && <p className="leading-snug">{active.help}</p>}
-              {active.note !== undefined && (
-                <p className="text-xs text-muted-foreground">{active.note}</p>
+              <PanelCardHeader>
+                <PanelCardTitle className="flex-1">{active.name}</PanelCardTitle>
+                {active.figure !== undefined && <PanelCardFigure>{active.figure}</PanelCardFigure>}
+              </PanelCardHeader>
+              {hasPanelBody && (
+                <PanelCardBody>
+                  {active.help !== undefined && <p>{active.help}</p>}
+                  {active.source !== undefined && (
+                    <SourceChoice {...active.source} entryRef={entryRef} />
+                  )}
+                </PanelCardBody>
               )}
-              {active.source !== undefined && (
-                <SourceChoice {...active.source} entryRef={entryRef} />
+              {active.note !== undefined && (
+                <PanelCardFooter {...(active.noteIcon && { icon: active.noteIcon })}>
+                  {active.note}
+                </PanelCardFooter>
               )}
             </PopoverContent>
           </Popover>

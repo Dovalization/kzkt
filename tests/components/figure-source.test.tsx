@@ -144,7 +144,7 @@ describe("the source of a figure, in the inspector", () => {
 
     await user.click(medianField());
     const panel = await screen.findByRole("dialog", { name: MEDIAN });
-    expect(panel).toHaveTextContent("Default: 12");
+    expect(panel).toHaveTextContent("Default12");
     await user.click(within(panel).getByRole("button", { name: "Default" }));
 
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));

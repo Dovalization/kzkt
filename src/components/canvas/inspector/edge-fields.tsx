@@ -109,8 +109,12 @@ export const toFieldAbout = (
   scopeNote: string | undefined,
 ): LineAbout => {
   const isStated = field.isStated(requestClass.id);
+  const value = field.read(requestClass.id);
+  const unitSuffix = field.unit === undefined || field.unit === "%" ? field.unit : ` ${field.unit}`;
+  const figure = value === "" ? field.defaultText : `${String(value)}${unitSuffix ?? ""}`;
   return {
     name: field.label,
+    figure,
     help: field.hint,
     source: {
       source: toFigureSource(
@@ -312,6 +316,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const about = [
     {
       name: BREAKER_LABEL,
+      figure: shownPercent === "" ? "no breaker" : `${shownPercent}%`,
       help: BREAKER_HELP,
       source: { source, offered, defaultText: "no breaker", onChoose: changeSource },
     },
@@ -401,6 +406,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
   const about = [
     {
       name: "Network",
+      figure: edge.networkMs === undefined ? "none" : `${String(edge.networkMs)} ms`,
       help: NETWORK_HELP,
       source: { source, offered, defaultText: "none (same rack)", onChoose: changeSource },
     },
