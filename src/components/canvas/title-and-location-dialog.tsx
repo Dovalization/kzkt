@@ -29,6 +29,7 @@ import { FailureAction } from "@/components/workspace/failure-action";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { SHARED_STORE } from "@/workspace/local-store";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
@@ -179,7 +180,11 @@ function TitleAndLocationForm({
     }
     onSavingChange(true);
     setFailure(undefined);
-    const outcome = await writeTitleAndLocation(next, change);
+    const outcome = await writeTitleAndLocation(next, change).catch((error: unknown) => ({
+      kind: "change" as const,
+      title: "Could not save the change",
+      error: readCaughtError(error),
+    }));
     onSavingChange(false);
     if (outcome === undefined) onDone();
     else setFailure(outcome);
@@ -268,7 +273,12 @@ function TitleAndLocationForm({
     void submitChange(target === undefined ? undefined : "move");
   };
   const handleRegenerate = () => {
-    void buildNewTitle().then(setDraft);
+    void buildNewTitle()
+      .then(setDraft)
+      .catch((error: unknown) => {
+        const title = "Could not draw a new name";
+        setFailure({ kind: "change", title, error: readCaughtError(error) });
+      });
   };
   const handlePlaceChange = (value: unknown) => {
     setPlace(value === "mine" ? "mine" : "shared");

@@ -15,6 +15,23 @@ import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
  */
 
 /**
+ * Whether a read failed because there is nothing at that path. Any other error says nothing about
+ * what is there, so a caller must not take it for an empty answer.
+ */
+export const isMissingPathError = (error: unknown): boolean => {
+  const { code } = (error ?? {}) as { code?: string };
+  return code === "ENOENT" || code === "ENOTDIR";
+};
+
+/** For the `catch` of a read: `empty` where nothing is there, and the error where it failed. */
+export const orWhenMissing =
+  <T>(empty: T) =>
+  (error: unknown): T => {
+    if (isMissingPathError(error)) return empty;
+    throw error;
+  };
+
+/**
  * One filesystem per workspace, and the same one every time.
  *
  * `LightningFS` keys its IndexedDB store on the name, so two instances over one

@@ -34,6 +34,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { useDesign } from "@/components/canvas/design-provider";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { DESIGN_NAME_WORDS, titleFromName } from "@/design/design-name";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
@@ -202,6 +203,20 @@ describe("the title and location dialog", () => {
 
     move.fail(new Error("The disk is full."));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not rename the design");
+  });
+
+  it("can be used again where the browser cannot tell if the name is free", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/designs/local/public/asked");
+    await openDialog("asked", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+    const disk = getWorkspaceFilesystem(SHARED_WORKSPACE_ID).promises;
+    const refusal = vi.spyOn(disk, "readdir").mockRejectedValue(new Error("It is closed."));
+
+    await saveAs("answered");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save the change");
+    refusal.mockRestore();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("puts a name that My local designs has under the field, before it changes anything", async () => {

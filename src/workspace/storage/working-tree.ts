@@ -1,6 +1,11 @@
 import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { type FileChange, type FileVersions, toChanges } from "@/workspace/status";
-import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import {
+  flushWorkspace,
+  getWorkspaceFilesystem,
+  isMissingPathError,
+  orWhenMissing,
+} from "@/workspace/storage/filesystem";
 
 export const loadGit = async () => await import("isomorphic-git");
 
@@ -72,7 +77,7 @@ export const removeFile = async (
   const fs = getWorkspaceFilesystem(workspaceId);
 
   await fs.promises.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
-    if ((error as { code?: string }).code !== "ENOENT") throw error;
+    if (!isMissingPathError(error)) throw error;
   });
   await remove({ fs, dir: toRepositoryRoot(id), filepath: path });
   await flushWorkspace(workspaceId);
@@ -111,6 +116,7 @@ export const moveFile = async (
   await removeFile(workspaceId, id, from);
 };
 
+/** The text of a file, or `undefined` where there is none. It throws where the read failed. */
 export const readFile = async (
   workspaceId: string,
   id: RepositoryId,
@@ -118,7 +124,7 @@ export const readFile = async (
 ): Promise<string | undefined> => {
   const contents = await getWorkspaceFilesystem(workspaceId)
     .promises.readFile(toWorkspacePath(id, path), "utf8")
-    .catch(() => undefined);
+    .catch(orWhenMissing(undefined));
   if (contents === undefined) return undefined;
 
   // The overload returns `Uint8Array` without an encoding; with one it is a
@@ -232,7 +238,7 @@ export const listWorkingPaths = async (
     return nested.flat();
   };
 
-  return await listFilesUnder("").catch(() => []);
+  return await listFilesUnder("").catch(orWhenMissing<string[]>([]));
 };
 
 /** Every file actually on disk, hashed as git would hash it. */
