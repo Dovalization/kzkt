@@ -1,7 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
-
 import { CellTrigger } from "./health-card";
 import { SettingGroup } from "./setting-line";
 
@@ -41,10 +39,7 @@ export function ResilienceSection({ cells }: ResilienceSectionProps) {
               className="flex h-8 items-center justify-between gap-3 rounded-sm text-sm"
             >
               <span className="shrink-0 text-muted-foreground">{ROW_LABEL[cell.kind]}</span>
-              <span className="flex min-w-0 items-center gap-1.5 text-foreground">
-                <span className="truncate">{cell.answer}</span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              </span>
+              <span className="min-w-0 truncate text-foreground">{cell.answer}</span>
             </CellTrigger>
           );
         })}

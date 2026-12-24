@@ -10,6 +10,7 @@ import {
 import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
 
 import { SubjectLink } from "../subject-link";
+import { placeBesideTheInspector } from "./beside-the-inspector";
 import { PanelRow } from "./health-panel";
 
 import type { ReactElement, ReactNode } from "react";
@@ -70,9 +71,7 @@ export function SourcePanel({
         label={label}
         buttonLabel={`Why ${label} is ${value}`}
         popoverLabel={reading}
-        side="left"
-        sideOffset={12}
-        anchorSelector="[data-slot=sidebar-container]"
+        place={placeBesideTheInspector}
         popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
       >
         {(close) => (

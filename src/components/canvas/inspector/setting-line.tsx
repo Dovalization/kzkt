@@ -16,15 +16,16 @@ import { SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/shared/utils/cn";
 
 import {
-  BESIDE_THE_INSPECTOR,
   focusAfter,
-  HOVER_CLOSE_DELAY_MS,
   HOVER_OPEN_DELAY_MS,
   openListeners,
+  placeBesideTheInspector,
 } from "./beside-the-inspector";
 import { SOURCE } from "./figure-source";
 import { SourceChoice } from "./source-choice";
+import { useWayToThePanel } from "./use-way-to-the-panel";
 
+import type { PanelPlace } from "./beside-the-inspector";
 import type { LineSource } from "./source-choice";
 import type {
   ComponentProps,
@@ -224,7 +225,10 @@ export function SettingLine({
   const entryRef = useRef<HTMLButtonElement>(null);
   const fieldRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  const isPressedRef = useRef(false);
+  const isFocusByPressRef = useRef(false);
   const [isOpen, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<PanelPlace | undefined>(undefined);
   const [activeIndex, setActiveIndex] = useState(0);
   const active = about[activeIndex] ?? about[0];
   const hasPanel = active !== undefined && describe(active) !== "";
@@ -245,6 +249,7 @@ export function SettingLine({
     openListeners.forEach((listener) => {
       listener(lineId);
     });
+    setPlacement(placeBesideTheInspector(lineRef.current));
     setOpen(true);
   };
 
@@ -257,8 +262,13 @@ export function SettingLine({
     node instanceof Node &&
     (lineRef.current?.contains(node) === true || panelRef.current?.contains(node) === true);
 
+  // A field that a press focused lets its panel go with the pointer. One the keyboard focused keeps
+  // it while the user types, and so does a control focused in the panel.
   const handlePointerAway = (): void => {
-    if (!isInside(document.activeElement)) setOpen(false);
+    const focused = document.activeElement;
+    const isFocusInPanel = panelRef.current?.contains(focused) === true;
+    const isFieldKept = lineRef.current?.contains(focused) === true && !isFocusByPressRef.current;
+    if (!isFocusInPanel && !isFieldKept) setOpen(false);
   };
 
   const openForFocus = (event: FocusEvent<HTMLDivElement>): void => {
@@ -272,14 +282,29 @@ export function SettingLine({
     }
     setActiveIndex(toPartIndex(event.target));
     fieldRef.current = event.target;
+    isFocusByPressRef.current = isPressedRef.current;
+    isPressedRef.current = false;
     open();
+  };
+
+  const leaveTowardThePanel = useWayToThePanel({
+    getTrigger: () => lineRef.current,
+    getPanel: () => panelRef.current,
+    onAway: handlePointerAway,
+  });
+
+  const handleLineLeave = (): void => {
+    window.clearTimeout(timerRef.current);
+    if (isOpen) leaveTowardThePanel();
   };
 
   const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
     if (!isInside(event.relatedTarget)) setOpen(false);
   };
 
-  const handlePointerOver = (event: PointerEvent<HTMLDivElement>): void => {
+  // Every move starts the wait again, so the panel opens once the pointer rests, and a pointer that
+  // crosses the line on its way elsewhere opens nothing.
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     if (isOnOwnTooltip(event.target)) {
       window.clearTimeout(timerRef.current);
       setOpen(false);
@@ -349,15 +374,6 @@ export function SettingLine({
 
   // Above its label, the field fills the columns it takes.
   const fieldClassName = isAbove ? "grid min-w-0" : "flex min-w-0 items-center gap-2";
-  // A field on the grid is narrower than the panel, so the panel stands beside the grid, level with it.
-  const besideTheGrid = {
-    getBoundingClientRect: (): DOMRect => {
-      const cell = lineRef.current?.getBoundingClientRect();
-      const grid = lineRef.current?.parentElement?.getBoundingClientRect();
-      if (!cell || !grid) return new DOMRect();
-      return new DOMRect(grid.left, cell.top, grid.width, cell.height);
-    },
-  };
 
   const lineClassName = isAbove
     ? cn("flex min-w-0 flex-col gap-1.5", columnClassName ?? COLUMN_SPAN[columnSpan])
@@ -372,10 +388,11 @@ export function SettingLine({
         onFocus={openForFocus}
         onBlur={handleBlur}
         onKeyDown={handleLineKey}
-        onPointerOver={handlePointerOver}
-        onPointerLeave={() => {
-          schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
+        onPointerMove={handlePointerMove}
+        onPointerDown={() => {
+          isPressedRef.current = true;
         }}
+        onPointerLeave={handleLineLeave}
       >
         {isAbove ? (
           <div className="flex h-5 min-w-0 items-center gap-1">
@@ -395,9 +412,7 @@ export function SettingLine({
           <Popover open={isOpen}>
             <PopoverContent
               ref={panelRef}
-              anchor={isAbove ? besideTheGrid : lineRef}
-              {...BESIDE_THE_INSPECTOR}
-              align="center"
+              {...placement}
               initialFocus={false}
               finalFocus={false}
               aria-label={active.name}
@@ -405,9 +420,7 @@ export function SettingLine({
               onPointerEnter={() => {
                 window.clearTimeout(timerRef.current);
               }}
-              onPointerLeave={() => {
-                schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
-              }}
+              onPointerLeave={leaveTowardThePanel}
               onKeyDown={handlePanelKey}
               onBlur={handleBlur}
             >

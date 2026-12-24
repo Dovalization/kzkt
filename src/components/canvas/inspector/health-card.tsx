@@ -17,6 +17,7 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { StatusIcon } from "../status-icon";
+import { placeBesideTheInspector } from "./beside-the-inspector";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { NodeStatus } from "kzkt/primitives";
@@ -133,10 +134,7 @@ export function CellTrigger({ cell, title, className, children, name }: CellTrig
       buttonLabel={name ?? cell.name}
       popoverLabel={title}
       className={className}
-      side="left"
-      sideOffset={12}
-      align="start"
-      anchorSelector="[data-slot=sidebar-container]"
+      place={placeBesideTheInspector}
       popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
     >
       <PanelCard data-slot="health-panel">

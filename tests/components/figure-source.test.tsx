@@ -67,6 +67,8 @@ const open = (start: Design) =>
   );
 
 const written = () => screen.getByLabelText("written").textContent;
+/** Longer than the 300 ms a panel waits after the pointer leaves. */
+const LEAVE_SETTLE_MS = 450;
 const MEDIAN = "Service time, p50";
 const medianField = () => screen.getByRole("spinbutton", { name: MEDIAN });
 
@@ -267,5 +269,35 @@ describe("the source of a setting that is not a parameter", () => {
     );
 
     expect(written()).toContain('"rateLimitRps":{"source":"measured"}');
+  });
+
+  it("keeps the panel of a field that the keyboard focused, when the pointer leaves", async () => {
+    const user = userEvent.setup();
+    open(design());
+
+    medianField().focus();
+    const panel = await screen.findByRole("dialog", { name: MEDIAN });
+    await user.hover(panel);
+    await user.unhover(panel);
+    await user.unhover(medianField());
+    await new Promise((resolve) => {
+      setTimeout(resolve, LEAVE_SETTLE_MS);
+    });
+
+    expect(screen.getByRole("dialog", { name: MEDIAN })).toBeInTheDocument();
+  });
+
+  it("lets the panel of a field that a press focused close when the pointer leaves", async () => {
+    const user = userEvent.setup();
+    open(design());
+
+    await user.click(medianField());
+    await screen.findByRole("dialog", { name: MEDIAN });
+    await user.unhover(medianField());
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: MEDIAN })).toBeNull();
+    });
+    expect(medianField()).toHaveFocus();
   });
 });

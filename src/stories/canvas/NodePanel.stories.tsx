@@ -214,16 +214,19 @@ export const TabGoesThroughThePanels: Story = {
   },
 };
 
-/** The store sheds first. The panel of its status, level with the word, has the bar whose tick shows where. */
+/** The store sheds first. The panel of its status, its title bar level with the word, has the bar whose tick shows where. */
 export const StatusPanelHasTheBar: Story = {
   args: argsFor(NODE.ledger, 1),
   play: async ({ canvasElement }) => {
     await waitForSettledHeadroom(canvasElement);
     const { panel, dialog } = await openStatusPanel(canvasElement, /^Healthy/);
-    const statusTop = healthCell(canvasElement, /^Healthy/).getBoundingClientRect().top;
-    await waitFor(() =>
-      expect(Math.abs(dialog.getBoundingClientRect().top - statusTop)).toBeLessThan(1),
-    );
+    const statusBox = healthCell(canvasElement, /^Healthy/).getBoundingClientRect();
+    const statusMiddle = statusBox.top + statusBox.height / 2;
+    const titleBar = dialog.querySelector("[data-slot=panel-card-header]") ?? dialog;
+    await waitFor(() => {
+      const titleBox = titleBar.getBoundingClientRect();
+      expect(Math.abs(titleBox.top + titleBox.height / 2 - statusMiddle)).toBeLessThan(1);
+    });
     await expect(dialog.querySelector("[data-slot=load-bar]")).toBeVisible();
     await expect(dialog.querySelector("[data-slot=load-bar-tick]")).toBeVisible();
     await expect(panel.getByText("Inside every limit it declares.")).toBeVisible();

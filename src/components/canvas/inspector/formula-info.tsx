@@ -11,6 +11,7 @@ import {
   PanelCardTitle,
 } from "@/components/ui/panel";
 
+import { placeBesideTheInspector } from "./beside-the-inspector";
 import { buildFormulaCaveat, FormulaBlock, WhereItCameFrom } from "./formula";
 import { formatResult } from "./formula-numbers";
 
@@ -60,9 +61,7 @@ export function FormulaInfo({
       label={label}
       buttonLabel={subject}
       popoverLabel="Formula"
-      side="left"
-      sideOffset={12}
-      anchorSelector="[data-slot=sidebar-container]"
+      place={placeBesideTheInspector}
       popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
     >
       {(close) => (
