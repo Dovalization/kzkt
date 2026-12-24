@@ -55,6 +55,16 @@ interface MarkProps {
   radius?: number;
 }
 
+interface DesignGroundProps {
+  /** Where the grid starts to show: the right end of the arrow. */
+  from: number;
+}
+
+interface PictureProps {
+  fileEdge: number;
+  children: ReactNode;
+}
+
 /** What each kind of file gives, with a small picture of it: not a choice, the file says its kind. */
 export function ImportKindCards({ isFaded, readingKind }: ImportKindCardsProps) {
   return (
@@ -107,10 +117,19 @@ export function ImportKindCards({ isFaded, readingKind }: ImportKindCardsProps) 
 const PICTURE = { width: 314, height: 110, middle: 55, left: 10 } as const;
 
 /**
- * The page of a design file: upright, as tall as the bars of a trace beside it, and in the middle
- * of the room between the edge of the text and the arrow.
+ * The page of a design file: upright, 3 to 4, a little taller than the bars of a trace, and in the
+ * middle of the room between the edge of the text and the arrow.
  */
-const PAGE = { width: 45, height: 60, cut: 12, middle: 79.5, left: 57 } as const;
+const PAGE = { width: 48, height: 64, cut: 12, middle: 72, left: 48 } as const;
+
+/** The longest line of a manifest, whose end is the right edge of its drawing. */
+const LONGEST_LINE = "kind: StatefulSet";
+const MANIFEST_SIZE = 10.5;
+/** How wide that line is drawn in the mono face of the app, as measured. */
+const LONGEST_LINE_WIDTH = 120.2;
+
+/** The longest bar of a trace. */
+const BAR_WIDTH = 122;
 
 /** The side of one cell of the grid. The marks of a design stand on its crossings. */
 const CELL = 22;
@@ -118,6 +137,9 @@ const MARK_RADIUS = 14;
 /** The columns of a design: the last one leaves the same room at the right as the file at the left. */
 const COLUMN = { first: 202, middle: 246, last: PICTURE.width - PICTURE.left - MARK_RADIUS };
 const ROW = { top: PICTURE.middle - CELL, bottom: PICTURE.middle + CELL };
+/** Where the first mark of a design starts to the right. */
+const DESIGN_EDGE = COLUMN.first - MARK_RADIUS;
+const ARROW_HALF = 8;
 
 /** The upright lines that the grid has at a usual width, and past them for a wider card. */
 const UPRIGHTS = [-5, -4, -3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8].map(
@@ -156,13 +178,12 @@ function Call({ d }: { d: string }) {
 }
 
 /**
- * The board's grid behind the design. It fades out to the middle, so it is gone at the arrow and
- * never under the file.
+ * The board's grid behind the design. It fades out to the left, so it is gone at the arrow and never
+ * under the file.
  */
-function DesignGround() {
+function DesignGround({ from }: DesignGroundProps) {
   const fadeId = useId();
   const maskId = useId();
-  const from = PICTURE.width / 2;
   const reach = PICTURE.width * 2;
 
   return (
@@ -193,18 +214,23 @@ function DesignGround() {
   );
 }
 
-/** The file at the left, the arrow, and the system it gives at the right. */
-function Picture({ children }: { children: ReactNode }) {
+/**
+ * The file at the left, the arrow, and the system it gives at the right. The arrow stands halfway
+ * between what is drawn on its two sides, `fileEdge` at the left.
+ */
+function Picture({ fileEdge, children }: PictureProps) {
+  const arrow = (fileEdge + DESIGN_EDGE) / 2;
+
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${String(PICTURE.width)} ${String(PICTURE.height)}`}
       className="h-full w-full overflow-visible"
     >
-      <DesignGround />
+      <DesignGround from={arrow + ARROW_HALF} />
       {children}
       <path
-        d={`M${String(PICTURE.width / 2 - 8)} ${String(PICTURE.middle)}h16m-6-6 6 6-6 6`}
+        d={`M${String(arrow - ARROW_HALF)} ${String(PICTURE.middle)}h16m-6-6 6 6-6 6`}
         fill="none"
         strokeWidth={1.5}
         className="stroke-muted-foreground"
@@ -218,8 +244,8 @@ function KindPicture({ kind }: { kind: ImportSource }) {
 
   if (kind === "kubernetes") {
     return (
-      <Picture>
-        <g fontSize={10.5} className="fill-muted-foreground font-mono">
+      <Picture fileEdge={left + LONGEST_LINE_WIDTH}>
+        <g fontSize={MANIFEST_SIZE} className="fill-muted-foreground font-mono">
           <text x={left} y={middle - 20}>
             kind: Ingress
           </text>
@@ -230,7 +256,7 @@ function KindPicture({ kind }: { kind: ImportSource }) {
             replicas: 3
           </text>
           <text x={left} y={middle + 28}>
-            kind: StatefulSet
+            {LONGEST_LINE}
           </text>
         </g>
         <Call d={`M${String(COLUMN.first)} ${String(middle)}H${String(COLUMN.last)}`} />
@@ -242,9 +268,9 @@ function KindPicture({ kind }: { kind: ImportSource }) {
   }
   if (kind === "otel") {
     return (
-      <Picture>
+      <Picture fileEdge={left + BAR_WIDTH}>
         <g className="fill-canvas-category-compute">
-          <rect x={left} y={middle - 30} width={122} height={9} rx={1.5} />
+          <rect x={left} y={middle - 30} width={BAR_WIDTH} height={9} rx={1.5} />
           <rect x={left + 12} y={middle - 13} width={90} height={9} rx={1.5} />
         </g>
         <rect
@@ -276,7 +302,7 @@ function KindPicture({ kind }: { kind: ImportSource }) {
     );
   }
   return (
-    <Picture>
+    <Picture fileEdge={PAGE.left + PAGE.width}>
       <path
         d={`M${String(PAGE.left)} ${String(middle - PAGE.height / 2)}h${String(PAGE.width - PAGE.cut)}l${String(PAGE.cut)} ${String(PAGE.cut)}v${String(PAGE.height - PAGE.cut)}h-${String(PAGE.width)}z`}
         fill="none"
