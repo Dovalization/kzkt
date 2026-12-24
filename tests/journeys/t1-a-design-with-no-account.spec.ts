@@ -68,7 +68,10 @@ test.describe("a visitor", () => {
     context,
   }) => {
     await page.goto("/");
-    await expect(page.getByText("No designs yet. Start one below.")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "How much traffic can your system take?" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
     await page.getByRole("link", { name: /^New design/ }).click();
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);

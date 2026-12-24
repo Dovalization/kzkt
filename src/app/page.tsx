@@ -42,7 +42,10 @@ export default async function MenuPage() {
         {/* No wordmark here: the header carries it on every page. */}
         <StartHeading stores={stores} />
 
-        <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        {/* The same mark that chooses the title: no panel for a person with nothing to continue. */}
+        <div className="hidden in-data-[has-designs]:block">
+          <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        </div>
 
         <MenuPanel
           icon={FilePlus}

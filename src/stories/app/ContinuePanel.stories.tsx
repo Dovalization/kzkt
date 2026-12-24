@@ -64,18 +64,36 @@ const seedOpened = async (
   writeRecentDesign(workspaceId, design, design, OPENED_AT_MS - ageMinutes * 60_000);
 };
 
-/** A browser that has opened nothing. The panel says so and keeps its height. */
+/** Designs on the disk and no history of opens, as after another account: they are listed. */
+export const NoHistory: Story = {
+  args: {
+    stores: [{ workspaceId: "story-continue-no-history", addressSegment: "ada" }],
+    allDesignsHref: "/designs",
+  },
+  loaders: [
+    async () => {
+      const workspaceId = "story-continue-no-history";
+      await initRepository(workspaceId, "kept");
+      await writeFile(workspaceId, "kept", "kept.design.yaml", fileTitled("A kept design"));
+      await commit(workspaceId, "kept", "Add kept", AUTHOR);
+      return {};
+    },
+  ],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("link", { name: /A kept design/ })).toBeVisible();
+  },
+};
+
+/** A browser with no design: there is nothing to continue, so there is no panel. */
 export const Empty: Story = {
   args: {
     stores: [{ workspaceId: "story-continue-empty", addressSegment: "ada" }],
     allDesignsHref: "/designs",
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("No designs yet. Start one below.")).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "All designs" })).toHaveAttribute(
-      "href",
-      "/designs",
-    );
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("heading", { name: "Continue" })).toBeNull();
+    });
   },
 };
 
