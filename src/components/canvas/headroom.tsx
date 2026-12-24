@@ -443,10 +443,7 @@ function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: Breaking
   const content = (
     <>
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <SubjectLink
-          subject={{ kind: "node", nodeId }}
-          className="pointer-events-auto min-w-0"
-        />
+        <SubjectLink subject={{ kind: "node", nodeId }} className="pointer-events-auto min-w-0" />
         <span
           className={cn(
             "shrink-0 font-mono",
