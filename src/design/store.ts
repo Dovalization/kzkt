@@ -12,7 +12,7 @@ import {
   type RequestClassChange,
   toRequestClassChange,
 } from "kzkt/design/request-class-commands";
-import { toRequestClassEntryRates } from "kzkt/simulation/workload";
+import { restoreRequestClasses, toRequestClassEntryRates } from "kzkt/simulation/workload";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
@@ -280,24 +280,23 @@ export function createDesignStore(
 
       const remaining = taken.slice(0, -1);
       const classStep = target.requestClasses;
+      const restored =
+        classStep &&
+        restoreRequestClasses(state.workload.requestClasses, classStep.before, classStep.after);
       const grown: ReversalTarget[] = [
         ...(isUndo ? state.redoable : state.undoable),
         {
           logPosition,
           editLabel: target.editLabel,
-          ...(classStep && {
-            requestClasses: { before: classStep.after, after: classStep.before },
+          // From what was there to what this reversal leaves, so that the next one gives it back.
+          ...(restored && {
+            requestClasses: { before: state.workload.requestClasses, after: restored },
           }),
         },
       ];
 
       set({
-        ...(classStep && {
-          workload: {
-            ...state.workload,
-            requestClasses: buildRestoredClassSet(state.workload.requestClasses, classStep.before),
-          },
-        }),
+        ...(restored && { workload: { ...state.workload, requestClasses: restored } }),
         design: result.design,
         history: [...state.history, appended],
         undoable: isUndo ? remaining : grown,
@@ -509,16 +508,6 @@ export const canRedo = (state: DesignStoreState): boolean => state.redoable.leng
  */
 export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
-
-/**
- * The classes `wanted` names, in its order. A class still in the workload keeps its current
- * figures, so undoing a split does not also undo a later change to a mix or a label.
- */
-const buildRestoredClassSet = (
-  current: readonly RequestClass[],
-  wanted: readonly RequestClass[],
-): RequestClass[] =>
-  wanted.map((requestClass) => current.find((each) => each.id === requestClass.id) ?? requestClass);
 
 const toClassSetLabel = (
   change: RequestClassChange,

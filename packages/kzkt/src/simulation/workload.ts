@@ -271,6 +271,48 @@ export const withRequestClassRemoved = (workload: WorkloadInput, id: string): Wo
     requestClasses: workload.requestClasses.filter((requestClass) => requestClass.id !== id),
   });
 
+const hasSameTraffic = (first: RequestClass, second: RequestClass | undefined): boolean => {
+  if (!second) return false;
+  if (isOnShare(first) && isOnShare(second)) {
+    return Math.abs(first.traffic.share - second.traffic.share) < 1e-9;
+  }
+  return JSON.stringify(first.traffic) === JSON.stringify(second.traffic);
+};
+
+/**
+ * The classes of `before`, to reverse a change from `before` to `after` in a workload that holds
+ * `current`. A class that is still there keeps its name, its kind and its entry. Where no traffic
+ * was changed since, each class has the traffic that it had before. Where some was, a class that
+ * comes back takes what it had, and the others on a share fill the rest in the ratio that they
+ * have now.
+ */
+export const restoreRequestClasses = (
+  current: readonly RequestClass[],
+  before: readonly RequestClass[],
+  after: readonly RequestClass[],
+): RequestClass[] => {
+  const findIn = (classes: readonly RequestClass[], id: string) =>
+    classes.find((requestClass) => requestClass.id === id);
+  const restored = before.map((wanted) => findIn(current, wanted.id) ?? wanted);
+  const isUntouched =
+    current.length === after.length &&
+    current.every((requestClass) => hasSameTraffic(requestClass, findIn(after, requestClass.id)));
+  if (isUntouched) {
+    return restored.map((requestClass) => ({
+      ...requestClass,
+      traffic: findIn(before, requestClass.id)?.traffic ?? requestClass.traffic,
+    }));
+  }
+
+  const returned = restored.filter((requestClass) => !findIn(current, requestClass.id));
+  const returnedShare = returned
+    .filter(isOnShare)
+    .reduce((sum, requestClass) => sum + requestClass.traffic.share, 0);
+  const staying = restored.filter((requestClass) => findIn(current, requestClass.id));
+  const scaled = scaleShares(staying, Math.max(0, 1 - returnedShare));
+  return restored.map((requestClass) => findIn(scaled, requestClass.id) ?? requestClass);
+};
+
 /**
  * The workload with one more class, which takes 1/(n+1) of the headline rate beside the n classes
  * with a share. Each of them keeps its ratio to the others, so the headline rate of shares that
