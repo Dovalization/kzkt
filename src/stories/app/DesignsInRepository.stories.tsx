@@ -4,6 +4,7 @@ import { DesignsInRepository } from "@/components/git-provider/designs-in-reposi
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
+import type { DesignStanding } from "@/workspace/storage/listed-designs";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -62,7 +63,51 @@ const scan = (over: Partial<RepositoryScan> = {}): RepositoryScan => ({
   ...over,
 });
 
+const AT_PROVIDER: DesignStanding = {
+  work: undefined,
+  place: "at-provider",
+  branch: undefined,
+  openOn: undefined,
+};
+
 export const Default: Story = { args: { scan: scan(), repository: REPOSITORY } };
+
+/** Each way in which a design here is not as the provider has it. One with no mark is. */
+export const WithWorkHere: Story = {
+  args: {
+    repository: REPOSITORY,
+    scan: scan({
+      designs: ["checkout", "ingest", "orders", "refunds", "sale-prep", "search"].map((name) => ({
+        designPath: `${name}.design.yaml`,
+        designName: name,
+        title: name,
+        broken: false,
+      })),
+    }),
+    standings: new Map<string, DesignStanding>([
+      ["ingest.design.yaml", { ...AT_PROVIDER, work: "uncommitted" }],
+      ["orders.design.yaml", { ...AT_PROVIDER, work: "not-pushed" }],
+      ["refunds.design.yaml", { ...AT_PROVIDER, work: "uncommitted", place: "only-here" }],
+      ["sale-prep.design.yaml", { ...AT_PROVIDER, branch: "sale", openOn: "sale" }],
+      ["search.design.yaml", { ...AT_PROVIDER, work: "not-pushed", place: "deleted-at-provider" }],
+    ]),
+  },
+  play: async ({ canvas }) => {
+    for (const mark of [
+      "Uncommitted",
+      "Only in this browser",
+      "sale",
+      "Deleted in the repository",
+    ]) {
+      await expect(canvas.getByText(mark)).toBeVisible();
+    }
+    await expect(canvas.getAllByText("Not pushed")).toHaveLength(2);
+    await expect(canvas.getByRole("link", { name: /sale-prep/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\?branch=sale$/),
+    );
+  },
+};
 
 /**
  * A repository with no designs in it, which is most repositories.
