@@ -6,6 +6,7 @@ import { ConnectNoticeListener } from "@/components/git-provider/connect-notice-
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { env } from "@/shared/infra/env";
+import { HAS_DESIGNS_SCRIPT } from "@/shared/lib/has-designs";
 import { buildVersionMetadata } from "@/shared/lib/version";
 
 import { fontVariables } from "./fonts";
@@ -52,7 +53,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={fontVariables}>
+    // The script in the head marks this element before React reads it.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: HAS_DESIGNS_SCRIPT }} />
+      </head>
       <body>
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster />

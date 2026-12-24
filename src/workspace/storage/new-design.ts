@@ -6,7 +6,6 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { withDescription } from "@/design/with-description";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
@@ -62,7 +61,6 @@ export const createDesignInRepository = async ({
   branch,
   designPath,
   title,
-  description,
   author,
 }: {
   workspaceId: string;
@@ -72,8 +70,6 @@ export const createDesignInRepository = async ({
   designPath: string;
   /** What it is called on the canvas. */
   title: string;
-  /** Left out of the file when blank. */
-  description?: string;
   author: { name: string; email: string };
 }): Promise<{ design: string }> => {
   const repositoryId = toRepositoryId(origin);
@@ -85,10 +81,7 @@ export const createDesignInRepository = async ({
     throw new AppFailure("name-taken", { designName: toDesignName(designPath) });
   }
 
-  const design = withDescription(
-    buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design"),
-    description,
-  );
+  const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
 
   await writeFile(

@@ -24,8 +24,8 @@ interface StartingDesignInput {
 
 /**
  * What `/designs/new` makes. Every new design gets a drawn name and the title of that name, a blank
- * one and one from a starter alike. A design from a starter keeps the starter's title as its
- * description, and has no `scenarioId`, so its findings show.
+ * one and one from a starter alike. A design from a starter has no description and no `scenarioId`,
+ * so its findings show.
  */
 export const startingDesign = ({
   starter,
@@ -41,7 +41,7 @@ export const startingDesign = ({
     return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
   }
 
-  const design = { ...buildStarterDesign(starter), title, meta: { description: starter.title } };
+  const design = { ...buildStarterDesign(starter), title };
   return { name, design, workload: starter.workload };
 };
 

@@ -72,10 +72,8 @@ describe("a design from a starter", () => {
     ).toBe(blank.name);
   });
 
-  it("holds the starter's title as its description, and nothing else of the brief", () => {
-    const started = start();
-
-    expect(started.design.meta).toEqual({ description: starter.title });
+  it("has no description, which a person writes", () => {
+    expect(start().design).not.toHaveProperty("meta");
   });
 
   it("keeps the starter's workload and nodes, and has no scenario", () => {

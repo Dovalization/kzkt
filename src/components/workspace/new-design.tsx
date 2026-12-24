@@ -21,7 +21,6 @@ import {
 import { FailureMessage } from "@/components/ui/failure-message";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
-import { DescriptionField } from "@/components/workspace/description-field";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
@@ -142,7 +141,6 @@ export function NewDesign({
 
   const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
   /** Why the repositories are not in the list. */
@@ -244,12 +242,10 @@ export function NewDesign({
           branch: chosen.defaultBranch,
           designPath: toDesignPathFromTitle(title),
           title,
-          description,
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
       : createDesignWithoutRemote(workspaceId, {
           title,
-          description,
           author,
           createId: () => crypto.randomUUID(),
         }).then(({ design }) => sceneHref.localDesign(store.addressSegment, design));
@@ -348,12 +344,6 @@ export function NewDesign({
               {failure.error.reason} {failure.error.nextStep}
             </p>
           )}
-
-          <DescriptionField
-            value={description}
-            isReadOnly={isCreating}
-            onValueChange={setDescription}
-          />
 
           <div
             role="radiogroup"

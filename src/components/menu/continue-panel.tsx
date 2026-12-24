@@ -28,8 +28,8 @@ const ROW_CLASS = "grid gap-3.5 p-4 sm:grid-cols-3";
 /**
  * The last designs opened in this browser, for the session that reads the page.
  *
- * It reads the disk after mount, so the server and the first paint show a skeleton of the same
- * height as the cells.
+ * It reads the disk after mount. Until then, a browser with a design shows a skeleton of the same
+ * height as the cells, and one without shows the room that "No designs yet" takes.
  */
 export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
   const listing = useRecentDesigns(stores, SHOWN_COUNT);
@@ -47,12 +47,15 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
       {listing.kind === "reading" && (
         <div
           role="status"
-          className={ROW_CLASS}
+          className={cn(ROW_CLASS, "min-h-16 p-0 in-data-[has-designs]:p-4")}
           aria-busy="true"
           aria-label="Reading recent designs"
         >
           {[0, 1, 2].map((card) => (
-            <Skeleton key={card} className={cn("rounded-[10px]", CARD_HEIGHT)} />
+            <Skeleton
+              key={card}
+              className={cn("hidden rounded-[10px] in-data-[has-designs]:block", CARD_HEIGHT)}
+            />
           ))}
         </div>
       )}
