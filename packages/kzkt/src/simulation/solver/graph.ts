@@ -520,20 +520,26 @@ const findDivergingCycle = (
     return kept.length === nodeIds.length ? kept : keepOnCycles(kept);
   };
 
-  // The nodes that a growing node reaches and that reach it back, so a second cycle that settles is left out.
-  const keepGrowingLoops = (onCycles: readonly string[]): readonly string[] => {
+  // The nodes that a diverging node reaches and that reach it back, so a cycle that settles is left out.
+  const keepDivergingLoops = (onCycles: readonly string[]): readonly string[] => {
     const remaining = new Set(onCycles);
     const between = edges.filter(
       ({ from, to }) => remaining.has(from.nodeId) && remaining.has(to.nodeId),
     );
-    const reach = (start: string, isForward: boolean): ReadonlySet<string> => {
+    const listTargets = (nodeId: string): readonly string[] =>
+      between.filter(({ from }) => from.nodeId === nodeId).map(({ to }) => to.nodeId);
+    const listSources = (nodeId: string): readonly string[] =>
+      between.filter(({ to }) => to.nodeId === nodeId).map(({ from }) => from.nodeId);
+    const collectReached = (
+      start: string,
+      listNext: (nodeId: string) => readonly string[],
+    ): ReadonlySet<string> => {
       const reached = new Set([start]);
       const visit = (nodeId: string): void => {
-        for (const { from, to } of between) {
-          const [near, far] = isForward ? [from.nodeId, to.nodeId] : [to.nodeId, from.nodeId];
-          if (near !== nodeId || reached.has(far)) continue;
-          reached.add(far);
-          visit(far);
+        for (const next of listNext(nodeId)) {
+          if (reached.has(next)) continue;
+          reached.add(next);
+          visit(next);
         }
       };
       visit(start);
@@ -541,9 +547,9 @@ const findDivergingCycle = (
     };
     const kept = new Set<string>();
     for (const nodeId of onCycles.filter(isDiverging)) {
-      const downstream = reach(nodeId, true);
-      for (const upstream of reach(nodeId, false)) {
-        if (downstream.has(upstream)) kept.add(upstream);
+      const reachedFromIt = collectReached(nodeId, listTargets);
+      for (const reachingIt of collectReached(nodeId, listSources)) {
+        if (reachedFromIt.has(reachingIt)) kept.add(reachingIt);
       }
     }
     return onCycles.filter((nodeId) => kept.has(nodeId));
@@ -552,9 +558,9 @@ const findDivergingCycle = (
   const unlimited = [...nodes]
     .filter(([, entry]) => entry.resolved.replicaCapacityRps <= 0)
     .map(([nodeId]) => nodeId);
-  const unlimitedLoop = keepGrowingLoops(keepOnCycles(unlimited));
+  const unlimitedLoop = keepDivergingLoops(keepOnCycles(unlimited));
   if (unlimitedLoop.length > 0) return { kind: "unlimited", nodeIds: unlimitedLoop };
-  const limitedLoop = keepGrowingLoops(keepOnCycles([...nodes.keys()]));
+  const limitedLoop = keepDivergingLoops(keepOnCycles([...nodes.keys()]));
   return limitedLoop.length > 0 ? { kind: "limited", nodeIds: limitedLoop } : undefined;
 };
 
