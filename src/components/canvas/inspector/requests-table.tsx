@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,12 +15,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useTextBuffer } from "../use-text-buffer";
 
 import type { RequestClass } from "kzkt/simulation/workload";
+import type { SyntheticEvent } from "react";
 
 interface Option {
   value: string;
@@ -119,6 +123,12 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
   const isShare = "share" in requestClass.traffic;
   const name = requestClass.label || "Unnamed request";
 
+  // The note with the whole name is for a name that its cell cuts, and for no other.
+  const [isNameCut, setNameCut] = useState(false);
+  const handleNameSeen = (event: SyntheticEvent<HTMLInputElement>): void => {
+    setNameCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth);
+  };
+
   const getAmount = (): number => {
     if ("share" in requestClass.traffic) return sharePercent(requestClass.traffic.share);
     return typeof requestClass.traffic.rps === "number" ? requestClass.traffic.rps : 0;
@@ -144,16 +154,24 @@ function RequestRow({ requestClass, entryOptions, onChange, onRemove }: RequestR
   return (
     <tr className="group/request border-t border-border">
       <td className="p-0">
-        <input
-          type="text"
-          aria-label="Request name"
-          title={requestClass.label}
-          value={requestClass.label}
-          onChange={(event) => {
-            onChange({ ...requestClass, label: event.target.value });
-          }}
-          className={`${CELL_FIELD} text-ellipsis`}
-        />
+        <Tooltip disabled={!isNameCut}>
+          <TooltipTrigger
+            render={
+              <input
+                type="text"
+                aria-label="Request name"
+                value={requestClass.label}
+                onChange={(event) => {
+                  onChange({ ...requestClass, label: event.target.value });
+                }}
+                onPointerEnter={handleNameSeen}
+                onFocus={handleNameSeen}
+                className={`${CELL_FIELD} text-ellipsis`}
+              />
+            }
+          />
+          <TooltipContent>{requestClass.label}</TooltipContent>
+        </Tooltip>
       </td>
       <td className={CELL}>
         <CellSelect
