@@ -115,7 +115,7 @@ test.describe("the pages a visitor reaches", () => {
     await expectNoViolations(page, "a scenario that does not exist");
 
     await page.goto("/designs/local/public/does-not-exist");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("has no design called");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design not found");
     await expectNoViolations(page, "a design that does not exist");
 
     await page.goto("/designs/new");

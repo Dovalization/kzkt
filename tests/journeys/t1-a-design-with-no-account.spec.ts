@@ -134,7 +134,7 @@ test.describe("a visitor", () => {
     });
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
-    await expect(page.locator("pre").filter({ hasText: /TypeError/ })).toBeVisible();
+    await expect(page.getByText("TypeError", { exact: true })).toBeVisible();
     await expect(page.getByText(/Your edits are saved as you make them/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
     await expect
@@ -177,7 +177,7 @@ test.describe("a signed-in user", () => {
     await expect(page.getByText("Moved to My local designs")).toBeVisible();
     expect(await isPageMarked(page)).toBe(true);
     await page.goto(`/designs/local/public/${name}`);
-    await expect(page.getByText(`This browser has no design called ${name}.`)).toBeVisible();
+    await expect(page.getByText(`${name} is not in this browser.`)).toBeVisible();
   });
 
   test("renames a design in My local designs, and its address follows with no reload", async ({

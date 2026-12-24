@@ -151,6 +151,17 @@ export const CATALOGUE = {
     writeNextStep: WAIT,
     actions: ["retry"],
   },
+  /** A design file of another version, or one that somebody changed by hand. */
+  "file-unreadable": {
+    writeReason: () => "This version of the app cannot read the file.",
+    writeNextStep: () => "Download it to keep what is in it.",
+    actions: ["download"],
+  },
+  "branch-missing": {
+    writeReason: ({ branch }) => `This repository has no branch called ${branch}.`,
+    writeNextStep: () => "Open the design from the list of designs.",
+    actions: ["open-designs"],
+  },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",
     writeNextStep: () => "Reload the page to see what is there now.",
