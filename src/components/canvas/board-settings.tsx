@@ -70,7 +70,7 @@ export function BoardSettings() {
         </Tooltip>
       </TooltipProvider>
 
-      <PopoverContent align="start" className="gap-0 overflow-hidden p-0 ring-border">
+      <PopoverContent align="start" className="w-80 gap-0 overflow-hidden p-0 ring-border">
         <PanelCardHeader>
           <PopoverTitle render={<PanelCardTitle />}>{LABEL}</PopoverTitle>
         </PanelCardHeader>
