@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt` reads a design file that starts with a byte-order mark.** It did not see such a file as
+  a design, so `check` passed a folder that holds a broken one. A build can go red with no change
+  to the design. `kzkt fmt` removes the mark.
 - **`kzkt solve` says where a figure comes from in other words.** A figure that an import chose is
   "filled in by the import", and a figure that you set is "set by you". The line read "assumed" and
   "stated" before. The keys in a design file do not change.
