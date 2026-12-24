@@ -13,7 +13,7 @@ meaning: >-
 
 howToFix: >-
   Draw an edge from the caller to the store for the writes. Then untick the
-  write request class under Carries on this edge. If the writes keep the cache
+  write request under Requests on this edge. If the writes keep the cache
   warm on purpose, leave it.
 
 match:

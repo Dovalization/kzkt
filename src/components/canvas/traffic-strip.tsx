@@ -6,16 +6,15 @@ import { getNodeDisplayName } from "kzkt/design/display-name";
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import {
   toSimpleWorkload,
-  withClientWriteShare,
   withEntryNode,
+  withoutRpsSource,
   withRps,
 } from "kzkt/simulation/workload";
 import { ChevronDown, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Noted } from "@/components/ui/noted";
-import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
@@ -25,8 +24,8 @@ import { HeadroomPins } from "./headroom-pins";
 import { useHeadroom } from "./headroom-provider";
 import { formatHeadroomRange } from "./headroom-range-words";
 import { BaseRateInput } from "./inspector/base-rate-input";
+import { BaseRatePanel } from "./inspector/base-rate-panel";
 import { FieldSelect } from "./inspector/field-select";
-import { ReadWriteSlider } from "./inspector/read-write-slider";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
@@ -132,26 +131,24 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
-  const isRateAssumed = workload.provenance?.rps?.source === "assumed";
+  const rateSource = workload.provenance?.rps?.source;
+  const isRateAssumed = rateSource === "assumed";
   const readout = `${formatFactor(trafficFactor)} = ${formatRps(solution.system.totalRps)} rps`;
   const requestClassesText = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
-    : `${String(workload.requestClasses.length)} request classes`;
+    : `${String(workload.requestClasses.length)} requests`;
   const sourceOptions = nodes.map((node) => ({
     value: node.id,
     label: getNodeDisplayName(node.id, { nodes }, components),
   }));
   const isLocked = scenario !== undefined;
 
-  // From the store at the moment of the write, not from `workload`: that is the SOLVED input, one
-  // worker reply behind, and spreading it wrote back a rate typed a moment before.
-  const writeShare = (share: number): void => {
-    const current = store.getState().workload;
-    const currentSimple = toSimpleWorkload(current);
-    if (!currentSimple) return;
-    store.getState().setWorkload(withClientWriteShare(current, currentSimple.source, share));
+  const handleConfirmRate = (): void => {
+    store.getState().setWorkload(withoutRpsSource(store.getState().workload));
   };
 
+  // From the store at the moment of the write, not from `workload`: that is the SOLVED input, one
+  // worker reply behind, and spreading it wrote back a rate typed a moment before.
   const setSource = (source: string): void => {
     const current = store.getState().workload;
     if (!toSimpleWorkload(current)) return;
@@ -207,21 +204,17 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
         <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
             <span className="flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
-              <label htmlFor={baseRateId}>Base rate</label>
-              {isRateAssumed && (
-                <Noted note={ASSUMED_RATE_NOTE} className="flex items-center gap-1">
-                  <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
-                  filled in
-                </Noted>
-              )}
+              <BaseRatePanel source={rateSource} onConfirm={handleConfirmRate} />
+              <label htmlFor={baseRateId} className="sr-only">
+                Base rate
+              </label>
+              {isRateAssumed && <Noted note={ASSUMED_RATE_NOTE}>filled in</Noted>}
             </span>
             <BaseRateField id={baseRateId} disabled={isLocked} />
           </div>
 
           <div className="flex w-56 flex-col gap-1">
-            <span className="flex h-5 items-center text-sm text-muted-foreground">
-              Request classes
-            </span>
+            <span className="flex h-5 items-center text-sm text-muted-foreground">Requests</span>
             <Popover>
               <PopoverTrigger
                 render={
@@ -237,36 +230,31 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
                 <ChevronDown aria-hidden className="size-3.5 shrink-0" />
               </PopoverTrigger>
               <PopoverContent
-                aria-label="Request classes"
+                aria-label="Requests"
                 align="start"
-                className="max-h-(--available-height) w-96 gap-0 overflow-hidden p-0 ring-border"
+                className="max-h-(--available-height) w-auto gap-0 overflow-hidden p-0 ring-border"
               >
                 <PanelCardHeader>
-                  <PopoverTitle render={<PanelCardTitle />}>Request classes</PopoverTitle>
+                  <PopoverTitle render={<PanelCardTitle />}>Requests</PopoverTitle>
                 </PanelCardHeader>
-                <PanelCardBody className="min-h-0 gap-4 overflow-y-auto">
+                <div className="min-h-0 overflow-y-auto">
                   {isLocked && (
-                    <p className="text-muted-foreground">
+                    <p className="px-4 pt-4 text-muted-foreground">
                       Fixed by <span className="text-foreground">{scenario.title}</span> — not
                       editable while it is active.
                     </p>
                   )}
-                  {simple && (
-                    <ReadWriteSlider
-                      writeShare={simple.writeShare}
-                      disabled={isLocked}
-                      onWriteShareChange={writeShare}
-                    />
-                  )}
                   <WorkloadPanel />
-                </PanelCardBody>
+                </div>
               </PopoverContent>
             </Popover>
           </div>
 
           {simple && (
             <label className="flex w-56 flex-col gap-1">
-              <span className="flex h-5 items-center text-sm text-muted-foreground">Enters at</span>
+              <span className="flex h-5 items-center text-sm text-muted-foreground">
+                Entry point
+              </span>
               <FieldSelect
                 value={simple.source}
                 options={sourceOptions}

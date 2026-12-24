@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 interface ScenarioWorkloadPanelProps {
   scenario: Scenario;
-  sourceOptions: readonly { id: string; label: string }[];
+  entryOptions: readonly { value: string; label: string }[];
 }
 
 /**
@@ -18,10 +18,11 @@ interface ScenarioWorkloadPanelProps {
  * its own line because you can open it, and a number you cannot change does
  * not. `disabled` controls were the alternative and read as something to try.
  */
-export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkloadPanelProps) {
+export function ScenarioWorkloadPanel({ scenario, entryOptions }: ScenarioWorkloadPanelProps) {
   const { workload } = scenario;
   const simple = toSimpleWorkload(workload);
-  const sourceLabel = (id: string) => sourceOptions.find((option) => option.id === id)?.label ?? id;
+  const findEntryLabel = (id: string) =>
+    entryOptions.find((option) => option.value === id)?.label ?? id;
 
   return (
     <section className="flex flex-col gap-2">
@@ -30,7 +31,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
       </Row>
 
       {simple ? (
-        <Row label="Enters at">{sourceLabel(simple.source)}</Row>
+        <Row label="Entry point">{findEntryLabel(simple.source)}</Row>
       ) : (
         workload.requestClasses.map((requestClass) => (
           <div
@@ -44,7 +45,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             />
             <span className="flex-1 text-sm">{requestClass.label}</span>
             <span className="text-sm text-muted-foreground">
-              {sourceLabel(requestClass.entryNodeId)}
+              {findEntryLabel(requestClass.entryNodeId)}
             </span>
           </div>
         ))

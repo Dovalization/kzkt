@@ -135,7 +135,7 @@ describe("the traffic strip, over the header and the inspector", () => {
 
     type(strip.getByRole("spinbutton", { name: "Base rate" }), "10000");
     await frame.user.click(strip.getByRole("button", { name: /% reads/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Request classes" });
+    const dialog = await screen.findByRole("dialog", { name: "Requests" });
     fireEvent.change(within(dialog).getByRole("slider", { name: /Reads \/ writes/ }), {
       target: { value: "98" },
     });
@@ -205,8 +205,8 @@ describe("the traffic strip, over the header and the inspector", () => {
     const frame = openFrame();
     const strip = within(await frame.openTraffic());
     await frame.user.click(strip.getByRole("button", { name: /% reads/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Request classes" });
-    await frame.user.click(screen.getByRole("button", { name: "Customise request classes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Requests" });
+    await frame.user.click(screen.getByRole("button", { name: "Split further" }));
     return { frame, dialog };
   };
 
@@ -219,21 +219,21 @@ describe("the traffic strip, over the header and the inspector", () => {
       remove.focus();
     });
     await frame.user.keyboard("{Enter}");
-    const question = await screen.findByRole("dialog", { name: "Remove this request class?" });
+    const question = await screen.findByRole("dialog", { name: "Remove this request?" });
     await waitFor(() => {
       expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus();
     });
     await frame.user.keyboard("{Enter}");
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Remove this request class?" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Remove this request?" })).toBeNull();
     });
     expect(countClasses()).toBe(2);
 
     const edgesBefore = frame.readDesign().edges;
     await frame.user.click(screen.getByRole("button", { name: "Remove Order status" }));
-    const again = await screen.findByRole("dialog", { name: "Remove this request class?" });
+    const again = await screen.findByRole("dialog", { name: "Remove this request?" });
     expect(again).toHaveTextContent("Undo brings it back.");
-    await frame.user.click(within(again).getByRole("button", { name: "Remove request class" }));
+    await frame.user.click(within(again).getByRole("button", { name: "Remove request" }));
     expect(countClasses()).toBe(1);
 
     act(() => {
@@ -245,35 +245,33 @@ describe("the traffic strip, over the header and the inspector", () => {
 
   it("D2.2: a new request class takes a share of the same traffic, on the paths of the first", async () => {
     const { frame, dialog } = await openRequestClasses();
-    await frame.user.click(screen.getByRole("button", { name: "Add a request class" }));
+    await frame.user.click(screen.getByRole("button", { name: "Add a request" }));
 
     const shares = frame
       .readWorkload()
       .requestClasses.map((each) => ("share" in each.traffic ? each.traffic.share : 0));
     expect(shares).toHaveLength(3);
     expect(shares.reduce((total, share) => total + share, 0)).toBeCloseTo(1);
-    expect(dialog).toHaveTextContent("Its edge settings start as a copy of Checkout.");
+    expect(dialog).toHaveTextContent(
+      "A new request starts with the settings of Checkout on every connection.",
+    );
 
     // Checkout alone calls the payments service.
     frame.selectEdge("checkout-payments");
-    expect(readCarried()).toEqual(["Carries Checkout", "Carries New request class"]);
+    expect(readCarried()).toEqual(["Carries Checkout", "Carries New request"]);
   });
 
   it("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async () => {
     const { frame, dialog } = await openRequestClasses();
-    await frame.user.click(screen.getByRole("button", { name: "Add a request class" }));
-    const bases = within(dialog)
-      .getAllByRole("combobox")
-      .filter((each) => each.textContent?.includes("Share of rps"));
-    await frame.user.click(bases.at(-1) ?? dialog);
-    await frame.user.click(await screen.findByRole("option", { name: "Fixed rate" }));
-    type(within(dialog).getAllByRole("spinbutton").at(-1) ?? dialog, "500");
+    await frame.user.click(screen.getByRole("button", { name: "Add a request" }));
+    await frame.user.click(
+      within(dialog).getByRole("combobox", { name: "Unit of the share of New request" }),
+    );
+    await frame.user.click(await screen.findByRole("option", { name: "rps" }));
+    type(within(dialog).getByRole("spinbutton", { name: "Share of New request" }), "500");
     const readEntry = (label: string) =>
       document.querySelector(`header.traffic-bar [title="${label}"]`)?.textContent ?? "";
-    const [fixedBefore, growingBefore] = [
-      readEntry("New request class"),
-      readEntry("Order status"),
-    ];
+    const [fixedBefore, growingBefore] = [readEntry("New request"), readEntry("Order status")];
 
     expect(fixedBefore).toContain("fixed");
     expect(growingBefore).not.toContain("fixed");
@@ -282,13 +280,13 @@ describe("the traffic strip, over the header and the inspector", () => {
     });
 
     expect(readEntry("Order status")).not.toBe(growingBefore);
-    expect(readEntry("New request class")).toBe(fixedBefore);
+    expect(readEntry("New request")).toBe(fixedBefore);
   });
 });
 
 /** The request classes that the selected edge carries, by the names of their boxes. */
 const readCarried = (): (string | null)[] =>
-  within(screen.getByRole("group", { name: "Request classes" }))
+  within(screen.getByRole("group", { name: "Requests" }))
     .getAllByRole("checkbox", { checked: true })
     .map((box) => box.getAttribute("aria-label") ?? box.textContent);
 

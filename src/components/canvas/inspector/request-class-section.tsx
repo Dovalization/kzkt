@@ -138,15 +138,11 @@ export function RequestClassSection({
 
   return (
     <>
-      <SettingGroup heading="Request classes">
-        <SettingLine
-          label="Request classes"
-          isWide
-          about={[{ name: "Carries", help: carriesHelp }]}
-        >
+      <SettingGroup heading="Requests">
+        <SettingLine label="Requests" isWide about={[{ name: "Carries", help: carriesHelp }]}>
           <div
             role="group"
-            aria-label="Request classes"
+            aria-label="Requests"
             className="-mx-2 flex min-w-0 flex-1 flex-col gap-0.5"
           >
             {requestClasses.map((requestClass) => {

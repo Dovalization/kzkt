@@ -52,7 +52,7 @@ describe("the split slider of the traffic bar", () => {
     await frame.openTraffic();
     const workload = frame.readWorkload();
     const enterAt = async (node: string) => {
-      await frame.user.click(screen.getByRole("combobox", { name: /Enters at/ }));
+      await frame.user.click(screen.getByRole("combobox", { name: /Entry point/ }));
       await frame.user.click(await screen.findByRole("option", { name: node }));
     };
 

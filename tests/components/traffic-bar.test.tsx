@@ -232,7 +232,7 @@ describe("what the bar gives up as it narrows", () => {
 
     expect(
       screen.getByText(
-        /^The request class with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that are answered\.$/,
+        /^The request with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that are answered\.$/,
       ),
     ).toBeTruthy();
   });
@@ -244,6 +244,6 @@ describe("what the bar gives up as it narrows", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.getByText(/^The request class with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
+    expect(screen.getByText(/^The request with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
   });
 });

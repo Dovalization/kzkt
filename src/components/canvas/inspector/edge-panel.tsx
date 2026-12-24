@@ -78,7 +78,7 @@ const LINK_NAME: Record<LinkKey, string> = {
 };
 
 const RETRY_NOTE = "Marks the attempts and the retry budget together.";
-const CARRIES_HELP = "Untick to route a request class around this edge, as writes past a cache.";
+const CARRIES_HELP = "Untick to route a request around this edge, as writes past a cache.";
 /** An import's mark on the call or the direction is confirmed, and nothing else is offered. */
 const CONFIRM_ONLY: readonly ChosenSource[] = ["stated"];
 const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
@@ -301,7 +301,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     const carried = carriedIds.filter((id) => ticked.has(id));
     patchEdge(
       { carries: carried.length === carriedIds.length ? undefined : carried },
-      "changed which request classes this edge carries",
+      "changed which requests this edge carries",
     );
   };
 
@@ -324,7 +324,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       () => {
         writeCarries(requestClassId, isCarried);
       },
-      { title: `Requests of class ${requestClassLabel} no longer take ${edgeName}.` },
+      { title: `${requestClassLabel} requests no longer take ${edgeName}.` },
     );
   };
 
@@ -656,7 +656,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           link={link}
         />
       ) : (
-        <SettingGroup heading="Request classes">
+        <SettingGroup heading="Requests">
           {/*
             With one class that is not a plain read/write mix, there is no choice
             to make: "carries: [x] User traffic" can only stop all traffic.
@@ -768,5 +768,5 @@ const describeDefaultCarries = (
   if (!isDefaultAmongFilters) return undefined;
 
   const carried = arriving.length === 2 ? "both" : `all ${arriving.length.toString()}`;
-  return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
+  return `Carries ${carried} requests, the default. Other edges from ${sourceName} carry fewer.`;
 };

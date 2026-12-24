@@ -95,7 +95,7 @@ export function TrafficBar() {
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
   const slowestClassDrop = hasVisibleErrors ? DROP_SLOWEST_CLASS_BESIDE_SHARE : DROP_SLOWEST_CLASS;
-  const slowestTitle = slowestName && `The request class with the slowest p99 is ${slowestName}.`;
+  const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
     hasVisibleErrors &&
     `The p50 and the p99 are of the ${answeredText} of the requests that are answered.`;

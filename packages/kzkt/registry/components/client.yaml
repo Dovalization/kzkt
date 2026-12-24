@@ -7,7 +7,7 @@ fixedReplicas: true
 summary: >-
   Your own users or apps, sending requests in. Every design starts with one.
 
-  Every request class names the node it enters at. A new design is seeded with
+  Every request names its entry point. A new design is seeded with
   one of these because contextual insertion cannot place the first node.
 
 searchTerms:
