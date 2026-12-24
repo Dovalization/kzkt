@@ -20,7 +20,9 @@ import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { env } from "@/shared/infra/env";
 import { plural } from "@/shared/lib/format";
+import { toDesignLockName } from "@/workspace/storage/design-turn";
 
+import { useDesignTurn } from "./design-turn-context";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
@@ -169,6 +171,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
+  const turn = useDesignTurn();
 
   /*
    * Where a repository-backed design stands with its repository, and the
@@ -386,6 +389,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         binding.current = null;
         // It stops listening at once, and the next binding of this store waits for its writes.
         lastWrites.current = running.drain();
+        // Another tab gets the design after them, a sync that still runs included.
+        turn?.keepUntil(lastWrites.current);
         finishMove();
       };
     }
@@ -412,7 +417,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
 
     return undefined;
-  }, [store, unwritten, scene, home, boundHome, router]);
+  }, [store, unwritten, scene, home, boundHome, router, turn]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;
@@ -443,6 +448,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     try {
       await running?.drain();
       const to = await moveFiles(from);
+      await turn?.moveTo(toDesignLockName(to));
       setBoundHome({ home: to, isAfterMove: true });
       return { kind: "moved", home: to };
     } catch (error) {

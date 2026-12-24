@@ -13,6 +13,8 @@ import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
 import { DesignNotice } from "@/components/workspace/design-notice";
+import { OneTab } from "@/components/workspace/one-tab";
+import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -43,7 +45,17 @@ type Opened =
   | { kind: "unreachable" }
   | { kind: "unreadable"; text: string; reason: string };
 
-export function RepositoryDesign({
+export function RepositoryDesign(props: RepositoryDesignProps) {
+  const { workspaceId, repositoryId, designPath, design } = props;
+  const lockName = toDesignLockName({ workspaceId, repositoryId, designPath });
+  return (
+    <OneTab thing="design" lockName={lockName} label={design}>
+      <RepositoryDesignInTurn {...props} />
+    </OneTab>
+  );
+}
+
+function RepositoryDesignInTurn({
   workspaceId,
   repositoryId,
   origin,

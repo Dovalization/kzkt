@@ -14,6 +14,8 @@ import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
 import { DesignNotice } from "@/components/workspace/design-notice";
+import { OneTab } from "@/components/workspace/one-tab";
+import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -49,7 +51,17 @@ type Opened =
   | { kind: "failed"; reason: string }
   | { kind: "unreadable"; text: string; reason: string };
 
-export function LocalDesign({
+export function LocalDesign(props: LocalDesignProps) {
+  const { workspaceId, design } = props;
+  const lockName = toDesignLockName({ workspaceId, designPath: toDesignPath(design) });
+  return (
+    <OneTab thing="design" lockName={lockName} label={design}>
+      <LocalDesignInTurn {...props} />
+    </OneTab>
+  );
+}
+
+function LocalDesignInTurn({
   workspaceId,
   design,
   author,
