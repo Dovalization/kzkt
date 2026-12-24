@@ -62,11 +62,12 @@ const NOTHING_MEASURED = "—";
  * that goes is still read aloud: `sr-only` leaves it in the accessibility tree, and `hidden` would take
  * it out. Its slot shrinks with it.
  */
-const DROP_SLOWEST_CLASS = "@max-[1068px]:sr-only";
-const DROP_P50 = "@max-[891px]:sr-only";
-const DROP_ERRORS_WORD = "@max-[804px]:sr-only";
-const CLOSE_GAP_COLUMN = "@max-[763px]:gap-x-2";
-const CLOSE_GAP_READINGS = "@max-[763px]:gap-2";
+const DROP_SLOWEST_CLASS = "@max-[1096px]:sr-only";
+const AFTER_THE_NAME = "ml-3.5 @max-[1096px]:ml-0";
+const DROP_P50 = "@max-[905px]:sr-only";
+const DROP_ERRORS_WORD = "@max-[818px]:sr-only";
+const CLOSE_GAP_COLUMN = "@max-[777px]:gap-x-2";
+const CLOSE_GAP_READINGS = "@max-[777px]:gap-2";
 
 /** A longer request name is cut with a mark, and the note on the readings gives it whole. */
 const SLOWEST_NAME_MAX_LENGTH = 16;
@@ -190,13 +191,14 @@ export function TrafficBar() {
                 </span>
               </span>
             )}
-            <span className={DROP_P50} data-figure="p50">
+            {/* Apart from the name, as three readings. A name that the bar gives up leaves no room. */}
+            <span className={cn(slowestName && AFTER_THE_NAME, DROP_P50)} data-figure="p50">
               p50{" "}
               <LiveFigure width={6} align="right">
                 {p50Text}
               </LiveFigure>
             </span>
-            <span data-figure="p99">
+            <span className="ml-3.5" data-figure="p99">
               p99{" "}
               <LiveFigure width={6} align="right">
                 {p99Text}

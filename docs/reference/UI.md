@@ -83,9 +83,9 @@ and `InspectorSheetButton`. `src/stories/canvas/PageWidths.stories.tsx` checks t
 390 px.
 
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
-The bar is a container, and its own width decides. Below 1,068 px it drops "Slowest" and the
-request name. Below 891 px it drops the p50. Below 804 px it drops the word "errors" and keeps
-the red share. Below 763 px the gap between the pieces goes from 16 px to 8 px.
+The bar is a container, and its own width decides. Below 1,096 px it drops "Slowest" and the
+request name. Below 905 px it drops the p50. Below 818 px it drops the word "errors" and keeps
+the red share. Below 777 px the gap between the pieces goes from 16 px to 8 px.
 
 Each figure has a place of a fixed width, so a run of the traffic moves nothing. A request name
 longer than 16 characters is cut with a mark. The note on the readings keeps the whole name and

@@ -173,7 +173,7 @@ const loadedBar = (className: string) => [
   canvasHarness({ scene: designScene(), trafficFactor: 16, className }),
 ];
 
-/** From 1,068 px the bar says everything. */
+/** From 1,096 px the bar says everything. */
 export const AtFullWidth: Story = {
   decorators: loadedBar("w-[1100px]"),
   play: async ({ canvasElement }) => {
