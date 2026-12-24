@@ -1,5 +1,10 @@
 import { toDesignDocument } from "kzkt/design/format/document";
-import { describeSlip, findNearestName, withNearestName } from "kzkt/design/format/slips";
+import {
+  describeSlip,
+  findNearestName,
+  withNearestName,
+  withSlipValue,
+} from "kzkt/design/format/slips";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -81,6 +86,7 @@ describe("a file that somebody edited by hand", () => {
       kind: "unknown-entry",
       keyPath: ["workload", "requestClasses", "buy", "entryNodeId"],
       written: "cleint",
+      value: "cleint",
       nearestName: "client",
       isRepairable: true,
     });
@@ -163,6 +169,24 @@ describe("a repair", () => {
   it("leaves a file with no near name as it is", () => {
     const text = swap("title: A small shop", "title: A small shop\ndescription: x");
     expect(withNearestName(text, findSlip(text))).toBe(text);
+  });
+});
+
+describe("the value of a slip, in a file that is written since", () => {
+  const slip = findSlip(swap(EDGE, `${EDGE}    timeout: 200\n`));
+
+  it("comes under the nearest name", () => {
+    const text = withSlipValue(TEMPLATE, slip) ?? "";
+    const edgeId = slip.keyPath[1] ?? "";
+    expect(parseDesignText(text).document.edges[edgeId]?.timeoutMs).toBe(200);
+  });
+
+  it("does not come where somebody set that name since, or where the edge is gone", () => {
+    const taken = swap(EDGE, `${EDGE}    timeoutMs: 500\n`);
+    expect(withSlipValue(taken, slip)).toBeUndefined();
+    expect(
+      withSlipValue(TEMPLATE, { ...slip, keyPath: ["edges", "gone", "timeout"] }),
+    ).toBeUndefined();
   });
 });
 

@@ -68,6 +68,7 @@ import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
 import type { Repository } from "@/workspace/repository";
 import type { NodeLabelLookup } from "kzkt/design/changeset";
+import type { FileSlip } from "kzkt/design/format/slips";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
 export { initialSnapshot } from "./repository-snapshot";
@@ -121,6 +122,8 @@ export interface BindOptions {
   after?: Promise<void> | undefined;
   /** Of this store, and the same one for each binding of it. */
   unwritten: UnwrittenEdits;
+  /** What a file says and nothing reads, each time one comes to the board. */
+  onSlips?: (slips: readonly FileSlip[]) => void;
 }
 
 /** Long for a write, and short for a person: a disk that hangs must not keep the design closed. */
@@ -145,7 +148,7 @@ export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
-  { unwritten, keepsStore = false, after }: BindOptions,
+  { unwritten, keepsStore = false, after, onSlips = () => undefined }: BindOptions,
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
@@ -454,6 +457,8 @@ export const bindRepository = (
     }
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
+    const adopted = parseDesignFile(onDisk);
+    onSlips(adopted?.slips ?? []);
     if (onDisk === designText()) {
       await refresh();
       return;
@@ -465,7 +470,6 @@ export const bindRepository = (
       return;
     }
 
-    const adopted = parseDesignFile(onDisk);
     // A tree we cannot parse is not a tree to trust, and refusing to touch it
     // is the conservative end: the file stays exactly as it is, and the board
     // shows what the server sent rather than silently rewriting somebody's
@@ -631,6 +635,7 @@ export const bindRepository = (
       async () => {
         const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
         if (adopted === undefined) return;
+        onSlips(adopted.slips);
         const design = isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design;
         unwritten.load({ design, workload: adopted.workload });
         // The file has their cards and paths, and the board has the ones of this copy.
@@ -706,7 +711,9 @@ export const bindRepository = (
   /** Puts the file on the board after work that wrote over it, in the same turn. */
   const loadFile = async (): Promise<void> => {
     const file = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-    if (file) unwritten.load(file);
+    if (file === undefined) return;
+    onSlips(file.slips);
+    unwritten.load(file);
   };
 
   /**
@@ -763,6 +770,7 @@ export const bindRepository = (
     replayOnto: (text, baseText) => {
       const theirs = parseDesignFile(text);
       if (!theirs) return undefined;
+      onSlips(theirs.slips);
 
       const mine = store.getState();
       const base = parseDesignFile(baseText);

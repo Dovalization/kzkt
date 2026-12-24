@@ -12,6 +12,7 @@ import type * as RefsModule from "@/workspace/storage/refs";
 import type * as RemoteModule from "@/workspace/storage/remote";
 import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
 import type { Design } from "kzkt/design/design";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -173,8 +174,10 @@ const mount = async () => {
   const onNotApplied = vi.fn<(labels: readonly string[]) => void>();
   const home = { repositoryId, workspaceId, designPath: DESIGN, author: AUTHOR, remote };
   const unwritten = createUnwrittenEdits(store, onNotApplied);
+  const onSlips = vi.fn<(slips: readonly FileSlip[]) => void>();
   const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
     unwritten,
+    onSlips,
   });
   await binding.ready;
 
@@ -240,6 +243,7 @@ const mount = async () => {
     readDisk,
     findLabel,
     onNotApplied,
+    onSlips,
     unwritten,
     home,
     workload,
@@ -865,6 +869,42 @@ describe("a field that somebody goes on typing in", () => {
     expect(board.findReplicas()).toBe(120);
     store.getState().undo();
     expect(board.findReplicas()).toBe(1);
+    binding.stop();
+  });
+});
+
+describe("a line that nothing reads, in a version that arrives", () => {
+  const withSlip = (text: string) => text.replace(/^title: .*$/m, "title: Theirs\ncolour: red");
+  const SAID = [expect.objectContaining({ written: "colour" })];
+
+  it("is said for a sync and for the answers of the conflict dialog", async () => {
+    const { binding, design, toText, pushTheirs, onSlips, setLabel, expectOnDisk } = await mount();
+    await pushTheirs(withSlip(toText(design)));
+    expect(await binding.sync()).toBe("updated");
+    expect(onSlips).toHaveBeenLastCalledWith(SAID);
+
+    onSlips.mockClear();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine");
+    await pushTheirs(withSlip(toText({ ...design, scenarioId: "checkout.fan-out" })));
+    expect(await binding.sync()).toBe("diverged");
+    expect(onSlips).not.toHaveBeenCalled();
+    await binding.replayOntoTheirs();
+    expect(onSlips).toHaveBeenLastCalledWith(SAID);
+    binding.stop();
+  });
+
+  it("is said for a switch of branch", async () => {
+    const { binding, design, toText, home, onSlips } = await mount();
+    await binding.startBranch("other");
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, withSlip(toText(design)));
+    await commit(home.workspaceId, home.repositoryId, "A slip", AUTHOR);
+    await binding.switchTo("main");
+    onSlips.mockClear();
+
+    await binding.switchTo("other");
+    expect(onSlips).toHaveBeenCalledWith(SAID);
     binding.stop();
   });
 });
