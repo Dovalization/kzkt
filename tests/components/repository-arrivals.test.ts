@@ -473,6 +473,54 @@ describe("two people who work on two designs of one repository", () => {
     binding.stop();
   });
 
+  it("gives a way out where both changed another design as well", async () => {
+    const { binding, store, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    await repository.commitOther("Orders by me", "Mine on orders");
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders by Bea"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+
+    const { kept, otherDesigns } = await binding.takeTheirs();
+    expect(otherDesigns).toEqual(["systems/orders"]);
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(await repository.readOther()).toContain("Orders by Bea");
+    const { log } = await import("isomorphic-git");
+    const at = await openRepository(repository.home.workspaceId, repository.home.repositoryId);
+    const messages = (await log({ ...at, ref: kept ?? "" })).map(({ commit: { message } }) =>
+      message.trim(),
+    );
+    expect(messages.slice(0, 2)).toEqual(["Mine here", "Mine on orders"]);
+    binding.stop();
+  });
+
+  it("leaves the older steps of undo, also for an edit that is made meanwhile", async () => {
+    const { binding, store, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("one");
+    await expectOnDisk("one");
+    await repository.pushBoth(
+      repository.toText(repository.design),
+      repository.others("Orders by Bea"),
+    );
+    gates.hold("reset");
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("reset"));
+    setLabel("two");
+    gates.release("reset");
+    await syncing;
+
+    expect(repository.findLabel()).toBe("two");
+    store.getState().undo();
+    expect(repository.findLabel()).toBe("one");
+    store.getState().undo();
+    expect(repository.findLabel()).toBeUndefined();
+    binding.stop();
+  });
+
   it("takes a design that they deleted out, and keeps one that I added", async () => {
     const { binding, home, setLabel, expectOnDisk, ...repository } = await mountBeside();
     const added = "added.design.yaml";

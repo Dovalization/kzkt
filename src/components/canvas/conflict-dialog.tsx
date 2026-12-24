@@ -115,6 +115,9 @@ const describeSide = (base: DesignFileContent, side: DesignFileContent): string[
   ];
 };
 
+const formatList = (names: readonly string[]): string =>
+  new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }).format(names);
+
 export function ConflictDialog() {
   const repository = useRepositoryBinding();
   const input = useSolveInput();
@@ -127,6 +130,8 @@ export function ConflictDialog() {
    * already held every local commit, so nothing needed keeping.
    */
   const [kept, setKept] = useState<string | undefined>(undefined);
+  /** Other designs that both sides changed, whose changes from here are on `kept` too. */
+  const [otherDesigns, setOtherDesigns] = useState<readonly string[]>([]);
   /*
    * The divergence somebody closed the dialog over, by identity: `reconcile`
    * publishes a new object each time it runs, so pressing the sync control
@@ -156,6 +161,7 @@ export function ConflictDialog() {
       ?.takeTheirs()
       .then((taken) => {
         setKept(taken.kept);
+        setOtherDesigns(taken.otherDesigns);
         if (taken.kept === undefined)
           toast.add({ title: "Took the repository's version", type: "success" });
       })
@@ -249,6 +255,7 @@ export function ConflictDialog() {
       ?.replayOntoTheirs()
       .then((outcome) => {
         setKept(outcome.kept);
+        setOtherDesigns(outcome.otherDesigns);
         // The dropped ones are the point. An edit that silently did not apply
         // is the destructive failure `rebasedPatch`'s own comment names.
         toast.add({
@@ -289,6 +296,8 @@ export function ConflictDialog() {
             {/* Explicit, because the description dropped the space a line break left here. */}
             {" is now the repository’s version. Your commit stays on that branch, in this "}
             browser, until you push it or delete it.
+            {otherDesigns.length > 0 &&
+              ` It has your changes to ${formatList(otherDesigns)} too, which both sides changed.`}
           </DialogDescription>
           <DialogFooter>
             <Button

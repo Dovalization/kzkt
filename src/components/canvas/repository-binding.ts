@@ -150,6 +150,9 @@ const handleSaidFailure = (error: unknown): void => {
   if (!isSaid) throw error;
 };
 
+/** The two versions agree, or one was chosen. */
+const SETTLED = { diverged: undefined, lastPush: undefined, failure: undefined };
+
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
@@ -581,14 +584,17 @@ export const bindRepository = (
       const outlook = await planRebase(workspaceId, repositoryId, openedAt);
       if (outlook.kind === "clean") {
         // Nobody else changed what this copy did, so there is nothing to ask.
+        const textBefore = await readFile(workspaceId, repositoryId, designPath);
         await runFileChange(
           () => applyRebase(workspaceId, repositoryId, outlook),
           async () => {
             const onDisk = await readFile(workspaceId, repositoryId, designPath);
-            if (onDisk !== designText()) await loadFile();
+            // Not the text of the board, which an edit that is made meanwhile changes: a load would
+            // take the older steps of undo away.
+            if (onDisk !== textBefore) await loadFile();
           },
         );
-        publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
+        publish({ ...SETTLED, basedOn: remoteTrackingOid });
         await refresh();
         return;
       }
@@ -640,7 +646,7 @@ export const bindRepository = (
       },
     );
 
-    publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
+    publish({ ...SETTLED, basedOn: remoteTrackingOid });
     await refresh();
   };
 
@@ -684,7 +690,10 @@ export const bindRepository = (
    * For work that writes over the files, in its own turn. The snapshot can be old: another tab
    * writes to the same files, and an edit made a moment ago waits behind this turn.
    */
-  const assertNothingToLose = async (onlyPath?: string): Promise<void> => {
+  const assertNothingToLose = async (onlyPath?: string, theirText?: string): Promise<void> => {
+    if (theirText !== undefined && !unwritten.hasAny()) {
+      if ((await readFile(workspaceId, repositoryId, designPath)) === theirText) return;
+    }
     const hasChanges = async () =>
       (await readChanges(workspaceId, repositoryId)).some(
         ({ path }) => onlyPath === undefined || path === onlyPath,
@@ -791,7 +800,7 @@ export const bindRepository = (
     },
     enqueue: runInQueue,
     clearDivergence: () => {
-      publish({ diverged: undefined, lastPush: undefined, failure: undefined });
+      publish(SETTLED);
     },
     refresh,
   });

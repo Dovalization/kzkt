@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
-import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges, readFile } from "@/workspace/storage/working-tree";
 
 export interface CommitAuthor {
   name: string;
@@ -14,6 +14,29 @@ export interface Commit {
   /** Git stores seconds, and `readLog` converts them. */
   authoredAtMs: number;
 }
+
+/**
+ * The files of the last commit with one of them as it is on disk. The index can also have a file that
+ * somebody else staged, such as the deletion of another design.
+ */
+const buildTreeOfOne = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<string> => {
+  const { readFilesAt, toDisk, writeFolder } = await import("@/workspace/storage/tree-files");
+  const { writeBlob } = await loadGit();
+  const head = await readHeadOid(workspaceId, id);
+  const files = new Map(head === undefined ? [] : await readFilesAt(workspaceId, id, head));
+  const text = await readFile(workspaceId, id, path);
+  if (text === undefined) files.delete(path);
+  else {
+    const blob = new TextEncoder().encode(text);
+    const oid = await writeBlob({ ...toDisk(workspaceId, id), blob });
+    files.set(path, { oid, mode: files.get(path)?.mode ?? "100644", type: "blob" });
+  }
+  return await writeFolder(workspaceId, id, [...files]);
+};
 
 /**
  * Commit the working tree, whole.
@@ -50,7 +73,8 @@ export const commit = async (
       : await add({ fs, dir, filepath: change.path });
   }, Promise.resolve());
 
-  const oid = await writeCommit({ fs, dir, message, author });
+  const tree = onlyPath === undefined ? undefined : await buildTreeOfOne(workspaceId, id, onlyPath);
+  const oid = await writeCommit({ fs, dir, message, author, ...(tree !== undefined && { tree }) });
   await flushWorkspace(workspaceId);
   return oid;
 };

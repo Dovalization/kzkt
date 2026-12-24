@@ -1,0 +1,295 @@
+import "fake-indexeddb/auto";
+
+import * as git from "isomorphic-git";
+import { describe, expect, it, vi } from "vitest";
+
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { commit } from "@/workspace/storage/history";
+import { applyRebase, planRebase } from "@/workspace/storage/rebase";
+import { readFilesAt, writeFolder } from "@/workspace/storage/tree-files";
+import {
+  initRepository,
+  readChanges,
+  readFile,
+  removeFile,
+  writeFile,
+} from "@/workspace/storage/working-tree";
+
+import type { TreeFile } from "@/workspace/storage/tree-files";
+
+/** My commits on top of what somebody else pushed, by what is in the two histories. */
+
+const REPOSITORY = "platform";
+const AUTHOR = { name: "Ada", email: "ada@example.com" };
+const BEA = { name: "Bea", email: "bea@example.com", timestamp: 1, timezoneOffset: 0 };
+
+type Changes = Record<string, string | null>;
+
+const BASE: Changes = { "a.yaml": "A0\n", "x.yaml": "X0\n", "docs/y.yaml": "Y0\n" };
+
+const mount = async (mine: readonly Changes[], uncommitted: Changes = {}) => {
+  const workspace = (expect.getState().currentTestName ?? "").replace(/[^a-z0-9]+/gi, "-");
+  const disk = { fs: getWorkspaceFilesystem(workspace), dir: `/${REPOSITORY}` };
+  const apply = async (changes: Changes) => {
+    for (const [path, text] of Object.entries(changes)) {
+      if (text === null) await removeFile(workspace, REPOSITORY, path);
+      else await writeFile(workspace, REPOSITORY, path, text);
+    }
+  };
+  await initRepository(workspace, REPOSITORY);
+  await apply(BASE);
+  const base = (await commit(workspace, REPOSITORY, "Base", AUTHOR)) ?? "";
+  const setTheirs = (value: string) =>
+    git.writeRef({ ...disk, ref: "refs/remotes/origin/main", value, force: true });
+  await setTheirs(base);
+  for (const [index, changes] of mine.entries()) {
+    await apply(changes);
+    await commit(workspace, REPOSITORY, `Mine ${(index + 1).toString()}`, AUTHOR);
+  }
+  await apply(uncommitted);
+
+  const toFile = async (text: string, mode = "100644"): Promise<TreeFile> => ({
+    oid: await git.writeBlob({ ...disk, blob: new TextEncoder().encode(text) }),
+    mode,
+    type: "blob",
+  });
+  /** What Bea pushed on top of the base. */
+  const pushTheirs = async (changes: Changes, extras: Record<string, TreeFile> = {}) => {
+    const files = new Map(await readFilesAt(workspace, REPOSITORY, base));
+    for (const [path, text] of Object.entries(changes)) {
+      if (text === null) files.delete(path);
+      else files.set(path, await toFile(text));
+    }
+    for (const [path, file] of Object.entries(extras)) files.set(path, file);
+    const tree = await writeFolder(workspace, REPOSITORY, [...files]);
+    const theirs = { tree, parent: [base], author: BEA, committer: BEA, message: "Theirs" };
+    await setTheirs(await git.writeCommit({ ...disk, commit: theirs }));
+  };
+  const plan = (exceptPath?: string) => planRebase(workspace, REPOSITORY, "main", exceptPath);
+  const rebase = async (exceptPath?: string) => {
+    const outlook = await plan(exceptPath);
+    if (outlook.kind !== "clean") throw new Error(`The plan is ${outlook.kind}.`);
+    await applyRebase(workspace, REPOSITORY, outlook);
+  };
+  return {
+    disk,
+    toFile,
+    pushTheirs,
+    plan,
+    rebase,
+    apply,
+    read: (path: string) => readFile(workspace, REPOSITORY, path),
+    commitAll: () => commit(workspace, REPOSITORY, "Next", AUTHOR),
+    commitOne: (path: string) => commit(workspace, REPOSITORY, "One", AUTHOR, path),
+    listChanges: async () =>
+      (await readChanges(workspace, REPOSITORY)).map(({ kind, path }) => `${kind} ${path}`),
+    listHead: async () => {
+      const head = await git.resolveRef({ ...disk, ref: "HEAD" });
+      const files = await readFilesAt(workspace, REPOSITORY, head);
+      return [...files].map(([path, { mode }]) => `${mode} ${path}`).sort();
+    },
+    readHead: async (filepath: string) => {
+      const oid = await git.resolveRef({ ...disk, ref: "HEAD" });
+      const { blob } = await git.readBlob({ ...disk, oid, filepath });
+      return new TextDecoder().decode(blob);
+    },
+    log: () => git.log(disk),
+  };
+};
+
+const LIB: TreeFile = { oid: "1".repeat(40), mode: "160000", type: "commit" };
+
+describe("my commits on top of theirs", () => {
+  it("keep their message, their author and their time", async () => {
+    const { pushTheirs, rebase, log } = await mount([{ "a.yaml": "A1\n" }, { "a.yaml": "A2\n" }]);
+    const before = (await log()).slice(0, 2).map(({ commit: each }) => each);
+    await pushTheirs({ "x.yaml": "X-theirs\n" });
+    await rebase();
+
+    const after = (await log()).map(({ commit: each }) => each);
+    expect(after.map(({ message }) => message.trim())).toEqual([
+      "Mine 2",
+      "Mine 1",
+      "Theirs",
+      "Base",
+    ]);
+    expect(after.slice(0, 2).map(({ author, committer }) => ({ author, committer }))).toEqual(
+      before.map(({ author, committer }) => ({ author, committer })),
+    );
+  });
+
+  it("are on disk when it ends, for a page that is loaded in the next moment", async () => {
+    const { pushTheirs, rebase, disk } = await mount([{ "a.yaml": "A1\n" }]);
+    await pushTheirs({ "x.yaml": "X-theirs\n" });
+    const flush = vi.spyOn(disk.fs.promises, "flush");
+    const write = vi.spyOn(disk.fs.promises, "writeFile");
+    await rebase();
+
+    const lastWrite = Math.max(...write.mock.invocationCallOrder);
+    expect(Math.max(...flush.mock.invocationCallOrder)).toBeGreaterThan(lastWrite);
+  });
+
+  it("leave a submodule, a link and a runnable file as they are, in my next commit too", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await repository.pushTheirs(
+      {},
+      {
+        lib: LIB,
+        link: await repository.toFile("nowhere.yaml", "120000"),
+        "run.sh": await repository.toFile("echo\n", "100755"),
+      },
+    );
+    await repository.rebase();
+    const files = [
+      "100644 a.yaml",
+      "100644 docs/y.yaml",
+      "100644 x.yaml",
+      "100755 run.sh",
+      "120000 link",
+      "160000 lib",
+    ];
+    expect(await repository.listHead()).toEqual(files);
+    expect(await repository.listChanges()).toEqual([]);
+    const link = await repository.disk.fs.promises.lstat(`/${REPOSITORY}/link`);
+    expect(link.isSymbolicLink()).toBe(true);
+
+    await repository.apply({ "a.yaml": "A2\n" });
+    await repository.commitAll();
+    expect(await repository.listHead()).toEqual(files);
+    await repository.apply({ "a.yaml": "A3\n" });
+    await repository.commitOne("a.yaml");
+    expect(await repository.listHead()).toEqual(files);
+  });
+
+  it("bring a file that only became runnable", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await repository.pushTheirs({}, { "x.yaml": await repository.toFile("X0\n", "100755") });
+    await repository.rebase();
+    expect(await repository.listHead()).toContain("100755 x.yaml");
+    await repository.apply({ "a.yaml": "A2\n" });
+    await repository.commitAll();
+    expect(await repository.listHead()).toContain("100755 x.yaml");
+  });
+
+  it("do not undo theirs with my next commit", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await repository.pushTheirs({
+      "x.yaml": "X-theirs\n",
+      "docs/y.yaml": null,
+      "n.yaml": "N-theirs\n",
+    });
+    await repository.rebase();
+    await repository.apply({ "a.yaml": "A2\n" });
+    await repository.commitAll();
+
+    expect(await repository.listHead()).toEqual([
+      "100644 a.yaml",
+      "100644 n.yaml",
+      "100644 x.yaml",
+    ]);
+    expect(await repository.readHead("x.yaml")).toBe("X-theirs\n");
+    expect(await repository.readHead("a.yaml")).toBe("A2\n");
+  });
+
+  it("keep a file that I deleted away", async () => {
+    const repository = await mount([{ "docs/y.yaml": null }]);
+    await repository.pushTheirs({ "x.yaml": "X-theirs\n" });
+    await repository.rebase();
+    expect(await repository.listHead()).toEqual(["100644 a.yaml", "100644 x.yaml"]);
+    expect(await repository.read("docs/y.yaml")).toBeUndefined();
+  });
+
+  it("take a folder that they made a file, and a file that they made a folder", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    await repository.pushTheirs({
+      "docs/y.yaml": null,
+      docs: "now a file\n",
+      "x.yaml": null,
+      "x.yaml/inside.yaml": "I\n",
+    });
+    await repository.rebase();
+    expect(await repository.read("docs")).toBe("now a file\n");
+    expect(await repository.read("x.yaml/inside.yaml")).toBe("I\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+
+  it("do not take away a file with no commit in a folder that they made a file", async () => {
+    const { pushTheirs, plan } = await mount([], { "docs/new.yaml": "mine\n" });
+    await pushTheirs({ "docs/y.yaml": null, docs: "now a file\n" });
+    expect(await plan()).toEqual({ kind: "conflict", paths: ["docs/new.yaml"] });
+  });
+});
+
+describe("one side deleted what the other changed", () => {
+  it("their change comes back, where I deleted the file in a commit", async () => {
+    const repository = await mount([{ "x.yaml": null }, { "a.yaml": "A1\n" }]);
+    await repository.pushTheirs({ "x.yaml": "X-theirs\n" });
+    await repository.rebase();
+    expect(await repository.read("x.yaml")).toBe("X-theirs\n");
+    expect(await repository.readHead("a.yaml")).toBe("A1\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+
+  it("their change comes back, where I deleted the file with no commit", async () => {
+    const repository = await mount([], { "x.yaml": null });
+    await repository.pushTheirs({ "x.yaml": "X-theirs\n" });
+    await repository.rebase();
+    expect(await repository.read("x.yaml")).toBe("X-theirs\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+
+  it("my change stays, in a commit", async () => {
+    const repository = await mount([{ "x.yaml": "X-mine\n" }]);
+    await repository.pushTheirs({ "x.yaml": null });
+    await repository.rebase();
+    expect(await repository.readHead("x.yaml")).toBe("X-mine\n");
+    expect(await repository.read("x.yaml")).toBe("X-mine\n");
+  });
+
+  it("my change stays on disk, where it is in no commit", async () => {
+    const repository = await mount([], { "x.yaml": "X-mine\n" });
+    await repository.pushTheirs({ "x.yaml": null });
+    await repository.rebase();
+    expect(await repository.read("x.yaml")).toBe("X-mine\n");
+    expect(await repository.listChanges()).toEqual(["added x.yaml"]);
+  });
+});
+
+describe("a step that the disk refused halfway", () => {
+  it("does not bring a commit back that the person left out", async () => {
+    const repository = await mount([{ "a.yaml": "A-mine\n" }]);
+    await repository.pushTheirs({ "a.yaml": "A-theirs\n" });
+    const outlook = await repository.plan("a.yaml");
+    if (outlook.kind !== "clean") throw new Error("There is nothing else that differs.");
+
+    const { promises } = repository.disk.fs;
+    const write = promises.writeFile.bind(promises);
+    const spy = vi.spyOn(promises, "writeFile").mockImplementation(async (...args) => {
+      if (args[0].includes("refs/heads")) throw new Error("There is no space.");
+      await write(...(args as Parameters<typeof write>));
+    });
+    const workspace = (expect.getState().currentTestName ?? "").replace(/[^a-z0-9]+/gi, "-");
+    await expect(applyRebase(workspace, REPOSITORY, outlook)).rejects.toThrow("no space");
+    spy.mockRestore();
+
+    expect(await repository.read("a.yaml")).toBe("A-theirs\n");
+    expect(await repository.plan()).toEqual({ kind: "conflict", paths: ["a.yaml"] });
+    await repository.rebase("a.yaml");
+    expect(await repository.readHead("a.yaml")).toBe("A-theirs\n");
+    expect(await repository.listChanges()).toEqual([]);
+  });
+});
+
+describe("a commit of one file", () => {
+  it("leaves out what is staged for another one", async () => {
+    const repository = await mount([], { "x.yaml": null, "a.yaml": "A1\n" });
+    await repository.commitOne("a.yaml");
+    expect(await repository.listHead()).toEqual([
+      "100644 a.yaml",
+      "100644 docs/y.yaml",
+      "100644 x.yaml",
+    ]);
+    expect(await repository.readHead("a.yaml")).toBe("A1\n");
+    expect(await repository.listChanges()).toEqual(["deleted x.yaml"]);
+  });
+});

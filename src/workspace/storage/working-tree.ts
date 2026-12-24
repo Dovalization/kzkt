@@ -231,7 +231,8 @@ export const listWorkingPaths = async (
         const relative = prefix === "" ? name : `${prefix}/${name}`;
         // The repository's own storage is not part of its working tree.
         if (relative === ".git") return [];
-        const stats = await fs.stat(toWorkspacePath(id, relative));
+        // A link is a file to git, and what it points to can be missing.
+        const stats = await fs.lstat(toWorkspacePath(id, relative));
         return stats.isDirectory() ? await listFilesUnder(relative) : [relative];
       }),
     );
@@ -240,6 +241,12 @@ export const listWorkingPaths = async (
 
   return await listFilesUnder("").catch(orWhenMissing<string[]>([]));
 };
+
+/**
+ * In place of the hash of a link. LightningFS writes a target in another form (`a` as `./a`), so its
+ * text on disk says nothing. No screen changes a link, so one that is there is as the commit has it.
+ */
+const LINK = "link";
 
 /** Every file actually on disk, hashed as git would hash it. */
 const readWorkingBlobs = async (
@@ -252,7 +259,9 @@ const readWorkingBlobs = async (
   const paths = await listWorkingPaths(workspaceId, id);
   const hashed = await Promise.all(
     paths.map(async (path) => {
-      const contents = await fs.readFile(toWorkspacePath(id, path));
+      const fullPath = toWorkspacePath(id, path);
+      if ((await fs.lstat(fullPath)).isSymbolicLink()) return [path, LINK] as const;
+      const contents = await fs.readFile(fullPath);
       return [path, (await hashBlob({ object: contents })).oid] as const;
     }),
   );
@@ -270,7 +279,7 @@ export const readChanges = async (workspaceId: string, id: RepositoryId): Promis
   const versions = paths.map((path): FileVersions => ({
     path,
     committed: committed.get(path),
-    working: working.get(path),
+    working: working.get(path) === LINK ? (committed.get(path) ?? LINK) : working.get(path),
   }));
 
   return toChanges(versions);

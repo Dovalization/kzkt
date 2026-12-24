@@ -7,27 +7,29 @@ import {
 } from "@/workspace/storage/filesystem";
 import { mergeBase, readHeadOid } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
+import {
+  applyDelta,
+  listDelta,
+  readFilesAt,
+  toDisk,
+  type TreeDelta,
+  type TreeFile,
+  type TreeFiles,
+  writeFolder,
+} from "@/workspace/storage/tree-files";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
-
-interface TreeFile {
-  oid: string;
-  mode: string;
-}
-
-type Files = ReadonlyMap<string, TreeFile>;
-
-/** What one commit did to the files. A file that it took out has no `file`. */
-type Delta = readonly { path: string; file: TreeFile | undefined }[];
 
 export interface RebasePlan {
   kind: "clean";
   branch: string;
   /** The files of the branch now, and the ones of the remote. */
-  before: Files;
-  theirs: Files;
+  before: TreeFiles;
+  theirs: TreeFiles;
   theirOid: string;
   /** The commits that only this copy has, oldest first. */
-  commits: readonly { oid: string; delta: Delta }[];
+  commits: readonly { oid: string; delta: TreeDelta }[];
+  /** Files that I changed with no commit, and that they deleted. Mine stay on disk. */
+  keptPaths: ReadonlySet<string>;
 }
 
 export type RebaseOutlook =
@@ -37,33 +39,8 @@ export type RebaseOutlook =
   /** Two histories with no one commit in common, so nobody can say who changed what. */
   | { kind: "unrelated" };
 
-const toDisk = (workspaceId: string, id: RepositoryId) => ({
-  fs: getWorkspaceFilesystem(workspaceId),
-  dir: toRepositoryRoot(id),
-});
-
-const readFilesAt = async (workspaceId: string, id: RepositoryId, oid: string): Promise<Files> => {
-  const { TREE, walk } = await loadGit();
-  const files = new Map<string, TreeFile>();
-  await walk({
-    ...toDisk(workspaceId, id),
-    trees: [TREE({ ref: oid })],
-    map: async (path, [entry]) => {
-      if (!entry || (await entry.type()) !== "blob") return undefined;
-      files.set(path, { oid: await entry.oid(), mode: (await entry.mode()).toString(8) });
-      return undefined;
-    },
-  });
-  return files;
-};
-
-const listDelta = (before: Files, after: Files): Delta =>
-  [...new Set([...before.keys(), ...after.keys()])]
-    .filter((path) => {
-      const [left, right] = [before.get(path), after.get(path)];
-      return left?.oid !== right?.oid || left?.mode !== right?.mode;
-    })
-    .map((path) => ({ path, file: after.get(path) }));
+const LINK_MODE = "120000";
+const RUNNABLE_MODE = "100755";
 
 /** What git would call the file on disk, or `undefined` where there is none. */
 const readFileOid = async (
@@ -78,25 +55,14 @@ const readFileOid = async (
   return content === undefined ? undefined : (await hashBlob({ object: content })).oid;
 };
 
-/**
- * What it takes to put the work of this copy on top of the version of the remote, file by file. It
- * changes nothing. `exceptPath` is a file that the caller settles, so mine is left out.
- */
-export const planRebase = async (
+/** The commits of this copy since `base`, oldest first, each with what it did to the files. */
+const readOwnCommits = async (
   workspaceId: string,
   id: RepositoryId,
-  branch: string,
-  exceptPath?: string,
-): Promise<RebaseOutlook> => {
+  head: string,
+  base: string,
+) => {
   const { log } = await loadGit();
-  const [head, theirOid] = await Promise.all([
-    readHeadOid(workspaceId, id),
-    readRemoteTrackingOid(workspaceId, id, branch),
-  ]);
-  if (head === undefined || theirOid === undefined) return { kind: "unrelated" };
-  const base = await mergeBase(workspaceId, id, [head, theirOid]);
-  if (base === undefined) return { kind: "unrelated" };
-
   const history = await log({ ...toDisk(workspaceId, id), ref: head });
   const baseIndex = history.findIndex(({ oid }) => oid === base);
   const own = history.slice(0, Math.max(baseIndex, 0));
@@ -108,99 +74,140 @@ export const planRebase = async (
         commit.parent.length === 1 && commit.parent[0] === history[index + 1]?.oid,
     );
   const ownOids = isOneLine ? own.map(({ oid }) => oid).reverse() : [head];
-  const oldestFirst = [base, ...ownOids];
-  const trees = await Promise.all(oldestFirst.map((oid) => readFilesAt(workspaceId, id, oid)));
-  const commits = oldestFirst.slice(1).map((oid, index) => ({
-    oid,
-    delta: listDelta(trees[index] ?? new Map(), trees[index + 1] ?? new Map()).filter(
-      ({ path }) => path !== exceptPath,
-    ),
-  }));
-
-  const [baseFiles, before] = [trees[0] ?? new Map(), trees.at(-1) ?? new Map()];
-  const theirs = await readFilesAt(workspaceId, id, theirOid);
-  const uncommitted = await readChanges(workspaceId, id);
-  const uncommittedPaths = new Set(
-    uncommitted.map(({ path }) => path).filter((path) => path !== exceptPath),
+  const trees = await Promise.all(
+    [base, ...ownOids].map((oid) => readFilesAt(workspaceId, id, oid)),
   );
-  const minePaths = new Set(commits.flatMap(({ delta }) => delta.map(({ path }) => path)));
-  const changedThere = listDelta(baseFiles, theirs).map(({ path }) => path);
-  const paths: string[] = [];
-  for (const path of changedThere) {
-    // Changes that are on disk only are lost where something writes over them. The file can also be
-    // theirs already, from a step that the disk refused halfway.
-    const mine = uncommittedPaths.has(path)
-      ? await readFileOid(workspaceId, id, path)
-      : before.get(path)?.oid;
-    const isMine = uncommittedPaths.has(path) || minePaths.has(path);
-    if (isMine && mine !== theirs.get(path)?.oid) paths.push(path);
-  }
-  if (paths.length > 0) return { kind: "conflict", paths };
-  return { kind: "clean", branch, before, theirs, theirOid, commits };
+  const none: TreeFiles = new Map();
+  const commits = ownOids.map((oid, index) => ({
+    oid,
+    delta: listDelta(trees[index] ?? none, trees[index + 1] ?? none),
+  }));
+  return { commits, baseFiles: trees[0] ?? none, before: trees.at(-1) ?? none };
 };
 
-/** Writes the folders of `files`, and gives the oid of the one that holds all of them. */
-const writeFolder = async (
+/**
+ * What it takes to put the work of this copy on top of the version of the remote, file by file. It
+ * changes nothing. `exceptPath` is a file that the caller settles, so mine is left out.
+ *
+ * Where one side deleted a file and the other changed it, the change stays: nobody loses work, and a
+ * file that is back is easier to delete again than one that is gone is to write again.
+ */
+export const planRebase = async (
   workspaceId: string,
   id: RepositoryId,
-  files: readonly (readonly [string, TreeFile])[],
-): Promise<string> => {
-  const { writeTree } = await loadGit();
-  const here = files.filter(([path]) => !path.includes("/"));
-  const folders = new Map<string, (readonly [string, TreeFile])[]>();
-  for (const [path, file] of files) {
-    const cut = path.indexOf("/");
-    if (cut < 0) continue;
-    const name = path.slice(0, cut);
-    folders.set(name, [...(folders.get(name) ?? []), [path.slice(cut + 1), file]]);
+  branch: string,
+  exceptPath?: string,
+): Promise<RebaseOutlook> => {
+  const [head, theirOid] = await Promise.all([
+    readHeadOid(workspaceId, id),
+    readRemoteTrackingOid(workspaceId, id, branch),
+  ]);
+  if (head === undefined || theirOid === undefined) return { kind: "unrelated" };
+  const base = await mergeBase(workspaceId, id, [head, theirOid]);
+  if (base === undefined) return { kind: "unrelated" };
+
+  const { commits, baseFiles, before } = await readOwnCommits(workspaceId, id, head, base);
+  const theirs = await readFilesAt(workspaceId, id, theirOid);
+  const uncommittedPaths = new Set((await readChanges(workspaceId, id)).map(({ path }) => path));
+  if (exceptPath !== undefined) uncommittedPaths.delete(exceptPath);
+  const committedPaths = new Set(commits.flatMap(({ delta }) => delta.map(({ path }) => path)));
+  if (exceptPath !== undefined) committedPaths.delete(exceptPath);
+
+  const paths: string[] = [];
+  const deletedHere = new Set<string>();
+  const keptPaths = new Set<string>();
+  for (const { path, file: theirFile } of listDelta(baseFiles, theirs)) {
+    const isUncommitted = uncommittedPaths.has(path);
+    const myFile = before.get(path);
+    const onDisk = isUncommitted ? await readFileOid(workspaceId, id, path) : myFile?.oid;
+    // Two questions. A step that stopped halfway leaves their file on disk under a commit of mine.
+    const isCommitOther = committedPaths.has(path) && myFile?.oid !== theirFile?.oid;
+    const isDiskOther = isUncommitted && onDisk !== theirFile?.oid;
+    if (!isCommitOther && !isDiskOther) continue;
+
+    const isDeletedHere = isUncommitted ? onDisk === undefined : myFile === undefined;
+    if (isDeletedHere) deletedHere.add(path);
+    else if (theirFile !== undefined) paths.push(path);
+    else if (isDiskOther) keptPaths.add(path);
   }
-  const written = await Promise.all(
-    [...folders].map(async ([path, inside]) => ({
-      path,
-      mode: "040000",
-      type: "tree" as const,
-      oid: await writeFolder(workspaceId, id, inside),
-    })),
-  );
-  const tree = [
-    ...here.map(([path, { oid, mode }]) => ({ path, mode, oid, type: "blob" as const })),
-    ...written,
-  ];
-  return await writeTree({ ...toDisk(workspaceId, id), tree });
+  // A file of theirs where I have a folder with something in it that only this disk has.
+  const added = listDelta(before, theirs).filter(({ path, file }) => file && !before.has(path));
+  for (const { path } of added) {
+    const inside = [...uncommittedPaths].find((each) => each.startsWith(`${path}/`));
+    if (inside !== undefined) paths.push(inside);
+  }
+  if (paths.length > 0) return { kind: "conflict", paths };
+
+  const kept = commits.map(({ oid, delta }) => ({
+    oid,
+    delta: delta.filter(({ path }) => path !== exceptPath && !deletedHere.has(path)),
+  }));
+  return { kind: "clean", branch, before, theirs, theirOid, commits: kept, keptPaths };
 };
 
-const applyDelta = (files: Files, delta: Delta): Files => {
-  const next = new Map(files);
-  for (const { path, file } of delta) {
-    if (file === undefined) next.delete(path);
-    else next.set(path, file);
+/** Takes a file away, and the folders that have nothing in them after it. */
+const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
+  const disk = getWorkspaceFilesystem(workspaceId).promises;
+  await disk.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
+    if (!isMissingPathError(error)) throw error;
+  });
+  const folders = path.split("/").slice(0, -1);
+  while (folders.length > 0) {
+    const folder = toWorkspacePath(id, folders.join("/"));
+    const names = await disk.readdir(folder).catch(orWhenMissing(["gone"]));
+    if (names.length > 0) return;
+    await disk.rmdir(folder);
+    folders.pop();
   }
-  return next;
 };
 
-/** Puts the files of the working copy where the new commit has them, and leaves the uncommitted ones. */
-const writeFiles = async (workspaceId: string, id: RepositoryId, delta: Delta): Promise<void> => {
-  const { add, readBlob, remove } = await loadGit();
+const createFile = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+  { oid, mode }: TreeFile,
+): Promise<void> => {
+  const { readBlob } = await loadGit();
+  const disk = getWorkspaceFilesystem(workspaceId).promises;
+  const folders = path.split("/").slice(0, -1);
+  for (const index of folders.keys()) {
+    const folder = toWorkspacePath(id, folders.slice(0, index + 1).join("/"));
+    await disk.mkdir(folder).catch((error: unknown) => {
+      if ((error as { code?: string }).code !== "EEXIST") throw error;
+    });
+  }
+  const fullPath = toWorkspacePath(id, path);
+  const { blob } = await readBlob({ ...toDisk(workspaceId, id), oid });
+  if (mode === LINK_MODE) {
+    await disk.unlink(fullPath).catch(orWhenMissing(undefined));
+    await disk.symlink(new TextDecoder().decode(blob), fullPath);
+    return;
+  }
+  await disk.writeFile(fullPath, blob, { mode: mode === RUNNABLE_MODE ? 0o777 : 0o666 });
+};
+
+/**
+ * Puts the files of the working copy, and the index, where the new commit has them. The next commit is
+ * built from the index, so each file is in it with its mode, and a submodule too.
+ */
+const writeFiles = async (
+  workspaceId: string,
+  id: RepositoryId,
+  delta: TreeDelta,
+  keptPaths: ReadonlySet<string>,
+): Promise<void> => {
+  const { updateIndex } = await loadGit();
   const disk = toDisk(workspaceId, id);
   for (const { path, file } of delta) {
-    const fullPath = toWorkspacePath(id, path);
-    if (file === undefined) {
-      await disk.fs.promises.unlink(fullPath).catch((error: unknown) => {
-        if (!isMissingPathError(error)) throw error;
-      });
-      await remove({ ...disk, filepath: path });
-      continue;
-    }
-    const { blob } = await readBlob({ ...disk, oid: file.oid });
-    const folders = path.split("/").slice(0, -1);
-    for (const index of folders.keys()) {
-      const folder = toWorkspacePath(id, folders.slice(0, index + 1).join("/"));
-      await disk.fs.promises.mkdir(folder).catch((error: unknown) => {
-        if ((error as { code?: string }).code !== "EEXIST") throw error;
-      });
-    }
-    await disk.fs.promises.writeFile(fullPath, blob);
-    await add({ ...disk, filepath: path });
+    if (file !== undefined) continue;
+    if (!keptPaths.has(path)) await deleteFile(workspaceId, id, path);
+    await updateIndex({ ...disk, filepath: path, remove: true, force: true });
+  }
+  for (const { path, file } of delta) {
+    if (file === undefined) continue;
+    if (file.type === "blob") await createFile(workspaceId, id, path, file);
+    const mode = Number.parseInt(file.mode, 8);
+    await updateIndex({ ...disk, filepath: path, oid: file.oid, mode, add: true });
   }
 };
 
@@ -211,10 +218,10 @@ const writeFiles = async (workspaceId: string, id: RepositoryId, delta: Delta): 
 export const applyRebase = async (
   workspaceId: string,
   id: RepositoryId,
-  { branch, before, theirs, theirOid, commits }: RebasePlan,
+  { branch, before, theirs, theirOid, commits, keptPaths }: RebasePlan,
 ): Promise<void> => {
   const { readCommit, writeCommit, writeRef } = await loadGit();
-  const disk = toDisk(workspaceId, id);
+  const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
   const tip = { oid: theirOid, files: theirs };
   for (const { oid, delta } of commits) {
     const files = applyDelta(tip.files, delta);
@@ -226,8 +233,7 @@ export const applyRebase = async (
   }
 
   // The files first. A tree that is older than its branch reads as a change that takes theirs back.
-  const changed = listDelta(before, tip.files);
-  await writeFiles(workspaceId, id, changed);
+  await writeFiles(workspaceId, id, listDelta(before, tip.files), keptPaths);
   await writeRef({ ...disk, ref: `refs/heads/${branch}`, value: tip.oid, force: true });
   await flushWorkspace(workspaceId);
 };
