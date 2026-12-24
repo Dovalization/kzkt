@@ -23,7 +23,10 @@ interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
   width?: "wide" | "narrow" | "chip" | undefined;
 }
 
-interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "side" | "align"> {
+interface MarkTooltipProps extends Pick<
+  HoverPanelProps,
+  "tone" | "width" | "side" | "align" | "isPassive"
+> {
   /** The board's host element, which the mark's box is measured relative to. */
   hostRef: RefObject<HTMLElement | null>;
   /** The mark's own box in host coordinates, snapshotted when the hover began. */
@@ -81,6 +84,7 @@ export function MarkTooltip({
   side,
   align,
   kept,
+  isPassive = false,
   children,
 }: MarkTooltipProps) {
   const anchor = {
@@ -135,6 +139,7 @@ export function MarkTooltip({
           align={align}
           tone={tone}
           width={width}
+          isPassive={isPassive}
         >
           {children}
         </HoverPanel>

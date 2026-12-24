@@ -162,7 +162,7 @@ function NodeMiniCard({ nodeId, design, hostRef, screen, side }: NodeMiniCardPro
   );
 
   return (
-    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side}>
+    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side} isPassive>
       <div aria-hidden data-slot="linked-node-card" className="flex flex-col">
         {card}
       </div>
@@ -176,7 +176,7 @@ function EdgeMiniCard({ edgeId, design, hostRef, screen, side }: EdgeMiniCardPro
   if (!edge) return null;
 
   return (
-    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side}>
+    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side} isPassive>
       <div aria-hidden data-slot="linked-edge-card" className="flex flex-col">
         <EdgeCardBody edge={edge} />
       </div>
@@ -197,6 +197,7 @@ function GroupMiniCard({ groupId, design, hostRef, screen, side }: GroupMiniCard
       tone={STATUS_COLOUR.idle}
       width="narrow"
       side={side}
+      isPassive
     >
       <div aria-hidden data-slot="linked-group-card" className="flex flex-col gap-1 p-3">
         <PanelHeading>{group?.label ?? groupId.slice(0, 8)}</PanelHeading>
