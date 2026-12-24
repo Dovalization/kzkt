@@ -137,12 +137,12 @@ const READERS: Record<string, () => Promise<Access>> = {
   "src/app/actions.ts": async () => {
     const { disconnectGitProvider } = await import("@/app/actions");
     const answer = await disconnectGitProvider("no-such-connection");
-    return toAccess(answer.success || answer.statusCode !== 401);
+    return toAccess(answer.success || answer.error.code !== "signed-out");
   },
   "src/app/designs/actions.ts": async () => {
     const { fetchPublishTargets } = await import("@/app/designs/actions");
     const answer = await fetchPublishTargets();
-    return toAccess(answer.success || answer.statusCode !== 401);
+    return toAccess(answer.success || answer.error.code !== "signed-out");
   },
   "src/app/designs/session-store.ts": async () => {
     const { readSessionStore } = await import("@/app/designs/session-store");

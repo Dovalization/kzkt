@@ -7,7 +7,7 @@ import { CloudUpload, Upload } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
-import { openGitPanel } from "@/components/canvas/git-panel-request";
+import { COMMIT_ACTION, openGitPanel } from "@/components/canvas/git-panel-request";
 import { ConnectionLink, useReturnAddress } from "@/components/git-provider/connection-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -24,10 +24,11 @@ import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { findListingError, toPublishObstacle } from "@/components/workspace/publish-obstacle";
 import { writePublishReturn } from "@/components/workspace/publish-return";
+import { showFailure } from "@/components/workspace/show-failure";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { cn } from "@/shared/utils/cn";
-import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
+import { announceIfSignedOut } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
 
 import type { PublishTarget } from "@/app/designs/actions";
@@ -69,10 +70,10 @@ const readTargets = async (fetchTargets: typeof fetchPublishTargets): Promise<Ta
   try {
     const answer = await fetchTargets();
     if (answer.success) return { kind: "loaded", listing: answer.data };
-    announceIfUnauthorized(answer.statusCode);
-    return answer.statusCode === 401
+    announceIfSignedOut(answer.error);
+    return answer.error.code === "signed-out"
       ? { kind: "signed-out" }
-      : { kind: "failed", error: toAppError(new Error(answer.message)) };
+      : { kind: "failed", error: answer.error };
   } catch (error) {
     return { kind: "failed", error: readCaughtError(error) };
   }
@@ -160,7 +161,12 @@ export function PublishDialog({
       setFailure({ error: caught, repository: origin });
       // A dialog that was closed in the meantime cannot show it.
       if (!isOpenRef.current) {
-        toast.add({ title: PUBLISH_FAILED, description: caught.reason, type: "error" });
+        showFailure({
+          title: PUBLISH_FAILED,
+          error: caught,
+          repository: origin,
+          steps: { commit: COMMIT_ACTION },
+        });
       }
       return;
     }

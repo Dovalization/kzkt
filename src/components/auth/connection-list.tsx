@@ -8,10 +8,10 @@ import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { List, ListRow } from "@/components/ui/list-row";
-import { toast } from "@/components/ui/toast";
+import { showFailure } from "@/components/workspace/show-failure";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
-import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
+import { announceIfSignedOut } from "@/workspace/storage/unauthorized";
 
 import type { PublicConnection } from "@/git-provider/identity";
 
@@ -74,12 +74,8 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
     startTransition(async () => {
       const result = await disconnectGitProvider(connection.connectionKey);
       if (!result.success) {
-        announceIfUnauthorized(result.statusCode);
-        toast.add({
-          title: `Could not disconnect ${gitProviderName}`,
-          description: result.message,
-          type: "error",
-        });
+        announceIfSignedOut(result.error);
+        showFailure({ title: `Could not disconnect ${gitProviderName}`, error: result.error });
         return;
       }
 

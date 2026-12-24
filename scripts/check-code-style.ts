@@ -1341,7 +1341,7 @@ function branchExtensibilityFindings(file: SourceFile): Finding[] {
  */
 function resultShapeFindings(file: SourceFile): Finding[] {
   const message =
-    "Fallible helpers should return `{ success: true, data }` or `{ success: false, message, statusCode }`.";
+    "Fallible helpers should return `{ success: true, data }` or `{ success: false, error }`, where `error` is an `AppError`.";
 
   const declaresCanonicalShape = /\bsuccess\s*:\s*(?:true|false)\b/.test(file.content);
 

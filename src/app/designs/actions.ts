@@ -8,7 +8,7 @@ import {
 } from "@/git-provider/storage/read-connection-standing";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
-import { succeed, unauthorized } from "@/shared/utils/result";
+import { fail, succeed } from "@/shared/utils/result";
 
 import type { GitProvider, GitProviderConnection } from "@/git-provider/identity";
 import type { Result } from "@/shared/utils/result";
@@ -52,7 +52,7 @@ const toPlace = ({ gitProvider, host }: GitProviderConnection): ConnectionPlace 
  */
 export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
   const session = await auth();
-  if (!session?.user?.id) return unauthorized();
+  if (!session?.user?.id) return fail("signed-out");
 
   const connections = Object.values(await readCurrentConnections());
   if (connections.length === 0) {

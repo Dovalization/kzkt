@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { AppFailure } from "@/shared/errors/app-failure";
-import { fail, succeed, unauthorized } from "@/shared/utils/result";
+import { fail, succeed } from "@/shared/utils/result";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { Result } from "@/shared/utils/result";
@@ -60,7 +60,7 @@ describe("publishing with nowhere to go yet", () => {
   it.each<[string, Result<PublishTargets>, string, string, string]>([
     [
       "nobody is signed in",
-      unauthorized(),
+      fail("signed-out"),
       "Sign in to publish this design. It stays in this browser.",
       "Sign in",
       "/sign-in?callbackUrl=%2Fdesigns%2Flocal%2Fpublic%2Fcheckout",
@@ -122,7 +122,7 @@ describe("publishing with nowhere to go yet", () => {
   });
 
   it.each<[string, () => Promise<Result<PublishTargets>>, string]>([
-    ["the server refuses", async () => fail("The server is busy.", 503), "The server is busy."],
+    ["the server refuses", async () => fail("server-error"), "The server had a problem."],
     [
       "no Git provider answers",
       async () => succeed({ kind: "unavailable" }),

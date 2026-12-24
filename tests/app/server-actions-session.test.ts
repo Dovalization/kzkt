@@ -26,10 +26,13 @@ describe("a Server Action with no session", () => {
     expect(exported).toEqual(classified);
   });
 
-  it.each(Object.entries(ACTIONS_FOR_AN_ACCOUNT))("%s refuses with a 401", async (_name, call) => {
-    const result = await call();
+  it.each(Object.entries(ACTIONS_FOR_AN_ACCOUNT))(
+    "%s says that nobody is signed in",
+    async (_name, call) => {
+      const result = await call();
 
-    expect(result.success).toBe(false);
-    expect(result.success ? undefined : result.statusCode).toBe(401);
-  });
+      expect(result.success).toBe(false);
+      expect(result.success ? undefined : result.error.code).toBe("signed-out");
+    },
+  );
 });

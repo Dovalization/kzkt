@@ -927,13 +927,10 @@ Validation helpers should be neutral, generic, side-effect-free, and not import 
 New helper-level results use the project result pattern:
 
 ```ts
-type Result<T> =
-  { success: true; data: T } | { success: false; message: string; statusCode: number };
+type Result<T> = { success: true; data: T } | { success: false; error: AppError };
 ```
 
-`succeed(data)` and `fail(message, statusCode)` in `src/shared/utils/result.ts` make the two halves.
-
-HTTP handlers translate `statusCode` into HTTP status and return JSON failure payloads with `success: false` and `message`.
+`succeed(data)` and `fail(code, facts)` in `src/shared/utils/result.ts` make the two halves. The code is one of the catalogue in `src/shared/errors/catalogue.ts`, which has the words for the person and the step that helps (ADR-056).
 
 Avoid adding new `ok` / `error` variants. Existing variants can be migrated when touched.
 
@@ -998,12 +995,10 @@ The toast is the Base UI Toast primitive, not a separate package. Every other fi
 
 Use inline alerts or errors for blocking and contextual failures: failed generation, failed submit, invalid state, missing setup, or unavailable data.
 
-The shared UI has no alert primitive. An inline panel takes its colour from the tone classes in `src/shared/lib/colours.ts`, and `src/components/ui/toast.tsx` gives the transient kind.
-
-Error messages at boundaries should include action, target or id when available, status code or network failure, and a human-readable message.
+Each caught error becomes an `AppError` through `readCaughtError` (ADR-056). It holds the words, the step that helps, and what was really said. A window shows it with `FailureMessage` above its buttons, and a toast with `showFailure`. The title says what could not be done.
 
 ```tsx
-setError(`Publish failed for ${scenarioId} (${statusCode}): ${message}`);
+showFailure({ title: "Could not sync", error: readCaughtError(error), repository });
 ```
 
 ### Make Empty And Loading States Actionable

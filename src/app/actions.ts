@@ -1,5 +1,6 @@
 "use server";
 
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { SignInReturn } from "@/git-provider/connect-return";
 import { auth, signIn, signOut, unstable_update } from "@/shared/infra/auth";
 import { DeveloperEmail } from "@/shared/infra/dev-sign-in";
@@ -56,15 +57,17 @@ export async function signOutOfAccount(): Promise<void> {
  */
 export async function disconnectGitProvider(connectionKey: string): Promise<Result<null>> {
   const session = await auth();
-  if (!session?.user) return fail("You need to be signed in to do that.", 401);
+  if (!session?.user) return fail("signed-out");
 
   const connection = session.connections?.find(
     (candidate) => candidate.connectionKey === connectionKey,
   );
-  if (!connection) return fail("That is not connected.", 404);
+  if (!connection) return fail("connection-gone");
 
   if (connection.source === "sign-in") {
-    return fail("You signed in with this Git provider. Disconnecting it means signing out.", 409);
+    return fail("sign-in-connection", {
+      gitProviderName: GIT_PROVIDER_NAME[connection.gitProvider],
+    });
   }
 
   await unstable_update({ disconnect: connectionKey });

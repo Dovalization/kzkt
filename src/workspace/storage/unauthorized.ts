@@ -3,6 +3,8 @@
  * session ended. The session watch asks; a 401 alone does not sign a tab out.
  */
 
+import type { AppError } from "@/shared/errors/app-error";
+
 const unauthorizedListeners = new Set<() => void>();
 
 /** Calls `ask` each time a server answers 401. Returns the unsubscribe. */
@@ -19,4 +21,9 @@ export const announceIfUnauthorized = (statusCode: number): void => {
   unauthorizedListeners.forEach((ask) => {
     ask();
   });
+};
+
+/** The same for the answer of a Server Action. */
+export const announceIfSignedOut = ({ code }: AppError): void => {
+  if (code === "signed-out") announceIfUnauthorized(401);
 };
