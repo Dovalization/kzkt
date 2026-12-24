@@ -118,18 +118,26 @@ export const writeFiles = async (
   delta: TreeDelta,
   keptPaths: ReadonlySet<string>,
 ): Promise<void> => {
-  const { updateIndex } = await loadGit();
+  const { add, updateIndex } = await loadGit();
   const disk = toDisk(workspaceId, id);
   for (const { path, file } of delta) {
     if (file !== undefined) continue;
     if (!keptPaths.has(path)) await deleteFile(workspaceId, id, path);
     await updateIndex({ ...disk, filepath: path, remove: true, force: true });
   }
+  const plainFiles: string[] = [];
   for (const { path, file } of delta) {
     if (file === undefined) continue;
     if (file.type === "blob") await createFile(workspaceId, id, path, file);
     else await removeFileForSubmodule(workspaceId, id, path);
+    if (file.type === "blob" && file.mode !== LINK_MODE) {
+      plainFiles.push(path);
+      continue;
+    }
     const mode = Number.parseInt(file.mode, 8);
     await updateIndex({ ...disk, filepath: path, oid: file.oid, mode, add: true });
   }
+  // All at once, because each call writes the whole index. A link is not in it: LightningFS gives its
+  // target in another form.
+  if (plainFiles.length > 0) await add({ ...disk, filepath: plainFiles, force: true });
 };
