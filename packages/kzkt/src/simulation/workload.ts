@@ -230,40 +230,6 @@ export const withShare = (start: WorkloadInput, id: string, share: number): Work
   };
 };
 
-/**
- * The workload with one class on a fixed rate or back on a share. To a fixed rate it keeps the
- * rate that it has now. To a share it takes the part that a new class takes. The others on a
- * share then fill the headline rate.
- */
-export const withTrafficUnit = (
-  workload: WorkloadInput,
-  id: string,
-  unit: "share" | "fixed",
-): WorkloadInput => {
-  const changed = workload.requestClasses.find((requestClass) => requestClass.id === id);
-  if (!changed || isOnShare(changed) === (unit === "share")) return workload;
-
-  if (isOnShare(changed)) {
-    const headlineRps = typeof workload.rps === "number" ? workload.rps : 0;
-    const rps = Math.round(changed.traffic.share * headlineRps * 100) / 100;
-    return withSharesFilled({
-      ...workload,
-      requestClasses: workload.requestClasses.map((requestClass) =>
-        requestClass === changed ? { ...changed, traffic: { rps } } : requestClass,
-      ),
-    });
-  }
-
-  const sharedCount = workload.requestClasses.filter(isOnShare).length;
-  const taken = 1 / (sharedCount + 1);
-  return {
-    ...workload,
-    requestClasses: scaleShares(workload.requestClasses, sharedCount * taken).map((requestClass) =>
-      requestClass.id === id ? { ...requestClass, traffic: { share: taken } } : requestClass,
-    ),
-  };
-};
-
 /** The workload without one class, and the others on a share filling the headline rate. */
 export const withRequestClassRemoved = (workload: WorkloadInput, id: string): WorkloadInput =>
   withSharesFilled({
@@ -333,6 +299,21 @@ export const withRequestClassAdded = (
     ],
   };
 };
+
+/** The rate that a new request class on a fixed rate starts at. */
+const NEW_FIXED_RPS = 100;
+
+/**
+ * The workload with one more class on a fixed rate, which comes on top of the headline rate, so no
+ * share moves.
+ */
+export const withFixedRequestClassAdded = (
+  workload: WorkloadInput,
+  added: Omit<RequestClass, "traffic">,
+): WorkloadInput => ({
+  ...workload,
+  requestClasses: [...workload.requestClasses, { ...added, traffic: { rps: NEW_FIXED_RPS } }],
+});
 
 /** A workload's read/write split, when its request classes reduce to exactly that. */
 export interface SimpleWorkload {

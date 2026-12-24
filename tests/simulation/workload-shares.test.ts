@@ -1,10 +1,10 @@
 import {
   buildRestoredRequestClasses,
+  withFixedRequestClassAdded,
   withRequestClassAdded,
   withRequestClassRemoved,
   withShare,
   withSharesFilled,
-  withTrafficUnit,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -122,24 +122,6 @@ describe("withShare", () => {
   });
 });
 
-describe("withTrafficUnit", () => {
-  const two = workloadOf(onShare("a", 0.6), onShare("b", 0.4));
-
-  it("keeps the rate that a class has when it goes to a fixed rate", () => {
-    expectShares(withTrafficUnit(two, "b", "fixed"), [1, "400 rps"]);
-  });
-
-  it("gives a class that goes back to a share the part of a new one", () => {
-    const mixed = workloadOf(onShare("a", 0.75), onShare("b", 0.25), onRate("c", 40));
-
-    expectShares(withTrafficUnit(mixed, "c", "share"), [0.5, 1 / 6, 1 / 3]);
-  });
-
-  it("gives the whole headline rate to the only class on a share", () => {
-    expectShares(withTrafficUnit(workloadOf(onRate("a", 40)), "a", "share"), [1]);
-  });
-});
-
 describe("withRequestClassRemoved and withRequestClassAdded", () => {
   it("scales the rest up when a class goes", () => {
     const three = workloadOf(onShare("a", 0.5), onShare("b", 0.3), onShare("c", 0.2));
@@ -154,6 +136,13 @@ describe("withRequestClassRemoved and withRequestClassAdded", () => {
       withRequestClassAdded(partial, { id: "b", label: "b", entryNodeId: "client" }),
       [0.5, 0.5],
     );
+  });
+
+  it("adds a fixed rate on top, and moves no share", () => {
+    const two = workloadOf(onShare("a", 0.65), onShare("b", 0.35));
+    const added = withFixedRequestClassAdded(two, { id: "c", label: "c", entryNodeId: "client" });
+
+    expect(read(added)).toEqual([0.65, 0.35, "100 rps"]);
   });
 
   it("changes nothing on reading: only an edit fills shares", () => {

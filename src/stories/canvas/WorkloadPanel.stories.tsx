@@ -122,8 +122,8 @@ export const TypingAShare: Story = {
 export const OneFixedRate: Story = {
   decorators: [canvasHarness({ scene: ratedScene([500]), className: PANEL })],
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("table", { name: "Share the base rate" })).toBeVisible();
-    await expect(canvas.getByRole("table", { name: "Fixed rate, on top" })).toBeVisible();
+    await expect(canvas.getByRole("table", { name: "Share of the base rate" })).toBeVisible();
+    await expect(canvas.getByRole("table", { name: "Fixed rate" })).toBeVisible();
     await expect(canvas.getByText("+500 rps")).toBeVisible();
   },
 };
@@ -142,27 +142,37 @@ export const OnlyFixedRates: Story = {
     canvasHarness({ scene: ratedScene([500, 250], { isShareKept: false }), className: PANEL }),
   ],
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("table", { name: "Share the base rate" })).toBeNull();
-    await expect(canvas.getByRole("table", { name: "Fixed rate, on top" })).toBeVisible();
+    await expect(canvas.queryByRole("table", { name: "Share of the base rate" })).toBeNull();
+    await expect(canvas.getByRole("table", { name: "Fixed rate" })).toBeVisible();
   },
 };
 
-/** A change of unit moves the row to the other table, and the focus goes with it. */
-export const ChangingTheUnit: Story = {
+/** A fixed rate is added from the menu of the button, and its name takes the focus, selected. */
+export const AddingAFixedRate: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
-    const [unit] = await canvas.findAllByRole("combobox", { name: /^Unit of the share of / });
-    if (!unit) throw new Error("expected a unit for each request");
-    const name = (unit.getAttribute("aria-label") ?? "").replace("Unit of the share of ", "");
+    await userEvent.click(canvas.getByRole("button", { name: "Add a request" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /^Fixed rate/ }));
 
-    await userEvent.click(unit);
-    await userEvent.click(await screen.findByRole("option", { name: "rps" }));
-
-    const fixedTable = await canvas.findByRole("table", { name: "Fixed rate, on top" });
-    const moved = within(fixedTable).getByRole("combobox", { name: `Unit of the rate of ${name}` });
+    const fixedTable = await canvas.findByRole("table", { name: "Fixed rate" });
+    const name = within(fixedTable).getByRole("textbox", { name: "Request name" });
     await waitFor(async () => {
-      await expect(moved).toHaveFocus();
+      await expect(name).toHaveFocus();
     });
+    await userEvent.keyboard("Nightly export");
+    await expect(name).toHaveValue("Nightly export");
+  },
+};
+
+/** The menu of the button, open, with what each kind does. */
+export const AddMenuOpen: Story = {
+  decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Add a request" }));
+    await expect(
+      await screen.findByRole("menuitem", { name: /^Share of the base rate/ }),
+    ).toBeVisible();
   },
 };
