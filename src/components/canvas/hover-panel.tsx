@@ -46,12 +46,12 @@ export interface KeptPanel {
 
 /** The shell of a panel, hovered or kept. It clips a title bar to its round corners. */
 const PANEL_SHELL =
-  "flex max-w-none flex-col items-stretch gap-0 overflow-hidden bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1";
+  "flex max-w-none flex-col items-stretch gap-0 overflow-hidden bg-popover p-0 text-sm text-popover-foreground whitespace-normal shadow-md ring-1";
 
 const HOVER_PANEL_WIDTH = {
   wide: "w-72",
   narrow: "w-64",
-  chip: "w-fit px-1.5 py-0.5 font-mono whitespace-nowrap",
+  chip: "w-fit px-1.5 py-0.5 font-mono text-xs whitespace-nowrap",
 } as const;
 
 export function HoverPanel({ tone, width = "wide", className, ...props }: HoverPanelProps) {
