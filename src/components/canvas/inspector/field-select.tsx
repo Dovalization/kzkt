@@ -59,7 +59,7 @@ export function FieldSelect({
         <SelectValue />
       </LineSelectTrigger>
       {/* A line under a name needs more room than the field gives. */}
-      <SelectContent {...(hasLines && { className: "w-72" })}>
+      <SelectContent {...(hasLines && { className: "min-w-72" })}>
         {options.map((option) => {
           const descriptionId = option.help === undefined ? undefined : `${listId}-${option.value}`;
           return (
@@ -68,6 +68,7 @@ export function FieldSelect({
               value={option.value}
               label={option.label}
               {...(descriptionId !== undefined && {
+                className: "py-1.5",
                 "aria-label": option.label,
                 "aria-describedby": descriptionId,
               })}
