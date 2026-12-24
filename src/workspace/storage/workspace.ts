@@ -230,9 +230,14 @@ export const removeRepository = async (workspaceId: string, id: RepositoryId): P
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
-  const names = await fs.readdir(path).catch(() => undefined);
+  // A listing of a link is the listing of the folder that it names, and nothing there is ours.
+  const isFolder = await fs.lstat(path).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+  const names = isFolder ? await fs.readdir(path).catch(() => undefined) : undefined;
 
-  // Not a directory, so it is a file and `unlink` is the whole of it.
+  // Not a directory, so it is a file or a link and `unlink` is the whole of it.
   if (names === undefined) {
     await fs.unlink(path).catch(() => undefined);
     return;

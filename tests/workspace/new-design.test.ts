@@ -70,6 +70,17 @@ beforeEach(() => {
 });
 
 describe("a new design in a repository", () => {
+  it("does not take the name of a link", async () => {
+    const workspace = await seed();
+    const fs = getWorkspaceFilesystem(workspace).promises;
+    await fs.symlink(TAKEN, `/${ID}/linked.design.yaml`);
+
+    await expect(create(workspace, "linked.design.yaml")).rejects.toMatchObject({
+      code: "name-taken",
+    });
+    expect(await readFile(workspace, ID, TAKEN)).toBe("title: Ours\n");
+  });
+
   it("goes into the clone that is here, also where its folder is an older one", async () => {
     const workspace = freshWorkspace();
     const oldId = toOldRepositoryId(ORIGIN);

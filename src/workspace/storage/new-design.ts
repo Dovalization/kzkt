@@ -16,7 +16,7 @@ import {
   readCurrentBranch,
 } from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
-import { readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
+import { isPathTaken, removeFile, writeFile } from "@/workspace/storage/working-tree";
 import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
 import type { Repository, RepositoryId } from "@/workspace/repository";
@@ -78,7 +78,7 @@ export const createDesignInRepository = async ({
   const { isCloned } = await ensureClone(workspaceId, repositoryId, origin, branch);
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
 
-  if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
+  if (await isPathTaken(workspaceId, repositoryId, designPath)) {
     throw new AppFailure("name-taken", { designName: toDesignName(designPath) });
   }
 
