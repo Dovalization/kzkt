@@ -24,6 +24,7 @@ import { plural } from "@/shared/lib/format";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
+import { createUnwrittenEdits } from "./unwritten-edits";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
@@ -226,6 +227,9 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     });
   });
 
+  // The store as it was made counts as on disk, so the first read keeps what comes after.
+  const [unwritten] = useState(() => createUnwrittenEdits(store, showNotApplied));
+
   /**
    * The server sent a document newer than this store's, so adopt it. The store is built once from the
    * `scene` prop, so a refresh that hands down a fresh `scene` changes nothing until this runs.
@@ -369,7 +373,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
       };
       const running = bindRepository(store, home, handleSnapshot, {
         keepsStore: move.isOpen,
-        onNotApplied: showNotApplied,
+        unwritten,
       });
       binding.current = running;
       bindingHome.current = home;
@@ -404,7 +408,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
 
     return undefined;
-  }, [store, scene, home, boundHome, router]);
+  }, [store, unwritten, scene, home, boundHome, router]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;

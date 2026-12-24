@@ -61,7 +61,7 @@ import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failu
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
 import { initialSnapshot } from "./repository-snapshot";
-import { createUnwrittenEdits } from "./unwritten-edits";
+import { createUnwrittenEdits, type UnwrittenEdits } from "./unwritten-edits";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
@@ -115,8 +115,8 @@ export interface BindOptions {
    * of home: the move wrote the store's text, so a difference is an edit made while it ran.
    */
   keepsStore?: boolean;
-  /** The labels of edits that a file from the disk took off the board, because they do not apply on it. */
-  onNotApplied?: (labels: readonly string[]) => void;
+  /** Of this store, and the same one for each binding of it. */
+  unwritten?: UnwrittenEdits;
 }
 
 /** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
@@ -128,7 +128,7 @@ export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
-  { keepsStore = false, onNotApplied = () => undefined }: BindOptions = {},
+  { keepsStore = false, unwritten = createUnwrittenEdits(store) }: BindOptions = {},
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
@@ -361,9 +361,6 @@ export const bindRepository = (
     remote === undefined
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
-
-  // The store as the binding found it counts as written, so a first read keeps what comes after.
-  const unwritten = createUnwrittenEdits(store, onNotApplied);
 
   const writeStore = async () => {
     const { text, markWritten } = unwritten.buildWrite();
