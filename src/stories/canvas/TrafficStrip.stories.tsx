@@ -209,9 +209,12 @@ export const DetailsNameEachClass: Story = {
       await expect(name.getBoundingClientRect().width).toBeGreaterThan(40);
     }
 
-    await details.findByText("If traffic grows", undefined, { timeout: LADDER_TIMEOUT_MS });
+    // The line stands under the heading while the ladder runs, and only for a screen reader after.
+    await details.findByRole("button", { name: /no limit up to/ }, { timeout: LADDER_TIMEOUT_MS });
     const line = details.getByRole("dialog").querySelector("[aria-live=polite]");
-    await expect(line?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await waitFor(() => expect(line?.getBoundingClientRect().width).toBeLessThanOrEqual(1), {
+      timeout: LADDER_TIMEOUT_MS,
+    });
   },
 };
 
