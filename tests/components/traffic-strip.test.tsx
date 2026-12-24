@@ -104,6 +104,7 @@ describe("the traffic strip", () => {
     await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
     await user.click(await screen.findByRole("button", { name: "Split further" }));
     await user.click(screen.getByRole("button", { name: "Add a request" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Share of the base rate/ }));
     const field = screen.getByRole("spinbutton", { name: "Share of New request" });
     await user.clear(field);
     await user.type(field, "80");

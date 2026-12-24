@@ -201,6 +201,11 @@ describe("the traffic strip, over the header and the inspector", () => {
     expect(origin).toHaveTextContent("Checkout 750 rps");
   });
 
+  const addShare = async (user: ReturnType<typeof openFrame>["user"]) => {
+    await user.click(screen.getByRole("button", { name: "Add a request" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Share of the base rate/ }));
+  };
+
   const openRequestClasses = async () => {
     const frame = openFrame();
     const strip = within(await frame.openTraffic());
@@ -245,7 +250,7 @@ describe("the traffic strip, over the header and the inspector", () => {
 
   it("D2.2: a new request class takes a share of the same traffic, on the paths of the first", async () => {
     const { frame, dialog } = await openRequestClasses();
-    await frame.user.click(screen.getByRole("button", { name: "Add a request" }));
+    await addShare(frame.user);
 
     const shares = frame
       .readWorkload()
@@ -266,10 +271,7 @@ describe("the traffic strip, over the header and the inspector", () => {
   it("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async () => {
     const { frame, dialog } = await openRequestClasses();
     await frame.user.click(screen.getByRole("button", { name: "Add a request" }));
-    await frame.user.click(
-      within(dialog).getByRole("combobox", { name: "Unit of the share of New request" }),
-    );
-    await frame.user.click(await screen.findByRole("option", { name: "rps" }));
+    await frame.user.click(await screen.findByRole("menuitem", { name: /^Fixed rate/ }));
     type(within(dialog).getByRole("spinbutton", { name: "Rate of New request" }), "500");
     const readEntry = (label: string) =>
       document.querySelector(`header.traffic-bar [title="${label}"]`)?.textContent ?? "";

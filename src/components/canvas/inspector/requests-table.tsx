@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { withShare, withTrafficUnit } from "kzkt/simulation/workload";
+import { withShare } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { formatRps, sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
-import type { KeyboardEvent, ReactNode, Ref, SyntheticEvent } from "react";
+import type { KeyboardEvent, ReactNode, SyntheticEvent } from "react";
 
 interface Option {
   value: string;
@@ -33,6 +33,9 @@ interface Option {
 interface RequestsTableProps {
   workload: WorkloadInput;
   entryOptions: readonly Option[];
+  /** The request just added, whose name takes the focus. */
+  addedId: string | undefined;
+  onAddedFocused: () => void;
   onCommit: (next: WorkloadInput) => void;
   onRemove: (id: string) => void;
 }
@@ -43,13 +46,12 @@ interface RequestRowProps {
   /** The share as the table shows it, in percent. */
   shownPercent: number | undefined;
   isOnlyShare: boolean;
-  /** Whether the row came here by a change of unit, so that its unit takes the focus back. */
-  isUnitFocusDue: boolean;
+  /** Whether this is the row just added, whose name takes the focus, selected. */
+  isNameFocusDue: boolean;
   entryOptions: readonly Option[];
   onCommit: (next: WorkloadInput) => void;
   onEditedChange: (id: string | undefined) => void;
-  onUnitChange: (id: string) => void;
-  onUnitFocused: () => void;
+  onNameFocused: () => void;
   onRemove: () => void;
 }
 
@@ -57,11 +59,11 @@ interface GroupTableProps {
   amountHead: "Share" | "Rate";
   /** The title of the group. None where all requests stand in one table. */
   labelledBy: string | undefined;
+  isTitled: boolean;
   children: ReactNode;
 }
 
 interface CellSelectProps {
-  ref?: Ref<HTMLButtonElement>;
   className?: string;
   value: string;
   options: readonly Option[];
@@ -74,20 +76,21 @@ const TYPE_OPTIONS = [
   { value: "write", label: "Write", help: "It goes past the cache to the store." },
 ] as const;
 
-const SHARE_UNITS = [
-  { value: "share", label: "%" },
-  { value: "fixed", label: "rps" },
-] as const;
+const COLUMN = "px-2.75 pb-1.5 text-left text-xs font-normal text-muted-foreground first:pl-3";
 
-const COLUMN = "px-3 py-1.5 text-left text-xs font-normal text-muted-foreground";
+/** The ground of a section's title and of the column names, lighter than the title bar. */
+const SECTION = "bg-[color-mix(in_oklab,var(--muted)_45%,transparent)]";
 
 const CELL = "border-l border-border p-0";
 
-/** A field with no frame of its own: the lines of the table are its frame. */
-const CELL_FIELD = "h-9 w-full bg-transparent px-3 text-sm focus-ring rounded-none";
+/** A field with no frame of its own: the lines of the table are its frame, and its ring is inside. */
+const CELL_FIELD =
+  "h-9 w-full rounded-none bg-transparent px-2.5 text-sm focus-ring focus-visible:ring-inset";
 
-const GROUP_TITLE =
-  "flex items-baseline justify-between gap-3 px-3 pb-0.5 text-sm text-muted-foreground";
+const GROUP_TITLE = cn(
+  SECTION,
+  "flex items-baseline justify-between gap-3 border-t border-border px-3 pt-2.5 pb-2.75 text-sm text-muted-foreground",
+);
 
 const FIGURE = "font-mono text-foreground";
 
@@ -129,10 +132,15 @@ const getShownPercents = (
  * workload does not change. The `id` of a request is not shown and never changes: `carries` and
  * every `byRequestClass` key name it.
  */
-export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: RequestsTableProps) {
+export function RequestsTable({
+  workload,
+  entryOptions,
+  addedId,
+  onAddedFocused,
+  onCommit,
+  onRemove,
+}: RequestsTableProps) {
   const [editedId, setEditedId] = useState<string>();
-  // A change of unit moves a row to the other table, and its unit keeps the focus there.
-  const [unitFocusId, setUnitFocusId] = useState<string>();
   const sharedTitleId = useId();
   const fixedTitleId = useId();
   const { requestClasses } = workload;
@@ -146,13 +154,9 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
   const baseRate = formatRps(typeof workload.rps === "number" ? workload.rps : 0);
   const fixedRate = formatRps(fixed.reduce((sum, each) => sum + getFixedRps(each), 0));
 
-  const handleUnitFocused = (): void => {
-    setUnitFocusId(undefined);
-  };
-
   const toRow = (requestClass: RequestClass) => {
     const shownPercent = shownPercents.get(requestClass.id);
-    const isUnitFocusDue = unitFocusId === requestClass.id;
+    const isNameFocusDue = addedId === requestClass.id;
     const handleRemove = (): void => {
       onRemove(requestClass.id);
     };
@@ -164,12 +168,11 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
         workload={workload}
         shownPercent={shownPercent}
         isOnlyShare={shared.length === 1}
-        isUnitFocusDue={isUnitFocusDue}
+        isNameFocusDue={isNameFocusDue}
         entryOptions={entryOptions}
         onCommit={onCommit}
         onEditedChange={setEditedId}
-        onUnitChange={setUnitFocusId}
-        onUnitFocused={handleUnitFocused}
+        onNameFocused={onAddedFocused}
         onRemove={handleRemove}
       />
     );
@@ -182,9 +185,9 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
       {shared.length > 0 && (
         <section key="shared">
           {hasFixed && (
-            <p className={cn(GROUP_TITLE, "pt-3")}>
+            <p className={GROUP_TITLE}>
               <span id={sharedTitleId} className="font-semibold text-foreground">
-                Share the base rate
+                Share of the base rate
               </span>
               <span>
                 <span className={FIGURE}>{sharedPercent}%</span> of{" "}
@@ -192,27 +195,22 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
               </span>
             </p>
           )}
-          <GroupTable amountHead="Share" labelledBy={sharedLabelledBy}>
+          <GroupTable amountHead="Share" labelledBy={sharedLabelledBy} isTitled={hasFixed}>
             {shared.map(toRow)}
           </GroupTable>
         </section>
       )}
       {hasFixed && (
         <section key="fixed">
-          <p
-            className={cn(
-              GROUP_TITLE,
-              shared.length > 0 ? "border-t border-border pt-3.5" : "pt-3",
-            )}
-          >
+          <p className={GROUP_TITLE}>
             <span id={fixedTitleId} className="font-semibold text-foreground">
-              Fixed rate, on top
+              Fixed rate
             </span>
             <span>
               <span className={FIGURE}>+{fixedRate} rps</span>, at any traffic
             </span>
           </p>
-          <GroupTable amountHead="Rate" labelledBy={fixedTitleId}>
+          <GroupTable amountHead="Rate" labelledBy={fixedTitleId} isTitled>
             {fixed.map(toRow)}
           </GroupTable>
         </section>
@@ -222,24 +220,27 @@ export function RequestsTable({ workload, entryOptions, onCommit, onRemove }: Re
 }
 
 /** One table of requests with its own column names. The widths are the same in each. */
-function GroupTable({ amountHead, labelledBy, children }: GroupTableProps) {
+function GroupTable({ amountHead, labelledBy, isTitled, children }: GroupTableProps) {
+  // Under a title the names share its ground. With none they are the head of the list.
+  const headClassName = cn(SECTION, !isTitled && "border-t border-border [&_th]:pt-2.5");
+
   return (
     <table aria-labelledby={labelledBy} className="w-full table-fixed border-collapse">
-      <thead>
+      <thead className={headClassName}>
         <tr>
-          <th scope="col" className={COLUMN}>
+          <th scope="col" className={cn("w-35", COLUMN)}>
             Request
           </th>
-          <th scope="col" className={`w-20 ${COLUMN}`}>
+          <th scope="col" className={cn("w-22", COLUMN)}>
             Type
           </th>
-          <th scope="col" className={`w-28 ${COLUMN}`}>
+          <th scope="col" className={cn("w-23", COLUMN)}>
             {amountHead}
           </th>
-          <th scope="col" className={cn("w-34", COLUMN, "px-2")}>
+          <th scope="col" className={COLUMN}>
             Entry point
           </th>
-          <th scope="col" className="w-8">
+          <th scope="col" className="w-10">
             <span className="sr-only">Remove</span>
           </th>
         </tr>
@@ -254,12 +255,11 @@ function RequestRow({
   workload,
   shownPercent,
   isOnlyShare,
-  isUnitFocusDue,
+  isNameFocusDue,
   entryOptions,
   onCommit,
   onEditedChange,
-  onUnitChange,
-  onUnitFocused,
+  onNameFocused,
   onRemove,
 }: RequestRowProps) {
   const isShare = "share" in requestClass.traffic;
@@ -283,8 +283,9 @@ function RequestRow({
   const [draft, setDraft] = useState<string>();
   const editStartRef = useRef<WorkloadInput>(undefined);
   const amount = shownPercent ?? getFixedRps(requestClass);
-  const amountName = isShare ? "share" : "rate";
-  const unitRef = useRef<HTMLButtonElement>(null);
+  const unit = isShare ? "%" : "rps";
+  const unitId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
   const isLocked = isShare && isOnlyShare && amount === 100;
   const lockNote = isLocked ? ONLY_SHARE_NOTE : undefined;
 
@@ -322,30 +323,27 @@ function RequestRow({
     onChange({ ...requestClass, kind: kind === "write" ? "write" : "read" });
   };
 
-  const setUnit = (unit: string): void => {
-    onUnitChange(requestClass.id);
-    onCommit(withTrafficUnit(workload, requestClass.id, unit === "share" ? "share" : "fixed"));
-  };
-
-  // A frame later, after the list of units has closed and let go of the focus.
+  // A frame later, after the menu that added the row has closed.
   useEffect(() => {
-    if (!isUnitFocusDue) return;
+    if (!isNameFocusDue) return;
     const frame = requestAnimationFrame(() => {
-      unitRef.current?.focus();
-      onUnitFocused();
+      nameRef.current?.focus();
+      nameRef.current?.select();
+      onNameFocused();
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [isUnitFocusDue, onUnitFocused]);
+  }, [isNameFocusDue, onNameFocused]);
 
   return (
-    <tr className="group/request border-t border-border">
+    <tr className="border-t border-border hover:bg-accent/40">
       <td className="p-0">
         <Tooltip disabled={!isNameCut}>
           <TooltipTrigger
             render={
               <input
+                ref={nameRef}
                 type="text"
                 aria-label="Request name"
                 value={requestClass.label}
@@ -354,7 +352,7 @@ function RequestRow({
                 }}
                 onPointerEnter={handleNameSeen}
                 onFocus={handleNameSeen}
-                className={`${CELL_FIELD} text-ellipsis`}
+                className={cn(CELL_FIELD, "pl-3 text-ellipsis")}
               />
             }
           />
@@ -376,6 +374,8 @@ function RequestRow({
             render={
               <NumberInput
                 aria-label={isShare ? `Share of ${name}` : `Rate of ${name}`}
+                // The note of a locked share describes the field in place of the unit.
+                {...(!isLocked && { "aria-describedby": unitId })}
                 min={0}
                 max={isShare ? 100 : undefined}
                 step={isShare ? 5 : 100}
@@ -386,20 +386,15 @@ function RequestRow({
                 }}
                 onKeyDown={handleAmountKeyDown}
                 onBlur={resetEdit}
-                className={cn(CELL_FIELD, "w-14 shrink-0 pr-1 font-mono")}
+                className={cn(CELL_FIELD, "min-w-0 flex-1 pr-1 font-mono")}
               />
             }
           >
             {null}
           </Noted>
-          <CellSelect
-            value={isShare ? "share" : "fixed"}
-            options={SHARE_UNITS}
-            ref={unitRef}
-            ariaLabel={`Unit of the ${amountName} of ${name}`}
-            className="min-w-0 flex-1 pr-2 pl-1 text-muted-foreground"
-            onValueChange={setUnit}
-          />
+          <span id={unitId} className="pr-2.5 text-sm text-muted-foreground">
+            {unit}
+          </span>
         </span>
       </td>
       <td className={CELL}>
@@ -407,38 +402,45 @@ function RequestRow({
           value={requestClass.entryNodeId}
           options={entryOptions}
           ariaLabel={`Entry point of ${name}`}
-          className="px-2 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate *:data-[slot=select-value]:text-left"
+          className="*:data-[slot=select-value]:block *:data-[slot=select-value]:truncate *:data-[slot=select-value]:text-left"
           onValueChange={(entryNodeId) => {
             onChange({ ...requestClass, entryNodeId });
           }}
         />
       </td>
-      <td className="p-0 text-center">
-        <DestructiveDialog
-          trigger={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Remove ${name}`}
-              className="opacity-0 group-focus-within/request:opacity-100 group-hover/request:opacity-100"
-            >
-              <Trash aria-hidden />
-            </Button>
-          }
-          title="Remove this request?"
-          subject={{ name }}
-          consequences="Every edge that carries this request stops carrying it, and the figures it contributed are dropped. Undo brings it back."
-          confirmLabel="Remove request"
-          pendingLabel="Removing…"
-          onConfirm={onRemove}
-        />
+      <td className={cn(CELL, "text-center")}>
+        <Tooltip>
+          <DestructiveDialog
+            trigger={
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove ${name}`}
+                    className="text-muted-foreground"
+                  />
+                }
+              >
+                <Trash aria-hidden />
+              </TooltipTrigger>
+            }
+            title="Remove this request?"
+            subject={{ name }}
+            consequences="Every edge that carries this request stops carrying it, and the figures it contributed are dropped. Undo brings it back."
+            confirmLabel="Remove request"
+            pendingLabel="Removing…"
+            onConfirm={onRemove}
+          />
+          <TooltipContent>Remove</TooltipContent>
+        </Tooltip>
       </td>
     </tr>
   );
 }
 
 /** The one list of the app, in a cell of the table. */
-function CellSelect({ ref, className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
+function CellSelect({ className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
   const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
 
   return (
@@ -450,10 +452,9 @@ function CellSelect({ ref, className, value, options, ariaLabel, onValueChange }
       }}
     >
       <SelectTrigger
-        ref={ref}
         aria-label={ariaLabel}
         className={cn(
-          "w-full rounded-none border-0 bg-transparent px-3 data-[size=default]:h-9 dark:bg-transparent",
+          "w-full justify-between rounded-none border-0 bg-transparent px-2.5 focus-visible:ring-inset data-[size=default]:h-9 dark:bg-transparent",
           className,
         )}
       >

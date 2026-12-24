@@ -1,17 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
   toSimpleWorkload,
   withClientWriteShare,
+  withFixedRequestClassAdded,
   withRequestClassAdded,
   withRequestClassRemoved,
   withSharesFilled,
 } from "kzkt/simulation/workload";
-import { Lightbulb, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { OptionText } from "@/components/ui/option-text";
+import { PanelCardFooter } from "@/components/ui/panel";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
@@ -26,9 +35,19 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
 
-/** A row of its own at the foot of the panel, which does one thing. */
-const FOOT_BUTTON =
-  "w-full justify-start gap-2 rounded-none border-x-0 border-t border-b-0 border-t-border px-4 py-5";
+const ADD_KINDS = [
+  { value: "share", label: "Share of the base rate", help: "Counts towards the 100%." },
+  {
+    value: "fixed",
+    label: "Fixed rate",
+    help: "Comes on top. The traffic slider does not change it.",
+  },
+] as const;
+
+type AddedKind = (typeof ADD_KINDS)[number]["value"];
+
+/** The one button at the foot of the panel. */
+const FOOT = "border-t border-border p-3";
 
 /**
  * One read and one write, each a share, at one entry point: what the slider over the table can
@@ -65,6 +84,11 @@ export function WorkloadPanel() {
   const [isSplitFurther, setSplitFurther] = useState(false);
   // The request whose settings the last one added took, said in the strip until the panel closes.
   const [copiedFromLabel, setCopiedFromLabel] = useState<string>();
+  const [addedId, setAddedId] = useState<string>();
+  const isAddingRef = useRef(false);
+  const handleAddedFocused = useCallback(() => {
+    setAddedId(undefined);
+  }, []);
 
   const entryOptions = nodes.map((node) => ({
     value: node.id,
@@ -119,16 +143,18 @@ export function WorkloadPanel() {
             onWriteShareChange={writeShare}
           />
         </div>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setSplitFurther(true);
-          }}
-          className={FOOT_BUTTON}
-        >
-          <Plus aria-hidden />
-          Split further
-        </Button>
+        <div className={FOOT}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSplitFurther(true);
+            }}
+            className="gap-1.5 font-normal"
+          >
+            <Plus aria-hidden />
+            Split further
+          </Button>
+        </div>
       </div>
     );
   }
@@ -137,16 +163,27 @@ export function WorkloadPanel() {
     commit(withRequestClassRemoved(workload, id));
   };
 
-  const addRequestClass = () => {
+  const addRequestClass = (kind: AddedKind) => {
     // Entering where the first request enters, else at the first node, never at nothing: a request
     // whose `entryNodeId` names no node injects no traffic, which reads as a broken solver.
     const source = workload.requestClasses[0]?.entryNodeId ?? nodes[0]?.id;
     if (!source) return;
 
     const id = buildRequestClassId(workload.requestClasses);
-    commit(withRequestClassAdded(workload, { id, label: "New request", entryNodeId: source }));
+    const added = { id, label: "New request", entryNodeId: source };
+    const add = kind === "fixed" ? withFixedRequestClassAdded : withRequestClassAdded;
+    // The focus goes to the name of the new row and not back to the button.
+    isAddingRef.current = true;
+    commit(add(workload, added));
+    setAddedId(id);
     setSplitFurther(true);
     setCopiedFromLabel(workload.requestClasses[0]?.label);
+  };
+
+  const handleMenuFocus = (): boolean => {
+    const isAdding = isAddingRef.current;
+    isAddingRef.current = false;
+    return !isAdding;
   };
 
   return (
@@ -169,19 +206,39 @@ export function WorkloadPanel() {
         <RequestsTable
           workload={workload}
           entryOptions={entryOptions}
+          addedId={addedId}
+          onAddedFocused={handleAddedFocused}
           onCommit={commit}
           onRemove={removeRequestClass}
         />
       )}
-      <Button variant="ghost" onClick={addRequestClass} className={FOOT_BUTTON}>
-        <Plus aria-hidden />
-        Add a request
-      </Button>
+      <div className={FOOT}>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" className="gap-1.5 font-normal" />}
+          >
+            <Plus aria-hidden />
+            Add a request
+            <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-auto" finalFocus={handleMenuFocus}>
+            {ADD_KINDS.map((kind) => (
+              <DropdownMenuItem
+                key={kind.value}
+                onClick={() => {
+                  addRequestClass(kind.value);
+                }}
+              >
+                <OptionText label={kind.label} help={kind.help} />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {copiedFromLabel !== undefined && (
-        <p className="flex items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
-          <Lightbulb aria-hidden className="mt-px size-3.5 shrink-0" />A new request starts with the
-          settings of {copiedFromLabel} on every connection.
-        </p>
+        <PanelCardFooter>
+          A new request starts with the settings of {copiedFromLabel} on every connection.
+        </PanelCardFooter>
       )}
     </div>
   );

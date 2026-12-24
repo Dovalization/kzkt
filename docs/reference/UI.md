@@ -460,6 +460,22 @@ The rule applies to each value with an internal format, not only to commit messa
 
 The same rule covers an address and a list. An owner and a repository are two fields, not one `owner/repo` box. A list of names is one entry for each name, not a box of names with commas between them: `owners-field.tsx` takes one owner at a time, and shows each one as its own item. The product owner restated the rule on 2026-12-12.
 
+### A table that is edited in place
+
+Use it for several things of one kind, when each thing has the same three or more fields and
+a person edits them in place. The requests of a workload are the first one. For one thing, or
+for things with different fields, use labelled fields.
+
+- The column names are 12 px and muted. The lines are `--border`, with a line between the cells.
+- A field in a cell has no frame. Its focus ring is inside the cell.
+- A row takes `bg-accent/40` under the pointer.
+- The bin of a row is always visible, at its right, in a cell of its own.
+- When the rows are of two kinds, each kind is a section with its own table: a title, its total
+  at the right, and the column names, all on one tint that is lighter than the title bar. A row
+  does not change its section.
+- One filled button under the table adds a row. Where the kinds differ, it opens a menu that
+  says what each kind does.
+
 ### Marks that say where a figure came from
 
 A provenance mark sits beside a figure's label. A ruler means measured. A sigma means derived. A dashed circle means assumed. A ruler is an observation and a sigma is a calculation, so the pair must read as a pair. Each mark must stay clear at `size-3.5`, and none may look like an archetype mark. A mark that looked like a component would read as a second node on the field.

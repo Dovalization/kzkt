@@ -61,6 +61,7 @@ describe("what the traffic panel says about its two halves", () => {
 
     await user.click(await screen.findByRole("button", { name: "Split further" }));
     await user.click(await screen.findByRole("button", { name: "Add a request" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Share of the base rate/ }));
 
     expect(
       await screen.findByText(
