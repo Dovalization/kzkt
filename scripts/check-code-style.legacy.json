@@ -507,8 +507,8 @@
   },
   "PR006": {
     "src/app/designs/[...address]/page.tsx": {
-      "DesignView": 2,
-      "RepositoryView": 2
+      "DesignView": 1,
+      "RepositoryView": 1
     },
     "src/app/designs/page.tsx": {
       "DesignsPage": 2

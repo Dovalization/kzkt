@@ -346,6 +346,13 @@ describe("a path that is another kind of thing in their version", () => {
       "x.yaml",
     ],
     [
+      "a change of mine with no commit made a folder of a file that they changed",
+      [{ "a.yaml": "A1\n" }, { "x.yaml": "X-mine\n" }],
+      { "x.yaml": null, "x.yaml/inside.yaml": "mine\n" },
+      { "x.yaml": "X-theirs\n" },
+      "x.yaml/inside.yaml",
+    ],
+    [
       "a commit of mine adds a file there, and the next one takes it away",
       [{ "docs/new.yaml": "mine\n" }, { "docs/new.yaml": null }],
       {},
@@ -364,6 +371,59 @@ describe("a path that is another kind of thing in their version", () => {
     await repository.rebase();
     expect(await repository.read("x.yaml/inside.yaml")).toBe("mine\n");
     expect(await repository.listChanges()).toEqual([]);
+  });
+});
+
+describe("a link on disk to another repository", () => {
+  const NEXT = "beside";
+
+  /** Another repository in the same browser, and one of ours whose folder `docs` is a link to it. */
+  const mountBeside = async (mine: readonly Changes[], isLinkedNow: boolean) => {
+    const repository = await mount(mine);
+    const { workspace, disk } = repository;
+    await initRepository(workspace, NEXT);
+    await writeFile(workspace, NEXT, "y.yaml", "not ours\n");
+    const link = async () => {
+      await disk.fs.promises.unlink(`/${REPOSITORY}/docs/y.yaml`);
+      await disk.fs.promises.rmdir(`/${REPOSITORY}/docs`);
+      await disk.fs.promises.symlink(`../${NEXT}`, `/${REPOSITORY}/docs`);
+    };
+    if (isLinkedNow) await link();
+    const readNext = () => readFile(workspace, NEXT, "y.yaml");
+    return { ...repository, link, readNext };
+  };
+
+  it("does not lead to the file that they deleted", async () => {
+    const repository = await mountBeside([{ "a.yaml": "A1\n" }], true);
+    await repository.pushTheirs({ "docs/y.yaml": null });
+    await repository.rebase();
+    expect(await repository.readNext()).toBe("not ours\n");
+  });
+
+  it("is a question where they have a file in that folder", async () => {
+    const repository = await mountBeside([{ "a.yaml": "A1\n" }], true);
+    await repository.pushTheirs({ "docs/y.yaml": "Y-theirs\n" });
+    expect(await repository.plan()).toMatchObject({ kind: "conflict", paths: ["docs"] });
+  });
+
+  it("stops the step where it came after the question", async () => {
+    const repository = await mountBeside([{ "a.yaml": "A1\n" }], false);
+    await repository.pushTheirs({ "docs/y.yaml": "Y-theirs\n" });
+    const outlook = await repository.plan();
+    if (outlook.kind !== "clean") throw new Error(`The plan is ${outlook.kind}.`);
+    await repository.link();
+
+    const applying = applyRebase(repository.workspace, REPOSITORY, outlook);
+    await expect(applying).rejects.toThrow(/not followed/);
+    expect(await repository.readNext()).toBe("not ours\n");
+  });
+
+  it("is kept where they add a file of its name", async () => {
+    const repository = await mount([{ "a.yaml": "A1\n" }]);
+    const { fs } = repository.disk;
+    await fs.promises.symlink("a.yaml", `/${REPOSITORY}/new.yaml`);
+    await repository.pushTheirs({ "new.yaml": "A1\n" });
+    expect(await repository.plan()).toMatchObject({ kind: "conflict", paths: ["new.yaml"] });
   });
 });
 

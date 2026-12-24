@@ -16,7 +16,7 @@ import {
   type TreeFiles,
   writeFolder,
 } from "@/workspace/storage/tree-files";
-import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+import { assertNoLinkOn, findLinkOn, loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 import type { FileChange } from "@/workspace/status";
 
@@ -46,17 +46,36 @@ export type RebaseOutlook =
 const LINK_MODE = "120000";
 const RUNNABLE_MODE = "100755";
 
+/** What is at a path on disk. A submodule is an empty folder there. */
+const readKind = async (
+  workspaceId: string,
+  fullPath: string,
+): Promise<"file" | "folder" | "link" | "nothing"> => {
+  const stat = await getWorkspaceFilesystem(workspaceId)
+    .promises.lstat(fullPath)
+    .catch(orWhenMissing(undefined));
+  if (stat === undefined) return "nothing";
+  if (stat.isDirectory()) return "folder";
+  return stat.isSymbolicLink() ? "link" : "file";
+};
+
+/** In place of the name of a file on disk: a link that is not committed is a change like any other. */
+const LINK = "link";
+
 /** What git would call the file on disk, or `undefined` where there is none. */
 const readFileOid = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
 ): Promise<string | undefined> => {
+  const link = await findLinkOn(workspaceId, id, path);
+  // Behind a link is no file of this repository.
+  if (link !== undefined) return link === path ? LINK : undefined;
+  const fullPath = toWorkspacePath(id, path);
+  if ((await readKind(workspaceId, fullPath)) !== "file") return undefined;
   const { hashBlob } = await loadGit();
-  const content = await getWorkspaceFilesystem(workspaceId)
-    .promises.readFile(toWorkspacePath(id, path))
-    .catch(orWhenMissing(undefined));
-  return content === undefined ? undefined : (await hashBlob({ object: content })).oid;
+  const content = await getWorkspaceFilesystem(workspaceId).promises.readFile(fullPath);
+  return (await hashBlob({ object: content })).oid;
 };
 
 /** The commits of this copy since `base`, oldest first, each with what it did to the files. */
@@ -100,6 +119,7 @@ const listClashes = (paths: ReadonlySet<string>): string[] =>
 
 /** The clashes in each commit of mine on top of theirs, and then in the files on disk. */
 const listClashesOnTop = (
+  before: TreeFiles,
   theirs: TreeFiles,
   deltas: readonly TreeDelta[],
   changes: readonly FileChange[],
@@ -111,9 +131,11 @@ const listClashesOnTop = (
     clashes.push(...listClashes(new Set(tip.files.keys())));
   }
   const onDisk = new Set(tip.files.keys());
+  // A file that I deleted comes back where the step writes it.
+  const written = new Set(listDelta(before, tip.files).map(({ path }) => path));
   for (const { path, kind } of changes) {
-    if (kind === "deleted") onDisk.delete(path);
-    else onDisk.add(path);
+    if (kind !== "deleted") onDisk.add(path);
+    else if (!written.has(path)) onDisk.delete(path);
   }
   return [...clashes, ...listClashes(onDisk)];
 };
@@ -169,8 +191,12 @@ export const planRebase = async (
     delta: delta.filter(({ path }) => path !== exceptPath && !deletedHere.has(path)),
   }));
   const deltas = kept.map(({ delta }) => delta);
-  for (const path of listClashesOnTop(theirs, deltas, changes)) {
-    if (committedPaths.has(path) || uncommittedPaths.has(path)) paths.add(path);
+  const goneHere = new Set(
+    changes.filter(({ kind }) => kind === "deleted").map(({ path }) => path),
+  );
+  for (const path of listClashesOnTop(before, theirs, deltas, changes)) {
+    const isMine = committedPaths.has(path) || uncommittedPaths.has(path);
+    if (isMine && !goneHere.has(path)) paths.add(path);
   }
   if (paths.size > 0) {
     const comparablePaths = [...paths].filter((path) => theirs.has(path));
@@ -179,21 +205,10 @@ export const planRebase = async (
   return { kind: "clean", branch, before, theirs, theirOid, commits: kept, keptPaths };
 };
 
-/** What is at a path on disk. A submodule is an empty folder there. */
-const readKind = async (
-  workspaceId: string,
-  fullPath: string,
-): Promise<"file" | "folder" | "link" | "nothing"> => {
-  const stat = await getWorkspaceFilesystem(workspaceId)
-    .promises.lstat(fullPath)
-    .catch(orWhenMissing(undefined));
-  if (stat === undefined) return "nothing";
-  if (stat.isDirectory()) return "folder";
-  return stat.isSymbolicLink() ? "link" : "file";
-};
-
 /** Takes a file away, and the folders that have nothing in them after it. */
 const deleteFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
+  const link = await findLinkOn(workspaceId, id, path);
+  if (link !== undefined && link !== path) return;
   const disk = getWorkspaceFilesystem(workspaceId).promises;
   const fullPath = toWorkspacePath(id, path);
   const kind = await readKind(workspaceId, fullPath);
@@ -223,6 +238,7 @@ const createFile = async (
   const { readBlob } = await loadGit();
   const disk = getWorkspaceFilesystem(workspaceId).promises;
   const folders = path.split("/").slice(0, -1);
+  if (folders.length > 0) await assertNoLinkOn(workspaceId, id, folders.join("/"));
   for (const index of folders.keys()) {
     const folder = toWorkspacePath(id, folders.slice(0, index + 1).join("/"));
     await disk.mkdir(folder).catch((error: unknown) => {

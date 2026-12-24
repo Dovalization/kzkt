@@ -25,6 +25,7 @@ interface RemoteRepositoryRowsProps {
 
 export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRowsProps) {
   const { workspaceId } = store;
+  /** By the address, because a clone can be in an older folder. */
   const [held, setHeld] = useState<Map<string, WorkspaceRepository>>(new Map());
 
   useEffect(() => {
@@ -32,7 +33,10 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
 
     void readRepositories(workspaceId)
       .then((found) => {
-        if (mounted.isCurrent) setHeld(new Map(found.map((each) => [each.repository.id, each])));
+        const clones = found.flatMap((each) =>
+          each.origin === undefined ? [] : [[toRepositoryId(each.origin), each] as const],
+        );
+        if (mounted.isCurrent) setHeld(new Map(clones));
       })
       .catch(() => {
         // A workspace that will not open means nothing is held, which renders
@@ -50,7 +54,7 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
       .then((isGone) => {
         if (!isGone) throw new AppFailure("storage-failed");
         removeRecentDesigns(workspaceId, id);
-        setHeld((current) => new Map([...current].filter(([each]) => each !== id)));
+        setHeld((current) => new Map([...current].filter(([, each]) => each.repository.id !== id)));
       })
       .catch((error: unknown) => {
         showFailure({ title: "Could not remove the repository", error: readCaughtError(error) });
