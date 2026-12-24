@@ -3,6 +3,7 @@ import {
   flushWorkspace,
   getWorkspaceFilesystem,
   isMissingPathError,
+  orWhenMissing,
 } from "@/workspace/storage/filesystem";
 import { mergeBase, readHeadOid } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
@@ -64,6 +65,19 @@ const listDelta = (before: Files, after: Files): Delta =>
     })
     .map((path) => ({ path, file: after.get(path) }));
 
+/** What git would call the file on disk, or `undefined` where there is none. */
+const readFileOid = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<string | undefined> => {
+  const { hashBlob } = await loadGit();
+  const content = await getWorkspaceFilesystem(workspaceId)
+    .promises.readFile(toWorkspacePath(id, path))
+    .catch(orWhenMissing(undefined));
+  return content === undefined ? undefined : (await hashBlob({ object: content })).oid;
+};
+
 /**
  * What it takes to put the work of this copy on top of the version of the remote, file by file. It
  * changes nothing. `exceptPath` is a file that the caller settles, so mine is left out.
@@ -110,13 +124,17 @@ export const planRebase = async (
     uncommitted.map(({ path }) => path).filter((path) => path !== exceptPath),
   );
   const minePaths = new Set(commits.flatMap(({ delta }) => delta.map(({ path }) => path)));
-  const paths = listDelta(baseFiles, theirs)
-    .map(({ path }) => path)
-    .filter((path) => {
-      // Its changes are on disk only, so the step below must never come to such a file.
-      if (uncommittedPaths.has(path)) return true;
-      return minePaths.has(path) && theirs.get(path)?.oid !== before.get(path)?.oid;
-    });
+  const changedThere = listDelta(baseFiles, theirs).map(({ path }) => path);
+  const paths: string[] = [];
+  for (const path of changedThere) {
+    // Changes that are on disk only are lost where something writes over them. The file can also be
+    // theirs already, from a step that the disk refused halfway.
+    const mine = uncommittedPaths.has(path)
+      ? await readFileOid(workspaceId, id, path)
+      : before.get(path)?.oid;
+    const isMine = uncommittedPaths.has(path) || minePaths.has(path);
+    if (isMine && mine !== theirs.get(path)?.oid) paths.push(path);
+  }
   if (paths.length > 0) return { kind: "conflict", paths };
   return { kind: "clean", branch, before, theirs, theirOid, commits };
 };

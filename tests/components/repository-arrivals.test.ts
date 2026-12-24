@@ -152,7 +152,7 @@ import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
 import { checkoutBranch, readCurrentBranch } from "@/workspace/storage/refs";
-import { readFile, writeFile } from "@/workspace/storage/working-tree";
+import { readChanges, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
 
@@ -428,6 +428,50 @@ describe("two people who work on two designs of one repository", () => {
       binding.stop();
     },
   );
+
+  it("is whole after a write that the disk refused at any moment, and a second try", async () => {
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const { binding, home, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    const disk = getWorkspaceFilesystem(home.workspaceId).promises;
+    const write = disk.writeFile.bind(disk);
+    setLabel("in a commit");
+    await expectOnDisk("in a commit");
+    await binding.commit("Mine");
+    const titles: string[] = [];
+    const outcomes: unknown[] = [];
+
+    // Each round brings a new version, and refuses one write more to the right.
+    for (const round of Array.from({ length: 12 }, (_, index) => index)) {
+      setLabel(`not committed ${round.toString()}`);
+      await expectOnDisk(`not committed ${round.toString()}`);
+      const title = `Orders ${round.toString()}`;
+      await repository.pushBoth(repository.toText(repository.design), repository.others(title));
+      const refusing = { writes: 0 };
+      const spy = vi.spyOn(disk, "writeFile").mockImplementation(async (...args) => {
+        refusing.writes += 1;
+        if (refusing.writes === round + 1) throw new Error("There is no space.");
+        await write(...(args as Parameters<typeof write>));
+      });
+      const first = await binding.sync().catch(() => "refused");
+      spy.mockRestore();
+
+      // What a page that is loaded now would find: my commit, and my edit on disk.
+      expect(await repository.listMessages()).toContain("Mine");
+      expect(await repository.readDisk()).toContain(`not committed ${round.toString()}`);
+      const second = await binding.sync();
+      titles.push(/^title: (.*)$/m.exec(await repository.readOther())?.[1] ?? "none");
+      outcomes.push([first, second]);
+      expect(await readChanges(home.workspaceId, home.repositoryId)).toEqual([
+        { path: DESIGN, kind: "modified" },
+      ]);
+      expect(await repository.listMessages()).toContain("Mine");
+    }
+
+    expect(titles).toEqual(titles.map((_, round) => `Orders ${round.toString()}`));
+    expect(outcomes.flat()).toContain("refused");
+    expect(outcomes.flat()).not.toContain("diverged");
+    binding.stop();
+  });
 
   it("takes a design that they deleted out, and keeps one that I added", async () => {
     const { binding, home, setLabel, expectOnDisk, ...repository } = await mountBeside();
