@@ -242,6 +242,7 @@ export const bindRepository = (
         isDesignAbsent: pushState.isDesignAbsent,
       }),
       changes: pushState.changes,
+      uncommittedText: pushState.uncommittedText,
       branches: pushState.branches,
       remoteBranches: pushState.remoteBranches,
       unknownBranch: pushState.unknownBranch,
@@ -306,6 +307,7 @@ export const bindRepository = (
 
     publish({
       changes: pending,
+      uncommittedText: pending.some(({ path }) => path === designPath) ? onDisk : undefined,
       /*
        * **The union, which is what a clone made possible.** `listBranches` is
        * the branches this copy has been on; a clone also brings every ref the
@@ -589,8 +591,7 @@ export const bindRepository = (
           () => applyRebase(workspaceId, repositoryId, outlook),
           async () => {
             const onDisk = await readFile(workspaceId, repositoryId, designPath);
-            // Not the text of the board, which an edit that is made meanwhile changes: a load would
-            // take the older steps of undo away.
+            // Not the text of the board: a load for an edit made meanwhile takes undo steps away.
             if (onDisk !== textBefore) await loadFile();
           },
         );
@@ -630,9 +631,7 @@ export const bindRepository = (
       return;
     }
 
-    // Behind, with nothing to lose. This is what `git pull` does on a clean
-    // tree, and it is now the same operation rather than a snapshot commit
-    // wearing its name.
+    // Behind, with nothing to lose. This is what `git pull` does on a clean tree.
     const sidecars = store.getState().design;
     await runFileChange(
       () => resetToRemoteBranch(workspaceId, repositoryId, openedAt),

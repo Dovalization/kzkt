@@ -36,6 +36,7 @@ import { Reading } from "./inspector/reading";
 import { KeptCommitDialog } from "./kept-commit-dialog";
 import { components } from "./registry";
 import { readRepositoryError } from "./repository-origin";
+import { hasWorkUnderTheirs } from "./repository-snapshot";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { DesignFileContent } from "@/design/merge-beside";
@@ -298,7 +299,7 @@ export function ConflictDialog() {
 
   if (diverged === undefined || dismissed === diverged) return null;
 
-  const { branch, changes } = repository.snapshot;
+  const { branch } = repository.snapshot;
   const theirs = parseTheirs(diverged.text, input);
   const difference = theirs ? compareSolves(solution, theirs.solution) : undefined;
 
@@ -331,7 +332,7 @@ export function ConflictDialog() {
     !isVisibleChange(difference.p99Ms) &&
     !isVisibleChange(difference.errorRate * 100, 1);
 
-  const isDirty = changes.length > 0;
+  const isDirty = hasWorkUnderTheirs(repository.snapshot);
   // A version this build cannot read is not one to take or replay onto. The
   // sentence about it says so, and the buttons agree with it.
   const cannotTakeTheirs = isWorking || isDirty || theirs === undefined;

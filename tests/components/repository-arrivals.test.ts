@@ -148,6 +148,7 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
 });
 
 import { bindRepository } from "@/components/canvas/repository-binding";
+import { hasWorkUnderTheirs } from "@/components/canvas/repository-snapshot";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
@@ -495,6 +496,49 @@ describe("two people who work on two designs of one repository", () => {
       message.trim(),
     );
     expect(messages.slice(0, 2)).toEqual(["Mine here", "Mine on orders"]);
+    binding.stop();
+  });
+
+  it("offers their version beside an uncommitted change of another design, and not over mine", async () => {
+    const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    const { workspaceId, repositoryId } = repository.home;
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)).toSatisfy(hasWorkUnderTheirs);
+
+    await binding.commit("Mine here");
+    await writeFile(workspaceId, repositoryId, OTHER, repository.others("Not committed"));
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)?.changes).toEqual([{ path: OTHER, kind: "modified" }]);
+    expect(seen.at(-1)).not.toSatisfy(hasWorkUnderTheirs);
+
+    await binding.takeTheirs();
+    expect(await repository.readOther()).toContain("Not committed");
+    binding.stop();
+  });
+
+  it("offers their version again after the disk refused it halfway", async () => {
+    const { binding, store, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    const { workspaceId, repositoryId } = repository.home;
+    const theirs = repository.toText({ ...repository.design, title: "Theirs" });
+    await repository.pushBoth(theirs, repository.others("Orders"));
+    expect(await binding.sync()).toBe("diverged");
+    await writeFile(workspaceId, repositoryId, DESIGN, theirs);
+
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)?.changes).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(seen.at(-1)).not.toSatisfy(hasWorkUnderTheirs);
+    await binding.takeTheirs();
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(seen.at(-1)).toMatchObject({ changes: [], commitsAhead: 0, incoming: 0 });
     binding.stop();
   });
 
