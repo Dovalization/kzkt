@@ -52,6 +52,9 @@ rule fires on says so here, because a build can go red with no change to the des
   breaker, failed at the target and timed out. Each request class has the two fields too. The
   edge also has `derivations`, the working of its rate, amplification, failure share and caller
   wait p99. No figure that a solve gave before changes.
+- **The command line shows a control character of a file as an escape.** A line of the text
+  output, or of an error, does not start with a workflow command of a CI runner: it starts with a
+  backslash instead.
 
 ## 0.3.0 (2026-12-16)
 

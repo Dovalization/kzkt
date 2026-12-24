@@ -16,6 +16,11 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { formatRenameNotice, resolveIgnoredRules } from "./ignored-rules";
+import {
+  withoutWorkflowCommands,
+  withVisibleControls,
+  withVisibleControlsButColours,
+} from "./printable";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
 import { ansi, type Paint, plain } from "./terminal";
@@ -253,6 +258,7 @@ const runCheck = (
   root: string,
   args: Args,
   write: (text: string) => void,
+  writeReport: (text: string) => void,
   writeError: (text: string) => void,
   paint: Paint,
 ): number => {
@@ -316,7 +322,8 @@ const runCheck = (
     reportOnly,
   );
 
-  write(formatReport(report, format, paint));
+  const writeInFormat = format === "human" ? write : writeReport;
+  writeInFormat(formatReport(report, format, paint));
 
   if (outcomes.some((outcome) => outcome.kind === "unsupported")) return TOOL_ERROR;
 
@@ -537,17 +544,25 @@ export function run(
   const args = parseArgs(argv.includes("--version") ? ["version"] : argv);
   const root = process.cwd();
   const paint = isColour ? ansi : plain;
+  // All that can hold text of a file goes out through these. A GitHub or a SARIF report keeps its
+  // line starts: they are its own, and `reporters.ts` puts a file's text on one line there.
+  const showControls = isColour ? withVisibleControlsButColours : withVisibleControls;
+  const writeReport = (text: string) => write(showControls(text));
+  const writeSafe = (text: string) => write(withoutWorkflowCommands(showControls(text)));
+  const writeSafeError = (text: string) => writeError(withoutWorkflowCommands(showControls(text)));
 
   try {
     assertFlagsAreDeclared(args);
-    if (args.command === "check") return runCheck(root, args, write, writeError, paint);
-    if (args.command === "diff") return runDiff(root, args, write, paint);
-    if (args.command === "solve") return runSolve(root, args, write, paint);
+    if (args.command === "check") {
+      return runCheck(root, args, writeSafe, writeReport, writeSafeError, paint);
+    }
+    if (args.command === "diff") return runDiff(root, args, writeSafe, paint);
+    if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
     if (args.command === "explain") {
       const [askedId] = args.paths;
       const renamedTo = askedId === undefined ? undefined : RENAMED_RULE_IDS[askedId];
       if (askedId !== undefined && renamedTo !== undefined) {
-        writeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
+        writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
       const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
@@ -559,7 +574,7 @@ export function run(
       write(text);
       return OK;
     }
-    if (args.command === "fmt") return runFmt(root, args, write);
+    if (args.command === "fmt") return runFmt(root, args, writeSafe);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;
@@ -568,18 +583,18 @@ export function run(
       write(USAGE);
       return OK;
     }
-    writeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
+    writeSafeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
     return TOOL_ERROR;
   } catch (error) {
     if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
-      writeError(`kzkt: ${error.message}\n`);
+      writeSafeError(`kzkt: ${error.message}\n`);
       return TOOL_ERROR;
     }
     if (error instanceof FormatError) {
-      writeError(`kzkt: ${error.message}\n`);
+      writeSafeError(`kzkt: ${error.message}\n`);
       return FOUND;
     }
-    writeError(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
+    writeSafeError(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
     return TOOL_ERROR;
   }
 }
