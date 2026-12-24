@@ -27,10 +27,16 @@ export function TrafficReadout() {
 
   return (
     <Noted note={NOTE} className="flex h-8 w-18 flex-col items-end justify-center">
-      <span data-figure="factor" className="w-full text-right font-mono text-sm leading-4.25 text-foreground">
+      <span
+        data-figure="factor"
+        className="w-full text-right font-mono text-sm leading-4.25 text-foreground"
+      >
         {factorText}
       </span>
-      <span data-figure="rate" className="w-full text-right text-xs leading-3.75 text-muted-foreground">
+      <span
+        data-figure="rate"
+        className="w-full text-right text-xs leading-3.75 text-muted-foreground"
+      >
         <span className="font-mono">{rateText}</span> rps
       </span>
     </Noted>
