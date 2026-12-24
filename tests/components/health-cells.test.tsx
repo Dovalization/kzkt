@@ -126,7 +126,7 @@ describe("the panels past the ends of the ladder", () => {
 
     expect(await findPanel()).toHaveTextContent(/^If traffic grows\s*≥16×/);
     expect(readRow(panel, "Traffic now")).toHaveTextContent(/^[\d.]+k? rps$/);
-    expect(readRow(panel, "Its limit")).toHaveTextContent("none up to 16×");
+    expect(readRow(panel, "Its limit")).toHaveTextContent("None up to 16×");
     expect(panel.queryByText("What gives way")).not.toBeInTheDocument();
     expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeInTheDocument();
   });
@@ -244,7 +244,7 @@ describe("the panels of the rows", () => {
 
     const panel = await findPanel();
     expect(panel).toHaveTextContent(/^If traffic grows\s*4\.25×/);
-    expect(within(panel).getByText("concurrency limit")).toBeInTheDocument();
+    expect(within(panel).getByText("Concurrency limit")).toBeInTheDocument();
   });
 
   it("open on a click and stay open when the pointer leaves, since they hold links", async () => {
@@ -276,7 +276,7 @@ describe("the panels of the rows", () => {
 
     expect(readRow(panel, "Traffic now")).toHaveTextContent(/ rps$/);
     expect(readRow(panel, "Its limit")).toHaveTextContent(/ rps$/);
-    expect(readRow(panel, "What gives way")).toHaveTextContent("concurrency limit");
+    expect(readRow(panel, "What gives way")).toHaveTextContent(/^Concurrency limit$/);
     expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
     expect(panel.queryByText("Headroom")).not.toBeInTheDocument();
     expect(

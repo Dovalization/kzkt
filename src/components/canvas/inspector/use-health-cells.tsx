@@ -14,6 +14,7 @@ import { findStatusExplanation } from "@/board/status-explanations";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import {
+  capitaliseLabel,
   formatErrorRate,
   formatFactor,
   formatLatency,
@@ -270,7 +271,8 @@ const buildHeadroomDetail = ({
   trafficTone,
 }: HeadroomPanelWords) => {
   const trafficText = trafficNowRps === undefined ? undefined : formatRpsWithUnit(trafficNowRps);
-  const limitText = limitRps === undefined ? `none up to ${CEILING}` : formatRpsWithUnit(limitRps);
+  const limitText = limitRps === undefined ? `None up to ${CEILING}` : formatRpsWithUnit(limitRps);
+  const causeText = cause && capitaliseLabel(cause);
   return {
     detail: (
       <>
@@ -281,7 +283,7 @@ const buildHeadroomDetail = ({
           />
         )}
         <PanelRow label="Its limit" value={limitText} isWords={limitRps === undefined} />
-        {cause && <PanelRow label="What gives way" value={cause} isWords />}
+        {causeText && <PanelRow label="What gives way" value={causeText} isWords />}
       </>
     ),
     detailKey: [trafficNowRps, limitRps, cause, trafficTone].join("|"),
