@@ -1,5 +1,5 @@
 import { run } from "kzkt/cli/main";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -128,5 +128,42 @@ describe("text of a file, as it goes out", () => {
     output.length = 0;
     const report: unknown = JSON.parse(kzkt(["check", "--format=sarif"]));
     expect(JSON.stringify(report)).toContain("shop\u007f.design.yaml");
+  });
+});
+
+describe("a design file that is a symbolic link", () => {
+  const UNFORMATTED = `# a note\n${STARTER}`;
+  const read = (path: string) => readFileSync(join(sandbox.repo, path), "utf8");
+  const link = (target: string, path: string) => {
+    mkdirSync(join(sandbox.repo, path, ".."), { recursive: true });
+    symlinkSync(join(sandbox.repo, target), join(sandbox.repo, path));
+  };
+
+  it("is not written by `fmt` where the link leads out of the folder, and is named", () => {
+    plant("elsewhere/shop.design.yaml", UNFORMATTED);
+    plant("repo/stored/shop.yaml", UNFORMATTED);
+    link("elsewhere/shop.design.yaml", "repo/kzkt/out.design.yaml");
+    link("repo/stored/shop.yaml", "repo/kzkt/in.design.yaml");
+    link("elsewhere", "repo/linked");
+    process.chdir("repo");
+    const fmt = (...argv: string[]) => {
+      output.length = 0;
+      const exitCode = run(["fmt", ...argv], (text) => output.push(text));
+      return { exitCode, text: output.join("") };
+    };
+
+    // It only reads, so it goes on as before.
+    expect(fmt("--check").text).toContain("Not in canonical form:\n  kzkt/");
+
+    for (const argv of [[], ["linked"]]) {
+      const { exitCode, text } = fmt(...argv);
+      expect(exitCode).toBe(1);
+      expect(text).toMatch(/Refused:\n {2}\S+\.design\.yaml: a symbolic link leads out/);
+    }
+    expect(read("elsewhere/shop.design.yaml")).toBe(UNFORMATTED);
+    expect(read("repo/stored/shop.yaml")).toBe(STARTER);
+
+    plant("elsewhere/shop.design.yaml", STARTER);
+    expect(fmt()).toEqual({ exitCode: 0, text: "Nothing to rewrite.\n" });
   });
 });

@@ -57,6 +57,9 @@ rule fires on says so here, because a build can go red with no change to the des
   backslash instead.
 - **The comment of `kzkt diff --format markdown` shows text of a file as text.** A node id, a path
   or a reason cannot open an HTML comment or a tag.
+- **`kzkt fmt` does not write through a symbolic link that leads out of the folder.** It names the
+  file and exits 1 where the file needed a change. It wrote to the file at the other end before. A
+  link that stays in the folder works as before, and so do `check` and `fmt --check`.
 
 ## 0.3.0 (2026-12-16)
 

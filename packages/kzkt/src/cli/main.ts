@@ -6,8 +6,15 @@ import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/f
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
@@ -171,6 +178,18 @@ const readSourcesUnder = (root: string): DesignSource[] => {
     design,
     designText: candidates.find((each) => each.path === design.designPath)?.text ?? "",
   }));
+};
+
+const isWithin = (folder: string, path: string): boolean => {
+  const way = relative(folder, path);
+  return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+};
+
+/** A path under the start folder whose file is elsewhere. A path that names elsewhere is not one. */
+const isLedOutside = (root: string, path: string): boolean => {
+  const folder = realpathSync(root);
+  const named = resolve(folder, path);
+  return isWithin(folder, named) && !isWithin(folder, realpathSync(named));
 };
 
 const readDesignSources = (root: string, paths: readonly string[]): DesignSource[] => {
@@ -480,6 +499,9 @@ const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocume
   return `  ${designPath}${origin}`;
 };
 
+const LINK_LEADS_OUTSIDE =
+  "a symbolic link leads out of the folder that kzkt started in, so the file is not written";
+
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = readDesignSources(root, args.paths);
@@ -505,6 +527,10 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
     const formatted = toDesignText(stamped);
 
     if (formatted === source.designText) return;
+    if (!isCheckOnly && isLedOutside(root, source.design.designPath)) {
+      refused.push(`  ${source.design.designPath}: ${LINK_LEADS_OUTSIDE}`);
+      return;
+    }
     changed.push(describeRewrite(source.design.designPath, read));
     if (!isCheckOnly) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
   });
