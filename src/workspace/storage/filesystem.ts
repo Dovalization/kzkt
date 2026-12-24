@@ -7,6 +7,7 @@ import {
   createEncryptedBackend,
   type EncryptedBackend,
 } from "@/workspace/storage/encrypted-backend";
+import { createFileStore, type FileStore } from "@/workspace/storage/file-store";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
@@ -49,8 +50,8 @@ interface OpenedFiles {
   _activationPromise: Promise<void> | null;
 }
 
-const createFilesystem = (storeName: string, db?: EncryptedBackend): FS => {
-  const options = { backend: new DurableBackend(), ...(db !== undefined && { db }) };
+const createFilesystem = (storeName: string, db: EncryptedBackend | FileStore): FS => {
+  const options = { backend: new DurableBackend(), db };
   const filesystem = new FS(storeName, options as FS.Options);
 
   // It gives a failure to open the files to every later call too, and a second try can work.
@@ -76,7 +77,7 @@ export const getWorkspaceFilesystem = (workspaceId: string): FS => {
 
   const storeName = getWorkspaceDatabaseName(workspaceId);
   if (workspaceId === SHARED_WORKSPACE_ID) {
-    const filesystem = createFilesystem(storeName);
+    const filesystem = createFilesystem(storeName, createFileStore(storeName));
     filesystems.set(workspaceId, filesystem);
     return filesystem;
   }

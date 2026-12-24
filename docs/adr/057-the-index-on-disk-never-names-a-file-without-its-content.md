@@ -38,14 +38,17 @@ A delete had the same gap: the content went first, and the index still named the
 **`DurableBackend` extends the backend of LightningFS and keeps one rule: the index on disk never
 names a file whose content is not there.**
 
-- A new file whose content did not arrive leaves the index.
-- The index goes to disk before a write over a file, if it has a new file that the disk does not.
-- A deleted file leaves the index first, and its content goes after the next save. A new file does
-  not take its inode before that.
+- Each write puts its content in a new place, also a write over a file. The file gets its name, or its
+  new content, when the content has arrived. A write that is refused changes nothing.
+- An index on disk is thus the state of all files at one moment. A branch never comes before its
+  commit.
+- Content that no file uses goes in the transaction that saves the next index. Its inode is not given
+  again while the tab has the files, because the index on disk can still name it.
 - A save that failed is tried again each two seconds. Until it works, the tab keeps the files and
   their lock, so another tab waits and cannot build on the old index.
-- A loose object of git counts as there only if its SHA-1 fits its name. Git then writes a lost
-  object again.
+- A database that did not open, or that the browser closed, is opened again by the next call.
+- A loose object of git counts as there only if its SHA-1 fits its name. Git then writes again an
+  object that an earlier version lost.
 
 **A backup of a history with a hole in it fails.** `buildBundle` left out what it did not find.
 
@@ -57,15 +60,24 @@ names a file whose content is not there.**
   object with no content. That is worse than the error, because it looks saved.
 - **A patch of the package.** The class uses the option `backend`, so an update of LightningFS needs
   no patch to be made again. It does use names that the package calls private.
+- **Guards around a write in place.** The first version of the class saved the index before a write over
+  a file and before a new file took the inode of a deleted one. It gave a file its name before its
+  content. A save between the two then named a file with no content, and a delete during such a save
+  took the content of a new file. A switch of branch that deleted one file and added 60 saved the
+  index 62 times.
 - **Another file system, such as OPFS.** It moves every design of every user, for a fault that the
   class ends.
 
 ## Consequences
 
-- All 24 cases end right in Chromium, Firefox and WebKit. An edit and its commit is 12 writes, where
-  it was 10. The median commit took 3 ms more, in a repository of 5 files and in one of 150. An
-  edit, a delete, opening a design and a clone of 300 files did not change.
-- `tests/workspace/failed-write.test.ts` holds the cases, with a delete and with two tabs.
+- An edit and its commit is 10 writes, as before, and all 20 cases end right in Chromium, Firefox and
+  WebKit. The time of an edit, a commit and a switch of branch did not change in repositories of 5 and
+  of 150 files, measured in Chromium. With 1000 files, the fastest commit took 115 ms, where it was 86.
+- `tests/workspace/failed-write.test.ts` holds the cases, with a delete, a switch of branch, writes that
+  overlap, and two tabs.
+
+- A write over a file needs space for the old and the new content until the index is saved. A browser
+  with no space left can refuse the save that a delete needs, and then the delete frees nothing.
 - An update of LightningFS can move what the class builds on. The test then fails.
 - The class does not repair a commit that lost its content before. The design opens from its working
   file, and a message offers to export it.
