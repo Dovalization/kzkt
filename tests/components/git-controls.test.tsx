@@ -14,6 +14,7 @@ const bound = vi.hoisted(() => ({
   repository: null as BoundRepository | null,
   document: {},
   selectPanel: vi.fn(),
+  readAgain: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -45,6 +46,7 @@ const toCleanRepository = (hasRemote: boolean): BoundRepository =>
   ({
     snapshot: initialSnapshot("", "main", hasRemote),
     draftMessage: () => ({ subject: "Update checkout", body: "" }),
+    readAgain: bound.readAgain,
     home: { repositoryId: "checkout", workspaceId: "~shared", designPath: "checkout.design.yaml" },
   }) as unknown as BoundRepository;
 
@@ -87,6 +89,12 @@ describe("the git item, where other designs of the repository have changes", () 
     expect(link).toHaveAttribute("href", "/designs/github.com/acme/designs/-/systems/orders");
     expect(within(list).queryByRole("link", { name: gone.path })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Commit on/ })).toBeNull();
+  });
+
+  it("asks for them each time that it opens", async () => {
+    bound.readAgain.mockClear();
+    await openPanelOn({});
+    expect(bound.readAgain).toHaveBeenCalledTimes(1);
   });
 
   it("leads to them on the branch that the files are on", async () => {

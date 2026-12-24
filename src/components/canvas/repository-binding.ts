@@ -1,6 +1,4 @@
-import { toCanonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
-import { diffDesigns } from "kzkt/design/diff";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
 import {
@@ -9,13 +7,14 @@ import {
   toOtherDesignFailure,
   toUncommittedFailure,
 } from "@/components/canvas/conflict-resolution";
-import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
+import { mergeBeside } from "@/design/merge-beside";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
+import { toChanges } from "@/workspace/status";
 import { buildBundle } from "@/workspace/storage/bundle";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
@@ -45,6 +44,7 @@ import {
   readChanges,
   readFile,
   readFileAt,
+  toBlobOid,
 } from "@/workspace/storage/working-tree";
 import { ensureClone } from "@/workspace/storage/workspace";
 import { removeRepository } from "@/workspace/storage/workspace";
@@ -52,15 +52,14 @@ import { removeRepository } from "@/workspace/storage/workspace";
 import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
 import { createBranchCounter } from "./branch-counts";
-import { describeChanges } from "./describe-changes";
 import {
   assertReadableVersion,
   buildDesignFile,
-  type DesignFile,
   isSidecarOnlyDifference,
   parseDesignFile,
   withSidecars,
 } from "./design-file";
+import { createHeadVersion } from "./head-version";
 import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failure";
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
@@ -108,8 +107,6 @@ export interface RepositoryBinding extends RepositoryActions {
    * of it that takes bytes the caller already has.
    */
   pull(headSha: string): Promise<void>;
-  /** For a page that somebody comes back to: another tab can have changed the files meanwhile. */
-  readAgain(): Promise<void>;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
   basedOn(): string;
   /** Resolves once the working copy exists and the first write has landed. */
@@ -189,47 +186,7 @@ export const bindRepository = (
     return buildDesignFile(design, workload);
   };
 
-  /*
-   * The design at HEAD, parsed once per commit rather than once per refresh:
-   * a refresh follows every edit, and HEAD moves only when somebody commits or
-   * switches. It is what a draft commit message diffs against (A35).
-   */
-  const parsedHead: { oid: string | undefined; file: DesignFile } = {
-    oid: undefined,
-    file: undefined,
-  };
-
-  const rememberHead = async (oid: string | undefined) => {
-    if (oid === parsedHead.oid) return;
-    parsedHead.file =
-      oid === undefined
-        ? undefined
-        : parseDesignFile(await readFileAt(workspaceId, repositoryId, oid, designPath));
-    parsedHead.oid = oid;
-  };
-
-  /**
-   * What the next commit changes, in the commit log's own words.
-   *
-   * The workload is in the file and not in the design (invariant 4), so the
-   * diff cannot see it, and one line says when it moved.
-   */
-  const draftLines = (): string[] => {
-    const before = parsedHead.file;
-    if (before === undefined) return [];
-
-    const { design, workload } = store.getState();
-    return [
-      ...describeChanges(
-        diffDesigns(before.design, design),
-        before.design,
-        design,
-        components,
-        workload.requestClasses,
-      ),
-      ...(toCanonicalJson(before.workload) === toCanonicalJson(workload) ? [] : [TRAFFIC_CHANGE]),
-    ];
-  };
+  const headVersion = createHeadVersion(store, home);
 
   const publish = (over: Partial<typeof pushState> = {}) => {
     Object.assign(pushState, over);
@@ -270,9 +227,8 @@ export const bindRepository = (
    * branch: what the remote has of this one, and whether the tip is past it.
    * Asking them concurrently would answer about wherever HEAD used to be.
    *
-   * Deliberately cheap — this runs on every edit. It compares two oids to know
-   * whether anything is unpushed. HOW MANY commits is a walk of the history, and
-   * `createBranchCounter` makes it only after one of the commits moved.
+   * It reads every file, so an edit has `refreshAfterEdit`. HOW MANY commits is a walk of the history,
+   * and `createBranchCounter` makes it only after one of the commits moved.
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
@@ -288,7 +244,7 @@ export const bindRepository = (
         readFile(workspaceId, repositoryId, designPath),
       ]);
 
-    await rememberHead(localHead);
+    await headVersion.loadCommit(localHead);
     const { aheadCount, behindCount } = await branchCounter.count(
       current,
       localHead,
@@ -337,6 +293,32 @@ export const bindRepository = (
       commitsAhead: aheadCount,
       incoming: behindCount,
     });
+  };
+
+  /**
+   * An edit changes one file, so only that one is compared with the last commit. What is known of the
+   * other designs stays, until something that reads them all. Where another tab moved the branch or its
+   * commits, everything is asked again.
+   */
+  const refreshAfterEdit = async () => {
+    const { branch, head, remoteSha, isDesignAbsent } = pushState;
+    const [current, localHead, remoteOid, onDisk] = await Promise.all([
+      readCurrentBranch(workspaceId, repositoryId),
+      readHeadOid(workspaceId, repositoryId),
+      readRemoteTrackingOid(workspaceId, repositoryId, branch),
+      readFile(workspaceId, repositoryId, designPath),
+    ]);
+    const isSameRemote = remoteOid === undefined || remoteOid === remoteSha;
+    const isMoved = current !== branch || localHead !== head || !isSameRemote;
+    const mustReadAll = ownPath === undefined || isMoved || isDesignAbsent;
+    if (mustReadAll || onDisk === undefined) {
+      await refresh();
+      return;
+    }
+
+    const committed = headVersion.readBlobOid();
+    const changes = toChanges([{ path: designPath, committed, working: await toBlobOid(onDisk) }]);
+    publish({ changes, uncommittedText: changes.length > 0 ? onDisk : undefined });
   };
 
   const queue = createWriteQueue((error) => {
@@ -462,7 +444,7 @@ export const bindRepository = (
       } finally {
         markWriteLanded();
       }
-      await refresh();
+      await refreshAfterEdit();
     }).finally(markWriteLanded);
   });
 
@@ -967,7 +949,7 @@ export const bindRepository = (
       });
     },
 
-    draftMessage: () => buildDraftCommitMessage(draftLines()),
+    draftMessage: () => buildDraftCommitMessage(headVersion.listDraftLines()),
 
     basedOn: () => pushState.basedOn,
 

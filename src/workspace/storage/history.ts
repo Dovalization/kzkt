@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
-import { loadGit, readChanges, readFile } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges, readChangesOf, readFile } from "@/workspace/storage/working-tree";
 
 export interface CommitAuthor {
   name: string;
@@ -61,9 +61,9 @@ export const commit = async (
   const fs = getWorkspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
-  const changes = (await readChanges(workspaceId, id)).filter(
-    ({ path }) => onlyPath === undefined || path === onlyPath,
-  );
+  const changes = await (onlyPath === undefined
+    ? readChanges(workspaceId, id)
+    : readChangesOf(workspaceId, id, onlyPath));
   if (changes.length === 0) return undefined;
 
   await changes.reduce(async (done, change) => {

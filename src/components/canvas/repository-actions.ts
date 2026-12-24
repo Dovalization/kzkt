@@ -56,6 +56,8 @@ export interface RepositoryActions {
    * caller confirms first: a local branch's commits may exist nowhere else.
    */
   dropBranch(name: string): Promise<void>;
+  /** For a page or a panel that somebody comes to: another tab can have changed the files meanwhile. */
+  readAgain(): Promise<void>;
   /** Everything in this repository, as a file somebody can `git clone`. `undefined` before the first commit. */
   bundle(): Promise<Uint8Array | undefined>;
 }

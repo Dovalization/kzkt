@@ -524,6 +524,9 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         dropBranch: async (name) => {
           await readBinding().dropBranch(name);
         },
+        readAgain: async () => {
+          await binding.current?.readAgain();
+        },
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,
