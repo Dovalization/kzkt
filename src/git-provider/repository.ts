@@ -8,6 +8,22 @@ import { GitProvider, GitProviderHost } from "@/git-provider/identity";
  * provider's own rules for what a project may be called are the provider's, and
  * guessing at them here would refuse a repository that exists.
  */
+const isControlCharacter = (character: string): boolean => {
+  const code = character.charCodeAt(0);
+  return code < 0x20 || code === 0x7f;
+};
+
+/** Each part is a name: not empty, not `.` or `..`, with no backslash and no control character. */
+const isNamedPart = (part: string): boolean =>
+  part !== "" &&
+  part !== "." &&
+  part !== ".." &&
+  !part.includes("\\") &&
+  ![...part].some(isControlCharacter);
+
+/** A path whose every part names something, so that it stays inside the folder it is read under. */
+export const isNamedPath = (path: string): boolean => path.split("/").every(isNamedPart);
+
 export const ProjectPath = z
   .string()
   .trim()
@@ -17,7 +33,8 @@ export const ProjectPath = z
       .regex(
         /^[^/\s]+(?:\/[^/\s]+)+$/,
         "A project path is two or more slash-separated segments, with no leading or trailing slash",
-      ),
+      )
+      .refine(isNamedPath, "A part of a project path is a name, not `.` or `..`"),
   );
 
 export const Repository = z.object({
@@ -136,15 +153,10 @@ export const parseDesignAddress = (segments: readonly string[]): DesignAddress |
 
   // A separator with nothing after it addresses no design, and is a truncated
   // URL rather than the repository — answering with the repository would open
-  // a different page from the one that was asked for.
-  if (designSegments.length === 0 || designSegments.some((segment) => segment.length === 0)) {
-    return undefined;
-  }
+  // a different page from the one that was asked for. A segment decoded from an
+  // escaped slash is two parts, and each part is read.
+  const designName = designSegments.join("/");
+  if (designSegments.length === 0 || !isNamedPath(designName)) return undefined;
 
-  return {
-    kind: "design",
-    host: host.data,
-    projectPath: projectPath.data,
-    designName: designSegments.join("/"),
-  };
+  return { kind: "design", host: host.data, projectPath: projectPath.data, designName };
 };
