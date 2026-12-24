@@ -320,8 +320,10 @@ export const takeRemoteVersion = async (
     readHeadOid(workspaceId, id),
     readRemoteTrackingOid(workspaceId, id, branch),
   ]);
-  if (head === undefined || theirOid === undefined) return;
-  const before = await readFilesAt(workspaceId, id, head);
+  if (theirOid === undefined) return;
+  // A clone of a repository that had no commit has no commit either.
+  const none: TreeFiles = new Map();
+  const before = head === undefined ? none : await readFilesAt(workspaceId, id, head);
   const theirs = await readFilesAt(workspaceId, id, theirOid);
   const plan = { kind: "clean", branch, before, theirs, theirOid, commits: [] } as const;
   await applyRebase(workspaceId, id, { ...plan, keptPaths: new Set() });

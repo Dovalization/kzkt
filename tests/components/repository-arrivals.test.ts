@@ -111,6 +111,10 @@ vi.mock("@/workspace/storage/rebase", async (importActual) => {
       await gates.pass("reset");
       await actual.applyRebase(...args);
     },
+    takeRemoteVersion: async (...args: Parameters<typeof actual.takeRemoteVersion>) => {
+      await gates.pass("reset");
+      await actual.takeRemoteVersion(...args);
+    },
   };
 });
 /** How often each count walked the histories, and how often the design was written. */
@@ -134,10 +138,6 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
     readRemoteReachableOids: async (...args: Parameters<typeof actual.readRemoteReachableOids>) => {
       await gates.pass("logs");
       return await actual.readRemoteReachableOids(...args);
-    },
-    resetToRemoteBranch: async (...args: Parameters<typeof actual.resetToRemoteBranch>) => {
-      await gates.pass("reset");
-      return await actual.resetToRemoteBranch(...args);
     },
     checkoutBranch: async (...args: Parameters<typeof actual.checkoutBranch>) => {
       await gates.pass("checkout");
@@ -311,6 +311,26 @@ describe("two people who work on two designs of one repository", () => {
       await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
       return value;
     };
+    /** The folder of the other design is a file in what somebody else pushed. */
+    const pushFolderAsFile = async () => {
+      const { readBlob, resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
+        await import("isomorphic-git");
+      const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
+      const { oid: here } = await readBlob({ ...at, oid: parent, filepath: DESIGN });
+      const file = await writeBlob({ ...at, blob: new TextEncoder().encode("now a file\n") });
+      const tree = await writeTree({
+        ...at,
+        tree: [
+          { mode: "100644", path: DESIGN, oid: here, type: "blob" },
+          { mode: "100644", path: "systems", oid: file, type: "blob" },
+        ],
+      });
+      const who = { name: "Someone", email: "else@example.com", timestamp: 1, timezoneOffset: 0 };
+      const theirs = { tree, parent: [parent], author: who, committer: who, message: "x" };
+      const value = await writeCommit({ ...at, commit: theirs });
+      await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
+      return value;
+    };
     const commitOther = async (title: string, message: string) => {
       await writeFile(workspaceId, repositoryId, OTHER, others(title));
       await commit(workspaceId, repositoryId, message, AUTHOR, OTHER);
@@ -318,7 +338,7 @@ describe("two people who work on two designs of one repository", () => {
     const readOther = async () => (await readFile(workspaceId, repositoryId, OTHER)) ?? "";
     const listMessages = async () =>
       (await readLog(workspaceId, repositoryId)).map(({ message }) => message);
-    return { ...board, others, pushBoth, commitOther, readOther, listMessages };
+    return { ...board, others, pushBoth, pushFolderAsFile, commitOther, readOther, listMessages };
   };
 
   it("brings theirs under an edit of mine that is not committed, with no question", async () => {
@@ -613,23 +633,9 @@ describe("two people who work on two designs of one repository", () => {
     const added = "systems/new.design.yaml";
     await writeFile(workspaceId, repositoryId, added, repository.others("New"));
     await commit(workspaceId, repositoryId, "Add one", AUTHOR, added);
-    const { readBlob, resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
-      await import("isomorphic-git");
+    const { readBlob, resolveRef } = await import("isomorphic-git");
     const at = await openRepository(workspaceId, repositoryId);
-    const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
-    const { oid: here } = await readBlob({ ...at, oid: parent, filepath: DESIGN });
-    const file = await writeBlob({ ...at, blob: new TextEncoder().encode("now a file\n") });
-    const tree = await writeTree({
-      ...at,
-      tree: [
-        { mode: "100644", path: DESIGN, oid: here, type: "blob" },
-        { mode: "100644", path: "systems", oid: file, type: "blob" },
-      ],
-    });
-    const who = { name: "Someone", email: "else@example.com", timestamp: 1, timezoneOffset: 0 };
-    const theirs = { tree, parent: [parent], author: who, committer: who, message: "x" };
-    const value = await writeCommit({ ...at, commit: theirs });
-    await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
+    await repository.pushFolderAsFile();
 
     expect(await binding.sync()).toBe("diverged");
     expect(await readFile(workspaceId, repositoryId, added)).toContain("New");
@@ -643,6 +649,16 @@ describe("two people who work on two designs of one repository", () => {
     });
     expect(new TextDecoder().decode(blob)).toContain("New");
     expect(store.getState().design.title).toBe(repository.design.title);
+    binding.stop();
+  });
+
+  it("takes a folder that they made a file, with nothing of mine", async () => {
+    const { binding, seen, home, ...repository } = await mountBeside();
+    const head = await repository.pushFolderAsFile();
+
+    expect(await binding.sync()).toBe("updated");
+    expect(await readFile(home.workspaceId, home.repositoryId, "systems")).toBe("now a file\n");
+    expect(seen.at(-1)).toMatchObject({ head, changes: [], incoming: 0 });
     binding.stop();
   });
 

@@ -18,13 +18,13 @@ import {
   orWhenMissing,
 } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
+import { takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   countCommitsAhead,
   listBranches,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
   startOnBranch,
 } from "@/workspace/storage/refs";
 import {
@@ -302,7 +302,7 @@ export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise
   if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
   if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
 
-  await resetToRemoteBranch(workspaceId, id, branch);
+  await takeRemoteVersion(workspaceId, id, branch);
   return "updated";
 };
 

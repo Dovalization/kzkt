@@ -14,8 +14,15 @@ import {
   removeFile,
   writeFile,
 } from "@/workspace/storage/working-tree";
+import { pullBranch } from "@/workspace/storage/workspace";
 
+import type * as RemoteModule from "@/workspace/storage/remote";
 import type { TreeFile } from "@/workspace/storage/tree-files";
+
+vi.mock("@/workspace/storage/remote", async (importActual) => ({
+  ...(await importActual<typeof RemoteModule>()),
+  fetchRemote: async () => {},
+}));
 
 /** My commits on top of what somebody else pushed, by what is in the two histories. */
 
@@ -90,6 +97,7 @@ const mount = async (
     await applyRebase(workspace, REPOSITORY, outlook);
   };
   return {
+    workspace,
     disk,
     toFile,
     pushTheirs,
@@ -240,7 +248,7 @@ describe("my commits on top of theirs", () => {
 });
 
 describe("a path that is another kind of thing in their version", () => {
-  it.each<[string, Changes, Record<string, TreeFile>, string, string | undefined]>([
+  const KINDS: [string, Changes, Record<string, TreeFile>, string, string | undefined][] = [
     ["a submodule goes", { lib: null }, {}, "lib", undefined],
     ["a submodule is a file now", { lib: "a file\n" }, {}, "lib", "a file\n"],
     [
@@ -259,7 +267,41 @@ describe("a path that is another kind of thing in their version", () => {
       "I\n",
     ],
     ["a file is a submodule now", {}, { "x.yaml": LIB }, "x.yaml", undefined],
-  ])("%s, under a commit of mine", async (_name, changes, extras, path, text) => {
+  ];
+
+  it.each([
+    ...KINDS,
+    [
+      "a folder is a file now",
+      { "docs/y.yaml": null, docs: "a file\n" },
+      {},
+      "docs",
+      "a file\n",
+    ] as (typeof KINDS)[number],
+  ])("%s, with nothing of mine", async (_name, changes, extras, path, text) => {
+    const repository = await mount([], {}, { isCloned: true });
+    await repository.pushTheirs(changes, extras);
+    expect(await pullBranch(repository.workspace, REPOSITORY)).toBe("updated");
+
+    const { lstat } = repository.disk.fs.promises;
+    const isThere = await lstat(`/${REPOSITORY}/${path}`).then(
+      () => true,
+      () => false,
+    );
+    expect(isThere).toBe(text !== undefined);
+    if (isThere) expect(await repository.read(path)).toBe(text);
+    expect(await repository.listChanges()).toEqual([]);
+    expect((await repository.log()).map(({ commit: { message } }) => message.trim())).toEqual([
+      "Theirs",
+      "Base",
+    ]);
+    await repository.apply({ "a.yaml": "A1\n" });
+    const before = await repository.listHead();
+    await repository.commitAll();
+    expect(await repository.listHead()).toEqual(before);
+  });
+
+  it.each(KINDS)("%s, under a commit of mine", async (_name, changes, extras, path, text) => {
     const repository = await mount([{ "a.yaml": "A1\n" }], {}, { isCloned: true });
     await repository.pushTheirs(changes, extras);
     await repository.rebase();
@@ -325,6 +367,20 @@ describe("a path that is another kind of thing in their version", () => {
   });
 });
 
+describe("a clone of a repository that had no commit", () => {
+  it("takes the first commits of somebody else", async () => {
+    const { disk, workspace } = await mount([]);
+    const theirs = await git.resolveRef({ ...disk, ref: "HEAD" });
+    await git.deleteRef({ ...disk, ref: "refs/heads/main" });
+    for (const path of Object.keys(BASE)) await disk.fs.promises.unlink(`/${REPOSITORY}/${path}`);
+
+    expect(await pullBranch(workspace, REPOSITORY)).toBe("updated");
+    expect(await git.resolveRef({ ...disk, ref: "HEAD" })).toBe(theirs);
+    expect(await readFile(workspace, REPOSITORY, "docs/y.yaml")).toBe("Y0\n");
+    expect(await readChanges(workspace, REPOSITORY)).toEqual([]);
+  });
+});
+
 describe("one side deleted what the other changed", () => {
   it("their change comes back, where I deleted the file in a commit", async () => {
     const repository = await mount([{ "x.yaml": null }, { "a.yaml": "A1\n" }]);
@@ -373,7 +429,6 @@ describe("a step that the disk refused halfway", () => {
       if (args[0].includes("refs/heads")) throw new Error("There is no space.");
       await write(...(args as Parameters<typeof write>));
     });
-    const workspace = (expect.getState().currentTestName ?? "").replace(/[^a-z0-9]+/gi, "-");
     await expect(applyRebase(workspace, REPOSITORY, outlook)).rejects.toThrow("no space");
     spy.mockRestore();
 

@@ -18,7 +18,7 @@ import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repos
 import { buildBundle } from "@/workspace/storage/bundle";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
-import { applyRebase, planRebase } from "@/workspace/storage/rebase";
+import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   checkoutBranch,
   createBranch,
@@ -29,7 +29,6 @@ import {
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import {
   cloneRepository,
@@ -630,7 +629,7 @@ export const bindRepository = (
     // Behind, with nothing to lose. This is what `git pull` does on a clean tree.
     const sidecars = store.getState().design;
     await runFileChange(
-      () => resetToRemoteBranch(workspaceId, repositoryId, openedAt),
+      () => takeRemoteVersion(workspaceId, repositoryId, openedAt),
       async () => {
         await boardFile.load((file) =>
           isSidecarOnly ? { ...file, design: withSidecars(file.design, sidecars) } : file,
