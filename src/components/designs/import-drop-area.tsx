@@ -13,7 +13,7 @@ import type { ChangeEvent, ReactNode, Ref } from "react";
 
 /** The area takes the height that the rest of the page leaves, and no less than 210 px. */
 const AREA =
-  "flex min-h-[max(13.125rem,calc(100dvh-27.25rem))] flex-col items-center justify-center gap-3 rounded-[10px] border border-dashed border-primary/40 p-6 text-center";
+  "flex min-h-[max(13.125rem,calc(100dvh-29.375rem))] flex-col items-center justify-center gap-3 rounded-[10px] border border-dashed border-primary/40 p-6 text-center";
 
 /** Every file ending that an importer reads. */
 const ACCEPTED = ".yaml,.yml,.json,.jsonl,.gz";
