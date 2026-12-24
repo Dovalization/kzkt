@@ -21,8 +21,8 @@ import {
 import { FailureMessage } from "@/components/ui/failure-message";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { showFailure } from "@/components/workspace/show-failure";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
@@ -32,7 +32,7 @@ import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
-import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
+import { announceIfSignedOut } from "@/workspace/storage/unauthorized";
 
 import { StoreIcon } from "./store-icon";
 
@@ -167,7 +167,7 @@ export function NewDesign({
     if (!open || targets !== undefined) return;
 
     void fetchTargets().then((answer) => {
-      if (!answer.success) announceIfUnauthorized(answer.statusCode);
+      if (!answer.success) announceIfSignedOut(answer.error);
       setTargets(answer.success ? answer.data : { kind: "unavailable" });
     });
   };
@@ -245,11 +245,7 @@ export function NewDesign({
         setIsCreating(false);
         // A page that was left has no window to show it in.
         if (!isHereRef.current) {
-          toast.add({
-            title: CREATE_FAILED,
-            description: caught.reason,
-            type: "error",
-          });
+          showFailure({ title: CREATE_FAILED, error: caught, repository });
         }
       });
   };

@@ -1,3 +1,9 @@
+import { AppFailure } from "@/shared/errors/app-failure";
+import { toAppError } from "@/shared/errors/to-app-error";
+
+import type { AppError } from "@/shared/errors/app-error";
+import type { AppErrorCode, AppErrorFacts } from "@/shared/errors/catalogue";
+
 /**
  * The one Result shape, as `code-style.md` CS004 enforces it.
  *
@@ -7,29 +13,12 @@
  * becomes "throw and show nothing useful". A returned value survives the
  * serialisation intact.
  */
-export type Result<T> =
-  { success: true; data: T } | { success: false; message: string; statusCode: number };
+export type Result<T> = { success: true; data: T } | { success: false; error: AppError };
 
 export function succeed<T>(data: T): Result<T> {
   return { success: true, data };
 }
 
-export function fail<T>(message: string, statusCode: number): Result<T> {
-  return { success: false, message, statusCode };
-}
-
-/** Not signed in, or signed in without a usable id. */
-export function unauthorized<T>(): Result<T> {
-  return fail("You need to be signed in to do that.", 401);
-}
-
-/**
- * Deliberately 404 and not 403, for anything owned by someone else.
- *
- * 403 confirms the row exists, which turns a list of guessed ids into an
- * enumeration oracle. "Not found" is both safer and true from the caller's
- * point of view: within their scope, it does not exist.
- */
-export function notFound<T>(): Result<T> {
-  return fail("That design does not exist.", 404);
+export function fail<T>(code: AppErrorCode, facts?: AppErrorFacts): Result<T> {
+  return { success: false, error: toAppError(new AppFailure(code, facts)) };
 }
