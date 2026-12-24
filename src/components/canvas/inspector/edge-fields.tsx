@@ -316,9 +316,9 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const about = [
     {
       name: BREAKER_LABEL,
-      figure: shownPercent === "" ? "no breaker" : `${shownPercent}%`,
+      figure: shownPercent === "" ? "None" : `${shownPercent}%`,
       help: BREAKER_HELP,
-      source: { source, offered, defaultText: "no breaker", onChoose: changeSource },
+      source: { source, offered, defaultText: "None", onChoose: changeSource },
     },
   ];
 
@@ -338,7 +338,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
         min={0}
         max={100}
         step={1}
-        placeholder="no breaker"
+        placeholder="None"
         value={text}
         onChange={(event) => {
           commit(event.target.value);
@@ -406,7 +406,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
   const about = [
     {
       name: "Network",
-      figure: edge.networkMs === undefined ? "none" : `${String(edge.networkMs)} ms`,
+      figure: edge.networkMs === undefined ? "None" : `${String(edge.networkMs)} ms`,
       help: NETWORK_HELP,
       source: { source, offered, defaultText: "none (same rack)", onChoose: changeSource },
     },
@@ -427,7 +427,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
         className="font-mono placeholder:font-sans"
         min={0}
         step={1}
-        placeholder="none"
+        placeholder="None"
         unit="ms"
         value={text}
         onChange={(event) => {

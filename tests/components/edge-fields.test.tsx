@@ -117,11 +117,19 @@ describe("an edge's numeric field says what its figure rests on", () => {
     expect(readEdge().timeoutMs).toBe(300);
   });
 
+  it("says None in each empty field, in one word", () => {
+    open();
+
+    for (const name of ["Timeout", "Retry budget", "Breaker open", "Network"]) {
+      expect(field(name)).toHaveAttribute("placeholder", "None");
+    }
+  });
+
   it("returns the timeout to none with Default", async () => {
     open({ timeoutMs: 300 });
 
     const panel = await openPanel(field("Timeout"), "Timeout");
-    expect(panel).toHaveTextContent("Defaultnone");
+    expect(panel).toHaveTextContent("DefaultNone");
     choose(panel, "Default");
 
     expect(readEdge().timeoutMs).toBeUndefined();

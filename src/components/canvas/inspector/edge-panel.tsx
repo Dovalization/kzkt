@@ -432,14 +432,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Timeout",
       unit: "ms",
       min: 0,
-      placeholder: "none",
+      placeholder: "None",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
       read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
       onValueChange: (requestClassId, raw) => {
         setTimeoutMs(requestClassId, parseTimeoutMs(raw));
       },
       sourceKey: "timeoutMs",
-      defaultText: "none",
+      defaultText: "None",
       isStated: (requestClassId) =>
         getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
       clear: (requestClassId) => {
@@ -480,7 +480,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       unit: "%",
       min: 0,
       step: 1,
-      placeholder: "none",
+      placeholder: "None",
       hint: "The most extra load retries may add, as a percent of the base load. 10 means this edge never carries more than 1.1× what it would with none.",
       read: (requestClassId) => {
         const budget = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare;
@@ -490,7 +490,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         setRetryBudget(requestClassId, raw === "" ? undefined : Number(raw));
       },
       sourceKey: "retry",
-      defaultText: "none",
+      defaultText: "None",
       isStated: (requestClassId) =>
         getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare !== undefined,
       clear: (requestClassId) => {
