@@ -56,14 +56,16 @@ describe("what the traffic panel says about its two halves", () => {
     expect(split).toHaveAttribute("aria-valuetext", "80% reads, 20% writes");
   });
 
-  it("says, when a class is added, that its kind starts as Read", async () => {
+  it("says, when a request is added, what its settings start from", async () => {
     const user = await openRequestClasses();
 
-    await user.click(await screen.findByRole("button", { name: "Customise request classes" }));
-    await user.click(await screen.findByRole("button", { name: "Add a request class" }));
+    await user.click(await screen.findByRole("button", { name: "Split further" }));
+    await user.click(await screen.findByRole("button", { name: "Add a request" }));
 
     expect(
-      await screen.findByText(/Its kind starts as Read, so a cache can absorb it\./),
+      await screen.findByText(
+        "A new request starts with the settings of User traffic on every connection.",
+      ),
     ).toBeVisible();
   });
 });

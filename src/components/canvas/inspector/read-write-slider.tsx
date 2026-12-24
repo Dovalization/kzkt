@@ -48,15 +48,19 @@ export function ReadWriteSlider({
   const writePercent = Math.round(writeShare * 100);
 
   return (
-    <div className="flex items-center gap-3">
-      <Share kind="read" percent={100 - writePercent} />
-      <SplitRange
-        aria-label="Reads / writes"
-        writeShare={writeShare}
-        disabled={disabled}
-        onWriteShareChange={onWriteShareChange}
-      />
-      <Share kind="write" percent={writePercent} />
+    <div className="flex flex-col gap-3">
+      <span className="flex justify-between">
+        <Share kind="read" percent={100 - writePercent} />
+        <Share kind="write" percent={writePercent} />
+      </span>
+      <span className="flex">
+        <SplitRange
+          aria-label="Reads / writes"
+          writeShare={writeShare}
+          disabled={disabled}
+          onWriteShareChange={onWriteShareChange}
+        />
+      </span>
     </div>
   );
 }

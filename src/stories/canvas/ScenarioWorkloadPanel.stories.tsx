@@ -46,25 +46,25 @@ const scenarioOrThrow = (id: string): Scenario => {
  * had at the time and the component names they resolved to — two things that
  * drift independently of the scenario, and both of which did.
  */
-const sourceOptionsFor = (scenario: Scenario) => {
+const entryOptionsFor = (scenario: Scenario) => {
   const components = buildComponentRegistry();
   const design = buildScenarioStarterDesign(scenario);
 
   return design.nodes.map((node) => ({
-    id: node.id,
+    value: node.id,
     label: getNodeDisplayName(node.id, design, components),
   }));
 };
 
 const CHECKOUT = scenarioOrThrow("checkout.fan-out");
-const CHECKOUT_SOURCES = sourceOptionsFor(CHECKOUT);
+const CHECKOUT_ENTRIES = entryOptionsFor(CHECKOUT);
 
 /**
  * A read/write pair summing to one, which `toSimpleWorkload` collapses into
- * a single "enters at" row plus a split. Every shipped scenario is this shape.
+ * a single "entry point" row plus a split. Every shipped scenario is this shape.
  */
 export const Simple: Story = {
-  args: { scenario: CHECKOUT, sourceOptions: CHECKOUT_SOURCES },
+  args: { scenario: CHECKOUT, entryOptions: CHECKOUT_ENTRIES },
 };
 
 /**
@@ -96,6 +96,6 @@ export const PerRequestClass: Story = {
         },
       };
     })(),
-    sourceOptions: CHECKOUT_SOURCES,
+    entryOptions: CHECKOUT_ENTRIES,
   },
 };

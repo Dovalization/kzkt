@@ -40,16 +40,15 @@ export const PinnedByAScenario: Story = {
 };
 
 /**
- * The request-class editor, which the simple read/write form cannot express.
+ * The table of requests, which the split of reads and writes cannot express.
  *
- * Reached by asking for it, exactly as a user would — the panel starts simple
- * because most workloads are, and several request classes is the case that needs the
- * extra surface rather than the default that pays for it.
+ * Reached by asking for it, exactly as a user would: the panel starts with the split, which
+ * is what most workloads are.
  */
 export const RequestClasses: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
+    await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
   },
 };
 
@@ -63,12 +62,12 @@ export const RequestClasses: Story = {
 export const RemovingARequestClass: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
+    await userEvent.click(canvas.getByRole("button", { name: "Split further" }));
 
     const [first] = await canvas.findAllByRole("button", { name: /^remove /i });
-    if (!first) throw new Error("expected a remove control per request class");
+    if (!first) throw new Error("expected a remove control for each request");
     await userEvent.click(first);
 
-    await expect(await screen.findByText(/remove this request class\?/i)).toBeVisible();
+    await expect(await screen.findByText(/remove this request\?/i)).toBeVisible();
   },
 };

@@ -1,76 +1,56 @@
 "use client";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import {
   toSimpleWorkload,
-  withEntryNode,
-  withoutRpsSource,
+  withClientWriteShare,
   withRequestClassAdded,
-  withRps,
 } from "kzkt/simulation/workload";
-import { X } from "lucide-react";
+import { Lightbulb, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DestructiveDialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
-import { sharePercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
-import { useTextBuffer } from "../use-text-buffer";
-import { BaseRateInput } from "./base-rate-input";
-import { BaseRatePanel } from "./base-rate-panel";
 import { buildRequestClassId } from "./build-request-class-id";
-import { FieldSelect } from "./field-select";
+import { ReadWriteSlider } from "./read-write-slider";
+import { RequestsTable } from "./requests-table";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
-import type { SimpleWorkload } from "kzkt/simulation/workload";
-
-/**
- * Where a request class comes from.
- *
- * `id` is deliberately not editable. It is what `carries` and every `byRequestClass` key point at, so
- * renaming one would silently unhook an edge's restriction and a timeout per request class from the class
- * they were written for. Minted once on add and never shown; `label` is what appears everywhere a human
- * reads.
- */
-
-interface RequestClassRowProps {
-  requestClass: RequestClass;
-  index: number;
-  sourceOptions: readonly { id: string; label: string }[];
-  onChange: (index: number, next: RequestClass) => void;
-  onRemove: (index: number) => void;
-}
-
-interface EntersAtFieldProps {
-  simple: SimpleWorkload;
-  sourceOptions: readonly { id: string; label: string }[];
-  onSourceChange: (source: string) => void;
-}
-
-interface HeadlineRpsFieldProps {
-  workload: WorkloadInput;
-  onCommit: (next: WorkloadInput) => void;
-}
 
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
 
-const RATE_OPTIONS = [
-  { value: "share", label: "Share of rps" },
-  { value: "fixed", label: "Fixed rate" },
-] as const;
+/** A row of its own at the foot of the panel, which does one thing. */
+const FOOT_BUTTON = "w-full justify-start gap-2 rounded-none border-t border-border px-4 py-5";
 
-const KIND_OPTIONS = [
-  { value: "read", label: "Read", help: "A cache can answer it." },
-  { value: "write", label: "Write", help: "It goes past the cache to the store." },
-] as const;
+/**
+ * One read and one write, each a share, at one entry point: what the slider over the table can
+ * move. The shares need not add up to 100 %, so the slider stays while a person types them.
+ */
+const toPairSplit = (workload: WorkloadInput) => {
+  const { requestClasses } = workload;
+  if (requestClasses.length !== 2) return undefined;
+  const shares = requestClasses.flatMap((each) =>
+    "share" in each.traffic ? [each.traffic.share] : [],
+  );
+  const total = shares.reduce((sum, share) => sum + share, 0);
+  if (shares.length !== 2 || total <= 0) return undefined;
+  return toSimpleWorkload({
+    ...workload,
+    requestClasses: requestClasses.map((each) =>
+      "share" in each.traffic ? { ...each, traffic: { share: each.traffic.share / total } } : each,
+    ),
+  });
+};
 
+/**
+ * The requests of the workload: the split of reads and writes while that is all there is, and the
+ * table of each request once a person splits further or the workload says more than a split.
+ */
 export function WorkloadPanel() {
   const store = useDesignStore();
   const workload = useDesign((state) => state.workload);
@@ -78,16 +58,12 @@ export function WorkloadPanel() {
   // drag, so this panel re-renders when someone adds or renames a node rather
   // than on every frame of a move.
   const nodes = useDesign((state) => state.design.nodes);
-  // Only meaningful once the shape stops being simple — see `useAdvanced` below.
-  const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
-  // The class just added, and the one it copied its edge settings from, said under its row until the next add.
-  const [added, setAdded] = useState<{
-    requestClassId: string;
-    copiedFromLabel: string | undefined;
-  }>();
+  const [isSplitFurther, setSplitFurther] = useState(false);
+  // The request whose settings the last one added took, said in the strip until the panel closes.
+  const [copiedFromLabel, setCopiedFromLabel] = useState<string>();
 
-  const sourceOptions = nodes.map((node) => ({
-    id: node.id,
+  const entryOptions = nodes.map((node) => ({
+    value: node.id,
     label: getNodeDisplayName(node.id, { nodes }, components),
   }));
 
@@ -97,7 +73,19 @@ export function WorkloadPanel() {
   // so there is nothing here to edit while it is set.
   const scenario = useScenario();
   if (scenario) {
-    return <ScenarioWorkloadPanel scenario={scenario} sourceOptions={sourceOptions} />;
+    const scenarioSplit = toSimpleWorkload(scenario.workload);
+    return (
+      <div className="flex w-96 flex-col gap-4 p-4">
+        {scenarioSplit && (
+          <ReadWriteSlider
+            writeShare={scenarioSplit.writeShare}
+            disabled
+            onWriteShareChange={() => undefined}
+          />
+        )}
+        <ScenarioWorkloadPanel scenario={scenario} entryOptions={entryOptions} />
+      </div>
+    );
   }
 
   const commit = (next: WorkloadInput) => {
@@ -105,15 +93,41 @@ export function WorkloadPanel() {
   };
 
   const simple = toSimpleWorkload(workload);
-  // The full editor whenever the shape can't be a ratio, or the user asked
-  // for it — never the reverse: a shape that stops being simple mid-edit (a
-  // third request class added) does not snap back on its own.
-  const useAdvanced = userWantsAdvanced || !simple;
+  const pairSplit = toPairSplit(workload);
 
-  const setSimpleSource = (source: string) => {
-    if (!simple) return;
-    commit(withEntryNode(workload, source));
+  // From the store at the moment of the write, so a lagging render cannot write back old classes.
+  const writeShare = (share: number): void => {
+    const current = store.getState().workload;
+    const currentSplit = toPairSplit(current) ?? toSimpleWorkload(current);
+    if (!currentSplit) return;
+    commit(withClientWriteShare(current, currentSplit.source, share));
   };
+
+  // The table is never left for the slider while it is open: a split that stops being simple in the
+  // middle of an edit must not change the panel under the pointer.
+  if (simple && !isSplitFurther) {
+    return (
+      <div className="flex w-96 flex-col">
+        <div className="p-4">
+          <ReadWriteSlider
+            writeShare={simple.writeShare}
+            disabled={false}
+            onWriteShareChange={writeShare}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setSplitFurther(true);
+          }}
+          className={FOOT_BUTTON}
+        >
+          <Plus aria-hidden />
+          Split further
+        </Button>
+      </div>
+    );
+  }
 
   const setRequestClassAt = (index: number, next: RequestClass) => {
     commit({
@@ -138,302 +152,45 @@ export function WorkloadPanel() {
     if (!source) return;
 
     const id = buildRequestClassId(workload.requestClasses);
-    commit(
-      withRequestClassAdded(workload, { id, label: "New request class", entryNodeId: source }),
-    );
-
-    setAdded({ requestClassId: id, copiedFromLabel: workload.requestClasses[0]?.label });
+    commit(withRequestClassAdded(workload, { id, label: "New request", entryNodeId: source }));
+    setSplitFurther(true);
+    setCopiedFromLabel(workload.requestClasses[0]?.label);
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      {useAdvanced ? (
-        <>
-          <HeadlineRpsField workload={workload} onCommit={commit} />
-
-          {workload.requestClasses.map((requestClass, index) => (
-            <div key={requestClass.id} className="flex flex-col gap-1">
-              <RequestClassRow
-                requestClass={requestClass}
-                index={index}
-                sourceOptions={sourceOptions}
-                onChange={setRequestClassAt}
-                onRemove={removeRequestClassAt}
-              />
-              {added?.requestClassId === requestClass.id && (
-                <p className="text-sm text-muted-foreground">
-                  <span>Its kind starts as Read, so a cache can absorb it.</span>
-                  {added.copiedFromLabel !== undefined && (
-                    <span> Its edge settings start as a copy of {added.copiedFromLabel}.</span>
-                  )}
-                </p>
-              )}
-            </div>
-          ))}
-
-          {workload.requestClasses.length === 0 && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              No request classes, so nothing enters the graph and every node reads idle. Add one to
-              put traffic back on the board.
-            </p>
-          )}
-
-          <Button variant="outline" size="sm" onClick={addRequestClass} className="self-end">
-            Add a request class
-          </Button>
-
-          {/*
-              Only when the user asked their way in — a shape that fell out of
-              "simple" on its own (a third request class, a fixed rate) has nowhere to
-              go back to without losing what made it not-simple.
-            */}
-          {simple && userWantsAdvanced && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setUserWantsAdvanced(false);
-              }}
-              className="self-end"
-            >
-              Back to read/write split
-            </Button>
-          )}
-        </>
+    <div className="flex w-[30rem] flex-col">
+      {pairSplit && (
+        <div className="border-b border-border p-4">
+          <ReadWriteSlider
+            writeShare={pairSplit.writeShare}
+            disabled={false}
+            onWriteShareChange={writeShare}
+          />
+        </div>
+      )}
+      {workload.requestClasses.length === 0 ? (
+        <p className="p-4 text-sm leading-relaxed text-muted-foreground">
+          No requests, so nothing enters the graph and every node reads idle. Add one to put traffic
+          back on the board.
+        </p>
       ) : (
-        <>
-          <div className="grid grid-cols-2 items-start gap-3">
-            <HeadlineRpsField workload={workload} onCommit={commit} />
-            <EntersAtField
-              simple={simple}
-              sourceOptions={sourceOptions}
-              onSourceChange={setSimpleSource}
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setUserWantsAdvanced(true);
-            }}
-            className="self-end"
-          >
-            Customise request classes
-          </Button>
-        </>
+        <RequestsTable
+          requestClasses={workload.requestClasses}
+          entryOptions={entryOptions}
+          onChange={setRequestClassAt}
+          onRemove={removeRequestClassAt}
+        />
       )}
-
-      {/*
-        The other half of the key, said ONCE rather than per request class.
-
-        A request class's weave is its own, so it belongs on its row. Health is not
-        — it is the same three colours on every track on the board — and
-        repeating it beside each request class would imply the ramp was somehow per
-        request class.
-
-        Only shown when there is traffic to colour. Nothing on an empty board is
-        drawing a track, and a key for marks that are not on screen is the kind
-        of permanent reassurance the findings panel refuses to print.
-      */}
-    </section>
-  );
-}
-
-/**
- * Its own component, not inline in `WorkloadPanel`, because it calls
- * `useId`, a hook: `WorkloadPanel` returns early for a scenario's
- * workload above this field's JSX, and a hook called after a conditional
- * return breaks React's rule that every render call the same hooks in the
- * same order.
- */
-function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
-  const fieldId = useId();
-  const source = workload.provenance?.rps?.source;
-
-  const writeRate = (rps: number): void => {
-    onCommit(withRps(workload, rps));
-  };
-
-  const confirm = (): void => {
-    onCommit(withoutRpsSource(workload));
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="flex h-5 items-center text-sm text-muted-foreground">
-        <BaseRatePanel source={source} onConfirm={confirm} />
-      </span>
-      <label htmlFor={fieldId} className="sr-only">
-        Base rate
-      </label>
-      <BaseRateInput id={fieldId} workload={workload} onRateChange={writeRate} />
-      {source === "assumed" && (
-        <span className="text-xs text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
+      <Button variant="ghost" onClick={addRequestClass} className={FOOT_BUTTON}>
+        <Plus aria-hidden />
+        Add a request
+      </Button>
+      {copiedFromLabel !== undefined && (
+        <p className="flex items-start gap-2 bg-muted px-4 py-2 text-xs text-muted-foreground">
+          <Lightbulb aria-hidden className="mt-px size-3.5 shrink-0" />A new request starts with the
+          settings of {copiedFromLabel} on every connection.
+        </p>
       )}
-    </div>
-  );
-}
-
-/**
- * Where the requests of a simple workload enter. The split of its reads and writes is the slider
- * above, which the traffic strip holds.
- */
-function EntersAtField({ simple, sourceOptions, onSourceChange }: EntersAtFieldProps) {
-  const options = sourceOptions.map((option) => ({ value: option.id, label: option.label }));
-
-  return (
-    <label className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-5 items-center text-sm text-muted-foreground">Enters at</span>
-      <FieldSelect value={simple.source} options={options} onValueChange={onSourceChange} />
-    </label>
-  );
-}
-
-function RequestClassRow({
-  requestClass,
-  index,
-  sourceOptions,
-  onChange,
-  onRemove,
-}: RequestClassRowProps) {
-  const isShare = "share" in requestClass.traffic;
-
-  // Carrying the number across would read 0.2 as 0.2 rps. A share and a rate
-  // are different quantities, so switching restates rather than converts.
-  const setRateKind = (value: string) => {
-    onChange(index, {
-      ...requestClass,
-      traffic: value === "share" ? { share: 0.5 } : { rps: 500 },
-    });
-  };
-
-  const setKind = (value: string) => {
-    onChange(index, { ...requestClass, kind: value === "write" ? "write" : "read" });
-  };
-
-  const rateAmount = (): number => {
-    if ("share" in requestClass.traffic) return sharePercent(requestClass.traffic.share);
-    return typeof requestClass.traffic.rps === "number" ? requestClass.traffic.rps : 0;
-  };
-
-  const {
-    text: rateText,
-    setText: setRateText,
-    resetText: resetRateText,
-  } = useTextBuffer(String(rateAmount()));
-
-  const handleRateAmountChange = (raw: string): void => {
-    setRateText(raw);
-    const amount = Number(raw);
-    if (raw !== "" && !Number.isNaN(amount)) {
-      onChange(index, {
-        ...requestClass,
-        traffic: isShare ? { share: amount / 100 } : { rps: amount },
-      });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-2 rounded-sm border border-border/60 p-2">
-      <div className="flex items-center gap-2">
-        {/*
-          The legend for the board, and it teaches WEAVE rather than colour now.
-
-          It was a coloured chip per request class, which had become a lie twice
-          over. Colour on an edge means how the traffic is FARING — amber or
-          red, or none — so a fixed request class colour named something the board no
-          longer draws. And the chip was per REQUEST CLASS while the colour map
-          behind it was keyed by KIND, so two read request classes always drew the
-          same cyan: the old key implied a granularity the board never had.
-          That map is deleted.
-
-          A TAG, not a weave. A swatch used to sample the real dash pattern at
-          its real size, which was true while reads and writes drew two
-          different weaves; one track carries whatever an edge carries now, so
-          every swatch would be identical and say nothing. The R and the W are
-          the same tags the edge panel uses.
-        */}
-        <RequestClassKindTag
-          isNamed
-          kind={requestClass.kind ?? "read"}
-          className="text-muted-foreground"
-        />
-        <Input
-          type="text"
-          aria-label="Request class name"
-          value={requestClass.label}
-          onChange={(event) => {
-            onChange(index, { ...requestClass, label: event.target.value });
-          }}
-        />
-        <DestructiveDialog
-          trigger={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Remove ${requestClass.label}`}
-              className="shrink-0"
-            >
-              <X aria-hidden />
-            </Button>
-          }
-          title="Remove this request class?"
-          subject={{ name: requestClass.label || "Unnamed request class" }}
-          consequences="Every edge that carries this request class stops carrying it, and the figures it contributed are dropped. Undo brings it back."
-          confirmLabel="Remove request class"
-          pendingLabel="Removing…"
-          onConfirm={() => {
-            onRemove(index);
-          }}
-        />
-      </div>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Enters at</span>
-        <FieldSelect
-          value={requestClass.entryNodeId}
-          options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
-          onValueChange={(source) => {
-            onChange(index, { ...requestClass, entryNodeId: source });
-          }}
-        />
-      </label>
-
-      <div className="flex gap-2">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-sm text-muted-foreground">Rate</span>
-          <FieldSelect
-            value={isShare ? "share" : "fixed"}
-            options={RATE_OPTIONS}
-            onValueChange={setRateKind}
-          />
-        </label>
-
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-sm text-muted-foreground">Amount</span>
-          <Input
-            type="number"
-            className="font-mono"
-            unit={isShare ? "%" : "rps"}
-            min={0}
-            step={isShare ? 5 : 100}
-            value={rateText}
-            onChange={(event) => {
-              handleRateAmountChange(event.target.value);
-            }}
-            onBlur={resetRateText}
-          />
-        </label>
-      </div>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Kind</span>
-        <FieldSelect
-          value={requestClass.kind ?? "read"}
-          options={KIND_OPTIONS}
-          onValueChange={setKind}
-        />
-      </label>
     </div>
   );
 }

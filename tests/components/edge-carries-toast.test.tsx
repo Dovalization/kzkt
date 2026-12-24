@@ -91,7 +91,7 @@ describe("unticking a request class in Carries", () => {
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Requests of class Writes no longer take Feed API → Posts.",
+        title: "Writes requests no longer take Feed API → Posts.",
       }),
     );
   });
@@ -103,7 +103,7 @@ describe("unticking a request class in Carries", () => {
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Requests of class Reads no longer take Feed API → Audit.",
+        title: "Reads requests no longer take Feed API → Audit.",
       }),
     );
   });

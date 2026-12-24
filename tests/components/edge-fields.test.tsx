@@ -216,7 +216,7 @@ describe("an edge that carries two classes", () => {
   it("lists each class with its box, and shows the first class's settings", () => {
     open({}, TWO_CLASSES);
 
-    const rows = within(screen.getByRole("group", { name: "Request classes" }));
+    const rows = within(screen.getByRole("group", { name: "Requests" }));
     expect(rows.getByRole("checkbox", { name: "Carries Reads" })).toBeChecked();
     expect(rows.getByRole("checkbox", { name: "Carries Writes" })).toBeChecked();
     expect(rows.getByRole("button", { name: /^Reads/ })).toHaveAttribute("aria-pressed", "true");

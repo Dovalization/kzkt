@@ -76,18 +76,16 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     expect(trigger()).not.toHaveAccessibleName(/filled in/);
   });
 
-  it("says in the panel why the rate has the mark, and what to do", async () => {
+  it("says beside the base rate why it has the mark, and what to do", async () => {
     const user = userEvent.setup();
     open();
 
-    await openRequestClasses(user);
+    await user.click(trigger());
 
-    const panel = await screen.findByRole("dialog", { name: "Request classes" });
-    expect(
-      within(panel).getByText(
-        "The import chose this rate. A manifest states none. Type the rate of your system.",
-      ),
-    ).toBeVisible();
+    const strip = within(await screen.findByRole("region", { name: "Traffic" }));
+    expect(strip.getByText("filled in")).toHaveAccessibleDescription(
+      "The import chose this rate. A manifest states none. Type the rate of your system.",
+    );
     expect(screen.getByRole("button", { name: "Options for Base rate: filled in" })).toBeVisible();
   });
 
@@ -109,7 +107,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     const user = userEvent.setup();
     open();
 
-    await openRequestClasses(user);
+    await user.click(trigger());
     await user.click(
       await screen.findByRole("button", { name: "Options for Base rate: filled in" }),
     );

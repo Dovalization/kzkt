@@ -31,7 +31,7 @@ type Components = ReadonlyMap<string, ComponentDefinition>;
 const NO_VALUE = "None";
 
 /** An edge can hold one value for each request class, and a fix writes one value for all of them. */
-const VALUE_FOR_EACH_CLASS = "By request class";
+const VALUE_FOR_EACH_CLASS = "By request";
 
 const CALL_FIELDS: ReadonlySet<string> = new Set(["mode", "awaited"]);
 

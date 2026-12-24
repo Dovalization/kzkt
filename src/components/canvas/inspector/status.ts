@@ -89,4 +89,4 @@ export const describeRateLimit = (
 ): string =>
   typeof rateLimitRps === "number"
     ? `Refuses above its rate limit of ${formatRps(rateLimitRps)} rps.`
-    : "Refuses above its rate limit for each request class.";
+    : "Refuses above its rate limit for each request.";

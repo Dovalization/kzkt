@@ -6,7 +6,7 @@ title: Traffic shares over 100%
 
 message: >-
   The shares that you set on this node's outgoing edges add up to more than
-  100% for one request class.
+  100% for one request.
 
 meaning: >-
   Each edge has its own share of the requests, so more than 100% can be right.

@@ -18,7 +18,7 @@ const observedText = ({ rps, latencyP50Ms: p50Ms, latencyP99Ms: p99Ms }: Observe
 const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => {
   if (rateLimitRps === undefined) return "none";
   if (typeof rateLimitRps === "number") return `${rateLimitRps.toString()} rps`;
-  return "per request class";
+  return "per request";
 };
 
 /** `assumed` in a file is the import's figure, and a line of history says so. */

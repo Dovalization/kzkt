@@ -92,7 +92,7 @@ describe("the hint that a new edge carries every class", () => {
 
     expect(screen.getAllByRole("checkbox")[0]).toHaveAccessibleDescription(
       expect.stringContaining(
-        "Carries all 3 request classes, the default. Other edges from Shoppers carry fewer.",
+        "Carries all 3 requests, the default. Other edges from Shoppers carry fewer.",
       ),
     );
   });
@@ -102,7 +102,7 @@ describe("the hint that a new edge carries every class", () => {
 
     expect(screen.getAllByRole("checkbox")[0]).toHaveAccessibleDescription(
       expect.stringContaining(
-        "Carries both request classes, the default. Other edges from mix carry fewer.",
+        "Carries both requests, the default. Other edges from mix carry fewer.",
       ),
     );
   });

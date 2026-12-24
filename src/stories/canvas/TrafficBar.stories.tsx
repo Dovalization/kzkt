@@ -179,7 +179,7 @@ const readBar = (canvasElement: HTMLElement) => {
     answeredWords: readReading(canvasElement, "answered"),
     errorsWord,
     errorsFigure,
-    readingsNote: canvas.getByText(/^The request class with the slowest p99 is \S/),
+    readingsNote: canvas.getByText(/^The request with the slowest p99 is \S/),
   };
 };
 

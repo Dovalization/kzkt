@@ -89,10 +89,10 @@ describe("the traffic strip", () => {
 
     await user.click(chip());
     await user.click(await screen.findByRole("button", { name: /^100% reads/ }));
-    await screen.findByRole("dialog", { name: "Request classes" });
+    await screen.findByRole("dialog", { name: "Requests" });
     await user.keyboard("{Escape}");
 
-    expect(screen.queryByRole("dialog", { name: "Request classes" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Requests" })).toBeNull();
     expect(screen.getByRole("region", { name: "Traffic" })).toBeVisible();
   });
 
@@ -103,8 +103,8 @@ describe("the traffic strip", () => {
     await user.click(chip());
 
     expect(await screen.findByRole("spinbutton", { name: "Base rate" })).toBeVisible();
-    expect(screen.getByText("Request classes")).toBeVisible();
-    expect(screen.getByText("Enters at")).toBeVisible();
+    expect(screen.getByText("Requests")).toBeVisible();
+    expect(screen.getByText("Entry point")).toBeVisible();
     expect(screen.getByRole("button", { name: "Details" })).toBeVisible();
     expect(screen.getByRole("slider", { name: "Traffic multiplier" })).toBeVisible();
   });
