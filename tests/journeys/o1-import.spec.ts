@@ -46,15 +46,15 @@ const uploadToImport = async (
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> => {
   await page.goto("/designs/import");
-  await page.getByRole("tab", { name: sourceName }).click();
-  await page.getByLabel("Or upload a file").setInputFiles(file);
+  await page.getByLabel("Choose a file").setInputFiles(file);
+  await expect(page.getByText(sourceName, { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+ nodes?$/)).toBeVisible();
   await expect(page.getByText(/^\d+ edges?$/)).toBeVisible();
 };
 
 /** Saves the previewed import, opens its board, and reads the design that the board holds. */
 const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
-  await page.getByRole("button", { name: "Save and open" }).click();
+  await page.getByRole("button", { name: "Open on the board" }).click();
   await page.waitForURL(/\/designs\/local\//);
   await waitForBoard(page);
   return page.evaluate(() => {
