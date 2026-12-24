@@ -270,7 +270,7 @@ describe("the traffic strip, over the header and the inspector", () => {
       within(dialog).getByRole("combobox", { name: "Unit of the share of New request" }),
     );
     await frame.user.click(await screen.findByRole("option", { name: "rps" }));
-    type(within(dialog).getByRole("spinbutton", { name: "Share of New request" }), "500");
+    type(within(dialog).getByRole("spinbutton", { name: "Rate of New request" }), "500");
     const readEntry = (label: string) =>
       document.querySelector(`header.traffic-bar [title="${label}"]`)?.textContent ?? "";
     const [fixedBefore, growingBefore] = [readEntry("New request"), readEntry("Order status")];
