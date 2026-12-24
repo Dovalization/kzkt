@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { expect, screen } from "storybook/test";
 
+import { FieldSelect } from "@/components/canvas/inspector/field-select";
 import {
   Select,
   SelectContent,
@@ -69,6 +71,29 @@ export const Sizes: Story = {
       <ModeSelect size="default" />
     </div>
   ),
+};
+
+const LINES = [
+  { value: "none", label: "None", help: "A failure stays a failure." },
+  {
+    value: "stale-cache",
+    label: "Stale cache",
+    help: "A failure becomes a response with old data.",
+    caveat: "Not counted: how old the data is.",
+  },
+];
+
+/** An option whose name does not say what it does has a line, and a quieter one for a limit. */
+export const WithLines: Story = {
+  render: () => <FieldSelect value="none" options={LINES} onValueChange={() => {}} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("combobox"));
+
+    const option = await screen.findByRole("option", { name: "Stale cache" });
+    await expect(option).toHaveAccessibleDescription(
+      "A failure becomes a response with old data. Not counted: how old the data is.",
+    );
+  },
 };
 
 /** Without `items`, so the closed trigger shows the value rather than its label. */

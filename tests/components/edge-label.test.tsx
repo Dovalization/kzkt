@@ -169,7 +169,7 @@ describe("the call of an edge, in its header", () => {
       "Awaited",
     ]);
     expect(screen.getByRole("menuitemradio", { name: "Awaited" })).toHaveAccessibleDescription(
-      "Asynchronous, and the caller waits for a reply",
+      "Asynchronous, and the caller waits for a reply.",
     );
     await user.keyboard("{ArrowDown}{Enter}");
 

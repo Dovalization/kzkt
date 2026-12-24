@@ -67,8 +67,8 @@ const RATE_OPTIONS = [
 ] as const;
 
 const KIND_OPTIONS = [
-  { value: "read", label: "Read — a cache can absorb it" },
-  { value: "write", label: "Write — every one reaches the store" },
+  { value: "read", label: "Read", help: "A cache can answer it." },
+  { value: "write", label: "Write", help: "It goes past the cache to the store." },
 ] as const;
 
 export function WorkloadPanel() {

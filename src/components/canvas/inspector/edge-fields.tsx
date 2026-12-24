@@ -434,10 +434,22 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
 }
 
 const FALLBACK_OPTIONS = [
-  { value: "none", label: "None" },
-  { value: "stale-cache", label: "Stale cache" },
-  { value: "default-value", label: "Default value" },
-  { value: "fail", label: "Fail fast" },
+  { value: "none", label: "None", help: "A failure stays a failure." },
+  {
+    value: "stale-cache",
+    label: "Stale cache",
+    help: "A failure becomes a response with old data.",
+  },
+  {
+    value: "default-value",
+    label: "Default value",
+    help: "A failure becomes a response with a default.",
+  },
+  {
+    value: "fail",
+    label: "Fail fast",
+    help: "A failure comes at once, with no wait for the timeout.",
+  },
 ] as const;
 
 const FALLBACK_HELP =

@@ -12,12 +12,15 @@ vi.mock("next/navigation", () => ({
 
 const onSwitch = vi.fn();
 
-const open = async (onStart: (name: string, from: string) => Promise<void>) => {
+const open = async (
+  onStart: (name: string, from: string) => Promise<void>,
+  branches = ["main", "scale-up"],
+) => {
   const user = userEvent.setup();
   render(
     <BranchDialog
       current="main"
-      branches={["main", "scale-up"]}
+      branches={branches}
       isDirty={false}
       suggested="more-replicas"
       onStart={onStart}
@@ -93,5 +96,16 @@ describe("BranchDialog", () => {
       /already a branch called scale-up/,
     );
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("jumps to a branch by the first letters typed, and starts from it", async () => {
+    const onStart = vi.fn(async () => {});
+    const user = await open(onStart, ["main", "release-2", "scale-up"]);
+
+    screen.getByRole("combobox", { name: "From" }).focus();
+    await user.keyboard("rel");
+    await submit(user);
+
+    expect(onStart).toHaveBeenCalledWith("more-replicas", "release-2");
   });
 });

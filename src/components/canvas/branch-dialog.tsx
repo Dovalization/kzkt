@@ -18,6 +18,13 @@ import {
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { toBranchName } from "@/git-provider/commit-message";
@@ -106,6 +113,7 @@ export function BranchDialog({
 
   const name = toBranchName(typed);
   const nameErrorId = useId();
+  const fromLabelId = useId();
   const isNameWrong = nameFault !== undefined;
 
   const onSubmit = () => {
@@ -138,9 +146,13 @@ export function BranchDialog({
       });
   };
 
-  const onFromChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    setFrom(event.target.value);
+  const onFromChange = (next: unknown) => {
+    setFrom(String(next));
   };
+  // The name that the list and the closed field show, with "(here)" on the current branch.
+  const branchItems = Object.fromEntries(
+    branches.map((branch) => [branch, branch === current ? `${branch} (here)` : branch]),
+  );
 
   /** Return submits, so the suggested name is one keystroke away. */
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -214,27 +226,33 @@ export function BranchDialog({
             one — starting elsewhere is a checkout, and a checkout rewrites the
             files.
           */}
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">From</span>
-            <select
+          <div className="flex flex-col gap-1">
+            <span id={fromLabelId} className="text-sm text-muted-foreground">
+              From
+            </span>
+            <Select
+              items={branchItems}
               value={from}
               disabled={branches.length <= 1 || isDirty}
-              onChange={onFromChange}
-              className="focus-ring h-9 rounded-md border border-input bg-transparent px-3 text-base disabled:cursor-not-allowed disabled:opacity-70 md:text-sm"
+              onValueChange={onFromChange}
             >
-              {branches.map((each) => (
-                <option key={each} value={each}>
-                  {each}
-                  {each === current ? " (here)" : ""}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-labelledby={fromLabelId} className="w-full data-[size=default]:h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(branchItems).map(([branch, name]) => (
+                  <SelectItem key={branch} value={branch}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {branches.length > 1 && isDirty && (
               <span className="text-xs text-muted-foreground-subtle">
                 Commit first to start from another branch — a checkout would overwrite these files.
               </span>
             )}
-          </label>
+          </div>
         </div>
 
         {failure && (

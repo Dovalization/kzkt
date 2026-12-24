@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { OptionText } from "@/components/ui/option-text";
 
 import { toSourceMark } from "./edge-fields";
 import { SOURCE } from "./figure-source";
@@ -23,9 +24,9 @@ import type { Edge } from "kzkt/design/design";
 export type EdgeCall = "sync" | "async" | "awaited";
 
 const CALLS = [
-  { value: "sync", label: "Synchronous", help: "The caller waits" },
-  { value: "async", label: "Asynchronous", help: "The caller does not wait" },
-  { value: "awaited", label: "Awaited", help: "Asynchronous, and the caller waits for a reply" },
+  { value: "sync", label: "Synchronous", help: "The caller waits." },
+  { value: "async", label: "Asynchronous", help: "The caller does not wait." },
+  { value: "awaited", label: "Awaited", help: "Asynchronous, and the caller waits for a reply." },
 ] as const satisfies readonly { value: EdgeCall; label: string; help: string }[];
 
 export const toEdgeCall = ({ mode, awaited }: Pick<Edge, "mode" | "awaited">): EdgeCall =>
@@ -94,12 +95,7 @@ export function EdgeCallMenu({ value, onValueChange, source, onConfirm }: EdgeCa
                 aria-describedby={helpId}
                 className="py-1.5"
               >
-                <span className="flex flex-col">
-                  <span className="font-medium">{call.label}</span>
-                  <span id={helpId} className="text-xs text-muted-foreground">
-                    {call.help}
-                  </span>
-                </span>
+                <OptionText label={call.label} help={call.help} descriptionId={helpId} />
               </DropdownMenuRadioItem>
             );
           })}
