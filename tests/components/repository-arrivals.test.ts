@@ -73,6 +73,8 @@ const gates = vi.hoisted(() => {
 });
 /** A read that takes longer than a write which was asked for after it. */
 const reads = vi.hoisted(() => ({ delayMs: 0 }));
+/** The steps that the disk refuses: a write, and the last one of a checkout. */
+const refused = vi.hoisted(() => new Set<"write" | "checkout">());
 vi.mock("@/workspace/storage/working-tree", async (importActual) => {
   const actual = await importActual<typeof WorkingTreeModule>();
   return {
@@ -80,6 +82,11 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
     readFile: async (...args: Parameters<typeof actual.readFile>) => {
       if (reads.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, reads.delayMs));
       return await actual.readFile(...args);
+    },
+    writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
+      if (refused.has("write")) throw new DOMException("There is no space.", "QuotaExceededError");
+      await gates.pass("write");
+      await actual.writeFile(...args);
     },
   };
 });
@@ -98,6 +105,7 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
     checkoutBranch: async (...args: Parameters<typeof actual.checkoutBranch>) => {
       await gates.pass("checkout");
       await actual.checkoutBranch(...args);
+      if (refused.has("checkout")) throw new Error("The disk refused the last write.");
     },
   };
 });
@@ -219,6 +227,7 @@ const mount = async () => {
 afterEach(() => {
   gates.reached.clear();
   reads.delayMs = 0;
+  refused.clear();
 });
 
 describe("a sync that takes the version of the repository", () => {
@@ -352,6 +361,201 @@ describe("a version that this build cannot read", () => {
   });
 });
 
+describe("work that writes over the files, asked for while the panel does not know of an edit", () => {
+  it("refuses a switch for an edit that was made a moment ago", async () => {
+    const { binding, setLabel, readDisk, findLabel } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+
+    setLabel("typed just now");
+    const switching = binding.switchTo("other");
+    await expect(switching).rejects.toMatchObject({
+      code: "uncommitted-changes",
+      facts: { branch: "main" },
+    });
+
+    expect(findLabel()).toBe("typed just now");
+    expect(await readDisk()).toContain("typed just now");
+    binding.stop();
+  });
+
+  it("refuses it for an edit that is made while the switch waits for its turn", async () => {
+    const { binding, setLabel, findLabel } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+
+    const switching = binding.switchTo("other");
+    setLabel("typed while it waits");
+
+    await expect(switching).rejects.toMatchObject({ code: "uncommitted-changes" });
+    expect(findLabel()).toBe("typed while it waits");
+    binding.stop();
+  });
+
+  it("refuses a switch, a branch from another one, and their version, for an edit of another tab", async () => {
+    const { binding, seen, design, toText, pushTheirs, home, readDisk } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    const otherTab = toText({ ...design, title: "Edited in another tab" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, otherTab);
+    expect(seen.at(-1)?.changes).toEqual([]);
+
+    const refusal = { code: "uncommitted-changes" };
+    await expect(binding.switchTo("other")).rejects.toMatchObject(refusal);
+    await expect(binding.startBranch("third", "other")).rejects.toMatchObject(refusal);
+    expect(await binding.sync()).toBe("diverged");
+    await expect(binding.takeTheirs()).rejects.toMatchObject(refusal);
+    await expect(binding.replayOntoTheirs()).rejects.toMatchObject(refusal);
+
+    expect(await readDisk()).toBe(otherTab);
+    expect(seen.at(-1)?.changes).toHaveLength(1);
+    binding.stop();
+  });
+
+  it("refuses a branch from the one that the panel shows, where another tab has moved the files", async () => {
+    const { binding, seen, design, toText, home, readDisk } = await mount();
+    await binding.startBranch("other");
+    await binding.switchTo("main");
+    await checkoutBranch(home.workspaceId, home.repositoryId, "other");
+    const otherTab = toText({ ...design, title: "Edited in another tab" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, otherTab);
+    expect(seen.at(-1)?.branch).toBe("main");
+
+    const refusal = { code: "uncommitted-changes", facts: { branch: "main" } };
+    await expect(binding.startBranch("third", "main")).rejects.toMatchObject({
+      ...refusal,
+      facts: { branch: "other" },
+    });
+
+    expect(await readDisk()).toBe(otherTab);
+    binding.stop();
+  });
+
+  it("puts an edit whose write failed in the files, so that there is something to commit", async () => {
+    const { binding, seen, setLabel, findLabel, expectOnDisk } = await mount();
+    await binding.startBranch("other");
+    refused.add("write");
+    setLabel("not on disk");
+    await vi.waitFor(() => expect(seen.at(-1)?.failure).toBeDefined());
+
+    // While the disk refuses it, the reason is the disk.
+    await expect(binding.switchTo("main")).rejects.toThrow("no space");
+    refused.clear();
+    await expect(binding.switchTo("main")).rejects.toMatchObject({ code: "uncommitted-changes" });
+
+    expect(seen.at(-1)?.changes).toHaveLength(1);
+    expect(findLabel()).toBe("not on disk");
+    await expectOnDisk("not on disk");
+    binding.stop();
+  });
+
+  it("puts the design of the other branch on the board, where a new branch starts from it", async () => {
+    const { store, binding, seen, design, toText, home } = await mount();
+    await binding.startBranch("other");
+    const text = toText({ ...design, title: "On the other branch" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, text);
+    await commit(home.workspaceId, home.repositoryId, "Another title", AUTHOR);
+    await binding.switchTo("main");
+    expect(store.getState().design.title).toBe(design.title);
+
+    await binding.startBranch("third", "other");
+
+    expect(store.getState().design.title).toBe("On the other branch");
+    expect(seen.at(-1)?.branch).toBe("third");
+    binding.stop();
+  });
+});
+
+describe("a switch that fails after the files changed", () => {
+  it("leaves the board and the panel on the branch that the files are on", async () => {
+    const { store, binding, seen, design, toText, home, setLabel, readDisk, expectOnDisk } =
+      await mount();
+    await binding.startBranch("other");
+    const text = toText({ ...design, title: "On the other branch" });
+    await writeFile(home.workspaceId, home.repositoryId, DESIGN, text);
+    await commit(home.workspaceId, home.repositoryId, "Another title", AUTHOR);
+    await binding.switchTo("main");
+
+    refused.add("checkout");
+    await expect(binding.switchTo("other")).rejects.toThrow("refused the last write");
+    refused.clear();
+
+    expect(store.getState().design.title).toBe("On the other branch");
+    expect(seen.at(-1)?.branch).toBe("other");
+    setLabel("the next edit");
+    await expectOnDisk("the next edit");
+    expect(await readDisk()).toContain("title: On the other branch");
+    binding.stop();
+  });
+});
+
+describe("a second binding of the same board", () => {
+  it("does not touch the files before the writes of the first one ended", async () => {
+    const { store, binding, home, setLabel, expectOnDisk } = await mount();
+    gates.hold("write");
+    setLabel("typed");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+
+    const report = vi.fn();
+    const second = bindRepository(store, home, report, { after: binding.drain() });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(report).not.toHaveBeenCalled();
+
+    gates.release("write");
+    await second.ready;
+    expect(report).toHaveBeenCalled();
+    await expectOnDisk("typed");
+    second.stop();
+  });
+
+  it("keeps the edits that wait behind a write which does not end", async () => {
+    const { store, binding, seen, home, setLabel, findLabel, expectOnDisk } = await mount();
+    const unwritten = createUnwrittenEdits(store);
+    binding.stop();
+    const first = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten,
+    });
+    await first.ready;
+    setLabel("first");
+    await expectOnDisk("first");
+    await first.drain();
+
+    const slow = bindRepository(store, home, () => undefined, { unwritten });
+    await slow.ready;
+    gates.hold("write");
+    setLabel("second");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+    setLabel("third");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const next = bindRepository(store, home, () => undefined, { unwritten, after: slow.drain() });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    await next.ready;
+    expect(findLabel()).toBe("third");
+
+    gates.release("write");
+    await expectOnDisk("third");
+    await next.drain();
+    expect(findLabel()).toBe("third");
+    await expectOnDisk("third");
+  });
+
+  it("does not wait for ever for a first one that hangs", async () => {
+    const { store, binding, home } = await mount();
+    binding.stop();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+
+    const second = bindRepository(store, home, () => undefined, { after: new Promise(() => {}) });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+
+    await expect(second.ready).resolves.toBeUndefined();
+    second.stop();
+  });
+});
+
 describe("a field that somebody goes on typing in", () => {
   it("keeps the last key press while a sync runs", async () => {
     const { binding, store, design, toText, pushTheirs, ...board } = await mount();
@@ -414,8 +618,8 @@ describe("a field that somebody goes on typing in", () => {
   });
 });
 
-describe("two versions that arrive one after the other", () => {
-  it("keep the edit that was made during the first", async () => {
+describe("a switch that takes its turn after a sync", () => {
+  it("is refused for the edit that was made during the sync", async () => {
     const { binding, store, design, toText, pushTheirs, ...board } = await mount();
     await binding.startBranch("other");
     await binding.switchTo("main");
@@ -426,13 +630,14 @@ describe("two versions that arrive one after the other", () => {
     await vi.waitFor(() => expect(gates.reached).toContain("logs"));
     // It takes its turn after the sync, and before the edit is written.
     const switching = binding.switchTo("other");
+    switching.catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 20));
     board.setLabel("typed meanwhile");
     gates.release("logs");
     await syncing;
-    await switching;
+    await expect(switching).rejects.toMatchObject({ code: "uncommitted-changes" });
 
-    expect(store.getState().design.title).toBe(design.title);
+    expect(store.getState().design.title).toBe("Theirs");
     expect(board.findLabel()).toBe("typed meanwhile");
     await board.expectOnDisk("typed meanwhile");
     binding.stop();

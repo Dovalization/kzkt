@@ -1,5 +1,4 @@
 import { assertReadableVersion } from "@/components/canvas/design-file";
-import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
@@ -67,8 +66,8 @@ export interface ConflictContext {
   hasRemote: boolean;
   branch: () => string;
   diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
-  /** Uncommitted work, which is the only thing taking theirs would destroy. */
-  isDirty: () => boolean;
+  /** Throws over uncommitted work, which is the only thing that taking theirs would destroy. */
+  assertNothingToLose: () => Promise<void>;
   hasReplayable: () => boolean;
   /**
    * Put the working tree's design back on the board.
@@ -81,6 +80,8 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
+  /** A step of git that writes over the files, and the board that follows it, in one turn. */
+  runFileChange: (step: () => Promise<unknown>) => Promise<void>;
   /**
    * Replay this copy's edits onto the given design text, reporting both.
    *
@@ -131,8 +132,9 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     hasRemote,
     branch,
     diverged,
-    isDirty,
+    assertNothingToLose,
     reloadFromDisk,
+    runFileChange,
     replayOnto,
     enqueue,
     clearDivergence,
@@ -172,17 +174,14 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   return {
     async takeTheirs() {
       if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
-      // The one thing it would destroy. Refused rather than confirmed — see
-      // the module note.
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        // The one thing it would destroy. Refused rather than confirmed — see the module note.
+        await assertNothingToLose();
         await readTheirs();
         held.kept = await keepMineAside();
-        await resetToRemoteBranch(workspaceId, repositoryId, branch());
-        // The board follows the file in the same turn, before a write of the old board can come.
-        await reloadFromDisk();
+        await runFileChange(() => resetToRemoteBranch(workspaceId, repositoryId, branch()));
         clearDivergence();
         await refresh();
       });
@@ -217,7 +216,6 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     async replayOntoTheirs() {
       const taken = diverged();
       if (taken === undefined) throw new Error(NO_OTHER_VERSION);
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
@@ -226,6 +224,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         theirs: undefined,
       };
       await enqueue(async () => {
+        await assertNothingToLose();
         held.theirs = await readTheirs();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());

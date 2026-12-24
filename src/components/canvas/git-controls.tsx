@@ -29,7 +29,7 @@ import { BranchList } from "@/components/canvas/branch-list";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { downloadBackup } from "@/components/canvas/download-backup";
-import { useGitPanelRequest } from "@/components/canvas/git-panel-request";
+import { COMMIT_ACTION, useGitPanelRequest } from "@/components/canvas/git-panel-request";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
 import { readRepositoryError } from "@/components/canvas/repository-origin";
@@ -151,6 +151,7 @@ const switchBranch = async (
     showFailure({
       title: { action: "Could not switch to", name, thing: "the branch" },
       ...readRepositoryError(error, repository),
+      steps: { commit: COMMIT_ACTION },
     });
   }
 };
