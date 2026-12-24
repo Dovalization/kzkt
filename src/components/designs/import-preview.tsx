@@ -65,12 +65,7 @@ export function ImportPreview({ preview }: ImportPreviewProps) {
     <>
       {/* The drawing stops at a width where its marks are still marks; its ground goes on. */}
       <div className="flex h-[max(16rem,calc(100dvh-31rem))] justify-center overflow-hidden bg-(--canvas-field)">
-        <DesignMiniature
-          design={preview.design}
-          variant="preview"
-          className="max-w-2xl"
-          isFramed
-        />
+        <DesignMiniature design={preview.design} variant="preview" className="max-w-2xl" isFramed />
       </div>
       <TraceReadings preview={preview} />
     </>
