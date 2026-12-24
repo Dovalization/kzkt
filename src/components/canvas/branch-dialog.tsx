@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -114,6 +115,7 @@ export function BranchDialog({
   const name = toBranchName(typed);
   const nameErrorId = useId();
   const fromLabelId = useId();
+  const nameId = useId();
   const isNameWrong = nameFault !== undefined;
 
   const onSubmit = () => {
@@ -184,20 +186,19 @@ export function BranchDialog({
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <label className="flex flex-col gap-1">
-              <span className="text-sm text-muted-foreground">Name</span>
-              <Input
-                autoFocus
-                value={typed}
-                placeholder="scale-up"
-                aria-invalid={isNameWrong}
-                aria-describedby={isNameWrong ? nameErrorId : undefined}
-                onChange={(event) => {
-                  setTyped(event.target.value);
-                }}
-                onKeyDown={onKeyDown}
-              />
-            </label>
+            <FieldLabel htmlFor={nameId}>Name</FieldLabel>
+            <Input
+              id={nameId}
+              autoFocus
+              value={typed}
+              placeholder="scale-up"
+              aria-invalid={isNameWrong}
+              aria-describedby={isNameWrong ? nameErrorId : undefined}
+              onChange={(event) => {
+                setTyped(event.target.value);
+              }}
+              onKeyDown={onKeyDown}
+            />
             {isNameWrong && (
               <p id={nameErrorId} role="alert" className="text-sm text-destructive">
                 {nameFault}
@@ -227,9 +228,7 @@ export function BranchDialog({
             files.
           */}
           <div className="flex flex-col gap-1">
-            <span id={fromLabelId} className="text-sm text-muted-foreground">
-              From
-            </span>
+            <FieldLabel id={fromLabelId}>From</FieldLabel>
             <Select
               items={branchItems}
               value={from}

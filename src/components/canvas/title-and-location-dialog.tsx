@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
@@ -293,7 +294,7 @@ function TitleAndLocationForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5 text-sm">
-        <label htmlFor={titleId}>Title</label>
+        <FieldLabel htmlFor={titleId}>Title</FieldLabel>
         <div className="relative">
           <Input
             id={titleId}
@@ -352,7 +353,7 @@ function TitleAndLocationForm({
       )}
       {choice.kind === "shared" && (
         <div className="flex flex-col gap-1.5 text-sm">
-          <span id="kept-in">Kept in</span>
+          <FieldLabel id="kept-in">Kept in</FieldLabel>
           <SegmentedControl
             aria-labelledby="kept-in"
             value={place}

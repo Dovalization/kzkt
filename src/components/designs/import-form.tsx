@@ -14,6 +14,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { readImportFile } from "@/components/designs/read-import-file";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldLabel } from "@/components/ui/field-label";
 import { EdgeIcon, NodeIcon } from "@/components/ui/icons";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -217,6 +218,7 @@ export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
   const noPreviewReasonId = useId();
+  const sourceTextId = useId();
   const [manifestText, setManifestText] = useState("");
   /**
    * A read, tied to the text it was taken from.
@@ -356,9 +358,10 @@ export function ImportForm({ home }: ImportFormProps) {
         </TabsList>
 
         <TabsPanel value={source} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">{config.label}</span>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel htmlFor={sourceTextId}>{config.label}</FieldLabel>
             <Textarea
+              id={sourceTextId}
               className="h-64 font-mono"
               placeholder={config.placeholder}
               value={manifestText}
@@ -366,7 +369,7 @@ export function ImportForm({ home }: ImportFormProps) {
                 setManifestText(event.target.value);
               }}
             />
-          </label>
+          </div>
 
           <FileField key={source} accept={config.fileAccept} onFileChosen={onFileChosen} />
 
@@ -571,9 +574,7 @@ function FileField({ accept, onFileChosen }: FileFieldProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <span id={headingId} className="text-sm text-muted-foreground">
-        Or upload a file
-      </span>
+      <FieldLabel id={headingId}>Or upload a file</FieldLabel>
       <div className="flex items-center gap-3">
         <input
           id={inputId}

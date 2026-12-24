@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Trash, TriangleExclamationPoint, XIcon } from "lucide-react";
+import { Lightbulb, Trash, TriangleExclamationPoint, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,6 +133,23 @@ function DialogFooter({
         <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
       )}
       {children}
+    </div>
+  );
+}
+
+/** The one note of a window, in a strip under its buttons. */
+function DialogNote({ className, children, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-note"
+      className={cn(
+        "-mx-4 -mb-4 flex items-start gap-2 rounded-b-lg bg-muted px-4 py-2.5 text-xs leading-4 text-muted-foreground",
+        className,
+      )}
+      {...props}
+    >
+      <Lightbulb aria-hidden className="size-4 shrink-0" />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -338,6 +355,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogNote,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
