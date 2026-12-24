@@ -1,6 +1,7 @@
 import { getMessagingOperation } from "./component-mapping";
 import { hasSameServiceParent, toSpanById } from "./edges";
 import { toTraceFigure } from "./figure";
+import { addToGroup } from "./groups";
 
 import type { OtelSpan } from "./trace";
 import type { Skipped } from "kzkt/design/import-result";
@@ -160,10 +161,7 @@ const buildOwnWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[
   const childrenByParent = new Map<string, OtelSpan[]>();
   spans.forEach((span) => {
     if (span.parentSpanId === undefined) return;
-    childrenByParent.set(span.parentSpanId, [
-      ...(childrenByParent.get(span.parentSpanId) ?? []),
-      span,
-    ]);
+    addToGroup(childrenByParent, span.parentSpanId, span);
   });
 
   const byService = new Map<string, OwnWork[]>();
@@ -181,10 +179,7 @@ const buildOwnWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[
       0,
       entry.durationMs - getCallWaitMs(entry, findCallsBelow(entry, childrenByParent)),
     );
-    byService.set(entry.serviceName, [
-      ...(byService.get(entry.serviceName) ?? []),
-      { ms, operation: entry.name },
-    ]);
+    addToGroup(byService, entry.serviceName, { ms, operation: entry.name });
   });
 
   return byService;
