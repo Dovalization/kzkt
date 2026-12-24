@@ -1,5 +1,8 @@
 "use client";
 
+import { useId } from "react";
+
+import { OptionText } from "@/components/ui/option-text";
 import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 
 import { LineSelectTrigger } from "./setting-line";
@@ -7,6 +10,9 @@ import { LineSelectTrigger } from "./setting-line";
 export interface FieldOption {
   value: string;
   label: string;
+  /** What the option does, where its name does not say it. */
+  help?: string | undefined;
+  caveat?: string | undefined;
 }
 
 interface FieldSelectProps {
@@ -37,6 +43,9 @@ export function FieldSelect({
   ariaLabel,
   disabled = false,
 }: FieldSelectProps) {
+  const listId = useId();
+  const hasLines = options.some((option) => option.help !== undefined);
+
   return (
     <Select
       items={Object.fromEntries(options.map((option) => [option.value, option.label]))}
@@ -49,12 +58,25 @@ export function FieldSelect({
       <LineSelectTrigger className="w-full" aria-label={ariaLabel}>
         <SelectValue />
       </LineSelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
+      {/* A line under a name needs more room than the field gives. */}
+      <SelectContent {...(hasLines && { className: "w-72" })}>
+        {options.map((option) => {
+          const descriptionId =
+            option.help === undefined ? undefined : `${listId}-${option.value}`;
+          return (
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              {...(descriptionId !== undefined && {
+                "aria-label": option.label,
+                "aria-describedby": descriptionId,
+              })}
+            >
+              <OptionText {...option} descriptionId={descriptionId} />
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );
