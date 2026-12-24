@@ -223,8 +223,7 @@
       "worseTone": 1
     },
     "src/components/canvas/fix-preview.tsx": {
-      "discardOutcomeIfClosed": 1,
-      "paramLabel": 1
+      "discardOutcomeIfClosed": 1
     },
     "src/components/canvas/git-controls.tsx": {
       "toneClass": 1

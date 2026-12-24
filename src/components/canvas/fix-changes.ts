@@ -131,7 +131,7 @@ export const listSubjectChanges = (
 };
 
 /** The kinds of setting that changed, as the start of a title. Three or more are "Settings". */
-const nameSettings = (changes: readonly SubjectChange[]): string => {
+const formatSettingNames = (changes: readonly SubjectChange[]): string => {
   const labels = changes.flatMap((change) => change.settings.map((each) => each.label));
   const [first, second, ...others] = [...new Set(labels)];
   if (first === undefined || others.length > 0) return "Settings";
@@ -139,7 +139,7 @@ const nameSettings = (changes: readonly SubjectChange[]): string => {
 };
 
 /** One subject by its name, more of them by their count: "3 nodes", "2 connections". */
-const nameSubjects = (
+const formatSubjects = (
   changes: readonly SubjectChange[],
   { design, workload }: Pick<SolveInput, "design" | "workload">,
   components: Components,
@@ -170,5 +170,5 @@ export const describeApplied = (
     change.settings.every((each) => each.before === NO_VALUE),
   );
   const verb = isAdded ? "added to" : "changed on";
-  return `${nameSettings(changes)} ${verb} ${nameSubjects(changes, input, components)}`;
+  return `${formatSettingNames(changes)} ${verb} ${formatSubjects(changes, input, components)}`;
 };
