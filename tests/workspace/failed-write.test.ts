@@ -131,6 +131,7 @@ const reload = async (workspace: string) => {
 };
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   refusals.clear();
   vi.restoreAllMocks();
 });
@@ -399,6 +400,15 @@ describe.each([["overlap-account"], [SHARED_WORKSPACE_ID]])(
 );
 
 describe("content that no file uses", () => {
+  it("is not made by a delete that takes a folder for a file", async () => {
+    const disk = getWorkspaceFilesystem("folder").promises;
+    await disk.mkdir("/folder");
+    await disk.writeFile("/folder/file", "Content");
+
+    await expect(disk.unlink("/folder")).rejects.toMatchObject({ code: "EISDIR" });
+    expect(await disk.readFile("/folder/file", "utf8")).toBe("Content");
+  });
+
   it("goes when a file is written over or deleted", async () => {
     const disk = getWorkspaceFilesystem("space").promises;
     await disk.mkdir("/space");
@@ -449,6 +459,38 @@ describe("content that no file uses", () => {
 
     expect(await listEmptyNames("stolen")).toEqual([]);
   });
+});
+
+describe("a tab whose files are not all on disk", () => {
+  it("asks before it closes, from a save that is refused until one works", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const listeners = new Set<unknown>();
+    vi.stubGlobal("addEventListener", (_name: string, listener: unknown) =>
+      listeners.add(listener),
+    );
+    vi.stubGlobal("removeEventListener", (_name: string, listener: unknown) =>
+      listeners.delete(listener),
+    );
+    await seed("closing");
+    expect(listeners.size).toBe(0);
+
+    // The content arrives, and no save of the index does.
+    refuse("closing", 2, NOTHING);
+    await writeFile("closing", REPOSITORY, "new.design.yaml", "title: New\n").catch(
+      () => undefined,
+    );
+    expect(listeners.size).toBe(1);
+    await settle();
+    expect(listeners.size).toBe(1);
+
+    giveSpace("closing");
+    await vi.waitFor(() => expect(listeners.size).toBe(0), { timeout: 5000 });
+    const text = await openAsReload("closing").promises.readFile(
+      `/${REPOSITORY}/new.design.yaml`,
+      "utf8",
+    );
+    expect(text).toBe("title: New\n");
+  }, 10_000);
 });
 
 describe("a save that the browser refuses while the files are in use", () => {

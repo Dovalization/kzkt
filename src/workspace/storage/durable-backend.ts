@@ -3,6 +3,7 @@ import DefaultBackend, {
   type WriteOptions,
 } from "@isomorphic-git/lightning-fs/src/DefaultBackend.js";
 
+import { markUnsavedWork } from "@/shared/infra/unload-warning";
 import { MissingContentError } from "@/workspace/storage/encrypted-backend";
 import { hasGitObjectName } from "@/workspace/storage/git-object";
 
@@ -16,6 +17,9 @@ const RETRY_DELAY_MS = 2000;
 
 const toMissingError = (path: string): Error =>
   Object.assign(new Error(`${path} has no content.`), { code: "ENOENT" });
+
+const toFolderError = (path: string): Error =>
+  Object.assign(new Error(`${path} is a folder.`), { code: "EISDIR" });
 
 const toFolder = (path: string): string => path.slice(0, path.lastIndexOf("/")) || "/";
 
@@ -39,6 +43,8 @@ export class DurableBackend extends DefaultBackend {
   /** Nobody uses the files, and they and their lock are held because the index is not saved. */
   private isHeldUnsaved = false;
   private release: Promise<void> | undefined;
+  /** Held from a save that the browser refused until one works. */
+  private releaseWarning: (() => void) | undefined;
 
   /**
    * The save that LightningFS asks for after each change. Nobody waits for it, so a failure has
@@ -113,6 +119,7 @@ export class DurableBackend extends DefaultBackend {
   }
 
   override async unlink(path: string): Promise<void> {
+    if (this._cache.lstat(path).type === "dir") throw toFolderError(path);
     const inode = this.findFileInode(path);
     this._cache.unlink(path);
     if (inode !== undefined) this.unusedInodes.add(inode);
@@ -124,7 +131,14 @@ export class DurableBackend extends DefaultBackend {
 
     // Read before the save, because what a name leaves while it runs is still in it.
     const unusedInodes = [...this.unusedInodes];
-    await this._idb.writeIndex(this._cache._root, unusedInodes);
+    try {
+      await this._idb.writeIndex(this._cache._root, unusedInodes);
+    } catch (error) {
+      this.releaseWarning ??= markUnsavedWork();
+      throw error;
+    }
+    this.releaseWarning?.();
+    this.releaseWarning = undefined;
     for (const inode of unusedInodes) this.unusedInodes.delete(inode);
   }
 
