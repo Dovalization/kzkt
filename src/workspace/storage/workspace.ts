@@ -12,7 +12,11 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
-import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import {
+  flushWorkspace,
+  getWorkspaceFilesystem,
+  orWhenMissing,
+} from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   countCommitsAhead,
@@ -46,7 +50,7 @@ const isRepository = async (workspaceId: string, id: RepositoryId): Promise<bool
   return await fs
     .stat(`${toRepositoryRoot(id)}/.git`)
     .then((stats) => stats.isDirectory())
-    .catch(() => false);
+    .catch(orWhenMissing(false));
 };
 
 /**
@@ -63,7 +67,7 @@ const readReachedOrigin = async (
 
 export const readWorkspace = async (workspaceId: string): Promise<Workspace> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
-  const names = await fs.readdir("/").catch(() => []);
+  const names = await fs.readdir("/");
 
   const found = await Promise.all(
     names.map(async (id): Promise<LocalRepository | undefined> => {

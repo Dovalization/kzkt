@@ -3,10 +3,13 @@
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
+import { Button } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { NodeIcon } from "@/components/ui/icons";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { formatEditedAt } from "@/components/workspace/edited-at";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { StoreName } from "@/components/workspace/store-icon";
 import { useStoreDesigns } from "@/components/workspace/use-store-designs";
@@ -100,6 +103,13 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
       .catch(handleFailure);
   };
 
+  // The list reads the store again each time that it is told of a change.
+  const tryAgain = (
+    <Button variant="outline" size="sm" onClick={announceWorkspaceChanged}>
+      Try again
+    </Button>
+  );
+
   return (
     <tbody>
       {showsStoreHeading && (
@@ -120,9 +130,11 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
       )}
       {listing.kind === "failed" && (
         <MessageRow>
-          <p role="alert" className="text-destructive">
-            This browser could not read its designs.
-          </p>
+          <FailureMessage
+            title="Could not list the designs"
+            error={listing.error}
+            action={<FailureAction error={listing.error} controls={{ retry: tryAgain }} />}
+          />
         </MessageRow>
       )}
       {listing.kind === "read" && listing.rows.length === 0 && (

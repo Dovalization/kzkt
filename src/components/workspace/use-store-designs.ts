@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { readLog } from "@/workspace/storage/history";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
 import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /** A design in a store, or a repository whose files are sealed with another key. */
@@ -31,7 +33,7 @@ export type StoreDesignRow =
 export type StoreDesigns =
   | { kind: "reading" }
   | { kind: "read"; rows: StoreDesignRow[]; readAtMs: number }
-  | { kind: "failed" };
+  | { kind: "failed"; error: AppError };
 
 const readDesignRow = async (
   workspaceId: string,
@@ -104,7 +106,7 @@ export const useStoreDesigns = (workspaceId: string): StoreDesigns => {
     const read = () => {
       void readStoreDesigns(workspaceId)
         .then((rows) => ({ kind: "read" as const, rows, readAtMs: Date.now() }))
-        .catch(() => ({ kind: "failed" as const }))
+        .catch((error: unknown) => ({ kind: "failed" as const, error: readCaughtError(error) }))
         .then((next) => {
           if (mounted.isCurrent) setListing(next);
         });
