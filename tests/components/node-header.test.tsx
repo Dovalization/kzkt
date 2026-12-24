@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { splitFigure } from "@/components/canvas/inspector/inspector-header";
@@ -57,16 +57,63 @@ const mountScrolled = (slots: Partial<CardSlots> = CARD, name?: ReactNode) => {
   return { scrollTo, scroller };
 };
 
-/** jsdom lays nothing out: the whole form is 330 px high and the compact one 130, so it folds over 200 px. */
+/** The form under the header, and the panel's height: with the whole header, it scrolls 5 px. */
+const FORM_HEIGHT_PX = 300;
+const PANEL_HEIGHT_PX = 625;
+
+/**
+ * jsdom lays nothing out: the whole form is 330 px high and the compact one 130, so it folds over
+ * 200 px. The header is as high as its style says, and the panel holds it, the form and its padding.
+ */
 const stubLayout = () => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
     const form = this.dataset.headerForm;
     if (form === "whole") return 330;
-    return form === "compact" ? 130 : 0;
+    if (form === "compact") return 130;
+    return this.tagName === "SECTION" ? Number.parseFloat(this.style.height) || 330 : 0;
   });
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const header = this.querySelector("section");
+    const headerHeight = header ? Number.parseFloat(header.style.height) || 330 : 0;
+    const paddingPx = Number.parseFloat(this.style.paddingBottom) || 0;
+    return headerHeight + FORM_HEIGHT_PX + paddingPx;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(PANEL_HEIGHT_PX);
 };
+
+/** Animation frames that run only when a test moves the time on, 16 ms at a time. */
+const stubFrames = () => {
+  const queue = new Map<number, FrameRequestCallback>();
+  const clock = { now: 0, lastId: 0 };
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    clock.lastId += 1;
+    queue.set(clock.lastId, callback);
+    return clock.lastId;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
+    queue.delete(handle);
+  });
+  return (durationMs: number) => {
+    const end = clock.now + durationMs;
+    while (clock.now < end) {
+      clock.now += 16;
+      const due = [...queue.values()];
+      queue.clear();
+      act(() => {
+        due.forEach((callback) => {
+          callback(clock.now);
+        });
+      });
+    }
+  };
+};
+
+/** Longer than the change between the forms takes. */
+const PAST_THE_CHANGE_MS = 500;
 
 const stubReducedMotion = () => {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -117,63 +164,110 @@ describe("the node header at rest", () => {
 });
 
 describe("the node header as the panel scrolls", () => {
-  it("folds as far as the panel scrolls, so its lower edge stays on the content", () => {
+  it("starts to fold on a scroll, and the change runs by itself to the compact form", () => {
+    const passTime = stubFrames();
     const { scrollTo } = mountScrolled();
 
-    scrollTo(1);
-    expect(getHeader().style.clipPath).toBe("inset(0 0 0px 0)");
-    scrollTo(100);
-    expect(getHeader().style.clipPath).toBe("inset(0 0 99px 0)");
-    scrollTo(500);
-    expect(getHeader().style.clipPath).toBe("inset(0 0 199px 0)");
+    scrollTo(5);
+    passTime(160);
+    const heightMidway = Number.parseFloat(getHeader().style.height);
+    expect(heightMidway).toBeGreaterThan(130);
+    expect(heightMidway).toBeLessThan(330);
+
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader().style.height).toBe("130px");
+    expect(getHeader()).toHaveAttribute("data-compact");
+    expect(getStatus().style.opacity).toBe("0");
+    expect(getReadings().style.opacity).toBe("1");
+    expect(getReadings().style.transform).toBe("");
   });
 
-  it("fades the whole form in the first half and shows the two readings in the second", () => {
+  it("folds after a few pixels of scroll, and opens again only at the top", () => {
+    const passTime = stubFrames();
+    const { scrollTo } = mountScrolled();
+
+    scrollTo(3);
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).not.toHaveAttribute("data-compact");
+
+    scrollTo(50);
+    passTime(PAST_THE_CHANGE_MS);
+    scrollTo(3);
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).toHaveAttribute("data-compact");
+
+    scrollTo(0);
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).not.toHaveAttribute("data-compact");
+    expect(getHeader().style.height).toBe("330px");
+    expect(getStatus().style.opacity).toBe("1");
+    expect(getReadings().style.opacity).toBe("0");
+  });
+
+  it("turns round from where it is when the scroll goes back to the top during the change", () => {
+    const passTime = stubFrames();
     const { scrollTo } = mountScrolled();
 
     scrollTo(50);
-    expect(Number(getStatus().style.opacity)).toBeCloseTo(0.45);
-    expect(getReadings().style.opacity).toBe("0");
+    passTime(160);
+    const heightWhenTurned = Number.parseFloat(getHeader().style.height);
+    scrollTo(0);
+    passTime(32);
+    expect(Number.parseFloat(getHeader().style.height)).toBeGreaterThan(heightWhenTurned);
+    expect(Number.parseFloat(getHeader().style.height)).toBeLessThan(330);
 
-    scrollTo(200);
-    expect(getStatus().style.opacity).toBe("0");
-    expect(getReadings().style.opacity).toBe("1");
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader().style.height).toBe("330px");
   });
 
-  it("gives the pointer and the keys to the compact form past the half of the fold", () => {
+  it("gives the pointer and the keys to the compact form once it has folded", () => {
+    const passTime = stubFrames();
     const { scrollTo } = mountScrolled();
 
-    scrollTo(99);
-    expect(getHeader()).not.toHaveAttribute("data-compact");
-    expect(getForm("compact")).toHaveAttribute("inert");
-
     scrollTo(100);
-    expect(getHeader()).toHaveAttribute("data-compact");
+    expect(getForm("compact")).toHaveAttribute("inert");
+    passTime(PAST_THE_CHANGE_MS);
     expect(getForm("whole")).toHaveAttribute("inert");
     expect(getForm("compact")).not.toHaveAttribute("inert");
     expect(getForm("compact")).toHaveTextContent("The compact status");
     expect(screen.getAllByRole("heading", { name: "Checkout API" })).toHaveLength(1);
-
-    scrollTo(0);
-    expect(getHeader()).not.toHaveAttribute("data-compact");
   });
 
-  it("under reduced motion, still follows the scroll and changes form at the half without a fade", () => {
+  it("keeps some scroll in the compact form of a panel that scrolled only a little", () => {
+    const passTime = stubFrames();
+    const { scrollTo, scroller } = mountScrolled();
+
+    scrollTo(5);
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).toHaveAttribute("data-compact");
+    expect(scroller.scrollHeight - scroller.clientHeight).toBe(24);
+
+    scrollTo(0);
+    passTime(PAST_THE_CHANGE_MS);
+    expect(scroller.style.paddingBottom).toBe("");
+    expect(scroller.scrollHeight - scroller.clientHeight).toBe(5);
+  });
+
+  it("under reduced motion, changes form at once", () => {
+    stubFrames();
     stubReducedMotion();
     const { scrollTo } = mountScrolled();
 
-    scrollTo(50);
-    expect(getHeader().style.clipPath).toBe("inset(0 0 49px 0)");
-    expect(getStatus().style.opacity).toBe("1");
-    expect(getStatus().style.transform).toBe("");
-    expect(getReadings().style.opacity).toBe("0");
-
-    scrollTo(100);
+    scrollTo(5);
+    expect(getHeader().style.height).toBe("130px");
+    expect(getHeader()).toHaveAttribute("data-compact");
     expect(getStatus().style.opacity).toBe("0");
     expect(getReadings().style.opacity).toBe("1");
+    expect(getReadings().style.transform).toBe("");
+
+    scrollTo(0);
+    expect(getHeader().style.height).toBe("330px");
+    expect(getStatus().style.opacity).toBe("1");
+    expect(getStatus().style.transform).toBe("");
   });
 
-  it("keeps its form while a field in it is edited, and takes the scroll's form after", async () => {
+  it("keeps its form while a field in it is edited, and takes the scroll's form after", () => {
+    const passTime = stubFrames();
     const { scrollTo } = mountScrolled(CARD, <input aria-label="Name" />);
     const field = screen.getByRole("textbox", { name: "Name" });
 
@@ -181,22 +275,24 @@ describe("the node header as the panel scrolls", () => {
       field.focus();
     });
     scrollTo(200);
+    passTime(PAST_THE_CHANGE_MS);
     expect(getHeader()).not.toHaveAttribute("data-compact");
     expect(getStatus().style.opacity).toBe("1");
 
     act(() => {
       field.blur();
     });
-    await waitFor(() => {
-      expect(getHeader()).toHaveAttribute("data-compact");
-    });
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader()).toHaveAttribute("data-compact");
   });
 
   it("does not fold without a status, as before a solve", () => {
+    const passTime = stubFrames();
     const { scrollTo } = mountScrolled({});
 
     scrollTo(200);
-    expect(getHeader().style.clipPath).toBe("");
+    passTime(PAST_THE_CHANGE_MS);
+    expect(getHeader().style.height).toBe("");
     expect(getHeader().querySelector("[data-header-form=compact]")).toBeNull();
   });
 });

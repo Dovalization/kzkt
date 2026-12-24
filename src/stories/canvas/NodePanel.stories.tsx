@@ -920,7 +920,7 @@ export const HeaderCompactPoolExhausted: Story = {
   },
 };
 
-/** Under reduced motion the header still follows the scroll, and changes form without a fade. */
+/** Under reduced motion a scroll changes the header's form at once, with no fade and no move. */
 export const HeaderCompactUnderReducedMotion: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
@@ -935,22 +935,23 @@ export const HeaderCompactUnderReducedMotion: Story = {
         : list;
     };
     const region = panel.getByRole("region", { name: "Checkout API, now" });
+    const compactHeight =
+      region.querySelector("[data-header-form=compact]")?.getBoundingClientRect().height ?? 0;
     // A part of the whole form that fades as it folds.
     const wayOut = region.querySelector<HTMLElement>(
       "[data-header-form=whole] [data-slot=status-way-out]",
     );
 
     try {
-      // A quarter of the fold: the whole form, as it is, with no fade.
       await scrollTheInspector(canvasElement, 40);
-      // The browser writes the inset in its shortest form: top, the sides, and the bottom.
-      await waitFor(() => expect(region.style.clipPath).toBe("inset(0px 0px 39px)"));
+      await waitFor(() => expect(header().queryByText("p50")).toBeNull());
+      await expect(region.getBoundingClientRect().height).toBeCloseTo(compactHeight, 0);
+      await expect(wayOut?.style.opacity).toBe("0");
+
+      await scrollTheInspector(canvasElement, 0);
+      await waitFor(() => expect(header().getByText("p50")).toBeVisible());
       await expect(wayOut?.style.opacity).toBe("1");
       await expect(wayOut?.style.transform).toBe("");
-
-      await scrollTheInspector(canvasElement, FOLDED_PX);
-      await waitFor(() => expect(header().queryByText("p50")).toBeNull());
-      await expect(wayOut?.style.opacity).toBe("0");
     } finally {
       window.matchMedia = originalMatchMedia;
     }
@@ -1061,39 +1062,38 @@ export const NoPoolRateWhileThePoolHolds: Story = {
 };
 
 /**
- * The header folds as far as the panel scrolls: at each step its lower edge is where the content
- * under it starts, so nothing jumps, until it is compact and the content passes under it.
+ * A small scroll starts the change, and the change runs by itself to the compact form: the header is
+ * never left between the two. The content under it moves with its height rather than jumping.
  */
-export const HeaderFollowsTheScroll: Story = {
+export const HeaderChangesOnAScroll: Story = {
   args: argsFor(NODE.orders, 1),
   render: inScroller,
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     const region = panel.getByRole("region", { name: "Checkout API, now" });
-    const scroller = canvasElement.querySelector<HTMLElement>("[data-slot=sidebar-content]");
-    if (!scroller) throw new Error("the story should mount the panel in its scroller");
     const content = panel.getByRole("heading", { name: "Resilience" });
     const wholeHeight = region.getBoundingClientRect().height;
-    const compactForm = region.querySelector("[data-header-form=compact]");
-    const foldRange = wholeHeight - (compactForm?.getBoundingClientRect().height ?? 0);
-    const readLowerEdge = (): number => {
-      const hidden = Number(/(-?[\d.]+)px\)$/.exec(region.style.clipPath)?.[1] ?? "-1");
-      return region.getBoundingClientRect().top + wholeHeight - hidden - 1;
-    };
-    const gapAtRest = content.getBoundingClientRect().top - readLowerEdge();
+    const compactHeight =
+      region.querySelector("[data-header-form=compact]")?.getBoundingClientRect().height ?? 0;
+    const gapAtRest = content.getBoundingClientRect().top - region.getBoundingClientRect().bottom;
 
-    for (const to of [20, 60, 100, 140, FOLDED_PX]) {
-      scroller.scrollTop = to;
-      await waitFor(() => expect(scroller.scrollTop).toBe(to));
-      await new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      });
-      const gap = content.getBoundingClientRect().top - readLowerEdge();
-      if (to > foldRange) {
-        await expect(gap).toBeLessThan(gapAtRest);
-      } else {
-        await expect(Math.abs(gap - gapAtRest)).toBeLessThanOrEqual(1);
-      }
-    }
+    await scrollTheInspector(canvasElement, 20);
+    await waitFor(() =>
+      expect(region.getBoundingClientRect().height).toBeCloseTo(compactHeight, 0),
+    );
+    await expect(region).toHaveAttribute("data-compact");
+    const fadedParts = [...region.querySelectorAll<HTMLElement>("[data-header-form] *")].filter(
+      (part) => {
+        const opacity = Number.parseFloat(part.style.opacity);
+        return opacity > 0 && opacity < 1;
+      },
+    );
+    await expect(fadedParts).toEqual([]);
+    const gapCompact = content.getBoundingClientRect().top - region.getBoundingClientRect().bottom;
+    await expect(Math.abs(gapCompact + 20 - gapAtRest)).toBeLessThanOrEqual(1);
+
+    await scrollTheInspector(canvasElement, 0);
+    await waitFor(() => expect(region.getBoundingClientRect().height).toBeCloseTo(wholeHeight, 0));
+    await expect(region).not.toHaveAttribute("data-compact");
   },
 };
