@@ -97,6 +97,19 @@ describe("text of a file, as it goes out", () => {
     expect(commandLines(text)).toEqual([]);
   });
 
+  it("opens no tag and no comment in the Markdown of `diff`", () => {
+    plant("base/kzkt/shop.design.yaml", STARTER);
+    plant("head/kzkt/shop.design.yaml", withNode("x <!-- | y"));
+    plant("head/kzkt/<details>.design.yaml", STARTER);
+    process.chdir("head");
+
+    const text = kzkt(["diff", "../base", "--format=markdown"]);
+
+    expect(text).toContain("added x &lt;!-- &#124; y");
+    expect(text).toContain("kzkt/&lt;details&gt;.design.yaml");
+    expect(text).not.toMatch(/<!--|<details|[|]/);
+  });
+
   it("shows a control sequence as an escape, and keeps the colours of a terminal", () => {
     plant("kzkt/shop.design.yaml", STARTER.replace(/^title: .*$/m, `title: "Ré\\x1b[2Jsumé"`));
 

@@ -55,6 +55,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The command line shows a control character of a file as an escape.** A line of the text
   output, or of an error, does not start with a workflow command of a CI runner: it starts with a
   backslash instead.
+- **The comment of `kzkt diff --format markdown` shows text of a file as text.** A node id, a path
+  or a reason cannot open an HTML comment or a tag.
 
 ## 0.3.0 (2026-12-16)
 
