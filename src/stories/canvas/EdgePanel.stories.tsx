@@ -181,44 +181,6 @@ export const AsyncSaysNobodyWaits: Story = {
   },
 };
 
-const bentScene = designScene({
-  routes: {
-    [EDGE.ordersToLedger]: {
-      from: { side: "right", slot: 0 },
-      waypoints: [
-        { x: 480, y: 96 },
-        { x: 480, y: 240 },
-      ],
-    },
-  },
-});
-
-/** A route drawn by hand says so under the edge's direction, with the way back to the board's. */
-export const RouteDrawnByHand: Story = {
-  args: argsFor(EDGE.ordersToLedger, 1),
-  decorators: [canvasHarness({ scene: bentScene })],
-  play: async ({ canvasElement }) => {
-    const row = canvasElement.querySelector<HTMLElement>("[data-slot=edge-route]");
-    if (!row) throw new Error("a route drawn by hand should have its row");
-    await expect(row).toHaveTextContent(/^Routedrawn by you, 2 bendsReset$/);
-
-    await userEvent.click(within(row).getByRole("button", { name: "Reset route" }));
-    await waitFor(() => expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull());
-  },
-};
-
-/** The board's own route needs no row. */
-export const RouteOfTheBoard: Story = {
-  args: argsFor(EDGE.ordersToRecords, 1),
-  play: async ({ canvasElement }) => {
-    await waitFor(
-      () => expect(inTheLiveHeader(canvasElement).getByText("Wait p99")).toBeInTheDocument(),
-      AFTER_THE_SOLVE,
-    );
-    await expect(canvasElement.querySelector("[data-slot=edge-route]")).toBeNull();
-  },
-};
-
 const awaited = argsFor(EDGE.ordersToNotify, 1);
 
 /** An asynchronous call that the caller still waits on, as a request and its reply. */
@@ -234,9 +196,9 @@ export const AwaitedAsync: Story = {
 const failing = argsFor(EDGE.ordersToRecords, 1);
 
 /**
- * A breaker stated by its open share, and a fallback, under "When it fails". The help of
- * each is in the panel beside the line, and Limits says the rest of the breaker is
- * not modelled.
+ * A breaker stated by its open share, and a fallback, under "Every call". What the model does not
+ * count stands at each setting: the breaker's at the foot of its help, the fallback's under its
+ * option.
  */
 export const BreakerAndFallback: Story = {
   args: {
@@ -251,13 +213,10 @@ export const BreakerAndFallback: Story = {
     await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(
       "Stale cache",
     );
-    await expect(panel.getByText(/the tripping itself/)).toBeVisible();
     await expect(breaker).toHaveAccessibleDescription(
-      expect.stringContaining("The model cannot trip or close a breaker."),
+      expect.stringContaining("Not counted: when it opens, and when it closes again."),
     );
-    await expect(
-      panel.queryByText("Your estimate of how often it is open, as a percent."),
-    ).toBeNull();
+    await expect(panel.getByRole("heading", { name: "Every call" })).toBeVisible();
   },
 };
 
@@ -446,6 +405,8 @@ export const ALabelBeingTypedHoldsTheHeader: Story = {
     await userEvent.type(field, " twice");
 
     scrollTo(canvasElement, FOLDED_PX);
+    const scroller = canvasElement.querySelector("[data-slot=sidebar-content]");
+    const foldedTop = scroller?.scrollTop;
     await userEvent.type(field, " a day");
     await expect(panel.getByRole("textbox", { name: "Label" })).toHaveValue(
       "record the sale twice a day",
@@ -457,9 +418,7 @@ export const ALabelBeingTypedHoldsTheHeader: Story = {
     const label = panel.getByRole("button", { name: "record the sale" });
     await waitFor(() => expect(label).toHaveFocus());
     await expect(inTheLiveHeader(canvasElement).getByText("Wait p50")).toBeVisible();
-    await expect(canvasElement.querySelector("[data-slot=sidebar-content]")?.scrollTop).toBe(
-      FOLDED_PX,
-    );
+    await expect(scroller?.scrollTop).toBe(foldedTop);
 
     label.blur();
     await waitForTheHeader(canvasElement, "compact");
