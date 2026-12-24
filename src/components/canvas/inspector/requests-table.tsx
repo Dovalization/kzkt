@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { withShare } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
@@ -323,17 +323,13 @@ function RequestRow({
     onChange({ ...requestClass, kind: kind === "write" ? "write" : "read" });
   };
 
-  // A frame later, after the menu that added the row has closed.
-  useEffect(() => {
+  // In the commit that shows the row, never later: a focus that came after a person had gone on
+  // to another field took the cursor from them. The menu that added the row moves no focus.
+  useLayoutEffect(() => {
     if (!isNameFocusDue) return;
-    const frame = requestAnimationFrame(() => {
-      nameRef.current?.focus();
-      nameRef.current?.select();
-      onNameFocused();
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
+    nameRef.current?.focus();
+    nameRef.current?.select();
+    onNameFocused();
   }, [isNameFocusDue, onNameFocused]);
 
   return (
