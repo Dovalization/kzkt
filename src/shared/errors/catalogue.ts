@@ -119,6 +119,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose which one to keep.",
     actions: ["choose-version"],
   },
+  /** The file of a version is there, and this build cannot read it. */
+  "version-unreadable": {
+    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeNextStep: () => "Repair the file in the repository, then try again.",
+    actions: ["open-on-git-provider", "retry"],
+  },
   /** The Git provider took the push and refused the change, as a rule of the branch does. */
   "change-refused": {
     writeReason: ({ gitProviderName }) => `${gitProviderName} refused the change.`,
@@ -150,6 +156,12 @@ export const CATALOGUE = {
     writeReason: () => "Another change to where this design is kept is not finished.",
     writeNextStep: WAIT,
     actions: ["retry"],
+  },
+  /** An object of git is lost, as a browser that refused a write could leave it (ADR-057). */
+  "history-incomplete": {
+    writeReason: () => "A part of the history is missing in this browser.",
+    writeNextStep: () => "Export the design file to keep what is on the board.",
+    actions: ["export-design"],
   },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",
