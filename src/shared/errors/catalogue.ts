@@ -172,6 +172,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Give this one another name.",
     actions: ["retry"],
   },
+  /** Both sides changed a design that is not the one on the board. */
+  "other-design-differs": {
+    writeReason: ({ designName }) => `Both sides changed another design, ${designName}.`,
+    writeNextStep: () => "Open that design and choose a version, then sync again.",
+    actions: ["retry"],
+  },
   "open-in-another-tab": {
     writeReason: ({ designName }) => `A design called ${designName} is open in another tab.`,
     writeNextStep: () => "Close it there, then try again.",

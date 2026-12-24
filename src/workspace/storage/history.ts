@@ -22,6 +22,8 @@ export interface Commit {
  * and `remove` does. Nothing here stages selectively, which is what makes the
  * changes panel honest: what somebody saw listed is what lands.
  *
+ * `onlyPath` leaves the other files as they are, with their changes not committed.
+ *
  * Returns the new commit's oid, or `undefined` when there was nothing to commit
  * — an empty commit is not a thing a person meant to make.
  */
@@ -30,12 +32,15 @@ export const commit = async (
   id: RepositoryId,
   message: string,
   author: CommitAuthor,
+  onlyPath?: string,
 ): Promise<string | undefined> => {
   const { add, commit: writeCommit, remove } = await loadGit();
   const fs = getWorkspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
-  const changes = await readChanges(workspaceId, id);
+  const changes = (await readChanges(workspaceId, id)).filter(
+    ({ path }) => onlyPath === undefined || path === onlyPath,
+  );
   if (changes.length === 0) return undefined;
 
   await changes.reduce(async (done, change) => {

@@ -1,5 +1,9 @@
+import { toDesignName } from "kzkt/design/format/discover";
+
 import { assertReadableVersion } from "@/components/canvas/design-file";
+import { AppFailure } from "@/shared/errors/app-failure";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
+import { applyRebase, planRebase } from "@/workspace/storage/rebase";
 import {
   createBranch,
   ensureBranchAt,
@@ -66,8 +70,11 @@ export interface ConflictContext {
   hasRemote: boolean;
   branch: () => string;
   diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
-  /** Throws over uncommitted work, which is the only thing that taking theirs would destroy. */
-  assertNothingToLose: () => Promise<void>;
+  /**
+   * Throws over uncommitted work, which is the only thing that taking theirs would destroy. With a
+   * path it is the work in that file only.
+   */
+  assertNothingToLose: (onlyPath?: string) => Promise<void>;
   hasReplayable: () => boolean;
   /**
    * Put the working tree's design back on the board.
@@ -125,6 +132,10 @@ export interface ConflictAnswers {
 
 const NO_OTHER_VERSION = "There is no other version to choose from.";
 
+/** For a file that both sides changed, and that no choice about the design on the board settles. */
+export const toOtherDesignFailure = ([path = ""]: readonly string[]): AppFailure =>
+  new AppFailure("other-design-differs", { designName: toDesignName(path) });
+
 export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
     workspaceId,
@@ -174,6 +185,20 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     return text;
   };
 
+  /**
+   * The step that takes their version of this design. The commits that only this copy has on other
+   * designs come along: they are not what the person was asked about. It refuses before it changes
+   * anything, where both sides changed one of those too.
+   */
+  const buildTheirStep = async (): Promise<() => Promise<unknown>> => {
+    const outlook = await planRebase(workspaceId, repositoryId, branch(), designPath);
+    if (outlook.kind === "conflict") throw toOtherDesignFailure(outlook.paths);
+    if (outlook.kind === "clean") return () => applyRebase(workspaceId, repositoryId, outlook);
+    // The two histories have nothing in common, so their version is the whole of theirs.
+    await assertNothingToLose();
+    return () => resetToRemoteBranch(workspaceId, repositoryId, branch());
+  };
+
   return {
     async takeTheirs() {
       if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
@@ -181,10 +206,11 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
         // The one thing it would destroy. Refused rather than confirmed — see the module note.
-        await assertNothingToLose();
+        await assertNothingToLose(designPath);
         await readTheirs();
+        const takeVersion = await buildTheirStep();
         held.kept = await keepMineAside();
-        await runFileChange(() => resetToRemoteBranch(workspaceId, repositoryId, branch()));
+        await runFileChange(takeVersion);
         clearDivergence();
         await refresh();
       });
@@ -227,10 +253,11 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         theirs: undefined,
       };
       await enqueue(async () => {
-        await assertNothingToLose();
+        await assertNothingToLose(designPath);
         held.theirs = await readTheirs();
+        const takeVersion = await buildTheirStep();
         held.kept = await keepMineAside();
-        await resetToRemoteBranch(workspaceId, repositoryId, branch());
+        await takeVersion();
       });
 
       const outcome = replayOnto(held.theirs ?? taken.text, taken.base?.text);
@@ -254,7 +281,8 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       await enqueue(async () => {
         // By hand, because a page that goes meanwhile does not hear of the replay any more.
         await writeUnwritten();
-        await commit(workspaceId, repositoryId, replayMessage(outcome.replayed.length), author);
+        const message = replayMessage(outcome.replayed.length);
+        await commit(workspaceId, repositoryId, message, author, designPath);
         clearDivergence();
         await refresh();
       });

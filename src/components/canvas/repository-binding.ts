@@ -3,7 +3,11 @@ import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
-import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
+import {
+  conflictAnswers,
+  readMergeBase,
+  toOtherDesignFailure,
+} from "@/components/canvas/conflict-resolution";
 import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
@@ -14,6 +18,7 @@ import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repos
 import { buildBundle } from "@/workspace/storage/bundle";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
+import { applyRebase, planRebase } from "@/workspace/storage/rebase";
 import {
   checkoutBranch,
   createBranch,
@@ -138,8 +143,11 @@ const waitAtMost = async (work: Promise<void> | undefined, limitMs: number): Pro
 };
 
 /** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
-const handleUnreadableVersion = (error: unknown): void => {
-  if (!(error instanceof AppFailure && error.code === "version-unreadable")) throw error;
+const handleSaidFailure = (error: unknown): void => {
+  const isSaid =
+    error instanceof AppFailure &&
+    (error.code === "version-unreadable" || error.code === "other-design-differs");
+  if (!isSaid) throw error;
 };
 
 export const bindRepository = (
@@ -406,7 +414,7 @@ export const bindRepository = (
         });
         if (notice !== undefined) publish(notice);
         // The panel says that their version cannot be read, and the design here still opens.
-        await reconcile().catch(handleUnreadableVersion);
+        await reconcile().catch(handleSaidFailure);
       }
 
       // Not awaited: the panel is usable without it, and a slow provider should
@@ -570,6 +578,27 @@ export const bindRepository = (
        * read out of the clone now rather than fetched, because the fetch that
        * moved the tracking ref brought the objects with it.
        */
+      const outlook = await planRebase(workspaceId, repositoryId, openedAt);
+      if (outlook.kind === "clean") {
+        // Nobody else changed what this copy did, so there is nothing to ask.
+        await runFileChange(
+          () => applyRebase(workspaceId, repositoryId, outlook),
+          async () => {
+            const onDisk = await readFile(workspaceId, repositoryId, designPath);
+            if (onDisk !== designText()) await loadFile();
+          },
+        );
+        publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
+        await refresh();
+        return;
+      }
+      if (outlook.kind === "conflict" && !outlook.paths.includes(designPath)) {
+        const failure = toOtherDesignFailure(outlook.paths);
+        await refresh();
+        publish({ failure: { step: "sync", error: toAppError(failure, readFacts()) } });
+        throw failure;
+      }
+
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
         localHead,
@@ -655,8 +684,11 @@ export const bindRepository = (
    * For work that writes over the files, in its own turn. The snapshot can be old: another tab
    * writes to the same files, and an edit made a moment ago waits behind this turn.
    */
-  const assertNothingToLose = async (): Promise<void> => {
-    const hasChanges = async () => (await readChanges(workspaceId, repositoryId)).length > 0;
+  const assertNothingToLose = async (onlyPath?: string): Promise<void> => {
+    const hasChanges = async () =>
+      (await readChanges(workspaceId, repositoryId)).some(
+        ({ path }) => onlyPath === undefined || path === onlyPath,
+      );
     if (!(await hasChanges())) {
       if (!unwritten.hasAny()) return;
       // Into the files first, so that there is something to commit, also after a write that failed.
@@ -951,7 +983,7 @@ export const bindRepository = (
         return;
       }
       await enqueue(async () => {
-        await reconcile().catch(handleUnreadableVersion);
+        await reconcile().catch(handleSaidFailure);
       });
     },
   };
