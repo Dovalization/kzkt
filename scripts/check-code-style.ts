@@ -1367,6 +1367,29 @@ function resultShapeFindings(file: SourceFile): Finding[] {
   ];
 }
 
+/** A screen, which is where a raw message would be read by a person. */
+const SCREEN_FOLDER = /^src\/(?:app|components)\//;
+
+const RAW_ERROR_TEXT =
+  /\b(?:cause|caught|err|error|exception|reason|thrown)\.message\b|(?<!new Error\()\bString\((?:cause|caught|err|error|exception|reason|thrown)\)/;
+
+/**
+ * `code-style.md`: "Use Inline Feedback For Contextual Failures".
+ *
+ * The words of a library say nothing that a person can act on, and they can hold an address or a
+ * credential. `readCaughtError` cleans them and gives the reason and the step.
+ */
+function rawErrorTextFindings(file: SourceFile): Finding[] {
+  if (!SCREEN_FOLDER.test(file.path)) return [];
+  return lineFindings(
+    file,
+    "CS022",
+    "error",
+    (line) => RAW_ERROR_TEXT.test(line),
+    "A screen does not show the message of a thrown error. Use `readCaughtError`, and `FailureMessage` or `showFailure` (ADR-056).",
+  );
+}
+
 /**
  * `code-style.md`: "Do not write comments that restate the next line of code."
  *
@@ -3106,6 +3129,12 @@ const codeShapeRules: Rule[] = [
             "Use a step of the type scale (UI.md §8.1): text-xs, text-sm, text-base, text-xl or text-2xl. An arbitrary size such as `text-[13px]` makes a sixth step that nothing else uses.",
           ),
         ),
+  },
+  {
+    id: "CS022",
+    family: "CS",
+    description: "Screens do not show the message of a thrown error.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(rawErrorTextFindings),
   },
 ];
 
