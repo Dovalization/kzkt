@@ -266,7 +266,7 @@ describe("the kept panel of an issue", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
-        badge: "One replica holding state",
+        badge: "Data on one replica",
         isFromKeyboard: false,
       });
     });
@@ -304,7 +304,7 @@ describe("the kept panel of an issue", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
-        badge: "One replica holding state",
+        badge: "Data on one replica",
         isFromKeyboard: true,
       });
     });

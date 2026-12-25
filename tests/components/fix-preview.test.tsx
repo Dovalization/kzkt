@@ -157,7 +157,7 @@ describe("what a fix does to the issue of its window", () => {
       trafficFactor: 4,
     });
 
-    expect(dialog).toHaveTextContent("This adds 1 issueFan-out into a loaded dependency.");
+    expect(dialog).toHaveTextContent("This adds 1 issueMany calls into a nearly full node.");
     expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 });

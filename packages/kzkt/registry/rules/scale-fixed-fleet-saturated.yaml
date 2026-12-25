@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: scale.fixed-fleet-saturated
 severity: warn
-title: Saturated, with no autoscaling
+title: Full, with no autoscaling
 
 message: >-
   This fleet is out of capacity and does not autoscale, so the traffic above its
