@@ -133,7 +133,8 @@ export const CATALOGUE = {
   },
   /** The file of a version is there, and this build cannot read it. */
   "version-unreadable": {
-    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeReason: ({ branch, gitProviderName }) =>
+      `The version of ${branch} on ${gitProviderName} cannot be read.`,
     writeNextStep: () => "Repair the file in the repository, then try again.",
     actions: ["open-on-git-provider", "retry"],
   },

@@ -175,7 +175,7 @@ describe("the edge inspector's readings", () => {
     ]);
 
     await userEvent.click(marks[0] as HTMLElement);
-    const panel = await screen.findByRole("dialog", { name: "Caller wait p99" });
+    const panel = await screen.findByRole("dialog", { name: "Wait p99" });
     expect(panel).toHaveTextContent(/Shoppers waits longest on this call\.$/);
   });
 
@@ -184,7 +184,7 @@ describe("the edge inspector's readings", () => {
     const wait = readingsOf("Shoppers → Checkout API");
     const mark = wait.getByRole("button", { name: /^Why Wait p99 is/ });
     await userEvent.click(mark);
-    const panel = within(await screen.findByRole("dialog", { name: "Caller wait p99" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Wait p99" }));
     const valueOf = (label: string) => panel.queryByText(label)?.nextSibling?.textContent;
     return { reading: mark.getAttribute("aria-label")?.split(" is ")[1], valueOf };
   };

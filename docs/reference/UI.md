@@ -1848,12 +1848,12 @@ much, how long and how it fails.
 - "Carries" and its rate are in the corner. The bar under the two lines gives the reads and the
   writes, each as wide as its share. R is at the left end and W at the right end. One kind is in
   the centre.
-- The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait keeps the
-  full name, "Caller wait p99". An async edge that nobody waits on reads "Wait: none" at the left. A
-  call to a node that answers nothing reads "Wait: no response", because the wait that the solver
-  gives there is for no answer. The compact header says the same.
+- The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait has the
+  same name. An async edge that nobody waits on reads "Wait: none" at the left. A
+  call to a node that responds to nothing reads "Wait: no response", because the wait that the solver
+  gives there is for no response. The compact header says the same.
 - A reading with a cause has a dotted name, as on a node.
-  - Carries: the retries, the rate with them, the amplification and the answers that come later than
+  - Carries: the retries, the rate with them, the amplification and the responses that come later than
     the timeout. The name has its dotted line only when there are some.
   - Wait p99: the p99 of the node at the other end, the network, the attempts and the
     timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2

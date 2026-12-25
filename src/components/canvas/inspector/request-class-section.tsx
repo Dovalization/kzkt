@@ -476,4 +476,4 @@ const describeNoFields = (
 ): string | undefined =>
   arrivingIds.has(requestClass.id)
     ? undefined
-    : `${requestClass.label} does not reach ${sourceName}, so this edge has none of it.`;
+    : `${requestClass.label} does not reach ${sourceName}.`;

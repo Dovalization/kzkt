@@ -116,7 +116,7 @@ export const SlowPointerToCallerWait: Story = {
     reachThePanel({
       select: selectTheCallToPayments,
       mark: /^Why Wait p99 is /,
-      panel: "Caller wait p99",
+      panel: "Wait p99",
     }),
 };
 

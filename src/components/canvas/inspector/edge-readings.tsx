@@ -230,8 +230,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const networkMs = edge.networkMs ?? 0;
   return (
     <SourcePanel
-      reading="Caller wait p99"
-      label="Wait p99"
+      reading="Wait p99"
       value={waitText}
       icon={<Gauge aria-hidden />}
       footer={
