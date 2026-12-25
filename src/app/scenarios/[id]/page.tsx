@@ -9,6 +9,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Canvas } from "@/components/canvas/canvas";
 import { buttonVariants } from "@/components/ui/button";
+import { ScenarioInTurn } from "@/components/workspace/scenario-in-turn";
 import { currentUser } from "@/shared/infra/auth";
 import { cn } from "@/shared/utils/cn";
 
@@ -40,13 +41,14 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  */
 export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const parsed = Params.safeParse(await params);
-  if (!parsed.success || !buildScenarioRegistry().has(parsed.data.id)) notFound();
-  const { id } = parsed.data;
+  const scenario = parsed.success ? buildScenarioRegistry().get(parsed.data.id) : undefined;
+  if (scenario === undefined) notFound();
+  const { id } = scenario;
 
   const accountId = (await currentUser())?.id;
   const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "visitor" };
 
-  const hasStarter = buildScenarioRegistry().get(id)?.starter !== undefined;
+  const hasStarter = scenario.starter !== undefined;
   const starterHref = sceneHref.newDesign(id);
   const actions = hasStarter ? (
     <Link href={starterHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
@@ -56,10 +58,12 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   ) : undefined;
 
   return (
-    <Canvas
-      account={<AccountPanel />}
-      actions={actions}
-      scene={{ name: "scenario", scenarioId: id, attempt }}
-    />
+    <ScenarioInTurn scenarioId={id} title={scenario.title}>
+      <Canvas
+        account={<AccountPanel />}
+        actions={actions}
+        scene={{ name: "scenario", scenarioId: id, attempt }}
+      />
+    </ScenarioInTurn>
   );
 }
