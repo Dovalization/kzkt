@@ -18,7 +18,8 @@ const LARGE_OUTLINE_BUTTON = cn(
   buttonVariants({ variant: "outline", size: "lg" }),
   "h-10 px-5 text-base",
 );
-const QUESTION_LINK = "text-foreground underline underline-offset-4 decoration-muted-foreground/50";
+const QUESTION_LINK =
+  "whitespace-nowrap text-foreground underline underline-offset-4 decoration-muted-foreground/50";
 /**
  * The cover the opening plays in. It shows only when the decision script set the attribute, so a
  * user with no script, with reduced motion or who has seen it gets the page at once. The page
@@ -101,7 +102,7 @@ export default function LandingPage() {
           <div>
             <h3 className="text-xl font-semibold">How accurate is it?</h3>
             <p className="mt-2 text-muted-foreground">
-              The known errors are{" "}
+              The known errors that matter most are{" "}
               <a href={KNOWN_ERRORS_URL} className={QUESTION_LINK}>
                 on one page
               </a>
