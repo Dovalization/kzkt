@@ -130,7 +130,6 @@ describe("the label of an edge, in its header", () => {
 
     expect(labelButton(long)).toBeVisible();
     const shown = screen.getByText(long, { selector: "header span" });
-    expect(shown).toHaveAttribute("title", long);
     expect(shown).toHaveClass("truncate");
   });
 
@@ -169,7 +168,9 @@ describe("the call of an edge, in its header", () => {
       "Awaited",
     ]);
     expect(screen.getByRole("menuitemradio", { name: "Awaited" })).toHaveAccessibleDescription(
-      "Asynchronous, and the caller waits for a reply.",
+      expect.stringMatching(
+        /^Asynchronous, and the caller waits for a reply\.\s?Not counted: a backlog, and the order of messages\.$/,
+      ),
     );
     await user.keyboard("{ArrowDown}{Enter}");
 

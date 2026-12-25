@@ -748,7 +748,13 @@ export const bindRepository = (
             .replay(
               beside.design,
               beside.workload,
-              toChangeset(base.design, mine.design, name, mine.workload.requestClasses),
+              toChangeset(
+                base.design,
+                mine.design,
+                name,
+                mine.workload.requestClasses,
+                beside.design,
+              ),
             )
         : store.getState().rebase(beside.design, beside.workload);
 

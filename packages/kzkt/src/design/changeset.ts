@@ -6,9 +6,9 @@ import {
 } from "./display-name";
 import { getEdge, getGroup, getNode } from "./lookup";
 
-import type { Design } from "./design";
+import type { Design, EdgePatch } from "./design";
 import type { DesignDiff } from "./diff";
-import type { LabelledCommand } from "./history";
+import type { Command, LabelledCommand } from "./history";
 
 /**
  * What to call a node, on the side it exists.
@@ -45,6 +45,8 @@ export const toChangeset = (
   afterDesign: Design,
   nodeLabel: NodeLabelLookup = getLabelOrId,
   requestClasses: readonly RequestClassTitle[] = [],
+  /** The design that the edits are made on, where it is not `base`. */
+  onto: Design = base,
 ): LabelledCommand[] => {
   const diff = diffDesigns(base, afterDesign);
 
@@ -88,13 +90,35 @@ export const toChangeset = (
     ];
   });
 
+  /**
+   * A command that writes a value removes the source of the old one. The diff does not list a source
+   * that is the same on both sides, so it goes with the value.
+   */
+  const withKeptSource = (nodeId: string, field: string, command: Command): Command => {
+    const source = getNode(afterDesign, nodeId)?.provenance?.[field]?.source;
+    const isSourceChanged = diff.provenanceChanged.some(
+      (change) => change.nodeId === nodeId && change.field === field,
+    );
+    if (source === undefined || isSourceChanged) return command;
+    const label = `${field} — ${source}`;
+    return {
+      op: "batch",
+      label,
+      commands: [command, { op: "setProvenance", nodeId, field, source }],
+    };
+  };
+
   const settings: LabelledCommand[] = [
     ...diff.componentsChanged.map(({ nodeId, before, after }) => ({
-      command: { op: "setComponent" as const, nodeId, component: after },
+      command: withKeptSource(nodeId, "componentId", {
+        op: "setComponent",
+        nodeId,
+        component: after,
+      }),
       label: `${nodeLabel(nodeId, afterDesign)} — ${before} → ${after}`,
     })),
     ...diff.replicasChanged.map(({ nodeId, before, after }) => ({
-      command: { op: "setReplicas" as const, nodeId, replicas: after },
+      command: withKeptSource(nodeId, "replicas", { op: "setReplicas", nodeId, replicas: after }),
       label: `${nodeLabel(nodeId, afterDesign)} ×${before.toString()} → ×${after.toString()}`,
     })),
     ...diff.paramsChanged.map(({ nodeId, key, before, after }) => ({
@@ -103,7 +127,12 @@ export const toChangeset = (
           ? ({ op: "unsetParam", nodeId, key } as const)
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
-            ({ op: "setParam", nodeId, key, value: after as number | string | boolean } as const),
+            withKeptSource(nodeId, key, {
+              op: "setParam",
+              nodeId,
+              key,
+              value: after as number | string | boolean,
+            }),
       label: `${nodeLabel(nodeId, afterDesign)} ${key} ${formatStated(before)} → ${formatStated(after)}`,
     })),
     ...diff.labelsChanged.map(({ nodeId, before, after }) => ({
@@ -155,7 +184,11 @@ export const toChangeset = (
       command:
         after === undefined
           ? ({ op: "unsetRateLimit", nodeId } as const)
-          : ({ op: "setRateLimit", nodeId, rateLimitRps: after } as const),
+          : withKeptSource(nodeId, "rateLimitRps", {
+              op: "setRateLimit",
+              nodeId,
+              rateLimitRps: after,
+            }),
       label:
         after === undefined
           ? `${nodeLabel(nodeId, afterDesign)} — no rate limit`
@@ -195,20 +228,45 @@ export const toChangeset = (
           : `${nodeLabel(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
+  /**
+   * The same as `withKeptSource`, for an edge. It holds its sources in one field, so a patch of that
+   * field writes all of them. Only the sources of what this side changed are from here, or a figure of
+   * the other side would read as measured, and nobody measured it.
+   */
+  const withOwnEdgeSources = (edgeId: string, patch: EdgePatch): EdgePatch => {
+    const { provenance: _all, ...ownPatch } = patch;
+    const before = getEdge(base, edgeId)?.provenance ?? {};
+    const after = getEdge(afterDesign, edgeId)?.provenance ?? {};
+    const isOwn = (field: string): boolean =>
+      field in ownPatch || before[field]?.source !== after[field]?.source;
+
+    const ownSources = Object.entries(after).filter(([field]) => isOwn(field));
+    const isOnlyValues = ownSources.length === 0 && !("provenance" in patch);
+    if (isOnlyValues) return patch;
+
+    const theirs = getEdge(onto, edgeId)?.provenance ?? {};
+    const theirSources = Object.entries(theirs).filter(([field]) => !isOwn(field));
+    const sources = Object.fromEntries([...theirSources, ...ownSources]);
+    return { ...ownPatch, provenance: Object.keys(sources).length === 0 ? undefined : sources };
+  };
+
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
       const edge = getEdge(afterDesign, edgeId);
-      return edge
-        ? [
-            {
-              command: { op: "addEdge" as const, edge },
-              label: `connected ${formatEdgeName(afterDesign, edgeId)}`,
-            },
-          ]
-        : [];
+      if (edge === undefined) return [];
+
+      // A new edge takes its path along, as a new node takes its place.
+      const route = afterDesign.routes?.[edgeId];
+      const label = `connected ${formatEdgeName(afterDesign, edgeId)}`;
+      const add: Command = { op: "addEdge", edge };
+      const command: Command =
+        route === undefined
+          ? add
+          : { op: "batch", label, commands: [add, { op: "setEdgeRoute", edgeId, route }] };
+      return [{ command, label }];
     }),
     ...diff.edgesChanged.map(({ edgeId, patch }) => ({
-      command: { op: "patchEdge" as const, edgeId, patch },
+      command: { op: "patchEdge" as const, edgeId, patch: withOwnEdgeSources(edgeId, patch) },
       label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
     })),
   ];
@@ -237,6 +295,19 @@ export const toChangeset = (
           },
         ];
 
+  const description: LabelledCommand[] =
+    diff.descriptionChanged === undefined
+      ? []
+      : [
+          {
+            command: {
+              op: "setDescription" as const,
+              description: diff.descriptionChanged.after,
+            },
+            label: "changed the description",
+          },
+        ];
+
   return [
     ...removals,
     ...additions,
@@ -245,6 +316,7 @@ export const toChangeset = (
     ...connections,
     ...groups,
     ...title,
+    ...description,
   ];
 };
 
@@ -265,6 +337,7 @@ const NODE_FIELDS_WITH_SOURCE: ReadonlySet<string> = new Set([
 const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
   new Set([
     ...(diff.titleChanged === undefined ? [] : ["title"]),
+    ...(diff.descriptionChanged === undefined ? [] : ["description"]),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),

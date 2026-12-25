@@ -125,6 +125,17 @@ export const TwoEdges: Story = {
   decorators: starterAt("checkout.fan-out", 1),
 };
 
+/** At 8×, the timeouts do not fire, so no figure moves, and the board still fails at its limit. */
+export const NoFigureMoves: Story = {
+  args: { ruleId: RETRY, trafficFactor: 8 },
+  decorators: starterAt("checkout.fan-out", 8),
+  play: async (context) => {
+    await meta.play(context);
+    await expect(screen.getByText(/No figure changes at this traffic/)).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Order ledger" })).toBeVisible();
+  },
+};
+
 export const OneEdgeThatHelps: Story = {
   args: { ruleId: FAN_OUT, trafficFactor: 8 },
   decorators: starterAt("checkout.fan-out", 8, withBreakers),

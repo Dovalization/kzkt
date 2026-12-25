@@ -43,8 +43,6 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
     statusLabel: STATUS_LABEL[status],
     statusValue: "10% utilisation",
     limits: {
-      utilisation: solution.nodes[nodeId]?.utilisation ?? 0,
-      shedAbove: 0.95,
       rateLimitNote: undefined,
       classesAboveTheirLimit: [],
     },

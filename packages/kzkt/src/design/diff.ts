@@ -133,6 +133,8 @@ export interface DesignDiff {
    * of the same promise.
    */
   titleChanged: { before: string; after: string } | undefined;
+  /** Absent reads as "" here, which is what `setDescription` takes to remove it. */
+  descriptionChanged: { before: string; after: string } | undefined;
   nodesAdded: string[];
   nodesRemoved: string[];
   componentsChanged: { nodeId: string; before: string; after: string }[];
@@ -192,6 +194,11 @@ export interface DesignDiff {
   groupsChanged: string[];
 }
 
+const findDescriptionChange = (before: Design, after: Design): DesignDiff["descriptionChanged"] => {
+  const pair = { before: before.meta?.description ?? "", after: after.meta?.description ?? "" };
+  return pair.before === pair.after ? undefined : pair;
+};
+
 /**
  * Two policies, or two absences, as the same answer.
  *
@@ -245,6 +252,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
   return {
     titleChanged:
       before.title === after.title ? undefined : { before: before.title, after: after.title },
+    descriptionChanged: findDescriptionChange(before, after),
 
     nodesAdded: findAddedIds(beforeNodes, afterNodes),
     nodesRemoved: findRemovedIds(beforeNodes, afterNodes),
@@ -344,6 +352,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
  */
 export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.titleChanged === undefined &&
+  diff.descriptionChanged === undefined &&
   diff.nodesAdded.length === 0 &&
   diff.nodesRemoved.length === 0 &&
   diff.componentsChanged.length === 0 &&

@@ -12,6 +12,11 @@ import { getWorkspaceDatabaseName, getWorkspaceFilesystem } from "@/workspace/st
 const saveAsFile = vi.hoisted(() => vi.fn());
 vi.mock("@/components/designs/save-as-file", () => ({ saveAsFile }));
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/designs",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const storeOf = (workspaceId: string) => ({ workspaceId, addressSegment: "ada" });
 
 /** One file whose content is still plain, as a store from before ADR-047 keeps it. */
@@ -28,6 +33,7 @@ const createPlainFile = async (workspaceId: string) => {
 
 beforeEach(() => {
   saveAsFile.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("the encryption of local designs kept before ADR-047", () => {
@@ -59,8 +65,15 @@ describe("the encryption of local designs kept before ADR-047", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Download a backup and encrypt" }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(/download was blocked/);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not encrypt your local designs");
+    expect(alert).toHaveTextContent("The download was blocked.");
     expect(await readEncryptionState("copy-fails")).toEqual({ kind: "plain-files", count: 1 });
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("button", { name: "Download a backup and encrypt" }),
+    ).toBeEnabled();
   });
 
   it("seals a store with nothing to encrypt, and shows nothing", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelCardBody, PanelCardSection } from "@/components/ui/panel";
 import { formatRps } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "../solution-provider";
@@ -172,38 +173,39 @@ export function WhereItCameFrom({ derivation, onSelectEdge }: WhereItCameFromPro
   if (edgeContributions.length === 0) return null;
 
   return (
-    <div data-slot="where-it-came-from" className="flex flex-col gap-1 border-t border-border p-3">
-      <h4 className="text-sm font-medium text-muted-foreground">Where it came from</h4>
-      {edgeContributions.map((edge) => (
-        <div key={edge.edgeId} className="flex flex-col gap-0.5 py-0.5">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-sm">
-              <SubjectLink
-                subject={{ kind: "edge", edgeId: edge.edgeId }}
-                {...(onSelectEdge && { onSelect: onSelectEdge })}
-              />
+    <PanelCardBody data-slot="where-it-came-from" className="border-t border-border">
+      <PanelCardSection heading="Where it came from" className="gap-1">
+        {edgeContributions.map((edge) => (
+          <div key={edge.edgeId} className="flex flex-col gap-0.5 py-0.5">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 text-sm">
+                <SubjectLink
+                  subject={{ kind: "edge", edgeId: edge.edgeId }}
+                  {...(onSelectEdge && { onSelect: onSelectEdge })}
+                />
+              </span>
+              <span className="shrink-0 font-mono text-sm whitespace-nowrap">
+                {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
+              </span>
             </span>
-            <span className="shrink-0 font-mono text-sm whitespace-nowrap">
-              {formatRps(edge.rps)} rps · {Math.round(edge.sharePct)}%
-            </span>
-          </span>
-          {edge.byClass.length > 1 && (
-            <span className="text-xs text-muted-foreground-subtle">
-              {edge.byClass
-                .map(
-                  (contributor) =>
-                    `${requestClassLabels.get(contributor.requestClassId) ?? contributor.requestClassId} ${formatRps(contributor.rps)} rps`,
-                )
-                .join(" · ")}
-            </span>
-          )}
-          {edge.retriesRps >= edge.rps * SMALLEST_SHOWN_RETRIES && (
-            <span className="text-xs text-muted-foreground-subtle">
-              {formatRps(edge.retriesRps)} rps are retries
-            </span>
-          )}
-        </div>
-      ))}
-    </div>
+            {edge.byClass.length > 1 && (
+              <span className="text-xs text-muted-foreground-subtle">
+                {edge.byClass
+                  .map(
+                    (contributor) =>
+                      `${requestClassLabels.get(contributor.requestClassId) ?? contributor.requestClassId} ${formatRps(contributor.rps)} rps`,
+                  )
+                  .join(" · ")}
+              </span>
+            )}
+            {edge.retriesRps >= edge.rps * SMALLEST_SHOWN_RETRIES && (
+              <span className="text-xs text-muted-foreground-subtle">
+                {formatRps(edge.retriesRps)} rps are retries
+              </span>
+            )}
+          </div>
+        ))}
+      </PanelCardSection>
+    </PanelCardBody>
   );
 }

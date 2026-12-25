@@ -13,7 +13,7 @@ import {
   waitUntilStill,
 } from "./real-pointer";
 
-import type { Point } from "./real-pointer";
+import type { BrowserInput, Point } from "./real-pointer";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -172,7 +172,7 @@ export const RestOnP99OnTheWay: Story = {
   },
 };
 
-/** While the panel of Errors is kept, a rest on p99 opens nothing, and a press on p99 switches. */
+/** While a control in the panel of Errors has the focus, a rest on p99 opens nothing, and a press on p99 switches. */
 export const KeptPanelAndARestOnP99: Story = {
   play: async () => {
     const input = await openTheWholePage(selectPayments);
@@ -180,8 +180,7 @@ export const KeptPanelAndARestOnP99: Story = {
     const errorsMark = await findStillMark(/^Why Errors is /);
     const p99Mark = await findStillMark(/^Why p99 is /);
     await input.userEvent.hover(errorsMark);
-    await screen.findByRole("dialog", { name: "Errors" });
-    await input.userEvent.click(errorsMark);
+    focusAControlIn(await screen.findByRole("dialog", { name: "Errors" }));
 
     await input.userEvent.hover(p99Mark);
     await pause(STOP_MS * 2);
@@ -194,7 +193,7 @@ export const KeptPanelAndARestOnP99: Story = {
   },
 };
 
-/** While the panel of Errors is kept, a rest on a row of Resilience opens nothing, and a focus switches. */
+/** While a control in the panel of Errors has the focus, a rest on a row of Resilience opens nothing, and a focus switches. */
 export const KeptPanelAndARestOnResilience: Story = {
   play: async () => {
     const input = await openTheWholePage(selectPayments);
@@ -202,8 +201,7 @@ export const KeptPanelAndARestOnResilience: Story = {
     const errorsMark = await findStillMark(/^Why Errors is /);
     const growthRow = await findStillMark(/^If traffic grows/);
     await input.userEvent.hover(errorsMark);
-    await screen.findByRole("dialog", { name: "Errors" });
-    await input.userEvent.click(errorsMark);
+    focusAControlIn(await screen.findByRole("dialog", { name: "Errors" }));
 
     await input.userEvent.hover(growthRow);
     await pause(STOP_MS * 3);
@@ -217,6 +215,13 @@ export const KeptPanelAndARestOnResilience: Story = {
       expect(screen.queryByRole("dialog", { name: "Errors" })).toBeNull();
     });
   },
+};
+
+/** A control focused in a panel keeps it open, as a press on the name no longer does. */
+const focusAControlIn = (panel: HTMLElement): void => {
+  const control = panel.querySelector<HTMLElement>("a[href], button");
+  if (!control) throw new Error("the panel should hold a control");
+  control.focus();
 };
 
 /** Shown as Playwright's `toBeVisible` reads it: on the page, with a box, and not hidden. */
@@ -299,6 +304,109 @@ export const LinkGivesTheFocusToTheName: Story = {
     if (!header) throw new Error("the inspector should show the header of Payments");
     await waitFor(() => {
       expect(within(header as HTMLElement).getByRole("button", { name: "Payments" })).toHaveFocus();
+    });
+  },
+};
+
+interface FootOfAPanel {
+  /** What opens the panel: a dotted name, a row, or a field and its label. */
+  findOpener: () => Promise<HTMLElement>;
+  panel: string;
+  /** How the pointer crosses the panel to its foot: with a stop to read, by default. */
+  crossThePanel?: (input: BrowserInput, from: Point, to: Point) => Promise<void>;
+}
+
+/** A hover opens the panel, and a slow pointer with a stop reaches the last control at its foot. */
+const reachTheFootOfThePanel = async ({
+  findOpener,
+  panel,
+  crossThePanel = movePointerWithAStop,
+}: FootOfAPanel) => {
+  const input = await openTheWholePage(selectPayments);
+  if (!input) return undefined;
+  const opener = await findOpener();
+  await input.userEvent.hover(opener);
+  const dialog = await screen.findByRole("dialog", { name: panel });
+  const controls = within(dialog).getAllByRole("button");
+  const lastControl = controls.at(-1);
+  if (!lastControl) throw new Error(`the panel ${panel} should hold a control at its foot`);
+
+  // Out of the inspector and down without a stop, as a person who aims does, then across to the
+  // control with a stop to read. Each link crossed lights its node on the board, which is slow here.
+  const from = findCentre(opener.getBoundingClientRect());
+  const inspectorLeft = document.querySelector(INSPECTOR)?.getBoundingClientRect().left ?? from.x;
+  const target = findCentre(lastControl.getBoundingClientRect());
+  const outOfTheInspector = { x: inspectorLeft - 4, y: target.y };
+  await movePointerWithoutAStop(input, from, outOfTheInspector);
+  await crossThePanel(input, outOfTheInspector, target);
+  expect(screen.getByRole("dialog", { name: panel })).toBeVisible();
+  return { input, lastControl };
+};
+
+const AIMED_STEPS = 20;
+const AIMED_STEP_MS = 30;
+
+const movePointerWithoutAStop = async (
+  input: BrowserInput,
+  from: Point,
+  to: Point,
+  step = 1,
+): Promise<void> => {
+  if (step > AIMED_STEPS) return;
+  const fraction = step / AIMED_STEPS;
+  const position = {
+    x: from.x + (to.x - from.x) * fraction,
+    y: from.y + (to.y - from.y) * fraction,
+  };
+  await input.userEvent.hover(document.documentElement, { position, force: true });
+  await pause(AIMED_STEP_MS);
+  await movePointerWithoutAStop(input, from, to, step + 1);
+};
+
+/** From Utilisation to the edge at the foot of its panel. A press on it selects it and closes the panel. */
+export const PointerFromUtilisationToTheFoot: Story = {
+  play: async () => {
+    const reached = await reachTheFootOfThePanel({
+      findOpener: () => findStillMark(/^Formula for utilisation/),
+      panel: "Formula",
+    });
+    if (!reached) return;
+    await reached.input.userEvent.click(reached.lastControl);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Formula" })).toBeNull();
+    });
+  },
+};
+
+/** From the field Own error rate to the source choice at the foot of its help. */
+export const PointerFromOwnErrorRateToTheFoot: Story = {
+  play: async () => {
+    await reachTheFootOfThePanel({
+      findOpener: async () => {
+        const [field] = await screen.findAllByRole("spinbutton", { name: /^Own error rate/ });
+        if (!field) throw new Error("the inspector should show the field Own error rate");
+        await waitUntilStill(field);
+        return field;
+      },
+      panel: "Own error rate",
+    });
+  },
+};
+
+/** From If this dies to the last node at the foot of its panel. A press on it selects that node. */
+export const PointerFromIfThisDiesToTheFoot: Story = {
+  play: async () => {
+    const reached = await reachTheFootOfThePanel({
+      findOpener: () => findStillMark(/^If this dies/),
+      panel: "If this dies",
+      // A stop here takes the story past its time limit: the board draws the nodes that go down.
+      crossThePanel: (input, from, to) => movePointerWithoutAStop(input, from, to),
+    });
+    if (!reached) return;
+    const selectedBefore = readSelectedNodes();
+    await reached.input.userEvent.click(reached.lastControl);
+    await waitFor(() => {
+      expect(readSelectedNodes()).not.toEqual(selectedBefore);
     });
   },
 };

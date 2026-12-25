@@ -25,9 +25,19 @@ export type EdgeCall = "sync" | "async" | "awaited";
 
 const CALLS = [
   { value: "sync", label: "Synchronous", help: "The caller waits." },
-  { value: "async", label: "Asynchronous", help: "The caller does not wait." },
-  { value: "awaited", label: "Awaited", help: "Asynchronous, and the caller waits for a reply." },
-] as const satisfies readonly { value: EdgeCall; label: string; help: string }[];
+  {
+    value: "async",
+    label: "Asynchronous",
+    help: "The caller does not wait.",
+    caveat: "Not counted: a backlog, and data that arrives late.",
+  },
+  {
+    value: "awaited",
+    label: "Awaited",
+    help: "Asynchronous, and the caller waits for a reply.",
+    caveat: "Not counted: a backlog, and the order of messages.",
+  },
+] as const satisfies readonly { value: EdgeCall; label: string; help: string; caveat?: string }[];
 
 export const toEdgeCall = ({ mode, awaited }: Pick<Edge, "mode" | "awaited">): EdgeCall =>
   mode === "async" && awaited === true ? "awaited" : mode;
@@ -95,7 +105,7 @@ export function EdgeCallMenu({ value, onValueChange, source, onConfirm }: EdgeCa
                 aria-describedby={helpId}
                 className="py-1.5"
               >
-                <OptionText label={call.label} help={call.help} descriptionId={helpId} />
+                <OptionText {...call} descriptionId={helpId} />
               </DropdownMenuRadioItem>
             );
           })}
