@@ -54,6 +54,8 @@ export interface BoardPose {
   trafficFactor: number;
   boardOpacityShare: number;
   barOffsetUnits: number;
+  /** How far the logo has gone from the hero to the header, and how far the header's bar is in. */
+  headerShare: number;
 }
 
 /** One flight of the camera to a stop, with everything that changes on the way. */
@@ -71,13 +73,15 @@ export interface Move {
   fromBoardOpacityShare: number;
   fromBarOffsetUnits: number;
   toBarOffsetUnits: number;
+  fromHeaderShare: number;
+  toHeaderShare: number;
   cue: Cue;
 }
 
 /** Where a move lands: its stop's camera, light, traffic and bar. */
 export type MoveTarget = Pick<
   Move,
-  "toCamera" | "toLight" | "toTrafficFactor" | "toBarOffsetUnits"
+  "toCamera" | "toLight" | "toTrafficFactor" | "toBarOffsetUnits" | "toHeaderShare"
 >;
 
 /** What the page draws at one moment of a move. */
@@ -91,6 +95,7 @@ export interface Frame {
   trafficFactor: number;
   boardOpacityShare: number;
   barOffsetUnits: number;
+  headerShare: number;
   shadeInShare: number;
   /** The share of the old shadow that is left. */
   shadeLeftShare: number;
@@ -144,6 +149,7 @@ export const buildMove = ({
     fromTrafficFactor: from.trafficFactor,
     fromBoardOpacityShare: from.boardOpacityShare,
     fromBarOffsetUnits: from.barOffsetUnits,
+    fromHeaderShare: from.headerShare,
     ...target,
     cue,
   };
@@ -175,6 +181,7 @@ export const buildReframedMove = ({
         fromLight: from.light,
         fromTrafficFactor: from.trafficFactor,
         fromBarOffsetUnits: from.barOffsetUnits,
+        fromHeaderShare: from.headerShare,
       }
     : {
         ...move,
@@ -182,6 +189,7 @@ export const buildReframedMove = ({
         fromCamera: target.toCamera,
         fromLight: target.toLight,
         fromBarOffsetUnits: target.toBarOffsetUnits,
+        fromHeaderShare: target.toHeaderShare,
         durationMs: 0,
       };
 
@@ -203,6 +211,7 @@ export const buildHandBackMove = (move: Move, handed: HandedBack, nowMs: number)
     fromTrafficFactor,
     fromBoardOpacityShare: 1,
     fromBarOffsetUnits: move.toBarOffsetUnits,
+    fromHeaderShare: move.toHeaderShare,
   };
 };
 
@@ -217,6 +226,7 @@ export const buildRestingPose = (camera: Camera, light: BoardLight): BoardPose =
   trafficFactor: CALM_TRAFFIC_FACTOR,
   boardOpacityShare: 1,
   barOffsetUnits: 0,
+  headerShare: 0,
 });
 
 /** What the page draws at a moment of a move. The same move and moment always give the same frame. */
@@ -247,6 +257,7 @@ export const getFrame = (move: Move, nowMs: number): Frame => {
     trafficFactor,
     boardOpacityShare,
     barOffsetUnits: mix(move.fromBarOffsetUnits, move.toBarOffsetUnits, eased),
+    headerShare: mix(move.fromHeaderShare, move.toHeaderShare, eased),
     shadeInShare: toEased((elapsedShare - move.cue.shadeInShare) / SHADE_FADE_SHARE),
     shadeLeftShare: 1 - toEased((elapsedShare - move.cue.shadeOutShare) / SHADE_FADE_SHARE),
     isTextDue: elapsedShare >= move.cue.textShare,

@@ -333,6 +333,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       toLight: lightFor(stop, input),
       toTrafficFactor: getStopTrafficFactor(stop, latest.current.story?.trafficFactor),
       toBarOffsetUnits: stop === STOP.hero ? toHeroBarOffset(input.heroBottomPosition) : 0,
+      toHeaderShare: stop === STOP.hero ? 0 : 1,
     });
 
     const startMove = (stop: number, now: number, input: FrameInput) => {
@@ -410,6 +411,44 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       document.documentElement.style.setProperty("--landing-ground", colour);
     };
 
+    /**
+     * The logo rests in the hero's flow, and travels between where the hero stands at the top of
+     * the page and the header. It holds at the hero while the page scrolls away from it, because
+     * the camera's move, which it goes with, starts only when the next stop takes the middle.
+     */
+    const setHeaderStyles = (share: number) => {
+      const header = document.querySelector<HTMLElement>('[data-landing="header"]');
+      const ground = header?.querySelector<HTMLElement>('[data-landing="header-ground"]');
+      const start = header?.querySelector<HTMLElement>('[data-landing="header-start"]');
+      const mark = header?.querySelector<HTMLElement>('[data-landing="header-logo"]');
+      const logo = document.querySelector<HTMLElement>('[data-landing="logo"]');
+      const slot = logo?.parentElement;
+      const opacity = share.toFixed(3);
+      if (ground) ground.style.opacity = opacity;
+      if (start) {
+        start.style.opacity = opacity;
+        start.style.visibility = share > 0 ? "visible" : "hidden";
+      }
+      const isLogoMissing = !logo || !slot || !mark;
+      if (isLogoMissing) return;
+      const isAtRest = share <= 0 && window.scrollY < 1;
+      if (isAtRest) {
+        logo.style.removeProperty("position");
+        logo.style.removeProperty("transform");
+        return;
+      }
+      const to = mark.getBoundingClientRect();
+      const slotRect = slot.getBoundingClientRect();
+      const from = {
+        left: slotRect.left,
+        top: slotRect.top + window.scrollY,
+        width: slotRect.width,
+      };
+      const width = mix(from.width, to.width, share);
+      logo.style.position = "fixed";
+      logo.style.transform = `translate(${mix(from.left, to.left, share).toFixed(2)}px, ${mix(from.top, to.top, share).toFixed(2)}px) scale(${(width / slot.offsetWidth).toFixed(4)})`;
+    };
+
     const handleFrame = (now: number) => {
       loop.frame = requestAnimationFrame(handleFrame);
       const input = readFrameInput();
@@ -452,6 +491,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         trafficFactor: frame.trafficFactor,
         boardOpacityShare: frame.boardOpacityShare,
         barOffsetUnits: frame.barOffsetUnits,
+        headerShare: frame.headerShare,
       };
       state.pose = pose;
       const controls = controlsRef.current;
@@ -496,8 +536,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       setGroundStyles(frame.camera, pose.boardOpacityShare, input);
       const fade = fadeRef.current;
       if (fade) fade.style.opacity = DEMO_STOPS.some((each) => each === move.stopIndex) ? "1" : "0";
-      const header = document.querySelector<HTMLElement>('[data-landing="header"]');
-      if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
+      setHeaderStyles(frame.headerShare);
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
       if (bar) {
         bar.style.opacity = controls && move.stopIndex !== STOP.end ? "1" : "0";
