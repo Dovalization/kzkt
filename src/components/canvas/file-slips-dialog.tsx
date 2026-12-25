@@ -65,7 +65,7 @@ export function FileSlipsDialog({
         </DialogHeader>
         <DialogDescription>
           {hasUnreadKey
-            ? "Nothing reads these lines. Your next change to the design removes them from the file."
+            ? "These lines have no effect. Your next change to the design removes them from the file."
             : "Requests enter at a node that is not in the design."}
         </DialogDescription>
         <ul className="flex flex-col gap-4">

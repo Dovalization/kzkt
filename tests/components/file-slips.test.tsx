@@ -104,7 +104,7 @@ describe("one line that nothing reads", () => {
     const text = swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`);
     const { store, readDisk } = await openFile(text);
 
-    expect(await screen.findByText("Nothing reads “timeout”")).toBeInTheDocument();
+    expect(await screen.findByText("“timeout” has no effect")).toBeInTheDocument();
     // The arrow is an icon with a word of its own.
     expect(screen.getByText(/It is in the file, at Shoppers/)).toHaveTextContent(
       /Load balancer\. Did you mean timeoutMs\? Your next change removes it from the file\.$/,
@@ -123,18 +123,18 @@ describe("one line that nothing reads", () => {
 
   it("is said once, also when the page binds the design again", async () => {
     const { openAgain } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
-    await screen.findByText("Nothing reads “timeout”");
+    await screen.findByText("“timeout” has no effect");
     openAgain();
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    expect(screen.getAllByText("Nothing reads “timeout”")).toHaveLength(1);
+    expect(screen.getAllByText("“timeout” has no effect")).toHaveLength(1);
   });
 
   it("offers no press for a value that does not fit, and shows the line", async () => {
     const user = userEvent.setup();
     await openFile(swap(TEMPLATE, EDGE, `${EDGE}    retries: 3\n`));
 
-    await screen.findByText("Nothing reads “retries”");
+    await screen.findByText("“retries” has no effect");
     expect(screen.queryByRole("button", { name: /^Use/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show" }));
 
@@ -153,9 +153,13 @@ describe("more than one", () => {
       `${NODE}    colour: red\n`,
     );
     const { store } = await openFile(text);
-    await user.click(await screen.findByRole("button", { name: "Show" }));
+    expect(
+      await screen.findByText("2 lines of it have no effect. Your next change removes them."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Check the design file" });
+    expect(dialog).toHaveTextContent("These lines have no effect.");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
     await user.click(within(dialog).getByRole("button", { name: "Use timeoutMs" }));
 

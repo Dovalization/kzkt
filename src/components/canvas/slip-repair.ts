@@ -124,7 +124,7 @@ const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
   }
   const question = nearestName === undefined ? "" : ` Did you mean ${nearestName}?`;
   return {
-    title: `Nothing reads “${written}”`,
+    title: `“${written}” has no effect`,
     description: `It is in the file, at ${place}.${question} ${LINE_GOES}`,
     repairLabel: canRepair ? `Use ${nearestName ?? ""}` : undefined,
   };
@@ -140,7 +140,7 @@ export const buildSlipMessage = (slips: readonly FileSlip[], board: Board): Slip
     description:
       unreadCount === 0
         ? "Requests enter at nodes that are not in the design."
-        : `Nothing reads ${plural(unreadCount, "line", "lines")} of it. Your next change removes ${unreadCount === 1 ? "it" : "them"}.`,
+        : `${plural(unreadCount, "line", "lines")} of it ${unreadCount === 1 ? "has" : "have"} no effect. Your next change removes ${unreadCount === 1 ? "it" : "them"}.`,
     repairLabel: undefined,
   };
 };
