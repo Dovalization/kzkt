@@ -1,7 +1,7 @@
 import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
-import { loadGit, readChanges, readFileAt } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges, readChangesOf, readFileAt } from "@/workspace/storage/working-tree";
 
 import type { FileChange } from "@/workspace/status";
 import type { TreeFile } from "@/workspace/storage/tree-files";
@@ -78,9 +78,9 @@ export const commitInTurn = async (
   const dir = toRepositoryRoot(id);
 
   const head = await readHeadOid(workspaceId, id);
-  const changes = (await readChanges(workspaceId, id)).filter(
-    ({ path }) => onlyPath === undefined || path === onlyPath,
-  );
+  const changes = await (onlyPath === undefined
+    ? readChanges(workspaceId, id)
+    : readChangesOf(workspaceId, id, onlyPath));
   if (changes.length === 0) return undefined;
 
   await changes.reduce(async (done, change) => {

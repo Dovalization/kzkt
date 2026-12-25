@@ -97,6 +97,10 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
       calls.write += 1;
       await actual.writeFile(...args);
     },
+    readChanges: async (...args: Parameters<typeof actual.readChanges>) => {
+      calls.status += 1;
+      return await actual.readChanges(...args);
+    },
   };
 });
 /** A log whose commits are not on disk yet reads as empty, and so counts nothing. */
@@ -118,7 +122,7 @@ vi.mock("@/workspace/storage/rebase", async (importActual) => {
   };
 });
 /** How often each count walked the histories, and how often the design was written. */
-const calls = vi.hoisted(() => ({ ahead: 0, behind: 0, write: 0 }));
+const calls = vi.hoisted(() => ({ ahead: 0, behind: 0, write: 0, status: 0 }));
 vi.mock("@/workspace/storage/refs", async (importActual) => {
   const actual = await importActual<typeof RefsModule>();
   return {
@@ -694,6 +698,7 @@ describe("two people who work on two designs of one repository", () => {
     await vi.waitFor(() => {
       expect(board.seen.at(-1)?.changes).toEqual([{ path: DESIGN, kind: "modified" }]);
     });
+    await board.binding.readAgain();
     expect(board.seen.at(-1)?.otherChanges).toEqual([{ path: OTHER, kind: "modified" }]);
     await board.binding.commit("Mine here");
 
@@ -1089,6 +1094,64 @@ describe("work that writes over the files, asked for while the panel does not kn
 });
 
 describe("the cost of an edit", () => {
+  it("is a look at its own design, and at no other file", async () => {
+    const { binding, home, seen, design, toText, setLabel, expectOnDisk } = await mount();
+    const other = "orders.design.yaml";
+    await writeFile(home.workspaceId, home.repositoryId, other, toText(design));
+    await binding.readAgain();
+    const before = calls.status;
+
+    for (const label of ["one", "two"]) {
+      setLabel(label);
+      await expectOnDisk(label);
+      await vi.waitFor(() => expect(seen.at(-1)?.uncommittedText).toContain(label));
+    }
+    expect(calls.status).toBe(before);
+    expect(seen.at(-1)).toMatchObject({
+      state: "uncommitted",
+      changes: [{ path: DESIGN, kind: "modified" }],
+      otherChanges: [{ path: other, kind: "added" }],
+    });
+    binding.stop();
+  });
+
+  it("ends with no change where the text is as it was committed", async () => {
+    const { binding, store, seen, setLabel, expectOnDisk } = await mount();
+    setLabel("one");
+    await expectOnDisk("one");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    store.getState().undo();
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("saved"));
+    expect(seen.at(-1)).toMatchObject({ changes: [], uncommittedText: undefined });
+    binding.stop();
+  });
+
+  it("is a look at everything where another tab has moved the branch", async () => {
+    const { binding, home, seen, setLabel, expectOnDisk } = await mount();
+    const { branch } = await import("isomorphic-git");
+    const at = await openRepository(home.workspaceId, home.repositoryId);
+    await branch({ ...at, ref: "sale", checkout: true });
+
+    setLabel("one");
+    await expectOnDisk("one");
+    await vi.waitFor(() => expect(seen.at(-1)?.branch).toBe("sale"));
+    expect(seen.at(-1)?.branches).toContain("sale");
+    binding.stop();
+  });
+
+  it("compares with the last commit, also straight after it", async () => {
+    const { binding, seen, setLabel, expectOnDisk } = await mount();
+    setLabel("one");
+    await expectOnDisk("one");
+    await binding.commit("One");
+    expect(seen.at(-1)?.changes).toEqual([]);
+    setLabel("two");
+    await vi.waitFor(() => expect(seen.at(-1)?.changes).toHaveLength(1));
+    setLabel("one");
+    await vi.waitFor(() => expect(seen.at(-1)?.changes).toEqual([]));
+    binding.stop();
+  });
+
   it("is no walk of the history, until a commit or a fetch moves a branch", async () => {
     const { binding, seen, design, toText, pushTheirs, setLabel, expectOnDisk } = await mount();
     setLabel("one");

@@ -242,10 +242,8 @@
     "src/components/canvas/repository-binding.ts": {
       "basedOn": 1,
       "designText": 1,
-      "draftLines": 1,
       "name": 1,
-      "origin": 1,
-      "rememberHead": 1
+      "origin": 1
     },
     "src/components/canvas/repository-snapshot.ts": {
       "initialSnapshot": 1

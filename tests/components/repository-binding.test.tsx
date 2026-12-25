@@ -1044,6 +1044,37 @@ describe("when the remote has moved", () => {
   });
 });
 
+describe("sending another branch", () => {
+  it("keeps the change that an edit made while everything was read again", async () => {
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    const { store, binding, seen, nodeId } = await bound();
+    await binding.startBranch("plan");
+    await binding.switchTo("main");
+
+    const reading = { goOn: () => {} };
+    const isReached = new Promise<void>((resolve) => {
+      held.reached = resolve;
+    });
+    held.gate = new Promise((resolve) => {
+      reading.goOn = resolve;
+    });
+    const sent = binding.sendBranch("plan");
+    await isReached;
+    held.gate = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    reading.goOn();
+    await sent;
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    binding.stop();
+  });
+});
+
 describe("a branch that cannot be deleted", () => {
   it("refuses the branch that the board is on, and names it", async () => {
     const { binding } = await bound();

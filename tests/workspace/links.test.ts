@@ -121,6 +121,14 @@ describe("a link in a repository", () => {
     expect(await readChanges(workspace, OURS)).toEqual([]);
   });
 
+  it("is not in a commit of its own path either", async () => {
+    const { workspace, listHead } = await mount();
+    for (const path of ["linked.design.yaml", "borrowed/plan.design.yaml"]) {
+      expect(await commit(workspace, OURS, "One", AUTHOR, path)).toBeUndefined();
+    }
+    expect(await listHead()).toEqual(COMMITTED);
+  });
+
   it.each(["linked.design.yaml", "borrowed/plan.design.yaml", "borrowed/new.design.yaml"])(
     "takes no write, no move and no removal: %s",
     async (path) => {

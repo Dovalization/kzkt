@@ -199,6 +199,34 @@ export const findBranchesHolding = async (
   return found.filter((branch) => branch !== undefined);
 };
 
+/** What git calls a file with this text. */
+export const toBlobOid = async (text: string): Promise<string> => {
+  const { hashBlob } = await loadGit();
+  return (await hashBlob({ object: new TextEncoder().encode(text) })).oid;
+};
+
+/** A file at a commit, with the name that git gives its content. `undefined` where the commit has none. */
+export const readBlobAt = async (
+  workspaceId: string,
+  id: RepositoryId,
+  commitOid: string,
+  path: string,
+): Promise<{ oid: string; text: string } | undefined> => {
+  const { Errors, readBlob } = await loadGit();
+  const found = await readBlob({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    oid: commitOid,
+    filepath: path,
+  }).catch((error: unknown) => {
+    if (error instanceof Errors.NotFoundError) return undefined;
+    throw error;
+  });
+  return found === undefined
+    ? undefined
+    : { oid: found.oid, text: new TextDecoder().decode(found.blob) };
+};
+
 /**
  * What a file said at a particular commit.
  *
@@ -330,6 +358,24 @@ const readWorkingBlobs = async (
   );
 
   return new Map(hashed);
+};
+
+/** Whether one file differs from the last commit, with no look at any other. A link never does. */
+export const readChangesOf = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<FileChange[]> => {
+  if ((await findLinkOn(workspaceId, id, path)) !== undefined) return [];
+  const { resolveRef } = await loadGit();
+  const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const head = await resolveRef({ ...disk, ref: "HEAD" }).catch(() => undefined);
+  const [blob, text] = await Promise.all([
+    head === undefined ? undefined : readBlobAt(workspaceId, id, head, path),
+    readFile(workspaceId, id, path),
+  ]);
+  const working = text === undefined ? undefined : await toBlobOid(text);
+  return toChanges([{ path, committed: blob?.oid, working }]);
 };
 
 export const readChanges = async (workspaceId: string, id: RepositoryId): Promise<FileChange[]> => {

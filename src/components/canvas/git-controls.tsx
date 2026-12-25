@@ -204,7 +204,11 @@ export function GitControls() {
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
-    if (open) return;
+    if (open) {
+      // An edit looks at its own design only, and the panel lists the others too.
+      void repository?.readAgain();
+      return;
+    }
     setIsListOpen(false);
     setIsPublishReturn(false);
   };
