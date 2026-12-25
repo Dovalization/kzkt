@@ -133,20 +133,20 @@ const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] =>
   return [...issues.values()];
 };
 
-/** The severity and the first place on one line, each other place under it, then the claim. */
+/** The severity, the title and the rule id on the first line, then each place, then the claim. */
 const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: Paint): string => {
   const [annotation] = places;
   if (annotation === undefined) return "";
   const severity = annotation.severity.padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
-  const [first = "", ...others] = new Set(places.map(formatPlace));
+  const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}`;
   const claim =
-    `${annotation.message} ${paint(`(${annotation.ruleId})`, "dim")}` +
+    annotation.message +
     formatReportOnlyNote(report, annotation.ruleId) +
     (annotation.profile === undefined ? "" : ` [${annotation.profile}]`);
   return [
-    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${first}`,
-    ...others.map((place) => `${indent}${place}`),
+    wrap(heading, `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  `, indent),
+    ...[...new Set(places.map(formatPlace))].map((place) => `${indent}${place}`),
     wrap(claim, indent),
   ].join("\n");
 };
