@@ -4,6 +4,7 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { signInWithGitHub, signInWithSso } from "@/app/actions";
+import { sceneHref } from "@/app/scenes";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { AppHeader } from "@/components/ui/app-header";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   title: "Sign in",
 };
 
-/** A value that is not a path on this site falls back to `/` rather than failing the page. */
+/** A value that is not a path on this site falls back to the menu rather than failing the page. */
 const SignInSearchParams = z.object({
   callbackUrl: SignInReturn.optional(),
   error: z.string().optional(),
@@ -46,7 +47,7 @@ interface SignInPageProps {
  * Auth.js routes here via `pages.signIn`, and `proxy.ts` sends every
  * unauthenticated request to a gated route here too, with `callbackUrl` set to
  * wherever they were headed — bound into the form action below so signing in
- * lands back there instead of always at `/`.
+ * lands back there instead of always at the menu.
  *
  * No "auth unconfigured" branch: `auth.config.ts` throws at import unless
  * GitHub is configured or the developer sign-in is armed, so this page always
@@ -56,7 +57,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
   const { callbackUrl: addressed, error } = parsed.success ? parsed.data : {};
   const isRefused = error === REFUSED_SIGN_IN;
-  const callbackUrl = addressed ?? (isRefused ? await readKeptAddress() : undefined) ?? "/";
+  const homeHref = sceneHref.menu();
+  const callbackUrl = addressed ?? (isRefused ? await readKeptAddress() : undefined) ?? homeHref;
   const sso = toSsoConfig(env);
   const isGitHubConfigured =
     toGitProviderClient(env, "github", findClientHost(env, "github")) !== undefined;
@@ -115,7 +117,10 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           local development: two sessions without two GitHub accounts. */}
         {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl} />}
 
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        <Link
+          href={homeHref}
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
           Back to Home
         </Link>
       </main>

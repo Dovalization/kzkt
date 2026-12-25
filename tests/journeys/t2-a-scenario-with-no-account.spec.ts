@@ -45,7 +45,7 @@ test.describe("a visitor", () => {
   });
 
   test("opens a scenario from the menu, submits it, and then sees the issues", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/home");
     await page
       .getByRole("listitem")
       .filter({ hasText: SCENARIO_TITLE })

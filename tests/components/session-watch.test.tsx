@@ -1,12 +1,14 @@
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { openHomeAfterSignOut } from "@/components/auth/open-home-after-sign-out";
+import { openMenuAfterSignOut } from "@/components/auth/open-menu-after-sign-out";
 import { SessionWatch } from "@/components/auth/session-watch";
 import { announceSignOut } from "@/workspace/storage/sign-out";
 import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
-vi.mock("@/components/auth/open-home-after-sign-out", () => ({ openHomeAfterSignOut: vi.fn() }));
+vi.mock("@/components/auth/open-menu-after-sign-out", () => ({
+  openMenuAfterSignOut: vi.fn(),
+}));
 vi.mock("@/workspace/storage/sign-out", () => ({
   announceSignOut: vi.fn(),
   subscribeToSignOut: () => () => undefined,
@@ -29,7 +31,7 @@ const showTab = () => {
 const waitForAnswer = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
-  vi.mocked(openHomeAfterSignOut).mockClear();
+  vi.mocked(openMenuAfterSignOut).mockClear();
   vi.mocked(announceSignOut).mockClear();
 });
 
@@ -52,18 +54,18 @@ describe("a tab whose session ended without the account menu", () => {
     render(<SessionWatch workspaceId="ada" />);
 
     await waitFor(() => {
-      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
+      expect(openMenuAfterSignOut).toHaveBeenCalledTimes(1);
     });
     expect(fetchSession).toHaveBeenCalledTimes(1);
   });
 
-  it("signs out and loads the start page afresh when it becomes visible", async () => {
+  it("signs out and loads the menu afresh when it becomes visible", async () => {
     const fetchSession = await mountThenEndSession();
 
     showTab();
 
     await waitFor(() => {
-      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
+      expect(openMenuAfterSignOut).toHaveBeenCalledTimes(1);
     });
     expect(announceSignOut).toHaveBeenCalledWith("ada");
     expect(fetchSession).toHaveBeenCalledWith("/api/auth/session", { cache: "no-store" });
@@ -75,7 +77,7 @@ describe("a tab whose session ended without the account menu", () => {
     announceIfUnauthorized(401);
 
     await waitFor(() => {
-      expect(openHomeAfterSignOut).toHaveBeenCalledTimes(1);
+      expect(openMenuAfterSignOut).toHaveBeenCalledTimes(1);
     });
   });
 });
@@ -88,7 +90,7 @@ describe("a tab whose session is still there", () => {
     showTab();
     await waitForAnswer();
 
-    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
+    expect(openMenuAfterSignOut).not.toHaveBeenCalled();
     expect(announceSignOut).not.toHaveBeenCalled();
   });
 
@@ -99,7 +101,7 @@ describe("a tab whose session is still there", () => {
     await waitForAnswer();
 
     expect(fetchSession).toHaveBeenCalledTimes(1);
-    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
+    expect(openMenuAfterSignOut).not.toHaveBeenCalled();
   });
 
   it("stays where it is when the question itself fails", async () => {
@@ -112,6 +114,6 @@ describe("a tab whose session is still there", () => {
     showTab();
     await waitForAnswer();
 
-    expect(openHomeAfterSignOut).not.toHaveBeenCalled();
+    expect(openMenuAfterSignOut).not.toHaveBeenCalled();
   });
 });

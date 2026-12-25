@@ -23,6 +23,7 @@ describe("isExemptRoute", () => {
 
   it("exempts the menu, which describes the product rather than doing its work", () => {
     expect(isExemptRoute("/")).toBe(true);
+    expect(isExemptRoute("/home")).toBe(true);
   });
 
   /**

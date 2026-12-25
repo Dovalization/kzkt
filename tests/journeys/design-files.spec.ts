@@ -265,7 +265,7 @@ test.describe("local designs kept before they were encrypted", () => {
 });
 
 test.describe("a sign-out in another tab", () => {
-  test("sends each tab of the account to the start page, and keeps what was typed there", async ({
+  test("sends each tab of the account to the menu, and keeps what was typed there", async ({
     page,
   }) => {
     await emptyWorkspace(page);
@@ -289,7 +289,7 @@ test.describe("a sign-out in another tab", () => {
     await menu.getByRole("menuitem", { name: "Sign out" }).click();
 
     for (const tab of [page, connections]) {
-      await tab.waitForURL((url) => url.pathname === "/");
+      await tab.waitForURL((url) => url.pathname === "/home");
       await expect(tab.getByRole("button", { name: /^Account:/ })).toBeHidden();
       await expect(tab.getByText("Sign in with GitHub")).toBeVisible();
     }
@@ -329,9 +329,9 @@ test.describe("a sign-out in another tab", () => {
       await route.fulfill({ response: answer });
       late.hasArrived = true;
     });
-    // The start page waits, so that the late answer arrives while the old page is still there.
+    // The menu waits, so that the late answer arrives while the old page is still there.
     await menu.route(
-      (url) => url.pathname === "/",
+      (url) => url.pathname === "/home",
       async (route) => {
         await expect.poll(() => late.hasArrived).toBe(true);
         await route.continue();
@@ -341,12 +341,12 @@ test.describe("a sign-out in another tab", () => {
     await menu.goto("/designs");
     await menu.getByRole("button", { name: /^Account:/ }).click();
     await menu.getByRole("menuitem", { name: "Sign out" }).click();
-    await menu.waitForURL((url) => url.pathname === "/");
+    await menu.waitForURL((url) => url.pathname === "/home");
     expect(late.hasArrived).toBe(true);
 
     await menu.goto(opened.address);
     await expect(menu.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
-    await menu.goto("/");
+    await menu.goto("/home");
     await expect(menu.getByText("Sign in with GitHub")).toBeVisible();
     await menu.close();
     await emptyWorkspace(page);

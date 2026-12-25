@@ -51,7 +51,7 @@ describe("the sign-in page", () => {
     kept.address = "http://localhost:3000/connections";
     await renderSignIn({});
 
-    expect(readDestination()).toBe("/");
+    expect(readDestination()).toBe("/home");
   });
 
   it("says that GitHub did not sign the person in", async () => {

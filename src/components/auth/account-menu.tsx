@@ -10,8 +10,8 @@ import { sceneHref } from "@/app/scenes";
 import { askWhetherSignedIn } from "@/components/auth/ask-whether-signed-in";
 import {
   forgetKeysOnceWritten,
-  openHomeAfterSignOut,
-} from "@/components/auth/open-home-after-sign-out";
+  openMenuAfterSignOut,
+} from "@/components/auth/open-menu-after-sign-out";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +43,7 @@ interface AccountMenuProps {
  * and nothing about a `User` crosses the boundary except what is drawn.
  *
  * `useTransition` for signing out, so the pending flag cannot fall out of step
- * with the work. The page loads `/` afresh once the action returns, so the reset only
+ * with the work. The page loads the menu afresh once the action returns, so the reset only
  * matters on a failure path.
  */
 export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProps) {
@@ -54,7 +54,7 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
 
   const handleSignOut = () => {
     startSignOut(async () => {
-      // Other tabs load the start page when they hear of it, so they hear only of a sign-out that
+      // Other tabs load the menu when they hear of it, so they hear only of a sign-out that
       // happened. This tab forgets its keys and names also when the server gave no answer.
       try {
         await signOutOfAccount();
@@ -70,7 +70,7 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
       announceSignOut(workspaceId);
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's
       // open store and its index of the account's local designs in memory.
-      await openHomeAfterSignOut();
+      await openMenuAfterSignOut();
     });
   };
 

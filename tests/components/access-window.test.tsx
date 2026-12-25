@@ -43,11 +43,11 @@ describe("the access window", () => {
     ["Cancel", async () => userEvent.click(screen.getByRole("button", { name: "Cancel" }))],
     ["X", async () => userEvent.click(screen.getByRole("button", { name: "Close" }))],
     ["Escape", async () => userEvent.keyboard("{Escape}")],
-  ])("goes to the start page on %s, because nothing is behind it", async (_way, leave) => {
+  ])("goes to the menu on %s, because nothing is behind it", async (_way, leave) => {
     openWindow();
 
     await leave();
 
-    expect(push).toHaveBeenCalledWith("/");
+    expect(push).toHaveBeenCalledWith("/home");
   });
 });

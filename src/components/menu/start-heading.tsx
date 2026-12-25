@@ -15,7 +15,7 @@ interface StartHeadingProps {
 }
 
 /**
- * The title of the start page: a question for a person with no design, and "Your designs" for one
+ * The title of the menu: a question for a person with no design, and "Your designs" for one
  * who has a design.
  *
  * Both are on the page, and the mark on the root element shows one. The head script sets the mark

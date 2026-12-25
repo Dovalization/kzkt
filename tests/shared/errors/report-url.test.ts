@@ -49,6 +49,7 @@ describe("buildReportUrl", () => {
 describe("toRoutePattern", () => {
   it.each([
     ["/", "/"],
+    ["/home", "/home"],
     ["/designs", "/designs"],
     ["/designs/new", "/designs/new"],
     ["/designs/local/public/checkout", "/designs/local/public/[name]"],

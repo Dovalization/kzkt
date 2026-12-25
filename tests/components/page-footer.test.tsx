@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PageFooter } from "@/components/ui/page-footer";
 import { buildVersionMetadata, formatShortSha } from "@/shared/lib/version";
 
-describe("the foot of the start page", () => {
+describe("the foot of the menu", () => {
   it("shows the first seven characters of the commit", () => {
     render(<PageFooter commitSha="0d17ea93c5e1f0a8b2d4e6f7a9b1c3d5e7f90123" />);
 

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
-import { isLeavingAfterSignOut } from "@/components/auth/open-home-after-sign-out";
+import { isLeavingAfterSignOut } from "@/components/auth/open-menu-after-sign-out";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { readFileChangedAtMs } from "@/workspace/storage/history";
 import { readFile } from "@/workspace/storage/working-tree";

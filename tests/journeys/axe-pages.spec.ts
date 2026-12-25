@@ -85,7 +85,13 @@ test.describe("the pages a visitor reaches", () => {
   test("fit the width of a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
 
-    for (const path of ["/", "/designs/import", "/scenarios", "/scenarios/checkout.fan-out"]) {
+    for (const path of [
+      "/",
+      "/home",
+      "/designs/import",
+      "/scenarios",
+      "/scenarios/checkout.fan-out",
+    ]) {
       await page.goto(path);
       // A board starts its solve workers after the load, and Playwright never sees their files end.
       if (path.startsWith("/scenarios/")) await waitForBoard(page);
@@ -97,7 +103,7 @@ test.describe("the pages a visitor reaches", () => {
   });
 
   test("have no violation on a page with no board", async ({ page }) => {
-    for (const path of ["/", "/designs/import", "/sign-in", "/scenarios"]) {
+    for (const path of ["/home", "/designs/import", "/sign-in", "/scenarios"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await expectNoViolations(page, path);
@@ -152,7 +158,7 @@ test.describe("the pages a visitor reaches", () => {
     await expectNoViolations(page, "the window of a new design");
     await createFromWindow(page);
 
-    await page.goto("/");
+    await page.goto("/home");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("status", { name: "Reading recent designs" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Continue" })).toBeVisible();
