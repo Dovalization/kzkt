@@ -752,7 +752,7 @@ its own terms, to rounding, and `tests/simulation/derivation-arithmetic.test.ts`
 | A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                                 | `walk.ts` `CycleSeed`                     |
 | Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                         | `graph.ts` `hasLatencyConverged`          |
 | Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                                 | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing, and so is one whose wait is above 64 laps                       | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
 
 At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction for the
 served rate. It is in the unsafe direction for a caller whose pool waits on the node. The refused
@@ -977,8 +977,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 25 have a repair, and the repair of item 12 was
-declined. The other 38 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 64 items, 26 have a repair, and the repair of item 12 was
+declined. The other 37 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33 and 43 each have a repair for one of their
 forms.
 
@@ -1472,14 +1472,15 @@ probes and the prototypes are kept outside the repository.
     timeout. The system figures of that design now read 10.998 ms and 60.997 ms at 10⁸ and
     10⁹ ms. Before, they read 1.0 ms, the front end's own time. No starter figure moved.
 
-49. A cycle with no timeout can show Infinity and NaN, under the wrong issue — §4. In a random
-    design with a cycle, the system p99 is not finite (`null` in JSON). Four nodes have a queueing
-    time that is not a number. The only finding is `solve.oscillates`. In another design
-    the issue is `solve.still-converging`, and its text says that the figures are close. The
-    issue for a cycle with no bound fires only where `unsettledCycleNodeIds` is not empty
-    (`solve.ts`). Here it is empty. In 120,006 solves of random designs, 50 have a system p99 that
-    is not finite. Each one that the review checked has a cycle. Found on 2026-12-21, with
-    random designs. Open.
+49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong issue.~~ **Fixed** — §4,
+    on 2026-12-25. Where the calls of a cycle multiply, each round multiplies its wait too. After 64
+    rounds the system p99 was not finite, or it was millions of years. The only issue was about
+    the load, because the solve looked for an endless wait only where the load settled. Now a cycle
+    whose load did not settle gets a test of its own. A lap in each round adds at most one lap to the
+    wait. So a wait above 64 laps grew faster, and nothing limits it. The solve then gives the wait
+    of one lap and the issue "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
+    designs, 108 change, and none of them settles before or after. 10 had a figure that was not
+    finite, and none has now.
 
 50. A parallel fan-out into a loaded target: the wait of the target reads up to 64% low — §2.1.
     The model takes the arrivals at each node as Poisson (`POISSON_ARRIVAL_VARIABILITY` in
