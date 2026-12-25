@@ -5,6 +5,7 @@ import {
   createRateLimiter,
   isWithinSizeCap,
   MAX_BODY_BYTES,
+  toAnswerType,
 } from "@/git-provider/git-proxy";
 
 /**
@@ -212,5 +213,16 @@ describe("a path that goes out is exactly the path that was checked", () => {
     expect(refs("gitlab.com", "group", "sub.group", "project.git", "info", "refs")?.pathname).toBe(
       "/group/sub.group/project.git/info/refs",
     );
+  });
+});
+
+describe("the type that an answer goes out with", () => {
+  it("is git's own only where that is all that the header says", () => {
+    const git = "application/x-git-upload-pack-result";
+
+    expect(toAnswerType(git)).toBe(git);
+    for (const type of [`text/html,${git}`, `${git}, text/html`, "text/html"]) {
+      expect(toAnswerType(type)).toBe("text/plain; charset=utf-8");
+    }
   });
 });

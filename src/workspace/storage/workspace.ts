@@ -390,7 +390,7 @@ export const publishTo = async (
   } catch (error) {
     await removeOrigin(workspaceId, id);
     // The histories have no commit in common, so a second try is refused in the same way.
-    const isInUse = toAppError(error).code === "newer-commits";
+    const isInUse = ["newer-commits", "unrelated-history"].includes(toAppError(error).code);
     throw isInUse ? new AppFailure("repository-in-use", { branch }) : error;
   }
 
