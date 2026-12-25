@@ -1,6 +1,7 @@
 import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
+import { ZOOM_RANGE } from "@/board/camera";
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { buildBodyRows, getMeterReading, ROWS } from "@/board/node-figures";
 import { getLabelPoint, LABEL_WIDTH, NAME_LINE_HEIGHT } from "@/board/node-geometry";
@@ -168,6 +169,8 @@ export const renderLabels = (
   /** How much this zoom lets a card say. Nothing here is drawn at `shape`. */
   tier: DetailTier,
   showsHeadline = false,
+  /** How visible each card's words and figures are, 0 to 1. */
+  getWordsLevel: (nodeId: string) => number = () => 1,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -194,7 +197,20 @@ export const renderLabels = (
       pool.set(renderable.id, labels);
     }
 
+    const words = getWordsLevel(renderable.id);
+    getTexts(labels).forEach((text) => {
+      text.alpha = words;
+    });
+
     const { position } = renderable;
+    // Smaller than the board lets anyone zoom, which only a watched board draws, the floored text
+    // would be wider than its card: the card keeps its shape and its icon and says nothing.
+    if (projector.getScaleAt(position) < ZOOM_RANGE.min) {
+      getTexts(labels).forEach((text) => {
+        text.visible = false;
+      });
+      return;
+    }
     // Floored, so text on a node at the far end of a zoomed-out board stays legible
     // rather than collapsing into a smear.
     const scale = Math.max(0.35, projector.getScaleAt(position));
@@ -305,9 +321,9 @@ export const renderLabels = (
       const fontWeight = isCountRow ? "700" : "400";
       if (label.style.fontWeight !== fontWeight) label.style.fontWeight = fontWeight;
 
-      label.alpha = readingAlpha;
-      limit.alpha = readingAlpha;
-      value.alpha = readingAlpha;
+      label.alpha = readingAlpha * words;
+      limit.alpha = readingAlpha * words;
+      value.alpha = readingAlpha * words;
 
       // Blanked rather than left holding whatever it last showed, which is what a node
       // recovering from saturation would otherwise do with its vacated fault rows.

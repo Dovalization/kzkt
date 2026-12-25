@@ -284,6 +284,8 @@ export interface IconPlacement {
   icon: ResolvedIcon;
   centre: Point;
   radiusPx: number;
+  /** How visible the icon is, 0 to 1; absent is fully. */
+  opacityShare?: number;
 }
 
 /**
@@ -347,6 +349,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 
     entry.graphics.position.set(centre.x, centre.y);
     entry.graphics.scale.set(getIconScale(radiusPx, icon));
+    entry.graphics.alpha = placement.opacityShare ?? 1;
   });
 };
 

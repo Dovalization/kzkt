@@ -155,3 +155,74 @@ describe("the colour of a card's status word", () => {
     expect(rows[FIRST_FIGURE_ROW]?.value.style.fill).toBe(PALETTE.label);
   });
 });
+
+describe("a card's words under the light", () => {
+  const renderCard = (getWordsLevel?: (nodeId: string) => number) => {
+    const pool = new Map<string, NodeLabels>();
+    const node: RenderableNode = {
+      id: "api",
+      position: { x: 0, y: 0 },
+      label: undefined,
+      component: COMPONENT_REGISTRY.get("app-server"),
+      replicas: 2,
+      nominalRps: 6000,
+      autoscales: false,
+      state: buildState({}),
+    };
+    const projector = buildProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
+    renderLabels(() => new Container(), pool, projector, [node], "detail", false, getWordsLevel);
+    const labels = pool.get("api");
+    return labels
+      ? [labels.label, labels.meter, ...labels.rows.flatMap((row) => [row.label, row.value])]
+      : [];
+  };
+
+  it("are all there with no light", () => {
+    const texts = renderCard();
+    expect(texts.length).toBeGreaterThan(0);
+    texts.forEach((text) => expect(text.alpha).toBe(1));
+  });
+
+  it("are gone on a card whose words are dark", () => {
+    const texts = renderCard(() => 0);
+    expect(texts.length).toBeGreaterThan(0);
+    texts.forEach((text) => expect(text.alpha).toBe(0));
+  });
+
+  it("follow a level between the two", () => {
+    const texts = renderCard(() => 0.4);
+    texts.forEach((text) => expect(text.alpha).toBeCloseTo(0.4));
+  });
+});
+
+describe("a card drawn smaller than the board can zoom to", () => {
+  const renderAt = (zoom: number) => {
+    const pool = new Map<string, NodeLabels>();
+    const node: RenderableNode = {
+      id: "api",
+      position: { x: 0, y: 0 },
+      label: undefined,
+      component: COMPONENT_REGISTRY.get("app-server"),
+      replicas: 2,
+      nominalRps: 6000,
+      autoscales: false,
+      state: buildState({}),
+    };
+    const projector = buildProjector({ ...DEFAULT_CAMERA, zoom }, { width: 1600, height: 1000 });
+    renderLabels(() => new Container(), pool, projector, [node], "shape", true);
+    const labels = pool.get("api");
+    return labels ? [labels.label, labels.headline, labels.headlineCaption] : [];
+  };
+
+  it("says nothing, so its name and figure do not spill over its shape", () => {
+    const texts = renderAt(0.2);
+    expect(texts.length).toBe(3);
+    texts.forEach((text) => expect(text.visible).toBe(false));
+  });
+
+  it("keeps its name and figure at the smallest zoom the board allows", () => {
+    const texts = renderAt(0.3);
+    expect(texts.length).toBe(3);
+    texts.forEach((text) => expect(text.visible).toBe(true));
+  });
+});
