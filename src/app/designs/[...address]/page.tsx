@@ -13,11 +13,12 @@ import { findReachedRepository, isUnreachable } from "@/app/designs/[...address]
 import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { AccessStep } from "@/components/git-provider/access-step";
+import { AccessWindow } from "@/components/git-provider/access-window";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
-import { Unreachable } from "@/components/git-provider/unreachable";
+import { HostNotAnswering } from "@/components/git-provider/unreachable";
+import { CutText } from "@/components/ui/cut-text";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
@@ -194,7 +195,12 @@ interface UnreachedViewProps {
 /** An address that this person cannot open now, and what they can do about it. */
 function UnreachedView({ unreached, design, host, projectPath, workspaceId }: UnreachedViewProps) {
   const { gitProvider } = unreached;
-  const subject = design === undefined ? "repository" : "design";
+  const providerName = GIT_PROVIDER_NAME[gitProvider];
+  const accessSubject =
+    design === undefined
+      ? { kind: "repository" as const, name: projectPath, detail: host }
+      : { kind: "design" as const, name: design, detail: projectPath };
+
   // Work that was never pushed is still in this browser, whatever the Git provider lets the person see.
   const unpushedCommits = (
     <UnpushedCommits
@@ -204,39 +210,62 @@ function UnreachedView({ unreached, design, host, projectPath, workspaceId }: Un
     />
   );
 
-  if (unreached.reason === "not-connected") {
-    const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
+  if (unreached.reason === "no-answer") {
     return (
-      <AccessStep
-        title={`${connectLabel} to open this ${subject}`}
-        step={{ kind: "connect", gitProvider, host, label: connectLabel }}
+      <HostNotAnswering gitProvider={gitProvider} host={host}>
+        {unpushedCommits}
+      </HostNotAnswering>
+    );
+  }
+
+  if (unreached.reason === "not-connected") {
+    return (
+      <AccessWindow
+        title={`Connect ${providerName}`}
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        step={{ kind: "connect", gitProvider, host, label: "Connect" }}
+        note={`${providerName} asks you to allow this. The ${accessSubject.kind} opens here after that.`}
       >
         {unpushedCommits}
-      </AccessStep>
+      </AccessWindow>
     );
   }
 
   if (unreached.reason === "not-listed") {
-    const choice = {
-      kind: "choose-repositories",
-      gitProvider,
-      host,
-      label: "Add repositories",
-    } as const;
-    return (
-      <AccessStep
-        title="No access to this repository"
-        step={unreached.canChooseRepositories ? choice : undefined}
+    const choice = { kind: "choose-repositories", gitProvider, host, label: "Add" } as const;
+    return unreached.canChooseRepositories ? (
+      <AccessWindow
+        title="Add repositories"
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        step={choice}
+        note={`On ${providerName}, you select the repositories to add. If this one is not there, you have no access to it.`}
       >
         {unpushedCommits}
-      </AccessStep>
+      </AccessWindow>
+    ) : (
+      <AccessWindow
+        title="No access to this repository"
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        note="Your connection does not list this repository. You may have no access to it."
+      >
+        {unpushedCommits}
+      </AccessWindow>
     );
   }
 
   return (
-    <Unreachable reason={unreached.reason} gitProvider={gitProvider} host={host}>
+    <AccessWindow
+      title={`Reconnect ${providerName}`}
+      gitProvider={gitProvider}
+      subject={accessSubject}
+      step={{ kind: "connect", gitProvider, host, label: "Reconnect" }}
+      note="The connection has expired. Nothing is lost."
+    >
       {unpushedCommits}
-    </Unreachable>
+    </AccessWindow>
   );
 }
 
@@ -264,9 +293,7 @@ async function HostView({ host, store }: HostViewProps) {
               gitProvider={connection.gitProvider}
               className="size-6 shrink-0 text-muted-foreground"
             />
-            <span title={connection.host} className="truncate">
-              {connection.host}
-            </span>
+            <CutText text={connection.host} isFocusable className="truncate" />
           </>
         }
         lede={`${gitProviderName} — designs that live in a repository, read from it and committed back to it.`}

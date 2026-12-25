@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
     throw new Error("not found");
   },
   usePathname: () => "/designs/github.com/acme/designs",
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/designs/session-store", () => ({
@@ -59,10 +60,13 @@ beforeEach(() => {
 describe.each(ADDRESSES)("%s that this person has no access to", (_name, address, subject) => {
   const work = `work of ada on ${subject} in ${ORIGIN}`;
 
-  it("names the work that is only here, where it left the list of the connection", async () => {
-    reached.answer = { reason: "not-listed", gitProvider: "github", canChooseRepositories: true };
+  it.each([
+    ["Add repositories", true],
+    ["No access to this repository", false],
+  ])("names the work that is only here, under %s", async (title, canChooseRepositories) => {
+    reached.answer = { reason: "not-listed", gitProvider: "github", canChooseRepositories };
     await openAddress([...address]);
-    expect(screen.getByRole("heading", { name: "No access to this repository" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: title })).toBeVisible();
     expect(screen.getByText(work)).toBeVisible();
   });
 

@@ -23,7 +23,7 @@ const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => 
 
 /** `assumed` in a file is the import's figure, and a line of history says so. */
 const getSourceWords = (source: string): string =>
-  source === "assumed" ? "filled in by the import" : source;
+  source === "assumed" ? "inferred by the import" : source;
 
 /**
  * What changed between two designs, as lines somebody can read. A plain module: no React, no hooks, no

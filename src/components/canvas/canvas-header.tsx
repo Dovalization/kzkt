@@ -3,6 +3,8 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { Pencil } from "lucide-react";
 
 import { AppHeader } from "@/components/ui/app-header";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useIsCut } from "@/components/ui/use-is-cut";
 
 import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
@@ -130,6 +132,7 @@ function DocumentTitle({ title }: { title: string }) {
   }, []);
   useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
+  const [titleRef, isTitleCut] = useIsCut<HTMLSpanElement>(title);
   const { inset, hasRoom } = useClearOfControls(band);
 
   useEffect(() => {
@@ -156,18 +159,28 @@ function DocumentTitle({ title }: { title: string }) {
   return (
     <div ref={band} className={centred} style={insetStyle}>
       <h1 className="flex min-w-0">
-        <button
-          type="button"
-          title={title}
-          onClick={openDialog}
-          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold text-foreground transition-colors hover:bg-accent focus-ring"
-        >
-          <span className="truncate">{title}</span>
-          <Pencil
-            aria-hidden
-            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
-          />
-        </button>
+        <Tooltip disabled={!isTitleCut}>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={openDialog}
+                className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold text-foreground transition-colors hover:bg-accent focus-ring"
+              />
+            }
+          >
+            <span ref={titleRef} className="truncate">
+              {title}
+            </span>
+            <Pencil
+              aria-hidden
+              className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
+            />
+          </TooltipTrigger>
+          <TooltipContent variant="note" side="bottom" className="wrap-anywhere">
+            {title}
+          </TooltipContent>
+        </Tooltip>
       </h1>
       <TitleAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
     </div>

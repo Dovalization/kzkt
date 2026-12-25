@@ -40,6 +40,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const LADDER_TIMEOUT_MS = 15_000;
+
 export const OnADocument: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, userEvent }) => {
@@ -143,6 +145,48 @@ export const PinnedByAScenario: Story = {
   },
 };
 
+/**
+ * The centre of the thumb moves between half a thumb from each end of the track, and each number
+ * and each pin stands on that path.
+ */
+export const MarksOnTheThumbPath: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const track = within(strip).getByRole("slider", { name: "Traffic multiplier" });
+    const getThumbCentre = (factor: number): number => {
+      const bounds = track.getBoundingClientRect();
+      const thumbWidth = parseFloat(getComputedStyle(track).getPropertyValue("--thumb")) * 16;
+      return bounds.left + thumbWidth / 2 + (factor / 16) * (bounds.width - thumbWidth);
+    };
+    const getCentre = (element: Element): number => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.left + bounds.width / 2;
+    };
+
+    for (const [text, factor] of [
+      ["0", 0],
+      ["1×", 1],
+      ["4×", 4],
+      ["16×", 16],
+    ] as const) {
+      const number = within(strip).getByText(text, { exact: true });
+      await expect(Math.abs(getCentre(number) - getThumbCentre(factor))).toBeLessThanOrEqual(1);
+    }
+
+    const pin = await within(strip).findByRole(
+      "button",
+      { name: /^[\d.]+×, where / },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    const pinFactor = parseFloat(pin.getAttribute("aria-label") ?? "");
+    const mark = pin.querySelector("span[aria-hidden] > span:last-child");
+    if (!mark) throw new Error("a pin should draw a mark");
+    await expect(Math.abs(getCentre(mark) - getThumbCentre(pinFactor))).toBeLessThanOrEqual(1);
+  },
+};
+
 /** Closed, which is how it sits in the traffic bar most of the time. */
 export const Closed: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
@@ -186,13 +230,11 @@ export const AnAssumedRate: Story = {
   decorators: [canvasHarness({ scene: importedScene() })],
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("button", { name: /^traffic,/i });
-    await expect(trigger).toHaveTextContent("filled in");
+    await expect(trigger).toHaveTextContent("inferred");
 
     await userEvent.click(trigger);
   },
 };
-
-const LADDER_TIMEOUT_MS = 15_000;
 
 /** Each class is named beside its figures, and the figure over the list of nodes is not said twice. */
 export const DetailsNameEachClass: Story = {

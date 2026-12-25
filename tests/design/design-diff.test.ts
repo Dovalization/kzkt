@@ -302,6 +302,7 @@ describe("completeness against the canonical form", () => {
     },
     removeGroup: { op: "removeGroup", groupId: "existing" },
     setTitle: { op: "setTitle", title: "Renamed" },
+    setDescription: { op: "setDescription", description: "What this is for." },
   };
 
   it.each(Object.entries(EVERY_COMMAND))(

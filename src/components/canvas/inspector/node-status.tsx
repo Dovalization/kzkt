@@ -8,12 +8,19 @@ import {
 } from "@/board/node-figures";
 import { InfoPopover } from "@/components/ui/info-hint";
 import { LoadBar } from "@/components/ui/load-bar";
-import { PanelCard, PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import {
+  PanelCard,
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardHeader,
+  PanelCardTitle,
+} from "@/components/ui/panel";
 import { formatCount, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
 import { useSolvedDesign } from "../solution-provider";
+import { placeBesideTheInspector } from "./beside-the-inspector";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { DOWN_LINE } from "./health-card-words";
@@ -21,6 +28,7 @@ import { NoValue } from "./reading";
 import { CeilingFormula } from "./reading-sources";
 import { StatusLine, StatusSection } from "./status-section";
 import { getQuietWayOut, getStatusWayOut } from "./status-way-out";
+import { useNoEndValue } from "./use-no-end-value";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
@@ -57,6 +65,8 @@ type IssuesLineProps = IssuesProps;
 
 interface StatusWordProps {
   now: HealthCellWords;
+  /** The figure at the top of the inspector, in the title bar of the panel. */
+  figure?: ReactNode;
   /** The node's load bar, under the title of the panel. */
   bar: ReactNode;
   /** What follows the meaning of the status, as the formula of what a pool can serve. */
@@ -65,6 +75,7 @@ interface StatusWordProps {
 
 interface StatusPanelProps {
   now: HealthCellWords;
+  figure?: ReactNode;
   bar: ReactNode;
   after?: ReactNode;
 }
@@ -81,16 +92,13 @@ const FIGURE_LABELS: readonly string[] = [
 ];
 
 const PANEL_PLACE = {
-  side: "left",
-  sideOffset: 12,
-  anchorSelector: "[data-slot=sidebar-container]",
+  place: placeBesideTheInspector,
   popoverClassName: "w-96 max-w-[90vw] p-3 text-sm text-popover-foreground",
 } as const;
 
 /** The status panel is a card of its own, so the popover around it draws no surface. */
 const STATUS_PANEL_PLACE = {
   ...PANEL_PLACE,
-  align: "start",
   popoverClassName: "w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0",
 } as const;
 
@@ -126,12 +134,15 @@ export function NodeStatusSection({
   const design = useSolvedDesign();
   const isWithheld = useFindingsWithheld();
 
+  const noEndValue = useNoEndValue(node.id);
   const shedTick = shedAbove < 1 ? shedAbove : undefined;
-  const utilisationFigure = hasNoAnswers(state) ? (
-    <NoValue reason={DOWN_LINE} />
-  ) : (
-    formatUtilisation(state.utilisation, shedTick)
-  );
+  const noUtilisationReason = hasNoAnswers(state) ? DOWN_LINE : noEndValue?.reason;
+  const utilisationFigure =
+    noUtilisationReason === undefined ? (
+      formatUtilisation(state.utilisation, shedTick)
+    ) : (
+      <NoValue reason={noUtilisationReason} />
+    );
   const offeredText = `${formatRps(state.offeredRps)} rps`;
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
@@ -192,6 +203,7 @@ export function NodeStatusSection({
   const word = (
     <StatusWord
       now={now}
+      figure={corner?.figure}
       bar={panelBar}
       after={
         <>
@@ -219,7 +231,7 @@ export function NodeStatusSection({
 }
 
 /** The status word opens what the status means for this node. Its issues have their own panel. */
-export function StatusWord({ now, bar, after }: StatusWordProps) {
+export function StatusWord({ now, figure, bar, after }: StatusWordProps) {
   return (
     <InfoPopover
       {...STATUS_PANEL_PLACE}
@@ -228,18 +240,19 @@ export function StatusWord({ now, bar, after }: StatusWordProps) {
       popoverLabel="Status"
       className="truncate"
     >
-      <StatusPanel now={now} bar={bar} after={after} />
+      <StatusPanel now={now} figure={figure} bar={bar} after={after} />
     </InfoPopover>
   );
 }
 
 /** The status as a card: its word in a bar of its tone, the node's load bar, and what it means. */
-function StatusPanel({ now, bar, after }: StatusPanelProps) {
+function StatusPanel({ now, figure, bar, after }: StatusPanelProps) {
   const icon = <CellIcon cell={now} className="shrink-0" />;
   return (
     <PanelCard data-slot="health-panel">
       <PanelCardHeader tone={now.tone} icon={icon}>
         <PanelCardTitle>{now.label}</PanelCardTitle>
+        {figure && <PanelCardFigure>{figure}</PanelCardFigure>}
       </PanelCardHeader>
       {bar}
       {now.detail && <PanelCardBody>{now.detail}</PanelCardBody>}

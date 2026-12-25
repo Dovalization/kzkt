@@ -8,14 +8,13 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
-import { GitBranch, GitPullRequestClosed } from "lucide-react";
+import { GitPullRequestClosed } from "lucide-react";
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import { CommitId } from "@/components/ui/commit-id";
 import {
-  DestructiveDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -34,8 +33,10 @@ import { parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
 import { COMMIT_ACTION } from "./git-panel-request";
 import { Reading } from "./inspector/reading";
+import { KeptCommitDialog } from "./kept-commit-dialog";
 import { components } from "./registry";
 import { readRepositoryError } from "./repository-origin";
+import { hasWorkUnderTheirs } from "./repository-snapshot";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { DesignFileContent } from "@/design/merge-beside";
@@ -127,6 +128,8 @@ export function ConflictDialog() {
    * already held every local commit, so nothing needed keeping.
    */
   const [kept, setKept] = useState<string | undefined>(undefined);
+  /** Other designs that both sides changed, whose changes from here are on `kept` too. */
+  const [otherDesigns, setOtherDesigns] = useState<readonly string[]>([]);
   /*
    * The divergence somebody closed the dialog over, by identity: `reconcile`
    * publishes a new object each time it runs, so pressing the sync control
@@ -156,6 +159,7 @@ export function ConflictDialog() {
       ?.takeTheirs()
       .then((taken) => {
         setKept(taken.kept);
+        setOtherDesigns(taken.otherDesigns);
         if (taken.kept === undefined)
           toast.add({ title: "Took the repository's version", type: "success" });
       })
@@ -189,11 +193,6 @@ export function ConflictDialog() {
       .finally(() => {
         setIsWorking(false);
       });
-  };
-
-  /** Closing keeps the branch: it is local, and it stays until pushed or deleted. */
-  const onKeptDialogChange = (isOpen: boolean) => {
-    if (!isOpen) setKept(undefined);
   };
 
   const onDeleteKept = (name: string) => {
@@ -249,6 +248,7 @@ export function ConflictDialog() {
       ?.replayOntoTheirs()
       .then((outcome) => {
         setKept(outcome.kept);
+        setOtherDesigns(outcome.otherDesigns);
         // The dropped ones are the point. An edit that silently did not apply
         // is the destructive failure `rebasedPatch`'s own comment names.
         toast.add({
@@ -279,70 +279,27 @@ export function ConflictDialog() {
    */
   if (kept !== undefined) {
     return (
-      <Dialog open onOpenChange={onKeptDialogChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader icon={<GitBranch aria-hidden />} tone="warning">
-            <DialogTitle>Your commit is on {kept}</DialogTitle>
-          </DialogHeader>
-          <DialogDescription>
-            <BranchName>{repository.snapshot.branch}</BranchName>
-            {/* Explicit, because the description dropped the space a line break left here. */}
-            {" is now the repository’s version. Your commit stays on that branch, in this "}
-            browser, until you push it or delete it.
-          </DialogDescription>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={isWorking}
-              onClick={() => {
-                onKeptDialogChange(false);
-              }}
-            >
-              Keep it here
-            </Button>
-            {/*
-              The same guard as the branch list's trash, because it is the same
-              loss: a commit that exists in one browser and nowhere else.
-            */}
-            <DestructiveDialog
-              trigger={
-                <Button variant="outline" disabled={isWorking}>
-                  Delete it
-                </Button>
-              }
-              title="Delete this branch?"
-              subject={{ icon: <GitBranch aria-hidden className="size-4" />, name: kept }}
-              consequences={
-                <>
-                  The commit only <BranchName>{kept}</BranchName> has goes with it. This branch is
-                  in this browser only, so there is nowhere else to remove it from and nowhere to
-                  get it back.
-                </>
-              }
-              confirmPhrase={kept}
-              confirmLabel="Delete branch"
-              pendingLabel="Deleting…"
-              onConfirm={() => {
-                onDeleteKept(kept);
-              }}
-            />
-            <Button
-              disabled={isWorking}
-              onClick={() => {
-                onPushKept(kept);
-              }}
-            >
-              Push it
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <KeptCommitDialog
+        branch={repository.snapshot.branch}
+        kept={kept}
+        otherDesigns={otherDesigns}
+        isWorking={isWorking}
+        onClose={() => {
+          setKept(undefined);
+        }}
+        onPush={() => {
+          onPushKept(kept);
+        }}
+        onDelete={() => {
+          onDeleteKept(kept);
+        }}
+      />
     );
   }
 
   if (diverged === undefined || dismissed === diverged) return null;
 
-  const { branch, changes } = repository.snapshot;
+  const { branch } = repository.snapshot;
   const theirs = parseTheirs(diverged.text, input);
   const difference = theirs ? compareSolves(solution, theirs.solution) : undefined;
 
@@ -375,7 +332,7 @@ export function ConflictDialog() {
     !isVisibleChange(difference.p99Ms) &&
     !isVisibleChange(difference.errorRate * 100, 1);
 
-  const isDirty = changes.length > 0;
+  const isDirty = hasWorkUnderTheirs(repository.snapshot);
   // A version this build cannot read is not one to take or replay onto. The
   // sentence about it says so, and the buttons agree with it.
   const cannotTakeTheirs = isWorking || isDirty || theirs === undefined;

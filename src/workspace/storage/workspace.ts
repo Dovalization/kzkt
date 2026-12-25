@@ -20,13 +20,13 @@ import {
   orWhenMissing,
 } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
+import { takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   countCommitsAhead,
   listBranches,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
   startOnBranch,
 } from "@/workspace/storage/refs";
 import {
@@ -39,6 +39,7 @@ import {
   removeOrigin,
   writeOrigin,
 } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { listWorkingPaths, loadGit, readChanges } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
@@ -312,7 +313,10 @@ export type PullResult = "updated" | "current" | "kept";
  */
 export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise<PullResult> => {
   await fetchRemote(workspaceId, id);
+  return await runInRepositoryTurn(workspaceId, id, () => takeWhatWasFetched(workspaceId, id));
+};
 
+const takeWhatWasFetched = async (workspaceId: string, id: RepositoryId): Promise<PullResult> => {
   const branch = await readCurrentBranch(workspaceId, id);
   if (branch === undefined) return "current";
 
@@ -323,9 +327,10 @@ export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise
     readRemoteReachableOids(workspaceId, id),
   ]);
   if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
-  if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
+  const isAhead = mine !== undefined && !held.has(mine);
+  if (pending.length > 0 || isAhead) return "kept";
 
-  await resetToRemoteBranch(workspaceId, id, branch);
+  await takeRemoteVersion(workspaceId, id, branch);
   return "updated";
 };
 

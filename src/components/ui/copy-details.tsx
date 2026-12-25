@@ -4,13 +4,18 @@ import { useEffect, useState } from "react";
 
 import { Check, Copy } from "lucide-react";
 
+import { buildErrorDetails } from "@/shared/errors/error-details";
+import { readPageVersion } from "@/shared/lib/version";
 import { cn } from "@/shared/utils/cn";
+
+import type { AppError } from "@/shared/errors/app-error";
 
 type CopyState = "ready" | "copied" | "refused";
 
 interface CopyDetailsProps {
-  /** Built at the press, because it reads the browser. */
-  buildText: () => string;
+  /** What could not be done: "Could not create the design". It is the first line of the copy. */
+  title: string;
+  error: AppError;
   className?: string;
 }
 
@@ -23,7 +28,7 @@ const COPY_LABEL: Record<CopyState, string> = {
 const LABEL_BACK_AFTER_MS = 2_000;
 
 /** Copies the details of an error, and says so in its own place. */
-export function CopyDetails({ buildText, className }: CopyDetailsProps) {
+export function CopyDetails({ title, error, className }: CopyDetailsProps) {
   const [state, setState] = useState<CopyState>("ready");
 
   useEffect(() => {
@@ -37,7 +42,9 @@ export function CopyDetails({ buildText, className }: CopyDetailsProps) {
   }, [state]);
 
   const handleCopy = () => {
-    void navigator.clipboard.writeText(buildText()).then(
+    const browser = navigator.userAgent;
+    const text = buildErrorDetails({ title, error, version: readPageVersion(), browser });
+    void navigator.clipboard.writeText(text).then(
       () => {
         setState("copied");
       },

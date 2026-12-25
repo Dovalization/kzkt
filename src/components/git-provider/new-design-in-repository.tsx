@@ -15,10 +15,12 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogNote,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
@@ -59,6 +61,7 @@ export function NewDesignInRepository({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const titleErrorId = useId();
+  const titleId = useId();
   const [title, setTitle] = useState("");
   const [failure, setFailure] = useState<AppError>();
   /** A fault of the field, which stands under it and not above the buttons. */
@@ -144,12 +147,13 @@ export function NewDesignInRepository({
         </DialogHeader>
 
         <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor={titleId}>Title</FieldLabel>
           <Input
+            id={titleId}
             value={title}
             onChange={(event) => {
               setTitle(event.target.value);
             }}
-            aria-label="Title"
             aria-invalid={isNameTaken}
             aria-describedby={isNameTaken ? titleErrorId : undefined}
             placeholder="Checkout write path"
@@ -164,11 +168,6 @@ export function NewDesignInRepository({
               {failure.reason} {failure.nextStep}
             </p>
           )}
-          <p className="text-sm leading-snug text-muted-foreground">
-            Committed to <BranchName>{branch}</BranchName> as{" "}
-            <span className="font-mono">{designPath}</span>. The layout and the workload are in that
-            file too.
-          </p>
           {failure && !isNameTaken && (
             <FailureMessage title={CREATE_FAILED} error={failure} action={failureAction} />
           )}
@@ -187,6 +186,11 @@ export function NewDesignInRepository({
             Create
           </Button>
         </DialogFooter>
+        <DialogNote>
+          Committed to <BranchName>{branch}</BranchName> as{" "}
+          <span className="font-mono">{designPath}</span>. The layout and the workload are in that
+          file too.
+        </DialogNote>
       </DialogContent>
     </Dialog>
   );

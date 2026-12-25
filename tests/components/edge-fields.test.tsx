@@ -117,11 +117,19 @@ describe("an edge's numeric field says what its figure rests on", () => {
     expect(readEdge().timeoutMs).toBe(300);
   });
 
+  it("says None in each empty field, in one word", () => {
+    open();
+
+    for (const name of ["Timeout", "Retry budget", "Breaker open", "Network"]) {
+      expect(field(name)).toHaveAttribute("placeholder", "None");
+    }
+  });
+
   it("returns the timeout to none with Default", async () => {
     open({ timeoutMs: 300 });
 
     const panel = await openPanel(field("Timeout"), "Timeout");
-    expect(panel).toHaveTextContent("Default: none");
+    expect(panel).toHaveTextContent("DefaultNone");
     choose(panel, "Default");
 
     expect(readEdge().timeoutMs).toBeUndefined();
@@ -213,26 +221,35 @@ describe("an edge's numeric field says what its figure rests on", () => {
 });
 
 describe("an edge that carries two classes", () => {
-  it("lists each class with its box, and shows the first class's settings", () => {
+  it("lists each class with its box, and opens the first class's settings under its row", () => {
     open({}, TWO_CLASSES);
 
     const rows = within(screen.getByRole("group", { name: "Requests" }));
     expect(rows.getByRole("checkbox", { name: "Carries Reads" })).toBeChecked();
     expect(rows.getByRole("checkbox", { name: "Carries Writes" })).toBeChecked();
-    expect(rows.getByRole("button", { name: /^Reads/ })).toHaveAttribute("aria-pressed", "true");
+    expect(rows.getByRole("button", { name: /^Reads/ })).toHaveAttribute("aria-expanded", "true");
+    expect(rows.getByRole("button", { name: /^Writes/ })).toHaveAttribute("aria-expanded", "false");
     const reads = screen.getByRole("region", { name: "Reads" });
     expect(within(reads).getByRole("spinbutton", { name: "Fan-out" })).toBeVisible();
   });
 
-  it("keeps the row of a class it does not carry, and says so in place of its settings", () => {
+  it("keeps the row of a class it does not carry, with no settings to open", () => {
     open({ carries: ["read"] }, TWO_CLASSES);
 
     expect(screen.getByRole("checkbox", { name: "Carries Writes" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: /^Writes/ }));
+    expect(screen.getByRole("group", { name: "Requests" })).toHaveTextContent(/Writes/);
+    expect(screen.queryByRole("button", { name: /^Writes/ })).toBeNull();
+  });
 
-    const writes = screen.getByRole("region", { name: "Writes" });
-    expect(within(writes).queryByRole("spinbutton")).toBeNull();
-    expect(writes).toHaveTextContent("This edge does not carry Writes.");
+  it("opens one class at a time, and closes the open one with a second press", () => {
+    open({}, TWO_CLASSES);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Writes/ }));
+    expect(screen.getByRole("region", { name: "Writes" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Reads" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Writes/ }));
+    expect(screen.queryByRole("region", { name: "Writes" })).toBeNull();
   });
 
   it("reads each class's rate in the readings only, not in a second block of readings", () => {
@@ -241,11 +258,12 @@ describe("an edge that carries two classes", () => {
     expect(screen.getAllByText("Carries")).toHaveLength(1);
   });
 
-  it("lists what the model does not cover under Limits", () => {
+  it("says what the model does not count at the breaker's own field", () => {
     open({ circuitBreaker: { openShare: 0.2 } }, TWO_CLASSES);
 
-    const limits = screen.getByRole("heading", { name: "Caveats" }).parentElement;
-    expect(limits).toHaveTextContent(/A circuit breaker is declared here/);
+    expect(field("Breaker open")).toHaveAccessibleDescription(
+      expect.stringContaining("Not counted: when it opens, and when it closes again."),
+    );
   });
 });
 

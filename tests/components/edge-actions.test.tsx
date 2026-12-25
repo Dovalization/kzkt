@@ -28,6 +28,18 @@ const scene: CanvasScene = {
   design: { id: "design-id", design, workload: undefined },
 };
 
+const bentDesign: Design = {
+  ...design,
+  routes: {
+    query: {
+      waypoints: [
+        { x: 480, y: 96 },
+        { x: 480, y: 240 },
+      ],
+    },
+  },
+};
+
 function Panel() {
   const interaction = useInteractionStore();
   const edge = useDesign((state) => state.design.edges.find((each) => each.id === "query"));
@@ -49,12 +61,14 @@ function Panel() {
   );
 }
 
-const open = () =>
+const open = (opened: Design = design) =>
   render(
-    <CanvasProviders scene={scene}>
+    <CanvasProviders scene={{ ...scene, design: { ...scene.design, design: opened } }}>
       <Panel />
     </CanvasProviders>,
   );
+
+const readBends = () => window.designStore?.getState().design.routes?.query?.waypoints ?? [];
 
 describe("the edge's ⋯ menu", () => {
   it("offers the edge's actions from the board's right-click menu, and no node's", async () => {
@@ -77,6 +91,18 @@ describe("the edge's ⋯ menu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Reverse direction" }));
 
     expect(screen.getByLabelText("ends")).toHaveTextContent("orders → api");
+  });
+
+  it("offers Reset route for a route drawn by hand, with its bends at the right", async () => {
+    const user = userEvent.setup();
+    open(bentDesign);
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    const reset = await screen.findByRole("menuitem", { name: /^Reset route/ });
+    expect(reset).toHaveTextContent(/^Reset route2 bends$/);
+
+    await user.click(reset);
+    expect(readBends()).toEqual([]);
   });
 
   it("deletes the edge", async () => {
