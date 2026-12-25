@@ -661,6 +661,42 @@ describe("a seeded window", () => {
       expect(local.getState().design.nodes.find((each) => each.id === "client")?.replicas).toBe(9);
     });
 
+    const theirs = () => applyCommands(chain(), [scaleClient(4)]).design;
+
+    it("does not bring back an edit that was undone", () => {
+      const local = withUnsaved([scale(7), scale(8)]);
+      local.getState().undo();
+
+      const outcome = local.getState().rebase(theirs(), buildDefaultWorkload("client"));
+      expect(outcome.replayed).toEqual(["local 1"]);
+
+      local.getState().undo();
+      expect(local.getState().design).toEqual(theirs());
+      expect(canUndo(local.getState())).toBe(false);
+    });
+
+    it("keeps an edit that undo passes over out of the undo", () => {
+      const local = store();
+      local.getState().dispatch({ op: "setTitle", title: "Orders" }, "renamed", { skipUndo: true });
+      local.getState().rebase(theirs(), buildDefaultWorkload("client"));
+
+      expect(local.getState().design.title).toBe("Orders");
+      expect(canUndo(local.getState())).toBe(false);
+    });
+
+    it("undoes an edit of theirs, however many edits of mine it replayed", () => {
+      const local = withUnsaved(Array.from({ length: 60 }, (_, index) => scale(index + 2)));
+      const added: Command = { op: "addNode", node: node("cache") };
+      local
+        .getState()
+        .rebase(applyCommands(chain(), [added]).design, buildDefaultWorkload("client"));
+      const before = local.getState().design;
+
+      local.getState().dispatch({ op: "setReplicas", nodeId: "cache", replicas: 3 }, "mine");
+      local.getState().undo();
+      expect(local.getState().design).toEqual(before);
+    });
+
     /** With nothing pending there is nothing to replay, and it is a reseed. */
     it("matches a reseed exactly when this client had saved everything", () => {
       const server = serverAhead();
