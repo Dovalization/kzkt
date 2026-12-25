@@ -27,21 +27,34 @@ const QUESTION_LINK = "text-foreground underline underline-offset-4 decoration-m
  */
 const OPENING_COVER_CSS = `@keyframes landing-cover-out{to{opacity:0;visibility:hidden}}[data-landing=opening]{display:none}html[data-opening] [data-landing=opening]{display:block;position:fixed;inset:0;z-index:50;background:var(--canvas-field);animation:landing-cover-out .4s ${LATEST_START_MS}ms forwards}@keyframes landing-page-in{to{visibility:visible}}html[data-opening]:not([data-opening-page]) [data-landing=page]{visibility:hidden;animation:landing-page-in 0s ${LATEST_START_MS}ms forwards}html[data-opening-film]:not([data-opening-page]) [data-landing=page]{animation:none}`;
 
+/** With no script nothing moves the header in, so its bar and its button stand from the start. */
+const NO_SCRIPT_HEADER_CSS =
+  "[data-landing=header-ground],[data-landing=header-start]{opacity:1;visibility:visible}";
+
 export default function LandingPage() {
   const example = buildLandingExample();
   const startHref = sceneHref.newDesign();
   const exampleHref = sceneHref.newDesign(EXAMPLE_ID);
+  const menuHref = sceneHref.menu();
 
   const hero = (
     <div className="flex flex-col items-center gap-4 px-5 pt-24 pb-6 text-center [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:pt-16">
-      <Image
-        src="/brand/kzkt-wordmark-on-dark.svg"
-        alt="KZKT"
-        data-landing="logo"
-        width={172}
-        height={40}
-        priority
-      />
+      <div className="h-10 w-[172px]">
+        <Link
+          href="/"
+          data-landing="logo"
+          className="top-0 left-0 z-30 block origin-top-left rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Image
+            src="/brand/kzkt-wordmark-on-dark.svg"
+            alt="KZKT"
+            width={172}
+            height={40}
+            priority
+            className="block"
+          />
+        </Link>
+      </div>
       <h1 className="mt-4 text-5xl font-semibold tracking-tight min-[760px]:text-6xl">
         What breaks first?
       </h1>
@@ -125,18 +138,37 @@ export default function LandingPage() {
     <>
       <script dangerouslySetInnerHTML={{ __html: OPENING_DECISION_SCRIPT }} />
       <style>{OPENING_COVER_CSS}</style>
+      <noscript dangerouslySetInnerHTML={{ __html: `<style>${NO_SCRIPT_HEADER_CSS}</style>` }} />
       <div data-landing="opening" aria-hidden />
       <div data-landing="page" className="relative min-h-dvh overflow-x-clip bg-(--canvas-field)">
         <header
           data-landing="header"
-          className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[var(--landing-ground,var(--canvas-field))] px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
+          className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between px-[max(24px,calc((100vw-1280px)/2))]"
         >
-          <Link href="/" aria-label="KZKT">
-            <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="" width={86} height={20} />
-          </Link>
-          <Link href={startHref} className={cn(buttonVariants({ size: "sm" }))}>
-            Start a design
-          </Link>
+          <div
+            data-landing="header-ground"
+            aria-hidden
+            className="absolute inset-0 -z-10 border-b border-border bg-[var(--landing-ground,var(--canvas-field))] opacity-0"
+          />
+          <span data-landing="header-logo" aria-hidden className="block h-5 w-[86px]" />
+          <div className="flex items-center gap-5">
+            <Link
+              href={startHref}
+              data-landing="header-start"
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "invisible opacity-0 transition-colors",
+              )}
+            >
+              Start a design
+            </Link>
+            <Link
+              href={menuHref}
+              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Your designs
+            </Link>
+          </div>
         </header>
         <main>
           <LandingScroll example={example} hero={hero} ending={ending} />

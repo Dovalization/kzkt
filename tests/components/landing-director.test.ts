@@ -26,6 +26,7 @@ const toRun: MoveTarget = {
   toLight: LIT,
   toTrafficFactor: 5,
   toBarOffsetUnits: 0,
+  toHeaderShare: 1,
 };
 const buildRunMove = (overrides: Partial<Parameters<typeof buildMove>[0]> = {}) =>
   buildMove({
@@ -126,6 +127,38 @@ describe("a move to a stop", () => {
     });
     expect(getFrame(back, 0).boardOpacityShare).toBe(0);
     expect(getFrame(back, back.durationMs).boardOpacityShare).toBe(1);
+  });
+});
+
+describe("the logo's way to the header", () => {
+  it("goes on the camera's clock and easing, so the two arrive together", () => {
+    const move = buildRunMove();
+    [0, 0.25, 0.5, 0.75, 1].forEach((share) => {
+      const frame = getFrame(move, move.startedAtMs + move.durationMs * share);
+      const cameraShare =
+        (frame.camera.focusX - HERO_CAMERA.focusX) / (RUN_CAMERA.focusX - HERO_CAMERA.focusX);
+      expect(frame.headerShare).toBeCloseTo(cameraShare, 9);
+    });
+  });
+
+  it("turns back from wherever it is when the page goes back to the hero mid-move", () => {
+    const forward = buildRunMove();
+    const midway = getFrame(forward, forward.startedAtMs + forward.durationMs * 0.4);
+    const back = buildMove({
+      stopIndex: STOP.hero,
+      fromStopIndex: STOP.run,
+      nowMs: 2000,
+      from: { ...midway, boardOpacityShare: 1 },
+      target: { ...toRun, toCamera: HERO_CAMERA, toHeaderShare: 0 },
+      isReduced: false,
+    });
+    expect(getFrame(back, 2000).headerShare).toBeCloseTo(midway.headerShare, 9);
+    expect(getFrame(back, 2000 + back.durationMs).headerShare).toBe(0);
+  });
+
+  it("jumps with reduced motion, so the header is there from the first stop on", () => {
+    const move = buildRunMove({ isReduced: true });
+    expect(getFrame(move, move.startedAtMs).headerShare).toBe(1);
   });
 });
 
