@@ -28,7 +28,25 @@ export const PLAIN_EDGE_WIDTH_UNITS = 4;
 /** How solid the line of an edge is under its dashes. */
 export const CARRYING_LINE_OPACITY_SHARE = 0.6;
 
+interface DashPattern {
+  length: number;
+  gap: number;
+}
+
 const FLOW_PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
+
+/** The widest dash the pattern is spaced for; a wider one grows its pattern with it. */
+const PATTERN_WIDTH_PX = PLAIN_EDGE_WIDTH_UNITS * FLOW_DASH_WIDTH_RATIO;
+
+/**
+ * A round cap reaches half the width past each end of a dash, so on a line wider than the pattern
+ * was spaced for, the caps close the gaps and the dashes read as a chain of beads. The pattern
+ * grows with the width there, so the gap left between two caps keeps its share of the period.
+ */
+const toWidePattern = (pattern: DashPattern, widthPx: number): DashPattern => {
+  const growth = Math.max(1, widthPx / PATTERN_WIDTH_PX);
+  return { length: pattern.length * growth, gap: pattern.gap * growth };
+};
 
 /** Float noise in a stretched period must not add a dash a millionth of a pixel long. */
 const PERIOD_ROUNDING_TOLERANCE_RATIO = 1e-6;
@@ -100,7 +118,7 @@ export interface DashStyle {
   /** Distance to leave clear at the end of the path, in screen pixels. */
   trimEndPx?: number;
   /** Dash and gap in screen pixels. Absent means the traffic weave, `FLOW_DASH`. */
-  pattern?: { length: number; gap: number };
+  pattern?: DashPattern;
   /** Absent means `FLOW_DASH_ALPHA`. */
   opacityShare?: number;
   /** Absent means round, which is what a traffic dot is. A boundary wants square ends. */
@@ -142,7 +160,7 @@ export const strokeFlowDashes = (
   const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEndPx ?? 0);
   if (total <= 0) return;
 
-  const requested = style.pattern ?? FLOW_DASH;
+  const requested = toWidePattern(style.pattern ?? FLOW_DASH, style.widthPx);
   const requestedPeriod = requested.length + requested.gap;
   const periodCount = Math.max(1, Math.round(total / requestedPeriod));
   const stretch = style.isClosed ? total / periodCount / requestedPeriod : 1;

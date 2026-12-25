@@ -101,3 +101,20 @@ describe("strokeFlowDashes", () => {
     expect(countDashes(closed.calls)).toBe(10);
   });
 });
+
+describe("strokeFlowDashes on a wide line", () => {
+  it("spaces its dashes wider with the line, so their round caps leave a gap", () => {
+    const straightPath = [
+      { x: 0, y: 50 },
+      { x: 1200, y: 50 },
+    ];
+    const narrow = recordGraphics();
+    const fourTimesTheSpacedWidth = recordGraphics();
+
+    strokeFlowDashes(narrow.graphics, straightPath, style);
+    strokeFlowDashes(fourTimesTheSpacedWidth.graphics, straightPath, { ...style, widthPx: 21.6 });
+
+    expect(countDashes(narrow.calls)).toBe(100);
+    expect(countDashes(fourTimesTheSpacedWidth.calls)).toBe(25);
+  });
+});
