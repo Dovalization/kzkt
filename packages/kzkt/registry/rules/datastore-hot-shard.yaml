@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: datastore.hot-shard
 severity: warn
-title: Hot shard caps the store
+title: Store limited by a hot shard
 
 message: >-
   Key skew fills one shard while the others have room, so this store saturates
