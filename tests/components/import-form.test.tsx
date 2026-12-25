@@ -128,10 +128,10 @@ const chooseFile = async (name: string, content: string) => {
 };
 
 /** A drag of a file, which jsdom cannot make by itself. */
-const dragEvent = (type: string, files: File[]) => {
+const dragEvent = (type: string, files: File[], items?: unknown[]) => {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "dataTransfer", {
-    value: { types: files.length > 0 ? ["Files"] : ["text/plain"], files },
+    value: { types: files.length > 0 ? ["Files"] : ["text/plain"], files, items },
   });
   return event;
 };
@@ -218,6 +218,18 @@ describe("ImportForm", () => {
       window.dispatchEvent(dragEvent("drop", [file]));
     });
     expect(await findOpenButton()).toBeEnabled();
+  });
+
+  it("says that a dropped folder is a folder", async () => {
+    render(<ImportForm home={WORKSPACE_HOME} />);
+    const folder = new File([], "k8s");
+    const entries = [{ webkitGetAsEntry: () => ({ isDirectory: true }) }];
+
+    act(() => {
+      window.dispatchEvent(dragEvent("drop", [folder], entries));
+    });
+
+    expect(await screen.findByText("k8s is a folder. Choose the files in it.")).toBeInTheDocument();
   });
 
   it("changes nothing for a drag that is no file", () => {
@@ -439,6 +451,20 @@ describe("ImportForm", () => {
 
     const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) =>
       (await pasteText(text, home)).user;
+
+    it("names a line that has no effect, and reads it under the name that is offered", async () => {
+      const user = await pasteDesignFile(
+        checkoutText.replace("mode: sync", "mode: sync\n    timeout: 200"),
+      );
+      expect(await screen.findByText("These lines have no effect.")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Use timeoutMs" }));
+
+      await waitFor(() => {
+        expect(screen.queryByText("These lines have no effect.")).toBeNull();
+      });
+      expect(await findOpenButton()).toBeEnabled();
+    });
 
     describe("for a visitor", () => {
       it("is kept in the shared store under its own title", async () => {
