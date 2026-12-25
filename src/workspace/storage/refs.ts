@@ -1,7 +1,13 @@
 import { AppFailure } from "@/shared/errors/app-failure";
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
+import { LINK, readFileOid, writeFiles } from "@/workspace/storage/file-step";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { readHeadOid } from "@/workspace/storage/history";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
+import { listDelta, readFilesAt, type TreeFiles } from "@/workspace/storage/tree-files";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+
+import type { FileChange } from "@/workspace/status";
 
 /** Refs: where a repository is pointing, and how far it has drifted. */
 
@@ -133,19 +139,15 @@ export const ensureBranchAt = async (
 /**
  * Move to a branch, rewriting the working tree to match it.
  *
- * **This overwrites uncommitted work, exactly as `git checkout` does.** The
- * caller is responsible for asking first — `readChanges()` answers whether there is
- * anything to lose, and the panel that offers this has to use it. Making the
- * operation refuse instead was the alternative and was declined: a checkout that
- * silently does something other than what git's does is a worse surprise than
- * one that does what its name says.
+ * **It writes over uncommitted work in each file that the two branches have differently.** The caller
+ * is responsible for asking first: `readChanges()` answers whether there is anything to lose.
  */
 export const checkoutBranch = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,
 ): Promise<void> => {
-  const { branch, checkout } = await loadGit();
+  const { branch, resolveRef, writeRef } = await loadGit();
   const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   // Created at the remote's commit and not at HEAD: branching from where you stand and calling it
@@ -157,7 +159,30 @@ export const checkoutBranch = async (
       await branch({ ...repositoryOnDisk, ref: name, object: remoteTrackingOid, checkout: false });
   }
 
-  await checkout({ ...repositoryOnDisk, ref: name, force: true });
+  const target = `refs/heads/${name}`;
+  const [head, oid] = await Promise.all([
+    readHeadOid(workspaceId, id),
+    resolveRef({ ...repositoryOnDisk, ref: target }),
+  ]);
+  const none: TreeFiles = new Map();
+  const before = head === undefined ? none : await readFilesAt(workspaceId, id, head);
+  const after = await readFilesAt(workspaceId, id, oid);
+
+  // The files first: a branch that is ahead of its files reads as a change that takes it back.
+  await writeFiles(workspaceId, id, listDelta(before, after), new Set()).catch(
+    async (error: unknown) => {
+      // Back to this branch, as far as the disk takes it. What it does not take, a second try finds.
+      await writeFiles(workspaceId, id, listDelta(after, before), new Set()).catch(() => undefined);
+      throw error;
+    },
+  );
+  await writeRef({
+    ...repositoryOnDisk,
+    ref: "HEAD",
+    value: target,
+    symbolic: true,
+    force: true,
+  });
   await flushWorkspace(workspaceId);
 };
 
@@ -179,6 +204,33 @@ export const deleteBranch = async (
     .catch(() => false);
   await flushWorkspace(workspaceId);
   return removed;
+};
+
+/**
+ * The changes that a switch to this branch would write over. A file that is there already as the branch
+ * has it is none: a switch that the disk stopped halfway leaves those, and a second try goes on.
+ */
+export const listWorkUnderSwitch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<FileChange[]> => {
+  const changes = await readChanges(workspaceId, id);
+  const target =
+    (await readBranchTip(workspaceId, id, name)) ??
+    (await readRemoteTrackingOid(workspaceId, id, name));
+  if (changes.length === 0 || target === undefined) return changes;
+
+  const files = await readFilesAt(workspaceId, id, target);
+  const areThere = await Promise.all(
+    changes.map(async ({ path }) => {
+      const file = files.get(path);
+      const onDisk = await readFileOid(workspaceId, id, path);
+      if (onDisk === LINK) return file?.mode === "120000";
+      return onDisk === (file?.type === "blob" ? file.oid : undefined);
+    }),
+  );
+  return changes.filter((_, index) => !areThere[index]);
 };
 
 /**
@@ -209,6 +261,13 @@ export const ensureOnBranch = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,
+): Promise<BranchArrival> =>
+  await runInRepositoryTurn(workspaceId, id, () => arriveOnBranch(workspaceId, id, name));
+
+const arriveOnBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
 ): Promise<BranchArrival> => {
   const current = await readCurrentBranch(workspaceId, id);
   if (current === name) return "already";
@@ -228,47 +287,10 @@ export const ensureOnBranch = async (
 
   // `readChanges`, and not `statusMatrix`: the checkout below is forced, and CLAUDE.md says
   // why `statusMatrix` can call an edit clean.
-  if ((await readChanges(workspaceId, id)).length > 0) return "uncommitted";
+  if ((await listWorkUnderSwitch(workspaceId, id, name)).length > 0) return "uncommitted";
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";
-};
-
-/**
- * Move a branch onto what the remote holds, discarding what it held instead.
- *
- * **`git reset --hard origin/<branch>`, and it is deliberately local.** The
- * objects are already here — whoever detected the divergence fetched them, and
- * a fetch is what made the comparison possible — so taking the remote's version
- * needs no second request. That matters for more than latency: fetching again
- * here could land a NEWER commit than the one somebody was shown and agreed to
- * take, which would make the dialog's figures a description of something else.
- *
- * `undefined` when the remote has no such branch, which is a local-only branch
- * and has nothing to be reset to.
- */
-export const resetToRemoteBranch = async (
-  workspaceId: string,
-  id: RepositoryId,
-  branch: string,
-): Promise<string | undefined> => {
-  const { checkout, resolveRef, writeRef } = await loadGit();
-  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
-
-  const theirs = await resolveRef({
-    ...repositoryOnDisk,
-    ref: `refs/remotes/origin/${branch}`,
-  }).catch(() => undefined);
-  if (theirs === undefined) return undefined;
-
-  await writeRef({ ...repositoryOnDisk, ref: `refs/heads/${branch}`, value: theirs, force: true });
-  // `force`, because the point is to overwrite the working tree. The caller has
-  // kept what is worth keeping: `conflict-resolution.ts` puts a commit only
-  // this browser has on a backup branch first.
-  await checkout({ ...repositoryOnDisk, ref: branch, force: true });
-  await flushWorkspace(workspaceId);
-
-  return theirs;
 };
 
 /** Puts a branch back at a commit that it had, and leaves the files as they are. */
@@ -314,6 +336,18 @@ export const readRemoteTrackingOid = async (
     dir: toRepositoryRoot(id),
     ref: `refs/remotes/origin/${branch}`,
   }).catch(() => undefined);
+};
+
+/** The commit of each branch of the remote, as of the last fetch. */
+export const readRemoteTrackingOids = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string[]> => {
+  const branches = await listRemoteTrackingBranches(workspaceId, id);
+  const oids = await Promise.all(
+    branches.map((branch) => readRemoteTrackingOid(workspaceId, id, branch)),
+  );
+  return oids.filter((oid) => oid !== undefined);
 };
 
 export const readRemoteReachableOids = async (

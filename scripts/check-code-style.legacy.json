@@ -242,10 +242,8 @@
     "src/components/canvas/repository-binding.ts": {
       "basedOn": 1,
       "designText": 1,
-      "draftLines": 1,
       "name": 1,
-      "origin": 1,
-      "rememberHead": 1
+      "origin": 1
     },
     "src/components/canvas/repository-snapshot.ts": {
       "initialSnapshot": 1
@@ -437,7 +435,7 @@
       "buildHoverTarget": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
-      "onKeyDown": 4,
+      "onKeyDown": 3,
       "planRemoveSelection": 1
     },
     "src/board/interaction/move-command.ts": {
@@ -485,9 +483,6 @@
     },
     "src/workspace/storage/working-tree.ts": {
       "map": 1
-    },
-    "src/workspace/storage/workspace.ts": {
-      "pullBranch": 1
     }
   },
   "PR006": {
@@ -520,7 +515,6 @@
       "ConflictDialog": 2
     },
     "src/components/canvas/git-controls.tsx": {
-      "BranchActions": 1,
       "GitControls": 1,
       "RemoteActions": 1
     },
@@ -532,9 +526,6 @@
     },
     "src/components/canvas/inspector/group-panel.tsx": {
       "GroupPanel": 2
-    },
-    "src/components/git-provider/designs-in-repository.tsx": {
-      "DesignsInRepository": 1
     },
     "src/components/ui/app-header.tsx": {
       "AppHeader": 1

@@ -1,5 +1,6 @@
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
+import { isPaletteShortcut, subscribeToBoardKeys } from "@/board/interaction/board-keys";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { buildNudgedPositions } from "@/board/interaction/move-landing";
 import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
@@ -411,12 +412,8 @@ export function attachKeyboardControls({
      * ABOVE the typing guard, and that placement is the point: what this opens
      * is a search field, so it has to work from inside one — including from the
      * inspector, where somebody naming a node reaches for the next component.
-     *
-     * `event.code` rather than `event.key`: with Shift held, `key` is `"P"`,
-     * and a Mac layout can deliver `"π"` instead. The physical key is the thing
-     * being pressed either way.
      */
-    if (isAccel && event.shiftKey && event.code === "KeyP") {
+    if (isPaletteShortcut(event)) {
       event.preventDefault();
       const { isPaletteOpen, setPaletteOpen } = interaction.getState();
       setPaletteOpen(!isPaletteOpen);
@@ -640,9 +637,5 @@ export function attachKeyboardControls({
     }
   };
 
-  window.addEventListener("keydown", onKeyDown);
-
-  return () => {
-    window.removeEventListener("keydown", onKeyDown);
-  };
+  return subscribeToBoardKeys(interaction, onKeyDown);
 }
