@@ -90,10 +90,18 @@ const withLongNames = (design: Design): Design => ({
   })),
 });
 
+/** The starter with no timeout on a call: the fixes of a full node need a wait that nothing limits. */
+const withoutTimeouts = (design: Design): Design => ({
+  ...design,
+  edges: design.edges.map(({ timeoutMs, ...edge }) => edge),
+});
+
 const starterAt = (starterId: string, trafficFactor: number, change = asIs) => {
   const scenario = scenarios.get(starterId);
   if (!scenario) throw new Error(`the registry should carry ${starterId}`);
-  const design = change({ ...buildScenarioStarterDesign(scenario), scenarioId: undefined });
+  const design = change(
+    withoutTimeouts({ ...buildScenarioStarterDesign(scenario), scenarioId: undefined }),
+  );
   const scene: CanvasScene = {
     name: "design",
     design: { id: "story-design", design, workload: scenario.workload },
