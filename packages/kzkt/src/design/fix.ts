@@ -10,7 +10,7 @@ import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { ChangeFix, ChangeRule, NumericPredicate, Rule } from "kzkt/registry/rule";
+import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -55,6 +55,10 @@ const parseFieldPath = (field: string): FieldPath => {
   return { bareField: field };
 };
 
+/** The clause that names the subject of a rule and states its fields: the first clause of an `all`. */
+const findStatedMatch = (match: Matcher): Matcher =>
+  match.kind === "all" ? findStatedMatch(match.of[0] ?? match) : match;
+
 /**
  * The raw predicate `match` already states for `field`. Only meaningful when a
  * fix derives its clearing value from `match` itself — a fix with a `valueFrom`
@@ -64,7 +68,7 @@ const parseFieldPath = (field: string): FieldPath => {
  * author-supplied string, not a literal known ahead of time.
  */
 const getPredicateAt = (field: string, rule: Rule): unknown => {
-  const { match } = rule;
+  const match = findStatedMatch(rule.match);
   const { endpoint, bareField } = parseFieldPath(field);
 
   if (match.kind === "node") {
@@ -447,7 +451,7 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
   const { rule, subject, design } = context;
   const { endpoint } = parseFieldPath(field);
 
-  if (rule.match.kind === "node") {
+  if (findStatedMatch(rule.match).kind === "node") {
     if (subject.kind !== "node") {
       throw new Error(`resolveFix: "${rule.id}" is node-kind but its issue named an edge`);
     }
