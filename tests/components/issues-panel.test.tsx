@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -49,6 +49,11 @@ const mount = (scene: CanvasScene) =>
       <IssuesPanel />
     </CanvasProviders>,
   );
+
+/** Opens the line that says how many calls its issue is on. */
+const openSubjects = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^\d+ calls:/ }));
+};
 
 describe("the issues panel", () => {
   /*
@@ -102,8 +107,11 @@ describe("the issues panel", () => {
     expect(screen.getAllByRole("button", { name: /^Why / })).toHaveLength(1);
   });
 
-  it("lists a finding once, under a link to every subject it names", () => {
+  it("says how many calls an issue is on, and opens to a link to each", () => {
     mount(asDraftScene());
+
+    expect(screen.queryByRole("button", { name: "Checkout API to Order ledger" })).toBeNull();
+    openSubjects();
 
     // Each subject is a link named by its display name, so an edge is its two ends, and the
     // ends are the nodes' OWN labels rather than their ids or their components' names.
@@ -113,7 +121,16 @@ describe("the issues panel", () => {
     expect(
       screen.getByRole("button", { name: "Checkout API to Order ledger" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(",")).toHaveLength(1);
+  });
+
+  it("names the one node of an issue beside its title, with nothing to open", () => {
+    const starter = buildScenarioStarterDesign(scenarioOrThrow());
+    mount(asDraftScene({ edges: starter.edges.filter((edge) => edge.to.nodeId !== "records") }));
+
+    expect(
+      screen.getByRole("button", { name: "Checkout API to Order ledger" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^\d+ calls:/ })).toBeNull();
   });
 
   it("tells an edge from another with the same ends by what it carries, muted and on one line", () => {
@@ -126,6 +143,7 @@ describe("the issues panel", () => {
       fanout: 1,
     };
     mount(asDraftScene({ edges: [...starter.edges, sameEnds] }));
+    openSubjects();
 
     expect(
       screen.getByRole("button", { name: "Checkout API to Order ledger · Orders" }),

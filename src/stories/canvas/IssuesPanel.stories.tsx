@@ -7,12 +7,12 @@ import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./ha
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * What the rules noticed, filed under the thing they noticed it about.
+ * What the rules noticed, one line for each issue.
  *
- * It takes no props — every group and row below comes from a real `solve()`
+ * It takes no props — every row below comes from a real `solve()`
  * over the corpus scene, graded by the real rule corpus, so the interesting
  * axis is the SCENE and the traffic rather than an argument. The same component
- * renders one group, several, or a sentence saying there is nothing.
+ * renders one row, several, or a sentence saying there is nothing.
  *
  * The panel is as wide as the board, which is the whole reason Phase 18 exists:
  * a row is one line here and was three or four in the 384px popover this
@@ -29,17 +29,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * One finding, listed once under both subjects it names — `checkout.fan-out`
- * retries two calls with no timeout, so a freshly seeded board already has
- * something to say, and the heading names both calls.
+ * One issue on two calls, listed once — `checkout.fan-out` retries two calls with no timeout, so
+ * a freshly seeded board already has something to say. The row says "2 calls", and opens to name
+ * both.
  *
- * A heading of an edge wears the edge mark before its two ends.
+ * A link to an edge wears the edge mark before its two ends.
  */
 export const OneFindingTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
-  play: async ({ canvas, canvasElement }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     // Each link to an edge holds one arrow, the edge's mark, and no mark for its ends.
-    await canvas.findAllByText("Retries with no timeout");
+    await userEvent.click(await canvas.findByRole("button", { name: /^2 calls:/ }));
     const arrows = [...canvasElement.querySelectorAll("svg.lucide-arrow-right")];
 
     await expect(arrows).toHaveLength(2);
@@ -55,10 +55,9 @@ export const OneFindingTwoSubjects: Story = {
 /**
  * Turned up until the design gives way, so findings land on several subjects.
  *
- * This is where the grouping earns itself: a subject holding two findings is
- * one place to go and look, which a flat ranked list never said.
+ * The errors come first, and each issue names its node, or says how many it is on.
  */
-export const SeveralGroups: Story = {
+export const SeveralIssues: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
 };
 

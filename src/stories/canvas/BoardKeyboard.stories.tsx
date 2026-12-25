@@ -174,7 +174,10 @@ export const FocusAfterADelete: Story = {
     const input = await openBoard(canvasElement);
     if (!input) return;
     const issues = within(screen.getByRole("region", { name: "Issues and history" }));
-    const [link] = await issues.findAllByRole("button", { name: / to / }, { timeout: 10_000 });
+    // The issue of the two retried calls names them when it is opened.
+    const calls = await issues.findByRole("button", { name: /^2 calls:/ }, { timeout: 10_000 });
+    await input.userEvent.click(calls);
+    const [link] = await issues.findAllByRole("button", { name: / to / });
     if (!link) throw new Error("an issue should name an edge");
     selectTheRetriedCall();
     await input.userEvent.keyboard("{Tab}");

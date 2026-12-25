@@ -89,7 +89,7 @@ describe("kzkt check", () => {
 
     expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
     expect(written().replaceAll(/\n */g, " ")).toMatch(
-      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\? \(file\.unread-key\)/,
+      /info {3}A key that has no effect \(file\.unread-key\) infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\?/,
     );
 
     output.length = 0;
@@ -104,7 +104,7 @@ describe("kzkt check", () => {
 
     run(["check", "--format=human"], write);
     expect(written().replaceAll(/\n */g, " ")).toContain(
-      "enters at `cleint`, which is not in the design. Did you mean `client`? (file.unknown-entry)",
+      "enters at `cleint`, which is not in the design. Did you mean `client`?",
     );
   });
 
