@@ -36,10 +36,26 @@ export const getUnbrokenWidth = (label: string, getWidth: (text: string) => numb
 };
 
 /**
+ * The two lines of a name, nearest in width, broken at a space, or after a hyphen, underscore,
+ * dot or slash. Nothing for a name that cannot break.
+ */
+export const findBalancedSplit = (
+  label: string,
+  getWidth: (text: string) => number,
+): string[] | undefined => {
+  const splits: string[][] = listSplits(label.trim());
+  const getWidestLine = (lines: string[]): number => Math.max(...lines.map(getWidth));
+  return splits.reduce<string[] | undefined>(
+    (chosen, candidate) =>
+      chosen === undefined || getWidestLine(candidate) < getWidestLine(chosen) ? candidate : chosen,
+    undefined,
+  );
+};
+
+/**
  * The lines a node's name is drawn on, at most two, each no wider than `maximumWidth`.
  *
- * A name that fits is one line. A longer name breaks at the space, or after the hyphen,
- * underscore, dot or slash, that leaves the two lines nearest in width. A line that is still too
+ * A name that fits is one line. A longer name takes its balanced split. A line that is still too
  * wide, which is a single long word, is cut in the middle and keeps its start and its end.
  */
 export const buildNodeLabelLines = (
@@ -49,13 +65,7 @@ export const buildNodeLabelLines = (
 ): string[] => {
   if (getWidth(label) <= maximumWidth) return [label];
 
-  const splits: string[][] = listSplits(label.trim());
-  const getWidestLine = (lines: string[]): number => Math.max(...lines.map(getWidth));
-  const balanced = splits.reduce<string[] | undefined>(
-    (chosen, candidate) =>
-      chosen === undefined || getWidestLine(candidate) < getWidestLine(chosen) ? candidate : chosen,
-    undefined,
+  return (findBalancedSplit(label, getWidth) ?? [label]).map((line) =>
+    buildMiddleCut(line, getWidth, maximumWidth),
   );
-
-  return (balanced ?? [label]).map((line) => buildMiddleCut(line, getWidth, maximumWidth));
 };

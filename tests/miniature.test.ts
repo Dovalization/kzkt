@@ -1,5 +1,9 @@
+import { getNodeDisplayName } from "kzkt/design/display-name";
 import { buildStarterDesign } from "kzkt/design/new-design";
+import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
@@ -26,6 +30,21 @@ const REGION = {
   width: MINIATURE_BOX.width - MINIATURE_MIN_CLEARANCE.side * 2,
   height: MINIATURE_BOX.height - MINIATURE_MIN_CLEARANCE.top - MINIATURE_MIN_CLEARANCE.bottom,
 };
+/** The nodes of the demo trace that the preview named while it cut long names in the middle. */
+const NAMED_WHEN_CUT = [
+  "Client",
+  "accounting",
+  "astronomy-db",
+  "currency",
+  "flagd",
+  "frontend-proxy",
+  "frontend-web",
+  "load-generator",
+  "orders",
+  "payment",
+  "telemetry-docs",
+  "valkey-cart",
+];
 const LARGEST_CREST_RADIUS = Math.max(...Object.values(MINIATURE_CREST_RADIUS));
 
 const service = (id: string, label: string): NodeInstance => ({
@@ -138,20 +157,28 @@ describe("a design's miniature", () => {
     expect(sortByNode(backwards.names)).toEqual(sortByNode(forwards.names));
   });
 
-  it("leaves out a name with no free place round its crest", () => {
-    const positions: NonNullable<Design["layout"]> = {
-      north: { x: 100, y: 100 },
-      west: { x: 0, y: 0 },
-      centre: { x: 100, y: 0 },
-      east: { x: 200, y: 0 },
-      south: { x: 100, y: -100 },
-    };
-    const crowded = placed(
-      Object.keys(positions).map((id) => service(id, `The ${id} service`)),
-      positions,
+  const buildCrowd = (spacing: number): Design =>
+    placed(
+      ["north", "west", "centre", "east", "south"].map((id) => service(id, `The ${id} service`)),
+      {
+        north: { x: spacing, y: spacing },
+        west: { x: 0, y: 0 },
+        centre: { x: spacing, y: 0 },
+        east: { x: spacing * 2, y: 0 },
+        south: { x: spacing, y: -spacing },
+      },
     );
 
-    expect(getNamedNodeIds(buildMiniature(crowded, COMPONENTS))).not.toContain("centre");
+  it("cuts a name on one line where no place holds it whole", () => {
+    const centre = buildMiniature(buildCrowd(100), COMPONENTS).names.find(
+      (name) => name.nodeId === "centre",
+    );
+
+    expect(centre?.lines).toEqual([expect.stringContaining("…")]);
+  });
+
+  it("leaves out a name with no free place round its crest", () => {
+    expect(getNamedNodeIds(buildMiniature(buildCrowd(20), COMPONENTS))).not.toContain("centre");
   });
 
   it.each([
@@ -163,6 +190,26 @@ describe("a design's miniature", () => {
     const alone = placed([service("api", label)], { api: { x: 0, y: 0 } });
 
     expect(buildMiniature(alone, COMPONENTS).names.map((name) => name.lines)).toEqual([lines]);
+  });
+
+  // A way of writing a name that needs more room must not cost a node the name that it had.
+  it("names each node of the demo trace that a drawing which cut each long name did", () => {
+    const trace = gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz"));
+    const ids = { next: 0 };
+    const { design } = importTraces(
+      () => {
+        ids.next += 1;
+        return `id${String(ids.next)}`;
+      },
+      trace.toString("utf8"),
+      COMPONENTS,
+    );
+    const { layout, routes } = buildLayeredLayout(design);
+    const named = getNamedNodeIds(buildMiniature({ ...design, layout, routes }, COMPONENTS)).map(
+      (id) => getNodeDisplayName(id, design, COMPONENTS),
+    );
+
+    expect(named).toEqual(expect.arrayContaining(NAMED_WHEN_CUT));
   });
 
   it("draws nothing for an empty design", () => {
