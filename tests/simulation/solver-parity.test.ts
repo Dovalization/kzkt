@@ -909,6 +909,20 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * one-edit designs and the bench trees.
  *
  * The product owner signed off on 2026-12-25.
+ *
+ * ── A solve that does not settle names the store whose copies are full (signed off 2026-12-25) ──
+ *
+ * The finding names the node that is the furthest above its rate. The search for
+ * it left out the write charge, the work of a write on each copy of a store. So a
+ * store that its writes filled was passed over, and the finding named a node that
+ * stood still. MODEL.md §8 item 61.
+ *
+ * What moved: the node that the finding names, in 22 of 24,000 solves of 4,000
+ * random designs, at 0.5 to 16 times the traffic. No figure moved, in those, in
+ * this file, or in 23,660 solves of the starters, the one-edit designs and the
+ * bench trees.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();

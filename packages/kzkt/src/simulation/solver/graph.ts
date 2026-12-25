@@ -6,7 +6,7 @@ import {
   sumRpsAt,
 } from "./by-request-class";
 import { type ServedIteration, serveIteration } from "./ceiling";
-import { getCapacityAt, sumConformingRpsAt } from "./design-index";
+import { getCapacityAt, getChargedRpsAt, sumConformingRpsAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
 import {
@@ -451,11 +451,17 @@ export const getDivergence = (
 
     // At the load it is actually carrying, so a node whose policy grew it is
     // not reported as the one that diverged when it was the only one keeping up.
-    const offeredHere = sumRpsAt(nodeId, offered);
-    const capacity = getCapacityAt(entry, sumConformingRpsAt(entry, nodeId, offered));
+    const conformingRps = sumConformingRpsAt(entry, nodeId, offered);
+    const capacity = getCapacityAt(entry, conformingRps);
     if (capacity.effectiveRps <= 0) return 0;
 
-    const utilisation = offeredHere / capacity.effectiveRps;
+    const chargedRps = getChargedRpsAt(
+      entry,
+      getRatesAt(nodeId, offered),
+      designIndex.writeRequestClassIds,
+      conformingRps,
+    );
+    const utilisation = chargedRps / capacity.effectiveRps;
     return utilisation >= 1 ? utilisation : 0;
   });
 

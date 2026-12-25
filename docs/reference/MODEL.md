@@ -977,8 +977,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 26 have a repair, and the repair of item 12 was
-declined. The other 37 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 64 items, 27 have a repair, and the repair of item 12 was
+declined. The other 36 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33 and 43 each have a repair for one of their
 forms.
 
@@ -1586,10 +1586,12 @@ probes and the prototypes are kept outside the repository.
     the replicas (`node-state.ts`). The figure is for display only. Found on 2026-12-21, with a
     probe by hand. Open.
 
-61. The finding for a solve that does not settle can name a node that is still — §4. It named the
-    client at "0% per iteration", where the store behind it was at 358% of its rate with the write
-    charge. `getDivergence` (`graph.ts`) leaves the write charge out. Text only. Found on
-    2026-12-21, in one run of random designs. Not reproduced. Open.
+61. ~~The finding for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
+    2026-12-25. It named the client, whose load moved 0% in each round, where the store behind it was
+    at 358% of its rate. `getDivergence` (`graph.ts`) looks for the node that is the furthest above
+    its rate, and it left out the write charge of §1.4. It now reads the utilisation that the node
+    shows, so the finding names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
+    random designs, 22 name another node. No figure moves.
 
 62. The log-normal shape reads the timeouts of a narrow target low, and the floor on `Cs²` hides it
     — §3.2. With one timeout and no retry, the timeout share of the board is right on a target of
