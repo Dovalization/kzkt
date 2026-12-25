@@ -474,6 +474,36 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
     }).flat(),
   );
 
+  it("gives a measured time to the service, where its topic has the same name", () => {
+    const START_NS = 1_700_000_000_000_000_000n;
+    const at = (startMs: number, durationMs: number) => ({
+      startTimeUnixNano: String(START_NS + BigInt(startMs) * 1_000_000n),
+      endTimeUnixNano: String(START_NS + BigInt(startMs + durationMs) * 1_000_000n),
+    });
+    const text = traceExport(
+      Array.from({ length: 4 }, (_, index) => {
+        const id = `root-${String(index)}`;
+        const publish = {
+          spanId: `publish-${String(index)}`,
+          parentSpanId: id,
+          attributes: ORDERS,
+        };
+        return resource("orders", [
+          { spanId: id, kind: "SPAN_KIND_SERVER", ...at(index * 100, 30) },
+          { ...publish, kind: "SPAN_KIND_PRODUCER", ...at(index * 100 + 5, 2) },
+        ]);
+      }),
+    );
+
+    const { design, serviceTimes } = importTraces(createIdFactory(), text, COMPONENTS);
+    const [service, topic] = design.nodes.filter(({ label }) => label === "orders");
+    expect(service?.componentId).toBe("app-server");
+    expect(service?.params?.["serviceTimeP50Ms"]).toBeGreaterThan(0);
+    expect(topic?.componentId).toBe("event-stream");
+    expect(topic).not.toHaveProperty("params");
+    expect(serviceTimes.map(({ nodeId }) => nodeId)).toEqual([service?.id]);
+  });
+
   it("routes the message through the topic, with an asynchronous edge on each side", () => {
     const { design } = importTraces(createIdFactory(), PUBLISHED);
 

@@ -11,6 +11,7 @@ import {
   type RungSummary,
 } from "kzkt/simulation/traffic-sweep";
 
+import { cancelWorker } from "./cancel-worker";
 import { describeWorkerError } from "./describe-worker-error";
 
 import type { SolveReply } from "./solve-protocol";
@@ -121,7 +122,7 @@ const requestStaleWorkerReplacements = (pool: Pool): void => {
       pool.retirements.delete(retirement);
       if (pool.inFlight.get(id) !== entry) return;
       pool.inFlight.delete(id);
-      entry.worker.terminate();
+      cancelWorker(entry.worker);
       pool.workers.delete(entry.worker);
       pool.idle.push(pool.startWorker());
       advance(pool);
@@ -190,9 +191,7 @@ export function useLadderPool(enabled: boolean): LadderPool {
       pool.retirements.forEach((retirement) => {
         clearTimeout(retirement);
       });
-      pool.workers.forEach((worker) => {
-        worker.terminate();
-      });
+      pool.workers.forEach(cancelWorker);
       poolRef.current = undefined;
     };
   }, [enabled, isInline]);

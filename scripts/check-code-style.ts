@@ -2734,7 +2734,9 @@ const MATHS_NAMES = new Set(
  * as the framework spells it.
  */
 const VERB_BOUNDARY_FILES = new Set([
+  "src/workspace/storage/durable-backend.ts",
   "src/workspace/storage/filesystem.ts",
+  "src/workspace/storage/lightning-fs-default-backend.d.ts",
   "src/workspace/storage/lightning-fs-idb-backend.d.ts",
 ]);
 

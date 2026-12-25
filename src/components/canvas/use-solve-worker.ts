@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { cancelWorker } from "./cancel-worker";
 import { describeWorkerError } from "./describe-worker-error";
 
 import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
@@ -81,7 +82,7 @@ export function useSolveWorker(enabled: boolean): SolveWorker {
     };
 
     return () => {
-      worker.terminate();
+      cancelWorker(worker);
       line.current = undefined;
     };
   }, [enabled, isInline]);

@@ -1,5 +1,7 @@
 import { toComponentChange } from "kzkt/design/change-component";
 import { applyCommand } from "kzkt/design/commands";
+import { findIntegrityProblems } from "kzkt/design/integrity";
+import { getNode } from "kzkt/design/lookup";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -98,7 +100,7 @@ describe("toComponentChange", () => {
     const start = design();
     const { design: changed } = applyCommand(
       start,
-      toComponentChange(valkey(), definition("cache")),
+      toComponentChange(valkey(), definition("cache"), start.edges),
     );
     const declared = new Set(definition("cache").params.map((param) => param.key));
 
@@ -114,7 +116,7 @@ describe("toComponentChange", () => {
   it("keeps a setting that both components declare", () => {
     const { design: changed } = applyCommand(
       design(),
-      toComponentChange(valkey(), definition("worker")),
+      toComponentChange(valkey(), definition("worker"), design().edges),
     );
     const kept = Object.keys(valkeyIn(changed)?.params ?? {});
     const declared = definition("worker").params.map((param) => param.key);
@@ -130,7 +132,7 @@ describe("toComponentChange", () => {
     });
     const { design: changed } = applyCommand(
       design(marked),
-      toComponentChange(marked, definition("cache")),
+      toComponentChange(marked, definition("cache"), design().edges),
     );
 
     expect(valkeyIn(changed)).not.toHaveProperty("provenance");
@@ -138,15 +140,75 @@ describe("toComponentChange", () => {
 
   it("is one command, so one undo puts the node back", () => {
     const start = design();
-    const forward = applyCommand(start, toComponentChange(valkey(), definition("cache")));
+    const forward = applyCommand(
+      start,
+      toComponentChange(valkey(), definition("cache"), start.edges),
+    );
 
     expect(applyCommand(forward.design, forward.inverse).design).toStrictEqual(start);
+  });
+
+  describe("with edges that name a port", () => {
+    /** `cart` calls the node, and the node calls the store. Each end names the port of its component. */
+    const wired = (): Design => {
+      const start = design(valkey({ params: undefined, provenance: undefined }));
+      const call = { mode: "sync", fanout: 1 } as const;
+      return {
+        ...start,
+        nodes: [...start.nodes, { id: "store", componentId: "sql-store", replicas: 1 }],
+        edges: [
+          {
+            ...call,
+            id: "in",
+            from: { nodeId: "cart", port: "calls" },
+            to: { nodeId: "valkey", port: "requests" },
+            provenance: { to: { source: "measured" }, fanout: { source: "assumed" } },
+          },
+          {
+            ...call,
+            id: "out",
+            from: { nodeId: "valkey", port: "calls" },
+            to: { nodeId: "store", port: "queries" },
+          },
+        ],
+      };
+    };
+    const change = (start: Design, id: string) =>
+      applyCommand(
+        start,
+        toComponentChange(getNode(start, "valkey") as NodeInstance, definition(id), start.edges),
+      );
+
+    it.each([...REGISTRY.keys()])("leaves a design that the check reads: %s", (id) => {
+      const start = wired();
+      expect(findIntegrityProblems(start, REGISTRY)).toEqual([]);
+
+      const forward = change(start, id);
+      expect(findIntegrityProblems(forward.design, REGISTRY)).toEqual([]);
+      expect(applyCommand(forward.design, forward.inverse).design).toStrictEqual(start);
+    });
+
+    it("takes only the names away that the new component does not have", () => {
+      const { design: changed } = change(wired(), "sql-store");
+      expect(changed.edges).toEqual([
+        {
+          ...wired().edges[0],
+          to: { nodeId: "valkey" },
+        },
+        { ...wired().edges[1], from: { nodeId: "valkey" } },
+      ]);
+      // A worker has the same port out, and another one in.
+      expect(change(wired(), "worker").design.edges).toEqual([
+        { ...wired().edges[0], to: { nodeId: "valkey" } },
+        wired().edges[1],
+      ]);
+    });
   });
 
   it("is a plain setComponent when the node has no setting to remove", () => {
     const bare = valkey({ params: undefined, provenance: undefined });
 
-    expect(toComponentChange(bare, definition("cache"))).toEqual({
+    expect(toComponentChange(bare, definition("cache"), design().edges)).toEqual({
       op: "setComponent",
       nodeId: "valkey",
       component: "cache",

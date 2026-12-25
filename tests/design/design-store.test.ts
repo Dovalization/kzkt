@@ -1502,3 +1502,20 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
     expect(design.getState().history).toHaveLength(entries);
   });
 });
+
+describe("the description of a design", () => {
+  it("is written and taken out by a command, and undo gives back what was there", () => {
+    const design = store();
+
+    design.getState().dispatch({ op: "setDescription", description: "  What for  " }, "described");
+    expect(design.getState().design.meta).toEqual({ description: "What for" });
+
+    design.getState().dispatch({ op: "setDescription", description: " " }, "cleared");
+    expect(design.getState().design).not.toHaveProperty("meta");
+
+    design.getState().undo();
+    expect(design.getState().design.meta).toEqual({ description: "What for" });
+    design.getState().undo();
+    expect(design.getState().design).not.toHaveProperty("meta");
+  });
+});

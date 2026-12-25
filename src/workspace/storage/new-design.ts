@@ -6,9 +6,9 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
+import { withDescription } from "@/design/with-description";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
-import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import {
   countCommitsBehind,
@@ -17,8 +17,10 @@ import {
   readCurrentBranch,
 } from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
-import { readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { isPathTaken, removeFile, writeFile } from "@/workspace/storage/working-tree";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
+
+import type { Repository, RepositoryId } from "@/workspace/repository";
 
 /**
  * Puts a copy that this browser had already on `branch`, with what the remote holds now.
@@ -61,6 +63,7 @@ export const createDesignInRepository = async ({
   branch,
   designPath,
   title,
+  description,
   author,
 }: {
   workspaceId: string;
@@ -70,18 +73,23 @@ export const createDesignInRepository = async ({
   designPath: string;
   /** What it is called on the canvas. */
   title: string;
+  /** Left out of the file when blank. */
+  description?: string;
   author: { name: string; email: string };
 }): Promise<{ design: string }> => {
-  const repositoryId = toRepositoryId(origin);
+  const repositoryId = await findCloneId(workspaceId, origin);
 
   const { isCloned } = await ensureClone(workspaceId, repositoryId, origin, branch);
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
 
-  if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
+  if (await isPathTaken(workspaceId, repositoryId, designPath)) {
     throw new AppFailure("name-taken", { designName: toDesignName(designPath) });
   }
 
-  const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
+  const design = withDescription(
+    buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design"),
+    description,
+  );
   const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
 
   await writeFile(

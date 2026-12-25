@@ -10,6 +10,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { NO_SUBJECT_HINT, useHasInspectorSubject } from "./inspector-subject";
 
+/** Marks the control, for a caller that sends the focus to it. */
+export const INSPECTOR_TOGGLE_ATTRIBUTE = "data-inspector-toggle";
+
 /**
  * Open and close the inspector, from a tab on the panel's own top-left corner.
  *
@@ -31,6 +34,7 @@ export function InspectorToggle() {
     size: "icon-sm",
     "aria-label": label,
     "aria-disabled": !hasSubject,
+    [INSPECTOR_TOGGLE_ATTRIBUTE]: "",
     className:
       "absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
   } as const;

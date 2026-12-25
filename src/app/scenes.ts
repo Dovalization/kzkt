@@ -41,7 +41,7 @@ export interface RepositoryHome {
    * The directory this design's working copy lives in.
    *
    * Carried rather than derived, because only a design WITH a remote has an
-   * address to derive one from. `toRepositoryId` computes it on the server for
+   * address to find one from. `findCloneId` does that in the browser for
    * those; a repository with no remote was given its id when it was created.
    */
   repositoryId: string;

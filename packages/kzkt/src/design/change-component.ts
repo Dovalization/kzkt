@@ -1,4 +1,4 @@
-import type { NodeInstance } from "./design";
+import type { Edge, EdgePatch, NodeInstance } from "./design";
 import type { Command } from "./history";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
 
@@ -12,8 +12,34 @@ const VALUE_TYPE: Record<Param["kind"], string> = {
   text: "string",
 };
 
+/** The port that an end names at this node, where the new component has no such port. */
+const isPortLost = (
+  end: Edge["from"],
+  node: NodeInstance,
+  ports: readonly { key: string }[] = [],
+): boolean =>
+  end.nodeId === node.id && end.port !== undefined && !ports.some(({ key }) => key === end.port);
+
+/** Takes the names of the ports away that the new component does not have. The board then chooses. */
+const listPortRemovals = (
+  node: NodeInstance,
+  next: ComponentDefinition,
+  edges: readonly Edge[],
+): Command[] =>
+  edges.flatMap((edge) => {
+    const patch: EdgePatch = {
+      ...(isPortLost(edge.from, node, next.ports.out) && { from: { nodeId: node.id } }),
+      ...(isPortLost(edge.to, node, next.ports.in) && { to: { nodeId: node.id } }),
+    };
+    if (Object.keys(patch).length === 0) return [];
+
+    // The edge joins the same two nodes, so what its ends rest on stays.
+    const kept = edge.provenance && { provenance: edge.provenance };
+    return [{ op: "patchEdge", edgeId: edge.id, patch: { ...patch, ...kept } }];
+  });
+
 /**
- * The change of a node to a different component, as one command.
+ * The change of a node to a different component, as one command. `edges` are the ones of the design.
  *
  * `setComponent` cannot remove the settings that the new component does not
  * declare, because the reducer never reads the registry. This function reads
@@ -21,9 +47,14 @@ const VALUE_TYPE: Record<Param["kind"], string> = {
  *
  * A setting stays only when the new component declares the same key with the
  * same kind. A provenance entry goes with its setting, and `unsetParam` removes
- * an entry that has no value.
+ * an entry that has no value. An edge keeps the name of a port only when the new
+ * component has that port on the same side: `kzkt check` refuses any other name.
  */
-export const toComponentChange = (node: NodeInstance, next: ComponentDefinition): Command => {
+export const toComponentChange = (
+  node: NodeInstance,
+  next: ComponentDefinition,
+  edges: readonly Edge[],
+): Command => {
   const kindByKey = new Map(next.params.map((param) => [param.key, param.kind]));
   const isKept = (key: string): boolean => {
     const kind = kindByKey.get(key);
@@ -37,9 +68,10 @@ export const toComponentChange = (node: NodeInstance, next: ComponentDefinition)
     ...Object.keys(node.params ?? {}),
     ...Object.keys(node.provenance ?? {}).filter((field) => !NODE_FIELDS.has(field)),
   ]);
-  const removals: Command[] = [...settings]
+  const settingRemovals: Command[] = [...settings]
     .filter((key) => !isKept(key))
     .map((key) => ({ op: "unsetParam", nodeId: node.id, key }));
+  const removals = [...settingRemovals, ...listPortRemovals(node, next, edges)];
   const change: Command = { op: "setComponent", nodeId: node.id, component: next.id };
 
   if (removals.length === 0) return change;

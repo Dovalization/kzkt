@@ -34,6 +34,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { useDesign } from "@/components/canvas/design-provider";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { DESIGN_NAME_WORDS, titleFromName } from "@/design/design-name";
+import { REDUCED_MOTION_QUERY } from "@/shared/lib/motion";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
@@ -301,6 +302,40 @@ describe("the title and location dialog", () => {
       await waitFor(() => {
         expect(field).toHaveValue(titleFromName(`${mineName}-2`));
       });
+    });
+
+    it("turns the dice once and fades the new name in", async () => {
+      const animate = vi.spyOn(Element.prototype, "animate");
+      await openDialog("dice-turn", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+      const field = screen.getByRole("textbox", { name: "Title" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Regenerate name" }));
+
+      await waitFor(() => {
+        expect(animate).toHaveBeenCalledTimes(2);
+      });
+      const animated = animate.mock.contexts;
+      expect(animated).toContain(field);
+      expect(animated.some((element) => element instanceof SVGSVGElement)).toBe(true);
+    });
+
+    it("moves nothing when the person asks for reduced motion", async () => {
+      const readMedia = window.matchMedia.bind(window);
+      vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+        ...readMedia(query),
+        matches: query === REDUCED_MOTION_QUERY,
+      }));
+      const animate = vi.spyOn(Element.prototype, "animate");
+      await openDialog("dice-still", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+      const field = screen.getByRole("textbox", { name: "Title" });
+      const before = (field as HTMLInputElement).value;
+
+      await userEvent.click(screen.getByRole("button", { name: "Regenerate name" }));
+
+      await waitFor(() => {
+        expect(field).not.toHaveValue(before);
+      });
+      expect(animate).not.toHaveBeenCalled();
     });
 
     it("changes the draft only: Escape keeps the title that the design had", async () => {

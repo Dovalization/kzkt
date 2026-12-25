@@ -295,6 +295,19 @@ export const toChangeset = (
           },
         ];
 
+  const description: LabelledCommand[] =
+    diff.descriptionChanged === undefined
+      ? []
+      : [
+          {
+            command: {
+              op: "setDescription" as const,
+              description: diff.descriptionChanged.after,
+            },
+            label: "changed the description",
+          },
+        ];
+
   return [
     ...removals,
     ...additions,
@@ -303,6 +316,7 @@ export const toChangeset = (
     ...connections,
     ...groups,
     ...title,
+    ...description,
   ];
 };
 
@@ -323,6 +337,7 @@ const NODE_FIELDS_WITH_SOURCE: ReadonlySet<string> = new Set([
 const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
   new Set([
     ...(diff.titleChanged === undefined ? [] : ["title"]),
+    ...(diff.descriptionChanged === undefined ? [] : ["description"]),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
