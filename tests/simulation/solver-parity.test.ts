@@ -944,6 +944,23 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * one-edit designs and the bench trees. No shipped design has such a timeout.
  *
  * The product owner signed off on 2026-12-25, the rule and the field with it.
+ *
+ * ── A scaled fleet reads its status from the replicas that run (signed off 2026-12-25) ──
+ *
+ * A fleet with a scaler, declared at 0 replicas, read `down` while its scaler ran
+ * replicas and it answered. The status read the replicas of the design. It now
+ * reads the ones that run, as the utilisation does. MODEL.md §8 item 41, its
+ * second half.
+ *
+ * What moved: one word, the status of such a fleet, in 960 of 24,000 solves of
+ * 4,000 random designs, at 0.5 to 16 times the traffic. An app server declared at
+ * 0 with a scaler up to 8 runs 4 replicas at 2,000 rps, and reads `healthy` where
+ * it read `down`. At 9,000 rps it reads `saturated`.
+ *
+ * No figure moved, in those, in this file, or in 23,660 solves of the starters, the
+ * one-edit designs and the bench trees. No shipped design declares 0 replicas.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();
