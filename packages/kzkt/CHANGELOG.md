@@ -5,6 +5,11 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
+  fails for it.
+- **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where
+  the caller holds a thread while it waits. A client is not such a caller. "Waiting with no timeout
+  on a saturated node" stays an error, and on one call it says that in place of the new rule.
 - **The starters and the template give their calls a timeout**, the value that the fix of the board
   suggests, rounded up. The calls of a client and of "The checkout that retries itself down" have none. A call
   that reaches its timeout fails, so error rates under heavy traffic can be higher than before.

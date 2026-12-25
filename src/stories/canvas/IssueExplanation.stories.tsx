@@ -35,7 +35,7 @@ const PLACE = (
 
 export const WithAFix: Story = {
   args: {
-    severity: "error",
+    severity: "warn",
     title: "Retries with no timeout",
     message:
       "This edge retries and has no timeout, so each attempt can wait as long as the slowest response takes.",

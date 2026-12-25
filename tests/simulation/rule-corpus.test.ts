@@ -335,6 +335,18 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "call.without-timeout",
+    repair: "set a timeout",
+    trips: {
+      design: chain(6, 3),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -776,8 +788,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-five rules, not sixty", () => {
-    expect(RULES).toHaveLength(25);
+  it("ships twenty-six rules, not sixty", () => {
+    expect(RULES).toHaveLength(26);
   });
 
   it("tests every rule it ships", () => {

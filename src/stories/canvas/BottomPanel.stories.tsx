@@ -46,7 +46,9 @@ export const ManyFindings: Story = {
     // A finding the starter has only under load, so the list is measured after the loaded solve.
     await canvas.findAllByText("Retry storm", {}, { timeout: 5000 });
     // The names of an issue on two calls add the lines that take the list past its cap.
-    await userEvent.click(await canvas.findByRole("button", { name: /^2 calls:/ }));
+    const [calls] = await canvas.findAllByRole("button", { name: /^2 calls:/ });
+    if (!calls) throw new Error("an issue should be on two calls");
+    await userEvent.click(calls);
     const list = listOf(canvasElement);
 
     await expect(list.clientHeight).toBe(112);

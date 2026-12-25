@@ -962,6 +962,29 @@ describe("resolveFixForFinding", () => {
     ]);
   });
 
+  it("call.without-timeout: gives a call the timeout that its caller's wait asks for", () => {
+    const rule = ruleFor("call.without-timeout");
+    const design: Design = {
+      title: "One call",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "db", componentId: "nosql-store", replicas: 3 },
+      ],
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const subjects = findingsAt(rule, design)[0]?.subjects ?? [];
+    expect(subjects).toEqual([{ kind: "edge", id: "api-db" }]);
+
+    const [subject] = subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toMatchObject([
+      { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: expect.any(Number) as number } },
+    ]);
+  });
+
   it("batches distinct commands when a rule fires on more than one real subject", () => {
     const rule = ruleFor("spof.single-instance-store");
     const design: Design = {
