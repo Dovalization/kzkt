@@ -205,6 +205,16 @@ describe("ranking", () => {
   });
 });
 
+describe("the issue of a wait cycle", () => {
+  it("names the nodes of the cycle, and not a node that waits on it", () => {
+    const cycle = contextFor(CYCLIC, 1).solution.findings.find(
+      (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
+    );
+
+    expect(cycle?.subjects.map((subject) => subject.id).sort()).toEqual(["api", "db"]);
+  });
+});
+
 describe("supersededBy", () => {
   const context = contextAt(1);
 

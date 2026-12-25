@@ -102,7 +102,7 @@ describe("the panel of a full pool's mark", () => {
     // The errors lead the row, so the status mark is the second group.
     hoverBadgeGroup(1);
 
-    expect(await screen.findByText(/Every thread waits on a call/)).toBeInTheDocument();
+    expect(await screen.findByText(/so the node refuses new requests/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
     expect(panelText()).toContain("Thread pool full");
     expect(panelText()).not.toContain("Thread pool full,");
@@ -111,7 +111,7 @@ describe("the panel of a full pool's mark", () => {
   it("has the utilisation in its title bar, as the top of the inspector does, and leaves the share refused to Errors", async () => {
     open();
     hoverBadgeGroup(1);
-    await screen.findByText(/Every thread waits on a call/);
+    await screen.findByText(/so the node refuses new requests/);
     const api = tap.solution?.nodes.api;
     const utilisationText = `${String(Math.round((api?.utilisation ?? 0) * 100))}%`;
 

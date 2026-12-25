@@ -108,13 +108,6 @@ const ROOMY_STORE_REPLICAS = 8;
  */
 const SLOW_STORE = { replicas: 12, params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 } };
 
-/** One app server that calls a store with room across a hop, with no timeout. */
-const appAcrossHop = (appReplicas: number) =>
-  design(
-    [CLIENT, api(appReplicas), sqlStore(8)],
-    [edge("client-api", "client", "api"), edge("api-db", "api", "db", { networkMs: 40 })],
-  );
-
 /**
  * The same chain with a policy to grow on the stateless tier, which is what
  * `scale.fixed-fleet-saturated` asks for and what all three shipped starters
@@ -353,23 +346,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "service.thread-pool-full-near-capacity",
-    // At 2,700 rps one app server is at 90% of its capacity, and the 40 ms hop holds
-    // each thread long enough to fill the pool. A second replica gives both.
-    repair: "add a replica",
-    trips: {
-      design: appAcrossHop(1),
-      trafficFactor: 1,
-      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
-    },
-    repaired: {
-      design: appAcrossHop(2),
-      trafficFactor: 1,
-      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
-    },
-  },
-  {
-    ruleId: "service.thread-pool-full-utilisation-low",
+    ruleId: "service.thread-pool-full",
     // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
     // blocked. The store has room, so the rule's own advice applies: more
@@ -529,28 +506,6 @@ const CASES: RuleCase[] = [
         ],
       ),
       trafficFactor: 8,
-    },
-  },
-  {
-    ruleId: "spof.replicas-share-deployment",
-    // The model has no per-replica group membership — a `NodeInstance` is one
-    // object with a count, not N objects each assignable to their own box —
-    // so the only honest repair this schema can express is the design-level
-    // fact that made the claim true in the first place: stop declaring every
-    // replica in the same `deployment` group. That is a topology change, the
-    // same way `spof.single-instance-store`'s repair is, not a workaround
-    // that hides the claim without changing what the design says about itself.
-    repair: "split the replicas across more than one deployment group",
-    trips: {
-      design: {
-        ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
-      },
-      trafficFactor: 0,
-    },
-    repaired: {
-      design: design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-      trafficFactor: 0,
     },
   },
   {
@@ -794,8 +749,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-five rules, not sixty", () => {
-    expect(RULES).toHaveLength(25);
+  it("ships twenty-three rules, not sixty", () => {
+    expect(RULES).toHaveLength(23);
   });
 
   it("tests every rule it ships", () => {
@@ -1120,19 +1075,17 @@ describe("what the rules deliberately do not say", () => {
     );
   });
 
-  it("thread-pool-full-utilisation-low: nothing about a service that is simply busy", () => {
-    // Six replicas at 8x is 89% — genuinely working, and blocked on the slow
-    // store as well. The rule has to tell those apart or it is a second
-    // saturation chip.
+  it("thread-pool-full: fires on a busy service too, one rule for one state", () => {
+    // Six replicas at 8x is 89%, working and blocked on the slow store as well.
     const busy = solvedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8).nodes["api"];
     expect(busy?.status).toBe("queueing");
     expect(busy?.utilisation).toBeGreaterThanOrEqual(0.7);
-    expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).not.toContain(
-      "service.thread-pool-full-utilisation-low",
+    expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).toContain(
+      "service.thread-pool-full",
     );
   });
 
-  it("thread-pool-full-utilisation-low: fires on a proxy holding synchronous calls open too, not just a service", () => {
+  it("thread-pool-full: fires on a proxy holding synchronous calls open too, not just a service", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
     // `load-balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
@@ -1146,7 +1099,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full-utilisation-low");
+    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full");
   });
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {

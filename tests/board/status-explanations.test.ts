@@ -19,7 +19,7 @@ const nodes = {
   quiet: { status: "healthy" },
 } as unknown as Record<string, NodeState>;
 
-const POOL = finding("service.thread-pool-full-utilisation-low", ["full", "quiet"]);
+const POOL = finding("service.thread-pool-full", ["full", "quiet"]);
 
 describe("a finding that explains a node's status", () => {
   it("takes no mark of its own on the node in that status, and keeps its other marks", () => {

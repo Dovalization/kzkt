@@ -1423,7 +1423,7 @@ describe("a cycle", () => {
     const unbounded = result.findings.find(
       (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
     );
-    expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "client", "db"]);
+    expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "db"]);
   });
 
   it("reports the wait as unbounded where each lap multiplies it past the largest number", () => {

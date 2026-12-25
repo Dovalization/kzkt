@@ -5,6 +5,16 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A full thread pool has one rule, `service.thread-pool-full`.** `service.thread-pool-full-utilisation-low` and
+  `service.thread-pool-full-near-capacity` are now part of it, and an `ignore` list that names
+  either of them keeps its effect. The rule of 0.3.0 that did not block now blocks with
+  `--fail-on=warn`.
+- **`spof.replicas-share-deployment` is gone.** A node cannot say where each replica runs, so the
+  rule stayed after its own repair. An `ignore` list that names it is accepted, and the command says
+  that the rule is gone.
+- **"Data on one replica" is not reported for an object store or for cold storage.** A provider runs
+  them, and one replica there is not one copy.
+- **The issue of a wait cycle names the nodes of the cycle**, and not each node that waits on it.
 - **A rule yields to another one only where the two are about the same node or edge.** "Retries with
   no timeout" was not reported anywhere in a design with a "Retry storm". It now shows on each edge
   that has no storm. A build that ignores `retry.storm` can go red with no change to the design.
@@ -66,9 +76,9 @@ rule fires on says so here, because a build can go red with no change to the des
   it. A reader from before the key removes it with no warning.
 - **No component declares the text param `notes` now.** The text that a node held in
   `params.notes` moves to the node's `notes` when a file is read, and `kzkt fmt` writes it there.
-- **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
-  title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
-  must name the new id, or the finding comes back.
+- **The rule `service.blocked-not-busy` is now `service.thread-pool-full`.** Its title is now
+  "Thread pool full". A `kzkt.config.yaml` that ignores the old id must name the new id, or the
+  issue comes back.
 - **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
   and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
   texts of all rules and of the solver's findings are new and shorter. A program that reads

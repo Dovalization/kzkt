@@ -673,8 +673,11 @@ const settle = (
         // Only when the LOAD half was already settled. Otherwise `status` and
         // `getDivergence` are already reporting why this ran out, and naming the
         // cycle again would put two findings on one fact.
+        // The nodes of the cycle, and not each node that waits on it.
         unsettledCycleNodeIds: state.loadConvergedLastIteration
-          ? (state.previousFacts?.cycleNodeIds ?? [])
+          ? (state.previousFacts?.cycleNodeIds ?? []).filter((nodeId) =>
+              designIndex.waitCycleNodeIds.has(nodeId),
+            )
           : [],
         ...(divergingCycle ? { divergingCycle } : {}),
         ...(divergence ? { divergence } : {}),
