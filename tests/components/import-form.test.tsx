@@ -237,19 +237,23 @@ describe("ImportForm", () => {
     expect(screen.queryByRole("button", { name: "Open on the board" })).toBeNull();
   });
 
-  it("says how many values a manifest import assumed, by what each one is (ADR-040)", async () => {
-    await pasteText(GUESSED_MANIFESTS);
+  it("says how many values a manifest import inferred, by what each one is (ADR-040)", async () => {
+    const { user } = await pasteText(GUESSED_MANIFESTS);
 
-    const guesses = await screen.findByRole("list", { name: /the import filled/i });
-    expect(guesses).toHaveTextContent("the component of 2 nodes");
-    expect(guesses).toHaveTextContent("the mode of 1 edge");
-    expect(guesses).toHaveTextContent("the direction of 1 edge");
-    expect(guesses).toHaveTextContent("the front door of the client: frontend");
-    expect(guesses).toHaveTextContent(/the rate: \d+ rps/);
+    const inferred = await screen.findByRole("button", { name: /\d+ inferred/ });
+    await user.click(inferred);
+
+    const panel = await screen.findByRole("dialog", { name: "Inferred" });
+    expect(panel).toHaveTextContent("Components of nodes2");
+    expect(panel).toHaveTextContent("Modes of edges1");
+    expect(panel).toHaveTextContent("Directions of edges1");
+    expect(panel).toHaveTextContent("Entry of the clientfrontend");
+    expect(panel).toHaveTextContent(/Rate of the client[\d.k]+ rps/);
+    expect(panel).toHaveTextContent("Check these, because the results depend on them.");
   });
 
   it("lists each object that the import did not place, under the reason (A51, O1.4)", async () => {
-    await pasteText(
+    const { user } = await pasteText(
       [
         GUESSED_MANIFESTS,
         "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\n",
@@ -258,14 +262,16 @@ describe("ImportForm", () => {
       ].join("\n---\n"),
     );
 
-    await screen.findByText("The import did not place these on the board:");
-    const unreadKinds = screen.getByRole("list", { name: /does not read these/i });
-    expect(unreadKinds).toHaveTextContent("ConfigMap/grafana-alerting");
-    expect(unreadKinds).toHaveTextContent("ServiceAccount/example");
-    expect(unreadKinds).not.toHaveTextContent("DaemonSet");
+    await user.click(await screen.findByRole("button", { name: "3 skipped" }));
 
-    const daemonSets = screen.getByRole("list", { name: /each node of the cluster/i });
-    expect(daemonSets).toHaveTextContent("DaemonSet/otel-collector");
+    const panel = await screen.findByRole("dialog", { name: "Skipped" });
+    expect(panel).toHaveTextContent("ConfigMapgrafana-alerting");
+    expect(panel).toHaveTextContent("ServiceAccountexample");
+    expect(panel).toHaveTextContent(
+      "Only Deployments, StatefulSets, Services and Ingresses are imported.",
+    );
+    expect(panel).toHaveTextContent("DaemonSetotel-collector");
+    expect(panel).toHaveTextContent("A DaemonSet runs on each node of the cluster.");
   });
 
   it("draws a name for a visitor's manifest set in the shared store, and titles it by the name", async () => {
@@ -284,7 +290,14 @@ describe("ImportForm", () => {
     await pasteText(GUESSED_MANIFESTS);
 
     await findOpenButton();
-    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+    expect(screen.queryByRole("button", { name: /skipped/ })).toBeNull();
+  });
+
+  it("counts every node of the design, the client too, as the edges are counted", async () => {
+    await pasteText(GUESSED_MANIFESTS);
+
+    await findOpenButton();
+    expect(screen.getByText("4 nodes")).toBeInTheDocument();
   });
 
   it("says why a service of a trace has no measured service time (A56, O1.4)", async () => {
@@ -294,7 +307,7 @@ describe("ImportForm", () => {
     expect(screen.getByRole("list", { name: /wait for a message/i })).toHaveTextContent(
       "accounting",
     );
-    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+    expect(screen.queryByRole("button", { name: /skipped/ })).toBeNull();
   });
 
   it("names the operation that sets the p99 of a service of a trace (A56)", async () => {
@@ -419,7 +432,7 @@ describe("ImportForm", () => {
       await pasteDesignFile(checkoutText);
 
       await waitFor(() => {
-        expect(screen.getByText("1 node")).toBeInTheDocument();
+        expect(screen.getByText("2 nodes")).toBeInTheDocument();
       });
       expect(screen.getByText("1 edge")).toBeInTheDocument();
     });
@@ -428,7 +441,7 @@ describe("ImportForm", () => {
       await pasteDesignFile(checkoutText);
 
       await findOpenButton();
-      expect(screen.queryByRole("list", { name: /the import filled/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /inferred/ })).toBeNull();
     });
 
     it("says why a file that is not a design cannot be read", async () => {

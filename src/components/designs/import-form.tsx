@@ -1,10 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { summariseAssumed } from "kzkt/design/import-result";
-import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { CircleX } from "lucide-react";
 
@@ -19,30 +17,20 @@ import {
   ReadingArea,
 } from "@/components/designs/import-drop-area";
 import { IMPORT_KINDS, ImportKindCards } from "@/components/designs/import-kinds";
+import { ImportCounts, ImportPreview } from "@/components/designs/import-preview";
 import { readImportFile } from "@/components/designs/read-import-file";
 import { useFileOverPage } from "@/components/designs/use-file-over-page";
 import { Button } from "@/components/ui/button";
-import { EdgeIcon, NodeIcon } from "@/components/ui/icons";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
-import { plural } from "@/shared/lib/format";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
 import type { ImportSource } from "@/components/designs/detect-import-source";
+import type { ImportedDesign } from "@/components/designs/import-preview";
 import type { LocalStore } from "@/workspace/local-store";
-import type { Design } from "kzkt/design/design";
-import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
-import type { WorkloadInput } from "kzkt/simulation/workload";
-
-/**
- * A read, and the workload when the source carried one. A design file does and
- * keeps it; neither importer does, so those get the default workload.
- */
-interface ImportedDesign extends ImportResult {
-  workload?: WorkloadInput;
-}
+import type { ImportResult } from "kzkt/design/import-result";
 
 interface SourceConfig {
   parse: (sourceText: string) => Promise<ImportedDesign>;
@@ -139,15 +127,6 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     },
   },
 };
-
-interface ImportPreviewProps {
-  preview: ImportResult;
-}
-
-interface LeftOutProps {
-  heading: string;
-  entries: readonly Skipped[];
-}
 
 interface ImportProblemProps {
   message: string;
@@ -370,6 +349,7 @@ export function ImportForm({ home }: ImportFormProps) {
         </header>
         <ImportPreview preview={preview} />
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
+          <ImportCounts preview={preview} />
           {error && <ImportProblem message={error} />}
           <Button variant="outline" onClick={handleReset}>
             Cancel
@@ -421,150 +401,5 @@ function ImportProblem({ message }: ImportProblemProps) {
       <CircleX aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       {message}
     </p>
-  );
-}
-
-/** The labels that share a reason, in the order that the import gave the reasons. */
-const namesByReason = (entries: readonly Skipped[]): { reason: string; labels: string[] }[] =>
-  [...new Set(entries.map((each) => each.reason))].map((reason) => ({
-    reason,
-    labels: entries.filter((each) => each.reason === reason).map((each) => each.label),
-  }));
-
-/** What an import left out, as one list of labels below each reason. Nothing for an empty list. */
-function LeftOut({ heading, entries }: LeftOutProps) {
-  const listId = useId();
-  const groups = namesByReason(entries);
-  if (groups.length === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{heading}</p>
-      {groups.map(({ reason, labels }, index) => {
-        const reasonId = `${listId}-${String(index)}`;
-
-        return (
-          <div key={reason} className="flex flex-col gap-1">
-            <p id={reasonId} className="text-xs text-muted-foreground-subtle">
-              {reason}
-            </p>
-            <ul
-              aria-labelledby={reasonId}
-              className="list-inside list-disc font-mono text-sm text-muted-foreground"
-            >
-              {labels.map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One line for each kind of guess that the design holds, and none for a count of zero. */
-const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
-  const entryNames = summary.entryNodeIds.map(
-    (nodeId) => design.nodes.find((node) => node.id === nodeId)?.label ?? nodeId,
-  );
-
-  return [
-    ...(summary.componentCount > 0
-      ? [`the component of ${plural(summary.componentCount, "node", "nodes")}`]
-      : []),
-    ...(summary.modeCount > 0 ? [`the mode of ${plural(summary.modeCount, "edge", "edges")}`] : []),
-    ...(summary.directionCount > 0
-      ? [`the direction of ${plural(summary.directionCount, "edge", "edges")}`]
-      : []),
-    ...(entryNames.length > 0 ? [`the front door of the client: ${entryNames.join(", ")}`] : []),
-    ...(summary.rps === undefined
-      ? []
-      : [`the rate: ${summary.rps.toString()} rps, the highest at which each node keeps up`]),
-  ];
-};
-
-function ImportPreview({ preview }: ImportPreviewProps) {
-  // Clients are counted out: an importer seeds one that the source never
-  // described, and a design file's clients are its traffic, not its services.
-  const placedNodeCount = preview.design.nodes.filter(
-    (node) => node.componentId !== "client",
-  ).length;
-  const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
-  const rate = preview.measuredRate;
-  // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
-  const windowSeconds = rate && rate.windowMs / 1000;
-  const rateSentence =
-    rate &&
-    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${String(windowSeconds)} s.`;
-
-  return (
-    <div className="flex flex-col gap-3 p-4">
-      <p className="flex items-center gap-4 text-sm">
-        <span className="flex items-center gap-1.5">
-          <NodeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {plural(placedNodeCount, "node", "nodes")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <EdgeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {plural(preview.design.edges.length, "edge", "edges")}
-        </span>
-      </p>
-
-      {rateSentence && (
-        <p className="text-sm text-muted-foreground">
-          {rateSentence} If the export holds only a sample of the traffic, the real rate is higher.
-        </p>
-      )}
-
-      {preview.serviceTimes.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-muted-foreground">
-            What the trace measured, against what the component assumed — and the measured half is
-            what these nodes now carry, marked as measured. A tail taken from fewer than{" "}
-            {MIN_TAIL_REQUEST_COUNT} requests is left to the component instead: below that it is the
-            slowest request you happened to catch, which reads faster than the real one.
-          </p>
-          <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
-            {preview.serviceTimes.map((timing) => (
-              <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
-                <span className="text-foreground">{timing.label}</span>
-                <span>
-                  measured {timing.measured.serviceTimeP50Ms}/{timing.measured.serviceTimeP99Ms}ms
-                </span>
-                <span>
-                  assumed {timing.assumed.serviceTimeP50Ms}/{timing.assumed.serviceTimeP99Ms}ms
-                </span>
-                <span>from {plural(timing.requestCount, "request", "requests")}</span>
-                {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
-                {timing.requestCount < MIN_TAIL_REQUEST_COUNT && (
-                  <span className="text-muted-foreground-subtle">tail not applied</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {assumed.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p id="import-assumed" className="text-sm text-muted-foreground">
-            The import filled these in, because the input does not state them. Each one has the mark
-            “Filled in” in the inspector, and an edit removes the mark:
-          </p>
-          <ul
-            aria-labelledby="import-assumed"
-            className="list-inside list-disc text-sm text-muted-foreground"
-          >
-            {assumed.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <LeftOut heading="The import took no service time from these:" entries={preview.untimed} />
-      <LeftOut heading="The import did not place these on the board:" entries={preview.skipped} />
-    </div>
   );
 }

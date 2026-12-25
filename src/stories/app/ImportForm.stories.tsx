@@ -1,4 +1,4 @@
-import { expect, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { ImportForm } from "@/components/designs/import-form";
 import { readRepositories } from "@/workspace/storage/workspace";
@@ -133,8 +133,8 @@ export const Previewed: Story = {
  * Something the importer cannot map, beside plenty it can.
  *
  * PARTIAL failure has no error line, and that is the distinction worth keeping:
- * the rest of the manifest imported, so the useful answer is a preview listing
- * what was skipped. A read that maps NOTHING is the other case and says so —
+ * the rest of the manifest imported, so the useful answer is a preview with a count
+ * of what was skipped. A read that maps NOTHING is the other case and says so —
  * see `ReadsIntoNothing`. Neither touches the destructive line reserved for a
  * failed save.
  */
@@ -148,7 +148,9 @@ export const PartiallyMapped: Story = {
     await waitFor(() => {
       expect(canvas.getByRole("button", { name: "Open on the board" })).toBeEnabled();
     });
-    await expect(canvas.getByText("CronJob/nightly-report")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "1 skipped" }));
+    const panel = await screen.findByRole("dialog", { name: "Skipped" });
+    await expect(panel).toHaveTextContent("CronJobnightly-report");
   },
 };
 

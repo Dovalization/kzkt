@@ -19,6 +19,8 @@ interface DesignMiniatureProps {
    */
   variant: MiniatureVariant;
   className?: string;
+  /** The ground fills a box of any shape, and the drawing stands in the middle of it. */
+  isFramed?: boolean;
 }
 
 interface MiniatureCrestMarkProps {
@@ -72,7 +74,12 @@ const buildPathData = (points: readonly Point[]): string =>
  * positions are the same at every size, because the caller sizes the box and the view box keeps
  * it five to three. The crest and the line have a size for each `variant`.
  */
-export function DesignMiniature({ design, variant, className }: DesignMiniatureProps) {
+export function DesignMiniature({
+  design,
+  variant,
+  className,
+  isFramed = false,
+}: DesignMiniatureProps) {
   const gridId = useId();
   const miniature = useMemo(() => buildMiniature(design, components), [design]);
   const marks = VARIANT_MARKS[variant];
@@ -81,7 +88,7 @@ export function DesignMiniature({ design, variant, className }: DesignMiniatureP
   const shownNames = variant === "preview" ? miniature.names : [];
   const gridFill = `url(#${gridId})`;
   const gridPath = `M${String(marks.gridStep)} 0H0V${String(marks.gridStep)}`;
-  const isCard = variant === "card";
+  const isCard = variant === "card" || isFramed;
   // A box of another shape than the drawing shows past the view box, so the ground goes there.
   const ground = isCard
     ? {

@@ -25,8 +25,7 @@ const ASSUMED = { source: "assumed" } as const;
 
 /** Why an object is not on the board. One sentence for one cause, because the preview groups by it. */
 const NOT_PLACED = {
-  unreadKind:
-    "The import reads a Deployment, a StatefulSet, a Service and an Ingress. It does not read these.",
+  unreadKind: "Only Deployments, StatefulSets, Services and Ingresses are imported.",
   daemonSet: "A DaemonSet runs on each node of the cluster. The import does not place it.",
   absentFields: "These do not have the fields that the import reads.",
   unknownImage: "No component matches the image. Add these by hand.",
