@@ -4,7 +4,7 @@ import { findTakenWithIt } from "@/components/canvas/inspector/blast-radius";
 
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 
-/** The nodes a stop takes with it, which the If this dies cell counts and its panel lists. */
+/** The nodes a stop takes with it, which the If it goes down cell counts and its panel lists. */
 
 const comparisonWith = (errorRates: Record<string, number>): SolveComparison => ({
   p99Ms: 0,

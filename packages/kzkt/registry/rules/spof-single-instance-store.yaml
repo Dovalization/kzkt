@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: spof.single-instance-store
 severity: warn
-title: One replica holding state
+title: Data on one replica
 
 message: >-
   This is the only replica, and it holds state. If it is lost, its data can be

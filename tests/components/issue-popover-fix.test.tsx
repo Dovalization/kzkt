@@ -64,7 +64,7 @@ describe("the explanation of an issue, opened from the issues of a node", () => 
     );
 
     await user.click(await screen.findByRole("button", { name: "1 issue" }));
-    await user.click(await screen.findByRole("button", { name: /^Why one replica/i }));
+    await user.click(await screen.findByRole("button", { name: /^Why data on one replica/i }));
     await user.click(await screen.findByRole("button", { name: "Preview fix" }));
     await user.click(await screen.findByRole("button", { name: /^Apply/ }));
 

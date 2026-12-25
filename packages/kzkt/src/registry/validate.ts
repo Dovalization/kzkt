@@ -124,7 +124,7 @@ export const assertNoSupersessionCycle = (
     const unknownName = (rule.supersededBy ?? []).find((name) => !knownIds.has(name));
     if (unknownName === undefined) return;
     throw new Error(
-      `${source}: "${rule.id}" is superseded by "${unknownName}", which is neither a rule nor a finding of the solver, so it would never be suppressed.`,
+      `${source}: "${rule.id}" is superseded by "${unknownName}", which is neither a rule nor an issue of the solver, so it would never be suppressed.`,
     );
   });
 
@@ -143,7 +143,7 @@ export const assertNoSupersessionCycle = (
 
   if (cyclic) {
     throw new Error(
-      `${source}: "${cyclic.id}" is superseded by a rule that leads back to it — a cycle suppresses every finding on it, so the problem they describe goes unreported`,
+      `${source}: "${cyclic.id}" is superseded by a rule that leads back to it — a cycle suppresses every issue on it, so the problem they describe goes unreported`,
     );
   }
 };

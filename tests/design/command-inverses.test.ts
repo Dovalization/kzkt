@@ -508,6 +508,26 @@ describe("every command's inverse round-trips", () => {
     edgeId: "api-db",
   });
 
+  it.each([
+    [{ label: "" }, { op: "setNodeLabel", nodeId: "api", label: "Orders" }],
+    [{ label: " " }, { op: "unsetNodeLabel", nodeId: "api" }],
+    [{ notes: "" }, { op: "setNodeNotes", nodeId: "api", notes: "The front door" }],
+    [{ notes: "" }, { op: "unsetNodeNotes", nodeId: "api" }],
+    [{ owners: [] }, { op: "setNodeOwners", nodeId: "api", owners: ["Payments"] }],
+    [{ owners: [""] }, { op: "unsetNodeOwners", nodeId: "api" }],
+  ] satisfies [Partial<NodeInstance>, Command][])(
+    "clears a field that the file held empty, %o",
+    (empty, command) => {
+      const start = design();
+      const nodes = start.nodes.map((each) => (each.id === "api" ? { ...each, ...empty } : each));
+      const forward = applyCommand({ ...start, nodes }, command);
+
+      const [field = ""] = Object.keys(empty);
+      const undone = applyCommand(forward.design, forward.inverse).design;
+      expect(undone.nodes.find(({ id }) => id === "api")).not.toHaveProperty(field);
+    },
+  );
+
   // Its own inverse, which is what makes applying it twice a no-op.
   itRoundTrips("reverseEdge", design(), { op: "reverseEdge", edgeId: "api-db" });
 

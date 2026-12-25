@@ -164,11 +164,16 @@ export const sceneHref = {
   connections: () => "/connections",
   designs: () => "/designs",
   designImport: () => "/designs/import",
-  /** Makes a design, blank or from a starter, and replaces itself with the design's address. */
+  /**
+   * The window of a new design, over the start page. With a starter, it makes the design at once and
+   * replaces itself with the design's address.
+   */
   newDesign: (starterId?: string) =>
     starterId === undefined
       ? "/designs/new"
       : `/designs/new?starter=${encodeURIComponent(starterId)}`,
+  /** The window of a new design again, with the title that was typed before the way out. */
+  newDesignTitled: (title: string) => `/designs/new?title=${encodeURIComponent(title)}`,
   host: (host: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "host", host }))}`,
   /** The designs in one home in this browser: `public` for the shared one, or an account's login. */

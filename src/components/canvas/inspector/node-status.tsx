@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import {
   getMeterReading,
   getNominalRps,
@@ -15,7 +17,7 @@ import {
   PanelCardHeader,
   PanelCardTitle,
 } from "@/components/ui/panel";
-import { formatCount, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
+import { formatCount, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";

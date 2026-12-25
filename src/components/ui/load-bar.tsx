@@ -1,4 +1,5 @@
-import { formatRps } from "@/shared/lib/format";
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { cn } from "@/shared/utils/cn";
 
 import type { NodeStatus } from "kzkt/primitives";

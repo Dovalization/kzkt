@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: async.silent-loss
 severity: error
-title: Fire-and-forget into a full target
+title: Messages lost with no error
 
 message: >-
   This edge sends without waiting, and its target refuses work. Those

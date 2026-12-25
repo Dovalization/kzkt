@@ -29,6 +29,7 @@ const NOT_PLACED = {
   daemonSet: "A DaemonSet runs on each node of the cluster. The import does not place it.",
   absentFields: "These do not have the fields that the import reads.",
   unknownImage: "No component matches the image. Add these by hand.",
+  ingressWithoutWorkload: "These send requests to no workload that is on the board.",
 } as const;
 
 const buildSkippedUnread = ({ kind, name, isOfReadKind }: UnreadObject): Skipped => {
@@ -238,6 +239,19 @@ export function importManifests(
       },
     });
   });
+
+  // An Ingress is on the board as the call of the client. One that names no placed workload is not.
+  const isPlacedService = (name: string): boolean =>
+    findWorkloadsFor(name, resources).some((workload) => nodeIdByWorkload.has(workload));
+  resources
+    .filter(isIngress)
+    .filter((ingress) => !listBackendServiceNames(ingress).some(isPlacedService))
+    .forEach(({ metadata }) => {
+      skipped.push({
+        label: `Ingress/${metadata.name}`,
+        reason: NOT_PLACED.ingressWithoutWorkload,
+      });
+    });
 
   const inferredEdges = buildDirectedEdges(
     inferEdges(resources),
