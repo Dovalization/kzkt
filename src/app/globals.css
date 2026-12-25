@@ -728,6 +728,13 @@ body {
   display: block;
 }
 
+/* A board with no ground fills the box it is put in, and the page behind it shows through. */
+.board[data-groundless] {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+
 /* Above the board. The controls and the readings are the frame you read the
    canvas THROUGH — what the traffic is, what the system is doing about it —
    and putting them first means the numbers are in view before the picture they

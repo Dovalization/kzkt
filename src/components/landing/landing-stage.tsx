@@ -26,6 +26,8 @@ export interface StageControls {
   showDesign: (design: Design) => void;
   /** Starts the flow on the edges, unless the user asked for less motion. */
   startFlow: () => void;
+  /** Stops the flow, for a board that nobody can see. */
+  stopFlow: () => void;
 }
 
 interface LandingStageProps {
@@ -34,10 +36,17 @@ interface LandingStageProps {
   onReady: (controls: StageControls) => void;
   /** The breaking points the bar pins, from the story; none until it is back. */
   points: readonly BreakingPoint[];
+  railEnd: number;
 }
 
 /** The real board, in the app's providers, drawn for the user to watch rather than to edit. */
-export function LandingStage({ example, buildCamera, onReady, points }: LandingStageProps) {
+export function LandingStage({
+  example,
+  buildCamera,
+  onReady,
+  points,
+  railEnd,
+}: LandingStageProps) {
   return (
     <DesignProvider scene={example.scene}>
       <InteractionProvider>
@@ -50,6 +59,7 @@ export function LandingStage({ example, buildCamera, onReady, points }: LandingS
                   buildCamera={buildCamera}
                   onReady={onReady}
                   points={points}
+                  railEnd={railEnd}
                 />
               </BottomPanelProvider>
             </FindingsProvider>
@@ -60,7 +70,7 @@ export function LandingStage({ example, buildCamera, onReady, points }: LandingS
   );
 }
 
-function WatchedBoard({ example, buildCamera, onReady, points }: LandingStageProps) {
+function WatchedBoard({ example, buildCamera, onReady, points, railEnd }: LandingStageProps) {
   const interaction = useInteractionStore();
   const designStore = useDesignStore();
   const shownDesign = useRef<Design>(example.design);
@@ -89,12 +99,13 @@ function WatchedBoard({ example, buildCamera, onReady, points }: LandingStagePro
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (!isStill) interaction.getState().setAnimating(true);
       },
+      stopFlow: () => interaction.getState().setAnimating(false),
     });
   }, [designStore, example.workload, interaction, onReady]);
 
   return (
     <>
-      <div className="absolute inset-0 [&_.board]:absolute! [&_.board]:inset-0! [&_.board]:bg-transparent!">
+      <div className="absolute inset-0">
         <Board
           isInteractive={false}
           isGroundless
@@ -103,7 +114,7 @@ function WatchedBoard({ example, buildCamera, onReady, points }: LandingStagePro
           onFirstFrame={handleFirstFrame}
         />
       </div>
-      <LandingTrafficBar points={points} />
+      <LandingTrafficBar points={points} railEnd={railEnd} />
     </>
   );
 }

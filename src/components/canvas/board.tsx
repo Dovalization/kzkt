@@ -927,7 +927,8 @@ export function Board({
     onFirstFrame,
   ]);
 
-  if (!isInteractive) return <div className="board" ref={hostRef} />;
+  if (!isInteractive)
+    return <div className="board" data-groundless={isGroundless || undefined} ref={hostRef} />;
 
   return (
     <BoardContextMenu hostRef={hostRef}>

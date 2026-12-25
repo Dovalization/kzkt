@@ -2,7 +2,7 @@
 
 import { isSoftwareRendererName, readRendererName } from "@/render/software-renderer";
 
-import { GRID_ALPHA } from "./landing-frames";
+import { GROUND_GRID_PCT } from "./landing-frames";
 import { markSeen } from "./opening-decision";
 import { buildStandingFaces, drawFaceLayer } from "./opening-faces";
 import { createFloorPainter, type FloorView } from "./opening-floor";
@@ -494,10 +494,10 @@ export const playOpeningFilm = (
     const floorShown = (0.4 + 0.6 * easeSmooth((time - 0.6) / 2)) * easeSmooth(time / 0.8);
     const turned = easeSmooth((time - OPENING.camera[2]) / (turnEnd - OPENING.camera[2]));
     const thinned = 1 / floorGrid.lineUnits;
-    const majorAlpha = lerp(FLOOR_ALPHA.major * thinned, GRID_ALPHA.major, turned);
+    const majorAlpha = lerp(FLOOR_ALPHA.major * thinned, GROUND_GRID_PCT.major, turned);
     const minorAlpha = lerp(
       FLOOR_ALPHA.minor * thinned,
-      Math.round(GRID_ALPHA.minor * film.minorShare),
+      Math.round(GROUND_GRID_PCT.minor * film.minorShare),
       turned,
     );
     const floorView: FloorView = {

@@ -1,6 +1,6 @@
 import { type Graphics } from "pixi.js";
 
-import { GRID_MAJOR_EVERY, GRID_STEP } from "@/board/grid";
+import { GRID_ALPHA, GRID_MAJOR_EVERY, GRID_STEP, MINOR_SPACING_PX } from "@/board/grid";
 import {
   type Camera,
   type Point,
@@ -36,19 +36,6 @@ const getRamp = (value: number, low: number, high: number): number =>
  * the grid pulse as you drag rather than sit still under the nodes.
  */
 const FALLOFF = { centreShare: 1, boundaryShare: 0.45 };
-
-/**
- * Minor lines fade out once they are too close together to read as a grid.
- *
- * At the minimum zoom of 0.25 a 48-unit step is twelve screen pixels, which is
- * not a grid — it is a hatch, and it moirés against the pixel raster as you
- * pan. The majors are five steps apart, so they are sixty pixels at that zoom
- * and carry the board on their own.
- */
-const MINOR_SPACING_PX = { hidden: 10, full: 22 };
-
-/** Alpha at the focus, before the falloff scales it down toward the edges. */
-const GRID_ALPHA = { major: 0.2, minor: 0.24 };
 
 interface GridLine {
   from: Point;

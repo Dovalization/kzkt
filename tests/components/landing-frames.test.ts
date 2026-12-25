@@ -7,8 +7,11 @@ import {
   buildStopCamera,
   buildStopLight,
   buildStopShade,
+  DEMO_STOPS,
   findStopSubjects,
   type FrameInput,
+  mixCamera,
+  STOP,
   toBoardArea,
   toStopSubject,
 } from "@/components/landing/landing-frames";
@@ -48,7 +51,7 @@ describe("the frame of each stop", () => {
     [390, 844],
   ])("puts every card of the subject inside its area at %i by %i", (width, height) => {
     const input = toInput(width, height);
-    [1, 2, 3].forEach((stop) => {
+    DEMO_STOPS.forEach((stop) => {
       const camera = buildStopCamera(stop, input);
       const projector = buildProjector(camera, { width, height });
       const area = toBoardArea({
@@ -73,13 +76,14 @@ describe("the frame of each stop", () => {
 
   it("puts the text of the close view at the right, so the card is at the left", () => {
     const area = toBoardArea({
-      stop: 2,
+      stop: STOP.close,
       screen: { width: 1440, height: 900 },
       heroBottomPosition: 360,
     });
     expect(area.right).toBeLessThan(1440 / 2 + 400);
     expect(
-      toBoardArea({ stop: 1, screen: { width: 1440, height: 900 }, heroBottomPosition: 360 }).left,
+      toBoardArea({ stop: STOP.run, screen: { width: 1440, height: 900 }, heroBottomPosition: 360 })
+        .left,
     ).toBeGreaterThan(300);
   });
 
@@ -87,6 +91,28 @@ describe("the frame of each stop", () => {
     const input = toInput(1440, 900);
     expect(buildStopCamera(2, input).zoom).toBeGreaterThan(buildStopCamera(1, input).zoom * 2);
   });
+});
+
+describe("a screen shorter than the hero and its bar", () => {
+  it.each([
+    [844, 390],
+    [667, 375],
+    [1366, 650],
+  ])(
+    "keeps every camera on the way from the hero at a zoom above zero at %i by %i",
+    (width, height) => {
+      const input = { ...toInput(width, height), heroBottomPosition: height - 40 };
+      const hero = buildStopCamera(STOP.hero, input);
+      [...DEMO_STOPS, STOP.end].forEach((stop) => {
+        const target = buildStopCamera(stop, input);
+        [0, 0.5, 1].forEach((share) => {
+          const { zoom, focusX, focusY } = mixCamera(hero, target, share);
+          expect(zoom).toBeGreaterThan(0);
+          expect(Number.isFinite(focusX + focusY)).toBe(true);
+        });
+      });
+    },
+  );
 });
 
 describe("the light of a stop", () => {
@@ -124,7 +150,17 @@ describe("the shadow round a stop's subject", () => {
 
   it("is absent at the hero and at the ending", () => {
     const input = toInput(1440, 900);
-    expect(buildStopShade(0, input, buildStopCamera(0, input))).toBeUndefined();
-    expect(buildStopShade(4, input, buildStopCamera(4, input))).toBeUndefined();
+    expect(buildStopShade(STOP.hero, input, buildStopCamera(STOP.hero, input))).toBeUndefined();
+    expect(buildStopShade(STOP.end, input, buildStopCamera(STOP.end, input))).toBeUndefined();
+  });
+});
+
+describe("the example's layout for the page", () => {
+  it("places every node of the starter, and names no node or edge it does not have", () => {
+    const nodeIds = design.nodes.map((node) => node.id).sort();
+    const edgeIds = new Set(design.edges.map((edge) => edge.id));
+
+    expect(Object.keys(design.layout ?? {}).sort()).toEqual(nodeIds);
+    Object.keys(design.routes ?? {}).forEach((routeId) => expect(edgeIds).toContain(routeId));
   });
 });

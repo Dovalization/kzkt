@@ -1,7 +1,6 @@
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 
 import { GRID_STEP } from "@/board/grid";
-import { getDesignExtentBounds } from "@/board/layout";
 import { scenarios } from "@/components/canvas/registry";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -10,17 +9,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 export const EXAMPLE_ID = "checkout.fan-out";
 
-/** One cell of the page's grid, in world units: half a card, so a card is two cells by two. */
-const LATTICE_CELL = GRID_STEP * 4;
-
-/** How many cells the example spans, and the world point the page centres. */
-interface ExampleLattice {
-  columns: number;
-  rows: number;
-  centre: { x: number; y: number };
-  /** The world y of the example's top, which the page puts one cell under the traffic bar. */
-  top: number;
-}
+/** One cell of the layout, in world units: half a card, so a card is two cells by two. */
+const CELL = GRID_STEP * 4;
 
 export interface LandingExample {
   design: Design;
@@ -28,17 +18,16 @@ export interface LandingExample {
   entryNodeId: string;
   workload: WorkloadInput;
   scene: CanvasScene;
-  lattice: ExampleLattice;
 }
 
 /**
- * A wider layout than the starter's, on the board's own lines: columns 18 steps apart, so the
- * space between two cards is two cells, and rows 11 steps apart. Layout only, so every figure
+ * A wider layout than the starter's, on the board's own lines: columns 16 steps apart, so the
+ * space between two cards is two cells, and rows 12 steps apart. Layout only, so every figure
  * is the starter's.
  */
-const COLUMN = 4 * LATTICE_CELL;
-const ROW = 3 * LATTICE_CELL;
-const LOOP_Y = -ROW - 2 * LATTICE_CELL;
+const COLUMN = 4 * CELL;
+const ROW = 3 * CELL;
+const LOOP_Y = -ROW - 2 * CELL;
 const LANDING_LAYOUT = {
   client: { x: -2 * COLUMN, y: 0 },
   edge: { x: -COLUMN, y: 0 },
@@ -78,23 +67,6 @@ const LANDING_ROUTES = {
     ],
   },
 };
-/** The margin round the example, in cells, so the outermost card does not touch the edge. */
-const LATTICE_MARGIN = 1;
-
-const buildLattice = (design: Design): ExampleLattice => {
-  const bounds = getDesignExtentBounds(design);
-  if (!bounds) throw new Error("the example has no extent");
-  const minY = Math.min(bounds.minY, LOOP_Y - GRID_STEP);
-  const width = bounds.maxX - bounds.minX;
-  const height = bounds.maxY - minY;
-  return {
-    columns: Math.ceil(width / LATTICE_CELL) + LATTICE_MARGIN,
-    rows: Math.ceil(height / LATTICE_CELL) + LATTICE_MARGIN,
-    centre: { x: (bounds.minX + bounds.maxX) / 2, y: (minY + bounds.maxY) / 2 },
-    top: bounds.maxY,
-  };
-};
-
 /** The example, laid out for the page. Layout only: every figure is the starter's. */
 export const buildLandingExample = (): LandingExample => {
   const scenario = scenarios.get(EXAMPLE_ID);
@@ -115,6 +87,5 @@ export const buildLandingExample = (): LandingExample => {
     entryNodeId,
     workload,
     scene: { name: "design", design: { id: "landing-example", design, workload } },
-    lattice: buildLattice(design),
   };
 };

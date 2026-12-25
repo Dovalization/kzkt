@@ -26,6 +26,19 @@ export const GRID_STEP: SnapStep = 24;
 /** Every fifth line is drawn brighter. `render/board-layer.ts` reads this. */
 export const GRID_MAJOR_EVERY = 5;
 
+/** The lines' alpha at the focus, before the falloff scales it down toward the edges. */
+export const GRID_ALPHA = { major: 0.2, minor: 0.24 };
+
+/**
+ * Minor lines fade out once they are too close together to read as a grid, in screen pixels.
+ *
+ * At the minimum zoom of 0.25 a 48-unit step is twelve screen pixels, which is
+ * not a grid — it is a hatch, and it moirés against the pixel raster as you
+ * pan. The majors are five steps apart, so they are sixty pixels at that zoom
+ * and carry the board on their own.
+ */
+export const MINOR_SPACING_PX = { hidden: 10, full: 22 };
+
 /**
  * The finest step, reached by holding a modifier.
  *
