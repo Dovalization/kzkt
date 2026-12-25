@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
 
+import type * as RebaseModule from "@/workspace/storage/rebase";
 import type * as RefsModule from "@/workspace/storage/refs";
 import type * as RemoteModule from "@/workspace/storage/remote";
 import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
@@ -102,6 +103,20 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
 const countFaults = vi.hoisted(() => ({ isHistoryMissing: false }));
 /** What happens while a fetch downloads. */
 const fetching = vi.hoisted(() => ({ during: async () => {} }));
+vi.mock("@/workspace/storage/rebase", async (importActual) => {
+  const actual = await importActual<typeof RebaseModule>();
+  return {
+    ...actual,
+    applyRebase: async (...args: Parameters<typeof actual.applyRebase>) => {
+      await gates.pass("reset");
+      await actual.applyRebase(...args);
+    },
+    takeRemoteVersion: async (...args: Parameters<typeof actual.takeRemoteVersion>) => {
+      await gates.pass("reset");
+      await actual.takeRemoteVersion(...args);
+    },
+  };
+});
 /** How often each count walked the histories, and how often the design was written. */
 const calls = vi.hoisted(() => ({ ahead: 0, behind: 0, write: 0 }));
 vi.mock("@/workspace/storage/refs", async (importActual) => {
@@ -124,10 +139,6 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
       await gates.pass("logs");
       return await actual.readRemoteReachableOids(...args);
     },
-    resetToRemoteBranch: async (...args: Parameters<typeof actual.resetToRemoteBranch>) => {
-      await gates.pass("reset");
-      return await actual.resetToRemoteBranch(...args);
-    },
     checkoutBranch: async (...args: Parameters<typeof actual.checkoutBranch>) => {
       await gates.pass("checkout");
       await actual.checkoutBranch(...args);
@@ -137,11 +148,12 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
 });
 
 import { bindRepository } from "@/components/canvas/repository-binding";
+import { hasWorkUnderTheirs } from "@/components/canvas/repository-snapshot";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
-import { commit } from "@/workspace/storage/history";
+import { commit, readLog } from "@/workspace/storage/history";
 import { checkoutBranch, readCurrentBranch } from "@/workspace/storage/refs";
-import { readFile, writeFile } from "@/workspace/storage/working-tree";
+import { readChanges, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
 
@@ -258,6 +270,526 @@ afterEach(() => {
   refused.clear();
   fetching.during = async () => {};
   countFaults.isHistoryMissing = false;
+});
+
+describe("two people who work on two designs of one repository", () => {
+  const OTHER = "systems/orders.design.yaml";
+
+  /** The board has one design, and the repository has another one beside it. */
+  const mountBeside = async () => {
+    const board = await mount();
+    const { workspaceId, repositoryId } = board.home;
+    const others = (title: string) => board.toText({ ...board.design, title });
+    await writeFile(workspaceId, repositoryId, OTHER, others("Orders"));
+    await board.commitAndPush();
+    await board.binding.sync();
+    const at = await openRepository(workspaceId, repositoryId);
+
+    /** What a fetch brings: the two designs, as somebody else pushed them. */
+    const pushBoth = async (mineText: string, otherText: string) => {
+      const { resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
+        await import("isomorphic-git");
+      const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
+      const toEntry = async (path: string, text: string) => {
+        const oid = await writeBlob({ ...at, blob: new TextEncoder().encode(text) });
+        return { mode: "100644", path, oid, type: "blob" as const };
+      };
+      const systems = await writeTree({
+        ...at,
+        tree: [await toEntry("orders.design.yaml", otherText)],
+      });
+      const tree = await writeTree({
+        ...at,
+        tree: [
+          await toEntry(DESIGN, mineText),
+          { mode: "040000", path: "systems", oid: systems, type: "tree" },
+        ],
+      });
+      const who = { name: "Someone", email: "else@example.com", timestamp: 1, timezoneOffset: 0 };
+      const commitOfTheirs = { tree, parent: [parent], author: who, committer: who, message: "x" };
+      const value = await writeCommit({ ...at, commit: commitOfTheirs });
+      await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
+      return value;
+    };
+    /** The folder of the other design is a file in what somebody else pushed. */
+    const pushFolderAsFile = async () => {
+      const { readBlob, resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
+        await import("isomorphic-git");
+      const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
+      const { oid: here } = await readBlob({ ...at, oid: parent, filepath: DESIGN });
+      const file = await writeBlob({ ...at, blob: new TextEncoder().encode("now a file\n") });
+      const tree = await writeTree({
+        ...at,
+        tree: [
+          { mode: "100644", path: DESIGN, oid: here, type: "blob" },
+          { mode: "100644", path: "systems", oid: file, type: "blob" },
+        ],
+      });
+      const who = { name: "Someone", email: "else@example.com", timestamp: 1, timezoneOffset: 0 };
+      const theirs = { tree, parent: [parent], author: who, committer: who, message: "x" };
+      const value = await writeCommit({ ...at, commit: theirs });
+      await writeRef({ ...at, ref: "refs/remotes/origin/main", value, force: true });
+      return value;
+    };
+    const commitOther = async (title: string, message: string) => {
+      await writeFile(workspaceId, repositoryId, OTHER, others(title));
+      await commit(workspaceId, repositoryId, message, AUTHOR, OTHER);
+    };
+    const readOther = async () => (await readFile(workspaceId, repositoryId, OTHER)) ?? "";
+    const listMessages = async () =>
+      (await readLog(workspaceId, repositoryId)).map(({ message }) => message);
+    return { ...board, others, pushBoth, pushFolderAsFile, commitOther, readOther, listMessages };
+  };
+
+  it("brings theirs under an edit of mine that is not committed, with no question", async () => {
+    const { binding, store, seen, setLabel, expectOnDisk, readDisk, ...repository } =
+      await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    const theirOid = await repository.pushBoth(
+      repository.toText(repository.design),
+      repository.others("Orders by Bea"),
+    );
+
+    expect(await binding.sync()).toBe("updated");
+    expect(await repository.readOther()).toContain("Orders by Bea");
+    expect(await readDisk()).toContain("mine");
+    expect(repository.findLabel()).toBe("mine");
+    expect(store.getState().undoable).toHaveLength(1);
+    expect(seen.at(-1)).toMatchObject({ head: theirOid, incoming: 0, commitsAhead: 0 });
+    expect(seen.at(-1)?.changes).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(seen.at(-1)?.diverged).toBeUndefined();
+    binding.stop();
+  });
+
+  it("puts my commits on top of theirs, each with its message", async () => {
+    const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("one");
+    await expectOnDisk("one");
+    await binding.commit("First of mine");
+    setLabel("two");
+    await expectOnDisk("two");
+    await binding.commit("Second of mine");
+    const theirOid = await repository.pushBoth(
+      repository.toText(repository.design),
+      repository.others("Orders by Bea"),
+    );
+
+    expect(await binding.sync()).toBe("updated");
+    expect((await repository.listMessages()).slice(0, 3)).toEqual([
+      "Second of mine",
+      "First of mine",
+      "x",
+    ]);
+    expect(await repository.readOther()).toContain("Orders by Bea");
+    expect(await repository.readDisk()).toContain("two");
+    expect(seen.at(-1)).toMatchObject({ commitsAhead: 2, incoming: 0, changes: [] });
+    const { resolveRef } = await import("isomorphic-git");
+    const at = await openRepository(repository.home.workspaceId, repository.home.repositoryId);
+    expect(await resolveRef({ ...at, ref: "refs/remotes/origin/main" })).toBe(theirOid);
+    binding.stop();
+  });
+
+  it.each(["takeTheirs", "replayOntoTheirs"] as const)(
+    "%s takes my commits on the other design along, and its changes that are not committed",
+    async (answer) => {
+      const { binding, store, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+      await repository.commitOther("Orders by me", "Mine on orders");
+      setLabel("mine");
+      await expectOnDisk("mine");
+      await binding.commit("Mine here");
+      const { workspaceId, repositoryId } = repository.home;
+      await writeFile(workspaceId, repositoryId, OTHER, repository.others("Orders, half done"));
+      await repository.pushBoth(
+        repository.toText({ ...repository.design, title: "Theirs" }),
+        repository.others("Orders"),
+      );
+      expect(await binding.sync()).toBe("diverged");
+
+      await binding[answer]();
+
+      expect(store.getState().design.title).toBe("Theirs");
+      expect(await repository.readOther()).toContain("Orders, half done");
+      const messages = await repository.listMessages();
+      expect(messages).toContain("Mine on orders");
+      expect(messages).not.toContain("Mine here");
+      expect(seen.at(-1)?.changes).toEqual([{ path: OTHER, kind: "modified" }]);
+      expect(repository.findLabel()).toBe(answer === "takeTheirs" ? undefined : "mine");
+      binding.stop();
+    },
+  );
+
+  it.each([
+    ["in a commit", 1],
+    ["not committed", 0],
+  ])(
+    "changes nothing where both changed the other design, mine %s",
+    async (_name, commitsAhead) => {
+      const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+      const { workspaceId, repositoryId } = repository.home;
+      if (commitsAhead > 0) await repository.commitOther("Orders by me", "Mine on orders");
+      else await writeFile(workspaceId, repositoryId, OTHER, repository.others("Orders by me"));
+      setLabel("mine");
+      await expectOnDisk("mine");
+      await repository.pushBoth(
+        repository.toText(repository.design),
+        repository.others("Orders by Bea"),
+      );
+
+      const refusal = { code: "other-design-differs", facts: { designName: "systems/orders" } };
+      await expect(binding.sync()).rejects.toMatchObject(refusal);
+      expect(await repository.readOther()).toContain("Orders by me");
+      expect(repository.findLabel()).toBe("mine");
+      expect(seen.at(-1)).toMatchObject({
+        commitsAhead,
+        incoming: 1,
+        failure: { step: "sync", error: { code: "other-design-differs" } },
+      });
+      expect(seen.at(-1)?.diverged).toBeUndefined();
+      binding.stop();
+    },
+  );
+
+  it("is whole after a write that the disk refused at any moment, and a second try", async () => {
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const { binding, home, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    const disk = getWorkspaceFilesystem(home.workspaceId).promises;
+    const write = disk.writeFile.bind(disk);
+    setLabel("in a commit");
+    await expectOnDisk("in a commit");
+    await binding.commit("Mine");
+    const titles: string[] = [];
+    const outcomes: unknown[] = [];
+
+    // Each round brings a new version. The disk is full from one write later than in the round before.
+    for (const round of Array.from({ length: 12 }, (_, index) => index)) {
+      setLabel(`not committed ${round.toString()}`);
+      await expectOnDisk(`not committed ${round.toString()}`);
+      const title = `Orders ${round.toString()}`;
+      await repository.pushBoth(repository.toText(repository.design), repository.others(title));
+      const refusing = { writes: 0 };
+      const spy = vi.spyOn(disk, "writeFile").mockImplementation(async (...args) => {
+        refusing.writes += 1;
+        if (refusing.writes > round) throw new Error("There is no space.");
+        await write(...(args as Parameters<typeof write>));
+      });
+      const first = await binding.sync().catch(() => "refused");
+      spy.mockRestore();
+
+      // What a page that is loaded now would find: my commit, and my edit on disk.
+      expect(await repository.listMessages()).toContain("Mine");
+      expect(await repository.readDisk()).toContain(`not committed ${round.toString()}`);
+      const second = await binding.sync();
+      titles.push(/^title: (.*)$/m.exec(await repository.readOther())?.[1] ?? "none");
+      outcomes.push([first, second]);
+      expect(await readChanges(home.workspaceId, home.repositoryId)).toEqual([
+        { path: DESIGN, kind: "modified" },
+      ]);
+      expect(await repository.listMessages()).toContain("Mine");
+    }
+
+    expect(titles).toEqual(titles.map((_, round) => `Orders ${round.toString()}`));
+    expect(outcomes.flat()).toContain("refused");
+    expect(outcomes.flat()).not.toContain("diverged");
+    binding.stop();
+  });
+
+  it("gives a way out where both changed another design as well", async () => {
+    const { binding, store, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    await repository.commitOther("Orders by me", "Mine on orders");
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders by Bea"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+
+    const { kept, otherDesigns } = await binding.takeTheirs();
+    expect(otherDesigns).toEqual(["systems/orders"]);
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(await repository.readOther()).toContain("Orders by Bea");
+    const { log } = await import("isomorphic-git");
+    const at = await openRepository(repository.home.workspaceId, repository.home.repositoryId);
+    const messages = (await log({ ...at, ref: kept ?? "" })).map(({ commit: { message } }) =>
+      message.trim(),
+    );
+    expect(messages.slice(0, 2)).toEqual(["Mine here", "Mine on orders"]);
+    binding.stop();
+  });
+
+  it("offers their version beside an uncommitted change of another design, and not over mine", async () => {
+    const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    const { workspaceId, repositoryId } = repository.home;
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)).toSatisfy(hasWorkUnderTheirs);
+
+    await binding.commit("Mine here");
+    await writeFile(workspaceId, repositoryId, OTHER, repository.others("Not committed"));
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)?.changes).toEqual([{ path: OTHER, kind: "modified" }]);
+    expect(seen.at(-1)).not.toSatisfy(hasWorkUnderTheirs);
+
+    await binding.takeTheirs();
+    expect(await repository.readOther()).toContain("Not committed");
+    binding.stop();
+  });
+
+  it("does not take the whole of theirs over an uncommitted change of another design", async () => {
+    const third = "third.design.yaml";
+    const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    await repository.commitOther("Orders by me", "Mine on orders");
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    const { workspaceId, repositoryId } = repository.home;
+    await writeFile(workspaceId, repositoryId, third, repository.others("Not committed"));
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders by Bea"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+
+    for (const answer of ["takeTheirs", "replayOntoTheirs"] as const) {
+      await expect(binding[answer]()).rejects.toMatchObject({ code: "uncommitted-changes" });
+    }
+    expect(await readFile(workspaceId, repositoryId, third)).toContain("Not committed");
+    expect(await repository.readOther()).toContain("Orders by me");
+    expect(repository.findLabel()).toBe("mine");
+    expect(seen.at(-1)?.diverged).toBeDefined();
+    binding.stop();
+  });
+
+  it("does not take theirs onto a branch that another tab moved the files to", async () => {
+    const { binding, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+    const { branch } = await import("isomorphic-git");
+    const { workspaceId, repositoryId } = repository.home;
+    const at = await openRepository(workspaceId, repositoryId);
+    await branch({ ...at, ref: "moved", checkout: true });
+
+    await expect(binding.takeTheirs()).rejects.toMatchObject({ code: "change-in-progress" });
+    expect(await repository.readDisk()).toContain("mine");
+    expect(await readCurrentBranch(workspaceId, repositoryId)).toBe("moved");
+    binding.stop();
+  });
+
+  it("puts their version of the design on the board, under a commit of mine on another one", async () => {
+    const { binding, store, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    await repository.commitOther("Orders by me", "Mine on orders");
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders"),
+    );
+
+    expect(await binding.sync()).toBe("updated");
+    expect(store.getState().design.title).toBe("Theirs");
+    setLabel("next");
+    await expectOnDisk("next");
+    expect(await repository.readDisk()).toContain("title: Theirs");
+    binding.stop();
+  });
+
+  it("closes the question when a later version of theirs leaves nothing to ask", async () => {
+    const { binding, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    await repository.pushBoth(
+      repository.toText({ ...repository.design, title: "Theirs" }),
+      repository.others("Orders"),
+    );
+    expect(await binding.sync()).toBe("diverged");
+    // They took it back, and changed the other design.
+    await repository.pushBoth(
+      repository.toText(repository.design),
+      repository.others("Orders by Bea"),
+    );
+
+    expect(await binding.sync()).toBe("updated");
+    expect(seen.at(-1)).toMatchObject({ commitsAhead: 1, incoming: 0, changes: [] });
+    expect(seen.at(-1)?.diverged).toBeUndefined();
+    expect(seen.at(-1)?.failure).toBeUndefined();
+    binding.stop();
+  });
+
+  it("asks here where a design of mine is in a folder that they made a file", async () => {
+    const { binding, home, store, ...repository } = await mountBeside();
+    const { workspaceId, repositoryId } = home;
+    const added = "systems/new.design.yaml";
+    await writeFile(workspaceId, repositoryId, added, repository.others("New"));
+    await commit(workspaceId, repositoryId, "Add one", AUTHOR, added);
+    const { readBlob, resolveRef } = await import("isomorphic-git");
+    const at = await openRepository(workspaceId, repositoryId);
+    await repository.pushFolderAsFile();
+
+    expect(await binding.sync()).toBe("diverged");
+    expect(await readFile(workspaceId, repositoryId, added)).toContain("New");
+    const { kept, otherDesigns } = await binding.takeTheirs();
+    expect(otherDesigns).toEqual(["systems/new"]);
+    expect(await readFile(workspaceId, repositoryId, "systems")).toBe("now a file\n");
+    const { blob } = await readBlob({
+      ...at,
+      oid: await resolveRef({ ...at, ref: kept ?? "" }),
+      filepath: added,
+    });
+    expect(new TextDecoder().decode(blob)).toContain("New");
+    expect(store.getState().design.title).toBe(repository.design.title);
+    binding.stop();
+  });
+
+  it("takes a folder that they made a file, with nothing of mine", async () => {
+    const { binding, seen, home, ...repository } = await mountBeside();
+    const head = await repository.pushFolderAsFile();
+
+    expect(await binding.sync()).toBe("updated");
+    expect(await readFile(home.workspaceId, home.repositoryId, "systems")).toBe("now a file\n");
+    expect(seen.at(-1)).toMatchObject({ head, changes: [], incoming: 0 });
+    binding.stop();
+  });
+
+  /** A second board, on the other design, as another tab has it. */
+  const openOther = async (board: Awaited<ReturnType<typeof mountBeside>>) => {
+    const store = createDesignStore({ ...board.design, title: "Orders" }, board.workload);
+    const seen: LocalRepositorySnapshot[] = [];
+    const home = { ...board.home, designPath: OTHER };
+    const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(store),
+    });
+    await binding.ready;
+    const setLabel = (label: string) => {
+      const command = { op: "setNodeLabel", nodeId: board.nodeId, label } as const;
+      store.getState().dispatch(command, "named");
+    };
+    return { store, seen, binding, setLabel };
+  };
+
+  it("does not undo theirs from a tab that was open before another tab brought it", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    board.setLabel("mine");
+    await board.expectOnDisk("mine");
+    await board.binding.commit("Mine here");
+    await board.pushBoth(board.toText(board.design), board.others("Orders by Bea"));
+    expect(await board.binding.sync()).toBe("updated");
+
+    other.setLabel("mine too");
+    await vi.waitFor(async () => {
+      expect(await board.readOther()).toContain("mine too");
+    });
+    expect(await board.readOther()).toContain("title: Orders by Bea");
+    expect(other.store.getState().design.title).toBe("Orders by Bea");
+    board.binding.stop();
+    other.binding.stop();
+  });
+
+  it.each(["sync", "readAgain"] as const)(
+    "shows in a tab what another tab brought, after %s",
+    async (step) => {
+      const board = await mountBeside();
+      const other = await openOther(board);
+      await board.pushBoth(board.toText(board.design), board.others("Orders by Bea"));
+      expect(await board.binding.sync()).toBe("updated");
+      expect(other.store.getState().design.title).toBe("Orders");
+
+      await other.binding[step]();
+      expect(other.store.getState().design.title).toBe("Orders by Bea");
+      expect(other.seen.at(-1)?.changes).toEqual([]);
+      board.binding.stop();
+      other.binding.stop();
+    },
+  );
+
+  it("does not write over a file that another tab left unreadable", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    const { workspaceId, repositoryId } = board.home;
+    const broken = slip(board.others("Orders"));
+    await writeFile(workspaceId, repositoryId, OTHER, broken);
+    other.setLabel("mine");
+
+    await vi.waitFor(() => {
+      expect(other.seen.at(-1)?.failure?.error.code).toBe("version-unreadable");
+    });
+    expect(await board.readOther()).toBe(broken);
+    expect(other.store.getState().design.nodes[0]?.label).toBe("mine");
+    board.binding.stop();
+    other.binding.stop();
+  });
+
+  it("offers their version again after the disk refused it halfway", async () => {
+    const { binding, store, seen, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine here");
+    const { workspaceId, repositoryId } = repository.home;
+    const theirs = repository.toText({ ...repository.design, title: "Theirs" });
+    await repository.pushBoth(theirs, repository.others("Orders"));
+    expect(await binding.sync()).toBe("diverged");
+    await writeFile(workspaceId, repositoryId, DESIGN, theirs);
+
+    expect(await binding.sync()).toBe("diverged");
+    expect(seen.at(-1)?.changes).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(seen.at(-1)).not.toSatisfy(hasWorkUnderTheirs);
+    await binding.takeTheirs();
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(seen.at(-1)).toMatchObject({ changes: [], commitsAhead: 0, incoming: 0 });
+    binding.stop();
+  });
+
+  it("leaves the older steps of undo, also for an edit that is made meanwhile", async () => {
+    const { binding, store, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    setLabel("one");
+    await expectOnDisk("one");
+    await repository.pushBoth(
+      repository.toText(repository.design),
+      repository.others("Orders by Bea"),
+    );
+    gates.hold("reset");
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("reset"));
+    setLabel("two");
+    gates.release("reset");
+    await syncing;
+
+    expect(repository.findLabel()).toBe("two");
+    store.getState().undo();
+    expect(repository.findLabel()).toBe("one");
+    store.getState().undo();
+    expect(repository.findLabel()).toBeUndefined();
+    binding.stop();
+  });
+
+  it("takes a design that they deleted out, and keeps one that I added", async () => {
+    const { binding, home, setLabel, expectOnDisk, ...repository } = await mountBeside();
+    const added = "added.design.yaml";
+    await writeFile(home.workspaceId, home.repositoryId, added, repository.others("Added"));
+    await commit(home.workspaceId, home.repositoryId, "Add one", AUTHOR, added);
+    setLabel("mine");
+    await expectOnDisk("mine");
+    // Their commit has this design only.
+    await repository.pushTheirs(repository.toText(repository.design));
+
+    expect(await binding.sync()).toBe("updated");
+    expect(await readFile(home.workspaceId, home.repositoryId, OTHER)).toBeUndefined();
+    expect(await readFile(home.workspaceId, home.repositoryId, added)).toContain("Added");
+    expect(await repository.readDisk()).toContain("mine");
+    binding.stop();
+  });
 });
 
 describe("a sync that takes the version of the repository", () => {

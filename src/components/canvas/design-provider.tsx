@@ -426,6 +426,16 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   }, [store, unwritten, scene, home, boundHome, router, turn]);
 
   useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void binding.current?.readAgain();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;
 
     // The store drives without React, and until the canvas can edit, the

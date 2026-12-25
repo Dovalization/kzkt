@@ -18,6 +18,8 @@ export interface LocalRepositorySnapshot {
   state: LocalRepositoryState;
   /** What the working tree has that the last commit does not. */
   changes: FileChange[];
+  /** The file of this design, where it has changes that are not committed. */
+  uncommittedText: string | undefined;
   /** Every branch this repository has. */
   branches: string[];
   /**
@@ -104,6 +106,13 @@ export interface LocalRepositorySnapshot {
   failure: RepositoryProblem | undefined;
 }
 
+/**
+ * Whether their version would write over work that is in no commit. Another design has a file of its
+ * own. Their own text is no work: an answer that the disk refused halfway leaves it here.
+ */
+export const hasWorkUnderTheirs = ({ uncommittedText, diverged }: LocalRepositorySnapshot) =>
+  uncommittedText !== undefined && uncommittedText !== diverged?.text;
+
 export interface RepositoryProblem {
   /**
    * What was being done. A backup answers a `save` that failed, because the design is on the board
@@ -128,6 +137,7 @@ export const initialSnapshot = (
   // name. `headSha` beside it is the REMOTE's, which is a different fact.
   head: undefined,
   changes: [],
+  uncommittedText: undefined,
   designOn: [],
   droppedOnRebase: 0,
   commitsAhead: 0,

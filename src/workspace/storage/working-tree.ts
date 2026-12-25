@@ -34,7 +34,7 @@ export const initRepository = async (workspaceId: string, id: RepositoryId): Pro
  * The first part of a path that is a link. A link can name a place outside its repository, and the
  * filesystem follows one, so each step that takes a path from a repository asks here first.
  */
-const findLinkOn = async (
+export const findLinkOn = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
@@ -50,7 +50,7 @@ const findLinkOn = async (
   return undefined;
 };
 
-const assertNoLinkOn = async (
+export const assertNoLinkOn = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
@@ -222,8 +222,13 @@ export const readFileAt = async (
   return found === undefined ? undefined : new TextDecoder().decode(found.blob);
 };
 
+interface CommittedBlob {
+  oid: string;
+  isLink: boolean;
+}
+
 /**
- * What a commit holds: path to blob oid. Walked with `TREE` alone: a union walk over `TREE` and
+ * What a commit holds: path to blob. Walked with `TREE` alone: a union walk over `TREE` and
  * `WORKDIR` descends into `.git`, and the TREE walker then rejects it as an unsafe path. Empty for a ref
  * that resolves to nothing, which is not an error.
  */
@@ -231,7 +236,7 @@ const readBlobsAt = async (
   workspaceId: string,
   id: RepositoryId,
   ref: string,
-): Promise<Map<string, string>> => {
+): Promise<Map<string, CommittedBlob>> => {
   const { TREE, walk } = await loadGit();
 
   const entries = (await walk({
@@ -241,9 +246,10 @@ const readBlobsAt = async (
     map: async (path, nodes) => {
       const [entry = null] = nodes ?? [];
       if (path === "." || entry === null || (await entry.type()) !== "blob") return undefined;
-      return [path, await entry.oid()] as const;
+      const isLink = ((await entry.mode()) & 0o170000) === 0o120000;
+      return [path, { oid: await entry.oid(), isLink }] as const;
     },
-  }).catch(() => [])) as (readonly [string, string] | undefined)[];
+  }).catch(() => [])) as (readonly [string, CommittedBlob] | undefined)[];
 
   return new Map(entries.filter((entry) => entry !== undefined));
 };
@@ -301,7 +307,8 @@ export const listWorkingPaths = async (workspaceId: string, id: RepositoryId): P
 
 /**
  * In place of the hash of a link. LightningFS writes a target in another form (`a` as `./a`), so its
- * text on disk says nothing. No screen changes a link, so one that is there is as the commit has it.
+ * text on disk says nothing. No screen changes a link, so one that is there is as the commit has it,
+ * where the commit has a link.
  */
 const LINK = "link";
 
@@ -332,11 +339,12 @@ export const readChanges = async (workspaceId: string, id: RepositoryId): Promis
   ]);
 
   const paths = [...new Set([...committed.keys(), ...working.keys()])];
-  const versions = paths.map((path): FileVersions => ({
-    path,
-    committed: committed.get(path),
-    working: working.get(path) === LINK ? (committed.get(path) ?? LINK) : working.get(path),
-  }));
+  const versions = paths.map((path): FileVersions => {
+    const blob = committed.get(path);
+    const onDisk = working.get(path);
+    const isSameLink = onDisk === LINK && blob?.isLink === true;
+    return { path, committed: blob?.oid, working: isSameLink ? blob.oid : onDisk };
+  });
 
   return toChanges(versions);
 };

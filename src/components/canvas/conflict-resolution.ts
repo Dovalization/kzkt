@@ -1,12 +1,16 @@
+import { toDesignName } from "kzkt/design/format/discover";
+
 import { assertReadableVersion } from "@/components/canvas/design-file";
-import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { commitInTurn, mergeBase, readHeadOid } from "@/workspace/storage/history";
+import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   createBranch,
   ensureBranchAt,
   listBranches,
+  readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
@@ -66,8 +70,12 @@ export interface ConflictContext {
   hasRemote: boolean;
   branch: () => string;
   diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
-  /** Throws over uncommitted work, which is the only thing that taking theirs would destroy. */
-  assertNothingToLose: () => Promise<void>;
+  /**
+   * Throws over uncommitted work, which is the only thing that taking theirs would destroy. With a
+   * path it is the work in that file only, and their text in it is no work: an answer that the disk
+   * refused halfway leaves it there.
+   */
+  assertNothingToLose: (onlyPath?: string, theirText?: string) => Promise<void>;
   hasReplayable: () => boolean;
   /**
    * Put the working tree's design back on the board.
@@ -80,6 +88,8 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
+  /** The file is what this answer put there, so the next write does not take it for news. */
+  readFileAgain: () => Promise<unknown>;
   /** Puts the edits that are only on the board into the file, in the turn that asks for it. */
   writeUnwritten: () => Promise<void>;
   /** A step of git that writes over the files, and the board that follows it, in one turn. */
@@ -95,7 +105,10 @@ export interface ConflictContext {
     text: string,
     baseText: string | undefined,
   ) => { replayed: string[]; dropped: string[] } | undefined;
-  /** Work that takes its turn after the writes. It throws what the work threw. */
+  /**
+   * Work that takes its turn after the writes, and that no other tab does at the same time. It throws
+   * what the work threw.
+   */
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
@@ -110,6 +123,8 @@ export interface ConflictContext {
  */
 export interface TakenTheirs {
   kept: string | undefined;
+  /** Other designs that both sides changed. Mine are on `kept` too, and theirs is on the board's branch. */
+  otherDesigns: readonly string[];
 }
 
 export interface ReplayedOntoTheirs extends TakenTheirs {
@@ -125,6 +140,15 @@ export interface ConflictAnswers {
 
 const NO_OTHER_VERSION = "There is no other version to choose from.";
 
+/** For a file that both sides changed, and that no choice about the design on the board settles. */
+export const toOtherDesignFailure = ([path = ""]: readonly string[]): AppFailure =>
+  new AppFailure("other-design-differs", { designName: toDesignName(path) });
+
+interface TheirStep {
+  run: () => Promise<unknown>;
+  otherDesigns: readonly string[];
+}
+
 export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
     workspaceId,
@@ -137,6 +161,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     assertNothingToLose,
     writeUnwritten,
     reloadFromDisk,
+    readFileAgain,
     runFileChange,
     replayOnto,
     enqueue,
@@ -174,22 +199,44 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     return text;
   };
 
+  /**
+   * The step that takes their version of this design. The commits that only this copy has on other
+   * designs come along: they are not what the person was asked about.
+   */
+  const buildTheirStep = async (): Promise<TheirStep> => {
+    // Another tab can have moved the files to another branch since the window opened.
+    if ((await readCurrentBranch(workspaceId, repositoryId)) !== branch()) {
+      throw new AppFailure("change-in-progress");
+    }
+    const outlook = await planRebase(workspaceId, repositoryId, branch(), designPath);
+    if (outlook.kind === "clean") {
+      return { run: () => applyRebase(workspaceId, repositoryId, outlook), otherDesigns: [] };
+    }
+    // Two histories with nothing in common, or other designs that both sides changed too. Each of
+    // those would wait for the other, so the whole of theirs comes, and all of mine is on the backup.
+    await assertNothingToLose();
+    return {
+      run: () => takeRemoteVersion(workspaceId, repositoryId, branch()),
+      otherDesigns: outlook.kind === "conflict" ? outlook.paths.map(toDesignName) : [],
+    };
+  };
+
   return {
     async takeTheirs() {
       if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
 
-      const held: { kept: string | undefined } = { kept: undefined };
+      const held: TakenTheirs = { kept: undefined, otherDesigns: [] };
       await enqueue(async () => {
         // The one thing it would destroy. Refused rather than confirmed — see the module note.
-        await assertNothingToLose();
-        await readTheirs();
-        held.kept = await keepMineAside();
-        await runFileChange(() => resetToRemoteBranch(workspaceId, repositoryId, branch()));
+        await assertNothingToLose(designPath, await readTheirs());
+        const { run, otherDesigns } = await buildTheirStep();
+        Object.assign(held, { kept: await keepMineAside(), otherDesigns });
+        await runFileChange(run);
         clearDivergence();
         await refresh();
       });
 
-      return { kept: held.kept };
+      return held;
     },
 
     async keepMine() {
@@ -222,15 +269,18 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
-      const held: { kept: string | undefined; theirs: string | undefined } = {
+      const held: TakenTheirs & { theirs: string | undefined } = {
         kept: undefined,
+        otherDesigns: [],
         theirs: undefined,
       };
       await enqueue(async () => {
-        await assertNothingToLose();
         held.theirs = await readTheirs();
-        held.kept = await keepMineAside();
-        await resetToRemoteBranch(workspaceId, repositoryId, branch());
+        await assertNothingToLose(designPath, held.theirs);
+        const { run, otherDesigns } = await buildTheirStep();
+        Object.assign(held, { kept: await keepMineAside(), otherDesigns });
+        await run();
+        await readFileAgain();
       });
 
       const outcome = replayOnto(held.theirs ?? taken.text, taken.base?.text);
@@ -254,12 +304,14 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       await enqueue(async () => {
         // By hand, because a page that goes meanwhile does not hear of the replay any more.
         await writeUnwritten();
-        await commit(workspaceId, repositoryId, replayMessage(outcome.replayed.length), author);
+        const message = replayMessage(outcome.replayed.length);
+        await commitInTurn(workspaceId, repositoryId, message, author, designPath);
         clearDivergence();
         await refresh();
       });
 
-      return { replayed: outcome.replayed, dropped: outcome.dropped, kept: held.kept };
+      const { replayed, dropped } = outcome;
+      return { replayed, dropped, kept: held.kept, otherDesigns: held.otherDesigns };
     },
   };
 };

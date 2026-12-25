@@ -151,7 +151,13 @@ const switchBranch = async (
     showFailure({
       title: { action: "Could not switch to", name, thing: "the branch" },
       ...readRepositoryError(error, repository),
-      steps: { commit: COMMIT_ACTION },
+      steps: {
+        commit: COMMIT_ACTION,
+        retry: {
+          children: "Try again",
+          onClick: () => void switchBranch(repository, name, toAddress),
+        },
+      },
     });
   }
 };
