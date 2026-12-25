@@ -1,29 +1,47 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { unstable_isUnrecognizedActionError, usePathname, useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError, usePathname } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { PageLink, PageMessage } from "@/components/ui/page-message";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { buildReportUrl, toRoutePattern } from "@/shared/errors/report-url";
+import { toAppError } from "@/shared/errors/to-app-error";
 import { claimReloadInThisPage, requestReloadForUpdate } from "@/shared/infra/app-update";
-import { cn } from "@/shared/utils/cn";
+import { readPageVersion } from "@/shared/lib/version";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { ErrorInfo } from "next/error";
+import type { ReactNode } from "react";
 
-const whatAReloadDoes = (pathname: string): string => {
-  if (
-    pathname.startsWith(`${sceneHref.designs()}/`) ||
-    pathname.startsWith(`${sceneHref.scenarios()}/`)
-  ) {
-    return "Your edits are saved as you make them. If the last one caused the error, a reload stops here again until that value changes.";
-  }
-  return "A reload tries the page again.";
+const TITLE = "Something went wrong";
+const PAGE_CLASS = "flex min-h-dvh flex-col items-center justify-center";
+
+const handleReload = () => {
+  window.location.reload();
 };
 
-export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
-  const pathname = usePathname();
-  const router = useRouter();
+/** A page with a design on it, where each edit is written as it is made. */
+const isDesignPage = (pathname: string): boolean =>
+  [sceneHref.designs(), sceneHref.scenarios()].some((base) => pathname.startsWith(`${base}/`));
+
+/** An error on the server has no message in production, only the number that its log has too. */
+const readServerReference = (error: unknown): string | undefined => {
+  const digest = typeof error === "object" && error !== null && "digest" in error && error.digest;
+  return typeof digest === "string" ? digest : undefined;
+};
+
+const toPageError = (error: unknown, reference: string | undefined): AppError =>
+  reference === undefined
+    ? toAppError(error)
+    : {
+        ...toAppError(new AppFailure("server-error")),
+        response: `Reference: ${reference}`,
+      };
+
+export default function ErrorPage({ error }: ErrorInfo) {
   const isAppUpdated: boolean = unstable_isUnrecognizedActionError(error);
   // The claim holds for the whole page load, so a second render gets the same answer.
   const [isReloadClaimed] = useState(() => isAppUpdated && claimReloadInThisPage());
@@ -33,57 +51,55 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
     if (isReloadClaimed) void requestReloadForUpdate();
   }, [error, isReloadClaimed]);
 
-  if (isAppUpdated) return isReloadClaimed ? <ReloadingPage /> : <AppUpdatedPage />;
+  if (!isAppUpdated) return <BrokenPage error={error} />;
+  return isReloadClaimed ? <ReloadingPage /> : <NewVersionPage />;
+}
 
-  const detail = error.message === "" ? error.name : `${error.name}: ${error.message}`;
-  const reloadNote = whatAReloadDoes(pathname);
-  const digest = "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
+const RELOAD_BUTTON = <Button onClick={handleReload}>Reload</Button>;
+
+function HomeLink() {
+  const homeHref = sceneHref.menu();
+  return <PageLink href={homeHref}>Home</PageLink>;
+}
+
+function BrokenPage({ error }: { error: unknown }) {
+  const pathname = usePathname();
+  const reference = readServerReference(error);
+  const appError = toPageError(error, reference);
+  const errorType = error instanceof Error && reference === undefined ? error.name : undefined;
+
+  const handleReport = () => {
+    const url = buildReportUrl({
+      title: TITLE,
+      error: appError,
+      errorType,
+      reference,
+      version: readPageVersion(),
+      browser: navigator.userAgent,
+      route: toRoutePattern(pathname),
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+  const actions: ReactNode = (
+    <>
+      <HomeLink />
+      <Button variant="outline" onClick={handleReport}>
+        Report it
+      </Button>
+      {RELOAD_BUTTON}
+    </>
+  );
 
   return (
-    <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
-      <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-semibold">Something went wrong</h1>
-        <p className="leading-relaxed text-muted-foreground">
-          The app ran into an error. If you were editing a design, the last value you changed is
-          most likely the cause. The details below help if you report the problem.
+    <main className={PAGE_CLASS}>
+      <PageMessage title={TITLE} fault="node" error={appError} actions={actions}>
+        <p>
+          {isDesignPage(pathname)
+            ? "Your edits are saved as you make them."
+            : "This page could not be shown."}
         </p>
-      </div>
-
-      <pre className="max-w-2xl overflow-x-auto rounded-md border border-border bg-card p-4 font-mono text-sm whitespace-pre-wrap">
-        {detail}
-        {digest === undefined ? "" : `\nReference: ${digest}`}
-      </pre>
-
-      <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{reloadNote}</p>
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => {
-            unstable_retry();
-          }}
-        >
-          Try again
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            window.location.reload();
-          }}
-        >
-          Reload the page
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            router.back();
-          }}
-        >
-          Go back
-        </Button>
-        <Link href={sceneHref.menu()} className={cn(buttonVariants({ variant: "ghost" }))}>
-          Home
-        </Link>
-      </div>
+        <p>Reload the page, or report the problem if it comes back.</p>
+      </PageMessage>
     </main>
   );
 }
@@ -100,31 +116,20 @@ function ReloadingPage() {
 }
 
 /** The page reloaded for an update a moment ago and failed again, or it cannot reload by itself. */
-function AppUpdatedPage() {
-  const homeHref = sceneHref.menu();
+function NewVersionPage() {
+  const actions: ReactNode = (
+    <>
+      <HomeLink />
+      {RELOAD_BUTTON}
+    </>
+  );
 
   return (
-    <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
-      <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-semibold">KZKT was updated</h1>
-        <p className="leading-relaxed text-muted-foreground">
-          KZKT was updated while this page was open. Reload to continue. Your edits are saved as you
-          make them.
-        </p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => {
-            window.location.reload();
-          }}
-        >
-          Reload the page
-        </Button>
-        <Link href={homeHref} className={cn(buttonVariants({ variant: "ghost" }))}>
-          Home
-        </Link>
-      </div>
+    <main className={PAGE_CLASS}>
+      <PageMessage title="There is a new version" fault="node" actions={actions}>
+        <p>Your edits are saved as you make them.</p>
+        <p>Reload the page to continue.</p>
+      </PageMessage>
     </main>
   );
 }

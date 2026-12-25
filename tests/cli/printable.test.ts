@@ -110,6 +110,19 @@ describe("text of a file, as it goes out", () => {
     expect(text).not.toMatch(/<!--|<details|[|]/);
   });
 
+  it("opens no tag in the Markdown of a line that nothing reads", () => {
+    plant("base/kzkt/shop.design.yaml", STARTER);
+    const key = JSON.stringify("<!-- x | y");
+    const text = withNode("extra").replace("    replicas: 1\n", `    replicas: 1\n    ${key}: 1\n`);
+    plant("head/kzkt/shop.design.yaml", text);
+    process.chdir("head");
+
+    const report = kzkt(["diff", "../base", "--format=markdown"]);
+
+    expect(report).toContain("`&lt;!-- x &#124; y` has no effect.");
+    expect(report).not.toMatch(/<!--|[|]/);
+  });
+
   it("shows a control sequence as an escape, and keeps the colours of a terminal", () => {
     plant("kzkt/shop.design.yaml", STARTER.replace(/^title: .*$/m, `title: "Ré\\x1b[2Jsumé"`));
 

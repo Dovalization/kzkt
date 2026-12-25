@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { Button } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { plural } from "@/shared/lib/format";
 import {
   buildLocalDesignsBackup,
@@ -15,6 +18,7 @@ import {
 } from "@/workspace/storage/encryption-migration";
 import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 
 type Step =
@@ -26,14 +30,17 @@ type Step =
   | { kind: "confirming-removal"; count: number }
   | { kind: "removing" }
   | { kind: "removed"; count: number }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; title: string; error: AppError; note?: string };
 
 interface EncryptLocalDesignsProps {
   store: LocalStore;
 }
 
-const toMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const ENCRYPT_FAILED = {
+  kind: "failed" as const,
+  title: "Could not encrypt your local designs",
+  note: "A design that is not encrypted yet still opens.",
+};
 
 const toBackupName = (date: Date): string =>
   `kzkt-local-designs-${date.toISOString().slice(0, 10)}.tar`;
@@ -52,6 +59,7 @@ interface RemoveSealedDesignsProps {
 
 export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
   const [step, setStep] = useState<Step>({ kind: "reading" });
+  const [attemptCount, setAttemptCount] = useState(0);
   const { workspaceId } = store;
 
   useEffect(() => {
@@ -71,14 +79,14 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
       return { kind: "done" };
     };
     readStep()
-      .catch((error: unknown) => ({ kind: "failed" as const, message: toMessage(error) }))
+      .catch((error: unknown) => ({ ...ENCRYPT_FAILED, error: readCaughtError(error) }))
       .then((next) => {
         if (mounted.isCurrent) setStep(next);
       });
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId]);
+  }, [workspaceId, attemptCount]);
 
   const handleBackUpAndEncrypt = async () => {
     setStep({ kind: "encrypting" });
@@ -89,7 +97,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
       await migrateToEncryption(workspaceId, "downloaded");
       setStep({ kind: "done" });
     } catch (error) {
-      setStep({ kind: "failed", message: toMessage(error) });
+      setStep({ ...ENCRYPT_FAILED, error: readCaughtError(error) });
     }
   };
 
@@ -100,7 +108,8 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
       announceWorkspaceChanged();
       setStep({ kind: "removed", count });
     } catch (error) {
-      setStep({ kind: "failed", message: toMessage(error) });
+      const title = "Could not remove the designs";
+      setStep({ kind: "failed", title, error: readCaughtError(error) });
     }
   };
 
@@ -147,11 +156,21 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
   }
 
   if (step.kind === "failed") {
+    const handleRetry = () => {
+      setStep({ kind: "reading" });
+      setAttemptCount(attemptCount + 1);
+    };
+    const tryAgain = (
+      <Button variant="outline" size="sm" onClick={handleRetry}>
+        Try again
+      </Button>
+    );
+    const action = <FailureAction error={step.error} controls={{ retry: tryAgain }} />;
     return (
-      <p role="alert" className="py-4 text-sm leading-relaxed text-destructive">
-        Could not encrypt your local designs: {step.message} A file that is not encrypted yet still
-        opens, and the next visit tries again.
-      </p>
+      <div className="my-6 flex flex-col gap-2">
+        <FailureMessage title={step.title} error={step.error} action={action} />
+        {step.note && <p className="text-sm text-muted-foreground">{step.note}</p>}
+      </div>
     );
   }
 

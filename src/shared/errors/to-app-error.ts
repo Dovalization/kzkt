@@ -22,12 +22,22 @@ const CODE_OF_STATUS: ReadonlyMap<number, AppErrorCode> = new Map([
   [429, "too-many-requests"],
 ]);
 
+/** What the reader of a design file throws, with words of our own about the file. */
+const FILE_ERRORS: ReadonlySet<string> = new Set(["FormatError", "UnsupportedVersionError"]);
+
 /** How Chrome, Firefox, Safari and Node say that a request had no answer. */
 const NO_ANSWER_MESSAGE =
   /^(?:failed to fetch|network ?error|load failed|fetch failed|the network connection was lost)/i;
 
 /** `isomorphic-git` names what it did not find: an object here, and a branch or a path otherwise. */
 const GIT_OBJECT_NAME = /^[0-9a-f]{40}$/;
+
+/**
+ * How Turbopack, webpack and the browsers say that a part of the app did not load. A page from
+ * before a deployment asks for a file that the deployment removed.
+ */
+const MISSING_PART_MESSAGE =
+  /^(?:failed to load chunk |loading (?:css )?chunk .+ failed|failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed)/i;
 
 /** What a Git provider says where the branch moved while the push was on its way. */
 const MOVED_BRANCH = /fast-forward|fetch first|failed to update ref/i;
@@ -104,7 +114,11 @@ const read = (error: unknown): Reading => {
   if (code === "NotFoundError" && GIT_OBJECT_NAME.test(toText(foreign.data.what))) {
     return { code: "history-incomplete", said: message };
   }
+  if (FILE_ERRORS.has(name)) return { code: "file-unreadable", said: message };
   if (name === "RepositorySilentError") return { code: "repository-silent" };
+  // Before the network test: Chrome's message for a missing module starts as no answer does.
+  if (name === "ChunkLoadError" || MISSING_PART_MESSAGE.test(message))
+    return { code: "app-updated" };
   if (name === "TypeError" && NO_ANSWER_MESSAGE.test(message)) return { code: "no-network" };
 
   const storage = readStorageError(error, foreign);

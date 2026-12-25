@@ -345,11 +345,6 @@ export const bindRepository = (
   const { enqueue, runInQueue, runGitStep } = queue;
 
   /**
-   * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it
-   * differs. The bytes of the remote only ever seed a tree that does not exist yet, which is what
-   * `ensureClone` does.
-   */
-  /**
    * Where this working copy came from, when it came from anywhere.
    *
    * `undefined` for a repository with no remote, which is not a missing value:
@@ -785,7 +780,13 @@ export const bindRepository = (
             .replay(
               beside.design,
               beside.workload,
-              toChangeset(base.design, mine.design, name, mine.workload.requestClasses),
+              toChangeset(
+                base.design,
+                mine.design,
+                name,
+                mine.workload.requestClasses,
+                beside.design,
+              ),
             )
         : store.getState().rebase(beside.design, beside.workload);
 

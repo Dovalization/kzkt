@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { DesignTurnProvider } from "@/components/canvas/design-turn-context";
 import { BoardSkeleton } from "@/components/ui/skeletons";
-import { DesignNotice } from "@/components/workspace/design-notice";
+import { DesignMessage } from "@/components/workspace/design-message";
 import { createDesignTurn } from "@/workspace/storage/design-turn";
 
 import type { ReactNode } from "react";
@@ -54,9 +54,13 @@ export function OneTab({ lockName, thing, label, children }: OneTabProps) {
   if (status === "asking") return <BoardSkeleton label={label} />;
   if (status === "waiting") {
     return (
-      <DesignNotice title={`This ${thing} is already open in another tab.`}>
+      <DesignMessage
+        title={`This ${thing} is already open in another tab.`}
+        fault="edge"
+        action={null}
+      >
         Close it there, and it opens here.
-      </DesignNotice>
+      </DesignMessage>
     );
   }
   return <DesignTurnProvider turn={turn}>{children}</DesignTurnProvider>;

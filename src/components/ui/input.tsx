@@ -13,7 +13,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 interface InputProps extends ComponentProps<"input"> {
   /**
    * Drawn inside the field at its right edge, and read with the field's name as its description.
-   * Hidden while a placeholder shows, so "none" never reads "none ms". The unit sits at the edge of
+   * Hidden while a placeholder shows, so "None" never reads "None ms". The unit sits at the edge of
    * the space the field is given, so a narrow field takes its width from a wrapper, not a class.
    * A word in it, such as "requests", is sans, and a sign or a short unit, such as "ms", is mono.
    */

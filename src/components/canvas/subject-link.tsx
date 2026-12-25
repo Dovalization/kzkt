@@ -6,6 +6,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useContext,
   useEffect,
 } from "react";
 
@@ -27,7 +28,9 @@ import {
   toLinkedSubject,
 } from "@/board/subject-links";
 import { ArrowTo } from "@/components/ui/arrow-to";
+import { CutText } from "@/components/ui/cut-text";
 import { EdgeIcon, TYPE_ICON } from "@/components/ui/icons";
+import { PlainNamesContext } from "@/components/ui/plain-names";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
@@ -108,6 +111,7 @@ export function SubjectLink({ subject, onSelect, isOneLine = false, className }:
   const edges = useDesign((state) => state.design.edges);
   const design = { nodes, edges };
 
+  const isPlain = useContext(PlainNamesContext);
   const subjectId = getSubjectId(subject);
   const subjectKind = subject.kind;
   useEffect(() => {
@@ -158,6 +162,10 @@ export function SubjectLink({ subject, onSelect, isOneLine = false, className }:
   ) : (
     <GroupName groupId={subject.groupId} />
   );
+
+  if (isPlain) {
+    return <span className={cn("font-medium text-foreground", className)}>{content}</span>;
+  }
 
   return (
     <button
@@ -234,12 +242,12 @@ export function SubjectIcon({ subject, design }: SubjectIconProps) {
   return component && createElement(TYPE_ICON[typeIconName(component)], { "aria-hidden": true });
 }
 
-/** Each name is cut at its own end, so a long one leaves the other to read. The hover text is whole. */
+/** Each name is cut at its own end, so a long one leaves the other to read. The note is whole. */
 function NamesOnOneLine({ ends, qualifier }: NamesOnOneLineProps) {
   const wholeName = [ends.join(" → "), qualifier].filter(Boolean).join(" · ");
 
   return (
-    <span title={wholeName} className="flex min-w-0 items-baseline">
+    <CutText text={wholeName} className="flex min-w-0 items-baseline">
       <span className={cn("flex min-w-0 items-baseline leading-5", EDGE_UNDERLINE)}>
         {ends.map((end, index) => (
           <Fragment key={`${String(index)}:${end}`}>
@@ -258,7 +266,7 @@ function NamesOnOneLine({ ends, qualifier }: NamesOnOneLineProps) {
           · {qualifier}
         </span>
       )}
-    </span>
+    </CutText>
   );
 }
 

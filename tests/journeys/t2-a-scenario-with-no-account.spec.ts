@@ -59,7 +59,11 @@ test.describe("a visitor", () => {
     await page
       .getByRole("button", { name: new RegExp(`^${SCENARIO_TITLE}`), expanded: false })
       .click();
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    const submit = page.getByRole("button", { name: "Submit", exact: true });
+    // The panel opens over some frames. A click before the end scrolls the clipped panel to the
+    // button, which then slides from under the press.
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await submit.click();
 
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
   });

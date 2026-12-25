@@ -1,9 +1,11 @@
 import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
+import { formatPath, tryParseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 
 import { solveSource } from "./check";
 
 import type { CheckOptions, DesignSource } from "./check";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
@@ -39,8 +41,16 @@ export type DesignComparison =
   /** One side would not parse or does not hold together. A comparison needs both. */
   | { kind: "unreadable"; path: string; reason: string };
 
+/** A file that the change touched, and what it says that nothing reads. */
+export interface FileSlips {
+  path: string;
+  slips: readonly { line: number | undefined; slip: FileSlip }[];
+}
+
 export interface DiffResult {
   designs: readonly DesignComparison[];
+  /** Only of files that the change touched. A comparison does not see a slip, because no solve does. */
+  slipsByFile: readonly FileSlips[];
   /** Set when the base has no designs at all, which is a sentence rather than an empty report. */
   emptyBase: boolean;
 }
@@ -48,6 +58,16 @@ export interface DiffResult {
 /** The workload as `compareSolves` treats it: an input, compared as declared. */
 const isSameWorkload = (before: unknown, after: unknown): boolean =>
   JSON.stringify(before) === JSON.stringify(after);
+
+const readSlips = ({ design, designText }: DesignSource): FileSlips => {
+  const parsed = tryParseDesignText(designText);
+  if (parsed.kind === "unreadable") return { path: design.designPath, slips: [] };
+  const slips = parsed.slips.map((slip) => ({
+    line: parsed.positions?.get(formatPath(slip.keyPath))?.line,
+    slip,
+  }));
+  return { path: design.designPath, slips };
+};
 
 /**
  * Every design on either side, paired by the path it sits at.
@@ -96,7 +116,14 @@ export const diffDesigns = (
         };
   });
 
-  return { designs: [...compared, ...removed], emptyBase: base.length === 0 };
+  const slipsByFile = head
+    .filter(
+      ({ design, designText }) => baseByPath.get(design.designPath)?.designText !== designText,
+    )
+    .map(readSlips)
+    .filter(({ slips }) => slips.length > 0);
+
+  return { designs: [...compared, ...removed], slipsByFile, emptyBase: base.length === 0 };
 };
 
 /**

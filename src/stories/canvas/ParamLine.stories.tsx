@@ -203,7 +203,7 @@ export const TabReachesTheSource: Story = {
     await userEvent.click(canvas.getByRole("spinbutton", { name: "Service time (p50)" }));
     await userEvent.tab();
     const panel = await panelOf("Service time (p50)");
-    const assumed = within(panel).getByRole("button", { name: "Filled in" });
+    const assumed = within(panel).getByRole("button", { name: "Inferred" });
 
     await expect(assumed).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}");

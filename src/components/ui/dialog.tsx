@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Trash, TriangleExclamationPoint, XIcon } from "lucide-react";
+import { Lightbulb, Trash, TriangleExclamationPoint, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +60,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border duration-100 outline-none sm:max-w-sm has-[>[data-tone=warning]]:ring-warning/50 has-[>[data-tone=destructive]]:ring-destructive/50 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border duration-100 outline-none sm:max-w-sm has-[>[data-tone=warning]]:ring-warning/45 has-[>[data-tone=destructive]]:ring-destructive/45 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
         {...props}
@@ -133,6 +133,23 @@ function DialogFooter({
         <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
       )}
       {children}
+    </div>
+  );
+}
+
+/** The one note of a window, in a strip under its buttons. */
+function DialogNote({ className, children, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-note"
+      className={cn(
+        "-mx-4 -mb-4 flex items-start gap-2 rounded-b-lg bg-muted px-4 py-2.5 text-xs leading-4 text-muted-foreground",
+        className,
+      )}
+      {...props}
+    >
+      <Lightbulb aria-hidden className="size-4 shrink-0" />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -338,6 +355,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogNote,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
