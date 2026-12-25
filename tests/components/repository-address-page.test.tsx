@@ -26,8 +26,8 @@ vi.mock("@/app/designs/[...address]/reach", () => ({
 }));
 vi.mock("@/components/auth/account-panel", () => ({ AccountPanel: () => null }));
 vi.mock("@/components/workspace/unpushed-commits", () => ({
-  UnpushedCommits: ({ workspaceId, origin }: { workspaceId: string; origin: object }) => (
-    <p>{`commits of ${workspaceId} in ${JSON.stringify(origin)}`}</p>
+  UnpushedCommits: (props: { workspaceId: string; origin: object; designPath?: string }) => (
+    <p>{`work of ${props.workspaceId} on ${props.designPath ?? "every design"} in ${JSON.stringify(props.origin)}`}</p>
   ),
 }));
 
@@ -46,28 +46,29 @@ const openAddress = async (address: string[]) => {
   render(await view.type(view.props));
 };
 
-const COMMITS =
-  'commits of ada in {"gitProvider":"github","host":"github.com","projectPath":"acme/designs"}';
+const ORIGIN = '{"gitProvider":"github","host":"github.com","projectPath":"acme/designs"}';
 const ADDRESSES = [
-  ["a repository", ["github.com", "acme", "designs"]],
-  ["a design", ["github.com", "acme", "designs", "-", "checkout"]],
+  ["a repository", ["github.com", "acme", "designs"], "every design"],
+  ["a design", ["github.com", "acme", "designs", "-", "checkout"], "checkout.design.yaml"],
 ] as const;
 
 beforeEach(() => {
   reached.answer = {};
 });
 
-describe.each(ADDRESSES)("%s that this person has no access to", (_name, address) => {
-  it("names the commits that are only here, where it left the list of the connection", async () => {
+describe.each(ADDRESSES)("%s that this person has no access to", (_name, address, subject) => {
+  const work = `work of ada on ${subject} in ${ORIGIN}`;
+
+  it("names the work that is only here, where it left the list of the connection", async () => {
     reached.answer = { reason: "not-listed", gitProvider: "github", canChooseRepositories: true };
     await openAddress([...address]);
     expect(screen.getByRole("heading", { name: "No access to this repository" })).toBeVisible();
-    expect(screen.getByText(COMMITS)).toBeVisible();
+    expect(screen.getByText(work)).toBeVisible();
   });
 
-  it("names them where nothing is connected", async () => {
+  it("names it where nothing is connected", async () => {
     reached.answer = { reason: "not-connected", gitProvider: "github" };
     await openAddress([...address]);
-    expect(screen.getByText(COMMITS)).toBeVisible();
+    expect(screen.getByText(work)).toBeVisible();
   });
 });

@@ -153,7 +153,7 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
       <PageShell account={<AccountPanel />}>
         <UnreachedView
           unreached={reached}
-          subject="design"
+          design={design}
           host={host}
           projectPath={projectPath}
           workspaceId={workspaceId}
@@ -184,19 +184,24 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
 
 interface UnreachedViewProps {
   unreached: Unreached;
-  /** What the address names, for the title. */
-  subject: "design" | "repository";
+  /** The design that the address names. Without it the address is the one of a repository. */
+  design?: string;
   host: string;
   projectPath: string;
   workspaceId: string;
 }
 
 /** An address that this person cannot open now, and what they can do about it. */
-function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: UnreachedViewProps) {
+function UnreachedView({ unreached, design, host, projectPath, workspaceId }: UnreachedViewProps) {
   const { gitProvider } = unreached;
+  const subject = design === undefined ? "repository" : "design";
   // Work that was never pushed is still in this browser, whatever the Git provider lets the person see.
   const unpushedCommits = (
-    <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
+    <UnpushedCommits
+      workspaceId={workspaceId}
+      origin={{ gitProvider, host, projectPath }}
+      designPath={design === undefined ? undefined : toDesignPath(design)}
+    />
   );
 
   if (unreached.reason === "not-connected") {
@@ -311,7 +316,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
     return (
       <UnreachedView
         unreached={reached}
-        subject="repository"
         host={host}
         projectPath={projectPath}
         workspaceId={workspaceId}
