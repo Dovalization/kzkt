@@ -10,6 +10,17 @@ rule fires on says so here, because a build can go red with no change to the des
   change. A script that reads the last line of `kzkt check` must read the new word.
 - **`kzkt solve` names a status as the board does.** It prints "Thread pool full", "Rate limited" and
   "No traffic" for `queueing`, `limited` and `idle`, and each status with a capital letter.
+- **Nine rules have new titles.** The ids do not change, so an `ignore` list keeps its effect, and
+  no rule fires on other designs than before.
+  - "Fire-and-forget into a full target" is "Messages lost with no error".
+  - "Saturated, with no autoscaling" is "Full, with no autoscaling".
+  - "One replica holding state" is "Data on one replica".
+  - "Consumer cannot keep up" is "Consumer slower than its queue".
+  - "Hot shard caps the store" is "Store limited by a hot shard".
+  - "Fan-out into a loaded dependency" is "Many calls into a nearly full node".
+  - "Autoscaler maxed out, still saturated" is "Autoscaler at its maximum".
+  - "Breaker would be open" is "Too many timeouts for a breaker".
+  - "Thread pool full, near capacity" and "Thread pool full, utilisation low" are "Thread pool full".
 - **The comment of `kzkt diff --format markdown` is a table for each design.** It gives p99,
   errors, served requests and cost before and after, then each node whose status changes, in the
   words and the formats of the board. A bold value got worse. It names a node by its name, not by

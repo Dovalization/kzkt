@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 
 const hasFile = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") ?? false;
 
+/** A dropped folder arrives as a file that cannot be read, so the drop says which of the two it is. */
+const isFolder = (event: DragEvent): boolean =>
+  event.dataTransfer?.items?.[0]?.webkitGetAsEntry?.()?.isDirectory ?? false;
+
 /**
- * A file dragged over any part of the page, and a file dropped there. A drag that is no file,
- * such as a text or a link, changes nothing.
+ * A file dragged over any part of the page, and a file or a folder dropped there. A drag that is no
+ * file, such as a text or a link, changes nothing.
  */
-export const useFileOverPage = (onFileDropped: (file: File) => void): boolean => {
+export const useFileOverPage = (
+  onFileDropped: (file: File) => void,
+  onFolderDropped: (name: string) => void,
+): boolean => {
   const [isOver, setOver] = useState(false);
 
   useEffect(() => {
@@ -24,7 +31,9 @@ export const useFileOverPage = (onFileDropped: (file: File) => void): boolean =>
       event.preventDefault();
       setOver(false);
       const [file] = event.dataTransfer?.files ?? [];
-      if (file) onFileDropped(file);
+      if (!file) return;
+      if (isFolder(event)) onFolderDropped(file.name);
+      else onFileDropped(file);
     };
 
     window.addEventListener("dragenter", handleOver);
@@ -37,7 +46,7 @@ export const useFileOverPage = (onFileDropped: (file: File) => void): boolean =>
       window.removeEventListener("dragleave", handleLeave);
       window.removeEventListener("drop", handleDrop);
     };
-  }, [onFileDropped]);
+  }, [onFileDropped, onFolderDropped]);
 
   return isOver;
 };

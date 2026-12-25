@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
@@ -157,7 +157,7 @@ describe("what a fix does to the issue of its window", () => {
       trafficFactor: 4,
     });
 
-    expect(dialog).toHaveTextContent("This adds 1 issueFan-out into a loaded dependency.");
+    expect(dialog).toHaveTextContent("This adds 1 issueMany calls into a nearly full node.");
     expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 });
@@ -362,6 +362,9 @@ describe("the names in the preview", () => {
       trafficFactor: 1,
     });
 
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    // The dialog gives the focus in the frame after it opens.
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    });
   });
 });

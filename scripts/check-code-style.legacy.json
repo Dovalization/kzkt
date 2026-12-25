@@ -259,7 +259,6 @@
       "saveAsFile": 1
     },
     "src/components/designs/starting-design.ts": {
-      "newId": 1,
       "startingDesign": 1
     },
     "src/components/ui/dialog.tsx": {
