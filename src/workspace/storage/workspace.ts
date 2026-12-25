@@ -14,6 +14,7 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
+import { listOpenDesigns } from "@/workspace/storage/design-turn";
 import {
   flushWorkspace,
   getWorkspaceFilesystem,
@@ -21,6 +22,7 @@ import {
 } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
 import { takeRemoteVersion } from "@/workspace/storage/rebase";
+import { removeRecentDesigns } from "@/workspace/storage/recent";
 import {
   countCommitsAhead,
   listBranches,
@@ -34,6 +36,7 @@ import {
   cloneRepository,
   fetchRemote,
   isCloneOf,
+  isPreMigration,
   pushBranch,
   readOrigin,
   removeOrigin,
@@ -49,13 +52,25 @@ import {
   type WorkspaceRepository,
 } from "@/workspace/workspace";
 
-/** A directory is a repository when it has a `.git` in it, and not before. */
+/**
+ * A directory is a repository when it has a `.git` in it, and not before. A push that ends after the
+ * removal of its repository writes its refs into an empty folder, and that is not one. Where files
+ * stand beside a `.git` with no `HEAD` it is one, and damaged: a list must not leave it out in silence.
+ */
 export const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
-  return await fs
-    .stat(`${toRepositoryRoot(id)}/.git`)
+  const root = toRepositoryRoot(id);
+  const isGitFolder = await fs
+    .stat(`${root}/.git`)
     .then((stats) => stats.isDirectory())
     .catch(orWhenMissing(false));
+  if (!isGitFolder) return false;
+
+  const hasHead = await fs
+    .stat(`${root}/.git/HEAD`)
+    .then(() => true)
+    .catch(orWhenMissing(false));
+  return hasHead || (await fs.readdir(root)).length > 1;
 };
 
 /**
@@ -127,6 +142,24 @@ const readUnreadableRepository = async (
   };
 };
 
+export interface OwnWork {
+  changedFileCount: number;
+  commitsAhead: number;
+}
+
+/** What this copy holds on its branch that its remote does not. */
+export const readOwnWork = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string | undefined,
+): Promise<OwnWork> => {
+  const [changes, commitsAhead] = await Promise.all([
+    readChanges(workspaceId, id),
+    branch === undefined ? 0 : countCommitsAhead(workspaceId, id, branch),
+  ]);
+  return { changedFileCount: changes.length, commitsAhead };
+};
+
 /**
  * Every repository, with what is in it and how it stands.
  *
@@ -143,12 +176,9 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
       }
 
       const branch = await readCurrentBranch(workspaceId, repository.id);
-      const [paths, pending, commitsAhead, origin] = await Promise.all([
+      const [paths, ownWork, origin] = await Promise.all([
         listWorkingPaths(workspaceId, repository.id),
-        readChanges(workspaceId, repository.id),
-        branch === undefined
-          ? Promise.resolve(0)
-          : countCommitsAhead(workspaceId, repository.id, branch),
+        readOwnWork(workspaceId, repository.id, branch),
         readReachedOrigin(workspaceId, repository.id),
       ]);
 
@@ -161,8 +191,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         origin,
         designs,
         branch,
-        changedFileCount: pending.length,
-        commitsAhead,
+        ...ownWork,
         isReadable: true,
       };
     }),
@@ -218,15 +247,76 @@ export const findDesignRepository = async (
  * or it does not, and that is the answer regardless of which recursive step
  * failed.
  */
-export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
-  const path = toRepositoryRoot(id);
-  await removeTree(workspaceId, path);
-  await flushWorkspace(workspaceId);
+export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> =>
+  await runInCloneTurn(workspaceId, id, () => removeInCloneTurn(workspaceId, id));
 
-  return await getWorkspaceFilesystem(workspaceId)
-    .promises.readdir(path)
-    .then(() => false)
-    .catch(() => true);
+/**
+ * `removeRepository`, for a step that has the turn of the clone already. `assertFree` throws in the
+ * last moment before the files go.
+ */
+const removeInCloneTurn = async (
+  workspaceId: string,
+  id: RepositoryId,
+  assertFree?: () => Promise<void>,
+): Promise<boolean> =>
+  await runInRepositoryTurn(workspaceId, id, async () => {
+    await assertFree?.();
+    const path = toRepositoryRoot(id);
+    await removeTree(workspaceId, path);
+    await flushWorkspace(workspaceId);
+
+    return await getWorkspaceFilesystem(workspaceId)
+      .promises.readdir(path)
+      .then(() => false)
+      .catch(() => true);
+  });
+
+/** Why this repository cannot be removed now: a tab has a design of it open. */
+export const findRemovalBlocker = async (
+  workspaceId: string,
+  id: RepositoryId,
+  { isWaiting }: { isWaiting: boolean } = { isWaiting: true },
+): Promise<AppFailure | undefined> => {
+  const origin = await readReachedOrigin(workspaceId, id);
+  // The turn of a design goes by its address, and a clone can be in an older folder.
+  const repositoryId = origin === undefined ? undefined : toRepositoryId(origin);
+  const openDesigns = await listOpenDesigns({ workspaceId, repositoryId }, { isWaiting });
+  if (openDesigns.length === 0) return undefined;
+
+  // The designs with no remote share one place, so the open one can be of another repository.
+  const ownPaths = origin === undefined ? await listWorkingPaths(workspaceId, id) : undefined;
+  const open = openDesigns.find(({ designPath }) => ownPaths?.includes(designPath) ?? true);
+  if (open === undefined) return undefined;
+
+  const designName = toDesignName(open.designPath);
+  return new AppFailure(open.isStillSaving ? "still-saving" : "open-in-another-tab", {
+    designName,
+  });
+};
+
+/**
+ * Takes a repository out of this browser because somebody asked for it. It refuses one with a design
+ * that a tab has open: the next edit there would write the file again, into a folder with no history.
+ *
+ * It looks again when its turn has come, because a tab can open a design while it waits. That look
+ * does not wait for a page that this tab has left, whose last write waits for the same turn.
+ */
+export const removeClosedRepository = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<void> => {
+  const assertClosed = async (isWaiting: boolean): Promise<void> => {
+    const blocker = await findRemovalBlocker(workspaceId, id, { isWaiting });
+    if (blocker !== undefined) throw blocker;
+  };
+  await assertClosed(true);
+
+  const isGone = await runInCloneTurn(workspaceId, id, () =>
+    removeInCloneTurn(workspaceId, id, () => assertClosed(false)),
+  );
+  if (!isGone) throw new AppFailure("storage-failed");
+  // A repository that has left this browser is not somewhere anybody was recently.
+  removeRecentDesigns(workspaceId, id);
 };
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {
@@ -292,6 +382,23 @@ export const ensureClone = async (
     await startOnBranch(workspaceId, id, branch);
     return { isCloned: !isHere };
   });
+
+/**
+ * Replaces a working copy that this browser made up, from before a copy was a clone, with a clone.
+ * Two tabs can both find the old one, and the second must not remove the clone of the first.
+ */
+export const ensureNoOldCopy = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+  branch: string,
+): Promise<void> => {
+  await runInCloneTurn(workspaceId, id, async () => {
+    if (!(await isPreMigration(workspaceId, id))) return;
+    await removeInCloneTurn(workspaceId, id);
+    await cloneRepository(workspaceId, id, origin, branch);
+  });
+};
 
 /**
  * What an update from the remote did to the branch HEAD is on.
