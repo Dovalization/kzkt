@@ -1,0 +1,48 @@
+schema: kzkt/rule@1
+id: scale.little-capacity-left
+severity: warn
+introducedIn: "0.4.0"
+title: Little capacity left
+
+message: >-
+  This node is above 80% of its capacity, and it cannot grow.
+
+meaning: >-
+  A rise in traffic of a quarter or less fills this node.
+
+howToFix: >-
+  Add replicas, or turn on Autoscales. For a store that takes every write on
+  each replica, send fewer writes.
+
+# The fix reads the utilisation of the first clause.
+match:
+  kind: all
+  of:
+    - kind: node
+      where:
+        node:
+          status: healthy
+          utilisation: { gte: 0.8 }
+    - kind: any
+      of:
+        - kind: node
+          where:
+            node:
+              autoscales: false
+        - kind: node
+          where:
+            node:
+              atMaxReplicas: true
+
+supersededBy:
+  - fan-out.into-loaded-dependency
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: change
+  field: replicas
+  valueFrom:
+    kind: replicasForUtilisation

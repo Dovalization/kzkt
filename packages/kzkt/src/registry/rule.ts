@@ -321,7 +321,10 @@ export type ChangeFix = z.infer<typeof ChangeFix>;
  * A figure that only the user knows. The board takes them to the field and changes nothing. A
  * closed list, because each entry needs a field that the inspector shows.
  */
-export const AskFix = z.object({ kind: z.literal("ask"), field: z.enum(["networkMs"]) });
+export const AskFix = z.object({
+  kind: z.literal("ask"),
+  field: z.enum(["networkMs", "timeoutMs"]),
+});
 export type AskFix = z.infer<typeof AskFix>;
 
 /** How the board helps with a finding: it can change the design, or it can ask the user. */
@@ -356,7 +359,7 @@ export const Rule = SchemaFileBase.extend({
   introducedIn: z.string().optional(),
   fix: Fix.optional(),
 }).superRefine(({ fix, match }, ctx) => {
-  if (fix?.kind !== "ask") return;
+  if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
 
   const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
   if (isFieldMissing) return;

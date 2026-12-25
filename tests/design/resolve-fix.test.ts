@@ -942,6 +942,26 @@ describe("resolveFixForFinding", () => {
     });
   });
 
+  it("scale.little-capacity-left: adds a replica to a store at 85% of its capacity", () => {
+    const rule = ruleFor("scale.little-capacity-left");
+    const design: Design = {
+      title: "One primary",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design, 1.7);
+
+    const [subject] = findingsAt(rule, design, 1.7)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the trips design to fire");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      { op: "setReplicas", nodeId: "db", replicas: 2 },
+    ]);
+  });
+
   it("batches distinct commands when a rule fires on more than one real subject", () => {
     const rule = ruleFor("spof.single-instance-store");
     const design: Design = {
