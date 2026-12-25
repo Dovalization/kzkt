@@ -515,6 +515,28 @@ describe("a save that the browser refuses while the files are in use", () => {
   }, 10_000);
 });
 
+describe("files that were only read, where the save on letting go is refused", () => {
+  it("are let go once there is space, with no further use", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const listeners = new Set<unknown>();
+    vi.stubGlobal("addEventListener", (_name: string, listener: unknown) =>
+      listeners.add(listener),
+    );
+    vi.stubGlobal("removeEventListener", (_name: string, listener: unknown) =>
+      listeners.delete(listener),
+    );
+    await seed("read-only");
+
+    refuse("read-only", 1, NOTHING);
+    await readFile("read-only", REPOSITORY, DESIGN);
+    await settle();
+    expect(listeners.size).toBe(1);
+
+    giveSpace("read-only");
+    await vi.waitFor(() => expect(listeners.size).toBe(0), { timeout: 5000 });
+  }, 10_000);
+});
+
 describe("two tabs on one repository, where the save of one was refused", () => {
   it("keep the edits of both, and the second waits for the first", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
