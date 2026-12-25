@@ -53,15 +53,24 @@ import {
 } from "@/workspace/workspace";
 
 /**
- * A directory is a repository when git has a `HEAD` in it, and not before. A push that ends after the
- * removal of its repository writes its refs into an empty folder, and that is not one.
+ * A directory is a repository when it has a `.git` in it, and not before. A push that ends after the
+ * removal of its repository writes its refs into an empty folder, and that is not one. Where files
+ * stand beside a `.git` with no `HEAD` it is one, and damaged: a list must not leave it out in silence.
  */
 export const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
-  return await fs
-    .stat(`${toRepositoryRoot(id)}/.git/HEAD`)
-    .then((stats) => stats.isFile())
+  const root = toRepositoryRoot(id);
+  const isGitFolder = await fs
+    .stat(`${root}/.git`)
+    .then((stats) => stats.isDirectory())
     .catch(orWhenMissing(false));
+  if (!isGitFolder) return false;
+
+  const hasHead = await fs
+    .stat(`${root}/.git/HEAD`)
+    .then(() => true)
+    .catch(orWhenMissing(false));
+  return hasHead || (await fs.readdir(root)).length > 1;
 };
 
 /**
