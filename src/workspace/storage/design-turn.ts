@@ -25,24 +25,47 @@ export const toDesignLockName = ({
   return `kzkt:design:${workspaceId}/${repository}/${designPath}`;
 };
 
+/** A last edit that never lands must not keep somebody waiting for ever. */
+const LONGEST_SAVE_MS = 10_000;
+
+const waitAtMost = async (work: Promise<unknown>, limitMs: number): Promise<void> => {
+  const limit: { timer?: ReturnType<typeof setTimeout> } = {};
+  const isOver = new Promise<void>((resolve) => {
+    limit.timer = setTimeout(resolve, limitMs);
+  });
+  await Promise.race([work, isOver]);
+  clearTimeout(limit.timer);
+};
+
+export interface OpenDesign {
+  designPath: string;
+  /** No page has it open, and the last edit that this tab made to it is not on disk. */
+  isStillSaving: boolean;
+}
+
 /**
- * The paths of the designs in this place that a tab has open. This tab lets go of a design only when
- * its last edit is on disk, so one whose page has gone is waited for.
+ * The designs in this place that a tab has open. This tab lets go of a design only when its last
+ * edit is on disk, so one whose page has gone is waited for, unless `isWaiting` is false.
  */
-export const listOpenDesignPaths = async (
+export const listOpenDesigns = async (
   place: Omit<DesignPlace, "designPath">,
-): Promise<string[]> => {
+  { isWaiting }: { isWaiting: boolean },
+): Promise<OpenDesign[]> => {
   // jsdom and some older browsers have no `navigator.locks`, whatever the DOM types say.
   const locks = "locks" in navigator ? navigator.locks : undefined;
   if (locks === undefined) return [];
 
   const prefix = toDesignLockName({ ...place, designPath: "" });
   const leaving = [...lettingGo].filter(([name]) => name.startsWith(prefix));
-  await Promise.all(leaving.map(([, landed]) => landed));
+  if (isWaiting && leaving.length > 0) {
+    await waitAtMost(Promise.all(leaving.map(([, landed]) => landed)), LONGEST_SAVE_MS);
+  }
 
   const { held = [] } = await locks.query();
   return held.flatMap(({ name = "" }) =>
-    name.startsWith(prefix) ? [name.slice(prefix.length)] : [],
+    name.startsWith(prefix)
+      ? [{ designPath: name.slice(prefix.length), isStillSaving: lettingGo.has(name) }]
+      : [],
   );
 };
 

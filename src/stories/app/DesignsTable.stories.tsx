@@ -4,11 +4,13 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { Toaster } from "@/components/ui/toast";
 import { DesignsTable } from "@/components/workspace/designs-table";
 import { SHARED_STORE } from "@/workspace/local-store";
 import { createDesignTurn, toDesignLockName } from "@/workspace/storage/design-turn";
 import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -187,5 +189,67 @@ export const RemovingAnOpenDesign: Story = {
       },
       { timeout: 5000 },
     );
+  },
+};
+
+/**
+ * A removal that waits for a commit of another tab says so in its row. A design that is opened in
+ * that time stays, and "Try again" removes it when it is closed.
+ */
+export const RemovingWhileAnotherTabWrites: Story = {
+  args: {
+    stores: [{ workspaceId: "story-table-waiting", addressSegment: "ada" }],
+  },
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <Toaster />
+      </>
+    ),
+  ],
+  loaders: [
+    async () => {
+      await seedDesign("story-table-waiting", "Checkout fan-out", "checkout-fan-out");
+      return {};
+    },
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    const workspaceId = "story-table-waiting";
+    const designPath = "checkout-fan-out.design.yaml";
+    const owner = within(canvasElement.ownerDocument.body);
+    const step = { finish: () => {} };
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /remove checkout-fan-out from this browser/i }),
+    );
+    await userEvent.type(owner.getByRole("textbox"), "checkout-fan-out");
+    await waitFor(async () => {
+      await expect(owner.getByRole("button", { name: "Remove" })).toBeEnabled();
+    });
+    const theirStep = runInRepositoryTurn(
+      workspaceId,
+      "checkout-fan-out",
+      () =>
+        new Promise<void>((resolve) => {
+          step.finish = resolve;
+        }),
+    );
+    await userEvent.click(owner.getByRole("button", { name: "Remove" }));
+    await expect(await canvas.findByText("Removing…")).toBeVisible();
+
+    const turn = createDesignTurn();
+    await turn.take(toDesignLockName({ workspaceId, designPath }), {
+      signal: new AbortController().signal,
+      onWaiting: () => undefined,
+    });
+    step.finish();
+    await theirStep;
+    const tryAgain = await owner.findByRole("button", { name: "Try again" });
+    await expect(owner.getAllByText(/is open in another tab/)).not.toEqual([]);
+    await expect(canvas.getByRole("link", { name: "Checkout fan-out" })).toBeVisible();
+
+    turn.release();
+    await userEvent.click(tryAgain);
+    await expect(await canvas.findByText("No designs here yet.")).toBeVisible();
   },
 };

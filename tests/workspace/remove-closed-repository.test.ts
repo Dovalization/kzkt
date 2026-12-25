@@ -27,7 +27,7 @@ const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/p
 const DESIGN = "systems/checkout.design.yaml";
 const LOCAL_ID = buildLocalRepositoryId("a");
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = (forMs = 30) => new Promise((resolve) => setTimeout(resolve, forMs));
 
 const seed = async (id: string, designPath = DESIGN) => {
   const workspaceId = `forget-${crypto.randomUUID()}`;
@@ -53,6 +53,7 @@ beforeEach(() => {
   vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -152,6 +153,56 @@ describe("a repository that somebody removes", () => {
     markLanded();
     await Promise.all([closing, removal]);
     expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
+  });
+
+  it.each([
+    { state: "opens", isLeft: false, code: "open-in-another-tab" },
+    { state: "opens, and is left with an edit to write,", isLeft: true, code: "still-saving" },
+  ])("stays when its design $state while the removal waits", async ({ isLeft, code }) => {
+    const workspaceId = await seed(LOCAL_ID);
+    const step = { finish: () => {} };
+    const theirStep = runInRepositoryTurn(
+      workspaceId,
+      LOCAL_ID,
+      () =>
+        new Promise<void>((resolve) => {
+          step.finish = resolve;
+        }),
+    );
+    const removal = removeClosedRepository(workspaceId, LOCAL_ID).catch((error: unknown) => error);
+    await settle();
+
+    const tab = await openInTab(toDesignLockName({ workspaceId, designPath: DESIGN }));
+    const markLanded = isLeft ? markWritePending() : () => undefined;
+    const closing = isLeft ? tab.close() : undefined;
+    step.finish();
+    await theirStep;
+
+    // The last edit waits for the turn that the removal has, so the removal must not wait for it.
+    const answer = await Promise.race([removal, settle(2000)]);
+    expect(answer).toMatchObject({ code, facts: { designName: "systems/checkout" } });
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
+    markLanded();
+    await (closing ?? tab.close());
+  });
+
+  it("stays when the last edit of a page that this tab has left never lands", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    const tab = await openInTab(toDesignLockName({ workspaceId, designPath: DESIGN }));
+    const markLanded = markWritePending();
+    const closing = tab.close();
+    await settle();
+
+    const setActualTimeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((work: () => void, delayMs?: number) =>
+      setActualTimeout(work, delayMs === 10_000 ? 20 : delayMs)) as typeof setTimeout);
+    await expect(removeClosedRepository(workspaceId, LOCAL_ID)).rejects.toMatchObject({
+      code: "still-saving",
+      facts: { designName: "systems/checkout" },
+    });
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
+    markLanded();
+    await closing;
   });
 
   it("goes where its settings cannot be read", async () => {

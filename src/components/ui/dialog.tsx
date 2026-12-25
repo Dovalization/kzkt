@@ -200,6 +200,8 @@ interface DestructiveDialogProps {
   warning?: string;
   /** Why it cannot be done now, in place of the warning. The action is not there meanwhile. */
   blocker?: string | undefined;
+  /** False until it is known what is lost. The action is not there before. */
+  isReady?: boolean;
   /** What is lost. Spelled out, not summarised — this is the part being read. */
   consequences: ReactNode;
   /**
@@ -229,6 +231,7 @@ function DestructiveDialog({
   subject,
   warning,
   blocker,
+  isReady = true,
   consequences,
   confirmPhrase,
   confirmLabel,
@@ -242,7 +245,7 @@ function DestructiveDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const isConfirmed = confirmPhrase === undefined || typed === confirmPhrase;
-  const isArmed = isConfirmed && blocker === undefined;
+  const isArmed = isReady && isConfirmed && blocker === undefined;
   const callout = blocker ?? warning;
   // Marked wrong only once there is something to be wrong ABOUT. An empty
   // field the user has not reached yet has not failed at anything, and

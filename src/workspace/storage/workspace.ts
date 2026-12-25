@@ -14,7 +14,7 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
-import { listOpenDesignPaths } from "@/workspace/storage/design-turn";
+import { listOpenDesigns } from "@/workspace/storage/design-turn";
 import {
   flushWorkspace,
   getWorkspaceFilesystem,
@@ -130,6 +130,24 @@ const readUnreadableRepository = async (
   };
 };
 
+export interface OwnWork {
+  changedFileCount: number;
+  commitsAhead: number;
+}
+
+/** What this copy holds on its branch that its remote does not. */
+export const readOwnWork = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string | undefined,
+): Promise<OwnWork> => {
+  const [changes, commitsAhead] = await Promise.all([
+    readChanges(workspaceId, id),
+    branch === undefined ? 0 : countCommitsAhead(workspaceId, id, branch),
+  ]);
+  return { changedFileCount: changes.length, commitsAhead };
+};
+
 /**
  * Every repository, with what is in it and how it stands.
  *
@@ -146,12 +164,9 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
       }
 
       const branch = await readCurrentBranch(workspaceId, repository.id);
-      const [paths, pending, commitsAhead, origin] = await Promise.all([
+      const [paths, ownWork, origin] = await Promise.all([
         listWorkingPaths(workspaceId, repository.id),
-        readChanges(workspaceId, repository.id),
-        branch === undefined
-          ? Promise.resolve(0)
-          : countCommitsAhead(workspaceId, repository.id, branch),
+        readOwnWork(workspaceId, repository.id, branch),
         readReachedOrigin(workspaceId, repository.id),
       ]);
 
@@ -164,8 +179,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         origin,
         designs,
         branch,
-        changedFileCount: pending.length,
-        commitsAhead,
+        ...ownWork,
         isReadable: true,
       };
     }),
@@ -224,9 +238,17 @@ export const findDesignRepository = async (
 export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> =>
   await runInCloneTurn(workspaceId, id, () => removeInCloneTurn(workspaceId, id));
 
-/** `removeRepository`, for a step that has the turn of the clone already. */
-const removeInCloneTurn = async (workspaceId: string, id: RepositoryId): Promise<boolean> =>
+/**
+ * `removeRepository`, for a step that has the turn of the clone already. `assertFree` throws in the
+ * last moment before the files go.
+ */
+const removeInCloneTurn = async (
+  workspaceId: string,
+  id: RepositoryId,
+  assertFree?: () => Promise<void>,
+): Promise<boolean> =>
   await runInRepositoryTurn(workspaceId, id, async () => {
+    await assertFree?.();
     const path = toRepositoryRoot(id);
     await removeTree(workspaceId, path);
     await flushWorkspace(workspaceId);
@@ -237,35 +259,50 @@ const removeInCloneTurn = async (workspaceId: string, id: RepositoryId): Promise
       .catch(() => true);
   });
 
-/** A design of this repository that a tab has open. */
-export const findOpenDesign = async (
+/** Why this repository cannot be removed now: a tab has a design of it open. */
+export const findRemovalBlocker = async (
   workspaceId: string,
   id: RepositoryId,
-): Promise<string | undefined> => {
+  { isWaiting }: { isWaiting: boolean } = { isWaiting: true },
+): Promise<AppFailure | undefined> => {
   const origin = await readReachedOrigin(workspaceId, id);
   // The turn of a design goes by its address, and a clone can be in an older folder.
   const repositoryId = origin === undefined ? undefined : toRepositoryId(origin);
-  const openPaths = await listOpenDesignPaths({ workspaceId, repositoryId });
-  if (openPaths.length === 0) return undefined;
+  const openDesigns = await listOpenDesigns({ workspaceId, repositoryId }, { isWaiting });
+  if (openDesigns.length === 0) return undefined;
 
   // The designs with no remote share one place, so the open one can be of another repository.
-  const ownPaths = origin === undefined ? await listWorkingPaths(workspaceId, id) : openPaths;
-  const openPath = openPaths.find((path) => ownPaths.includes(path));
-  return openPath === undefined ? undefined : toDesignName(openPath);
+  const ownPaths = origin === undefined ? await listWorkingPaths(workspaceId, id) : undefined;
+  const open = openDesigns.find(({ designPath }) => ownPaths?.includes(designPath) ?? true);
+  if (open === undefined) return undefined;
+
+  const designName = toDesignName(open.designPath);
+  return new AppFailure(open.isStillSaving ? "still-saving" : "open-in-another-tab", {
+    designName,
+  });
 };
 
 /**
  * Takes a repository out of this browser because somebody asked for it. It refuses one with a design
  * that a tab has open: the next edit there would write the file again, into a folder with no history.
+ *
+ * It looks again when its turn has come, because a tab can open a design while it waits. That look
+ * does not wait for a page that this tab has left, whose last write waits for the same turn.
  */
 export const removeClosedRepository = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<void> => {
-  const designName = await findOpenDesign(workspaceId, id);
-  if (designName !== undefined) throw new AppFailure("open-in-another-tab", { designName });
+  const assertClosed = async (isWaiting: boolean): Promise<void> => {
+    const blocker = await findRemovalBlocker(workspaceId, id, { isWaiting });
+    if (blocker !== undefined) throw blocker;
+  };
+  await assertClosed(true);
 
-  if (!(await removeRepository(workspaceId, id))) throw new AppFailure("storage-failed");
+  const isGone = await runInCloneTurn(workspaceId, id, () =>
+    removeInCloneTurn(workspaceId, id, () => assertClosed(false)),
+  );
+  if (!isGone) throw new AppFailure("storage-failed");
   // A repository that has left this browser is not somewhere anybody was recently.
   removeRecentDesigns(workspaceId, id);
 };
