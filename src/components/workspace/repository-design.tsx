@@ -6,25 +6,32 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { sceneHref } from "@/app/scenes";
 import { Canvas } from "@/components/canvas/canvas";
 import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
-import { UnreadableFile } from "@/components/designs/unreadable-file";
+import { readErrorFacts, readRepository } from "@/components/canvas/repository-origin";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
+import { PageLink } from "@/components/ui/page-message";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
-import { DesignNotice } from "@/components/workspace/design-notice";
+import {
+  DesignMessage,
+  DesignNotOpened,
+  UnreadableDesign,
+} from "@/components/workspace/design-message";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
+import type { AppError } from "@/shared/errors/app-error";
 import type { Repository } from "@/workspace/repository";
 import type { ReactNode } from "react";
 
 interface RepositoryDesignProps {
   workspaceId: string;
-  repositoryId: string;
   origin: Repository;
   /** The design's path in the repository, with its extension. */
   designPath: string;
@@ -39,13 +46,12 @@ interface RepositoryDesignProps {
 type Opened =
   | { kind: "reading" }
   | { kind: "opened"; scene: CanvasScene; provenance: ReactNode }
-  | { kind: "missing" }
-  | { kind: "unreachable" }
+  | { kind: "missing"; branch: string }
+  | { kind: "failed"; error: AppError }
   | { kind: "unreadable"; text: string; reason: string };
 
 export function RepositoryDesign({
   workspaceId,
-  repositoryId,
   origin,
   designPath,
   design,
@@ -57,6 +63,11 @@ export function RepositoryDesign({
   const wanted = useSearchParams().get("branch");
   const router = useRouter();
   const pathname = usePathname();
+  const [attemptCount, setAttemptCount] = useState(0);
+  const handleRetry = () => {
+    setOpened({ kind: "reading" });
+    setAttemptCount(attemptCount + 1);
+  };
 
   useEffect(() => {
     const mounted = { isCurrent: true };
@@ -71,6 +82,7 @@ export function RepositoryDesign({
        * conflict dialog, which needs the board this function has not mounted
        * yet. `repository-binding.ts` does it once the store exists.
        */
+      const repositoryId = await findCloneId(workspaceId, origin);
       await ensureClone(workspaceId, repositoryId, origin, branch);
 
       const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
@@ -121,7 +133,7 @@ export function RepositoryDesign({
       if (!mounted.isCurrent) return;
 
       if (text === undefined) {
-        setOpened({ kind: "missing" });
+        setOpened({ kind: "missing", branch: on });
         return;
       }
 
@@ -175,11 +187,13 @@ export function RepositoryDesign({
       });
     };
 
-    void open().catch(() => {
+    // There is nothing to draw, and an empty design would be a canvas that saves over nothing.
+    void open().catch((error: unknown) => {
       if (!mounted.isCurrent) return;
-      // A clone that could not be made. There is nothing to draw, and inventing an empty design
-      // would put a canvas in front of somebody that saves over nothing.
-      setOpened({ kind: "unreachable" });
+      setOpened({
+        kind: "failed",
+        error: readCaughtError(error, readErrorFacts(origin, defaultBranch)),
+      });
     });
 
     return () => {
@@ -192,7 +206,6 @@ export function RepositoryDesign({
     // a dependency.
   }, [
     workspaceId,
-    repositoryId,
     origin,
     design,
     designPath,
@@ -201,37 +214,51 @@ export function RepositoryDesign({
     wanted,
     router,
     pathname,
+    attemptCount,
   ]);
 
   if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 
+  const repository = readRepository(origin);
+  const repositoryHref = sceneHref.repository(origin.host, origin.projectPath);
+
   if (opened.kind === "missing") {
+    const openRepository = (
+      <PageLink href={repositoryHref} isMain>
+        Open repository
+      </PageLink>
+    );
     return (
-      <DesignNotice title={`${origin.projectPath} has no design called ${design} on this branch.`}>
-        It may live on another branch, or the link may have outlived it.
-      </DesignNotice>
+      <DesignMessage title="Design not found" fault="missing" action={openRepository}>
+        <p>
+          <b>{design}</b> is not in <b>{origin.projectPath}</b> on {opened.branch}.
+        </p>
+        <p>It may have a new name, or be on another branch.</p>
+      </DesignMessage>
     );
   }
 
   if (opened.kind === "unreadable") {
     const fileName = designPath.split("/").at(-1) ?? designPath;
     return (
-      <main className="flex h-full items-center justify-center p-8">
-        <UnreadableFile
-          title={`${designPath} in ${origin.projectPath} could not be read.`}
-          reason={opened.reason}
-          fileName={fileName}
-          text={opened.text}
-        />
-      </main>
+      <UnreadableDesign
+        name={`${designPath} in ${origin.projectPath}`}
+        fileName={fileName}
+        text={opened.text}
+        reason={opened.reason}
+      />
     );
   }
 
-  if (opened.kind === "unreachable") {
+  if (opened.kind === "failed") {
     return (
-      <DesignNotice title={`${origin.projectPath} could not be read.`}>
-        The repository could not be fetched.
-      </DesignNotice>
+      <DesignNotOpened
+        design={design}
+        error={opened.error}
+        repository={repository}
+        designsHref={repositoryHref}
+        onRetry={handleRetry}
+      />
     );
   }
 

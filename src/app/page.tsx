@@ -8,18 +8,24 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ContinuePanel } from "@/components/menu/continue-panel";
 import { MenuPanel } from "@/components/menu/menu-panel";
+import { PanelLink } from "@/components/menu/panel-link";
 import { ScenarioList } from "@/components/menu/scenario-list";
+import { StartHeading } from "@/components/menu/start-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { PageFooter } from "@/components/ui/page-footer";
-import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { PageShell } from "@/components/ui/page-shell";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 import { SHARED_STORE } from "@/workspace/local-store";
 
 const secondaryButton = cn(buttonVariants({ variant: "outline" }));
+const SHOWN_SCENARIO_COUNT = 3;
 
 export default async function MenuPage() {
-  const scenarios = [...buildScenarioRegistry().values()];
+  // The start page shows the first three, and /scenarios all of them.
+  const shownScenarios = [...buildScenarioRegistry().values()].slice(0, SHOWN_SCENARIO_COUNT);
+  const scenariosHref = sceneHref.scenarios();
+  const allScenarios = <PanelLink href={scenariosHref} label="All scenarios" />;
   const { kind, store } = await readSessionStore();
   const isSignedIn = kind === "account";
   const stores = isSignedIn ? [store, SHARED_STORE] : [SHARED_STORE];
@@ -32,15 +38,14 @@ export default async function MenuPage() {
 
   return (
     <PageShell account={<AccountPanel />}>
-      <div className="flex max-w-3xl flex-col gap-6">
-        {/*
-          No wordmark here. The header carries it on every page, and a second `KZKT` forty pixels
-          below the first is the app introducing itself twice. What the page has to say is what it
-          is FOR, so the sentence is the heading.
-        */}
-        <PageHeading title="Assemble a system, turn the traffic up, watch what breaks." />
+      <div className="flex flex-col gap-6">
+        {/* No wordmark here: the header carries it on every page. */}
+        <StartHeading stores={stores} />
 
-        <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        {/* The same mark that chooses the title: no panel for a person with nothing to continue. */}
+        <div className="hidden in-data-[has-designs]:block">
+          <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        </div>
 
         <MenuPanel
           icon={FilePlus}
@@ -66,8 +71,9 @@ export default async function MenuPage() {
           icon={Target}
           title="Scenarios"
           helper="Systems that break in a known way. Open one as your own design, or try to meet its objectives."
+          actions={allScenarios}
         >
-          <ScenarioList scenarios={scenarios} />
+          <ScenarioList scenarios={shownScenarios} />
         </MenuPanel>
       </div>
 

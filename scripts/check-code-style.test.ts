@@ -225,6 +225,35 @@ export function Profile() {
     ]);
   });
 
+  it("flags the message of a thrown error on a screen, and nowhere else", () => {
+    const repoRoot = createRepo();
+    const code = `
+export const toText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+`.trim();
+    writeRepoFile(repoRoot, "src/components/panel-text.ts", code);
+    writeRepoFile(repoRoot, "src/shared/errors/panel-text.ts", code);
+
+    expect(csFindings(repoRoot, "CS022")).toEqual([
+      expect.objectContaining({ path: "src/components/panel-text.ts", severity: "error" }),
+    ]);
+  });
+
+  it("allows a message that is our own, and an error made of a thrown value", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/own-text.ts",
+      `
+export const toText = (finding: Finding): string => finding.message;
+export const toThrown = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
+`.trim(),
+    );
+
+    expect(csFindings(repoRoot, "CS022")).toEqual([]);
+  });
+
   it("allows an ok() constructor over the canonical Result shape", () => {
     // The false positive this rule used to produce: the only way to satisfy it
     // was to rename a function that returns exactly the right shape.

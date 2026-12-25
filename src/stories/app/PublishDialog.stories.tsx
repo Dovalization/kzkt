@@ -88,6 +88,32 @@ export const NoListOfRepositories: Story = {
   },
 };
 
+const LISTED_TARGET = { gitProvider: "github", host: "github.com", defaultBranch: "main" } as const;
+
+/** Each repository is a row in one box under its label, and what publishing sends is the note at the foot. */
+export const Listed: Story = {
+  args: {
+    fetchTargets: async () =>
+      succeed({
+        kind: "listed",
+        targets: [
+          { ...LISTED_TARGET, projectPath: "acme/designs", isPrivate: true },
+          { ...LISTED_TARGET, projectPath: "acme/platform", isPrivate: false },
+        ],
+        choosable: [],
+      }),
+  },
+  play: async ({ canvasElement }) => {
+    const owner = await openPublish(canvasElement);
+
+    const list = await owner.findByRole("list", { name: "Repository" });
+    await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    await expect(owner.getByRole("dialog")).toHaveAccessibleDescription(
+      /every commit here is sent, in order/i,
+    );
+  },
+};
+
 const UNCOMMITTED = { workspaceId: "story-publish-uncommitted", repositoryId: "local-uncommitted" };
 
 /** Publishing sends commits, so a change that is not committed stops it, and the way to commit is here. */

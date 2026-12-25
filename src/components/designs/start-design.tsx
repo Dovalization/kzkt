@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { scenarios } from "@/components/canvas/registry";
 import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
+import { Button } from "@/components/ui/button";
 import { BoardSkeleton } from "@/components/ui/skeletons";
+import { DesignMessage } from "@/components/workspace/design-message";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { readCaughtError } from "@/shared/errors/to-app-error";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { startingDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { CommitAuthor } from "@/workspace/storage/history";
 
@@ -26,12 +30,12 @@ interface StartDesignProps {
 /** Makes a design, then replaces this address with the design's, so Back skips this page. */
 export function StartDesign({ starterId, store, author }: StartDesignProps) {
   const router = useRouter();
-  const [failure, setFailure] = useState<string>();
+  const [error, setError] = useState<AppError>();
   // React's StrictMode runs an effect twice in development, and a second run makes a second design.
   const hasStarted = useRef(false);
 
   useEffect(() => {
-    if (hasStarted.current) return;
+    if (hasStarted.current || error !== undefined) return;
     hasStarted.current = true;
 
     const start = async (): Promise<string> => {
@@ -54,24 +58,27 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
 
     void start()
       .then((href) => {
-        sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
+        const isBlank = starterId === undefined;
+        if (isBlank) sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
         router.replace(href);
       })
-      .catch((error: unknown) => {
-        setFailure(error instanceof Error ? error.message : String(error));
+      .catch((thrown: unknown) => {
+        setError(readCaughtError(thrown));
       });
-  }, [starterId, store, author, router]);
+  }, [starterId, store, author, router, error]);
 
-  if (failure === undefined) return <BoardSkeleton label="New design" />;
+  if (error === undefined) return <BoardSkeleton label="New design" />;
 
-  const retryHref = sceneHref.newDesign(starterId);
+  const handleRetry = () => {
+    hasStarted.current = false;
+    setError(undefined);
+  };
+  const tryAgain = <Button onClick={handleRetry}>Try again</Button>;
+  const action = <FailureAction error={error} controls={{ retry: tryAgain }} isMainAction />;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-      <p className="text-base font-semibold">The design could not be made.</p>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{failure}</p>
-      <Link href={retryHref} className="text-sm underline underline-offset-4">
-        Try again
-      </Link>
-    </div>
+    <DesignMessage title="Could not create the design" fault="node" error={error} action={action}>
+      <p>{error.reason}</p>
+      <p>{error.nextStep}</p>
+    </DesignMessage>
   );
 }

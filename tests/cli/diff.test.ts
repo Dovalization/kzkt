@@ -64,6 +64,34 @@ const slowerLedger = (text: string) =>
     "label: Order ledger\n    params:\n      replicaCapacityRps: 800\n    replicas: 2",
   );
 
+describe("a key that nothing reads, in a file that the change touched", () => {
+  const withSlip = (text: string) =>
+    text.replace("    mode: sync\n", "    mode: sync\n    timeout: 200\n");
+  const SENTENCE =
+    /kzkt\/checkout\.design\.yaml:\d+ — `timeout` has no effect\. Did you mean `timeoutMs`\?/;
+
+  it("is named under the comparison, which cannot see it", () => {
+    plant("base");
+    plant("head", withSlip);
+
+    expect(diff("--format", "markdown")).toBe(OK);
+    expect(written()).toContain("unchanged");
+    expect(written()).toMatch(new RegExp(`### In the files\\n\\n- ${SENTENCE.source}`));
+
+    output.length = 0;
+    expect(diff("--format", "human")).toBe(OK);
+    expect(written().replaceAll(/\n */g, " ")).toMatch(SENTENCE);
+  });
+
+  it("is not named where the change did not touch the file", () => {
+    plant("base", withSlip);
+    plant("head", withSlip);
+
+    expect(diff("--format", "markdown")).toBe(OK);
+    expect(written()).not.toContain("has no effect");
+  });
+});
+
 describe("kzkt diff", () => {
   it("reads a folder that the base does not have as a folder with no design", () => {
     mkdirSync(join(sandbox.root, "base"));
@@ -198,5 +226,111 @@ describe("kzkt diff", () => {
 
     expect(written()).toContain("### What this changes");
     expect(written()).toContain("- kzkt/checkout.design.yaml");
+  });
+});
+
+/** A second design beside the checkout one, or a file that does not read. */
+const plantAt = (side: "base" | "head", name: string, text = readFileSync(STARTER, "utf8")) => {
+  const directory = join(sandbox.root, side, "kzkt");
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, `${name}.design.yaml`), text, "utf8");
+};
+
+const withSpareNode = (text: string) =>
+  text.replace("nodes:\n", "nodes:\n  spare:\n    componentId: cache\n    replicas: 1\n");
+
+describe("a comparison that must not read as quiet", () => {
+  const UNREADABLE = "schema: kzkt/design@1\nnodes: 3\n";
+
+  it("tells a new design, a removed one and one that cannot be read apart", () => {
+    plant("base");
+    plant("head");
+    plantAt("base", "old");
+    plantAt("head", "new");
+    plantAt("base", "broken-now");
+    plantAt("head", "broken-now", UNREADABLE);
+    plantAt("base", "broken-before", UNREADABLE);
+    plantAt("head", "broken-before");
+
+    expect(diff("--format=markdown")).toBe(OK);
+
+    expect(written()).toContain("- kzkt/new.design.yaml — new here");
+    expect(written()).toContain("- kzkt/old.design.yaml — removed");
+    expect(written()).toContain("- kzkt/broken-now.design.yaml — cannot be compared: ");
+    expect(written()).toContain("- kzkt/broken-before.design.yaml — cannot be compared: ");
+    expect(written()).toContain("- kzkt/checkout.design.yaml — unchanged");
+    expect(written()).not.toContain("checkout.design.yaml — removed");
+    expect(written()).not.toContain("Nothing in this pull request");
+  });
+
+  it("names a node that was added or removed, where no figure moved", () => {
+    plant("base");
+    plant("head", withSpareNode);
+
+    diff("--format=human");
+    expect(written()).toContain("added spare");
+
+    output.length = 0;
+    plant("base", withSpareNode);
+    plant("head");
+    diff("--format=human");
+    expect(written()).toContain("removed spare");
+  });
+
+  it("closes with the sentence of no change only where each design is unchanged", () => {
+    plant("base");
+    plant("head");
+    diff("--format=markdown");
+    expect(written()).toContain("Nothing in this pull request changes");
+
+    output.length = 0;
+    plant("head", slowerLedger);
+    diff("--format=markdown");
+    expect(written()).not.toContain("Nothing in this pull request changes");
+  });
+
+  it("says that the workload changed too, only where it did", () => {
+    const busier = (text: string) => slowerLedger(text).replace("rps: 1200", "rps: 2400");
+    plant("base");
+    plant("head", slowerLedger);
+
+    diff("--format=markdown");
+    expect(written()).not.toContain("the workload changed");
+
+    output.length = 0;
+    plant("head", busier);
+    diff("--format=markdown");
+    expect(written()).toContain("the workload changed too");
+    expect(written()).toMatch(/throughput \+\d+ rps/);
+  });
+
+  it("gives a change of the error rate in percent", () => {
+    plant("base");
+    plant("head", (text) =>
+      slowerLedger(text).replace("replicaCapacityRps: 800", "replicaCapacityRps: 50"),
+    );
+
+    diff("--format=markdown");
+
+    // The system's figure, which stands before the line of any one node.
+    const percent = Number(/(?:— |ms, )errors \+(\d+\.\d\d)%/.exec(written())?.[1]);
+    expect(percent).toBeGreaterThan(1);
+  });
+
+  it("refuses a base that is a file, and a format that it does not have", () => {
+    plant("base");
+    plant("head");
+    const errors: string[] = [];
+    const writeError = (text: string) => {
+      errors.push(text);
+    };
+    const baseFile = join("..", "base", "kzkt", "checkout.design.yaml");
+
+    expect(run(["diff", baseFile], write, { writeError })).toBe(TOOL_ERROR);
+    expect(run(["diff", join("..", "base"), "--format=xml"], write, { writeError })).toBe(
+      TOOL_ERROR,
+    );
+    expect(errors.join("")).toContain("is not a directory");
+    expect(errors.join("")).toContain("unknown --format `xml`");
   });
 });

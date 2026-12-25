@@ -29,8 +29,8 @@ export const SOURCE: Record<FigureSource, { label: string; explains: string; Ico
     Icon: PROVENANCE_ICON.derived,
   },
   assumed: {
-    label: "Filled in",
-    explains: "The import filled this in, because its input did not say.",
+    label: "Inferred",
+    explains: "Not in your file. Check it, because the results depend on it.",
     Icon: PROVENANCE_ICON.assumed,
   },
 };

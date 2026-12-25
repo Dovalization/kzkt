@@ -7,24 +7,26 @@ import { RefreshCw } from "lucide-react";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 import { Button } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { Noted } from "@/components/ui/noted";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository as GitProviderRepository } from "@/git-provider/repository";
+import type { AppError } from "@/shared/errors/app-error";
 import type { Repository } from "@/workspace/repository";
 import type { PullResult } from "@/workspace/storage/workspace";
 
 interface RepositoryDesignsProps {
   workspaceId: string;
-  repositoryId: string;
   origin: Repository;
   defaultBranch: string;
   /** For the links out, which are addresses rather than local ids. */
@@ -32,7 +34,9 @@ interface RepositoryDesignsProps {
 }
 
 type Listing =
-  { kind: "reading" } | { kind: "listed"; scan: RepositoryScan } | { kind: "unreachable" };
+  | { kind: "reading" }
+  | { kind: "listed"; scan: RepositoryScan }
+  | { kind: "failed"; error: AppError };
 
 /** What a fetch did, in the words the git button uses for the same outcomes. */
 const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
@@ -47,7 +51,6 @@ const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
 
 export function RepositoryDesigns({
   workspaceId,
-  repositoryId,
   origin,
   defaultBranch,
   repository,
@@ -64,7 +67,8 @@ export function RepositoryDesigns({
    */
   const onPull = () => {
     setIsPulling(true);
-    void pullBranch(workspaceId, repositoryId)
+    void findCloneId(workspaceId, origin)
+      .then((repositoryId) => pullBranch(workspaceId, repositoryId))
       .then((outcome) => {
         toast.add(PULL_SAID[outcome]);
         setFetchedAt(Date.now());
@@ -89,6 +93,7 @@ export function RepositoryDesigns({
     const mounted = { isCurrent: true };
 
     const list = async (): Promise<void> => {
+      const repositoryId = await findCloneId(workspaceId, origin);
       await ensureClone(workspaceId, repositoryId, origin, defaultBranch);
 
       const paths = (await listWorkingPaths(workspaceId, repositoryId)).filter(isDesignPath);
@@ -105,23 +110,39 @@ export function RepositoryDesigns({
       setListing({ kind: "listed", scan: scanDesigns(files) });
     };
 
-    void list().catch(() => {
-      if (mounted.isCurrent) setListing({ kind: "unreachable" });
+    void list().catch((error: unknown) => {
+      if (!mounted.isCurrent) return;
+      const gitProviderName = GIT_PROVIDER_NAME[repository.gitProvider];
+      setListing({ kind: "failed", error: readCaughtError(error, { gitProviderName }) });
     });
 
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, repositoryId, origin, defaultBranch, fetchedAt]);
+  }, [workspaceId, origin, defaultBranch, repository.gitProvider, fetchedAt]);
 
   if (listing.kind === "reading") return <DesignListSkeleton label={origin.projectPath} />;
 
-  if (listing.kind === "unreachable") {
+  if (listing.kind === "failed") {
+    const handleRetry = () => {
+      setListing({ kind: "reading" });
+      setFetchedAt(Date.now());
+    };
+    const tryAgain = (
+      <Button variant="outline" size="sm" onClick={handleRetry}>
+        Try again
+      </Button>
+    );
+    const action = (
+      <FailureAction
+        error={listing.error}
+        repository={repository}
+        isOnRepositoryPage
+        controls={{ retry: tryAgain }}
+      />
+    );
     return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        {origin.projectPath} could not be fetched. It may be empty, or the connection may no longer
-        reach it.
-      </p>
+      <FailureMessage title="Could not list the designs" error={listing.error} action={action} />
     );
   }
 

@@ -197,3 +197,31 @@ describe("a workspace kept before its files were encrypted", () => {
     expect(await fs.readFile("/note.txt", "utf8")).toBe("after");
   });
 });
+
+describe("a file that changes each time it is encrypted", () => {
+  it("fails the migration, keeps the last content and does not seal the store", async () => {
+    const fs = getWorkspaceFilesystem("restless").promises;
+    await fs.writeFile("/note.txt", "content 0", "utf8");
+    const { ino } = await fs.stat("/note.txt");
+    const stored = openStoredFiles("restless");
+    const writePlain = (text: string) =>
+      stored.writeFile(Number(ino), new TextEncoder().encode(text));
+    await writePlain("content 0");
+
+    // The same length each time, so only a look at each byte sees the change.
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    const otherWriter = { writes: 0 };
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockImplementation(async (...args) => {
+      otherWriter.writes += 1;
+      await writePlain(`content ${otherWriter.writes.toString()}`);
+      return await encrypt(...args);
+    });
+
+    await expect(migrateToEncryption("restless", "downloaded")).rejects.toThrow("kept changing");
+    spy.mockRestore();
+
+    expect(otherWriter.writes).toBe(3);
+    expect(await fs.readFile("/note.txt", "utf8")).toBe("content 3");
+    expect(await readEncryptionState("restless")).toEqual({ kind: "plain-files", count: 1 });
+  });
+});
