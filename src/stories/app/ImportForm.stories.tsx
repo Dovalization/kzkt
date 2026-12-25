@@ -1,4 +1,4 @@
-import { expect, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { ImportForm } from "@/components/designs/import-form";
 import { readRepositories } from "@/workspace/storage/workspace";
@@ -8,7 +8,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 /**
  * Bring a system you already run into the canvas, from what you already have.
  *
- * Two sources, and both parse ENTIRELY in the browser — Kubernetes manifests
+ * The kinds of file parse ENTIRELY in the browser — Kubernetes manifests
  * and OpenTelemetry traces are read by pure modules with no server in the loop.
  * That is why the preview below is real in a story: the same code that runs in
  * the app produces it, and only the final save is a Server Action.
@@ -30,7 +30,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="w-[560px]">
+      <div className="w-[976px] max-w-full">
         <Story />
       </div>
     ),
@@ -94,42 +94,14 @@ spec:
 `,
 ].join("\n---\n");
 
-/** Empty. Nothing is offered until the box parses into something. */
+/** Nothing given yet: where a file goes, and what each kind of file gives. */
 export const Empty: Story = {};
 
-/** The other source, whose label, placeholder and accepted file type all change. */
-export const OpenTelemetry: Story = {
+/** The text of a file in place of the file, for a person who has it on the clipboard. */
+export const PasteText: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: /opentelemetry/i }));
-  },
-};
-
-/**
- * The picker under the keyboard, as a tab list. Tab reaches the list once, on the chosen source. An
- * arrow key moves the focus and wraps at the end, and Enter chooses. An arrow alone does not choose,
- * because choosing clears what was typed.
- */
-export const KeyboardPicker: Story = {
-  play: async ({ canvas, userEvent }) => {
-    const kubernetes = canvas.getByRole("tab", { name: /kubernetes/i });
-    const otel = canvas.getByRole("tab", { name: /opentelemetry/i });
-    const designFile = canvas.getByRole("tab", { name: /design file/i });
-
-    await expect(kubernetes).toHaveAttribute("tabindex", "0");
-    await expect(otel).toHaveAttribute("tabindex", "-1");
-
-    kubernetes.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    await expect(otel).toHaveFocus();
-    await expect(otel).toHaveAttribute("aria-selected", "false");
-
-    await userEvent.keyboard("{Enter}");
-    await expect(otel).toHaveAttribute("aria-selected", "true");
-
-    await userEvent.keyboard("{ArrowRight}");
-    await expect(designFile).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
-    await expect(kubernetes).toHaveFocus();
+    await userEvent.click(canvas.getByRole("button", { name: "Paste text" }));
+    await expect(canvas.getByRole("textbox", { name: "Text of the file" })).toHaveFocus();
   },
 };
 
@@ -142,6 +114,7 @@ export const KeyboardPicker: Story = {
  */
 export const Previewed: Story = {
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Paste text" }));
     const paste = canvas.getByRole("textbox");
     // `paste` rather than `type`: this is 40 lines of YAML, and typing it
     // keystroke by keystroke takes longer than the test is allowed.
@@ -149,9 +122,9 @@ export const Previewed: Story = {
     await userEvent.paste(MANIFESTS);
 
     await waitFor(() => {
-      // No click: the form reads the box as it settles. `Save and open` is what
-      // a read that produced something offers, so it becoming enabled IS the preview.
-      expect(canvas.getByRole("button", { name: /save and open/i })).toBeEnabled();
+      // No click: the form reads the box as it settles. `Open on the board` is what
+      // a read that produced something offers, so its being there IS the preview.
+      expect(canvas.getByRole("button", { name: "Open on the board" })).toBeEnabled();
     });
   },
 };
@@ -160,21 +133,24 @@ export const Previewed: Story = {
  * Something the importer cannot map, beside plenty it can.
  *
  * PARTIAL failure has no error line, and that is the distinction worth keeping:
- * the rest of the manifest imported, so the useful answer is a preview listing
- * what was skipped. A read that maps NOTHING is the other case and says so —
+ * the rest of the manifest imported, so the useful answer is a preview with a count
+ * of what was skipped. A read that maps NOTHING is the other case and says so —
  * see `ReadsIntoNothing`. Neither touches the destructive line reserved for a
  * failed save.
  */
 export const PartiallyMapped: Story = {
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Paste text" }));
     const paste = canvas.getByRole("textbox");
     await userEvent.click(paste);
     await userEvent.paste(`${MANIFESTS}\n---\nkind: CronJob\nmetadata:\n  name: nightly-report\n`);
 
     await waitFor(() => {
-      expect(canvas.getByRole("button", { name: /save and open/i })).toBeEnabled();
+      expect(canvas.getByRole("button", { name: "Open on the board" })).toBeEnabled();
     });
-    await expect(canvas.getByText("CronJob/nightly-report")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "1 skipped" }));
+    const panel = await screen.findByRole("dialog", { name: "Skipped" });
+    await expect(panel).toHaveTextContent("CronJobnightly-report");
   },
 };
 
@@ -196,17 +172,16 @@ export const Opens: Story = {
     },
   },
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Paste text" }));
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.paste(MANIFESTS);
-    // The read happens on its own, and the button stays disabled until it lands.
-    const saveButton = await canvas.findByRole("button", { name: /save and open/i });
-    await waitFor(
-      () => {
-        expect(saveButton).toBeEnabled();
-      },
+    // The read happens on its own, and the button comes with its result.
+    const openButton = await canvas.findByRole(
+      "button",
+      { name: "Open on the board" },
       { timeout: 10000 },
     );
-    await userEvent.click(saveButton);
+    await userEvent.click(openButton);
 
     await waitFor(
       async () => {
@@ -233,6 +208,7 @@ export const Opens: Story = {
  */
 export const ReadsIntoNothing: Story = {
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Paste text" }));
     const paste = canvas.getByRole("textbox");
     await userEvent.click(paste);
     await userEvent.paste("kind: Deployment\n  indented into nonsense");
@@ -240,6 +216,6 @@ export const ReadsIntoNothing: Story = {
     await waitFor(() => {
       expect(canvas.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
-    expect(canvas.getByRole("button", { name: /save and open/i })).toBeDisabled();
+    await expect(canvas.queryByRole("button", { name: "Open on the board" })).toBeNull();
   },
 };

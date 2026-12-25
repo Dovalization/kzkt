@@ -42,6 +42,9 @@ export interface Upstream {
   host: string;
 }
 
+/** What one segment of a repository path on GitHub or GitLab can hold, and git's endpoints too. */
+const REPOSITORY_PATH_SEGMENT = /^[A-Za-z0-9_.-]+$/;
+
 /**
  * The upstream, or `undefined` if the path is not one this may forward.
  *
@@ -64,9 +67,10 @@ export const buildUpstream = (
   const parsedHost = GitProviderHost.safeParse(host);
   if (!parsedHost.success || parsedHost.data !== host.toLowerCase()) return undefined;
 
-  if (rest.some((segment) => segment === "." || segment === ".." || segment.includes("/"))) {
-    return undefined;
-  }
+  const isRepositoryPath = rest.every(
+    (segment) => segment !== "." && segment !== ".." && REPOSITORY_PATH_SEGMENT.test(segment),
+  );
+  if (!isRepositoryPath) return undefined;
 
   /*
    * `info/refs` is TWO segments and the other two are one, so the tail has to
@@ -89,7 +93,12 @@ export const buildUpstream = (
   const repositorySegments = rest.length - tail.split("/").length;
   if (repositorySegments < 2) return undefined;
 
-  const url = new URL(`https://${parsedHost.data}/${rest.join("/")}`);
+  // The URL parser reads the joined path again, so what goes out is compared with what was checked.
+  const checkedPath = `/${rest.join("/")}`;
+  const url = new URL(`https://${parsedHost.data}${checkedPath}`);
+  const isExactlyChecked =
+    url.pathname === checkedPath && url.hash === "" && url.username === "" && url.password === "";
+  if (!isExactlyChecked) return undefined;
   url.search = search;
   return { url, host: parsedHost.data };
 };

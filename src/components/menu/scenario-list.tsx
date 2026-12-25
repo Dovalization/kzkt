@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Target } from "lucide-react";
+import { FilePlus, Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,7 +24,7 @@ interface ObjectivesLineProps {
   objectives: Objective[];
 }
 
-const secondaryButton = cn(buttonVariants({ variant: "outline", size: "sm" }));
+const secondaryButton = cn(buttonVariants({ variant: "outline" }), "justify-start");
 
 /**
  * Every scenario, with two ways in: its starting system as a design of your own, or the
@@ -54,20 +54,18 @@ function ScenarioRow({ scenario }: ScenarioRowProps) {
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span id={titleId} className="text-sm font-medium">
+        <span id={titleId} className="text-base font-semibold">
           {scenario.title}
         </span>
-        {/* Clamped by the eye only: the whole brief stays in the page for a screen reader. */}
-        <span title={scenario.brief} className="line-clamp-2 text-xs text-muted-foreground">
-          {scenario.brief}
-        </span>
+        <span className="text-xs text-muted-foreground">{scenario.brief}</span>
         <ObjectivesLine objectives={scenario.objectives} />
         <ScenarioCrests scenario={scenario} />
       </div>
 
-      <div className="flex shrink-0 gap-2">
+      <div className="flex shrink-0 flex-col gap-2">
         {hasStarter && (
           <Link href={asDesignHref} aria-describedby={titleId} className={secondaryButton}>
+            <FilePlus aria-hidden data-icon="inline-start" />
             Open as a design
           </Link>
         )}

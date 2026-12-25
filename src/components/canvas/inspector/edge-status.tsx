@@ -12,7 +12,7 @@ import { Issues, IssuesLine, StatusWord } from "./node-status";
 import { StatusLine, StatusSection } from "./status-section";
 
 import type { EdgeReadings } from "./edge-readings";
-import type { StatusFigure, StatusForm } from "./status-section";
+import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { Edge } from "kzkt/design/design";
 import type { EdgeState, Finding } from "kzkt/simulation/output";
 import type { RequestClassKind } from "kzkt/simulation/workload";
@@ -23,6 +23,8 @@ interface EdgeStatusSectionProps {
   readings: EdgeReadings;
   /** The whole section, or the one line of a compact header. */
   form?: StatusForm | undefined;
+  size?: StatusSize | undefined;
+  nameAs?: NameAs | undefined;
 }
 
 interface CarriedRates {
@@ -66,6 +68,8 @@ export function EdgeStatusSection({
   state,
   readings,
   form = "section",
+  size,
+  nameAs,
 }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
   const findings = useFindings().filter(isOnThisEdge(edge.id));
@@ -112,6 +116,8 @@ export function EdgeStatusSection({
 
   return (
     <StatusSection
+      size={size}
+      nameAs={nameAs}
       icon={icon}
       word={word}
       wayOut={wayOut}

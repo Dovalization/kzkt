@@ -70,6 +70,7 @@ afterEach(() => {
   StandInWorker.created.length = 0;
   Reflect.deleteProperty(navigator, "hardwareConcurrency");
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** A test that solves whole ladders takes seconds on a busy machine, more than the default allows. */
@@ -133,6 +134,22 @@ describe("a solve of a superseded ladder", { timeout: LADDER_TIMEOUT_MS }, () =>
 
     expect(stale?.isTerminated).toBe(true);
     expect(replacement?.unanswered()).toHaveLength(1);
+  });
+
+  it("stays on its workers when the ended one fails after that", () => {
+    const reported = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    startOneWorkerPool();
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    const [stale] = StandInWorker.created;
+
+    act(() => {
+      stale?.fail();
+    });
+
+    expect(tap.pool?.isInline).toBe(false);
+    expect(reported).not.toHaveBeenCalled();
   });
 
   it("keeps its worker when it answers inside the limit", () => {

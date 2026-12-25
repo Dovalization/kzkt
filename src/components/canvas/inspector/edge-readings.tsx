@@ -1,5 +1,5 @@
 import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
-import { RotateCw } from "lucide-react";
+import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
   type CallFailure,
@@ -21,7 +21,7 @@ import {
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { CauseLine, type CauseWords, formatCause } from "./cause-line";
-import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
+import { PanelLine, PanelRow } from "./health-panel";
 import { getSharedValue } from "./shared-class-value";
 import {
   CallLabel,
@@ -31,12 +31,13 @@ import {
   SMALLEST_SHOWN_SHARE,
   SourcePanel,
 } from "./source-panel";
-import { EDGE_STATUS_LABEL } from "./status";
+import { EDGE_STATUS_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
 import type { Design, Edge, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState, NodeState } from "kzkt/simulation/output";
+import type { RequestClass } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
 
 interface EdgeReadingsInput {
@@ -90,6 +91,19 @@ const buildStatusCell = (
   { edge, state, status, timeoutMs }: EdgeSourcesInput,
   design: Pick<Design, "nodes">,
 ): HealthCellWords => {
+  if (status === "healthy" && state.baseRps === 0) {
+    const label = STATUS_LABEL.idle;
+    return {
+      kind: "now",
+      label,
+      status: "idle",
+      tone: STATUS_COLOUR.idle,
+      figure: undefined,
+      caption: undefined,
+      name: label,
+    };
+  }
+
   const label = EDGE_STATUS_LABEL[status];
   const tone = TRACK_COLOUR[status];
   const base = { kind: "now" as const, label, tone };
@@ -99,7 +113,6 @@ const buildStatusCell = (
       figure: undefined,
       caption: undefined,
       name: label,
-      heading: label,
     };
   }
 
@@ -120,7 +133,6 @@ const buildStatusCell = (
     caption,
     cause: <CauseLine {...cause} />,
     name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
-    heading: <span className={TEXT_TONE[tone]}>{label}</span>,
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />
@@ -217,12 +229,25 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   if (!hasCause) return undefined;
 
   const waitText = formatLatency(waitP99Ms);
-  const timeoutText = timeoutMs === undefined ? "none" : formatLatency(timeoutMs);
+  const timeoutText = timeoutMs === undefined ? "None" : formatLatency(timeoutMs);
   const attemptCount = getSharedValue<RetryPolicy>(edge.retry)?.attempts ?? 1;
   const attemptsText = String(attemptCount);
   const networkMs = edge.networkMs ?? 0;
   return (
-    <SourcePanel reading="Caller wait p99" label="Wait p99" value={waitText}>
+    <SourcePanel
+      reading="Caller wait p99"
+      label="Wait p99"
+      value={waitText}
+      icon={<Gauge aria-hidden />}
+      footer={
+        isWaitedOnLongest && (
+          <>
+            <SubjectLink subject={{ kind: "node", nodeId: edge.from.nodeId }} /> waits longest on
+            this call{waitedOnForClasses}.
+          </>
+        )
+      }
+    >
       {target && (
         <LatencyRow
           label={<CallLabel verb="p99 of" nodeId={edge.to.nodeId} />}
@@ -233,14 +258,6 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
       {networkMs > 0 && <LatencyRow label="Network" ms={networkMs} />}
       {attemptCount > 1 && <PanelRow label="Attempts, at most" value={attemptsText} />}
       <PanelRow label="Timeout" value={timeoutText} />
-      {isWaitedOnLongest && (
-        <div className="mt-2">
-          <PanelFooter>
-            <SubjectLink subject={{ kind: "node", nodeId: edge.from.nodeId }} /> waits longest on
-            this call{waitedOnForClasses}.
-          </PanelFooter>
-        </div>
-      )}
     </SourcePanel>
   );
 };
@@ -253,7 +270,7 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
   const timeoutsText =
     timeoutMs === undefined ? "Timed out" : `Timed out at ${formatLatency(timeoutMs)}`;
   return (
-    <SourcePanel reading="Errors" value={errorsText}>
+    <SourcePanel reading="Errors" value={errorsText} icon={<X aria-hidden />}>
       {targetFailedRate >= SMALLEST_SHOWN_SHARE && (
         <ShareRow
           label={<CallLabel verb="Fails at" nodeId={edge.to.nodeId} />}
@@ -275,8 +292,30 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
  * solver still gives one, and a number there would say that somebody waits that long.
  */
 const getWaitWords = (edge: Edge, target: NodeState | undefined): string | undefined => {
-  if (edge.mode === "async" && edge.awaited !== true) return "none";
+  if (edge.mode === "async" && edge.awaited !== true) return "None";
   return target !== undefined && hasNoAnswers(target) ? "no response" : undefined;
+};
+
+/**
+ * Which request class this edge is critical FOR, when that is not all of them.
+ *
+ * The sentence above it is true of the edge and vague about the traffic:
+ * `setsCallerWait` on the headline is the worst request class's answer, so an edge
+ * that sets the wait for writes and not for reads has always said "this is the
+ * call it is waiting on" without saying which call. Per request class flags make the
+ * qualifier available, and it is added only when it narrows something —
+ * naming every request class would be the same sentence with a list stapled on.
+ */
+export const getCriticalRequestClassLabel = (
+  state: EdgeState,
+  requestClasses: readonly RequestClass[],
+): string | undefined => {
+  const critical = requestClasses.filter(
+    (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
+  );
+  if (critical.length === 0 || critical.length === requestClasses.length) return undefined;
+
+  return ` for ${critical.map((each) => each.label).join(" and ")}`;
 };
 
 /**

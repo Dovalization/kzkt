@@ -30,6 +30,9 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
 /** A quiet status with errors, which the board writes as "failing" (`formatStatusWord`). */
 export const FAILING_LABEL = "Failing";
 
+/** A node on a loop whose load never settles, which the board writes as "never settles". */
+export const NEVER_SETTLES_LABEL = "Never settles";
+
 /** What the calls on an edge do. */
 export const EDGE_STATUS_LABEL: Record<EdgeStatus, string> = {
   failing: FAILING_LABEL,

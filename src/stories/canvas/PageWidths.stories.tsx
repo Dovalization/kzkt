@@ -75,7 +75,7 @@ export const ALongTitleEndsBeforeTheControls: Story = {
   play: async ({ canvasElement }) => {
     if (!(await setWidth(1024))) return;
     await waitForTheBoard(canvasElement);
-    const title = page.getByTitle(LONG_TITLE);
+    const title = page.getByRole("button", { name: LONG_TITLE });
     const controls = canvasElement.querySelector("header [data-header-controls]");
     const words = title.querySelector(".truncate");
     if (!controls || !words) throw new Error("the header should hold its title and its controls");

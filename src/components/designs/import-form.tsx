@@ -1,59 +1,38 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
-import { summariseAssumed } from "kzkt/design/import-result";
-import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { CircleX } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
+import { readImportSource } from "@/components/designs/detect-import-source";
+import {
+  FileInput,
+  ImportDropArea,
+  PasteArea,
+  ReadingArea,
+} from "@/components/designs/import-drop-area";
+import { IMPORT_KINDS, ImportKindCards } from "@/components/designs/import-kinds";
+import { ImportCounts, ImportPreview } from "@/components/designs/import-preview";
 import { readImportFile } from "@/components/designs/read-import-file";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { EdgeIcon, NodeIcon } from "@/components/ui/icons";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { plural } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
+import { useFileOverPage } from "@/components/designs/use-file-over-page";
+import { Button } from "@/components/ui/button";
+import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
+import type { ImportSource } from "@/components/designs/detect-import-source";
+import type { ImportedDesign } from "@/components/designs/import-preview";
 import type { LocalStore } from "@/workspace/local-store";
-import type { Design } from "kzkt/design/design";
-import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
-import type { WorkloadInput } from "kzkt/simulation/workload";
-import type { ChangeEvent, ComponentProps } from "react";
-
-/**
- * The three things this form can turn into a `Design` — `importManifests`
- * (`kubernetes-import/`), `importTraces` (`otel-import/`) and a design file
- * somebody exported — all read into an `ImportResult`, so everything past the
- * parse call is source-agnostic: preview, confirm, save. Only the parse call
- * itself and the label around the text box need to know which source is
- * selected.
- */
-type ImportSource = "kubernetes" | "otel" | "design";
-
-/**
- * A read, and the workload when the source carried one. A design file does and
- * keeps it; neither importer does, so those get the default workload.
- */
-interface ImportedDesign extends ImportResult {
-  workload?: WorkloadInput;
-}
+import type { ImportResult } from "kzkt/design/import-result";
 
 interface SourceConfig {
-  /** What the source is called in the picker, as opposed to what its field is called. */
-  name: string;
-  label: string;
-  fileAccept: string;
-  placeholder: string;
   parse: (sourceText: string) => Promise<ImportedDesign>;
   /**
    * Whether a read found anything. Both importers seed a client whatever they
@@ -104,12 +83,8 @@ const isWorthShowing = (result: ImportResult): boolean => result.design.nodes.le
 
 const SOURCES: Record<ImportSource, SourceConfig> = {
   kubernetes: {
-    name: "Kubernetes",
-    label: "Manifest set (YAML)",
-    fileAccept: ".yaml,.yml",
-    placeholder: "apiVersion: apps/v1\nkind: Deployment\n...",
     nothingRead:
-      "Nothing in here mapped to a component. A manifest set is one or more YAML documents — Deployments and StatefulSets, and the Services in front of them.",
+      "Nothing in here mapped to a component. A manifest set is YAML with Deployments, StatefulSets and Services. A trace export is JSON with a resourceSpans array.",
     hasContent: isWorthShowing,
     parse: async (manifestText) => {
       // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
@@ -121,10 +96,6 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     },
   },
   otel: {
-    name: "OpenTelemetry trace",
-    label: "Trace export (JSON)",
-    fileAccept: ".json,.jsonl,.gz",
-    placeholder: '{ "resourceSpans": [ ... ] }',
     nothingRead:
       "Nothing in here mapped to a component. A trace export is the JSON an OTLP exporter writes: a resourceSpans array, each entry naming a service and carrying spans.",
     hasContent: isWorthShowing,
@@ -137,10 +108,6 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     },
   },
   design: {
-    name: "Design file",
-    label: "Design file (YAML)",
-    fileAccept: ".yaml,.yml",
-    placeholder: `schema: kzkt/design@${DESIGN_SCHEMA.latestSchemaVersion.toString()}\ntitle: Checkout\nnodes:\n  ...`,
     nothingRead: "This design file has no nodes.",
     hasContent: (result) => result.design.nodes.length > 0,
     parse: async (designText) => {
@@ -161,35 +128,32 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
   },
 };
 
-interface ImportPreviewProps {
-  preview: ImportResult;
-}
-
-interface LeftOutProps {
-  heading: string;
-  entries: readonly Skipped[];
-}
-
-interface FileFieldProps {
-  accept: string;
-  onFileChosen: (file: File | undefined) => void;
-}
-
-/** The order the source tabs are drawn in. */
-const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel", "design"];
-
 interface ImportProblemProps {
   message: string;
 }
 
-type SourceTabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
+/** What a person gave the page: nothing yet, a file, or a text that they typed or pasted. */
+type Given = { kind: "nothing" } | GivenFile | PastedText;
 
-const isImportSource = (value: unknown): value is ImportSource =>
-  SOURCE_ORDER.some((each) => each === value);
+/** A file has no text until it is read, and decompressed when it is gzip. */
+interface GivenFile {
+  kind: "file";
+  name: string;
+  text?: string;
+}
+
+interface PastedText {
+  kind: "paste";
+  text: string;
+}
+
+const NOTHING_GIVEN: Given = { kind: "nothing" };
+
+/** A read shows after this long, so that a quick one never flashes. */
+const READING_DELAY_MS = 200;
 
 /**
- * Paste a manifest set, a trace export or a design file, preview what it
- * becomes, then commit.
+ * Drop a file on the page, choose one or paste its text; see what it becomes; then open it.
  *
  * Two steps rather than one, still: confirming a preview that turned out
  * wrong is one extra click, cheaper than fixing an import already saved.
@@ -215,15 +179,12 @@ const PREVIEW_DEBOUNCE_MS = 300;
 
 export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
-  const [source, setSource] = useState<ImportSource>("kubernetes");
-  const noPreviewReasonId = useId();
-  const [manifestText, setManifestText] = useState("");
+  const [given, setGiven] = useState<Given>(NOTHING_GIVEN);
   /**
    * A read, tied to the text it was taken from.
    *
-   * Keyed rather than bare, because `Save and open` acts on `preview.design`:
-   * a result that outlived its input would save a design the box no longer
-   * shows.
+   * Keyed rather than bare, because `Open on the board` acts on `preview.design`:
+   * a result that outlived its input would save a design that is no longer there.
    *
    * A `null` result is a read that happened and found nothing, which is a
    * different state from not having read yet.
@@ -241,6 +202,8 @@ export function ImportForm({ home }: ImportFormProps) {
    * the older one landing last would show a preview of text nobody has.
    */
   const readGeneration = useRef(0);
+  const text = given.kind === "nothing" ? "" : (given.text ?? "");
+  const source = readImportSource(text);
   const config = SOURCES[source];
 
   /**
@@ -258,59 +221,79 @@ export function ImportForm({ home }: ImportFormProps) {
    * found and what the source should look like, which is true either way.
    */
   useEffect(() => {
-    if (manifestText.trim().length === 0) return undefined;
+    if (text.trim().length === 0) return undefined;
 
     const generation = ++readGeneration.current;
+    const settleMs = given.kind === "paste" ? PREVIEW_DEBOUNCE_MS : 0;
     const timer = setTimeout(() => {
-      void config.parse(manifestText).then(
+      void config.parse(text).then(
         (result) => {
           if (readGeneration.current !== generation) return;
-          setRead({ text: manifestText, result: config.hasContent(result) ? result : null });
+          setRead({ text, result: config.hasContent(result) ? result : null });
         },
         (cause: unknown) => {
           if (readGeneration.current !== generation) return;
           const failure = cause instanceof Error ? cause.message : String(cause);
-          setRead({ text: manifestText, result: null, failure });
+          setRead({ text, result: null, failure });
         },
       );
-    }, PREVIEW_DEBOUNCE_MS);
+    }, settleMs);
 
     return () => {
       clearTimeout(timer);
     };
-  }, [manifestText, config]);
+  }, [text, config, given.kind]);
 
-  const onSourceChange = (next: ImportSource) => {
-    if (next === source) return;
-    setSource(next);
-    setManifestText("");
+  const handleFile = useCallback((file: File): void => {
     setError(null);
-  };
-
-  const handleSourceTabChange: SourceTabChangeHandler = (value, details) => {
-    if (details.reason === "none" && isImportSource(value)) onSourceChange(value);
-  };
-
-  const onFileChosen = (file: File | undefined) => {
-    if (!file) return;
+    setGiven({ kind: "file", name: file.name });
     void readImportFile(file).then(
-      (text) => {
-        setError(null);
-        setManifestText(text);
+      (fileText) => {
+        if (fileText.trim() === "") {
+          setError(`${file.name} is empty.`);
+          setGiven(NOTHING_GIVEN);
+          return;
+        }
+        setGiven({ kind: "file", name: file.name, text: fileText });
       },
       () => {
         setError(
           `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
         );
+        setGiven(NOTHING_GIVEN);
       },
     );
+  }, []);
+  const isFileOver = useFileOverPage(handleFile);
+
+  const handlePasteText = (): void => {
+    setError(null);
+    setGiven({ kind: "paste", text: "" });
+  };
+  const handlePastedText = (pasted: string): void => {
+    setGiven({ kind: "paste", text: pasted });
+  };
+  const handleReset = (): void => {
+    setError(null);
+    setGiven(NOTHING_GIVEN);
   };
 
-  /** Only ever the read that matches what is in the box now. */
-  const current = read?.text === manifestText ? read : null;
+  const anotherFileRef = useRef<HTMLInputElement>(null);
+  const handleChooseAnother = (): void => {
+    anotherFileRef.current?.click();
+  };
+
+  /** Only ever the read that matches what was given last. */
+  const current = text.trim() !== "" && read?.text === text ? read : null;
   const preview = current?.result ?? null;
-  const isEmptyRead = current !== null && current.result === null;
-  const emptyReadMessage = current?.failure ?? config.nothingRead;
+  const emptyReadMessage =
+    current !== null && current.result === null ? (current.failure ?? config.nothingRead) : null;
+  const problemMessage = emptyReadMessage ?? error;
+  const problem = problemMessage !== null && <ImportProblem message={problemMessage} />;
+  const isReading = given.kind === "file" && current === null;
+  const isReadingShown = useDelayedFlag(isReading, READING_DELAY_MS);
+  const fileName = given.kind === "file" ? given.name : "Pasted text";
+  const readingKind = isReadingShown && text !== "" ? source : undefined;
 
   const onConfirm = () => {
     if (!preview) return;
@@ -344,57 +327,69 @@ export function ImportForm({ home }: ImportFormProps) {
     });
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Tabs className="gap-4" value={source} onValueChange={handleSourceTabChange}>
-        <TabsList aria-label="Import source" className="border-b border-border">
-          {SOURCE_ORDER.map((value) => (
-            <TabsTab key={value} value={value}>
-              {SOURCES[value].name}
-            </TabsTab>
-          ))}
-        </TabsList>
+  // A file over the page shows where to drop it, whatever stood there.
+  if (preview && !isFileOver) {
+    const { name, icon: KindIcon } = IMPORT_KINDS[source];
 
-        <TabsPanel value={source} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">{config.label}</span>
-            <Textarea
-              className="h-64 font-mono"
-              placeholder={config.placeholder}
-              value={manifestText}
-              onChange={(event) => {
-                setManifestText(event.target.value);
-              }}
-            />
-          </label>
-
-          <FileField key={source} accept={config.fileAccept} onFileChosen={onFileChosen} />
-
-          {isEmptyRead && <ImportProblem message={emptyReadMessage} />}
-
-          {error && <ImportProblem message={error} />}
-        </TabsPanel>
-      </Tabs>
-
-      {preview && <ImportPreview preview={preview} />}
-
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          disabled={!preview}
-          aria-describedby={preview ? undefined : noPreviewReasonId}
-          isPending={isPending}
-          pendingLabel="Opening…"
-          onClick={onConfirm}
-        >
-          Save and open
-        </Button>
-        {!preview && (
-          <span id={noPreviewReasonId} className="sr-only">
-            Paste or choose something to import first.
+    return (
+      <section
+        aria-label={fileName}
+        className="flex flex-col overflow-hidden rounded-[10px] border border-border"
+      >
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <KindIcon aria-hidden className="size-5 shrink-0" />
+          <span className="flex min-w-0 flex-col">
+            <h2 className="truncate text-base font-semibold">{fileName}</h2>
+            <span className="text-xs text-muted-foreground-subtle">{name}</span>
           </span>
-        )}
-      </div>
+          <FileInput inputRef={anotherFileRef} onFileChosen={handleFile} />
+          <Button variant="outline" onClick={handleChooseAnother} className="ml-auto">
+            Choose another
+          </Button>
+        </header>
+        <ImportPreview preview={preview} />
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
+          <ImportCounts preview={preview} />
+          {error && <ImportProblem message={error} />}
+          <Button variant="outline" onClick={handleReset}>
+            Cancel
+          </Button>
+          <Button isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
+            Open on the board
+          </Button>
+        </footer>
+      </section>
+    );
+  }
+
+  const isReadingAreaShown = isReadingShown && !isFileOver;
+  const isPasteAreaShown = given.kind === "paste" && !isFileOver;
+
+  return (
+    <div className="flex flex-col gap-3.5" data-file-over={isFileOver || undefined}>
+      {isReadingAreaShown && (
+        <ReadingArea
+          name={fileName}
+          says={readingKind === undefined ? undefined : IMPORT_KINDS[readingKind].reading}
+        />
+      )}
+      {isPasteAreaShown && (
+        <PasteArea
+          text={given.text}
+          onTextChange={handlePastedText}
+          onBack={handleReset}
+          problem={problem}
+        />
+      )}
+      {!isReadingAreaShown && !isPasteAreaShown && (
+        <ImportDropArea
+          isFileOver={isFileOver}
+          onFileChosen={handleFile}
+          onPasteText={handlePasteText}
+          problem={problem}
+        />
+      )}
+      <ImportKindCards isFaded={isFileOver} readingKind={readingKind} />
     </div>
   );
 }
@@ -406,196 +401,5 @@ function ImportProblem({ message }: ImportProblemProps) {
       <CircleX aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       {message}
     </p>
-  );
-}
-
-/** The labels that share a reason, in the order that the import gave the reasons. */
-const namesByReason = (entries: readonly Skipped[]): { reason: string; labels: string[] }[] =>
-  [...new Set(entries.map((each) => each.reason))].map((reason) => ({
-    reason,
-    labels: entries.filter((each) => each.reason === reason).map((each) => each.label),
-  }));
-
-/** What an import left out, as one list of labels below each reason. Nothing for an empty list. */
-function LeftOut({ heading, entries }: LeftOutProps) {
-  const listId = useId();
-  const groups = namesByReason(entries);
-  if (groups.length === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{heading}</p>
-      {groups.map(({ reason, labels }, index) => {
-        const reasonId = `${listId}-${String(index)}`;
-
-        return (
-          <div key={reason} className="flex flex-col gap-1">
-            <p id={reasonId} className="text-xs text-muted-foreground-subtle">
-              {reason}
-            </p>
-            <ul
-              aria-labelledby={reasonId}
-              className="list-inside list-disc font-mono text-sm text-muted-foreground"
-            >
-              {labels.map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One line for each kind of guess that the design holds, and none for a count of zero. */
-const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
-  const entryNames = summary.entryNodeIds.map(
-    (nodeId) => design.nodes.find((node) => node.id === nodeId)?.label ?? nodeId,
-  );
-
-  return [
-    ...(summary.componentCount > 0
-      ? [`the component of ${plural(summary.componentCount, "node", "nodes")}`]
-      : []),
-    ...(summary.modeCount > 0 ? [`the mode of ${plural(summary.modeCount, "edge", "edges")}`] : []),
-    ...(summary.directionCount > 0
-      ? [`the direction of ${plural(summary.directionCount, "edge", "edges")}`]
-      : []),
-    ...(entryNames.length > 0 ? [`the front door of the client: ${entryNames.join(", ")}`] : []),
-    ...(summary.rps === undefined
-      ? []
-      : [`the rate: ${summary.rps.toString()} rps, the highest at which each node keeps up`]),
-  ];
-};
-
-function ImportPreview({ preview }: ImportPreviewProps) {
-  // Clients are counted out: an importer seeds one that the source never
-  // described, and a design file's clients are its traffic, not its services.
-  const placedNodeCount = preview.design.nodes.filter(
-    (node) => node.componentId !== "client",
-  ).length;
-  const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
-  const rate = preview.measuredRate;
-  // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
-  const windowSeconds = rate && rate.windowMs / 1000;
-  const rateSentence =
-    rate &&
-    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${String(windowSeconds)} s.`;
-
-  return (
-    <div className="flex flex-col gap-3 rounded-md border border-border p-4">
-      <p className="flex items-center gap-4 text-sm">
-        <span className="flex items-center gap-1.5">
-          <NodeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {plural(placedNodeCount, "node", "nodes")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <EdgeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {plural(preview.design.edges.length, "edge", "edges")}
-        </span>
-      </p>
-
-      {rateSentence && (
-        <p className="text-sm text-muted-foreground">
-          {rateSentence} If the export holds only a sample of the traffic, the real rate is higher.
-        </p>
-      )}
-
-      {preview.serviceTimes.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-muted-foreground">
-            What the trace measured, against what the component assumed — and the measured half is
-            what these nodes now carry, marked as measured. A tail taken from fewer than{" "}
-            {MIN_TAIL_REQUEST_COUNT} requests is left to the component instead: below that it is the
-            slowest request you happened to catch, which reads faster than the real one.
-          </p>
-          <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
-            {preview.serviceTimes.map((timing) => (
-              <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
-                <span className="text-foreground">{timing.label}</span>
-                <span>
-                  measured {timing.measured.serviceTimeP50Ms}/{timing.measured.serviceTimeP99Ms}ms
-                </span>
-                <span>
-                  assumed {timing.assumed.serviceTimeP50Ms}/{timing.assumed.serviceTimeP99Ms}ms
-                </span>
-                <span>from {plural(timing.requestCount, "request", "requests")}</span>
-                {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
-                {timing.requestCount < MIN_TAIL_REQUEST_COUNT && (
-                  <span className="text-muted-foreground-subtle">tail not applied</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {assumed.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p id="import-assumed" className="text-sm text-muted-foreground">
-            The import filled these in, because the input does not state them. Each one has the mark
-            “Filled in” in the inspector, and an edit removes the mark:
-          </p>
-          <ul
-            aria-labelledby="import-assumed"
-            className="list-inside list-disc text-sm text-muted-foreground"
-          >
-            {assumed.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <LeftOut heading="The import took no service time from these:" entries={preview.untimed} />
-      <LeftOut heading="The import did not place these on the board:" entries={preview.skipped} />
-    </div>
-  );
-}
-
-/**
- * A file picker that looks like the frame's other controls. The native input stays, hidden, so the
- * browser still owns the picker and the keyboard reaches it. The label is the button.
- */
-function FileField({ accept, onFileChosen }: FileFieldProps) {
-  const inputId = useId();
-  const headingId = useId();
-  const [fileName, setFileName] = useState<string>();
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const file = event.target.files?.[0];
-    setFileName(file?.name);
-    onFileChosen(file);
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span id={headingId} className="text-sm text-muted-foreground">
-        Or upload a file
-      </span>
-      <div className="flex items-center gap-3">
-        <input
-          id={inputId}
-          type="file"
-          accept={accept}
-          aria-labelledby={headingId}
-          className="peer sr-only"
-          onChange={handleChange}
-        />
-        <label
-          htmlFor={inputId}
-          className={cn(
-            buttonVariants({ variant: "outline", size: "sm" }),
-            "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring",
-          )}
-        >
-          Choose a file
-        </label>
-        <span className="truncate text-sm text-muted-foreground">
-          {fileName ?? "No file chosen"}
-        </span>
-      </div>
-    </div>
   );
 }
