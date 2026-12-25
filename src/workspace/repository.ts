@@ -61,18 +61,22 @@ export interface Repository {
 export const toRemoteUrl = (origin: Repository): string =>
   `https://${origin.host}/${origin.projectPath}.git`;
 
+/** Each character that a folder name does not take is its code, so no two texts give one name. */
+const toFolderPart = (text: string): string =>
+  text.replace(/[^a-z0-9-]/gi, (character) => `_${character.charCodeAt(0).toString(16)}_`);
+
 /**
- * The directory a repository's working copy lives in, from where it came from.
+ * The folder of a new clone, from its address. One address has one folder, and one folder has one
+ * address. Nothing reads an address back out of it: `readOrigin` answers that from git config.
  *
- * A slug rather than the address itself, because this is a path segment and an
- * address has slashes and dots in it. It is one-way on purpose: nothing reads
- * an address back OUT of an id — `readOrigin` answers that from git config,
- * where the address is stored unmangled.
- *
- * Stable across reloads, which is what makes a working copy findable again.
+ * A clone that is here already can be in an older folder, so ask `findCloneId` for the one to open.
  */
-export const toRepositoryId = (origin: Repository): RepositoryId =>
-  `${origin.gitProvider}-${origin.host}-${origin.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");
+export const toRepositoryId = ({ gitProvider, host, projectPath }: Repository): RepositoryId =>
+  [gitProvider, host, projectPath].map(toFolderPart).join(".");
+
+/** The folder that a clone had before. More than one address has the same one. */
+export const toOldRepositoryId = ({ gitProvider, host, projectPath }: Repository): RepositoryId =>
+  `${gitProvider}-${host}-${projectPath}`.replace(/[^a-z0-9-]+/gi, "-");
 
 /** The id of a repository that starts in this browser, with no remote. An address makes the others. */
 export const buildLocalRepositoryId = (uniqueId: string): RepositoryId => `local-${uniqueId}`;
