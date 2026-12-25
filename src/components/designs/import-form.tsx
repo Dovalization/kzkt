@@ -21,7 +21,10 @@ import { ImportCounts, ImportPreview } from "@/components/designs/import-preview
 import { readImportFile } from "@/components/designs/read-import-file";
 import { useFileOverPage } from "@/components/designs/use-file-over-page";
 import { Button } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
+import { FailureAction } from "@/components/workspace/failure-action";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
@@ -29,6 +32,7 @@ import { readTakenNames } from "./taken-names";
 
 import type { ImportSource } from "@/components/designs/detect-import-source";
 import type { ImportedDesign } from "@/components/designs/import-preview";
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ImportResult } from "kzkt/design/import-result";
 
@@ -192,9 +196,10 @@ export function ImportForm({ home }: ImportFormProps) {
   const [read, setRead] = useState<{
     text: string;
     result: ImportedDesign | null;
-    failure?: string;
+    error?: AppError;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [fileFault, setFileFault] = useState<string>();
+  const [createError, setCreateError] = useState<AppError>();
   const [isPending, startTransition] = useTransition();
   /**
    * Which read the newest input asked for. `parse` is async — it dynamically
@@ -233,8 +238,7 @@ export function ImportForm({ home }: ImportFormProps) {
         },
         (cause: unknown) => {
           if (readGeneration.current !== generation) return;
-          const failure = cause instanceof Error ? cause.message : String(cause);
-          setRead({ text, result: null, failure });
+          setRead({ text, result: null, error: toAppError(cause) });
         },
       );
     }, settleMs);
@@ -244,37 +248,44 @@ export function ImportForm({ home }: ImportFormProps) {
     };
   }, [text, config, given.kind]);
 
-  const handleFile = useCallback((file: File): void => {
-    setError(null);
-    setGiven({ kind: "file", name: file.name });
-    void readImportFile(file).then(
-      (fileText) => {
-        if (fileText.trim() === "") {
-          setError(`${file.name} is empty.`);
-          setGiven(NOTHING_GIVEN);
-          return;
-        }
-        setGiven({ kind: "file", name: file.name, text: fileText });
-      },
-      () => {
-        setError(
-          `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
-        );
-        setGiven(NOTHING_GIVEN);
-      },
-    );
+  const clearFaults = useCallback((): void => {
+    setFileFault(undefined);
+    setCreateError(undefined);
   }, []);
+  const handleFile = useCallback(
+    (file: File): void => {
+      clearFaults();
+      setGiven({ kind: "file", name: file.name });
+      void readImportFile(file).then(
+        (fileText) => {
+          if (fileText.trim() === "") {
+            setFileFault(`${file.name} is empty.`);
+            setGiven(NOTHING_GIVEN);
+            return;
+          }
+          setGiven({ kind: "file", name: file.name, text: fileText });
+        },
+        () => {
+          setFileFault(
+            `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
+          );
+          setGiven(NOTHING_GIVEN);
+        },
+      );
+    },
+    [clearFaults],
+  );
   const isFileOver = useFileOverPage(handleFile);
 
   const handlePasteText = (): void => {
-    setError(null);
+    clearFaults();
     setGiven({ kind: "paste", text: "" });
   };
   const handlePastedText = (pasted: string): void => {
     setGiven({ kind: "paste", text: pasted });
   };
   const handleReset = (): void => {
-    setError(null);
+    clearFaults();
     setGiven(NOTHING_GIVEN);
   };
 
@@ -286,10 +297,26 @@ export function ImportForm({ home }: ImportFormProps) {
   /** Only ever the read that matches what was given last. */
   const current = text.trim() !== "" && read?.text === text ? read : null;
   const preview = current?.result ?? null;
-  const emptyReadMessage =
-    current !== null && current.result === null ? (current.failure ?? config.nothingRead) : null;
-  const problemMessage = emptyReadMessage ?? error;
-  const problem = problemMessage !== null && <ImportProblem message={problemMessage} />;
+  // The reader's own words about the file stand under it. Anything else failed, and is no fault of it.
+  const isFileRefused = current?.error?.code === "file-unreadable";
+  const readError = isFileRefused ? undefined : current?.error;
+  const isEmptyRead = current !== null && current.result === null && readError === undefined;
+  const emptyReadMessage = isEmptyRead
+    ? (current.error?.response ?? config.nothingRead)
+    : undefined;
+  const problemMessage = emptyReadMessage ?? fileFault;
+  const problem = (
+    <>
+      {problemMessage !== undefined && <ImportProblem message={problemMessage} />}
+      {readError && (
+        <FailureMessage
+          title="Could not read the import"
+          error={readError}
+          action={<FailureAction error={readError} />}
+        />
+      )}
+    </>
+  );
   const isReading = given.kind === "file" && current === null;
   const isReadingShown = useDelayedFlag(isReading, READING_DELAY_MS);
   const fileName = given.kind === "file" ? given.name : "Pasted text";
@@ -297,7 +324,7 @@ export function ImportForm({ home }: ImportFormProps) {
 
   const onConfirm = () => {
     if (!preview) return;
-    setError(null);
+    clearFaults();
 
     startTransition(async () => {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
@@ -320,9 +347,7 @@ export function ImportForm({ home }: ImportFormProps) {
         });
         router.push(sceneHref.localDesign(home.store.addressSegment, created.design));
       } catch (cause) {
-        setError(
-          `That design could not be created: ${cause instanceof Error ? cause.message : String(cause)}`,
-        );
+        setCreateError(readCaughtError(cause));
       }
     });
   };
@@ -348,9 +373,17 @@ export function ImportForm({ home }: ImportFormProps) {
           </Button>
         </header>
         <ImportPreview preview={preview} />
+        {createError && (
+          <div className="border-t border-border p-3">
+            <FailureMessage
+              title="Could not create the design"
+              error={createError}
+              action={<FailureAction error={createError} />}
+            />
+          </div>
+        )}
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
           <ImportCounts preview={preview} />
-          {error && <ImportProblem message={error} />}
           <Button variant="outline" onClick={handleReset}>
             Cancel
           </Button>

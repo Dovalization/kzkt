@@ -37,6 +37,8 @@ vi.mock("next/navigation", () => ({
     forward: () => {},
     prefetch: () => {},
   }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 /**
