@@ -14,12 +14,10 @@ import { showFailure } from "@/components/workspace/show-failure";
 import { StoreName } from "@/components/workspace/store-icon";
 import { useStoreDesigns } from "@/components/workspace/use-store-designs";
 import { DesignExport, ForgetRepository } from "@/components/workspace/workspace-list";
-import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/format";
-import { removeRecentDesigns } from "@/workspace/storage/recent";
-import { removeRepository } from "@/workspace/storage/workspace";
+import { forgetRepository } from "@/workspace/storage/workspace";
 import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { StoreDesignRow } from "@/components/workspace/use-store-designs";
@@ -45,6 +43,7 @@ interface DesignRowProps {
 }
 
 interface SealedRowProps {
+  store: LocalStore;
   row: Extract<StoreDesignRow, { kind: "sealed" }>;
   onForget: (id: string, name: string) => void;
 }
@@ -90,17 +89,18 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
   const forget = (id: string, name: string) => {
     const handleFailure = (error: unknown) => {
       const title = { action: "Could not remove", name, thing: "the design" };
-      showFailure({ title, error: readCaughtError(error) });
+      const tryAgain = () => {
+        forget(id, name);
+      };
+      showFailure({
+        title,
+        error: readCaughtError(error),
+        steps: { retry: { children: "Try again", onClick: tryAgain } },
+      });
     };
 
-    void removeRepository(store.workspaceId, id)
-      .then((isGone) => {
-        if (!isGone) throw new AppFailure("storage-failed");
-
-        // A repository that has left this browser is not somewhere anybody was recently.
-        removeRecentDesigns(store.workspaceId, id);
-        announceWorkspaceChanged();
-      })
+    void forgetRepository(store.workspaceId, id)
+      .then(announceWorkspaceChanged)
       .catch(handleFailure);
   };
 
@@ -154,7 +154,12 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
               onForget={forget}
             />
           ) : (
-            <SealedRow key={row.repository.repository.id} row={row} onForget={forget} />
+            <SealedRow
+              key={row.repository.repository.id}
+              store={store}
+              row={row}
+              onForget={forget}
+            />
           ),
         )}
     </tbody>
@@ -197,14 +202,14 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
       <td className="py-3 pr-2">
         <span className="flex justify-end gap-0.5">
           <DesignExport repository={row.repository} design={row.design} store={store} />
-          <ForgetRepository repository={row.repository} onForget={forget} />
+          <ForgetRepository store={store} repository={row.repository} onForget={forget} />
         </span>
       </td>
     </tr>
   );
 }
 
-function SealedRow({ row, onForget }: SealedRowProps) {
+function SealedRow({ store, row, onForget }: SealedRowProps) {
   const forget = (id: string) => {
     onForget(id, row.repository.repository.name);
   };
@@ -221,7 +226,7 @@ function SealedRow({ row, onForget }: SealedRowProps) {
       <td className="py-3 font-mono text-muted-foreground">{MISSING_FIGURE}</td>
       <td className="py-3 pr-2">
         <span className="flex justify-end">
-          <ForgetRepository repository={row.repository} onForget={forget} />
+          <ForgetRepository store={store} repository={row.repository} onForget={forget} />
         </span>
       </td>
     </tr>

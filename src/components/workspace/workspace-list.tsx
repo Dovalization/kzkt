@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
 import { toDesignPath } from "kzkt/design/format/discover";
@@ -13,6 +14,8 @@ import { DesignIcon } from "@/components/ui/icons";
 import { ListRow, RowMeta } from "@/components/ui/list-row";
 import { Noted } from "@/components/ui/noted";
 import { useDesignHref } from "@/components/workspace/design-href";
+import { useOpenDesign } from "@/components/workspace/use-open-design";
+import { AppFailure } from "@/shared/errors/app-failure";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalStore } from "@/workspace/local-store";
@@ -36,6 +39,7 @@ interface RepositoryRowProps {
 }
 
 interface ForgetRepositoryProps {
+  store: LocalStore;
   repository: WorkspaceRepository;
   onForget: (id: string) => void;
 }
@@ -142,7 +146,9 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
         ) : undefined
       }
       action={
-        onForget ? <ForgetRepository repository={repository} onForget={onForget} /> : undefined
+        onForget ? (
+          <ForgetRepository store={store} repository={repository} onForget={onForget} />
+        ) : undefined
       }
     />
   );
@@ -191,9 +197,19 @@ export function DesignExport({ repository, design, store }: DesignExportProps) {
   return <ExportDesignDialog fileName={fileName} readText={readText} trigger={trigger} />;
 }
 
-export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
+export function ForgetRepository({ store, repository, onForget }: ForgetRepositoryProps) {
   const { changedFileCount, commitsAhead, designs, origin } = repository;
   const { id, name } = repository.repository;
+  const [isOpen, setIsOpen] = useState(false);
+  const openDesign = useOpenDesign({
+    workspaceId: store.workspaceId,
+    repositoryId: id,
+    isAsked: isOpen,
+  });
+  const blocker =
+    openDesign === undefined
+      ? undefined
+      : new AppFailure("open-in-another-tab", { designName: openDesign }).message;
 
   const isOnlyCopy = origin === undefined || commitsAhead > 0 || changedFileCount > 0;
 
@@ -217,6 +233,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
           ? "This browser holds the only copy of some of this. Nothing else has it."
           : "This removes the clone only."
       }
+      blocker={blocker}
       consequences={
         isOnlyCopy
           ? "Anything not pushed goes with it — there is nothing to restore it from. Publish it or download a backup first if you want to keep it."
@@ -225,6 +242,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
       {...(isOnlyCopy ? { confirmPhrase: name } : {})}
       confirmLabel="Remove"
       pendingLabel="Removing…"
+      onOpenChange={setIsOpen}
       onConfirm={() => {
         onForget(id);
       }}

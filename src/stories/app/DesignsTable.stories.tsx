@@ -2,10 +2,11 @@ import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { DesignsTable } from "@/components/workspace/designs-table";
 import { SHARED_STORE } from "@/workspace/local-store";
+import { createDesignTurn, toDesignLockName } from "@/workspace/storage/design-turn";
 import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -143,5 +144,48 @@ export const RemovingTheOnlyCopy: Story = {
     await expect(await owner.findByRole("dialog")).toBeVisible();
     await expect(owner.getByText(/the only copy/i)).toBeVisible();
     await expect(owner.getByRole("textbox")).toBeVisible();
+  },
+};
+
+/**
+ * A design that is open in another tab stays, and the window says where to close it. Here the story
+ * has the design open itself, in the way that a tab has it.
+ */
+export const RemovingAnOpenDesign: Story = {
+  args: {
+    stores: [{ workspaceId: "story-table-open", addressSegment: "ada" }],
+  },
+  loaders: [
+    async () => {
+      await seedDesign("story-table-open", "Checkout fan-out", "checkout-fan-out");
+      return {};
+    },
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    const turn = createDesignTurn();
+    await turn.take(
+      toDesignLockName({
+        workspaceId: "story-table-open",
+        designPath: "checkout-fan-out.design.yaml",
+      }),
+      { signal: new AbortController().signal, onWaiting: () => undefined },
+    );
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /remove checkout-fan-out from this browser/i }),
+    );
+
+    const owner = within(canvasElement.ownerDocument.body);
+    const words = /A design called checkout-fan-out is open in another tab\. Close it there/;
+    await expect(await owner.findByText(words)).toBeVisible();
+    await userEvent.type(owner.getByRole("textbox"), "checkout-fan-out");
+    await expect(owner.getByRole("button", { name: "Remove" })).toBeDisabled();
+
+    turn.release();
+    await waitFor(
+      async () => {
+        await expect(owner.getByRole("button", { name: "Remove" })).toBeEnabled();
+      },
+      { timeout: 5000 },
+    );
   },
 };

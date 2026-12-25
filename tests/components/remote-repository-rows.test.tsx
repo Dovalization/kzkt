@@ -13,7 +13,7 @@ const OTHER = { ...HELD, projectPath: "acme/shared_x" } as const;
 const clone = vi.hoisted(() => ({ found: [] as WorkspaceRepository[] }));
 vi.mock("@/workspace/storage/workspace", () => ({
   readRepositories: () => Promise.resolve(clone.found),
-  removeRepository: () => Promise.resolve(true),
+  forgetRepository: () => Promise.resolve(),
 }));
 
 const toSummary = (repository: ProviderRepository["repository"]): ProviderRepository => ({

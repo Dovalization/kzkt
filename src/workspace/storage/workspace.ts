@@ -14,6 +14,7 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
+import { listOpenDesignPaths } from "@/workspace/storage/design-turn";
 import {
   flushWorkspace,
   getWorkspaceFilesystem,
@@ -21,6 +22,7 @@ import {
 } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
 import { takeRemoteVersion } from "@/workspace/storage/rebase";
+import { removeRecentDesigns } from "@/workspace/storage/recent";
 import {
   countCommitsAhead,
   listBranches,
@@ -34,6 +36,7 @@ import {
   cloneRepository,
   fetchRemote,
   isCloneOf,
+  isPreMigration,
   pushBranch,
   readOrigin,
   removeOrigin,
@@ -218,15 +221,50 @@ export const findDesignRepository = async (
  * or it does not, and that is the answer regardless of which recursive step
  * failed.
  */
-export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
-  const path = toRepositoryRoot(id);
-  await removeTree(workspaceId, path);
-  await flushWorkspace(workspaceId);
+export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> =>
+  await runInCloneTurn(workspaceId, id, () => removeInCloneTurn(workspaceId, id));
 
-  return await getWorkspaceFilesystem(workspaceId)
-    .promises.readdir(path)
-    .then(() => false)
-    .catch(() => true);
+/** `removeRepository`, for a step that has the turn of the clone already. */
+const removeInCloneTurn = async (workspaceId: string, id: RepositoryId): Promise<boolean> =>
+  await runInRepositoryTurn(workspaceId, id, async () => {
+    const path = toRepositoryRoot(id);
+    await removeTree(workspaceId, path);
+    await flushWorkspace(workspaceId);
+
+    return await getWorkspaceFilesystem(workspaceId)
+      .promises.readdir(path)
+      .then(() => false)
+      .catch(() => true);
+  });
+
+/** A design of this repository that a tab has open. */
+export const findOpenDesign = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string | undefined> => {
+  const origin = await readReachedOrigin(workspaceId, id);
+  // The turn of a design goes by its address, and a clone can be in an older folder.
+  const repositoryId = origin === undefined ? undefined : toRepositoryId(origin);
+  const openPaths = await listOpenDesignPaths({ workspaceId, repositoryId });
+  if (openPaths.length === 0) return undefined;
+
+  // The designs with no remote share one place, so the open one can be of another repository.
+  const ownPaths = origin === undefined ? await listWorkingPaths(workspaceId, id) : openPaths;
+  const openPath = openPaths.find((path) => ownPaths.includes(path));
+  return openPath === undefined ? undefined : toDesignName(openPath);
+};
+
+/**
+ * Takes a repository out of this browser because somebody asked for it. It refuses one with a design
+ * that a tab has open: the next edit there would write the file again, into a folder with no history.
+ */
+export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
+  const designName = await findOpenDesign(workspaceId, id);
+  if (designName !== undefined) throw new AppFailure("open-in-another-tab", { designName });
+
+  if (!(await removeRepository(workspaceId, id))) throw new AppFailure("storage-failed");
+  // A repository that has left this browser is not somewhere anybody was recently.
+  removeRecentDesigns(workspaceId, id);
 };
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {
@@ -292,6 +330,23 @@ export const ensureClone = async (
     await startOnBranch(workspaceId, id, branch);
     return { isCloned: !isHere };
   });
+
+/**
+ * Replaces a working copy that this browser made up, from before a copy was a clone, with a clone.
+ * Two tabs can both find the old one, and the second must not remove the clone of the first.
+ */
+export const replaceOldCopy = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+  branch: string,
+): Promise<void> => {
+  await runInCloneTurn(workspaceId, id, async () => {
+    if (!(await isPreMigration(workspaceId, id))) return;
+    await removeInCloneTurn(workspaceId, id);
+    await cloneRepository(workspaceId, id, origin, branch);
+  });
+};
 
 /**
  * What an update from the remote did to the branch HEAD is on.

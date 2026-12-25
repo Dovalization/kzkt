@@ -25,6 +25,27 @@ export const toDesignLockName = ({
   return `kzkt:design:${workspaceId}/${repository}/${designPath}`;
 };
 
+/**
+ * The paths of the designs in this place that a tab has open. This tab lets go of a design only when
+ * its last edit is on disk, so one whose page has gone is waited for.
+ */
+export const listOpenDesignPaths = async (
+  place: Omit<DesignPlace, "designPath">,
+): Promise<string[]> => {
+  // jsdom and some older browsers have no `navigator.locks`, whatever the DOM types say.
+  const locks = "locks" in navigator ? navigator.locks : undefined;
+  if (locks === undefined) return [];
+
+  const prefix = toDesignLockName({ ...place, designPath: "" });
+  const leaving = [...lettingGo].filter(([name]) => name.startsWith(prefix));
+  await Promise.all(leaving.map(([, landed]) => landed));
+
+  const { held = [] } = await locks.query();
+  return held.flatMap(({ name = "" }) =>
+    name.startsWith(prefix) ? [name.slice(prefix.length)] : [],
+  );
+};
+
 /** Every visitor and account of a browser shares the attempts. */
 export const toAttemptLockName = (scenarioId: string): string => `kzkt:attempt:${scenarioId}`;
 

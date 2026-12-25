@@ -8,11 +8,9 @@ import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
 import { showFailure } from "@/components/workspace/show-failure";
 import { RepositoryRow } from "@/components/workspace/workspace-list";
 import { getRepositoryName, getRepositoryOwner } from "@/git-provider/repository";
-import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { toRepositoryId } from "@/workspace/repository";
-import { removeRecentDesigns } from "@/workspace/storage/recent";
-import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
+import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { ProviderRepository } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
@@ -50,14 +48,19 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
   }, [workspaceId]);
 
   const forget = (id: string) => {
-    void removeRepository(workspaceId, id)
-      .then((isGone) => {
-        if (!isGone) throw new AppFailure("storage-failed");
-        removeRecentDesigns(workspaceId, id);
+    void forgetRepository(workspaceId, id)
+      .then(() => {
         setHeld((current) => new Map([...current].filter(([, each]) => each.repository.id !== id)));
       })
       .catch((error: unknown) => {
-        showFailure({ title: "Could not remove the repository", error: readCaughtError(error) });
+        const tryAgain = () => {
+          forget(id);
+        };
+        showFailure({
+          title: "Could not remove the repository",
+          error: readCaughtError(error),
+          steps: { retry: { children: "Try again", onClick: tryAgain } },
+        });
       });
   };
 

@@ -1,0 +1,170 @@
+import "fake-indexeddb/auto";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { markWritePending } from "@/shared/infra/unload-warning";
+import {
+  buildLocalRepositoryId,
+  toOldRepositoryId,
+  toRepositoryId,
+  toWorkspacePath,
+} from "@/workspace/repository";
+import { runInCloneTurn } from "@/workspace/storage/clone-turn";
+import { createDesignTurn, toDesignLockName } from "@/workspace/storage/design-turn";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { commit } from "@/workspace/storage/history";
+import { writeOrigin } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
+import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
+import { forgetRepository, isRepository, removeRepository } from "@/workspace/storage/workspace";
+
+const AUTHOR = { name: "Ada", email: "ada@example.com" };
+const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
+const DESIGN = "systems/checkout.design.yaml";
+const LOCAL_ID = buildLocalRepositoryId("a");
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+const seed = async (id: string, designPath = DESIGN) => {
+  const workspaceId = `forget-${crypto.randomUUID()}`;
+  await initRepository(workspaceId, id);
+  await writeFile(workspaceId, id, designPath, "title: Checkout\n");
+  await commit(workspaceId, id, "Add it", AUTHOR);
+  return workspaceId;
+};
+
+/** A tab that has the design open, until `close`. */
+const openInTab = async (name: string) => {
+  const turn = createDesignTurn();
+  await turn.take(name, { signal: new AbortController().signal, onWaiting: () => undefined });
+  return {
+    close: async () => {
+      turn.release();
+      await settle();
+    },
+  };
+};
+
+beforeEach(() => {
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("the removal of a repository", () => {
+  it.each([
+    { step: "a step of git", runInTurn: runInRepositoryTurn },
+    { step: "a clone", runInTurn: runInCloneTurn },
+  ])("waits for $step of another tab", async ({ runInTurn }) => {
+    const workspaceId = await seed(LOCAL_ID);
+    const otherTab = { finish: () => {} };
+    const theirStep = runInTurn(
+      workspaceId,
+      LOCAL_ID,
+      () =>
+        new Promise<void>((resolve) => {
+          otherTab.finish = resolve;
+        }),
+    );
+
+    const removal = removeRepository(workspaceId, LOCAL_ID);
+    await settle();
+    expect(await readFile(workspaceId, LOCAL_ID, DESIGN)).toBe("title: Checkout\n");
+
+    otherTab.finish();
+    await theirStep;
+    expect(await removal).toBe(true);
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
+  });
+
+  it("leaves nothing for a commit that waited for it", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    await writeFile(workspaceId, LOCAL_ID, DESIGN, "title: Changed\n");
+
+    const removal = removeRepository(workspaceId, LOCAL_ID);
+    const waiting = commit(workspaceId, LOCAL_ID, "Too late", AUTHOR).catch(() => undefined);
+
+    expect(await removal).toBe(true);
+    expect(await waiting).toBeUndefined();
+    const names = await getWorkspaceFilesystem(workspaceId).promises.readdir("/");
+    expect(names).toEqual([]);
+  });
+});
+
+describe("a repository that somebody removes", () => {
+  it("stays while a tab has its design open, and goes when that tab has closed it", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    const tab = await openInTab(toDesignLockName({ workspaceId, designPath: DESIGN }));
+
+    await expect(forgetRepository(workspaceId, LOCAL_ID)).rejects.toMatchObject({
+      code: "open-in-another-tab",
+      facts: { designName: "systems/checkout" },
+    });
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
+
+    await tab.close();
+    await forgetRepository(workspaceId, LOCAL_ID);
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
+  });
+
+  it("is found open by its address, also in an older folder", async () => {
+    const id = toOldRepositoryId(ORIGIN);
+    const workspaceId = await seed(id);
+    await writeOrigin(workspaceId, id, ORIGIN);
+    // A design that this branch does not have can be open too.
+    const place = {
+      workspaceId,
+      repositoryId: toRepositoryId(ORIGIN),
+      designPath: "new.design.yaml",
+    };
+    const tab = await openInTab(toDesignLockName(place));
+
+    await expect(forgetRepository(workspaceId, id)).rejects.toMatchObject({
+      facts: { designName: "new" },
+    });
+    await tab.close();
+  });
+
+  it("goes while a design of another repository is open", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    const other = { workspaceId, designPath: "orders.design.yaml" };
+    const tab = await openInTab(toDesignLockName(other));
+
+    await forgetRepository(workspaceId, LOCAL_ID);
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
+    await tab.close();
+  });
+
+  it("goes after the last edit of a page that this tab has just left", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    const tab = await openInTab(toDesignLockName({ workspaceId, designPath: DESIGN }));
+    const markLanded = markWritePending();
+    const closing = tab.close();
+
+    const removal = forgetRepository(workspaceId, LOCAL_ID);
+    await settle();
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
+    markLanded();
+    await Promise.all([closing, removal]);
+    expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
+  });
+
+  it("goes where its settings cannot be read", async () => {
+    const id = toRepositoryId(ORIGIN);
+    const workspaceId = await seed(id);
+    const disk = getWorkspaceFilesystem(workspaceId).promises;
+    const config = toWorkspacePath(id, ".git/config");
+    const readActual = disk.readFile.bind(disk);
+    const reading = vi.spyOn(disk, "readFile").mockImplementation((async (
+      ...args: Parameters<typeof readActual>
+    ) => {
+      if (args[0] === config) throw new Error("This file cannot be read.");
+      return await readActual(...args);
+    }) as typeof readActual);
+
+    await forgetRepository(workspaceId, id);
+    reading.mockRestore();
+    expect(await isRepository(workspaceId, id)).toBe(false);
+  });
+});
