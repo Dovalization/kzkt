@@ -34,7 +34,7 @@ export function OtherChanges({ repository, onLeave }: OtherChangesProps) {
 
   return (
     <div className="flex flex-col gap-1 px-3 pb-3 text-xs text-muted-foreground">
-      <p id={titleId}>Not committed in other designs</p>
+      <p id={titleId}>Other designs with changes</p>
       <ul aria-labelledby={titleId} className="flex flex-col gap-0.5 font-mono">
         {rows.map(({ path, kind, href }) => (
           <li key={path} className="flex items-center gap-2">
