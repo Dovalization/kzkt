@@ -49,7 +49,7 @@ import {
 } from "@/workspace/workspace";
 
 /** A directory is a repository when it has a `.git` in it, and not before. */
-const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+export const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
   return await fs
     .stat(`${toRepositoryRoot(id)}/.git`)

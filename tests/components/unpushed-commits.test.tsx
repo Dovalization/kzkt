@@ -48,6 +48,8 @@ const mount = async () => {
   };
 };
 
+const listButtons = () => screen.getAllByRole("button").map(({ textContent }) => textContent);
+
 beforeEach(() => {
   query.text = "";
   saveAsFile.mockReset();
@@ -108,26 +110,64 @@ describe("work that only this browser has, on the page of a design", () => {
     expect(
       await screen.findByText("1 commit not pushed yet. Your changes on main are not committed."),
     ).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Download backup" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Download backup" })).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Export design file" }));
     const file = await screen.findByRole("textbox", { name: "Design file" });
     await waitFor(() => expect(file).toHaveValue("title: And changed\n"));
   });
 
-  it("says nothing of changes to another design, and has the backup where the file is not here", async () => {
+  it("has the changes to another design too, under the name of its file", async () => {
+    const { write, show } = await mount();
+    await write(ORDERS, "Orders by me");
+    show("plan.design.yaml");
+    expect(await screen.findByText("Your changes on main are not committed.")).toBeVisible();
+    expect(listButtons()).toEqual(["Export design file", "Export orders.design.yaml"]);
+  });
+
+  it("has the backup of a commit to another design, beside its own file", async () => {
     const { write, commitAll, show } = await mount();
     await write(ORDERS, "Orders by me");
-    const other = show("plan.design.yaml");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(other.container).toBeEmptyDOMElement();
+    await commitAll();
+    show("plan.design.yaml");
+    expect(await screen.findByText("1 commit not pushed yet.")).toBeVisible();
+    expect(listButtons()).toEqual(["Download backup", "Export design file"]);
+  });
 
+  it("has only the backup where its file is not here", async () => {
+    const { write, commitAll, show } = await mount();
+    await write(ORDERS, "Orders by me");
     await commitAll();
     show("gone.design.yaml");
     expect(await screen.findByText("1 commit not pushed yet.")).toBeVisible();
-    expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual([
-      "Download backup",
-    ]);
+    expect(listButtons()).toEqual(["Download backup"]);
+  });
+});
+
+describe("a browser whose storage cannot be read", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("says so, because there can be work in it", async () => {
+    const { workspace, show } = await mount();
+    const { promises } = getWorkspaceFilesystem(workspace);
+    vi.spyOn(promises, "stat").mockRejectedValue(new DOMException("Broken.", "UnknownError"));
+    show();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list the designs");
+    expect(alert).toHaveTextContent("This browser could not use its storage.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+  });
+
+  it("says so where a commit that was not sent cannot be read", async () => {
+    const { workspace, write, commitAll, show } = await mount();
+    await write(ORDERS, "Orders by me");
+    const oid = (await commitAll()) ?? "";
+    const { promises } = getWorkspaceFilesystem(workspace);
+    await promises.unlink(`/${ID}/.git/objects/${oid.slice(0, 2)}/${oid.slice(2)}`);
+    show(ORDERS);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the design");
   });
 });
 
