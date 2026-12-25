@@ -1,7 +1,7 @@
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { openHomeFresh, openHomeInPlace } from "@/components/auth/open-home-fresh";
 import { stopPageInput } from "@/shared/infra/page-input";
 import { removeUnloadWarning, waitForPendingWrites } from "@/shared/infra/unload-warning";
-import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
+import { clearWorkspaceKeys, forgetWorkspaceKeysForGood } from "@/workspace/storage/workspace-key";
 
 /** A write to this browser's storage takes a few milliseconds, and an attempt waits 500 ms for more. */
 const WRITE_LIMIT_MS = 1_000;
@@ -58,8 +58,14 @@ export const forgetKeysOnceWritten = async (): Promise<boolean> => {
 export const openHomeAfterSignOut = (): Promise<void> => {
   leaving.begun ??= (async () => {
     stopPageInput("Signing out…");
+    // A browser can keep this page and show it again on Back. It goes to the start page once more.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) openHomeInPlace();
+    });
     const isSaved = await forgetKeysOnceWritten();
     if (!isSaved) markUnsaved();
+    // A write that is late can still ask for the key, so the page closes once no write waits.
+    void waitForPendingWrites().then(forgetWorkspaceKeysForGood);
     removeUnloadWarning();
     openHomeFresh();
   })();
