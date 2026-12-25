@@ -7,6 +7,7 @@ import { Broom, CircleCheck, Info, TriangleExclamationPoint, X } from "lucide-re
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
+import { CutText } from "@/components/ui/cut-text";
 import { FailureDetail } from "@/components/ui/failure-detail";
 import { FAILURE_DETAIL_EDGE, FAILURE_ICON, FAILURE_TINT } from "@/components/ui/failure-look";
 import { Spinner } from "@/components/ui/spinner";
@@ -71,7 +72,7 @@ const NAME_TAIL_LENGTH = 10;
  */
 function ToastName({ children }: { children: string }) {
   return (
-    <span className="flex min-w-0" title={children}>
+    <CutText text={children} className="flex min-w-0">
       <span className="sr-only">{children}</span>
       <span aria-hidden className="truncate whitespace-pre">
         {children.slice(0, -NAME_TAIL_LENGTH)}
@@ -79,7 +80,7 @@ function ToastName({ children }: { children: string }) {
       <span aria-hidden className="whitespace-pre">
         {children.slice(-NAME_TAIL_LENGTH)}
       </span>
-    </span>
+    </CutText>
   );
 }
 

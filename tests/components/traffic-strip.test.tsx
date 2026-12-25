@@ -178,15 +178,15 @@ describe("the traffic strip", () => {
     expect(screen.getByRole("slider", { name: "Traffic multiplier" })).toBeVisible();
   });
 
-  it("says the factor once: the label is Traffic and the readout carries the multiple", async () => {
+  it("gives the factor and the rate beside the slider, each once, with no label of its own", async () => {
     const user = userEvent.setup();
     renderBoard();
 
     await user.click(chip());
-    const strip = await screen.findByRole("region", { name: "Traffic" });
+    const strip = within(await screen.findByRole("region", { name: "Traffic" }));
 
-    expect(within(strip).getByText("Traffic")).toBeVisible();
-    expect(within(strip).getByText("1× = 2.0k rps")).toBeVisible();
-    expect(within(strip).queryByText("Traffic 1×")).toBeNull();
+    expect(strip.getByText("1.00×")).toBeVisible();
+    expect(strip.getByText("2.0k").parentElement).toHaveTextContent("2.0k rps");
+    expect(strip.queryByText("Traffic")).toBeNull();
   });
 });

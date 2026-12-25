@@ -7,15 +7,16 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { typeIconName } from "@/shared/lib/component-icons";
 
 import {
-  BESIDE_THE_INSPECTOR,
   focusAfter,
-  HOVER_CLOSE_DELAY_MS,
   HOVER_OPEN_DELAY_MS,
   openListeners,
+  placeBesideTheInspector,
   TABBABLE,
 } from "./beside-the-inspector";
 import { ComponentPanel } from "./component-panel";
+import { useWayToThePanel } from "./use-way-to-the-panel";
 
+import type { PanelPlace } from "./beside-the-inspector";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 
@@ -38,7 +39,10 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  const isPressedRef = useRef(false);
+  const isFocusByPressRef = useRef(false);
   const [isOpen, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<PanelPlace | undefined>(undefined);
   const Icon = TYPE_ICON[typeIconName(component)];
 
   useEffect(() => {
@@ -57,7 +61,14 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
     openListeners.forEach((listener) => {
       listener(lineId);
     });
+    setPlacement(placeBesideTheInspector(triggerRef.current));
     setOpen(true);
+  };
+
+  const openForFocus = (): void => {
+    isFocusByPressRef.current = isPressedRef.current;
+    isPressedRef.current = false;
+    open();
   };
 
   const schedule = (action: () => void, delayMs: number): void => {
@@ -69,8 +80,29 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
     node instanceof Node &&
     (triggerRef.current?.contains(node) === true || panelRef.current?.contains(node) === true);
 
+  // A press neither keeps the panel nor closes it: the button that a press focused lets the panel go
+  // with the pointer, and one the keyboard focused keeps it.
   const handlePointerAway = (): void => {
-    if (!isInside(document.activeElement)) setOpen(false);
+    const focused = document.activeElement;
+    const isFocusInPanel = panelRef.current?.contains(focused) === true;
+    const isTriggerKept = focused === triggerRef.current && !isFocusByPressRef.current;
+    if (!isFocusInPanel && !isTriggerKept) setOpen(false);
+  };
+
+  const leaveTowardThePanel = useWayToThePanel({
+    getTrigger: () => triggerRef.current,
+    getPanel: () => panelRef.current,
+    onAway: handlePointerAway,
+  });
+
+  // Every move starts the wait again, so the panel opens once the pointer rests on the name.
+  const handleTriggerMove = (): void => {
+    if (!isOpen) schedule(open, HOVER_OPEN_DELAY_MS);
+  };
+
+  const handleTriggerLeave = (): void => {
+    window.clearTimeout(timerRef.current);
+    if (isOpen) leaveTowardThePanel();
   };
 
   const handleBlur = (event: FocusEvent<HTMLElement>): void => {
@@ -130,29 +162,24 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
         aria-expanded={isOpen}
         className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-foreground focus-ring"
         onClick={open}
-        onFocus={open}
+        onPointerDown={() => {
+          isPressedRef.current = true;
+        }}
+        onFocus={openForFocus}
         onBlur={handleBlur}
         onKeyDown={handleTriggerKey}
-        onPointerEnter={() => {
-          schedule(open, HOVER_OPEN_DELAY_MS);
-        }}
-        onPointerLeave={() => {
-          schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
-        }}
+        onPointerMove={handleTriggerMove}
+        onPointerLeave={handleTriggerLeave}
       >
         <Icon aria-hidden className="size-4 shrink-0 text-primary" />
-        <span className="underline decoration-muted-foreground decoration-dotted underline-offset-4">
-          {component.title}
-        </span>
+        <span>{component.title}</span>
       </button>
       {tag}
       {end !== undefined && <div className="flex min-w-0 flex-1 justify-end">{end}</div>}
       <Popover open={isOpen}>
         <PopoverContent
           ref={panelRef}
-          anchor={lineRef}
-          {...BESIDE_THE_INSPECTOR}
-          align="start"
+          {...placement}
           initialFocus={false}
           finalFocus={false}
           aria-label={component.title}
@@ -160,9 +187,7 @@ export function ComponentLine({ component, tag, end }: ComponentLineProps) {
           onPointerEnter={() => {
             window.clearTimeout(timerRef.current);
           }}
-          onPointerLeave={() => {
-            schedule(handlePointerAway, HOVER_CLOSE_DELAY_MS);
-          }}
+          onPointerLeave={leaveTowardThePanel}
           onKeyDown={handlePanelKey}
           onBlur={handleBlur}
         >

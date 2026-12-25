@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { isLeavingAfterSignOut } from "@/components/auth/open-home-after-sign-out";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { readFileChangedAtMs } from "@/workspace/storage/history";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -108,9 +109,14 @@ export const useStoreDesigns = (workspaceId: string): StoreDesigns => {
     const read = () => {
       void readStoreDesigns(workspaceId)
         .then((rows) => ({ kind: "read" as const, rows, readAtMs: Date.now() }))
-        .catch((error: unknown) => ({ kind: "failed" as const, error: readCaughtError(error) }))
+        .catch((error: unknown) => {
+          // A sign-out takes the key from a read that is under way. The page leaves, so the
+          // failure has no reader.
+          if (isLeavingAfterSignOut()) return undefined;
+          return { kind: "failed" as const, error: readCaughtError(error) };
+        })
         .then((next) => {
-          if (mounted.isCurrent) setListing(next);
+          if (next !== undefined && mounted.isCurrent) setListing(next);
         });
     };
 

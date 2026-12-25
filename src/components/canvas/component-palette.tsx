@@ -388,12 +388,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       setPaletteOpen(false);
       if (component.id === changing.node.componentId) return;
 
-      designStore
-        .getState()
-        .dispatch(
-          toComponentChange(changing.node, component),
-          `changed ${changing.name} to ${component.title}`,
-        );
+      const { design, dispatch } = designStore.getState();
+      dispatch(
+        toComponentChange(changing.node, component, design.edges),
+        `changed ${changing.name} to ${component.title}`,
+      );
       return;
     }
 

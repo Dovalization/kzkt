@@ -123,7 +123,9 @@ export const AppServerAutoscaled: Story = {
       "Performance, per replica",
     );
     const concurrency = panel.getByRole("spinbutton", { name: "Concurrency per replica" });
-    await expect(concurrency).toHaveAccessibleDescription(/^Per replica\..* requests$/);
+    await expect(concurrency).toHaveAccessibleDescription(
+      /^How many requests one replica works on.* requests$/,
+    );
     await expect(panel.getByText("Concurrency", { exact: true })).toBeVisible();
   },
 };

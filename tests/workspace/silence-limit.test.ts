@@ -96,6 +96,25 @@ describe("a request with a limit on silence", () => {
     expect(outcome.error).toBeInstanceOf(RepositorySilentError);
   });
 
+  it("hands the whole body of the request on, after it read it for its size", async () => {
+    const sent: number[] = [];
+    const http: HttpClient = {
+      request: async (request) => {
+        for await (const chunk of request.body ?? []) sent.push(chunk.byteLength);
+        return { url: "u", statusCode: 200, statusMessage: "OK" };
+      },
+    };
+    // A stream that can be read once, as the one from the git client.
+    async function* upload() {
+      yield new Uint8Array(3);
+      yield new Uint8Array(5);
+    }
+
+    await toSilenceLimitedHttp(http).request({ url: "u", method: "POST", body: upload() });
+
+    expect(sent).toEqual([3, 5]);
+  });
+
   // A megabyte at 32 KB a second is about 33 seconds more.
   it("waits longer for the answer to a large upload", async () => {
     const { http } = silentServer();

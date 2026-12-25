@@ -22,13 +22,9 @@ export default async function ImportPage() {
 
   return (
     <PageShell account={<AccountPanel />}>
-      <PageHeading
-        back={back}
-        title="Import"
-        lede="Start from a Kubernetes manifest set, an OpenTelemetry trace export or a design file instead of an empty canvas."
-      />
-
-      <div className="max-w-2xl">
+      {/* The heading steps back while a file is over the page. */}
+      <div className="flex flex-col gap-6 [&:has([data-file-over])>:first-child]:opacity-45">
+        <PageHeading back={back} title="Import" lede="Turn a file into a design on a new board." />
         {hasOwnAddress(home.store) ? <ImportForm home={home} /> : <NoAddressNotice />}
       </div>
     </PageShell>
