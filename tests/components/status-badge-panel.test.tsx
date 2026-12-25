@@ -3,12 +3,14 @@ import { useEffect } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { formatErrorRate } from "kzkt/simulation/figure-format";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { useSolution } from "@/components/canvas/solution-provider";
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
+
+import { setFocusShown } from "./focus-shown";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
@@ -245,6 +247,10 @@ const oneReplicaStore: CanvasScene = {
 };
 
 describe("the kept panel of an issue", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("previews the fix, and stays kept while the preview is open", async () => {
     render(
       <CanvasProviders scene={oneReplicaStore}>
@@ -274,7 +280,8 @@ describe("the kept panel of an issue", () => {
   it.each([
     ["the selection's menu", "expanded", "More actions"],
     ["the control that shows the inspector, where it is closed", "collapsed", "Show the inspector"],
-  ])("gives the focus to %s after Apply", async (_where, state, target) => {
+  ])("gives the focus to %s after Apply with the keyboard", async (_where, state, target) => {
+    setFocusShown(true);
     render(
       <CanvasProviders scene={oneReplicaStore}>
         <CaptureInteraction />
@@ -302,8 +309,10 @@ describe("the kept panel of an issue", () => {
       });
     });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
+    (await screen.findByRole("button", { name: "Preview fix" })).focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByRole("button", { name: /^Apply/ })).focus();
+    await userEvent.keyboard("{Enter}");
 
     await waitFor(() => {
       expect(tap.store?.getState().kept).toBeUndefined();

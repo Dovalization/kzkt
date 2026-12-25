@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { buildStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { openFrame } from "./checkout-frame";
+import { setFocusShown } from "./focus-shown";
 
 /**
  * Stories of `docs/reference/JOURNEYS.md` that need the whole frame and no page: an edit in one place,
@@ -384,6 +385,71 @@ describe("a finding on the starter of a scenario", () => {
     expect(preview).toHaveTextContent(/Whole design/);
     expect(within(preview).getByText("Issue cleared")).toBeVisible();
     expect(frame.readDesign()).toBe(before);
+  });
+});
+
+describe("the focus of a line of Issues that goes away", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const openIssues = async () => {
+    const starter = buildScenarioRegistry().get("checkout.fan-out");
+    if (!starter) throw new Error("the corpus should have checkout.fan-out");
+    const frame = openFrame({
+      name: "design",
+      design: { id: "starter", design: buildStarterDesign(starter), workload: starter.workload },
+    });
+    const fix = await screen.findByRole("button", {
+      name: /^Preview fix for retries with no timeout/i,
+    });
+    return { frame, fix };
+  };
+  const expectIssuesTab = () =>
+    waitFor(() => {
+      expect(screen.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
+
+  it("goes to the tab after its fix", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(true);
+    act(() => {
+      fix.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    const apply = await screen.findByRole("button", { name: /^Apply / });
+    act(() => {
+      apply.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    await expectIssuesTab();
+  });
+
+  it("goes to no control after its fix with the mouse, so the keys of the board work", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(false);
+    await frame.user.click(fix);
+    await frame.user.click(await screen.findByRole("button", { name: /^Apply / }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("goes to the tab after its edges are deleted", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(true);
+    act(() => {
+      fix.focus();
+    });
+    const { design, dispatch } = frame.design.getState();
+    const commands = design.edges
+      .filter((edge) => edge.retry !== undefined)
+      .map((edge) => ({ op: "removeEdge", edgeId: edge.id }) as const);
+    act(() => {
+      dispatch({ op: "batch", label: "deleted edges", commands }, "deleted edges");
+    });
+    await expectIssuesTab();
   });
 });
 
