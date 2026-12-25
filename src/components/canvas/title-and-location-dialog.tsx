@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -325,7 +326,7 @@ function TitleAndLocationForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5 text-sm">
-        <label htmlFor={titleId}>Title</label>
+        <FieldLabel htmlFor={titleId}>Title</FieldLabel>
         <div className="relative">
           <Input
             ref={titleFieldRef}
@@ -387,7 +388,7 @@ function TitleAndLocationForm({
       )}
       {choice.kind === "shared" && (
         <div className="flex flex-col gap-1.5 text-sm">
-          <span id="kept-in">Kept in</span>
+          <FieldLabel id="kept-in">Kept in</FieldLabel>
           <div
             role="radiogroup"
             aria-labelledby="kept-in"

@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { FailureAction } from "@/components/workspace/failure-action";
@@ -137,6 +138,7 @@ export function NewDesign({
   const isNameTaken = failure?.error.code === "name-taken";
   const isHereRef = useRef(true);
   const titleErrorId = useId();
+  const titleId = useId();
 
   useEffect(() => {
     isHereRef.current = true;
@@ -306,22 +308,21 @@ export function NewDesign({
         </DialogHeader>
 
         <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1.5 text-sm">
-            Title
-            <Input
-              value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-              }}
-              autoFocus
-              readOnly={isCreating}
-              aria-disabled={isCreating}
-              className="aria-disabled:opacity-50"
-              aria-invalid={isNameTaken}
-              aria-describedby={isNameTaken ? titleErrorId : undefined}
-              onKeyDown={onKeyDown}
-            />
-          </label>
+          <FieldLabel htmlFor={titleId}>Title</FieldLabel>
+          <Input
+            id={titleId}
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+            }}
+            autoFocus
+            readOnly={isCreating}
+            aria-disabled={isCreating}
+            className="aria-disabled:opacity-50"
+            aria-invalid={isNameTaken}
+            aria-describedby={isNameTaken ? titleErrorId : undefined}
+            onKeyDown={onKeyDown}
+          />
           {failure && isNameTaken && (
             <p id={titleErrorId} role="alert" className="text-sm text-destructive">
               {failure.error.reason} {failure.error.nextStep}
@@ -336,7 +337,7 @@ export function NewDesign({
             className="flex flex-col gap-4 inert:opacity-50"
           >
             <div className="flex flex-col gap-1.5 text-sm">
-              <span>In this browser</span>
+              <FieldLabel>In this browser</FieldLabel>
               <div className="overflow-hidden rounded-md border border-border">
                 <PlaceOption
                   isSelected={chosen === undefined}
@@ -353,7 +354,7 @@ export function NewDesign({
 
             {repositoryRows.length > 0 && (
               <div className="flex flex-col gap-1.5 text-sm">
-                <span>In a repository</span>
+                <FieldLabel>In a repository</FieldLabel>
                 {isNothingConnected && (
                   <p className="text-xs text-muted-foreground">
                     Connect one to keep designs outside this browser.
