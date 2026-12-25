@@ -308,6 +308,33 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "timeout.shorter-than-the-response-time",
+    repair: "raise the timeout",
+    trips: {
+      design: chain(6, 3, { timeoutMs: 1 }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
+    ruleId: "scale.little-capacity-left",
+    // One primary takes 4,000 rps, so 3,400 rps is 85% of it. A second replica halves that.
+    repair: "add a replica",
+    trips: {
+      design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 3400 },
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(2)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 3400 },
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -749,8 +776,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-three rules, not sixty", () => {
-    expect(RULES).toHaveLength(23);
+  it("ships twenty-five rules, not sixty", () => {
+    expect(RULES).toHaveLength(25);
   });
 
   it("tests every rule it ships", () => {

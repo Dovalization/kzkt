@@ -5,6 +5,10 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **Two new rules, which report and do not block in this version.**
+  `timeout.shorter-than-the-response-time` fires where 1 call in 20 or more reaches its timeout and
+  the target is healthy. `scale.little-capacity-left` warns on a healthy node above 80% of its
+  capacity that cannot grow.
 - **A full thread pool has one rule, `service.thread-pool-full`.** `service.thread-pool-full-utilisation-low` and
   `service.thread-pool-full-near-capacity` are now part of it, and an `ignore` list that names
   either of them keeps its effect. The rule of 0.3.0 that did not block now blocks with

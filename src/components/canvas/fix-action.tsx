@@ -10,7 +10,7 @@ import { NEVER_SETTLES_RULE_ID } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 
 import { FixPreview } from "./fix-preview";
-import { NETWORK_FIELD } from "./inspector/edge-fields";
+import { NETWORK_FIELD, TIMEOUT_FIELD } from "./inspector/edge-fields";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { useShowInInspector } from "./use-show-in-inspector";
@@ -38,6 +38,7 @@ interface AskActionProps {
 /** What the button for each figure says, and the field of the inspector that it leads to. */
 const ASK_FIELDS: Record<AskFix["field"], { label: string; selector: string }> = {
   networkMs: { label: "Set network time", selector: NETWORK_FIELD },
+  timeoutMs: { label: "Show timeout", selector: TIMEOUT_FIELD },
 };
 
 /** The field of the inspector that a loop whose load never settles leads to. */

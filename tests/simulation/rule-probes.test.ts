@@ -196,6 +196,17 @@ const storeBehindApp = (
   workload,
 });
 
+/** The same design, with a timeout on the call to the store. */
+const withStoreTimeout = (harness: Harness, timeoutMs: number): Harness => ({
+  ...harness,
+  design: {
+    ...harness.design,
+    edges: harness.design.edges.map((edge) =>
+      edge.to.nodeId === "store" ? { ...edge, timeoutMs } : edge,
+    ),
+  },
+});
+
 const nosql = (
   workload: WorkloadInput,
   replicas: number,
@@ -373,6 +384,18 @@ const R_PROBES: RuleProbe[] = [
     fires: appBlocked,
     nearMiss: withParams(appBlocked, "app", { params: { concurrency: 1024 } }),
     nearMissLabel: "1,024 threads",
+  },
+  {
+    ruleId: "timeout.shorter-than-the-response-time",
+    fires: withStoreTimeout(storeBehindApp("sql-store", reads(100), 2), 1),
+    nearMiss: withStoreTimeout(storeBehindApp("sql-store", reads(100), 2), 1000),
+    nearMissLabel: "1000 ms",
+  },
+  {
+    ruleId: "scale.little-capacity-left",
+    fires: storeBehindApp("sql-store", reads(3400)),
+    nearMiss: storeBehindApp("sql-store", reads(3000)),
+    nearMissLabel: "75% of the capacity",
   },
   {
     ruleId: "spof.single-instance-store",
