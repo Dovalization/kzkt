@@ -237,7 +237,7 @@ describe("the edge inspector's readings", () => {
       return percent;
     };
 
-    expect(await readPercent("Carries", /Answers later than 60ms([\d.]+)%/)).toBe(100);
+    expect(await readPercent("Carries", /Responses later than 60ms([\d.]+)%/)).toBe(100);
     const refused = await readPercent("Errors", /Fails at Checkout API([\d.]+)%/);
     const timedOut = await readPercent("Errors", /Timed out at 60ms([\d.]+)%/);
     expect(refused).toBeGreaterThan(1);

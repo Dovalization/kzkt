@@ -52,7 +52,7 @@ interface ErrorsRowsProps {
 }
 
 const describeOwnErrors = ({ state, cause }: ErrorsInput): string => {
-  if (state.ceilingDerivation) return "Refused here, pool full";
+  if (state.ceilingDerivation) return "Refused here, thread pool full";
   if (cause?.kind === "hot-shard") return "Refused here, hot shard full";
   const isAtCapacity = state.status === "saturated" || state.status === "shedding";
   return isAtCapacity ? "Refused here, no capacity left" : "Fails here";

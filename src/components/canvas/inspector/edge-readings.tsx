@@ -151,8 +151,8 @@ const buildStatusCell = (
  */
 const describeLateAnswers = (timeoutMs: number | undefined): string =>
   timeoutMs === undefined
-    ? "Answers after the timeout"
-    : `Answers later than ${formatLatency(timeoutMs)}`;
+    ? "Responses after the timeout"
+    : `Responses later than ${formatLatency(timeoutMs)}`;
 
 const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;

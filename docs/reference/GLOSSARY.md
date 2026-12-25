@@ -120,19 +120,20 @@ convergence.
 | closed network     | closed queueing network | The thread pool of one replica as a model: each thread holds one request, which works on a server and then waits on its calls                            | `ClosedNetwork`, `getClosedNetworkRps`             | —                                              | —                     |
 | ceiling            | —                       | In the text of the registry, the pool ceiling, and nothing else. The connections that a realtime server holds are its concurrency limit                  | `getPoolCeiling`, `derivePoolCeiling`, `ceilings`  | "Why it serves less"                           | rps                   |
 | waited-on call     | —                       | The call that holds the most threads of a full node: the largest attempted rate times mean wait among the calls that hold its pool                       | `waitedOnEdgeId`                                   | "waits on", with the name of the node it calls | —                     |
+| bottleneck         | Same                    | What holds a node or a design back: the limit that a node reaches first, or the node that reaches its limit first                                        | —                                                  | "Bottleneck"                                   | —                     |
 | step               | knee                    | A rate at which the time of a request at a node jumps, because a queue that it waits on fills                                                            | `isOnStep`, `STEP_MARGIN`                          | —                                              | rps                   |
 | node status        | —                       | What a node does now. The table below gives the seven values                                                                                             | `NodeStatus`, the field `status`                   | the word on the node face                      | —                     |
 | cost units         | —                       | The cost of the design, the sum over its nodes, with no currency                                                                                         | `costUnits`                                        | —                                              | count                 |
 
-| Node status | On screen        | When                                        |
-| ----------- | ---------------- | ------------------------------------------- |
-| `down`      | "down"           | The node has capacity and no replica runs   |
-| `idle`      | "no traffic"     | No request arrives                          |
-| `saturated` | "saturated"      | The utilisation is 1 or more                |
-| `shedding`  | "shedding"       | The utilisation is above the shed threshold |
-| `limited`   | "rate limited"   | Its stated rate limit refuses load          |
-| `queueing`  | "pool exhausted" | The requests in flight reach the limit      |
-| `healthy`   | "healthy"        | None of the above                           |
+| Node status | On screen          | When                                        |
+| ----------- | ------------------ | ------------------------------------------- |
+| `down`      | "down"             | The node has capacity and no replica runs   |
+| `idle`      | "no traffic"       | No request arrives                          |
+| `saturated` | "saturated"        | The utilisation is 1 or more                |
+| `shedding`  | "shedding"         | The utilisation is above the shed threshold |
+| `limited`   | "rate limited"     | Its stated rate limit refuses load          |
+| `queueing`  | "thread pool full" | The requests in flight reach the limit      |
+| `healthy`   | "healthy"          | None of the above                           |
 
 The solver tests the values in the order of the table. The word "failing" on the node face is not
 a status. The face shows it in place of "healthy" or "no traffic" when the error rate is 1% or
@@ -143,6 +144,7 @@ more.
 | Term                   | Standard term                    | Meaning                                                                                                                                                                                                                | In code                                                                                        | On screen                          | Unit |
 | ---------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- | ---- |
 | latency                | Same, response time              | The time from when a request arrives at a node to when the node answers it                                                                                                                                             | `latencyP50Ms`, `latencyP99Ms`                                                                 | "p99"                              | ms   |
+| response               | Same                             | What comes back from a call. It is never "answer"                                                                                                                                                                      | —                                                                                              | "response"                         | —    |
 | p50, p99               | percentiles                      | The latency that 50% or 99% of the requests are faster than. "Quantile" names only the function of a share from 0 to 1                                                                                                 | the suffixes `P50Ms` and `P99Ms`                                                               | "p50", "p99"                       | ms   |
 | path latency           | —                                | The sum of the latencies of the hops on one path                                                                                                                                                                       | —                                                                                              | —                                  | ms   |
 | latency budget         | —                                | An allowance for a latency: a timeout or an objective. Never the sum of the hops                                                                                                                                       | —                                                                                              | —                                  | ms   |

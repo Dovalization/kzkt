@@ -59,7 +59,7 @@ export const describeNoMove = ({ onSelect, ...input }: NoMoveWords): ReactNode =
   return (
     <>
       {lead}
-      {errorSentence} The limit is{" "}
+      {errorSentence} The bottleneck is{" "}
       <SubjectLink subject={limit} onSelect={onSelect} className="font-[inherit]" />.
     </>
   );

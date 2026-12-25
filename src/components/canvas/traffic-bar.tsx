@@ -112,7 +112,7 @@ export function TrafficBar() {
   const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
     hasVisibleErrors &&
-    `The p50 and the p99 are of the ${answeredText} of the requests that are answered.`;
+    `The p50 and the p99 are of the ${answeredText} of the requests that get a response.`;
   const readingsTitle =
     noEndValueTitle ?? ([slowestTitle, answeredTitle].filter(Boolean).join(" ") || undefined);
 

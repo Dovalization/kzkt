@@ -337,12 +337,12 @@ describe("what a card says when something is wrong", () => {
     const rows = buildBodyRows(full, "service", { waitedOnLabel: "Ledger" });
 
     expect(rows.map((row) => row.label)).toEqual([
-      "pool exhausted",
+      "thread pool full",
       "utilisation",
       "in flight",
       "waits on",
     ]);
-    expect(rows[0]).toEqual({ label: "pool exhausted", status: "queueing" });
+    expect(rows[0]).toEqual({ label: "thread pool full", status: "queueing" });
     expect(rows.slice(1).map((row) => row.status)).toEqual([undefined, undefined, undefined]);
   });
 
@@ -442,7 +442,7 @@ describe("what a card says when something is wrong", () => {
     const groups = buildStatusBadgeGroups(full);
     const [badge] = buildStatusBadges(full);
 
-    expect(badge?.label).toBe("pool exhausted");
+    expect(badge?.label).toBe("thread pool full");
     expect(badge?.value).toBeUndefined();
     expect(groups[0]?.level).toBe("refused");
   });
@@ -452,7 +452,7 @@ describe("what a card says when something is wrong", () => {
       state({ status: "queueing", utilisation: 0.75, backlog: 12 }),
     );
 
-    expect(badge?.label).toBe("pool exhausted");
+    expect(badge?.label).toBe("thread pool full");
     expect(badge?.value).toBeUndefined();
   });
 

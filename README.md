@@ -12,7 +12,7 @@
 Assemble a system from ready-made components, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
-![Animation of the board running the scenario "Every event, written twice" as the traffic rises to sixteen times its own: the event store gives way first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
+![Animation of the board running the scenario "Every event, written twice" as the traffic rises to sixteen times its own: the event store breaks first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
 
 ## Try it
 
@@ -23,7 +23,7 @@ the traffic up. You do not need an account.
 
 - **Build a system from components.** Place app servers, caches, databases, queues, proxies and
   more from a palette, and connect them.
-- **Turn traffic up and watch it give way.** Each card shows its load against its capacity, its
+- **Turn traffic up and watch what breaks.** Each card shows its load against its capacity, its
   status in words, and the figures behind them, as the load changes. A caller shows what it waits
   on, and a failure moves up the call path.
 
@@ -133,7 +133,7 @@ to standard output before the result.
 - [`docs/reference/FORMAT.md`](./docs/reference/FORMAT.md): the design file format, normatively.
 - [`docs/adr/`](./docs/adr/): each decision, with the options that lost and why.
 - [`docs/case-study/black-friday.md`](./docs/case-study/black-friday.md): a shop sized for its Black Friday
-  peak, with the figures sourced, and what gives way first.
+  peak, with the figures sourced, and what breaks first.
 - [`docs/how-it-was-built.md`](./docs/how-it-was-built.md): how the project was built with AI coding
   sessions: the workflow, the gates and what they caught.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): how to install, test and propose a change.

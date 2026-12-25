@@ -228,10 +228,10 @@ export const formatWaitedOnLabel = (label: string): string =>
 const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
   if (!breakdown || breakdown.inheritedErrorRate < ERROR_FLOOR) {
-    return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
+    return "Requests that did not get a response — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get a response — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
@@ -415,7 +415,7 @@ const NEVER_SETTLES_ROW: CardRow = { label: "never settles", isFailing: true };
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
-  queueing: "pool exhausted",
+  queueing: "thread pool full",
   limited: "rate limited",
   shedding: "shedding",
   saturated: "saturated",

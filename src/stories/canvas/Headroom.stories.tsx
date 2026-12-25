@@ -158,7 +158,10 @@ export const ANarrowPanelCutsNothing: Story = {
     const reached = await canvas.findAllByText(/^at \d+% utilisation$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
-    const words = [...reached, ...canvas.getAllByText(/ gives way$/)];
+    const words = [
+      ...reached,
+      ...canvas.getAllByText(/^(Capacity reached|Thread pool full|Rate limit reached)$/),
+    ];
 
     await expect(reached.length).toBeGreaterThan(1);
     words.forEach((element) => {
@@ -222,7 +225,7 @@ export const SaturationNamesItsLimit: Story = {
       timeout: LADDER_TIMEOUT_MS,
     });
 
-    await expect(reached.previousElementSibling).toHaveTextContent("Capacity gives way");
+    await expect(reached.previousElementSibling).toHaveTextContent("Capacity reached");
   },
 };
 
@@ -384,6 +387,6 @@ export const ARateLimitedProvider: Story = {
     const reached = await canvas.findByText(/^at \d+% of the limit$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
-    await expect(reached.previousElementSibling).toHaveTextContent("Rate limit gives way");
+    await expect(reached.previousElementSibling).toHaveTextContent("Rate limit reached");
   },
 };

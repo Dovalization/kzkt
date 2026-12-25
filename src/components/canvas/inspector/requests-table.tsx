@@ -73,7 +73,7 @@ interface CellSelectProps {
 }
 
 const TYPE_OPTIONS = [
-  { value: "read", label: "Read", help: "A cache can answer it." },
+  { value: "read", label: "Read", help: "A cache can respond to it." },
   { value: "write", label: "Write", help: "It goes past the cache to the store." },
 ] as const;
 
