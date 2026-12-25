@@ -6,6 +6,7 @@ import { Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatFactor, formatRps } from "@/shared/lib/format";
 
 import { sumEntryRps } from "./entry-rps";
@@ -15,11 +16,17 @@ import { useSolveInput } from "./solution-provider";
 import { TRAFFIC_STRIP_ID } from "./traffic-strip";
 
 import type { RequestClassEntryRate } from "kzkt/simulation/workload";
+import type { ReactNode } from "react";
 
 interface EntryRatesProps {
   entries: readonly RequestClassEntryRate[];
   /** The declared split, when a ratio expresses this workload. */
   writePercent: number | undefined;
+}
+
+interface NamedRateProps {
+  name: string;
+  children: ReactNode;
 }
 
 /**
@@ -114,15 +121,27 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
   return (
     <>
       {entries.map((entry) => (
-        <span key={entry.requestClassId} title={entry.label} className="flex items-center gap-1.5">
+        <NamedRate key={entry.requestClassId} name={entry.label}>
           <RequestClassKindTag isNamed kind={entry.kind} />
           {/* Before its own figure, where it cannot read as the next one's (A25). */}
           {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
           <span data-figure={`rate-${entry.requestClassId}`} className="font-mono text-foreground">
             <LiveFigure width={5}>{formatRps(entry.rps)}</LiveFigure>
           </span>
-        </span>
+        </NamedRate>
       ))}
     </>
+  );
+}
+
+/** A rate with the name of its request class in a note. The chip is one button, so the note is for the pointer. */
+function NamedRate({ name, children }: NamedRateProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span data-request={name} className="flex items-center gap-1.5" />}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   );
 }

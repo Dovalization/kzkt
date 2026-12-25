@@ -27,7 +27,8 @@ const scenarios = [...buildScenarioRegistry().values()];
 export const Registry: Story = {
   args: { scenarios },
   play: async ({ canvas }) => {
-    const rows = canvas.getAllByRole("listitem");
+    // A row has its own marks, which are a list too, so the rows are counted by their link.
+    const rows = canvas.getAllByRole("link", { name: "Open the scenario" });
     await expect(rows).toHaveLength(scenarios.length);
 
     const checkoutRow = canvas.getByText("The checkout that retries itself down").closest("li");

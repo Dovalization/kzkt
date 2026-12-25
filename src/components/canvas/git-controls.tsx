@@ -407,16 +407,22 @@ function GitPanel({
       <PanelCardHeader {...problemBar}>
         {remote ? (
           <PopoverTitle render={<PanelCardTitle />}>
-            <a
-              href={`https://${remote.host}/${remote.projectPath}`}
-              target="_blank"
-              rel="noreferrer"
-              title={`${remote.host}/${remote.projectPath}`}
-              className="focus-ring -mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 hover:text-primary"
-            >
-              <GitProviderMark gitProvider={remote.gitProvider} className="size-4 shrink-0" />
-              <span className="truncate font-mono">{remote.projectPath}</span>
-            </a>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <a
+                    href={`https://${remote.host}/${remote.projectPath}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 focus-ring hover:text-primary"
+                  />
+                }
+              >
+                <GitProviderMark gitProvider={remote.gitProvider} className="size-4 shrink-0" />
+                <span className="truncate font-mono">{remote.projectPath}</span>
+              </TooltipTrigger>
+              <TooltipContent>{`${remote.host}/${remote.projectPath}`}</TooltipContent>
+            </Tooltip>
           </PopoverTitle>
         ) : (
           <>
