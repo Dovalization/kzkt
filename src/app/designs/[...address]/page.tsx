@@ -154,7 +154,7 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
       <PageShell account={<AccountPanel />}>
         <UnreachedView
           unreached={reached}
-          subject={{ kind: "design", name: design }}
+          design={design}
           host={host}
           projectPath={projectPath}
           workspaceId={workspaceId}
@@ -185,24 +185,37 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
 
 interface UnreachedViewProps {
   unreached: Unreached;
-  /** What the address names: a design by its name, or the repository. */
-  subject: { kind: "design"; name: string } | { kind: "repository" };
+  /** The design that the address names. Without it the address is the one of a repository. */
+  design?: string;
   host: string;
   projectPath: string;
   workspaceId: string;
 }
 
 /** An address that this person cannot open now, and what they can do about it. */
-function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: UnreachedViewProps) {
+function UnreachedView({ unreached, design, host, projectPath, workspaceId }: UnreachedViewProps) {
   const { gitProvider } = unreached;
   const providerName = GIT_PROVIDER_NAME[gitProvider];
   const accessSubject =
-    subject.kind === "design"
-      ? { kind: "design" as const, name: subject.name, detail: projectPath }
-      : { kind: "repository" as const, name: projectPath, detail: host };
+    design === undefined
+      ? { kind: "repository" as const, name: projectPath, detail: host }
+      : { kind: "design" as const, name: design, detail: projectPath };
+
+  // Work that was never pushed is still in this browser, whatever the Git provider lets the person see.
+  const unpushedCommits = (
+    <UnpushedCommits
+      workspaceId={workspaceId}
+      origin={{ gitProvider, host, projectPath }}
+      designPath={design === undefined ? undefined : toDesignPath(design)}
+    />
+  );
 
   if (unreached.reason === "no-answer") {
-    return <HostNotAnswering gitProvider={gitProvider} host={host} />;
+    return (
+      <HostNotAnswering gitProvider={gitProvider} host={host}>
+        {unpushedCommits}
+      </HostNotAnswering>
+    );
   }
 
   if (unreached.reason === "not-connected") {
@@ -212,9 +225,9 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
         gitProvider={gitProvider}
         subject={accessSubject}
         step={{ kind: "connect", gitProvider, host, label: "Connect" }}
-        note={`${providerName} asks you to allow this. The ${subject.kind} opens here after that.`}
+        note={`${providerName} asks you to allow this. The ${accessSubject.kind} opens here after that.`}
       >
-        <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
+        {unpushedCommits}
       </AccessWindow>
     );
   }
@@ -228,14 +241,18 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
         subject={accessSubject}
         step={choice}
         note={`On ${providerName}, you select the repositories to add. If this one is not there, you have no access to it.`}
-      />
+      >
+        {unpushedCommits}
+      </AccessWindow>
     ) : (
       <AccessWindow
         title="No access to this repository"
         gitProvider={gitProvider}
         subject={accessSubject}
         note="Your connection does not list this repository. You may have no access to it."
-      />
+      >
+        {unpushedCommits}
+      </AccessWindow>
     );
   }
 
@@ -246,7 +263,9 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
       subject={accessSubject}
       step={{ kind: "connect", gitProvider, host, label: "Reconnect" }}
       note="The connection has expired. Nothing is lost."
-    />
+    >
+      {unpushedCommits}
+    </AccessWindow>
   );
 }
 
@@ -328,7 +347,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
     return (
       <UnreachedView
         unreached={reached}
-        subject={{ kind: "repository" }}
         host={host}
         projectPath={projectPath}
         workspaceId={workspaceId}
