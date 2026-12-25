@@ -29,7 +29,7 @@ The product makes three claims, and each persona tests one of them:
 | Persona            | The claim that the persona tests                                                                     | Where the claim is |
 | ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------ |
 | The decision maker | On registry defaults, the board reasons correctly: ratios, orderings, and which part saturates first | `CLAUDE.md`        |
-| The operator       | On measured figures, the same arithmetic sizes a system to a single-digit percent error              | ADR-006            |
+| The operator       | On measured figures, the same arithmetic sizes a system, with the errors that `MODEL.md` §10.2 lists | ADR-006            |
 | The reviewer       | A design is a living document in a git repository, and a change to it is a change you can review     | ADR-028            |
 
 ## 2. Six principles that every journey shares
