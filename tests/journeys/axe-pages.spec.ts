@@ -30,6 +30,9 @@ const readAxeSource = (): string => {
 
 const AXE_SOURCE = readAxeSource();
 
+/** The scenario pages, dealt in turn into this many tests. */
+const SCENARIO_GROUPS = [0, 1, 2];
+
 interface AxeNode {
   target: unknown[];
 }
@@ -78,46 +81,65 @@ test.afterEach(async ({ page }) => {
   await emptyWorkspace(page);
 });
 
+/**
+ * One test for each kind of page. One walk over all of them came to the time limit of a test on a
+ * slow runner.
+ */
 test.describe("the pages a visitor reaches", () => {
-  test("fit the width of a phone, and have no violation", async ({ page }) => {
-    const desktop = page.viewportSize();
+  test("fit the width of a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
 
     for (const path of ["/", "/designs/import", "/scenarios", "/scenarios/checkout.fan-out"]) {
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      // A board starts its solve workers after the load, and Playwright never sees their files end.
+      if (path.startsWith("/scenarios/")) await waitForBoard(page);
+      else await page.waitForLoadState("networkidle");
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 
       expect.soft(scrollWidth, path).toBeLessThanOrEqual(390);
     }
-    if (desktop) await page.setViewportSize(desktop);
+  });
 
+  test("have no violation on a page with no board", async ({ page }) => {
     for (const path of ["/", "/designs/import", "/sign-in", "/scenarios"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await expectNoViolations(page, path);
     }
+  });
 
-    await page.goto("/scenarios");
-    const scenarioPaths = await page
-      .locator('a[href^="/scenarios/"]')
-      .evaluateAll((links) => [
-        ...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href") ?? "")),
-      ]);
-    expect(scenarioPaths.length).toBeGreaterThan(0);
-    for (const path of scenarioPaths) {
-      await page.goto(path);
-      await waitForBoard(page);
-      await expectNoViolations(page, path);
-    }
+  for (const group of SCENARIO_GROUPS) {
+    test(`have no violation on a scenario, group ${group + 1} of ${SCENARIO_GROUPS.length}`, async ({
+      page,
+    }) => {
+      await page.goto("/scenarios");
+      const scenarioPaths = await page
+        .locator('a[href^="/scenarios/"]')
+        .evaluateAll((links) => [
+          ...new Set(links.map((link) => (link as HTMLAnchorElement).getAttribute("href") ?? "")),
+        ]);
+      const groupPaths = scenarioPaths.filter(
+        (_, index) => index % SCENARIO_GROUPS.length === group,
+      );
+      expect(groupPaths.length).toBeGreaterThan(0);
+      for (const path of groupPaths) {
+        await page.goto(path);
+        await waitForBoard(page);
+        await expectNoViolations(page, path);
+      }
+    });
+  }
 
+  test("have no violation where the address has nothing behind it", async ({ page }) => {
     await page.goto("/scenarios/does-not-exist");
     await expectNoViolations(page, "a scenario that does not exist");
 
     await page.goto("/designs/local/public/does-not-exist");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("has no design called");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design not found");
     await expectNoViolations(page, "a design that does not exist");
+  });
 
+  test("have no violation on the menu, with a design in Continue", async ({ page }) => {
     await page.goto("/designs/new");
     await waitForBoard(page);
     await closeFirstOpenDialog(page);
@@ -125,7 +147,7 @@ test.describe("the pages a visitor reaches", () => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("status", { name: "Reading recent designs" })).toHaveCount(0);
-    await expect(page.getByText("No designs yet. Start one below.")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Continue" })).toBeVisible();
     await expectNoViolations(page, "the menu, with a design in Continue");
   });
 });

@@ -1,3 +1,5 @@
+import { describeSlip } from "kzkt/design/format/slips";
+
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
 
 import type { DesignComparison, DiffResult } from "./diff";
@@ -13,10 +15,24 @@ export type DiffFormat = "human" | "markdown";
 const formatSigned = (value: number, digits: number, unit: string): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(digits)}${unit}`;
 
-const formatNodeMovement = (impact: NodeImpact, paint: Paint): string =>
+/** How text of a file goes into a report: a path, a reason or a node id. */
+type Quote = (text: string) => string;
+
+const keepText: Quote = (text) => text;
+
+/** In Markdown it opens no tag and no comment, ends no table cell, and starts no line. */
+const toMarkdownText: Quote = (text) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("|", "&#124;")
+    .replace(/\s*[\r\n]+\s*/g, " ");
+
+const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
   impact.status === undefined
-    ? `${impact.nodeId} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
-    : `${impact.nodeId} ${paint(impact.status.from, STATUS_TONE[impact.status.from])} → ${paint(impact.status.to, STATUS_TONE[impact.status.to])}`;
+    ? `${quote(impact.nodeId)} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
+    : `${quote(impact.nodeId)} ${paint(impact.status.from, STATUS_TONE[impact.status.from])} → ${paint(impact.status.to, STATUS_TONE[impact.status.to])}`;
 
 /**
  * The deltas worth printing, and only those.
@@ -25,7 +41,7 @@ const formatNodeMovement = (impact: NodeImpact, paint: Paint): string =>
  * alternative — four rows, three of them zero — is the shape that trains people
  * to skim past a bot.
  */
-const formatMovementLines = (comparison: SolveComparison, paint: Paint): string[] => [
+const formatMovementLines = (comparison: SolveComparison, paint: Paint, quote: Quote): string[] => [
   ...(comparison.p99Ms === 0 ? [] : [`p99 ${formatSigned(comparison.p99Ms, 1, "ms")}`]),
   ...(comparison.errorRate === 0
     ? []
@@ -37,9 +53,11 @@ const formatMovementLines = (comparison: SolveComparison, paint: Paint): string[
   ...(comparison.totalRps === 0
     ? []
     : [`throughput ${formatSigned(comparison.totalRps, 0, " rps")}`]),
-  ...(comparison.appeared.length === 0 ? [] : [`added ${comparison.appeared.join(", ")}`]),
-  ...(comparison.disappeared.length === 0 ? [] : [`removed ${comparison.disappeared.join(", ")}`]),
-  ...comparison.affected.map((impact) => formatNodeMovement(impact, paint)),
+  ...(comparison.appeared.length === 0 ? [] : [`added ${quote(comparison.appeared.join(", "))}`]),
+  ...(comparison.disappeared.length === 0
+    ? []
+    : [`removed ${quote(comparison.disappeared.join(", "))}`]),
+  ...comparison.affected.map((impact) => formatNodeMovement(impact, paint, quote)),
 ];
 
 /**
@@ -51,27 +69,36 @@ const formatMovementLines = (comparison: SolveComparison, paint: Paint): string[
  * same to a solver, rather than leaving the user to wonder whether the tool
  * looked.
  */
-const formatSentence = (entry: DesignComparison, paint: Paint): string => {
+const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): string => {
+  const path = quote(entry.path);
   switch (entry.kind) {
     case "added":
-      return `${entry.path} — new here, so there is nothing to compare it against`;
+      return `${path} — new here, so there is nothing to compare it against`;
     case "removed":
-      return `${entry.path} — removed`;
+      return `${path} — removed`;
     case "unchanged":
-      return `${entry.path} — unchanged`;
+      return `${path} — unchanged`;
     case "quiet":
-      return `${entry.path} — changed, and it moves nothing a solver can see`;
+      return `${path} — changed, and it moves nothing a solver can see`;
     case "unreadable":
-      return `${entry.path} — cannot be compared: ${entry.reason}`;
+      return `${path} — cannot be compared: ${quote(entry.reason)}`;
     case "moved": {
-      const moved = formatMovementLines(entry.comparison, paint).join(", ");
+      const moved = formatMovementLines(entry.comparison, paint, quote).join(", ");
       const caveat = entry.workloadChanged
         ? " (the workload changed too, so this is not attributable to the design alone)"
         : "";
-      return `${entry.path} — ${moved}${caveat}`;
+      return `${path} — ${moved}${caveat}`;
     }
   }
 };
+
+const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
+  result.slipsByFile.flatMap(({ path, slips }) =>
+    slips.map(
+      ({ line, slip }) =>
+        `${quote(path)}${line === undefined ? "" : `:${line.toString()}`} — ${quote(describeSlip(slip))}`,
+    ),
+  );
 
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
@@ -94,7 +121,11 @@ export const formatDiff = (
   }
 
   if (format === "human") {
-    return `${result.designs.map((entry) => wrap(formatSentence(entry, paint), "  ", "    ")).join("\n")}\n`;
+    const sentences = [
+      ...result.designs.map((entry) => formatSentence(entry, paint, keepText)),
+      ...listSlipSentences(result, keepText),
+    ];
+    return `${sentences.map((sentence) => wrap(sentence, "  ", "    ")).join("\n")}\n`;
   }
 
   /*
@@ -102,10 +133,17 @@ export const formatDiff = (
    * is already mostly prose, and the deltas are one line each — a table would
    * be scaffolding around three words.
    */
-  const body = result.designs.map((entry) => `- ${formatSentence(entry, plain)}`).join("\n");
+  const body = result.designs
+    .map((entry) => `- ${formatSentence(entry, plain, toMarkdownText)}`)
+    .join("\n");
+  const slipSentences = listSlipSentences(result, toMarkdownText);
+  const notes =
+    slipSentences.length === 0
+      ? ""
+      : `\n\n### In the files\n\n${slipSentences.map((sentence) => `- ${sentence}`).join("\n")}`;
   const closing = isQuietResult(result)
     ? "\n\nNothing in this pull request changes what these designs do."
     : "";
 
-  return `### What this changes\n\n${body}${closing}\n`;
+  return `### What this changes\n\n${body}${closing}${notes}\n`;
 };

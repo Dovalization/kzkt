@@ -90,9 +90,9 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
 
     // Inside the move rather than before it: the move first waits out the writes queued for the old
     // home, and the first of them, on a design opened a moment ago, loads the file into the store.
-    const outcome = await rename.repository.moveToStore("rename", async (fromHome) => {
+    const toPath = toDesignPath(to);
+    const moveFiles = async (fromHome: RepositoryHome) => {
       setTitle(title);
-      const toPath = toDesignPath(to);
       const { design, workload } = store.getState();
       const { workspaceId, repositoryId } = fromHome;
       await moveFile(workspaceId, repositoryId, {
@@ -106,7 +106,10 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
         { workspaceId, repositoryId, designPath: toPath },
       );
       window.history.replaceState(null, "", `${address}${window.location.search}`);
-      return { ...fromHome, designPath: toPath };
+    };
+    const outcome = await rename.repository.moveToStore("rename", {
+      findTarget: (fromHome) => ({ ...fromHome, designPath: toPath }),
+      moveFiles,
     });
 
     if (outcome.kind === "moved") return { kind: "renamed", address };

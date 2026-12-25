@@ -274,7 +274,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     await frame.user.click(await screen.findByRole("menuitem", { name: /^Fixed rate/ }));
     type(within(dialog).getByRole("spinbutton", { name: "Rate of New request" }), "500");
     const readEntry = (label: string) =>
-      document.querySelector(`header.traffic-bar [title="${label}"]`)?.textContent ?? "";
+      document.querySelector(`header.traffic-bar [data-request="${label}"]`)?.textContent ?? "";
     const [fixedBefore, growingBefore] = [readEntry("New request"), readEntry("Order status")];
 
     expect(fixedBefore).toContain("fixed");

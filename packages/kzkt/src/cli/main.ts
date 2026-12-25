@@ -6,8 +6,15 @@ import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/f
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
@@ -16,6 +23,11 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { formatRenameNotice, resolveIgnoredRules } from "./ignored-rules";
+import {
+  withoutWorkflowCommands,
+  withVisibleControls,
+  withVisibleControlsButColours,
+} from "./printable";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
 import { ansi, type Paint, plain } from "./terminal";
@@ -176,6 +188,18 @@ const readSourcesUnder = (root: string): DesignSource[] => {
   }));
 };
 
+const isWithin = (folder: string, path: string): boolean => {
+  const way = relative(folder, path);
+  return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+};
+
+/** A path under the start folder whose file is elsewhere. A path that names elsewhere is not one. */
+const isLedOutside = (root: string, path: string): boolean => {
+  const folder = realpathSync(root);
+  const named = resolve(folder, path);
+  return isWithin(folder, named) && !isWithin(folder, realpathSync(named));
+};
+
 const readDesignSources = (root: string, paths: readonly string[]): DesignSource[] => {
   if (paths.length === 0) return readSourcesUnder(root);
 
@@ -261,6 +285,7 @@ const runCheck = (
   root: string,
   args: Args,
   write: (text: string) => void,
+  writeReport: (text: string) => void,
   writeError: (text: string) => void,
   paint: Paint,
 ): number => {
@@ -324,7 +349,8 @@ const runCheck = (
     reportOnly,
   );
 
-  write(formatReport(report, format, paint));
+  const writeInFormat = format === "human" ? write : writeReport;
+  writeInFormat(formatReport(report, format, paint));
 
   if (outcomes.some((outcome) => outcome.kind === "unsupported")) return TOOL_ERROR;
 
@@ -481,6 +507,9 @@ const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocume
   return `  ${designPath}${origin}`;
 };
 
+const LINK_LEADS_OUTSIDE =
+  "a symbolic link leads out of the folder that kzkt started in, so the file is not written";
+
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = readDesignSources(root, args.paths);
@@ -508,6 +537,10 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
     // The file as it is on the disk: a byte-order mark is not canonical form (FORMAT §4.1).
     const path = join(root, source.design.designPath);
     if (formatted === readFileSync(path, "utf8")) return;
+    if (!isCheckOnly && isLedOutside(root, source.design.designPath)) {
+      refused.push(`  ${source.design.designPath}: ${LINK_LEADS_OUTSIDE}`);
+      return;
+    }
     changed.push(describeRewrite(source.design.designPath, read));
     if (!isCheckOnly) writeFileSync(path, formatted, "utf8");
   });
@@ -547,17 +580,25 @@ export function run(
   const args = parseArgs(argv.includes("--version") ? ["version"] : argv);
   const root = process.cwd();
   const paint = isColour ? ansi : plain;
+  // All that can hold text of a file goes out through these. A GitHub or a SARIF report keeps its
+  // line starts: they are its own, and `reporters.ts` puts a file's text on one line there.
+  const showControls = isColour ? withVisibleControlsButColours : withVisibleControls;
+  const writeReport = (text: string) => write(showControls(text));
+  const writeSafe = (text: string) => write(withoutWorkflowCommands(showControls(text)));
+  const writeSafeError = (text: string) => writeError(withoutWorkflowCommands(showControls(text)));
 
   try {
     assertFlagsAreDeclared(args);
-    if (args.command === "check") return runCheck(root, args, write, writeError, paint);
-    if (args.command === "diff") return runDiff(root, args, write, paint);
-    if (args.command === "solve") return runSolve(root, args, write, paint);
+    if (args.command === "check") {
+      return runCheck(root, args, writeSafe, writeReport, writeSafeError, paint);
+    }
+    if (args.command === "diff") return runDiff(root, args, writeSafe, paint);
+    if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
     if (args.command === "explain") {
       const [askedId] = args.paths;
       const renamedTo = askedId === undefined ? undefined : RENAMED_RULE_IDS[askedId];
       if (askedId !== undefined && renamedTo !== undefined) {
-        writeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
+        writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
       const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
@@ -569,7 +610,7 @@ export function run(
       write(text);
       return OK;
     }
-    if (args.command === "fmt") return runFmt(root, args, write);
+    if (args.command === "fmt") return runFmt(root, args, writeSafe);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;
@@ -578,18 +619,18 @@ export function run(
       write(USAGE);
       return OK;
     }
-    writeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
+    writeSafeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
     return TOOL_ERROR;
   } catch (error) {
     if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
-      writeError(`kzkt: ${error.message}\n`);
+      writeSafeError(`kzkt: ${error.message}\n`);
       return TOOL_ERROR;
     }
     if (error instanceof FormatError) {
-      writeError(`kzkt: ${error.message}\n`);
+      writeSafeError(`kzkt: ${error.message}\n`);
       return FOUND;
     }
-    writeError(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
+    writeSafeError(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
     return TOOL_ERROR;
   }
 }

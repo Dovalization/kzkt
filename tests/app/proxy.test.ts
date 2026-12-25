@@ -25,6 +25,11 @@ type Gate = (request: NextRequest & { auth: unknown }) => NextResponse;
 const send = (address: string, auth: unknown = null) =>
   (proxy as unknown as Gate)(Object.assign(new NextRequest(`${ORIGIN}${address}`), { auth }));
 
+/** How Next tells itself what to do with a request, and where another page answers it. */
+const REWRITE_HEADER = "x-middleware-rewrite";
+const isLetThrough = (response: NextResponse): boolean =>
+  response.headers.get("x-middleware-next") === "1";
+
 /** The page that the sign-in would go back to, or nothing where the gate let the request through. */
 const readReturn = (address: string): string | null => {
   const location = send(address).headers.get("location");
@@ -49,13 +54,18 @@ describe("a request with no session", () => {
   });
 
   it.each(OPEN_PATHS)("is let through at %s, with a query and without", (path) => {
-    expect(readReturn(path)).toBeNull();
-    for (const query of QUERIES) expect(readReturn(`${path}${query}`)).toBeNull();
+    for (const address of [path, ...QUERIES.map((query) => `${path}${query}`)]) {
+      expect(readReturn(address)).toBeNull();
+      expect(isLetThrough(send(address))).toBe(true);
+    }
   });
 
-  it.each(UNKNOWN_PATHS)("is let through at %s, where no route answers", (path) => {
-    expect(readReturn(path)).toBeNull();
-    for (const query of QUERIES) expect(readReturn(`${path}${query}`)).toBeNull();
+  it.each(UNKNOWN_PATHS)("gets the not-found page at %s, and never the address itself", (path) => {
+    for (const address of [path, ...QUERIES.map((query) => `${path}${query}`)]) {
+      expect(readReturn(address)).toBeNull();
+      expect(isLetThrough(send(address))).toBe(false);
+      expect(send(address).headers.get(REWRITE_HEADER)).toBe(`${ORIGIN}/_not-found`);
+    }
   });
 
   it.each(["/api/nothing-here", "/api/git"])("is still refused at %s, an API path", (path) => {
@@ -138,6 +148,7 @@ describe("a request with a session", () => {
     (path) => {
       expect(send(path, { user: { id: "ada" } }).headers.get("location")).toBeNull();
       expect(send(path, { user: { id: "ada" } }).status).toBe(200);
+      expect(isLetThrough(send(path, { user: { id: "ada" } }))).toBe(true);
     },
   );
 });

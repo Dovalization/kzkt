@@ -77,3 +77,18 @@ describe("the marks in the help", () => {
     expect(await screen.findByText("Add a component")).toBeVisible();
   });
 });
+
+describe("the foot of Help", () => {
+  it("links to the method, its error table and the source, under either tab", async () => {
+    await openHelp();
+    const names = ["How the figures are worked out", "How far off they can be", "Source code"];
+
+    names.forEach((name) => {
+      expect(screen.getByRole("link", { name })).toBeVisible();
+    });
+    await userEvent.click(screen.getByRole("tab", { name: "Shortcuts" }));
+    names.forEach((name) => {
+      expect(screen.getByRole("link", { name })).toBeVisible();
+    });
+  });
+});

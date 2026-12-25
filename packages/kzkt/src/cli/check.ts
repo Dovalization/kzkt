@@ -9,6 +9,7 @@ import { solve } from "kzkt/simulation/solver";
 
 import type { Design } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -39,7 +40,13 @@ export interface CheckedProfile {
 }
 
 export type CheckResult =
-  | { kind: "checked"; design: DiscoveredDesign; migrated: boolean; profiles: CheckedProfile[] }
+  | {
+      kind: "checked";
+      design: DiscoveredDesign;
+      migrated: boolean;
+      profiles: CheckedProfile[];
+      slips: readonly FileSlip[];
+    }
   /** The file is the problem: it did not parse, or it does not hold together. */
   | { kind: "rejected"; design: DiscoveredDesign; reason: string }
   /** The TOOL is the problem: this build is too old to read the file. */
@@ -78,7 +85,13 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
 
 /** A design file read and held together, or the reason it is neither. */
 export type ReadSource =
-  | { kind: "read"; design: Design; workload: WorkloadInput; migrated: boolean }
+  | {
+      kind: "read";
+      design: Design;
+      workload: WorkloadInput;
+      migrated: boolean;
+      slips: readonly FileSlip[];
+    }
   | { kind: "rejected"; reason: string }
   | { kind: "unsupported"; reason: string };
 
@@ -134,6 +147,7 @@ export const readSource = (
       design,
       workload,
       migrated: parsed.migratedFromSchemaVersion !== undefined,
+      slips: parsed.slips,
     };
   } catch (error) {
     return toRefusal(error);
@@ -191,7 +205,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
             return { profile: profileId, findings: getFindings(read.design, scoped, options) };
           });
 
-    return { kind: "checked", design, migrated: read.migrated, profiles };
+    return { kind: "checked", design, migrated: read.migrated, profiles, slips: read.slips };
   } catch (error) {
     if (error instanceof ConfiguredProfileMissing) throw error;
     return { ...toRefusal(error), design };

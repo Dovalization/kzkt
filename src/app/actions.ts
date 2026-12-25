@@ -100,6 +100,6 @@ export async function signInAsDeveloper(
   const parsed = DeveloperEmail.safeParse(formData.get("email"));
   if (!parsed.success) return { message: "Enter a valid email address." };
 
-  await signIn("dev", { email: parsed.data, redirectTo });
+  await signIn("dev", { email: parsed.data, redirectTo: toLocalPath(redirectTo) });
   return null;
 }

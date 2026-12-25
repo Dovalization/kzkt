@@ -89,8 +89,11 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
   };
 });
 
+import { createBranchCounter } from "@/components/canvas/branch-counts";
 import { bindRepository } from "@/components/canvas/repository-binding";
+import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -213,7 +216,9 @@ const bound = async () => {
     remote: { ...HOME.remote, text },
   };
 
-  const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }));
+  const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }), {
+    unwritten: createUnwrittenEdits(store),
+  });
   await binding.ready;
 
   return { store, seen, binding, nodeId, home };
@@ -448,7 +453,9 @@ describe("reopening a design that has uncommitted work", () => {
       buildDefaultWorkload(nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
-    const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }));
+    const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(reopened),
+    });
     await binding.ready;
 
     // The edit is still there and still uncommitted. Writing the store over the
@@ -481,7 +488,9 @@ describe("reopening a design that has uncommitted work", () => {
       release.open = resolve;
     });
 
-    const binding = bindRepository(reopened, home, () => {});
+    const binding = bindRepository(reopened, home, () => {}, {
+      unwritten: createUnwrittenEdits(reopened),
+    });
     await reached;
     edit(reopened);
     held.gate = undefined;
@@ -891,6 +900,29 @@ describe("when the remote has moved", () => {
     binding.stop();
   });
 
+  it("does not say that a commit was sent, where the history cannot be read", async () => {
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+    const { store, binding, seen, home, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const oid = (await readHeadOid(home.workspaceId, home.repositoryId)) ?? "";
+    const object = `${oid.slice(0, 2)}/${oid.slice(2)}`;
+    await getWorkspaceFilesystem(home.workspaceId).promises.unlink(
+      `/${home.repositoryId}/.git/objects/${object}`,
+    );
+
+    const counts = await createBranchCounter(home.workspaceId, home.repositoryId).count(
+      "main",
+      oid,
+      await tipOf(home.workspaceId, home.repositoryId, "refs/remotes/origin/main"),
+    );
+
+    expect(counts.aheadCount).toBe(1);
+    binding.stop();
+  });
+
   it("says that a new branch is only here, before it has a commit of its own", async () => {
     const { binding, seen } = await bound();
 
@@ -965,6 +997,7 @@ describe("when the remote has moved", () => {
         },
       },
       (snapshot) => seen.push({ ...snapshot }),
+      { unwritten: createUnwrittenEdits(reopened) },
     );
     await binding.ready;
 
@@ -1010,6 +1043,7 @@ describe("when the remote has moved", () => {
       reopened,
       { ...first.home, remote: { ...first.home.remote, headSha: sha, text: remote } },
       () => undefined,
+      { unwritten: createUnwrittenEdits(reopened) },
     );
     await binding.ready;
 
@@ -1057,6 +1091,37 @@ describe("when the remote has moved", () => {
   });
 });
 
+describe("sending another branch", () => {
+  it("keeps the change that an edit made while everything was read again", async () => {
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    const { store, binding, seen, nodeId } = await bound();
+    await binding.startBranch("plan");
+    await binding.switchTo("main");
+
+    const reading = { goOn: () => {} };
+    const isReached = new Promise<void>((resolve) => {
+      held.reached = resolve;
+    });
+    held.gate = new Promise((resolve) => {
+      reading.goOn = resolve;
+    });
+    const sent = binding.sendBranch("plan");
+    await isReached;
+    held.gate = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    reading.goOn();
+    await sent;
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    binding.stop();
+  });
+});
+
 describe("a branch that cannot be deleted", () => {
   it("refuses the branch that the board is on, and names it", async () => {
     const { binding } = await bound();
@@ -1076,6 +1141,57 @@ describe("a switch of branch that fails", () => {
     await expect(binding.switchTo("not-a-branch")).rejects.toThrow();
 
     expect(seen.at(-1)?.failure).toBeUndefined();
+    binding.stop();
+  });
+});
+
+describe("a step of git while another tab is in the middle of one", () => {
+  type Bound = Awaited<ReturnType<typeof bound>>;
+  const steps: { name: string; run: (binding: Bound["binding"]) => Promise<unknown> }[] = [
+    { name: "a commit", run: (binding) => binding.commit("Rename the client") },
+    { name: "a switch", run: (binding) => binding.switchTo("plan") },
+    { name: "a new branch", run: (binding) => binding.startBranch("another") },
+    { name: "a deleted branch", run: (binding) => binding.dropBranch("plan") },
+    { name: "a sync", run: (binding) => binding.sync() },
+    { name: "mine, kept on a branch", run: (binding) => binding.keepMine() },
+  ];
+
+  it.each(steps)("waits for it: $name", async ({ run }) => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    await binding.startBranch("plan");
+    await binding.switchTo("main");
+    store.getState().dispatch({ op: "setNodeLabel", nodeId, label: "Named" }, "named");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    const readState = async () => ({
+      head: await readHeadOid(home.workspaceId, home.repositoryId),
+      branch: await readCurrentBranch(home.workspaceId, home.repositoryId),
+      branches: await listBranches(home.workspaceId, home.repositoryId),
+    });
+    const before = await readState();
+
+    const otherTab = { finish: () => {} };
+    const theirStep = runInRepositoryTurn(
+      home.workspaceId,
+      home.repositoryId,
+      () =>
+        new Promise<void>((resolve) => {
+          otherTab.finish = resolve;
+        }),
+    );
+    const mine = { isDone: false };
+    // A switch over the edit is refused, and that too only after the other step.
+    const step = run(binding)
+      .catch(() => undefined)
+      .finally(() => {
+        mine.isDone = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mine.isDone).toBe(false);
+    expect(await readState()).toEqual(before);
+
+    otherTab.finish();
+    await Promise.all([theirStep, step]);
+    expect(mine.isDone).toBe(true);
     binding.stop();
   });
 });

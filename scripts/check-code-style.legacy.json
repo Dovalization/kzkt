@@ -151,9 +151,6 @@
       "callbackUrl": 1,
       "connectionsWith": 1
     },
-    "src/app/error.tsx": {
-      "whatAReloadDoes": 1
-    },
     "src/board/arrange.ts": {
       "landedAt": 1
     },
@@ -194,9 +191,6 @@
     "src/components/canvas/canvas-header.tsx": {
       "measure": 1
     },
-    "src/components/canvas/commit-log.tsx": {
-      "sinceThen": 1
-    },
     "src/components/canvas/component-palette.tsx": {
       "byCategory": 1,
       "byUse": 1,
@@ -219,9 +213,6 @@
       "initialDocument": 1,
       "namedBriefly": 1
     },
-    "src/components/canvas/edge-panel-overlay.tsx": {
-      "worseTone": 1
-    },
     "src/components/canvas/fix-preview.tsx": {
       "discardOutcomeIfClosed": 1
     },
@@ -229,8 +220,7 @@
       "toneClass": 1
     },
     "src/components/canvas/headroom.tsx": {
-      "recoverySentence": 1,
-      "shownTickLabels": 1
+      "recoverySentence": 1
     },
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
@@ -252,10 +242,8 @@
     "src/components/canvas/repository-binding.ts": {
       "basedOn": 1,
       "designText": 1,
-      "draftLines": 1,
       "name": 1,
-      "origin": 1,
-      "rememberHead": 1
+      "origin": 1
     },
     "src/components/canvas/repository-snapshot.ts": {
       "initialSnapshot": 1
@@ -268,9 +256,7 @@
       "poolSize": 1
     },
     "src/components/designs/import-form.tsx": {
-      "assumedLines": 1,
-      "laidOut": 1,
-      "namesByReason": 1
+      "laidOut": 1
     },
     "src/components/designs/save-as-file.ts": {
       "saveAsFile": 1
@@ -442,9 +428,6 @@
       "getSegmentHandles": 2,
       "isStraightThrough": 1
     },
-    "src/board/edge-declaration.ts": {
-      "buildEdgeDeclarationRows": 1
-    },
     "src/board/edge-preview.ts": {
       "withPendingEnd": 1
     },
@@ -500,9 +483,6 @@
     },
     "src/workspace/storage/working-tree.ts": {
       "map": 1
-    },
-    "src/workspace/storage/workspace.ts": {
-      "pullBranch": 1
     }
   },
   "PR006": {
@@ -512,12 +492,6 @@
     },
     "src/app/designs/page.tsx": {
       "DesignsPage": 2
-    },
-    "src/app/error.tsx": {
-      "ErrorPage": 1
-    },
-    "src/app/not-found.tsx": {
-      "NotFound": 2
     },
     "src/app/sign-in/page.tsx": {
       "SignInPage": 2
@@ -541,7 +515,6 @@
       "ConflictDialog": 2
     },
     "src/components/canvas/git-controls.tsx": {
-      "BranchActions": 1,
       "GitControls": 1,
       "RemoteActions": 1
     },

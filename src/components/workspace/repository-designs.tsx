@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 import { Button } from "@/components/ui/button";
+import { FailureMessage } from "@/components/ui/failure-message";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
@@ -34,7 +35,7 @@ interface RepositoryDesignsProps {
 type Listing =
   | { kind: "reading" }
   | { kind: "listed"; scan: RepositoryScan; standings: ReadonlyMap<string, DesignStanding> }
-  | { kind: "unreachable" };
+  | { kind: "failed"; error: AppError };
 
 export function RepositoryDesigns({
   workspaceId,
@@ -92,8 +93,10 @@ export function RepositoryDesigns({
         });
     };
 
-    void list().catch(() => {
-      if (mounted.isCurrent) setListing({ kind: "unreachable" });
+    void list().catch((error: unknown) => {
+      if (!mounted.isCurrent) return;
+      const gitProviderName = GIT_PROVIDER_NAME[repository.gitProvider];
+      setListing({ kind: "failed", error: readCaughtError(error, { gitProviderName }) });
     });
 
     return () => {
@@ -103,12 +106,26 @@ export function RepositoryDesigns({
 
   if (listing.kind === "reading") return <DesignListSkeleton label={origin.projectPath} />;
 
-  if (listing.kind === "unreachable") {
+  if (listing.kind === "failed") {
+    const handleRetry = () => {
+      setListing({ kind: "reading" });
+      onCheck();
+    };
+    const tryAgain = (
+      <Button variant="outline" size="sm" onClick={handleRetry}>
+        Try again
+      </Button>
+    );
+    const action = (
+      <FailureAction
+        error={listing.error}
+        repository={repository}
+        isOnRepositoryPage
+        controls={{ retry: tryAgain }}
+      />
+    );
     return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        {origin.projectPath} could not be fetched. It may be empty, or the connection may no longer
-        reach it.
-      </p>
+      <FailureMessage title="Could not list the designs" error={listing.error} action={action} />
     );
   }
 

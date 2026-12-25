@@ -82,6 +82,32 @@ describe("kzkt check", () => {
     expect(written()).toContain("(retry.without-timeout)");
   });
 
+  it("names a key that nothing reads, and fails no build for it", () => {
+    plant("collab.live-room", "infra/room/kzkt", (text) =>
+      text.replace("    replicas: 1\n", "    replicas: 1\n    replica: 2\n"),
+    );
+
+    expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
+    expect(written().replaceAll(/\n */g, " ")).toMatch(
+      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\? \(file\.unread-key\)/,
+    );
+
+    output.length = 0;
+    expect(run(["check", "--format=github"], write)).toBe(OK);
+    expect(written()).toMatch(/::notice file=.*,line=\d+,title=A key that has no effect::`/);
+  });
+
+  it("names the node that a request class enters at and that is not there", () => {
+    plant("collab.live-room", "infra/room/kzkt", (text) =>
+      text.replace("entryNodeId: client", "entryNodeId: cleint"),
+    );
+
+    run(["check", "--format=human"], write);
+    expect(written().replaceAll(/\n */g, " ")).toContain(
+      "enters at `cleint`, which is not in the design. Did you mean `client`? (file.unknown-entry)",
+    );
+  });
+
   it("exits 1 on a file that does not parse, naming the field", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
       text.replace("replicas: 4", "replicas: four"),
@@ -571,5 +597,66 @@ describe("the published tree", () => {
     expect(packaged.files).toContain("bin");
     expect(packaged.files).toContain("dist");
     expect(packaged.files).not.toContain("src");
+  });
+});
+
+describe("what `fmt` must not get wrong", () => {
+  const unformatted = (text: string) => `# a note\n${text}`;
+
+  it("writes nothing under `--check=true`, as under `--check`", () => {
+    plant("collab.live-room", "kzkt", unformatted);
+    const before = readFileSync(planted("collab.live-room", "kzkt"), "utf8");
+
+    expect(run(["fmt", "--check=true"], write)).toBe(FOUND);
+    expect(readFileSync(planted("collab.live-room", "kzkt"), "utf8")).toBe(before);
+  });
+
+  it("keeps the stamp of a file that it rewrites", () => {
+    const STAMP = "meta:\n  writtenBy: kzkt@0.1.0\n  migratedFrom: sdc/design@2\n";
+    plant("collab.live-room", "kzkt", (text) => unformatted(`${text}${STAMP}`));
+
+    expect(run(["fmt"], write)).toBe(OK);
+
+    const rewritten = readFileSync(planted("collab.live-room", "kzkt"), "utf8");
+    expect(rewritten).not.toContain("# a note");
+    expect(rewritten).toContain("writtenBy: kzkt@0.1.0");
+    expect(rewritten).toContain("migratedFrom: sdc/design@2");
+  });
+
+  it("names a refused file, and does not say that all is canonical", () => {
+    plant("collab.live-room", "kzkt", (text) => text.replace("nodes:", "nodes: 3\nextra:"));
+
+    expect(run(["fmt", "--check"], write)).toBe(FOUND);
+    expect(written()).toMatch(/^Refused:\n {2}kzkt\/collab\.live-room\.design\.yaml: /);
+  });
+});
+
+describe("a run that cannot be trusted", () => {
+  const newer = (text: string) => text.replace("kzkt/design@1", "kzkt/design@99");
+
+  it.each(["check", "solve"])(
+    "exits 2 from `%s` where one design of two is from a newer build",
+    (command) => {
+      plant("collab.live-room", "kzkt");
+      plant("feed.read-path", "kzkt", newer);
+
+      expect(run([command], write)).toBe(TOOL_ERROR);
+    },
+  );
+
+  it("refuses a `--fail-on` value that it does not know", () => {
+    plant("checkout.fan-out", "kzkt");
+
+    expect(run(["check", "--fail-on=eror"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("unknown --fail-on `eror`");
+    expect(written()).toBe("");
+  });
+
+  it("gives each finding the line of its node or edge in the file", () => {
+    plant("checkout.fan-out", "kzkt");
+
+    run(["check", "--format=github"], write);
+
+    expect(written()).toMatch(/^::(error|warning|notice) file=kzkt\/[^,]+,line=\d+/m);
   });
 });

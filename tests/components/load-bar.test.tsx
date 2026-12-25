@@ -86,7 +86,7 @@ describe("the bar of what an edge carries", () => {
     const { labels } = drawCarried(9100, 480);
 
     expect(labels).toHaveClass("justify-between");
-    expect(labels).toHaveTextContent("R9.1kW480");
+    expect(labels).toHaveTextContent("9.1k reads480 writes");
   });
 
   it("names one kind in the centre, and gives the other no part", () => {

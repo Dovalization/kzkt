@@ -290,6 +290,35 @@ describe("the figures of the whole design", () => {
   });
 });
 
+describe("a fix that moves no figure at this traffic", () => {
+  it("says so, says that a timeout here does not fire, and names the node at its limit", async () => {
+    const dialog = await openStarter("checkout.fan-out", {
+      ruleId: "retry.without-timeout",
+      trafficFactor: 8,
+    });
+
+    expect(within(dialog).queryByText("Nothing else changes.")).toBeNull();
+    expect(dialog).toHaveTextContent(
+      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at \d+(\.\d)?%\. The limit is Order ledger\./,
+    );
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Order ledger" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^\S+$/);
+  });
+
+  it("names no limit and no errors where the design serves every request", async () => {
+    const dialog = await openStarter("checkout.fan-out", {
+      ruleId: "retry.without-timeout",
+      trafficFactor: 1,
+    });
+
+    expect(dialog).toHaveTextContent(/A timeout puts an end to a wait/);
+    expect(dialog).not.toHaveTextContent(/Errors stay at|The limit is/);
+  });
+});
+
 describe("the names in the preview", () => {
   it("select what they name and close the window, with the fix not applied", async () => {
     const dialog = await openStarter("checkout.fan-out", {

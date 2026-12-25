@@ -7,6 +7,7 @@ import type { ListedDesign } from "@/workspace/storage/listed-designs";
 const store = vi.hoisted(() => ({
   listed: [] as unknown[],
   isCloned: false,
+  ensureClone: vi.fn<() => Promise<{ isCloned: boolean }>>(),
   fetchRemote: vi.fn<() => Promise<void>>(),
   tip: "a",
 }));
@@ -23,7 +24,7 @@ vi.mock("@/workspace/storage/refs", () => ({
 vi.mock("@/workspace/storage/remote", () => ({ fetchRemote: store.fetchRemote }));
 vi.mock("@/workspace/storage/workspace", () => ({
   findCloneId: () => Promise.resolve("designs"),
-  ensureClone: () => Promise.resolve({ isCloned: store.isCloned }),
+  ensureClone: store.ensureClone,
 }));
 
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
@@ -59,6 +60,9 @@ const findRow = async (title: string) => {
 
 beforeEach(() => {
   Object.assign(store, { listed: [toDesign("plan", "Plan")], isCloned: false, tip: "a" });
+  store.ensureClone
+    .mockReset()
+    .mockImplementation(() => Promise.resolve({ isCloned: store.isCloned }));
   store.fetchRemote.mockReset().mockResolvedValue();
 });
 
@@ -129,5 +133,24 @@ describe("the list of designs of a repository", () => {
     const sale = await findRow("On sale");
     expect(sale.getByText("sale")).toBeVisible();
     expect(sale.getByRole("link").getAttribute("href")).toMatch(/\/-\/e\?branch=sale$/);
+  });
+});
+
+describe("the designs of a repository that does not answer", () => {
+  it("say what GitHub answered, and are asked for again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    store.ensureClone.mockRejectedValueOnce({
+      code: "HttpError",
+      data: { statusCode: 503, response: "Unavailable.", isFromGitProvider: true },
+    });
+    renderList();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list the designsGitHub is not available.");
+    expect(alert).toHaveTextContent("503 Service Unavailable");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("button", { name: "Check for changes" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

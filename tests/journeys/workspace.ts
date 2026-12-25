@@ -97,6 +97,18 @@ export const waitForBoard = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.designStore !== undefined);
 };
 
+/** Whether the page would ask before it goes, which it does while a write is pending. */
+export const isWritePending = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+
+/** What a tab says in place of a design that another tab has. */
+export const openElsewhere = (page: Page) =>
+  page.getByRole("heading", { name: /^This (design|scenario) is already open in another tab\.$/ });
+
 export const locationDialog = (page: Page) =>
   page.getByRole("dialog", { name: "Title and location" });
 
@@ -125,9 +137,9 @@ const openedDesign = async (page: Page): Promise<OpenedDesign> => {
 export const seedDesign = async (page: Page, designFile: string): Promise<OpenedDesign> => {
   const designText = readFileSync(designFile, "utf8");
   await page.goto("/designs/import");
-  await page.getByRole("tab", { name: "Design file" }).click();
-  await page.getByRole("textbox", { name: /design file/i }).fill(designText);
-  await page.getByRole("button", { name: "Save and open" }).click();
+  await page.getByRole("button", { name: "Paste text" }).click();
+  await page.getByRole("textbox", { name: "Text of the file" }).fill(designText);
+  await page.getByRole("button", { name: "Open on the board" }).click();
   return openedDesign(page);
 };
 

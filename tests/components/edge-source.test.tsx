@@ -89,7 +89,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
   it("marks a mode that the import assumed", () => {
     open("call");
 
-    expect(callField()).toHaveAccessibleDescription(expect.stringContaining("Source: Filled in."));
+    expect(callField()).toHaveAccessibleDescription(expect.stringContaining("Source: Inferred."));
     expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
 
     const panel = await openPanel(screen.getByRole("button", { name: "Reverse" }), "Direction");
 
-    expect(within(panel).getByRole("button", { name: "Filled in" })).toHaveAttribute(
+    expect(within(panel).getByRole("button", { name: "Inferred" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

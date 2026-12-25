@@ -1,5 +1,7 @@
 import "client-only";
 
+import { RECENT_KEY_PREFIX } from "@/shared/lib/has-designs";
+
 /** Which designs were opened last, in this browser. */
 
 /** One open, as it happened. */
@@ -18,7 +20,7 @@ export interface RecentDesign {
   openedAtMs: number;
 }
 
-const toRecentStorageKey = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
+const toRecentStorageKey = (workspaceId: string): string => `${RECENT_KEY_PREFIX}${workspaceId}`;
 
 /**
  * How many opens are kept.
@@ -103,6 +105,9 @@ export const readRecentDesigns = (workspaceId: string, maxCount: number): Recent
     .sort((a, b) => b.openedAtMs - a.openedAtMs)
     .slice(0, maxCount)
     .map(({ repositoryId, design, openedAtMs }) => ({ repositoryId, design, openedAtMs }));
+
+/** Whether the history holds an open, without a read of the disk. */
+export const hasRecentDesigns = (workspaceId: string): boolean => read(workspaceId).length > 0;
 
 /** Drop a repository's opens — for one that has left this browser. */
 export const removeRecentDesigns = (workspaceId: string, repositoryId: string): void => {
