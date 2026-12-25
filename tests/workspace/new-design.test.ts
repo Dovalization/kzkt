@@ -182,4 +182,19 @@ describe("a new design in a repository", () => {
     expect((await readChanges(workspace, ID)).map(({ path }) => path)).toEqual([OTHER]);
     expect(await create(workspace, "new-one.design.yaml")).toEqual({ design: "new-one" });
   });
+
+  it("keeps a commit that another tab made on top while the push failed", async () => {
+    const workspace = await seed();
+    pushBranch.mockImplementationOnce(async () => {
+      await writeFile(workspace, ID, OTHER, "title: Edited\n");
+      await commit(workspace, ID, "Of the other tab", AUTHOR);
+      throw new Error("network");
+    });
+
+    await expect(create(workspace, "new-one.design.yaml")).rejects.toThrow("network");
+
+    const [last] = await readLog(workspace, ID);
+    expect(last?.message).toBe("Of the other tab");
+    expect(await readChanges(workspace, ID)).toEqual([]);
+  });
 });

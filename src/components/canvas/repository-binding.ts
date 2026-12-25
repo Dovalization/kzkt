@@ -40,6 +40,7 @@ import {
   pushBranch,
   writeOrigin,
 } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import {
   findBranchesHolding,
   initRepository,
@@ -47,8 +48,7 @@ import {
   readFile,
   readFileAt,
 } from "@/workspace/storage/working-tree";
-import { ensureClone } from "@/workspace/storage/workspace";
-import { removeRepository } from "@/workspace/storage/workspace";
+import { ensureClone, removeRepository } from "@/workspace/storage/workspace";
 
 import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
@@ -340,10 +340,12 @@ export const bindRepository = (
     });
   };
 
+  const runInTurn = (step: () => Promise<void>) =>
+    runInRepositoryTurn(workspaceId, repositoryId, step);
   const queue = createWriteQueue((error) => {
     publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
-  });
-  const { enqueue, runInQueue } = queue;
+  }, runInTurn);
+  const { enqueue, runInQueue, runGitStep } = queue;
 
   /**
    * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it
@@ -412,11 +414,8 @@ export const bindRepository = (
         });
         if (notice !== undefined) publish(notice);
         // The panel says that their version cannot be read, and the design here still opens.
-        await reconcile().catch(handleSaidFailure);
+        await runInTurn(reconcile).catch(handleSaidFailure);
       }
-
-      // Not awaited: the panel is usable without it, and a slow provider should
-      // not hold the board. It publishes when it lands.
 
       /*
        * The parent for the next push comes off the REPOSITORY, not off the page.
@@ -798,7 +797,7 @@ export const bindRepository = (
         dropped: [...beside.dropped, ...dropped],
       };
     },
-    enqueue: runInQueue,
+    enqueue: runGitStep,
     clearDivergence: () => {
       publish(SETTLED);
     },
@@ -877,7 +876,7 @@ export const bindRepository = (
       const failed = pushState.failure;
       // The page has gone while the fetch ran, and the next one opened the files as they are.
       if (queue.isStopped()) return "stopped";
-      await runInQueue(reconcile);
+      await runGitStep(reconcile);
 
       // By state, not by a change of state: a second check of the same
       // divergence used to answer "current" while the dialog reopened.
@@ -894,7 +893,7 @@ export const bindRepository = (
     /** Move to a branch, and put on the board whatever it holds: the switch writes the files anew. */
     switchTo: async (name: string) => {
       await ready;
-      await runInQueue(async () => {
+      await runGitStep(async () => {
         await assertNothingUnderSwitch(name);
         await assertReadableBranch(name);
         await runFileChange(() => checkoutBranch(workspaceId, repositoryId, name));
@@ -904,7 +903,7 @@ export const bindRepository = (
 
     startBranch: async (name: string, from?: string) => {
       await ready;
-      await runInQueue(async () => {
+      await runGitStep(async () => {
         // From where you stand, a branch carries uncommitted work along. From anywhere else it is a
         // switch, see `createBranch`. The refresh comes after a refusal too: the branch can be made.
         const createNamed = () => createBranch(workspaceId, repositoryId, name, from);
@@ -953,7 +952,7 @@ export const bindRepository = (
         await deleteRemoteBranch(workspaceId, repositoryId, name);
       }
 
-      await runInQueue(async () => {
+      await runGitStep(async () => {
         // `deleteBranch` answers a refusal instead of throwing it, so the caller has to be told.
         if (!(await deleteBranch(workspaceId, repositoryId, name))) {
           throw new AppFailure("storage-failed");
@@ -987,7 +986,7 @@ export const bindRepository = (
         return;
       }
       await enqueue(async () => {
-        await reconcile().catch(handleSaidFailure);
+        await runInTurn(reconcile).catch(handleSaidFailure);
       });
     },
   };

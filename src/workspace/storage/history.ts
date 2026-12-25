@@ -1,5 +1,6 @@
 import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 import type { FileChange } from "@/workspace/status";
@@ -44,22 +45,60 @@ const writeEntry = async (
 };
 
 /**
- * The files of the last commit with these changes. Git's index is not asked: it can have a file that
+ * The files of the commit `head` with these changes. Git's index is not asked: it can have a file that
  * somebody else staged, or one of a branch that a switch did not reach, and no list shows those.
  */
 const buildTreeWith = async (
   workspaceId: string,
   id: RepositoryId,
+  head: string | undefined,
   changes: readonly FileChange[],
 ): Promise<string> => {
   const { readFilesAt, writeFolder } = await import("@/workspace/storage/tree-files");
-  const head = await readHeadOid(workspaceId, id);
   const files = new Map(head === undefined ? [] : await readFilesAt(workspaceId, id, head));
   for (const { path, kind } of changes) {
     if (kind === "deleted") files.delete(path);
     else files.set(path, await writeEntry(workspaceId, id, path, files.get(path)?.mode));
   }
   return await writeFolder(workspaceId, id, [...files]);
+};
+
+/**
+ * `commit`, for a step that has the turn of the repository already.
+ */
+export const commitInTurn = async (
+  workspaceId: string,
+  id: RepositoryId,
+  message: string,
+  author: CommitAuthor,
+  onlyPath?: string,
+): Promise<string | undefined> => {
+  const { add, commit: writeCommit, remove } = await loadGit();
+  const fs = getWorkspaceFilesystem(workspaceId);
+  const dir = toRepositoryRoot(id);
+
+  const head = await readHeadOid(workspaceId, id);
+  const changes = (await readChanges(workspaceId, id)).filter(
+    ({ path }) => onlyPath === undefined || path === onlyPath,
+  );
+  if (changes.length === 0) return undefined;
+
+  await changes.reduce(async (done, change) => {
+    await done;
+    return change.kind === "deleted"
+      ? await remove({ fs, dir, filepath: change.path })
+      : await add({ fs, dir, filepath: change.path });
+  }, Promise.resolve());
+
+  const tree = await buildTreeWith(workspaceId, id, head, changes);
+  // Git puts the commit on the branch as it is now. Where another tab moved it meanwhile, this tree
+  // has the old text of their files, so it is made again on what is there.
+  if ((await readHeadOid(workspaceId, id)) !== head) {
+    return await commitInTurn(workspaceId, id, message, author, onlyPath);
+  }
+  const oid = await writeCommit({ fs, dir, message, author, tree });
+  await flushWorkspace(workspaceId);
+  return oid;
 };
 
 /**
@@ -80,28 +119,10 @@ export const commit = async (
   message: string,
   author: CommitAuthor,
   onlyPath?: string,
-): Promise<string | undefined> => {
-  const { add, commit: writeCommit, remove } = await loadGit();
-  const fs = getWorkspaceFilesystem(workspaceId);
-  const dir = toRepositoryRoot(id);
-
-  const changes = (await readChanges(workspaceId, id)).filter(
-    ({ path }) => onlyPath === undefined || path === onlyPath,
+): Promise<string | undefined> =>
+  await runInRepositoryTurn(workspaceId, id, () =>
+    commitInTurn(workspaceId, id, message, author, onlyPath),
   );
-  if (changes.length === 0) return undefined;
-
-  await changes.reduce(async (done, change) => {
-    await done;
-    return change.kind === "deleted"
-      ? await remove({ fs, dir, filepath: change.path })
-      : await add({ fs, dir, filepath: change.path });
-  }, Promise.resolve());
-
-  const tree = await buildTreeWith(workspaceId, id, changes);
-  const oid = await writeCommit({ fs, dir, message, author, tree });
-  await flushWorkspace(workspaceId);
-  return oid;
-};
 
 /**
  * A commit message as somebody wrote it, from the way git stores one.
