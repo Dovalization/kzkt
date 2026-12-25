@@ -3,6 +3,7 @@
 import { getEffectiveOwners } from "kzkt/design/owners";
 import { Group, Plus, UsersRound } from "lucide-react";
 
+import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/shared/utils/cn";
 
@@ -64,17 +65,23 @@ export function NodeOwners({ node }: NodeOwnersProps) {
       >
         <OwnersText owners={shownOwners} isInherited={shownInherited !== undefined} />
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label="Owners" className="w-80 gap-2 p-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground">Owners</span>
+      <PopoverContent
+        align="end"
+        aria-label="Owners"
+        className="w-80 gap-0 overflow-hidden p-0 ring-border"
+      >
+        <PanelCardHeader icon={<UsersRound aria-hidden />}>
+          <PanelCardTitle className="flex-1">Owners</PanelCardTitle>
           {shownInherited && <OwnersSource inherited={shownInherited} />}
-        </div>
-        <OwnerChips
-          owners={own}
-          {...(inherited === undefined ? {} : { inherited })}
-          isAddingAtFirst={shownOwners.length === 0}
-          onChange={writeOwners}
-        />
+        </PanelCardHeader>
+        <PanelCardBody>
+          <OwnerChips
+            owners={own}
+            {...(inherited === undefined ? {} : { inherited })}
+            isAddingAtFirst={shownOwners.length === 0}
+            onChange={writeOwners}
+          />
+        </PanelCardBody>
       </PopoverContent>
     </Popover>
   );

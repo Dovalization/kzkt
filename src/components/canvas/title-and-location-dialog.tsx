@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Dices, Pencil } from "lucide-react";
@@ -31,6 +31,7 @@ import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
 import { readCaughtError } from "@/shared/errors/to-app-error";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import { SHARED_STORE } from "@/workspace/local-store";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
@@ -174,6 +175,8 @@ function TitleAndLocationForm({
   const [place, setPlace] = useState<Place>("shared");
   const [failure, setFailure] = useState<SaveFailure>();
   const titleId = useId();
+  const titleFieldRef = useRef<HTMLInputElement>(null);
+  const diceRef = useRef<SVGSVGElement>(null);
   const titleErrorId = useId();
 
   const home = repository?.home;
@@ -287,9 +290,19 @@ function TitleAndLocationForm({
     event.preventDefault();
     void submitChange(target === undefined ? undefined : "move");
   };
+  const showNewName = () => {
+    if (prefersReducedMotion()) return;
+    const timing = { duration: 300, easing: "ease-out" };
+    diceRef.current?.animate({ rotate: ["0deg", "360deg"] }, timing);
+    const field = titleFieldRef.current;
+    field?.animate({ color: ["transparent", getComputedStyle(field).color] }, timing);
+  };
   const handleRegenerate = () => {
     void buildNewTitle()
-      .then(setDraft)
+      .then((title) => {
+        setDraft(title);
+        showNewName();
+      })
       .catch((error: unknown) => {
         const title = "Could not draw a new name";
         setFailure({ kind: "change", title, error: readCaughtError(error) });
@@ -315,6 +328,7 @@ function TitleAndLocationForm({
         <label htmlFor={titleId}>Title</label>
         <div className="relative">
           <Input
+            ref={titleFieldRef}
             id={titleId}
             autoFocus
             className="pr-10"
@@ -337,12 +351,12 @@ function TitleAndLocationForm({
                     aria-label={REGENERATE_LABEL}
                     variant="ghost"
                     size="icon-sm"
-                    className="absolute top-1/2 right-1 -translate-y-1/2"
+                    className="absolute inset-y-0 right-1 my-auto"
                     onClick={handleRegenerate}
                   />
                 }
               >
-                <Dices aria-hidden />
+                <Dices ref={diceRef} aria-hidden />
               </TooltipTrigger>
               <TooltipContent>{REGENERATE_LABEL}</TooltipContent>
             </Tooltip>

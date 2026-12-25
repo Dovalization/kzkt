@@ -7,7 +7,7 @@ import { BoardHost, canvasHarness, designScene, EDGE, markAt, seededDesign } fro
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * What a track adds beyond its colour: the rate, and what is happening to it.
+ * The card of an edge: the top of its inspector, one size down.
  *
  * This is one of the three sanctioned HTML-over-canvas panels, and it qualifies
  * on the same three counts as the others — ONE element rather than one per
@@ -61,13 +61,13 @@ export const Healthy: Story = {
   render: onBoard,
 };
 
-/** At twelve times the traffic the ledger refuses some writes, and the row of the writes says how many. */
+/** At twelve times the traffic the ledger refuses some writes, and the card says how many. */
 export const Failing: Story = {
   play: async () => {
     await waitFor(
       () => {
         expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
-          /Writes6\.7% errors/,
+          /Errors6\.7%/,
         );
       },
       { timeout: 20_000 },

@@ -77,6 +77,35 @@ export const EdgeIcon = createLucideIcon("kzkt-edge", [
 ]);
 
 /** A route that goes back to the board's own: two ends and a straight line. */
+/** The corners and sides of lucide's `square-dashed`, under a sign of our own. */
+const DASHED_SQUARE: [string, Record<string, string>][] = [
+  "M5 3a2 2 0 0 0-2 2",
+  "M19 3a2 2 0 0 1 2 2",
+  "M21 19a2 2 0 0 1-2 2",
+  "M5 21a2 2 0 0 1-2-2",
+  "M9 3h1",
+  "M9 21h1",
+  "M14 3h1",
+  "M14 21h1",
+  "M3 9v1",
+  "M21 9v1",
+  "M3 14v1",
+  "M21 14v1",
+].map((d) => ["path", { d, key: d }]);
+
+/** A value that an import worked out, and not one that the file states. */
+export const InferredIcon = createLucideIcon("kzkt-inferred", [
+  ...DASHED_SQUARE,
+  ["path", { d: "M12 8v8", key: "upright" }],
+  ["path", { d: "M8 12h8", key: "across" }],
+]);
+
+/** Something in a file that an import left out. */
+export const SkippedIcon = createLucideIcon("kzkt-skipped", [
+  ...DASHED_SQUARE,
+  ["path", { d: "M8 12h8", key: "across" }],
+]);
+
 export const ResetRouteIcon = createLucideIcon("kzkt-reset-route", [
   ["circle", { cx: "4.5", cy: "12", r: "2.5", key: "from" }],
   ["circle", { cx: "19.5", cy: "12", r: "2.5", key: "to" }],

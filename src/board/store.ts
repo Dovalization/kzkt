@@ -471,8 +471,8 @@ export interface InteractionState {
   sweepTraffic: (options: TrafficSweepOptions) => void;
   /** Cancel a sweep and put the slider back where it was found. */
   stopSweep: () => void;
-  /** Run the sweep in flight again from its start. */
-  restartSweep: () => void;
+  /** Whether a run starts again at its end. It stays set between runs. */
+  isSweepLooping: boolean;
   /** Turn looping on or off, including mid-sweep. */
   setSweepLoop: (loop: boolean) => void;
   setUsdPerCostUnit: (rate: number | undefined) => void;
@@ -577,6 +577,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       kept: undefined,
       trafficFactor: 1,
       sweep: undefined,
+      isSweepLooping: false,
       usdPerCostUnit: undefined,
       // Starts running. A board that opens frozen looks broken rather than
       // paused, and the first thing anyone does with this tool is watch it move.
@@ -623,15 +624,9 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({ sweep: undefined, trafficFactor: running.resumeAt });
       },
 
-      restartSweep: () => {
-        if (get().sweep === undefined) return;
-        cancelSweep();
-        runSweep();
-      },
-
       setSweepLoop: (loop) => {
         const running = get().sweep;
-        if (running) set({ sweep: { ...running, loop } });
+        set({ isSweepLooping: loop, ...(running && { sweep: { ...running, loop } }) });
       },
 
       setUsdPerCostUnit: (rate) =>
@@ -681,7 +676,11 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       openPaletteToChange: (nodeId) =>
         set({ isPaletteOpen: true, palettePoint: undefined, paletteChangeNodeId: nodeId }),
 
-      setTrafficStripOpen: (open) => set({ isTrafficStripOpen: open }),
+      // The strip holds the only control that stops a run, so a run stops with it.
+      setTrafficStripOpen: (open) => {
+        if (!open && get().sweep !== undefined) get().stopSweep();
+        set({ isTrafficStripOpen: open });
+      },
 
       setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),
     };

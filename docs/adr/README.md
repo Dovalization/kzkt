@@ -138,3 +138,4 @@ of a default.
 | 052 | A full target gets capacity, and not a timeout                               | `accepted`                                |
 | 053 | CI runs every check, and a pull request runs what its change can reach       | `accepted`                                |
 | 056 | An error is one object, and one function reads what was thrown               | `accepted`                                |
+| 057 | The index on disk never names a file without its content                     | `accepted`                                |

@@ -123,11 +123,15 @@ export const RegenerateName: Story = {
     const field = await page.findByRole("textbox", { name: "Title" });
     const before = (field as HTMLInputElement).value;
 
-    await userEvent.click(page.getByRole("button", { name: "Regenerate name" }));
+    const dice = page.getByRole("button", { name: "Regenerate name" });
+    await userEvent.click(dice);
 
     await waitFor(async () => {
       await expect(field).not.toHaveValue(before);
     });
     await expect((field as HTMLInputElement).value).toMatch(/^[A-Z][a-z]+ [a-z]+( \d+)?$/);
+    // The accessibility check reads the colours, and mid-fade the new name has none yet.
+    const animations = [...field.getAnimations(), ...dice.getAnimations({ subtree: true })];
+    await Promise.all(animations.map((animation) => animation.finished));
   },
 };

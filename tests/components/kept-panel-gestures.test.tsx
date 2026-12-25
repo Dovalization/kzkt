@@ -7,9 +7,10 @@ import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { buildProjector } from "@/board/projection";
-import { buildNodeSelection, createInteractionStore } from "@/board/store";
+import { buildEdgeSelection, buildNodeSelection, createInteractionStore } from "@/board/store";
 import { createDesignStore } from "@/design/store";
 
+import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -42,7 +43,7 @@ const WORKLOAD: WorkloadInput = {
   ],
 };
 
-const attach = () => {
+const attach = (edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map()) => {
   const interaction = createInteractionStore();
   const design = createDesignStore(DESIGN, WORKLOAD);
   const solution = solve(
@@ -67,7 +68,7 @@ const attach = () => {
     design,
     components: COMPONENT_REGISTRY,
     solution: () => solution,
-    edgeBadges: () => new Map(),
+    edgeBadges: () => edgeMarks,
     nodeFindings: () => new Map(),
     openFooterNodeIds: () => new Set(["api"]),
     onEdgeReleased: () => undefined,
@@ -121,8 +122,8 @@ afterEach(() => {
   delete mounted.cleanup;
 });
 
-const open = () => {
-  const board = attach();
+const open = (edgeMarks?: ReadonlyMap<string, readonly EdgeBadgeKind[]>) => {
+  const board = attach(edgeMarks);
   mounted.cleanup = board.cleanup;
   return board;
 };
@@ -149,6 +150,19 @@ describe("a panel that is kept open", () => {
     board.pressAt(10, 10);
 
     expect(board.interaction.getState().kept).toBeUndefined();
+  });
+
+  it("is the panel of its issue by Enter on an edge that has one", () => {
+    const board = open(new Map([["out", ["finding"]]]));
+    board.interaction.getState().setSelection(buildEdgeSelection("out"));
+
+    board.enter();
+
+    expect(board.interaction.getState().kept?.mark).toMatchObject({
+      kind: "edgeBadge",
+      edgeId: "out",
+      badge: "finding",
+    });
   });
 
   it("opens by Enter on the selected node, for the keyboard", () => {

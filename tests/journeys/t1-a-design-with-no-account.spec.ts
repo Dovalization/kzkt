@@ -32,7 +32,10 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
 
 const openLocationDialog = async (page: Page): Promise<void> => {
   const current = await page.title();
-  await page.locator("header").getByTitle(current.replace(" · KZKT", "")).click();
+  await page
+    .locator("header")
+    .getByRole("button", { name: current.replace(" · KZKT", ""), exact: true })
+    .click();
   await expect(locationDialog(page)).toBeVisible();
 };
 
