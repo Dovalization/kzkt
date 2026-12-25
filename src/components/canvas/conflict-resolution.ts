@@ -1,10 +1,11 @@
-import { AppFailure } from "@/shared/errors/app-failure";
+import { assertReadableVersion } from "@/components/canvas/design-file";
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
   ensureBranchAt,
   listBranches,
   readRemoteReachableOids,
+  readRemoteTrackingOid,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
@@ -65,8 +66,8 @@ export interface ConflictContext {
   hasRemote: boolean;
   branch: () => string;
   diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
-  /** Uncommitted work, which is the only thing taking theirs would destroy. */
-  isDirty: () => boolean;
+  /** Throws over uncommitted work, which is the only thing that taking theirs would destroy. */
+  assertNothingToLose: () => Promise<void>;
   hasReplayable: () => boolean;
   /**
    * Put the working tree's design back on the board.
@@ -79,6 +80,8 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
+  /** A step of git that writes over the files, and the board that follows it, in one turn. */
+  runFileChange: (step: () => Promise<unknown>) => Promise<void>;
   /**
    * Replay this copy's edits onto the given design text, reporting both.
    *
@@ -124,12 +127,14 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
     workspaceId,
     repositoryId,
+    designPath,
     author,
     hasRemote,
     branch,
     diverged,
-    isDirty,
+    assertNothingToLose,
     reloadFromDisk,
+    runFileChange,
     replayOnto,
     enqueue,
     clearDivergence,
@@ -154,24 +159,32 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     return name;
   };
 
+  /**
+   * The version that a reset takes, read before it. The remote can be past the version that the dialog
+   * compared, and one that nobody can read must not replace the files.
+   */
+  const readTheirs = async (): Promise<string | undefined> => {
+    const oid = await readRemoteTrackingOid(workspaceId, repositoryId, branch());
+    const text =
+      oid === undefined ? undefined : await readFileAt(workspaceId, repositoryId, oid, designPath);
+    assertReadableVersion(text, branch());
+    return text;
+  };
+
   return {
     async takeTheirs() {
       if (!hasRemote || diverged() === undefined) throw new Error(NO_OTHER_VERSION);
-      // The one thing it would destroy. Refused rather than confirmed — see
-      // the module note.
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        // The one thing it would destroy. Refused rather than confirmed — see the module note.
+        await assertNothingToLose();
+        await readTheirs();
         held.kept = await keepMineAside();
-        await resetToRemoteBranch(workspaceId, repositoryId, branch());
+        await runFileChange(() => resetToRemoteBranch(workspaceId, repositoryId, branch()));
         clearDivergence();
         await refresh();
       });
-
-      // The board follows the file, or the canvas would still be showing the
-      // version that was just replaced.
-      await reloadFromDisk();
 
       return { kept: held.kept };
     },
@@ -203,17 +216,21 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     async replayOntoTheirs() {
       const taken = diverged();
       if (taken === undefined) throw new Error(NO_OTHER_VERSION);
-      if (isDirty()) throw new AppFailure("uncommitted-changes", { branch: branch() });
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
-      const held: { kept: string | undefined } = { kept: undefined };
+      const held: { kept: string | undefined; theirs: string | undefined } = {
+        kept: undefined,
+        theirs: undefined,
+      };
       await enqueue(async () => {
+        await assertNothingToLose();
+        held.theirs = await readTheirs();
         held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });
 
-      const outcome = replayOnto(taken.text, taken.base?.text);
+      const outcome = replayOnto(held.theirs ?? taken.text, taken.base?.text);
       if (!outcome) {
         // Theirs is on disk already and the commit is on its backup, so the
         // state is take-theirs. Say so, rather than leave the dialog over a

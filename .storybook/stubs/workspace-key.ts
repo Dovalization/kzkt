@@ -10,4 +10,8 @@ const storyKey = crypto.subtle.importKey("raw", new Uint8Array(32).fill(7), "AES
 
 export const readWorkspaceKey = (): Promise<CryptoKey> => storyKey;
 
-export const clearWorkspaceKeys = (): boolean => false;
+export const holdsWorkspaceKey = (): boolean => false;
+
+export const clearWorkspaceKeys = (): void => {};
+
+export const forgetWorkspaceKeysForGood = (): void => {};

@@ -51,12 +51,18 @@ interface DirectedEdge extends InferredWorkloadEdge {
 const isIngress = (resource: K8sResource): resource is K8sIngressResource =>
   resource.kind === "Ingress";
 
-const findBackendServiceNames = (resources: readonly K8sResource[]): string[] =>
-  resources
-    .filter(isIngress)
-    .flatMap((ingress) => ingress.spec.rules ?? [])
+/**
+ * The Services that an Ingress sends requests to. Its default backend counts only where no rule
+ * names one: beside rules it takes the requests that match none of them, and often only says so.
+ */
+const listBackendServiceNames = ({ spec }: K8sIngressResource): string[] => {
+  const byRule = (spec.rules ?? [])
     .flatMap((rule) => rule.http?.paths ?? [])
-    .flatMap((path) => (path.backend?.service ? [path.backend.service.name] : []));
+    .flatMap(({ backend }) => (backend?.service ? [backend.service.name] : []));
+  if (byRule.length > 0) return byRule;
+
+  return spec.defaultBackend?.service ? [spec.defaultBackend.service.name] : [];
+};
 
 const isExposedService = (resource: K8sResource): resource is K8sServiceResource =>
   resource.kind === "Service" &&
@@ -68,9 +74,10 @@ const isExposedService = (resource: K8sResource): resource is K8sServiceResource
  * type `LoadBalancer` or `NodePort` states it.
  */
 const findExposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResource[] => {
-  const viaIngress = findBackendServiceNames(resources).flatMap((name) =>
-    findWorkloadsFor(name, resources),
-  );
+  const viaIngress = resources
+    .filter(isIngress)
+    .flatMap(listBackendServiceNames)
+    .flatMap((name) => findWorkloadsFor(name, resources));
   if (viaIngress.length > 0) return [...new Set(viaIngress)];
 
   return [
@@ -227,8 +234,7 @@ export function importManifests(
       replicas: workload.spec.replicas ?? 1,
       label: workload.metadata.name,
       provenance: {
-        // The default of a Deployment is a guess. A component that an image names is not.
-        ...(component.role === "service" ? { componentId: ASSUMED } : {}),
+        ...(component.isAssumed ? { componentId: ASSUMED } : {}),
         replicas: { source: "derived" },
       },
     });

@@ -64,6 +64,22 @@ describe("a tab, when another tab signs out", () => {
     expect(holdsWorkspaceKey()).toBe(false);
   });
 
+  // A sign-out whose answer was lost tells no tab, though the session can be gone.
+  it("that heard nothing leaves when it is next shown, where its session is gone", async () => {
+    const { holdsWorkspaceKey, readWorkspaceKey } = await openTab({ isForAccount: true });
+    await readWorkspaceKey("1001");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(openHomeFresh).not.toHaveBeenCalled();
+    answerFetch.mockImplementationOnce(() => Promise.resolve(Response.json(null)));
+
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(openHomeFresh).toHaveBeenCalled();
+    expect(holdsWorkspaceKey()).toBe(false);
+  });
+
   it("stays where it is for a visitor, whose designs are not the account's", async () => {
     await openTab({ isForAccount: false });
 

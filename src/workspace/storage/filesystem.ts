@@ -2,10 +2,12 @@ import "client-only";
 
 import FS from "@isomorphic-git/lightning-fs";
 
+import { DurableBackend } from "@/workspace/storage/durable-backend";
 import {
   createEncryptedBackend,
   type EncryptedBackend,
 } from "@/workspace/storage/encrypted-backend";
+import { createFileStore, type FileStore } from "@/workspace/storage/file-store";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
@@ -42,6 +44,30 @@ export const orWhenMissing =
 const filesystems = new Map<string, FS>();
 const encryptedBackends = new Map<string, EncryptedBackend>();
 
+/** The part of LightningFS that keeps the result of opening the files. */
+interface OpenedFiles {
+  _activate: () => Promise<void>;
+  _activationPromise: Promise<void> | null;
+}
+
+const createFilesystem = (storeName: string, db: EncryptedBackend | FileStore): FS => {
+  const options = { backend: new DurableBackend(), db };
+  const filesystem = new FS(storeName, options as FS.Options);
+
+  // It gives a failure to open the files to every later call too, and a second try can work.
+  const files: FS.PromisifiedFS & Partial<OpenedFiles> = filesystem.promises;
+  const open = files._activate?.bind(files);
+  files._activate = async () => {
+    try {
+      await open?.();
+    } catch (error) {
+      files._activationPromise = null;
+      throw error;
+    }
+  };
+  return filesystem;
+};
+
 export const getWorkspaceDatabaseName = (workspaceId: string): string =>
   workspaceId === SHARED_WORKSPACE_ID ? "kzkt-shared" : `kzkt-workspace-${workspaceId}`;
 
@@ -51,13 +77,13 @@ export const getWorkspaceFilesystem = (workspaceId: string): FS => {
 
   const storeName = getWorkspaceDatabaseName(workspaceId);
   if (workspaceId === SHARED_WORKSPACE_ID) {
-    const filesystem = new FS(storeName);
+    const filesystem = createFilesystem(storeName, createFileStore(storeName));
     filesystems.set(workspaceId, filesystem);
     return filesystem;
   }
 
   const store = createEncryptedBackend(storeName, () => readWorkspaceKey(workspaceId));
-  const filesystem = new FS(storeName, { db: store });
+  const filesystem = createFilesystem(storeName, store);
   filesystems.set(workspaceId, filesystem);
   encryptedBackends.set(workspaceId, store);
   return filesystem;
