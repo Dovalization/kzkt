@@ -961,6 +961,25 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * one-edit designs and the bench trees. No shipped design declares 0 replicas.
  *
  * The product owner signed off on 2026-12-25.
+ *
+ * ── The search for a retried wait finds a narrow step (signed off 2026-12-25) ──
+ *
+ * The Newton search ended at a small step, and on a narrow component of the
+ * mixture a step can be small where the level is still far. So the wait of a
+ * retried call could stop before that component, most of all where the times of
+ * the target are almost constant. The search now ends only where the level is
+ * within 10⁻³ too. MODEL.md §8 item 59.
+ *
+ * What moved: 735 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic, and most of them by very little. Against an exact search of the
+ * same formula, 276 settled solves were more than 1% off, and 70 are now. 206 came
+ * closer, and none went further away. One median goes from 900 s to 3,600 s. The
+ * error went both ways, also the way that is not safe.
+ *
+ * Nothing in this file moved, and none of 23,660 solves of the starters, the
+ * one-edit designs and the bench trees.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();

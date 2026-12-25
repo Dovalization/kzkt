@@ -168,6 +168,9 @@ const getMixtureAt = (wait: number, components: readonly FittedComponent[]): Mix
 
 const NEWTON_MAX_ITERATIONS = 40;
 
+/** On a narrow component a step can be small where the level is still far, so both have to be. */
+const NEWTON_MAX_RESIDUAL = 1e-3;
+
 /**
  * A point mass is its own quantile; a mass at zero has no start to offer and
  * the midpoint is used. Whatever comes back is clamped into the bracket by the
@@ -217,7 +220,9 @@ const solveLevel = (
     const isNewtonStepTaken =
       newtonAt > low && newtonAt < high && Math.abs(newtonStep) < Math.abs(search.lastStep) / 2;
 
-    if (isNewtonStepTaken && Math.abs(newtonStep) <= tolerance) return newtonAt;
+    const hasConverged =
+      Math.abs(newtonStep) <= tolerance && Math.abs(residual) <= NEWTON_MAX_RESIDUAL;
+    if (isNewtonStepTaken && hasConverged) return newtonAt;
     if (search.iterations + 1 >= NEWTON_MAX_ITERATIONS) return low;
 
     return advanceSearch({
