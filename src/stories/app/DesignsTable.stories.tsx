@@ -95,9 +95,9 @@ export const Designs: Story = {
     const [nodeCount] = canvas.getAllByText(/^\d+ nodes?$/);
     if (!nodeCount) throw new Error("each design should have its node count");
     await expect(getComputedStyle(nodeCount).fontFamily).toBe(
-      getComputedStyle(canvas.getAllByText("just now")[0] ?? nodeCount).fontFamily,
+      getComputedStyle(canvas.getAllByText("Just now")[0] ?? nodeCount).fontFamily,
     );
-    await expect(canvas.getAllByText("just now").length).toBeGreaterThan(0);
+    await expect(canvas.getAllByText("Just now").length).toBeGreaterThan(0);
     await expect(canvas.queryByRole("link", { name: "Cloned elsewhere" })).toBeNull();
   },
 };

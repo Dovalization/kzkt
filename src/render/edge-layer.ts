@@ -27,6 +27,7 @@ import {
 } from "./flow-dashes";
 import { getThemeColour, IDLE_ALPHA, PALETTE } from "./theme";
 
+import type { AttachmentsFor } from "./edge-attachment-cache";
 import type { RenderableNode } from "./graph-layer";
 import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
@@ -352,14 +353,14 @@ export const renderEdges = (
   solvedReplicaCounts: ReadonlyMap<string, number>,
   solution?: SolveResult,
   elapsedSeconds = 0,
+  attachmentsFor: AttachmentsFor = (current) =>
+    resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 ): void => {
   graphics.clear();
 
-  const getEndpoint = (nodeId: string) => byId.get(nodeId);
-
   const attachments = toDrawnAttachments(
     design,
-    resolveEdgeAttachments(design, getEndpoint),
+    attachmentsFor(design),
     getFooterDrop,
     solvedReplicaCounts,
   );
@@ -581,12 +582,12 @@ export const buildEdgeBadges = (
   getFooterDrop: (nodeId: string) => number,
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
   solvedReplicaCounts: ReadonlyMap<string, number>,
+  attachmentsFor: AttachmentsFor = (current) =>
+    resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 ): EdgeBadge[] => {
-  const getEndpoint = (nodeId: string) => byId.get(nodeId);
-
   const attachments = toDrawnAttachments(
     design,
-    resolveEdgeAttachments(design, getEndpoint),
+    attachmentsFor(design),
     getFooterDrop,
     solvedReplicaCounts,
   );

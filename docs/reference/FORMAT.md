@@ -345,14 +345,14 @@ because of it.
 | Key            | Type             | Written when                         |
 | -------------- | ---------------- | ------------------------------------ |
 | `title`        | string           | never by KZKT — `title` is top-level |
-| `description`  | string           | when a design starts from a starter  |
+| `description`  | string           | when a person writes it              |
 | `author`       | string           | never by KZKT                        |
 | `license`      | string           | never by KZKT                        |
 | `tags`         | array of strings | never by KZKT                        |
 | `writtenBy`    | string           | on conversion by `kzkt fmt`, §8.4    |
 | `migratedFrom` | string           | on conversion by `kzkt fmt`, §8.4    |
 
-`description` holds the title of the starter that the design began from. It is text for a person, and a
+`description` is text that a person writes. A writer takes the key out for a blank text. It is text for a person, and a
 reader MUST NOT use it to decide anything. A reader that does not know the key drops it (§4.6), and the
 design stays valid, so the key does not change the version.
 

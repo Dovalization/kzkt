@@ -1,9 +1,10 @@
 "use client";
 
-import { cloneElement, type ReactElement, type ReactNode, useId } from "react";
+import { cloneElement, type ReactElement, type ReactNode, useContext, useId } from "react";
 
 import { cn } from "@/shared/utils/cn";
 
+import { PlainNamesContext } from "./plain-names";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
 import type { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
@@ -32,11 +33,13 @@ const allowEscape = (_isOpen: boolean, details: TooltipPrimitive.Root.ChangeEven
  */
 export function Noted({ note, render, shouldPassEscape, className, children }: NotedProps) {
   const noteId = useId();
+  const isPlain = useContext(PlainNamesContext);
   const isNoted = note !== undefined;
   const trigger = render ?? (
     <span tabIndex={0} className={cn("rounded-sm focus-ring", className)} />
   );
 
+  if (isPlain) return <span className={className}>{children}</span>;
   if (!isNoted) {
     // The element stays what it is, a button stays a button, with no note to open.
     if (render) return cloneElement(render, undefined, children);
