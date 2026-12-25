@@ -110,3 +110,16 @@ describe("the remembered branch, after a rename", () => {
     expect(readRememberedBranch(keyFor("checkout-v2.design.yaml"))).toBeUndefined();
   });
 });
+
+describe("the recent designs, after a design is opened again", () => {
+  it("lists it once, as the newest", () => {
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 1);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "payments", 2);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 3);
+
+    expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
+      { repositoryId: REPOSITORY, design: "checkout", openedAtMs: 3 },
+      { repositoryId: REPOSITORY, design: "payments", openedAtMs: 2 },
+    ]);
+  });
+});
