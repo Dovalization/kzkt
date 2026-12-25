@@ -1,13 +1,21 @@
+import { buildEdgeAttachments } from "@/board/edge-attachments";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { getCardBounds } from "@/board/node-geometry";
+import { buildProjector } from "@/board/projection";
+import { components } from "@/components/canvas/registry";
 
+import type { OpeningGeometry } from "./opening-film";
 import type { BoardLight } from "@/board/light";
-import type { Camera, ScreenSize, WorldRect } from "@/board/projection";
+import type { Camera, Point, ScreenSize, WorldRect } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 /** The stops of the page, in order: the hero, the three moments of the board demo, the ending. */
 export const STOP_COUNT = 5;
 export const DEMO_STOPS = [1, 2, 3] as const;
 export const END_STOP_INDEX = 4;
+
+/** The page's grid, the same as the board's at the board's own alpha, in percent; minor lines go when they crowd. */
+export const GRID_ALPHA = { major: 20, minor: 24 };
 
 /** Below this width the text sits above the board rather than beside it. */
 const NARROW_PX = 760;
@@ -350,4 +358,37 @@ export const toShadeBackground = (shade: Shade): string => {
   const top = `linear-gradient(${toGround(82)} 0, ${toGround(62)} 70px, ${toGround(20)} 140px, transparent 200px)`;
   const bottom = `linear-gradient(0deg, ${toGround(82)} 0, ${toGround(62)} 66px, ${toGround(20)} 133px, transparent 190px)`;
   return `${top}, ${bottom}, ${oval}`;
+};
+
+/**
+ * Where the board draws each card and edge with this camera, in viewport pixels, for a board whose
+ * top left corner is at `origin` on the page.
+ */
+export const getDrawnPlaces = (
+  design: Design,
+  entryNodeId: string,
+  camera: Camera,
+  { origin, screen }: { origin: Point; screen: ScreenSize },
+): OpeningGeometry => {
+  const projector = buildProjector(camera, screen);
+  const toPage = (point: Point) => {
+    const projected = projector.project(point);
+    return { x: origin.x + projected.x, y: origin.y + projected.y };
+  };
+  const cards = Object.fromEntries(
+    Object.entries(design.layout ?? {}).map(([id, position]) => {
+      const bounds = getCardBounds(position);
+      const topLeft = toPage({ x: bounds.minX, y: bounds.maxY });
+      const bottomRight = toPage({ x: bounds.maxX, y: bounds.minY });
+      return [id, { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y }];
+    }),
+  );
+  const attachments = buildEdgeAttachments(design, components);
+  const edges = design.edges.flatMap((edge) => {
+    const attachment = attachments.get(edge.id);
+    if (!attachment) return [];
+    const points = buildEdgePath(attachment.from, attachment.to, attachment).map(toPage);
+    return [{ id: edge.id, from: edge.from.nodeId, to: edge.to.nodeId, points }];
+  });
+  return { entryNodeId, cards, edges };
 };
