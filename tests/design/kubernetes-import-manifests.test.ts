@@ -512,6 +512,21 @@ describe("importManifests gives the client one front door (A50)", () => {
     expect(entry).not.toHaveProperty("provenance");
   });
 
+  describe("an Ingress", () => {
+    const listSkipped = (...documents: string[]) =>
+      importManifests(createIdFactory(), documents.join("\n---\n")).skipped.map(
+        ({ label }) => label,
+      );
+
+    it("is the call of the client, and is not skipped, where it names a placed workload", () => {
+      expect(listSkipped(service("api"), ingressTo("api"))).toEqual([]);
+    });
+
+    it("is listed as skipped where it names no workload that is on the board", () => {
+      expect(listSkipped(service("api"), ingressTo("gone"))).toEqual(["Ingress/public"]);
+    });
+  });
+
   describe("with an Ingress that has a default backend", () => {
     const withDefault = (ingress: string, name: string) =>
       ingress.replace("spec:\n", `spec:\n  defaultBackend:\n    service:\n      name: ${name}\n`);
