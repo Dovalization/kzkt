@@ -20,7 +20,7 @@ const NO_LONGER_FITS = {
   type: "info" as const,
 };
 
-const repairSlip = (store: DesignStore, slip: FileSlip): void => {
+const applyNearestName = (store: DesignStore, slip: FileSlip): void => {
   if (!setNearestNameOn(store, slip)) toast.add(NO_LONGER_FITS);
 };
 
@@ -55,7 +55,7 @@ export const useFileSlips = (
             ? {
                 children: repairLabel,
                 onClick: () => {
-                  repairSlip(store, slip);
+                  applyNearestName(store, slip);
                 },
               }
             : {
@@ -74,7 +74,7 @@ export const useFileSlips = (
     setShown((rows) => rows.filter((row) => row !== slip));
   };
   const handleRepair = (slip: FileSlip) => {
-    repairSlip(store, slip);
+    applyNearestName(store, slip);
     removeRow(slip);
   };
   const handleEntryChange = (slip: FileSlip, nodeId: string) => {
