@@ -397,7 +397,9 @@ export const PointerFromOwnErrorRateToTheFoot: Story = {
 export const PointerFromIfThisDiesToTheFoot: Story = {
   play: async () => {
     const reached = await reachTheFootOfThePanel({
-      findOpener: () => findStillMark(/^If it goes down/),
+      // The row that has its answer. A row still at work has another name, which the hover waits
+      // for until the story runs out of time.
+      findOpener: () => findStillMark(/^If it goes down: .+ (goes|go) down$/),
       panel: "If it goes down",
       // A stop here takes the story past its time limit: the board draws the nodes that go down.
       crossThePanel: (input, from, to) => movePointerWithoutAStop(input, from, to),
