@@ -8,7 +8,6 @@ import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipel
 import { toSourceNodeIds } from "kzkt/simulation/workload";
 
 import { zoomCamera } from "@/board/camera";
-import { findCrowdings } from "@/board/clearance";
 import { buildSolvedReplicaCounts, toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -27,13 +26,11 @@ import { buildFittedCamera } from "@/board/fit-to-design";
 import { getGroupKindsById } from "@/board/group-kinds";
 import { createFooterHold, type FooterHold } from "@/board/interaction/footer-hold";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
-import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
 import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { resolvePositions } from "@/board/layout";
 import { collectNodesWithBadges } from "@/board/node-badges";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
-import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
 import { buildNodeMarks } from "@/board/status-explanations";
@@ -44,10 +41,16 @@ import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
 import { type PendingConnection } from "@/render/graph-layer";
-import { HELD_CARD_ID } from "@/render/held-card";
 import { animatesOnOpen, isSoftwareRendererName } from "@/render/software-renderer";
 
 import { BoardContextMenu } from "./board-context-menu";
+import {
+  buildMovedBoard,
+  getHeldComponent,
+  getHeldEdgeId,
+  getMarqueeRect,
+  isHoldingSomething,
+} from "./board-gesture";
 import { readAnimateOnOpenChoice } from "./board-preferences";
 import { useBottomPanel } from "./bottom-panel";
 import { ComponentPalette } from "./component-palette";
@@ -69,7 +72,6 @@ import { useReframeOnPanelChoice } from "./use-reframe-on-panel-choice";
 import { useReframeOnStripToggle } from "./use-reframe-on-strip-toggle";
 import { WaitsOnTooltip } from "./waits-on-tooltip";
 
-import type { SnapStep } from "@/board/grid";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture } from "@/board/store";
@@ -99,19 +101,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * the click rather than after it (N4) — and the answer is the same `findCrowdings`
  * the click itself will ask, so the mark and the refusal cannot disagree.
  */
-const heldComponent = (
-  gesture: Gesture,
-  design: Design,
-): { component: string; at: Point; isRefused: boolean } | undefined =>
-  gesture.kind === "placement"
-    ? {
-        component: gesture.component,
-        at: gesture.at,
-        isRefused:
-          findCrowdings(resolvePositions(design), new Map([[HELD_CARD_ID, gesture.at]])).length > 0,
-      }
-    : undefined;
-
 /**
  * `?targets=<n>` grows the board's small marks, for driving it from a script.
  *
@@ -123,83 +112,6 @@ const readTargetScale = () => {
   const asked = new URLSearchParams(window.location.search).get("targets");
   setTargetScale(asked === null ? 1 : Number(asked));
 };
-
-/**
- * What the board SHOWS while a selection is moved, which is not what the
- * document says.
- *
- * A move writes nothing until it lands, so the arrangement the drop would leave
- * exists only here: the design is rebuilt with the moved cards at their
- * landing and lifted above everything, and the eight readers that take positions
- * from a design — edges, group panels, edge labels, highlights — follow it
- * without knowing a gesture is running.
- *
- * `isRefused` is the same `findCrowdings` the release itself will ask, so the red
- * the user sees and the refusal they get cannot disagree.
- */
-const buildMovedBoard = (
-  gesture: Gesture,
-  document: Design,
-  step: SnapStep,
-): Pick<BoardViewState, "design" | "move"> => {
-  if (gesture.kind !== "move") return { design: document, move: undefined };
-
-  const landing = buildLandingPositions(gesture, gesture.travel, step);
-  if (landing.size === 0) return { design: document, move: undefined };
-
-  return {
-    design: withMovedNodes(document, landing, step),
-    move: {
-      nodeIds: new Set(landing.keys()),
-      isRefused: findCrowdings(resolvePositions(document), landing).length > 0,
-    },
-  };
-};
-
-/**
- * Whether an END is looking for a side to land on.
- *
- * `pending` is not the same question: it is also set while a chosen component
- * follows the pointer, and there the click PLACES the node — so a card offering
- * its ports as targets would take that click. `pickAt` gates on the same two
- * gestures, which is what keeps the dots the eye sees and the targets the
- * pointer takes one set.
- */
-/**
- * Whether the board is holding something the document does not have yet.
- *
- * All three gestures that put something in the air: a new edge pulled from a
- * port, an end lifted off an existing one, and a component held from the
- * palette. What it gates is that the board draws the arrangement the drop
- * WOULD leave rather than the one it has.
- *
- * It was two predicates under two names — `isConnecting` on the hit test's side
- * and `isAiming` on the renderer's — computing the identical expression in two
- * files. One concept spelled two ways across exactly the two halves that have
- * to agree about what is drawn and what is hittable is the drift `BoardShowing`
- * exists to stop.
- */
-const isHoldingSomething = (gesture: Gesture): boolean =>
-  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "placement";
-
-/**
- * The edge whose own line is hidden while one of its ends is being held.
- *
- * Two gestures hold one, not one: the end follows the pointer, and then — if it
- * was let go over empty board — it follows the held card of the node the palette
- * was asked for. Missing the second left the old connection drawn beside the
- * one being aimed, which is the thing hiding it exists to prevent.
- */
-const heldEdgeId = (gesture: Gesture): string | undefined => {
-  if (gesture.kind === "edgeEnd") return gesture.edgeId;
-
-  return gesture.kind === "placement" ? gesture.from?.repoints?.edgeId : undefined;
-};
-
-const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
-  gesture.kind === "marquee"
-    ? toScreenRect(gesture.startScreenPoint, gesture.currentScreenPoint)
-    : undefined;
 
 /**
  * What the board draws while an end is in the air: the line, and the design it would leave behind.
@@ -429,7 +341,26 @@ const fitToDesign = (
   return buildFittedCamera(camera, design, screen, covered);
 };
 
-export function Board() {
+interface BoardProps {
+  /** False for a board to watch: no pointer or keyboard controls, and no panels over it. */
+  isInteractive?: boolean;
+  /** No drawn ground, so the page's own background shows through the board. */
+  isGroundless?: boolean;
+  /** One large figure per card where the cards are too small for their rows. */
+  showsHeadline?: boolean;
+  /** The camera for the board's box, read again whenever the box changes size. */
+  buildCamera?: (host: HTMLElement) => Camera;
+  /** Called once, after the first frame is drawn. */
+  onFirstFrame?: () => void;
+}
+
+export function Board({
+  isInteractive = true,
+  isGroundless = false,
+  showsHeadline = false,
+  buildCamera,
+  onFirstFrame,
+}: BoardProps = {}) {
   const hostRef = useRef<HTMLDivElement>(null);
   useInspectorClearance(hostRef);
   const isMobile = useSidebarIfProvided()?.isMobile ?? false;
@@ -766,7 +697,8 @@ export function Board() {
       buildProjector(camera, { width: host.clientWidth, height: host.clientHeight });
     const requestRender = () => view.current?.requestRender();
 
-    const pending = createBoardView(host).then((created) => {
+    const viewOptions = { isGroundless, showsHeadline, ...(onFirstFrame ? { onFirstFrame } : {}) };
+    const pending = createBoardView(host, viewOptions).then((created) => {
       if (!active.current) return created;
 
       view.current = created;
@@ -790,7 +722,9 @@ export function Board() {
       // as a broken board rather than as a camera. Refitting on every insertion
       // would be the opposite mistake, taking the camera away from someone who
       // put it where they wanted it, so this happens once, at open.
-      const framed = fitToDesign(camera, openingDesign, host, panelHeightRef.current);
+      const framed = buildCamera
+        ? buildCamera(host)
+        : fitToDesign(camera, openingDesign, host, panelHeightRef.current);
       if (framed) {
         framedCameraRef.current = framed;
         interaction.getState().setCamera(framed);
@@ -815,7 +749,7 @@ export function Board() {
         openFooterNodeIds: openFootersRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        marquee: marqueeRect(gesture),
+        marquee: getMarqueeRect(gesture),
         ...aimingState(
           gesture,
           designStore,
@@ -825,9 +759,9 @@ export function Board() {
           solvedReplicaCountsRef.current,
         ),
         isHoldingSomething: isHoldingSomething(gesture),
-        heldEdgeId: heldEdgeId(gesture),
+        heldEdgeId: getHeldEdgeId(gesture),
         candidateNodeId: getCandidateNode(gesture),
-        heldCard: heldComponent(gesture, designStore.getState().design),
+        heldCard: getHeldComponent(gesture, designStore.getState().design),
         move: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -879,7 +813,7 @@ export function Board() {
       const projector = toProjector(state.camera);
 
       update({
-        marquee: marqueeRect(state.gesture),
+        marquee: getMarqueeRect(state.gesture),
         ...aimingState(
           state.gesture,
           designStore,
@@ -889,54 +823,58 @@ export function Board() {
           solvedReplicaCountsRef.current,
         ),
         isHoldingSomething: isHoldingSomething(state.gesture),
-        heldEdgeId: heldEdgeId(state.gesture),
+        heldEdgeId: getHeldEdgeId(state.gesture),
         candidateNodeId: getCandidateNode(state.gesture),
-        heldCard: heldComponent(state.gesture, designStore.getState().design),
+        heldCard: getHeldComponent(state.gesture, designStore.getState().design),
         ...showing(),
       });
     });
 
-    const detachControls = attachViewportControls({
-      host,
-      interaction,
-      design: designStore,
-      components: components,
-      // The same ref the renderer draws from, so the pointer and the eye cannot be
-      // looking at two different solve results.
-      solution: () => solutionRef.current,
-      // Likewise: the discs the pointer can hit are exactly the ones being drawn,
-      // in exactly the order they were drawn in.
-      edgeBadges: () => edgeBadgesRef.current,
-      getEdgeAnnotationIcons: () => viewRef.current?.getEdgeAnnotationIcons() ?? new Map(),
-      // The badge row's length depends on it, and the pointer counts those marks.
-      nodeFindings: () => nodeFindingsRef.current,
-      // The footers the board draws open, so the bottom dot is hit where it is drawn.
-      openFooterNodeIds: () => openFootersRef.current,
-      onEdgeReleased: (at) => {
-        // The edge is asking what it should reach, and the palette answers. The
-        // gesture is left standing, so the dangling line stays drawn under it.
-        interaction.getState().setPaletteOpen(true, at);
-      },
-      onBareBoardDoubleClicked: (at) => {
-        interaction.getState().setPaletteOpen(true, at);
-      },
-      onPlaced: placeHeld,
-      /*
-       * N4's refusal, said where the board can say things.
-       *
-       * A toast rather than a mark on the held card, because the reason is a
-       * sentence and the held card is already carrying the answer to "where". The
-       * card stays in hand either way — the gesture does not end — so this is
-       * the only thing that tells somebody why their click did nothing.
-       */
-      onRefused: (reason) => {
-        toast.add({ description: reason, type: "warning" });
-      },
-    });
+    const detachControls = !isInteractive
+      ? () => {}
+      : attachViewportControls({
+          host,
+          interaction,
+          design: designStore,
+          components: components,
+          // The same ref the renderer draws from, so the pointer and the eye cannot be
+          // looking at two different solve results.
+          solution: () => solutionRef.current,
+          // Likewise: the discs the pointer can hit are exactly the ones being drawn,
+          // in exactly the order they were drawn in.
+          edgeBadges: () => edgeBadgesRef.current,
+          getEdgeAnnotationIcons: () => viewRef.current?.getEdgeAnnotationIcons() ?? new Map(),
+          // The badge row's length depends on it, and the pointer counts those marks.
+          nodeFindings: () => nodeFindingsRef.current,
+          // The footers the board draws open, so the bottom dot is hit where it is drawn.
+          openFooterNodeIds: () => openFootersRef.current,
+          onEdgeReleased: (at) => {
+            // The edge is asking what it should reach, and the palette answers. The
+            // gesture is left standing, so the dangling line stays drawn under it.
+            interaction.getState().setPaletteOpen(true, at);
+          },
+          onBareBoardDoubleClicked: (at) => {
+            interaction.getState().setPaletteOpen(true, at);
+          },
+          onPlaced: placeHeld,
+          /*
+           * N4's refusal, said where the board can say things.
+           *
+           * A toast rather than a mark on the held card, because the reason is a
+           * sentence and the held card is already carrying the answer to "where". The
+           * card stays in hand either way — the gesture does not end — so this is
+           * the only thing that tells somebody why their click did nothing.
+           */
+          onRefused: (reason) => {
+            toast.add({ description: reason, type: "warning" });
+          },
+        });
 
     // Window-scoped, because nothing on the board can hold focus — a listener
     // on the host would never fire.
-    const detachKeys = attachKeyboardControls({ interaction, design: designStore, components });
+    const detachKeys = !isInteractive
+      ? () => {}
+      : attachKeyboardControls({ interaction, design: designStore, components });
 
     /*
      * The HOST, not the window.
@@ -952,7 +890,17 @@ export function Board() {
      * which costs one no-op resize and removes the case where a board mounted
      * at the wrong size never hears anything at all.
      */
-    const onResize = () => view.current?.resize();
+    const onResize = () => {
+      if (buildCamera) {
+        const reframed = buildCamera(host);
+        framedCameraRef.current = reframed;
+        interaction.getState().setCamera(reframed);
+        view.current?.resize();
+        view.current?.renderNow();
+        return;
+      }
+      view.current?.resize();
+    };
     const watchHost = new ResizeObserver(onResize);
     watchHost.observe(host);
 
@@ -966,7 +914,18 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, placeHeld]);
+  }, [
+    designStore,
+    interaction,
+    placeHeld,
+    isInteractive,
+    isGroundless,
+    showsHeadline,
+    buildCamera,
+    onFirstFrame,
+  ]);
+
+  if (!isInteractive) return <div className="board" ref={hostRef} />;
 
   return (
     <BoardContextMenu hostRef={hostRef}>

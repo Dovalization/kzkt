@@ -46,7 +46,7 @@ import {
   renderIcons,
 } from "./type-icons";
 
-import type { BoardView, BoardViewState } from "./board-view-state";
+import type { BoardView, BoardViewOptions, BoardViewState } from "./board-view-state";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 
@@ -81,14 +81,19 @@ interface LoopState extends BoardViewState {
   lastFrameAt: number | undefined;
 }
 
-export const createBoardView = async (host: HTMLElement): Promise<BoardView> => {
+export const createBoardView = async (
+  host: HTMLElement,
+  options: BoardViewOptions = {},
+): Promise<BoardView> => {
   await waitForTheme();
 
   const app = new Application();
   await app.init({
     resizeTo: host,
     antialias: true,
-    background: getThemeColour("canvas-field"),
+    // Black at no alpha: the buffer is premultiplied, so a colour at alpha zero would ADD itself.
+    background: options.isGroundless === true ? 0x000000 : getThemeColour("canvas-field"),
+    backgroundAlpha: options.isGroundless === true ? 0 : 1,
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     preference: "webgl",
@@ -238,6 +243,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     lastFrameAt: undefined,
   };
 
+  const firstFrame = { isDrawn: false };
+
   const renderFrame = (timestamp: number): void => {
     loop.frame = 0;
     // A frame can still be in flight when the host unmounts — React's strict
@@ -286,7 +293,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * can disagree with the first.
      */
     const tier = toDetailTier(loop.camera.zoom);
-    renderBoard(board, projector, loop.camera, screen);
+    if (options.isGroundless === true) board.clear();
+    else renderBoard(board, projector, loop.camera, screen);
 
     if (loop.design) {
       renderGroups(
@@ -600,7 +608,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    renderLabels(getStage, labelPool, projector, renderables, tier);
+    renderLabels(getStage, labelPool, projector, renderables, tier, options.showsHeadline === true);
 
     renderOverlay(
       overlay,
@@ -611,6 +619,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
     renderLinkedMarker(linkedMarker, loop.linkedMarker);
     app.render();
+    if (!firstFrame.isDrawn) {
+      firstFrame.isDrawn = true;
+      options.onFirstFrame?.();
+    }
 
     // Any clock can want the next frame. The hover and footer eases are the ones that
     // run on a stopped board, which is what makes them visible at all.
@@ -645,6 +657,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // the new size instead of the old one.
       app.resize();
       requestRender();
+    },
+    renderNow: () => {
+      if (loop.destroyed) return;
+      if (loop.frame !== 0) cancelAnimationFrame(loop.frame);
+      loop.frame = 0;
+      renderFrame(performance.now());
     },
     destroy: () => {
       loop.destroyed = true;
