@@ -68,7 +68,7 @@ const drawEdges = (getEdgeLight?: (edgeId: string) => number): RecordedCall[] =>
     () => 0,
     new Map(),
     solution,
-    0,
+    undefined,
     getEdgeLight,
   );
   return calls;

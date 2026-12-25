@@ -12,6 +12,7 @@ import { removeRecentDesigns, writeRecentDesign } from "@/workspace/storage/rece
 import { writeFile } from "@/workspace/storage/working-tree";
 import { copyRepository, removeRepository } from "@/workspace/storage/workspace";
 
+import type { RepositoryHome } from "@/app/scenes";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 
@@ -50,7 +51,7 @@ export const useChangeDesignStore = (): ((
     // Read from the home that the move is given, which a rename just before may have changed.
     const moved = { isSourceKept: false, address: "" };
 
-    const outcome = await repository.moveToStore(change, async (from) => {
+    const moveFiles = async (from: RepositoryHome) => {
       const { workspaceId, repositoryId, designPath } = from;
       const name = toDesignName(designPath);
       const address = sceneHref.localDesign(to.addressSegment, name);
@@ -63,7 +64,7 @@ export const useChangeDesignStore = (): ((
       const { design, workload } = store.getState();
       await writeFile(to.workspaceId, repositoryId, designPath, buildDesignFile(design, workload));
       writeRecentDesign(to.workspaceId, repositoryId, name, Date.now());
-      if (change === "copy") return from;
+      if (change === "copy") return;
 
       moveRememberedBranch(
         { workspaceId, repositoryId, designPath },
@@ -72,7 +73,10 @@ export const useChangeDesignStore = (): ((
       window.history.replaceState(null, "", `${address}${window.location.search}`);
       moved.isSourceKept = !(await removeRepository(workspaceId, repositoryId));
       if (!moved.isSourceKept) removeRecentDesigns(workspaceId, repositoryId);
-      return { ...from, workspaceId: to.workspaceId };
+    };
+    const outcome = await repository.moveToStore(change, {
+      findTarget: (from) => (change === "copy" ? from : { ...from, workspaceId: to.workspaceId }),
+      moveFiles,
     });
 
     if (outcome.kind !== "moved") return { kind: "failed", error: toMoveError(outcome) };

@@ -1,8 +1,9 @@
 "use client";
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
+import { splitLatency } from "kzkt/simulation/figure-format";
 
-import { ERROR_FLOOR, formatAnsweredRate, splitLatency } from "@/shared/lib/format";
+import { ERROR_FLOOR, formatAnsweredRate } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "./solution-provider";
 

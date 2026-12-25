@@ -91,7 +91,7 @@ export const syncAndSend = async (repository: BoundRepository): Promise<void> =>
     // A refusal is not a reason to try the other direction: it means the branch moved under work
     // that is still here, which is what a push would be rejected for as well. The conflict dialog
     // opens on a divergence and says why, so no toast over it. A refusal with no dialog needs one.
-    if (taken === "diverged") return;
+    if (taken === "diverged" || taken === "stopped") return;
     if (taken === "refused") {
       toast.add(buildRefusal(repository.snapshot));
       return;

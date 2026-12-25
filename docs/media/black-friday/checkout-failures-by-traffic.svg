@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" role="img" aria-labelledby="t d">
 <title id="t">Share of checkouts that fail, 5× to 10× traffic</title>
-<desc id="d">On the payment provider's default limit, checkout failures stay near zero until 6.5× traffic, then reach ≈19% at the 8.3× Black Friday peak and 36.3% at 10×. With the limit raised to 250 a second they stay near zero until the cart store gives way at 8.5×, and reach 15.5% at 10×. The share of all requests that fail is ≈0% at the peak and 3.4% at 10×. Above 8.5× the figures rest on rule-of-thumb rates.</desc>
+<desc id="d">On the payment provider's default limit, checkout failures stay near zero until 6.5× traffic, then reach ≈19% at the 8.3× Black Friday peak and 36.3% at 10×. With the limit raised to 250 a second they stay near zero until the cart store breaks at 8.5×, and reach 15.5% at 10×. The share of all requests that fail is ≈0% at the peak and 3.4% at 10×. Above 8.5× the figures rest on rule-of-thumb rates.</desc>
 <style>
 svg{--surface:#ffffff;--ink:#191919;--ink-2:#666666;--grid:#e6e6e6;--band:#f2f2f2;--s1:#257de0;--s2:#f47230;--s3:#00b894}
 @media (prefers-color-scheme:dark){svg{--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;--grid:#333333;--band:#242424;--s1:#338ced;--s2:#e76624;--s3:#00a888}}

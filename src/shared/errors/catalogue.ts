@@ -133,7 +133,8 @@ export const CATALOGUE = {
   },
   /** The file of a version is there, and this build cannot read it. */
   "version-unreadable": {
-    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeReason: ({ branch, gitProviderName }) =>
+      `The version of ${branch} on ${gitProviderName} cannot be read.`,
     writeNextStep: () => "Repair the file in the repository, then try again.",
     actions: ["open-on-git-provider", "retry"],
   },
@@ -199,6 +200,23 @@ export const CATALOGUE = {
   "name-taken": {
     writeReason: ({ designName }) => `There is a design called ${designName} already.`,
     writeNextStep: () => "Give this one another name.",
+    actions: ["retry"],
+  },
+  /** The files of a copy are shared by its designs, and a switch of branch writes over all of them. */
+  "other-design-uncommitted": {
+    writeReason: ({ designName }) => `Your changes to ${designName} are not committed.`,
+    writeNextStep: () => "Open that design and commit them, then try again.",
+    actions: ["commit", "retry"],
+  },
+  /** Both sides changed a design that is not the one on the board. */
+  "other-design-differs": {
+    writeReason: ({ designName }) => `Both sides changed another design, ${designName}.`,
+    writeNextStep: () => "Open that design and choose a version, then sync again.",
+    actions: ["retry"],
+  },
+  "open-in-another-tab": {
+    writeReason: ({ designName }) => `A design called ${designName} is open in another tab.`,
+    writeNextStep: () => "Close it there, then try again.",
     actions: ["retry"],
   },
   "storage-full": {

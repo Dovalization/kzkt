@@ -9,6 +9,7 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +17,6 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
-import { listFigureMoves } from "@/components/canvas/fix-figures";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
@@ -299,7 +299,7 @@ describe("a fix that moves no figure at this traffic", () => {
 
     expect(within(dialog).queryByText("Nothing else changes.")).toBeNull();
     expect(dialog).toHaveTextContent(
-      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at \d+(\.\d)?%\. The limit is Order ledger\./,
+      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at \d+(\.\d)?%\. The bottleneck is Order ledger\./,
     );
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Order ledger" }));
@@ -315,7 +315,7 @@ describe("a fix that moves no figure at this traffic", () => {
     });
 
     expect(dialog).toHaveTextContent(/A timeout puts an end to a wait/);
-    expect(dialog).not.toHaveTextContent(/Errors stay at|The limit is/);
+    expect(dialog).not.toHaveTextContent(/Errors stay at|The bottleneck is/);
   });
 });
 

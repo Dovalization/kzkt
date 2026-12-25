@@ -1,4 +1,4 @@
-import { roundedLatencyMs } from "@/shared/lib/format";
+import { getRoundedLatencyMs } from "kzkt/simulation/figure-format";
 
 import type { Edge } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
@@ -202,6 +202,6 @@ export const buildEdgeAnnotations = (edge: Edge): EdgeAnnotation[] => [
    * board for a statement with no content.
    */
   ...(edge.networkMs
-    ? [{ key: "network" as const, text: `+${roundedLatencyMs(edge.networkMs)}ms` }]
+    ? [{ key: "network" as const, text: `+${getRoundedLatencyMs(edge.networkMs)}ms` }]
     : []),
 ];

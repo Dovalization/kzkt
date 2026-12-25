@@ -41,6 +41,10 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 `kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
 fails a build. `kzkt check` is the command with a verdict.
 
+With `--format markdown`, it writes a comment for a pull request. Each design that changed has a
+table: the figures of the whole design before and after, then each node whose status changes. A
+bold value got worse. A figure that prints the same before and after has no row.
+
 The command reads each path in the tree and under `<base>`. To compare `kzkt/` with the same folder on `main`:
 
 ```sh

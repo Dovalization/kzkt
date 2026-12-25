@@ -156,11 +156,11 @@ const formatSubjects = (
   const edgeCount = changes.length - nodeCount;
   return [
     ...(nodeCount > 0 ? [plural(nodeCount, "node", "nodes")] : []),
-    ...(edgeCount > 0 ? [plural(edgeCount, "connection", "connections")] : []),
+    ...(edgeCount > 0 ? [plural(edgeCount, "edge", "edges")] : []),
   ].join(" and ");
 };
 
-/** The title of the toast after a fix: "Timeout added to 2 connections". */
+/** The title of the toast after a fix: "Timeout added to 2 edges". */
 export const describeApplied = (
   changes: readonly SubjectChange[],
   input: Pick<SolveInput, "design" | "workload">,

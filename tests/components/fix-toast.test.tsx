@@ -112,7 +112,7 @@ describe("the title of the toast after a fix", () => {
     {
       case: "a value that was empty on two edges",
       changes: [newTimeout(firstEdge.id), newTimeout(secondEdge.id)],
-      title: "Timeout added to 2 connections",
+      title: "Timeout added to 2 edges",
     },
     {
       case: "one changed value on one node",
@@ -186,7 +186,7 @@ describe("applying a fix", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Apply fix" }));
 
     expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Timeout added to 2 connections" }),
+      expect.objectContaining({ title: "Timeout added to 2 edges" }),
     );
     expect(add.mock.calls[0]?.[0]).not.toHaveProperty("description");
     expect(screen.getByLabelText("timeouts").textContent).not.toBe(timeoutsBefore);
