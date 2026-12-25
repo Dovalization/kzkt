@@ -8,11 +8,14 @@ export class AppFailure extends Error {
   override name = "AppFailure";
   readonly code: AppErrorCode;
   readonly facts: AppErrorFacts;
+  /** What was found, for the line under the words, such as the place of a slip in a file. */
+  readonly said: string | undefined;
 
-  constructor(code: AppErrorCode, facts: AppErrorFacts = {}) {
+  constructor(code: AppErrorCode, facts: AppErrorFacts = {}, said?: string) {
     const { reason, nextStep } = writeErrorWords(code, facts);
     super(`${reason} ${nextStep}`);
     this.code = code;
     this.facts = facts;
+    this.said = said;
   }
 }

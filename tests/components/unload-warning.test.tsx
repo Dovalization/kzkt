@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
 import { startAutosave } from "@/scenario/storage/autosave";
-import { markWritePending } from "@/shared/infra/unload-warning";
+import {
+  markUnsavedWork,
+  markWritePending,
+  waitForPendingWrites,
+} from "@/shared/infra/unload-warning";
 
 /** Whether the browser would ask before it leaves the page now. */
 const isLeavingStopped = (): boolean => {
@@ -26,6 +30,19 @@ describe("the browser's prompt on leaving the page", () => {
     expect(isLeavingStopped()).toBe(true);
 
     markSecondLanded();
+    expect(isLeavingStopped()).toBe(false);
+  });
+
+  it("is set for work that the browser refused to store, and nothing waits for that work", async () => {
+    const markStored = markUnsavedWork();
+    expect(isLeavingStopped()).toBe(true);
+    await expect(waitForPendingWrites()).resolves.toBeUndefined();
+
+    const markLanded = markWritePending();
+    markLanded();
+    expect(isLeavingStopped()).toBe(true);
+
+    markStored();
     expect(isLeavingStopped()).toBe(false);
   });
 
