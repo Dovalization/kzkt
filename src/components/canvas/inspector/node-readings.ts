@@ -1,14 +1,8 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { capitaliseLabel, ERROR_FLOOR, formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";
@@ -85,9 +79,9 @@ const COMPACT_READINGS: Record<Archetype, readonly ReadingKey[]> = {
 
 /** A node offered traffic that it answers none of has no served requests for these to describe. */
 const NO_ANSWERS_REASON = {
-  p50: "It answers no requests, so there is no p50 to show.",
-  p99: "It answers no requests, so there is no p99 to show.",
-  inQueue: "It answers no requests, so there is no queue time to show.",
+  p50: "No request gets a response, so there is no p50 to show.",
+  p99: "No request gets a response, so there is no p99 to show.",
+  inQueue: "No request gets a response, so there is no queue time to show.",
 } as const;
 
 const buildReadings = (

@@ -1,3 +1,4 @@
+import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
@@ -10,12 +11,7 @@ import {
 } from "@/board/node-geometry";
 import { buildNodeLabelLines } from "@/board/node-label-fit";
 import { type Point, type Projector } from "@/board/projection";
-import {
-  capitaliseLabel,
-  formatErrorRate,
-  formatRps,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { getRowStatusColour, getThemeFont, IDLE_ALPHA, PALETTE, TEXT_SIZE } from "./theme";
 

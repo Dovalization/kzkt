@@ -9,7 +9,7 @@ message: >-
 
 meaning: >-
   The nodes behind this one never see the traffic that it refuses, so they
-  look healthy. The design does not show which of them gives way next.
+  look healthy. The design does not show which of them is the next bottleneck.
 
 howToFix: >-
   If your platform does not scale this fleet, add replicas. If it does, turn

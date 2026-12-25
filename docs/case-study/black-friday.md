@@ -2,9 +2,9 @@
 
 KZKT is a board where you assemble a system from ready-made components (app servers, caches, databases, queues, third-party APIs), connect them, and then run it. Turn the traffic up and you watch what saturates, what queues and what cascades.
 
-For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
+For the sake of this article, the question we're asking is: will an ordinary online shop survive its Black Friday peak, and if not, what breaks first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 
-Here is where we'll end up. Every service the shop runs can grow with load, so what gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is a support ticket to the provider, filed weeks in advance.
+Here is where we'll end up. Every service the shop runs can grow with load, so what breaks first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout breaks on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is a support ticket to the provider, filed weeks in advance.
 
 The design is beside this article as [`black-friday-sale.design.yaml`](black-friday-sale.design.yaml). Import it (Import, then Design file) and every figure below is one drag of the traffic slider away.
 
@@ -38,19 +38,19 @@ So we do what a shop does before Black Friday. Everything it runs can now grow w
 
 ## What breaks first
 
-![The headroom panel: holds to 6.5×, gives way at 6.75×. The payment provider refuses above its rate limit of 100 a second. Then the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Everything else holds past 16×.](../media/black-friday/s03-what-breaks-first-payment-6.75x.jpg)
+![The headroom panel: holds to 6.5×, breaks at 6.75×. The payment provider refuses above its rate limit of 100 a second. Then the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Everything else holds past 16×.](../media/black-friday/s03-what-breaks-first-payment-6.75x.jpg)
 
-"What breaks first?" names the payment provider, well short of the 8.3× peak. Stripe documents its live-mode default as 100 requests a second for each account, and since the shop sends 14.9 orders a second on an average minute, it reaches 100 at 6.7× (100 ÷ 14.9). The panel steps in quarters, so it reads "holds to 6.5×, gives way at 6.75×".
+"What breaks first?" names the payment provider, well short of the 8.3× peak. Stripe documents its live-mode default as 100 requests a second for each account, and since the shop sends 14.9 orders a second on an average minute, it reaches 100 at 6.7× (100 ÷ 14.9). The panel steps in quarters, so its figure is 6.75×, and 6.5× still holds.
 
 How far to trust 6.7×: about as far as the inputs. What crosses the line is plain arithmetic on stated rates: orders per request, times traffic, against a published limit ([a stated rate limit](../reference/MODEL.md#18-a-stated-rate-limit)). The board's error table runs this exact case, a service with a limit of 100 a second offered 123, against a request-by-request simulation. The share of requests the board says fail agrees with it to within 0.13 of a percentage point ([error table, `rate-limit`](../reference/MODEL.md#92-the-error-table)). The real uncertainty is in the order ratio and the Black Friday multiple, and both come from one platform's figures.
 
 There is one more reason to read 6.7× as late rather than early. Stripe counts requests per second, while 8.3× averages a peak minute whose busiest seconds run above that average, so the real shop meets the limit before the minute's average does.
 
-That turns the shop's size into a threshold. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second (100 ÷ (0.000149 × 8.27)). Below that, the default limit holds through the peak.
+That turns the shop's size into a threshold. On the default limit, checkout breaks on Black Friday once the shop's average edge traffic passes about 81,000 requests a second (100 ÷ (0.000149 × 8.27)). Below that, the default limit holds through the peak.
 
-We assume one call to the provider per order. An integration that creates a payment and then confirms it in a second call spends two of the 100, so it gives way at about 3.4×, before the sale even peaks.
+We assume one call to the provider per order. An integration that creates a payment and then confirms it in a second call spends two of the 100, so it reaches the limit at about 3.4×, before the sale even peaks.
 
-The next three to give way are the shop's own: the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Do not read those as "these hold to 8.5×", since they rest on the registry's rule-of-thumb rates per replica, and no public source can tell you what one of your replicas serves. They are the three figures to measure next.
+The next three to break are the shop's own: the cart store at 8.5×, the load balancer at 9× and the storefront at 10×. Do not read those as "these hold to 8.5×", since they rest on the registry's rule-of-thumb rates per replica, and no public source can tell you what one of your replicas serves. They are the three figures to measure next.
 
 ## At the peak, the headline says nothing is wrong
 
@@ -100,7 +100,7 @@ The payment provider now holds past 16×, and what goes next is the cart store a
 |      9× |                            29.2% |                            6.1% |                 0.7% |
 |     10× |                            36.3% |                           15.5% |                 3.4% |
 
-Above 8.5× both checkout lines climb because the shop's own cart store and storefront give way. That part of the chart shows the order things fail in, but its figures rest on rule-of-thumb rates.
+Above 8.5× both checkout lines climb because the shop's own cart store and storefront break. That part of the chart shows the order things fail in, but its figures rest on rule-of-thumb rates.
 
 ## What did not break: the door-buster rows
 

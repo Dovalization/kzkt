@@ -21,7 +21,7 @@ import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours
 import {
   CARRYING_LINE_OPACITY_SHARE,
   FLOW_DASH_WIDTH_RATIO,
-  FLOW_SPEED_PX_PER_S,
+  getFlowPeriodPx,
   PLAIN_EDGE_WIDTH_UNITS,
   strokeFlowDashes,
 } from "./flow-dashes";
@@ -352,7 +352,7 @@ export const renderEdges = (
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
   solvedReplicaCounts: ReadonlyMap<string, number>,
   solution?: SolveResult,
-  elapsedSeconds = 0,
+  getFlowPhase: (edgeId: string, periodPx: number) => number = () => 0,
   attachmentsFor: AttachmentsFor = (current) =>
     resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 ): void => {
@@ -468,21 +468,13 @@ export const renderEdges = (
       });
 
     if (state && state.attemptedRps > 0) {
+      const dashWidthPx = width * FLOW_DASH_WIDTH_RATIO;
+      const phaseShare = getFlowPhase(edge.id, getFlowPeriodPx(dashWidthPx));
       buildDrawnTracks(isSelected, state).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
-          /*
-           * NEGATIVE, so the dashes travel source → target.
-           *
-           * `strokeFlowDashes` places a dash at `index * period - phase`, so a
-           * rising phase walks every dash toward distance zero — the START of
-           * the path. The flow has therefore been animating BACKWARDS, and
-           * nothing on the board could contradict it: the arrowhead that
-           * disagrees was drawn at the port anchor, under the port disc, on
-           * every edge. Two bugs holding each other up.
-           */
-          dashOffsetPx: -elapsedSeconds * FLOW_SPEED_PX_PER_S,
+          phaseShare,
           colour: track.colour,
-          widthPx: width * FLOW_DASH_WIDTH_RATIO,
+          widthPx: dashWidthPx,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
           trimEndPx:

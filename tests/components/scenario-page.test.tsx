@@ -22,7 +22,7 @@ describe("the page of a scenario", () => {
   it("offers a new design from its starter", async () => {
     await renderPage("checkout.fan-out");
 
-    expect(screen.getByRole("link", { name: NEW_DESIGN })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: NEW_DESIGN })).toHaveAttribute(
       "href",
       "/designs/new?starter=checkout.fan-out",
     );
@@ -31,7 +31,7 @@ describe("the page of a scenario", () => {
   it("offers no new design where the scenario has no starter", async () => {
     await renderPage("collab.live-room");
 
-    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(await screen.findByRole("banner")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: NEW_DESIGN })).toBeNull();
   });
 });

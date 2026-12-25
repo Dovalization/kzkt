@@ -3,6 +3,7 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
+import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -25,7 +26,6 @@ import { findMovedLimits } from "@/simulation/moved-limits";
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
-import { type FigureMove, listFigureMoves } from "./fix-figures";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
 import { describeNoMove } from "./fix-no-move";

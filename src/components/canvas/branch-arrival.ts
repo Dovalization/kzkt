@@ -1,6 +1,7 @@
 import { AppFailure } from "@/shared/errors/app-failure";
 import { toAppError } from "@/shared/errors/to-app-error";
 import { createBranch, ensureOnBranch, readCurrentBranch } from "@/workspace/storage/refs";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 
 import type { RepositoryProblem } from "./repository-snapshot";
 import type { RepositoryId } from "@/workspace/repository";
@@ -65,7 +66,9 @@ export const arriveAtBranch = async ({
      */
     if (unresolvedBranch !== undefined) return { unknownBranch: wanted };
 
-    await createBranch(workspaceId, repositoryId, openedAt);
+    await runInRepositoryTurn(workspaceId, repositoryId, () =>
+      createBranch(workspaceId, repositoryId, openedAt),
+    );
     return undefined;
   }
 

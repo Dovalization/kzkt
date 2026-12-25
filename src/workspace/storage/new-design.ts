@@ -16,6 +16,7 @@ import {
   readCurrentBranch,
 } from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { isPathTaken, removeFile, writeFile } from "@/workspace/storage/working-tree";
 import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
@@ -94,15 +95,18 @@ export const createDesignInRepository = async ({
   // An authored message rather than `wip:`, because this one IS an event
   // somebody will meet in a log: the design started here.
   const startedFrom = await readHeadOid(workspaceId, repositoryId);
-  await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
+  const added = await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
   try {
     await pushBranch(workspaceId, repositoryId, branch);
   } catch (error) {
     // The person is told that there is no design, so there is none, and its name is free again.
-    if (startedFrom !== undefined) {
+    await runInRepositoryTurn(workspaceId, repositoryId, async () => {
+      // A commit that another tab made on top of it would go with it.
+      const isLast = (await readHeadOid(workspaceId, repositoryId)) === added;
+      if (startedFrom === undefined || !isLast) return;
       await moveBranchTo(workspaceId, repositoryId, branch, startedFrom);
       await removeFile(workspaceId, repositoryId, designPath);
-    }
+    });
     throw error;
   }
 
