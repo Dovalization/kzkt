@@ -62,14 +62,35 @@ describe("a rule that is new in this version", () => {
     },
   );
 
-  it("puts the note after the rule id, in the human format", () => {
+  it("puts the note after the message, in the human format", () => {
     expect(asProse(reportOnly("human"))).toContain(
-      "(retry.without-timeout) — new in kzkt 0.0.0-test, reported and not blocking",
+      "takes. — new in kzkt 0.0.0-test, reported and not blocking",
     );
   });
 
   it("says nothing of the kind for a rule that is not in the list", () => {
     expect(formatReport(reportFor("checkout.fan-out"), "human")).not.toContain("not blocking");
+  });
+});
+
+describe("the report for a person", () => {
+  it("starts a block with the level, the title and the rule id", () => {
+    expect(formatReport(reportFor("checkout.fan-out"), "human")).toMatch(
+      /^ {2}error {2}Retries with no timeout \(retry\.without-timeout\)\n {9}\S+:\d+\n/,
+    );
+  });
+
+  it("gives one issue on two calls one block, with each place and one message", () => {
+    const report = reportFor("checkout.fan-out");
+    const retries = report.annotations.filter((each) => each.ruleId === "retry.without-timeout");
+    const printed = formatReport(report, "human");
+
+    expect(retries).toHaveLength(2);
+    expect(printed.split("(retry.without-timeout)")).toHaveLength(2);
+    retries.forEach((each) => {
+      expect(printed).toContain(`:${String(each.line)}\n`);
+    });
+    expect(printed).toContain("1 design read. 1 issue\n");
   });
 });
 
