@@ -157,6 +157,7 @@ import { hasWorkUnderTheirs } from "@/components/canvas/repository-snapshot";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
+import { readListedDesigns } from "@/workspace/storage/listed-designs";
 import { checkoutBranch, readCurrentBranch } from "@/workspace/storage/refs";
 import { readChanges, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -854,6 +855,50 @@ describe("two people who work on two designs of one repository", () => {
     expect(await readFile(home.workspaceId, home.repositoryId, OTHER)).toBeUndefined();
     expect(await readFile(home.workspaceId, home.repositoryId, added)).toContain("Added");
     expect(await repository.readDisk()).toContain("mine");
+    binding.stop();
+  });
+});
+
+describe("a design that the list of the repository shows with a newer title", () => {
+  const openAgain = async (board: Awaited<ReturnType<typeof mount>>) => {
+    const store = createDesignStore(board.design, board.workload);
+    const seen: LocalRepositorySnapshot[] = [];
+    const binding = bindRepository(store, board.home, (snapshot) => seen.push({ ...snapshot }), {
+      unwritten: createUnwrittenEdits(store),
+    });
+    await binding.ready;
+    return { store, seen, binding };
+  };
+  const listTitles = async ({ home }: Awaited<ReturnType<typeof mount>>) =>
+    (await readListedDesigns(home.workspaceId, home.repositoryId, "main")).map(
+      ({ text }) => /^title: (.*)$/m.exec(text)?.[1],
+    );
+
+  it("has it on the board when it opens", async () => {
+    const board = await mount();
+    board.binding.stop();
+    await board.pushTheirs(board.toText({ ...board.design, title: "Title by Bea" }));
+    expect(await listTitles(board)).toEqual(["Title by Bea"]);
+    expect(await board.readDisk()).not.toContain("Title by Bea");
+
+    const { store, seen, binding } = await openAgain(board);
+    expect(store.getState().design.title).toBe("Title by Bea");
+    expect(seen.at(-1)).toMatchObject({ incoming: 0, changes: [] });
+    binding.stop();
+  });
+
+  it("has it when it opens, also where a commit of mine on another design is not pushed", async () => {
+    const board = await mount();
+    board.binding.stop();
+    const { workspaceId, repositoryId } = board.home;
+    await writeFile(workspaceId, repositoryId, "orders.design.yaml", board.toText(board.design));
+    await commit(workspaceId, repositoryId, "Mine on orders", AUTHOR);
+    await board.pushTheirs(board.toText({ ...board.design, title: "Title by Bea" }));
+    expect(await listTitles(board)).toContain("Title by Bea");
+
+    const { store, seen, binding } = await openAgain(board);
+    expect(store.getState().design.title).toBe("Title by Bea");
+    expect(seen.at(-1)?.diverged).toBeUndefined();
     binding.stop();
   });
 });

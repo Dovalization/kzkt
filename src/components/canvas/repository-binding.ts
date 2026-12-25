@@ -255,9 +255,10 @@ export const bindRepository = (
       remoteTrackingOid,
     );
 
-    // Undefined on either side means there is nothing to compare — a
-    // repository with no commits has nothing unpushed.
-    const hasCommitsAhead = localHead !== undefined && localHead !== remoteTrackingOid;
+    // A repository with no commits has nothing unpushed. A copy that is only behind has no work of its
+    // own. A branch that the remote does not have is only here, also with no commit of its own.
+    const isApart = localHead !== undefined && localHead !== remoteTrackingOid;
+    const hasCommitsAhead = isApart && (remoteTrackingOid === undefined || aheadCount > 0);
 
     /*
      * A repository with no commits at all has no design anywhere yet, and that

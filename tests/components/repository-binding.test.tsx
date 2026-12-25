@@ -89,6 +89,7 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
   };
 });
 
+import { createBranchCounter } from "@/components/canvas/branch-counts";
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
@@ -883,6 +884,52 @@ describe("when the remote has moved", () => {
     // A push that fails is told to the caller, who keeps the offer on screen.
     pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
     await expect(binding.sendBranch(backup)).rejects.toThrow("network");
+  });
+
+  it("has nothing that is only here, when another page fetched what is newer", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    await remoteMovesTo(home.workspaceId, home.repositoryId, home.designPath, theirs(store));
+
+    // An edit and its undo, so the board looks at the repository again.
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    store.getState().undo();
+    await vi.waitFor(() => expect(seen.at(-1)?.state).not.toBe("uncommitted"));
+
+    expect(seen.at(-1)).toMatchObject({ state: "saved", commitsAhead: 0, incoming: 1 });
+    binding.stop();
+  });
+
+  it("does not say that a commit was sent, where the history cannot be read", async () => {
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+    const { store, binding, seen, home, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const oid = (await readHeadOid(home.workspaceId, home.repositoryId)) ?? "";
+    const object = `${oid.slice(0, 2)}/${oid.slice(2)}`;
+    await getWorkspaceFilesystem(home.workspaceId).promises.unlink(
+      `/${home.repositoryId}/.git/objects/${object}`,
+    );
+
+    const counts = await createBranchCounter(home.workspaceId, home.repositoryId).count(
+      "main",
+      oid,
+      await tipOf(home.workspaceId, home.repositoryId, "refs/remotes/origin/main"),
+    );
+
+    expect(counts.aheadCount).toBe(1);
+    binding.stop();
+  });
+
+  it("says that a new branch is only here, before it has a commit of its own", async () => {
+    const { binding, seen } = await bound();
+
+    await binding.startBranch("plan");
+
+    expect(seen.at(-1)).toMatchObject({ state: "ahead", branch: "plan", commitsAhead: 0 });
+    binding.stop();
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {

@@ -1,6 +1,7 @@
 import {
   countCommitsAhead,
   countCommitsBehind,
+  readRemoteReachableOids,
   readRemoteTrackingOids,
 } from "@/workspace/storage/refs";
 
@@ -12,6 +13,19 @@ export interface BranchCounts {
 }
 
 const NOTHING_TO_COUNT: BranchCounts = { aheadCount: 0, behindCount: 0 };
+
+/** A history that cannot be read counts as none, and then its last commit is still not on the remote. */
+const countAhead = async (
+  workspaceId: string,
+  repositoryId: RepositoryId,
+  branch: string,
+  localHead: string,
+): Promise<number> => {
+  const count = await countCommitsAhead(workspaceId, repositoryId, branch);
+  if (count > 0) return count;
+  const isSent = (await readRemoteReachableOids(workspaceId, repositoryId)).has(localHead);
+  return isSent ? 0 : 1;
+};
 
 /**
  * How far a branch and its remote are apart. A count walks both histories, and the binding asks after
@@ -45,7 +59,9 @@ export const createBranchCounter = (workspaceId: string, repositoryId: Repositor
     const { clearCount } = last;
     const counts = {
       aheadCount:
-        localHead === undefined ? 0 : await countCommitsAhead(workspaceId, repositoryId, branch),
+        localHead === undefined
+          ? 0
+          : await countAhead(workspaceId, repositoryId, branch, localHead),
       behindCount: await countCommitsBehind(workspaceId, repositoryId, branch),
     };
     // A count that began during a fetch ends after it, and is still a wrong one.
