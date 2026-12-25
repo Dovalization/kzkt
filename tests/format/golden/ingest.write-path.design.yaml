@@ -67,7 +67,7 @@ edges:
       nodeId: ingest
     mode: sync
     fanout: 1
-    timeoutMs: 663
+    timeoutMs: 1000
   ingest-events:
     from:
       nodeId: ingest
@@ -77,7 +77,7 @@ edges:
     carries:
       - events
     fanout: 1
-    timeoutMs: 483
+    timeoutMs: 500
   ingest-firehose:
     from:
       nodeId: ingest

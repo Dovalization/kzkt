@@ -78,7 +78,7 @@ starter:
       from: { nodeId: api }
       to: { nodeId: timelines }
       mode: sync
-      timeoutMs: 16
+      timeoutMs: 25
       fanout: 1
       carries: [read]
     - id: api-tweets
@@ -86,7 +86,7 @@ starter:
       from: { nodeId: api }
       to: { nodeId: tweets }
       mode: sync
-      timeoutMs: 256
+      timeoutMs: 500
       fanout: 1
       carries: [post]
     # `fanout: 150` is the median follower count this system is written for.

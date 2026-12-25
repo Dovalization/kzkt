@@ -66,13 +66,13 @@ starter:
       from: { nodeId: gateway }
       to: { nodeId: ingest }
       mode: sync
-      timeoutMs: 663
+      timeoutMs: 1000
       fanout: 1
     - id: ingest-events
       from: { nodeId: ingest }
       to: { nodeId: events }
       mode: sync
-      timeoutMs: 483
+      timeoutMs: 500
       fanout: 1
       carries: [events]
     - id: ingest-firehose
