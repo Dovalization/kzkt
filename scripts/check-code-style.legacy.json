@@ -435,7 +435,7 @@
       "buildHoverTarget": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
-      "onKeyDown": 4,
+      "onKeyDown": 3,
       "planRemoveSelection": 1
     },
     "src/board/interaction/move-command.ts": {
