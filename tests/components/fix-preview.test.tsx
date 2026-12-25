@@ -131,7 +131,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests, so this issue moves there. 1 other node is full too. This adds 2 issues.",
+      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests, so this issue moves there. 1 other node is full too. This adds 3 issues.",
     );
     expect(dialog).not.toHaveTextContent(/cleared/);
   });

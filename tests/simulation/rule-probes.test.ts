@@ -404,6 +404,18 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "a timeout",
   },
   {
+    ruleId: "capacity.full",
+    fires: storeBehindApp("sql-store", reads(8000)),
+    nearMiss: storeBehindApp("sql-store", reads(8000), 4),
+    nearMissLabel: "4 replicas",
+  },
+  {
+    ruleId: "capacity.no-replicas",
+    fires: storeBehindApp("sql-store", reads(100), 0),
+    nearMiss: storeBehindApp("sql-store", reads(100), 1),
+    nearMissLabel: "1 replica",
+  },
+  {
     ruleId: "spof.single-instance-store",
     fires: storeBehindApp("sql-store", reads(100)),
     nearMiss: storeBehindApp("sql-store", reads(100), 2),

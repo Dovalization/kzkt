@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: scale.fixed-fleet-saturated
-severity: warn
+severity: error
 title: Full, with no autoscaling
 
 message: >-

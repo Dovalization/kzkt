@@ -347,6 +347,32 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "capacity.full",
+    repair: "add replicas to the store",
+    trips: {
+      design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(4)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+  },
+  {
+    ruleId: "capacity.no-replicas",
+    repair: "set a replica",
+    trips: {
+      design: design([CLIENT, store(0)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -788,8 +814,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-six rules, not sixty", () => {
-    expect(RULES).toHaveLength(26);
+  it("ships twenty-eight rules, not sixty", () => {
+    expect(RULES).toHaveLength(28);
   });
 
   it("tests every rule it ships", () => {

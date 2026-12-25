@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: service.thread-pool-full
-severity: warn
+severity: error
 title: Thread pool full
 
 message: >-
