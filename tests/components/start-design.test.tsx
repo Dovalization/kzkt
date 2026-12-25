@@ -1,43 +1,53 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => router,
-  usePathname: () => "/designs/new",
-  useSearchParams: () => new URLSearchParams(),
-}));
+const replace = vi.fn<(href: string) => void>();
 
-const createDesignWithoutRemoteFrom = vi.hoisted(() => vi.fn());
-vi.mock("@/workspace/storage/design-without-remote", () => ({ createDesignWithoutRemoteFrom }));
-vi.mock("@/components/designs/taken-names", () => ({ readTakenNames: async () => new Set() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
+import { scenarios } from "@/components/canvas/registry";
+import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
 import { StartDesign } from "@/components/designs/start-design";
+import { toFileName } from "@/git-provider/design-path";
 
-const STORE = { workspaceId: "start-design", addressSegment: "ada" };
-const AUTHOR = { name: "Ada", email: "ada@example.com" };
+const author = { name: "Ada", email: "ada@example.com" };
 
-beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+/** A fresh store per test, so one test's designs cannot take another's name. */
+const freshStore = () => ({
+  workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
+  addressSegment: "public",
 });
 
-describe("a new design that cannot be created", () => {
-  it("says why, and Try again makes it", async () => {
-    createDesignWithoutRemoteFrom
-      .mockRejectedValueOnce(new DOMException("No space for it.", "QuotaExceededError"))
-      .mockResolvedValue({ repositoryId: "local-a", design: "snowy-windmill" });
-    render(<StartDesign starterId={undefined} store={STORE} author={AUTHOR} />);
+const startAndWait = async (starterId: string | undefined): Promise<string> => {
+  render(<StartDesign starterId={starterId} store={freshStore()} author={author} />);
+  await waitFor(
+    () => {
+      expect(replace).toHaveBeenCalledOnce();
+    },
+    { timeout: 10_000 },
+  );
+  return replace.mock.calls[0]?.[0] ?? "";
+};
 
-    expect(
-      await screen.findByRole("heading", { name: "Could not create the design" }),
-    ).toBeVisible();
-    expect(screen.getByRole("main")).toHaveTextContent("This browser has no space left.");
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+beforeEach(() => {
+  replace.mockClear();
+  sessionStorage.clear();
+});
 
-    await waitFor(() => {
-      expect(router.replace).toHaveBeenCalledWith("/designs/local/ada/snowy-windmill");
-    });
-    expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(2);
+describe("starting a design", () => {
+  it("opens a design from an example at once, under the example's name, with no window", async () => {
+    const starter = scenarios.get("checkout.fan-out");
+    if (starter === undefined) throw new Error("the corpus should have checkout.fan-out");
+
+    const href = await startAndWait(starter.id);
+
+    expect(href).toBe(`/designs/local/public/${toFileName(starter.title)}`);
+    expect(sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY)).toBeNull();
+  });
+
+  it("opens a blank design with the window over the board", async () => {
+    const href = await startAndWait(undefined);
+
+    expect(sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY)).toBe(href);
   });
 });

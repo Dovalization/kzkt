@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
@@ -39,8 +39,6 @@ const VISITOR_HOME: ImportHome = {
  * it would call, and doesn't leave stale state from one source lying around
  * once the other is selected.
  */
-
-const textbox = () => screen.getByRole("textbox", { name: /manifest set|trace export/i });
 
 const deployment = (name: string, image: string, env: Record<string, string> = {}) => `
 kind: Deployment
@@ -110,67 +108,99 @@ beforeEach(() => {
   createDesignWithoutRemoteFrom.mockClear();
 });
 
-const findEnabledSaveButton = async () => {
-  const button = await screen.findByRole("button", { name: /save and open/i });
-  await waitFor(() => {
-    expect(button).toBeEnabled();
+const findOpenButton = () => screen.findByRole("button", { name: "Open on the board" });
+
+/** Renders the form with the text of a file pasted into it. */
+const pasteText = async (text: string, home: ImportHome = WORKSPACE_HOME) => {
+  const user = userEvent.setup();
+  const view = render(<ImportForm home={home} />);
+  await user.click(screen.getByRole("button", { name: "Paste text" }));
+  await user.click(screen.getByRole("textbox"));
+  await user.paste(text);
+  return { user, view };
+};
+
+const chooseFile = async (name: string, content: string) => {
+  const user = userEvent.setup();
+  render(<ImportForm home={WORKSPACE_HOME} />);
+  await user.upload(screen.getByLabelText("Choose a file"), new File([content], name));
+  return user;
+};
+
+/** A drag of a file, which jsdom cannot make by itself. */
+const dragEvent = (type: string, files: File[]) => {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", {
+    value: { types: files.length > 0 ? ["Files"] : ["text/plain"], files },
   });
-  return button;
+  return event;
 };
 
 describe("ImportForm", () => {
-  it("defaults to Kubernetes", () => {
+  it("says what each kind of file gives, and offers no choice of kind", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    expect(screen.getByRole("tab", { name: "Kubernetes" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByText("Manifest set (YAML)")).toBeInTheDocument();
+    for (const name of ["Kubernetes", "OpenTelemetry", "Design file"]) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open on the board" })).toBeNull();
   });
 
-  it("switches the label and placeholder when OpenTelemetry is selected", async () => {
-    render(<ImportForm home={WORKSPACE_HOME} />);
+  it("previews a chosen file under its name and its kind, with another file a button away", async () => {
+    await chooseFile("shop.yaml", GUESSED_MANIFESTS);
 
-    await userEvent.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-
-    expect(screen.getByRole("tab", { name: "OpenTelemetry trace" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("tab", { name: "Kubernetes" })).toHaveAttribute(
-      "aria-selected",
-      "false",
-    );
-    expect(screen.getByText("Trace export (JSON)")).toBeInTheDocument();
+    expect(await findOpenButton()).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "shop.yaml" })).toBeInTheDocument();
+    expect(screen.getByText("Kubernetes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose another" })).toBeInTheDocument();
   });
 
-  it("clears whatever was typed when the source changes, rather than carrying it over", async () => {
-    render(<ImportForm home={WORKSPACE_HOME} />);
+  it("knows a trace export by what is in it, whatever the file is called", async () => {
+    await chooseFile("export.yaml", TRACE_WITH_A_WAIT);
 
-    await userEvent.type(textbox(), "kind: Deployment");
-    expect(textbox()).toHaveValue("kind: Deployment");
-
-    await userEvent.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-
-    expect(textbox()).toHaveValue("");
+    await findOpenButton();
+    expect(screen.getByText("OpenTelemetry")).toBeInTheDocument();
   });
 
-  it("does nothing when the already-selected source is clicked again", async () => {
-    render(<ImportForm home={WORKSPACE_HOME} />);
+  it("goes back to the start on Cancel", async () => {
+    const user = await chooseFile("shop.yaml", GUESSED_MANIFESTS);
+    await findOpenButton();
 
-    await userEvent.type(textbox(), "kind: Deployment");
-    await userEvent.click(screen.getByRole("tab", { name: "Kubernetes" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    // Re-selecting the current source is a no-op — it must not clear text
-    // the same way an actual switch does.
-    expect(textbox()).toHaveValue("kind: Deployment");
+    expect(screen.getByText("Drop a file here, or")).toBeInTheDocument();
   });
 
-  it("keeps Save and open disabled until the input parses into something", () => {
+  it("says so when a chosen file is empty", async () => {
+    await chooseFile("empty.yaml", "");
+
+    expect(await screen.findByText("empty.yaml is empty.")).toBeInTheDocument();
+  });
+
+  it("shows where to drop a file that is over the page, and reads the file that is dropped", async () => {
+    render(<ImportForm home={WORKSPACE_HOME} />);
+    const file = new File([GUESSED_MANIFESTS], "shop.yaml");
+
+    act(() => {
+      window.dispatchEvent(dragEvent("dragenter", [file]));
+    });
+    expect(screen.getByText("Drop it to import")).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(dragEvent("drop", [file]));
+    });
+    expect(await findOpenButton()).toBeEnabled();
+  });
+
+  it("changes nothing for a drag that is no file", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);
 
-    expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
+    act(() => {
+      window.dispatchEvent(dragEvent("dragenter", []));
+    });
+
+    expect(screen.queryByText("Drop it to import")).toBeNull();
   });
 
   /**
@@ -199,39 +229,31 @@ describe("ImportForm", () => {
   });
 
   it("says so when a settled input reads into nothing", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("textbox"));
-    await user.paste("kind: Deployment\n  this is not");
+    await pasteText("kind: Deployment\n  this is not");
 
     await waitFor(() => {
       expect(screen.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Open on the board" })).toBeNull();
   });
 
-  it("says how many values a manifest import assumed, by what each one is (ADR-040)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
+  it("says how many values a manifest import inferred, by what each one is (ADR-040)", async () => {
+    const { user } = await pasteText(GUESSED_MANIFESTS);
 
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(GUESSED_MANIFESTS);
+    const inferred = await screen.findByRole("button", { name: /\d+ inferred/ });
+    await user.click(inferred);
 
-    const guesses = await screen.findByRole("list", { name: /the import filled/i });
-    expect(guesses).toHaveTextContent("the component of 2 nodes");
-    expect(guesses).toHaveTextContent("the mode of 1 edge");
-    expect(guesses).toHaveTextContent("the direction of 1 edge");
-    expect(guesses).toHaveTextContent("the front door of the client: frontend");
-    expect(guesses).toHaveTextContent(/the rate: \d+ rps/);
+    const panel = await screen.findByRole("dialog", { name: "Inferred" });
+    expect(panel).toHaveTextContent("Components of nodes2");
+    expect(panel).toHaveTextContent("Modes of edges1");
+    expect(panel).toHaveTextContent("Directions of edges1");
+    expect(panel).toHaveTextContent("Entry of the clientfrontend");
+    expect(panel).toHaveTextContent(/Rate of the client[\d.k]+ rps/);
+    expect(panel).toHaveTextContent("Check these, because the results depend on them.");
   });
 
   it("lists each object that the import did not place, under the reason (A51, O1.4)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(
+    const { user } = await pasteText(
       [
         GUESSED_MANIFESTS,
         "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\n",
@@ -240,23 +262,21 @@ describe("ImportForm", () => {
       ].join("\n---\n"),
     );
 
-    await screen.findByText("The import did not place these on the board:");
-    const unreadKinds = screen.getByRole("list", { name: /does not read these/i });
-    expect(unreadKinds).toHaveTextContent("ConfigMap/grafana-alerting");
-    expect(unreadKinds).toHaveTextContent("ServiceAccount/example");
-    expect(unreadKinds).not.toHaveTextContent("DaemonSet");
+    await user.click(await screen.findByRole("button", { name: "3 skipped" }));
 
-    const daemonSets = screen.getByRole("list", { name: /each node of the cluster/i });
-    expect(daemonSets).toHaveTextContent("DaemonSet/otel-collector");
+    const panel = await screen.findByRole("dialog", { name: "Skipped" });
+    expect(panel).toHaveTextContent("ConfigMapgrafana-alerting");
+    expect(panel).toHaveTextContent("ServiceAccountexample");
+    expect(panel).toHaveTextContent(
+      "Only Deployments, StatefulSets, Services and Ingresses are imported.",
+    );
+    expect(panel).toHaveTextContent("DaemonSetotel-collector");
+    expect(panel).toHaveTextContent("A DaemonSet runs on each node of the cluster.");
   });
 
   it("draws a name for a visitor's manifest set in the shared store, and titles it by the name", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={VISITOR_HOME} />);
-
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(GUESSED_MANIFESTS);
-    await user.click(await findEnabledSaveButton());
+    const { user } = await pasteText(GUESSED_MANIFESTS, VISITOR_HOME);
+    await user.click(await findOpenButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);
@@ -267,38 +287,31 @@ describe("ImportForm", () => {
   });
 
   it("says nothing about objects left out when the import placed each one", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
+    await pasteText(GUESSED_MANIFESTS);
 
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(GUESSED_MANIFESTS);
+    await findOpenButton();
+    expect(screen.queryByRole("button", { name: /skipped/ })).toBeNull();
+  });
 
-    await findEnabledSaveButton();
-    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+  it("counts every node of the design, the client too, as the edges are counted", async () => {
+    await pasteText(GUESSED_MANIFESTS);
+
+    await findOpenButton();
+    expect(screen.getByText("4 nodes")).toBeInTheDocument();
   });
 
   it("says why a service of a trace has no measured service time (A56, O1.4)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(TRACE_WITH_A_WAIT);
+    await pasteText(TRACE_WITH_A_WAIT);
 
     await screen.findByText("The import took no service time from these:");
     expect(screen.getByRole("list", { name: /wait for a message/i })).toHaveTextContent(
       "accounting",
     );
-    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+    expect(screen.queryByRole("button", { name: /skipped/ })).toBeNull();
   });
 
   it("names the operation that sets the p99 of a service of a trace (A56)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(TRACE_WITH_A_WAIT);
+    await pasteText(TRACE_WITH_A_WAIT);
 
     expect(await screen.findByText(/p99 from GET \/cart/)).toBeInTheDocument();
     // The figure that the node carries, not a figure that a formatter rounded to zero.
@@ -306,12 +319,7 @@ describe("ImportForm", () => {
   });
 
   it("states the rate that the spans show, with the count and the time under it (A59)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(TRACE_WITH_A_WAIT);
+    await pasteText(TRACE_WITH_A_WAIT);
 
     expect(
       await screen.findByText(/The rate is 0\.96 rps: 1 request entered cart in 1\.04 s\./),
@@ -320,13 +328,8 @@ describe("ImportForm", () => {
   });
 
   it("saves the rate of a trace as measured, and not the default rate (A59)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("tab", { name: "OpenTelemetry trace" }));
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(TRACE_WITH_A_WAIT);
-    await user.click(await findEnabledSaveButton());
+    const { user } = await pasteText(TRACE_WITH_A_WAIT);
+    await user.click(await findOpenButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
@@ -338,23 +341,15 @@ describe("ImportForm", () => {
   });
 
   it("says nothing about a measured rate for a manifest, which states none", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
+    await pasteText(GUESSED_MANIFESTS);
 
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(GUESSED_MANIFESTS);
-
-    await findEnabledSaveButton();
+    await findOpenButton();
     expect(screen.queryByText(/^The rate is/)).toBeNull();
   });
 
   it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
-
-    await user.click(screen.getByRole("textbox"));
-    await user.paste(GUESSED_MANIFESTS);
-    await user.click(await findEnabledSaveButton());
+    const { user } = await pasteText(GUESSED_MANIFESTS);
+    await user.click(await findOpenButton());
 
     await waitFor(() => {
       expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
@@ -369,30 +364,21 @@ describe("ImportForm", () => {
     createDesignWithoutRemoteFrom.mockRejectedValueOnce(
       new DOMException("No space for it.", "QuotaExceededError"),
     );
-    render(<ImportForm home={WORKSPACE_HOME} />);
-    await userEvent.click(textbox());
-    await userEvent.paste(GUESSED_MANIFESTS);
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Save and open" })).toBeEnabled();
-    });
+    const { user } = await pasteText(GUESSED_MANIFESTS);
 
-    await userEvent.click(screen.getByRole("button", { name: "Save and open" }));
+    await user.click(await findOpenButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not create the designThis browser has no space left.",
     );
-    expect(textbox()).toHaveValue(GUESSED_MANIFESTS);
-    expect(screen.getByRole("button", { name: "Save and open" })).toBeEnabled();
+    expect(await findOpenButton()).toBeEnabled();
   });
 
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
-    const user = userEvent.setup();
-    render(<ImportForm home={WORKSPACE_HOME} />);
+    const { user } = await pasteText("nonsense");
 
     // Typed and then cleared: the read that found nothing belongs to text that
-    // is no longer there, so it stops being shown along with the preview.
-    await user.click(screen.getByRole("textbox"));
-    await user.paste("nonsense");
+    // is no longer there, so it stops being shown.
     await waitFor(() => {
       expect(screen.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
@@ -424,19 +410,13 @@ describe("ImportForm", () => {
     };
     const checkoutText = toDesignText(toDesignDocument(checkout, peak));
 
-    const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) => {
-      const user = userEvent.setup();
-      render(<ImportForm home={home} />);
-      await user.click(screen.getByRole("tab", { name: "Design file" }));
-      await user.click(screen.getByRole("textbox", { name: /design file/i }));
-      await user.paste(text);
-      return user;
-    };
+    const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) =>
+      (await pasteText(text, home)).user;
 
     describe("for a visitor", () => {
       it("is kept in the shared store under its own title", async () => {
         const user = await pasteDesignFile(checkoutText, VISITOR_HOME);
-        await user.click(await findEnabledSaveButton());
+        await user.click(await findOpenButton());
 
         await waitFor(() => {
           expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
@@ -452,7 +432,7 @@ describe("ImportForm", () => {
         await writeFile(store.workspaceId, "local-held", "checkout.design.yaml", checkoutText);
 
         const user = await pasteDesignFile(checkoutText, { store, author: VISITOR_HOME.author });
-        await user.click(await findEnabledSaveButton());
+        await user.click(await findOpenButton());
 
         await waitFor(() => {
           expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
@@ -467,7 +447,7 @@ describe("ImportForm", () => {
       await pasteDesignFile(checkoutText);
 
       await waitFor(() => {
-        expect(screen.getByText("1 node")).toBeInTheDocument();
+        expect(screen.getByText("2 nodes")).toBeInTheDocument();
       });
       expect(screen.getByText("1 edge")).toBeInTheDocument();
     });
@@ -475,8 +455,8 @@ describe("ImportForm", () => {
     it("says nothing about guesses, because the file holds none", async () => {
       await pasteDesignFile(checkoutText);
 
-      await findEnabledSaveButton();
-      expect(screen.queryByRole("list", { name: /the import filled/i })).toBeNull();
+      await findOpenButton();
+      expect(screen.queryByRole("button", { name: /inferred/ })).toBeNull();
     });
 
     it("says why a file that is not a design cannot be read", async () => {
@@ -485,13 +465,13 @@ describe("ImportForm", () => {
       await waitFor(() => {
         expect(screen.getByText(/schema — missing/)).toBeInTheDocument();
       });
-      expect(screen.getByRole("button", { name: /save and open/i })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Open on the board" })).toBeNull();
     });
 
     it("keeps the workload that the file carries", async () => {
       const user = await pasteDesignFile(checkoutText);
 
-      await user.click(await findEnabledSaveButton());
+      await user.click(await findOpenButton());
 
       await waitFor(() => {
         expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);

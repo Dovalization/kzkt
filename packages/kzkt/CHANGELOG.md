@@ -6,7 +6,7 @@ rule fires on says so here, because a build can go red with no change to the des
 ## Unreleased
 
 - **`kzkt solve` says where a figure comes from in other words.** A figure that an import chose is
-  "filled in by the import", and a figure that you set is "set by you". The line read "assumed" and
+  "inferred by the import", and a figure that you set is "set by you". The line read "assumed" and
   "stated" before. The keys in a design file do not change.
 - **The command line writes each error to stderr.** It wrote them to stdout before. A script that
   reads an error from stdout must read stderr. The exit codes do not change.
@@ -52,6 +52,17 @@ rule fires on says so here, because a build can go red with no change to the des
   breaker, failed at the target and timed out. Each request class has the two fields too. The
   edge also has `derivations`, the working of its rate, amplification, failure share and caller
   wait p99. No figure that a solve gave before changes.
+- **`kzkt` reads a design file that starts with a byte-order mark.** It did not see such a file as
+  a design, so `check` passed a folder that holds a broken one. A build can go red with no change
+  to the design. `kzkt fmt` removes the mark.
+- **The command line shows a control character of a file as an escape.** A line of the text
+  output, or of an error, does not start with a workflow command of a CI runner: it starts with a
+  backslash instead.
+- **The comment of `kzkt diff --format markdown` shows text of a file as text.** A node id, a path
+  or a reason cannot open an HTML comment or a tag.
+- **`kzkt fmt` does not write through a symbolic link that leads out of the folder.** It names the
+  file and exits 1 where the file needed a change. It wrote to the file at the other end before. A
+  link that stays in the folder works as before, and so do `check` and `fmt --check`.
 
 ## 0.3.0 (2026-12-16)
 

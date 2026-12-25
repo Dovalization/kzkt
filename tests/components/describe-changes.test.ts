@@ -37,10 +37,10 @@ describe("describeChanges, on the source of a figure", () => {
     ).toEqual(["Orders replicas: measured"]);
   });
 
-  it("says that the import filled a figure in, and not the key of the file", () => {
+  it("says that the import inferred a figure, and not the key of the file", () => {
     expect(
       linesAfter({ op: "setProvenance", nodeId: "api", field: "replicas", source: "assumed" }),
-    ).toEqual(["Orders replicas: filled in by the import"]);
+    ).toEqual(["Orders replicas: inferred by the import"]);
   });
 
   it("names a source that a user removed", () => {

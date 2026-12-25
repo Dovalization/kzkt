@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 
 const ensureClone = vi.hoisted(() => vi.fn());
-vi.mock("@/workspace/storage/workspace", () => ({ ensureClone, pullBranch: vi.fn() }));
+vi.mock("@/workspace/storage/workspace", () => ({
+  ensureClone,
+  findCloneId: async () => "acme-designs",
+  pullBranch: vi.fn(),
+}));
 vi.mock("@/workspace/storage/working-tree", () => ({
   listWorkingPaths: async () => [],
   readFile: async () => undefined,
@@ -31,7 +35,6 @@ describe("the designs of a repository that does not answer", () => {
     render(
       <RepositoryDesigns
         workspaceId="w"
-        repositoryId="acme-designs"
         origin={REPOSITORY}
         defaultBranch="main"
         repository={REPOSITORY}

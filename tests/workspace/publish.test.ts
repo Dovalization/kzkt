@@ -147,7 +147,7 @@ describe("publishing a design that had no remote", () => {
   it("finds a design that an earlier refused push hid, and publishes it", async () => {
     const workspace = freshWorkspace();
     await scratch(workspace, "local-6");
-    await writeOrigin(workspace, "local-6", ORIGIN);
+    await writeOrigin(workspace, "local-6", { ...ORIGIN, projectPath: "acme/first-choice" });
     pushBranch.mockReset();
 
     expect(await findDesignRepository(workspace, "scratch")).toBe("local-6");

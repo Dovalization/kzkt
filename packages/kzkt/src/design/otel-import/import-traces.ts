@@ -134,7 +134,7 @@ export function importTraces(
   const figuresByName = getObservedFigures(spans);
 
   const nodeIdByName = new Map<string, string>();
-  const nodes: NodeInstance[] = serviceNames.map((serviceName) => {
+  const serviceNodes: NodeInstance[] = serviceNames.map((serviceName) => {
     const node = withObserved(
       buildServiceNode(idFactory, serviceName),
       figuresByName.get(serviceName),
@@ -142,6 +142,7 @@ export function importTraces(
     nodeIdByName.set(serviceName, node.id);
     return node;
   });
+  const nodes = [...serviceNodes];
 
   const { dependencies, edges: dependencyEdges, skipped } = inferDependencies(spans);
   dependencies.forEach((dependency) => {
@@ -174,7 +175,7 @@ export function importTraces(
 
   // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
   const design: Design = placed;
-  const serviceTimes = buildServiceTimeComparisons(spans, design, components);
+  const serviceTimes = buildServiceTimeComparisons(spans, serviceNodes, components);
   const rate = getMeasuredRate(spans);
 
   return {
@@ -256,15 +257,17 @@ const withMeasuredServiceTimes = (
  * component states no service time, contributes nothing: there is no
  * comparison to draw, and a row showing a measurement against a blank is a row
  * that reads as a defect in the measurement.
+ *
+ * It takes the nodes of the services alone, because a topic can have the name of one.
  */
 const buildServiceTimeComparisons = (
   spans: readonly Parameters<typeof buildMeasuredServiceTimes>[0][number][],
-  design: Design,
+  serviceNodes: readonly NodeInstance[],
   components: ReadonlyMap<string, ComponentDefinition> | undefined,
 ): NodeServiceTimeComparison[] => {
   if (!components) return [];
 
-  const nodeByLabel = new Map(design.nodes.map((node) => [node.label ?? node.id, node]));
+  const nodeByLabel = new Map(serviceNodes.map((node) => [node.label ?? node.id, node]));
 
   return buildMeasuredServiceTimes(spans).flatMap((measured) => {
     const node = nodeByLabel.get(measured.serviceName);

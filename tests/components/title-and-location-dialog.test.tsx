@@ -34,6 +34,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { useDesign } from "@/components/canvas/design-provider";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { DESIGN_NAME_WORDS, titleFromName } from "@/design/design-name";
+import { REDUCED_MOTION_QUERY } from "@/shared/lib/motion";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
@@ -115,12 +116,29 @@ describe("the title and location dialog", () => {
     await openDialog("shared", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
 
-    await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
     await userEvent.clear(screen.getByRole("textbox", { name: "Title" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Payments Flow");
 
     expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save a copy" })).toBeVisible();
+  });
+
+  it("lists both places as rows, each with what it means, and the arrows choose between them", async () => {
+    await openDialog("rows", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
+    const shared = screen.getByRole("radio", { name: /^Shared in this browser/ });
+    const mine = screen.getByRole("radio", { name: /^My local designs/ });
+
+    expect(shared).toHaveAccessibleName(/Anybody who uses this browser profile can open it/);
+    expect(mine).toHaveAccessibleName(/Encrypted, and opens only when you are signed in/);
+    expect(shared).toBeChecked();
+
+    shared.focus();
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(mine).toBeChecked();
+    expect(mine).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
   });
 
   it("changes nothing on Keep", async () => {
@@ -224,7 +242,7 @@ describe("the title and location dialog", () => {
     await writeFile(MINE.workspaceId, "local-other", "twice.design.yaml", "title: twice\n");
     await openDialog("twice", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
 
-    await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
     await userEvent.click(screen.getByRole("button", { name: "Move" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -296,11 +314,45 @@ describe("the title and location dialog", () => {
 
       await userEvent.clear(field);
       await userEvent.type(field, "Something else");
-      await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+      await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
       await userEvent.click(button);
       await waitFor(() => {
         expect(field).toHaveValue(titleFromName(`${mineName}-2`));
       });
+    });
+
+    it("turns the dice once and fades the new name in", async () => {
+      const animate = vi.spyOn(Element.prototype, "animate");
+      await openDialog("dice-turn", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+      const field = screen.getByRole("textbox", { name: "Title" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Regenerate name" }));
+
+      await waitFor(() => {
+        expect(animate).toHaveBeenCalledTimes(2);
+      });
+      const animated = animate.mock.contexts;
+      expect(animated).toContain(field);
+      expect(animated.some((element) => element instanceof SVGSVGElement)).toBe(true);
+    });
+
+    it("moves nothing when the person asks for reduced motion", async () => {
+      const readMedia = window.matchMedia.bind(window);
+      vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+        ...readMedia(query),
+        matches: query === REDUCED_MOTION_QUERY,
+      }));
+      const animate = vi.spyOn(Element.prototype, "animate");
+      await openDialog("dice-still", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
+      const field = screen.getByRole("textbox", { name: "Title" });
+      const before = (field as HTMLInputElement).value;
+
+      await userEvent.click(screen.getByRole("button", { name: "Regenerate name" }));
+
+      await waitFor(() => {
+        expect(field).not.toHaveValue(before);
+      });
+      expect(animate).not.toHaveBeenCalled();
     });
 
     it("changes the draft only: Escape keeps the title that the design had", async () => {

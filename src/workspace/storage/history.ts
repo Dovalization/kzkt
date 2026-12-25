@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
-import { loadGit, readChanges } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges, readFileAt } from "@/workspace/storage/working-tree";
 
 export interface CommitAuthor {
   name: string;
@@ -124,4 +124,27 @@ export const mergeBase = async (
   }).catch(() => []);
 
   return bases.length === 1 ? bases[0] : undefined;
+};
+
+/**
+ * When a file last changed: its own time on the disk where it differs from the last commit,
+ * else the time of that commit. A clone writes every file when it is made, so the disk alone
+ * would date a design nobody touched to the clone.
+ */
+export const readFileChangedAtMs = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+  text: string,
+): Promise<number | undefined> => {
+  const [lastCommit] = await readLog(workspaceId, id, 1);
+  if (lastCommit) {
+    const committed = await readFileAt(workspaceId, id, lastCommit.oid, path);
+    if (committed === text) return lastCommit.authoredAtMs;
+  }
+
+  const stats = await getWorkspaceFilesystem(workspaceId)
+    .promises.stat(`${toRepositoryRoot(id)}/${path}`)
+    .catch(() => undefined);
+  return stats?.mtimeMs ?? lastCommit?.authoredAtMs;
 };

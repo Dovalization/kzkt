@@ -10,6 +10,7 @@ import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
+import { findUnsettledNodes, type Unsettled } from "@/board/unsettled-nodes";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
 import { type FooterFrame } from "./animation/footer-ease";
@@ -73,6 +74,8 @@ export interface RenderableNode {
   state: NodeState | undefined;
   /** The node a full pool waits on, which the card names. */
   waitedOn?: Pick<RenderableNode, "id" | "label" | "component">;
+  /** On a loop whose load never settles, or waiting on one. */
+  unsettled?: Unsettled;
 }
 
 export const buildRenderableNodes = (
@@ -80,8 +83,10 @@ export const buildRenderableNodes = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution?: SolveResult,
 ): RenderableNode[] => {
+  const unsettledNodes = findUnsettledNodes(design.edges, solution?.findings ?? []);
   return buildPlacedNodes(design).map(({ node, position }) => {
     const state = solution?.nodes[node.id];
+    const unsettled = unsettledNodes.get(node.id);
     const waitedOnEdge =
       state?.waitedOnEdgeId === undefined ? undefined : getEdge(design, state.waitedOnEdgeId);
     const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.nodeId);
@@ -100,6 +105,7 @@ export const buildRenderableNodes = (
       nominalRps,
       autoscales: node.autoscale !== undefined,
       state,
+      ...(unsettled ? { unsettled } : {}),
       ...(waitedOn
         ? {
             waitedOn: {

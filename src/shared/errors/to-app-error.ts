@@ -29,6 +29,9 @@ const FILE_ERRORS: ReadonlySet<string> = new Set(["FormatError", "UnsupportedVer
 const NO_ANSWER_MESSAGE =
   /^(?:failed to fetch|network ?error|load failed|fetch failed|the network connection was lost)/i;
 
+/** `isomorphic-git` names what it did not find: an object here, and a branch or a path otherwise. */
+const GIT_OBJECT_NAME = /^[0-9a-f]{40}$/;
+
 /**
  * How Turbopack, webpack and the browsers say that a part of the app did not load. A page from
  * before a deployment asks for a file that the deployment removed.
@@ -108,6 +111,9 @@ const read = (error: unknown): Reading => {
   if (code === HTTP_ERROR) return readHttpError(foreign);
   if (code === "PushRejectedError") return { code: "newer-commits" };
   if (code === "GitPushError") return readPushError(foreign);
+  if (code === "NotFoundError" && GIT_OBJECT_NAME.test(toText(foreign.data.what))) {
+    return { code: "history-incomplete", said: message };
+  }
   if (FILE_ERRORS.has(name)) return { code: "file-unreadable", said: message };
   if (name === "RepositorySilentError") return { code: "repository-silent" };
   // Before the network test: Chrome's message for a missing module starts as no answer does.
@@ -140,7 +146,7 @@ const build = ({ code, status, said }: Reading, facts: AppErrorFacts): AppError 
  */
 export const toAppError = (error: unknown, facts: AppErrorFacts = {}): AppError =>
   error instanceof AppFailure
-    ? build({ code: error.code }, { ...facts, ...error.facts })
+    ? build({ code: error.code, said: error.said }, { ...facts, ...error.facts })
     : build(read(error), facts);
 
 /** `toAppError` for a screen that caught the error. The console keeps what was thrown. */

@@ -77,6 +77,15 @@ class InertResizeObserver implements ResizeObserver {
 
 globalThis.ResizeObserver ??= InertResizeObserver;
 
+// jsdom has no Web Animations, and a component that plays one must not throw in a test.
+if (!("animate" in Element.prototype)) {
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    writable: true,
+    value: () => ({ cancel: () => {} }) as unknown as Animation,
+  });
+}
+
 globalThis.matchMedia ??= (query: string): MediaQueryList =>
   ({
     matches: false,

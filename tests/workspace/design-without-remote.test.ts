@@ -150,6 +150,22 @@ describe("a design with no remote", () => {
     ]);
   });
 
+  it.each([
+    ["  Checkout -- (write path)!  ", "checkout-write-path"],
+    ["!!!", "design"],
+  ])("makes a file name from the title %j", async (title, name) => {
+    const workspace = freshWorkspace();
+
+    const { repositoryId, design } = await createDesignWithoutRemote(workspace, {
+      title,
+      author: AUTHOR,
+      createId: counted(),
+    });
+
+    expect(design).toBe(name);
+    expect(await readFile(workspace, repositoryId, toDesignPath(name))).toContain("schema:");
+  });
+
   it("refuses a name the store already has, because the name is the design's address", async () => {
     const workspace = freshWorkspace();
     const createId = counted();
