@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Pencil } from "lucide-react";
@@ -90,6 +90,11 @@ interface TitleAndLocationDialogProps {
   title: string;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  /**
+   * The control that has the focus again when it closes. Empty after a press with the pointer, and
+   * the board then has its keys at once.
+   */
+  openerRef?: RefObject<HTMLElement | null>;
 }
 
 interface TitleAndLocationFormProps {
@@ -113,8 +118,11 @@ export function TitleAndLocationDialog({
   title,
   isOpen,
   onOpenChange,
+  openerRef,
 }: TitleAndLocationDialogProps) {
   const [isSaving, setIsSaving] = useState(false);
+
+  const findFocusAfterClose = (): HTMLElement | false => openerRef?.current ?? false;
 
   /** The window stays for as long as the change is being made, so it can say how that ended. */
   const handleOpenChange = (nextIsOpen: boolean) => {
@@ -123,7 +131,11 @@ export function TitleAndLocationDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex flex-col gap-4" isCloseDisabled={isSaving}>
+      <DialogContent
+        className="flex flex-col gap-4"
+        isCloseDisabled={isSaving}
+        finalFocus={findFocusAfterClose}
+      >
         <DialogHeader icon={<Pencil aria-hidden />}>
           <DialogTitle>Title and location</DialogTitle>
         </DialogHeader>

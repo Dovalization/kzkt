@@ -94,6 +94,27 @@ test("a reload of the first tab keeps its design, and a tab in the background ge
   await second.close();
 });
 
+test("a design that is open in another tab is removed only after it is closed there", async ({
+  page,
+  context,
+}) => {
+  const { address, name } = await seedDesign(page, DESIGN_FILES.checkoutSync);
+  const second = await context.newPage();
+  await second.goto("/designs");
+  await second.getByRole("button", { name: `Remove ${name} from this browser` }).click();
+  const remove = second.getByRole("button", { name: "Remove", exact: true });
+  await second.getByRole("dialog").getByRole("textbox").fill(name);
+  await expect(second.getByText(`A design called ${name} is open in another tab.`)).toBeVisible();
+  await expect(remove).toBeDisabled();
+
+  await page.goto("about:blank");
+  await remove.click();
+  await expect(second.getByRole("link", { name: /checkout/i })).toHaveCount(0);
+  await second.goto(address);
+  await expect(second.getByRole("heading", { name: "Design not found" })).toBeVisible();
+  await second.close();
+});
+
 test("a rename takes the design along, and its new address is taken too", async ({
   page,
   context,
