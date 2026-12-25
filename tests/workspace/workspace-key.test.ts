@@ -80,6 +80,22 @@ describe("the key this tab holds", () => {
     await expect(readWorkspaceKey("1001")).rejects.toThrow(/signed out/);
   });
 
+  it("is asked for no more by a page that closed it", async () => {
+    // Closed for as long as the page is loaded, so this test has a module of its own.
+    vi.resetModules();
+    const page = await import("@/workspace/storage/workspace-key");
+    answer({ workspaceId: "1001", key: KEY });
+    await page.readWorkspaceKey("1001");
+
+    page.forgetWorkspaceKeysForGood();
+
+    expect(page.holdsWorkspaceKey()).toBe(false);
+    await expect(page.readWorkspaceKey("1001")).rejects.toThrow(/signed out/);
+    page.clearWorkspaceKeys();
+    await expect(page.readWorkspaceKey("1001")).rejects.toThrow(/signed out/);
+    expect(fetchKey).toHaveBeenCalledTimes(1);
+  });
+
   it("is forgotten, and asked for again", async () => {
     answer({ workspaceId: "1001", key: KEY });
     await readWorkspaceKey("1001");
