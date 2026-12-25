@@ -2,18 +2,22 @@
 
 import { useEffect, useState } from "react";
 
-import { readCurrentBranch } from "@/workspace/storage/refs";
-import { findRemovalBlocker, type OwnWork, readOwnWork } from "@/workspace/storage/workspace";
+import { findRemovalBlocker, hasOwnWork } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /** The lock of the other tab is free a moment after somebody comes back from closing it. */
 const LOOK_AGAIN_MS = 1000;
 
-export interface RemovalLook extends OwnWork {
+export interface RemovalLook {
   /** Why it cannot be removed now. */
   blocker: string | undefined;
+  /** Nothing else has some of the work in it, as far as anybody can say. */
+  isOnlyCopy: boolean;
 }
+
+/** The removal looks for itself, and says what is wrong. Until then nobody can say what is lost. */
+const FAILED_LOOK: RemovalLook = { blocker: undefined, isOnlyCopy: true };
 
 interface RemovalQuestion {
   workspaceId: string;
@@ -24,16 +28,12 @@ interface RemovalQuestion {
 
 const readRemovalLook = async (
   workspaceId: string,
-  { repository: { id }, origin, changedFileCount, commitsAhead }: WorkspaceRepository,
+  { repository: { id }, origin }: WorkspaceRepository,
 ): Promise<RemovalLook> => {
   const blocker = await findRemovalBlocker(workspaceId, id);
-  const listed = { changedFileCount, commitsAhead };
-  if (blocker !== undefined) return { blocker: blocker.message, ...listed };
   // With no remote this is the only copy, whatever is in it.
-  if (origin === undefined) return { blocker: undefined, ...listed };
-
-  const branch = await readCurrentBranch(workspaceId, id);
-  return { blocker: undefined, ...(await readOwnWork(workspaceId, id, branch)) };
+  const isOnlyCopy = origin === undefined || (await hasOwnWork(workspaceId, id));
+  return { blocker: blocker?.message, isOnlyCopy };
 };
 
 /**
@@ -56,10 +56,7 @@ export const useRemovalLook = ({
       isCurrent: true,
     };
     const readLook = async (): Promise<void> => {
-      // The removal looks for itself, and says what is wrong.
-      const { changedFileCount, commitsAhead } = repository;
-      const listed = { blocker: undefined, changedFileCount, commitsAhead };
-      const found = await readRemovalLook(workspaceId, repository).catch(() => listed);
+      const found = await readRemovalLook(workspaceId, repository).catch(() => FAILED_LOOK);
       if (!asking.isCurrent) return;
       setLook(found);
       asking.timer = setTimeout(() => void readLook(), LOOK_AGAIN_MS);

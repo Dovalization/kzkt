@@ -25,6 +25,7 @@ import { takeRemoteVersion } from "@/workspace/storage/rebase";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import {
   countCommitsAhead,
+  hasUnsentCommits,
   listBranches,
   readCurrentBranch,
   readRemoteReachableOids,
@@ -142,22 +143,13 @@ const readUnreadableRepository = async (
   };
 };
 
-export interface OwnWork {
-  changedFileCount: number;
-  commitsAhead: number;
-}
-
-/** What this copy holds on its branch that its remote does not. */
-export const readOwnWork = async (
-  workspaceId: string,
-  id: RepositoryId,
-  branch: string | undefined,
-): Promise<OwnWork> => {
-  const [changes, commitsAhead] = await Promise.all([
+/** Whether this copy holds work that its remote does not: an edit, or a commit on any branch. */
+export const hasOwnWork = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+  const [changes, hasUnsent] = await Promise.all([
     readChanges(workspaceId, id),
-    branch === undefined ? 0 : countCommitsAhead(workspaceId, id, branch),
+    hasUnsentCommits(workspaceId, id),
   ]);
-  return { changedFileCount: changes.length, commitsAhead };
+  return changes.length > 0 || hasUnsent;
 };
 
 /**
@@ -176,9 +168,12 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
       }
 
       const branch = await readCurrentBranch(workspaceId, repository.id);
-      const [paths, ownWork, origin] = await Promise.all([
+      const [paths, pending, commitsAhead, origin] = await Promise.all([
         listWorkingPaths(workspaceId, repository.id),
-        readOwnWork(workspaceId, repository.id, branch),
+        readChanges(workspaceId, repository.id),
+        branch === undefined
+          ? Promise.resolve(0)
+          : countCommitsAhead(workspaceId, repository.id, branch),
         readReachedOrigin(workspaceId, repository.id),
       ]);
 
@@ -191,7 +186,8 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         origin,
         designs,
         branch,
-        ...ownWork,
+        changedFileCount: pending.length,
+        commitsAhead,
         isReadable: true,
       };
     }),

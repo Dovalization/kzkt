@@ -216,7 +216,7 @@ export function ForgetRepository({
   onForget,
   isRemoving,
 }: ForgetRepositoryProps) {
-  const { designs, origin } = repository;
+  const { designs, origin, commitsAhead, changedFileCount } = repository;
   const { id, name } = repository.repository;
   const [isOpen, setIsOpen] = useState(false);
   const [look, clearLook] = useRemovalLook({
@@ -228,9 +228,9 @@ export function ForgetRepository({
     if (nextIsOpen) clearLook();
     setIsOpen(nextIsOpen);
   };
-  const { changedFileCount, commitsAhead } = look ?? repository;
 
-  const isOnlyCopy = origin === undefined || commitsAhead > 0 || changedFileCount > 0;
+  const isListedAsOnlyCopy = origin === undefined || commitsAhead > 0 || changedFileCount > 0;
+  const isOnlyCopy = look?.isOnlyCopy ?? isListedAsOnlyCopy;
 
   if (isRemoving) {
     return (

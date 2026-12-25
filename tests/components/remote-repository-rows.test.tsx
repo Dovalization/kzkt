@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/toast";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { toOldRepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit } from "@/workspace/storage/history";
+import { createBranch, ensureOnBranch } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
 import { asCloned } from "../workspace/as-cloned";
@@ -86,6 +87,22 @@ describe("a repository in the list of a connection", () => {
     open.design = undefined;
 
     expect(await screen.findByText(/the only copy/, undefined, { timeout: 5000 })).toBeVisible();
+    expect(screen.queryByText("This removes the clone only.")).toBeNull();
+    expect(screen.getByRole("textbox")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+  });
+
+  it("asks for the name when only another branch has a commit that was never sent", async () => {
+    const workspaceId = "remote-rows-branch";
+    const id = toRepositoryId(ORIGIN);
+    await asCloned(workspaceId, id, "main", [{ path: DESIGN, text: "title: Checkout\n" }]);
+    await createBranch(workspaceId, id, "sale-prep");
+    await writeFile(workspaceId, id, DESIGN, "title: A day of work\n");
+    await commit(workspaceId, id, "A day of work", AUTHOR);
+    await ensureOnBranch(workspaceId, id, "main");
+    await openTheWindow(workspaceId);
+
+    expect(await screen.findByText(/the only copy/)).toBeVisible();
     expect(screen.queryByText("This removes the clone only.")).toBeNull();
     expect(screen.getByRole("textbox")).toBeVisible();
     expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
