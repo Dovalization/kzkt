@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 
 import { GitBranchPlus } from "lucide-react";
 
+import { openGitPanel } from "@/components/canvas/git-panel-request";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import {
@@ -165,6 +166,15 @@ export function BranchDialog({
     onOpenChange(false);
     if (failure) onSwitch(failure.branch);
   };
+  const handleCommit = () => {
+    onOpenChange(false);
+    openGitPanel();
+  };
+  const commitControl = (
+    <Button variant="outline" size="sm" onClick={handleCommit}>
+      Commit
+    </Button>
+  );
   const switchControl = (
     <Button variant="outline" size="sm" onClick={handleSwitch}>
       Switch branch
@@ -262,7 +272,10 @@ export function BranchDialog({
             title={failure.title}
             error={failure.error}
             action={
-              <FailureAction error={failure.error} controls={{ "switch-branch": switchControl }} />
+              <FailureAction
+                error={failure.error}
+                controls={{ "switch-branch": switchControl, commit: commitControl }}
+              />
             }
           />
         )}

@@ -19,12 +19,13 @@ import {
   persistedPatch,
   rebasedPatch,
   type RebaseOutcome,
+  type ReplayedEdit,
   replayedPatch,
   reseededPatch,
 } from "./reconcile";
 
 import type { Design } from "kzkt/design/design";
-import type { Command, HistoryEntry, LabelledCommand } from "kzkt/design/history";
+import type { Command, HistoryEntry } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 
@@ -137,7 +138,7 @@ export interface DesignStoreState {
   replay: (
     design: Design,
     workload: WorkloadInput,
-    edits: readonly LabelledCommand[],
+    edits: readonly ReplayedEdit[],
     seed?: DesignSeed,
   ) => RebaseOutcome;
   /** Replace the document. History does not survive, because it would not apply. */
@@ -457,8 +458,7 @@ export function createDesignStore(
         const entries = edits.map((edit, index) => ({
           logPosition: index + 1,
           createdAt: now(),
-          command: edit.command,
-          label: edit.label,
+          ...edit,
         }));
 
         const outcome = replayedPatch(get(), design, workload, entries, seed);

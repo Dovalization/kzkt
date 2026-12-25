@@ -23,15 +23,17 @@ interface MenuPanelProps {
 export function MenuPanel({ icon: Icon, title, helper, actions, children }: MenuPanelProps) {
   return (
     <section className="flex flex-col rounded-md border border-border">
-      <header className="flex items-start gap-3 px-4 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/14 text-primary">
-          <Icon aria-hidden className="size-5" />
+      <header className="flex items-center gap-3 px-4 py-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary/14 text-primary">
+          <Icon aria-hidden className="size-[21px]" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <SectionHeading as="h2">{title}</SectionHeading>
-          <p className="text-xs text-muted-foreground-subtle">{helper}</p>
+          <SectionHeading as="h2" className="text-xl">
+            {title}
+          </SectionHeading>
+          <p className="text-sm text-muted-foreground-subtle">{helper}</p>
         </div>
-        {actions && <div className="flex h-9 items-center">{actions}</div>}
+        {actions}
       </header>
       <div className="border-t border-border">{children}</div>
     </section>

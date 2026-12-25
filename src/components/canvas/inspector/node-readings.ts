@@ -43,6 +43,8 @@ interface NodeReadings {
 
 interface NodeReadingOptions {
   sources?: Partial<Record<SourcedReading, ReactNode>>;
+  /** Why the answers of this node have no end value, as on a loop whose load never settles. */
+  noEndValueReason?: string | undefined;
 }
 
 type ReadingKey =
@@ -144,6 +146,14 @@ export const buildNodeReadings = (
       if (reading) {
         byKey[key] = { label: reading.label, value: "—", noValueReason: NO_ANSWERS_REASON[key] };
       }
+    }
+  }
+  const { noEndValueReason } = options;
+  if (noEndValueReason !== undefined) {
+    for (const key of ["p50", "p99", "inQueue", "errors"] as const) {
+      const reading = byKey[key];
+      if (reading)
+        byKey[key] = { label: reading.label, value: "—", noValueReason: noEndValueReason };
     }
   }
   const pick = (keys: readonly ReadingKey[]) =>

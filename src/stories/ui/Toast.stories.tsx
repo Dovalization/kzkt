@@ -58,8 +58,8 @@ const COPIED: ToastOptions = {
   type: "success",
 };
 const UPDATED: ToastOptions = {
-  title: "KZKT was updated",
-  description: "Your work is saved.",
+  title: "This is a new version",
+  description: "The page reloaded to open it. Your work is saved.",
   type: "info",
 };
 const STAYING: ToastOptions = {

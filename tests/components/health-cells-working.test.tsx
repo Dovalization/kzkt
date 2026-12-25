@@ -172,9 +172,13 @@ describe("a node that gives way at today's traffic", () => {
 
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
-    // Its panel says what happens, and has no traffic to give: the failure is at today's.
-    expect(cellOf("headroom")).toHaveAccessibleDescription(/What happens/);
-    expect(cellOf("headroom")).not.toHaveAccessibleDescription(/Traffic/);
+    // Its panel says it is at its limit, and what gives way: the failure is at today's traffic.
+    act(() => {
+      cellOf("headroom").click();
+    });
+    const panel = document.querySelector("[data-slot=health-panel]");
+    expect(panel).toHaveTextContent(/^If traffic grows\s*at its limit/);
+    expect(panel).toHaveTextContent(/What gives way/);
   });
 });
 

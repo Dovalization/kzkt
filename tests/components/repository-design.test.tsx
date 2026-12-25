@@ -62,7 +62,6 @@ describe("a design with a remote whose file does not parse", () => {
     render(
       <RepositoryDesign
         workspaceId="repository-design-unreadable"
-        repositoryId="acme-infra"
         origin={{ gitProvider: "github", host: "github.com", projectPath: "acme/infra" }}
         designPath="infra/checkout.design.yaml"
         design="infra/checkout"
@@ -88,7 +87,6 @@ describe("a design whose Git provider is not available", () => {
     render(
       <RepositoryDesign
         workspaceId="repository-design-down"
-        repositoryId="acme-infra"
         origin={{ gitProvider: "github", host: "github.com", projectPath: "acme/infra" }}
         designPath="infra/checkout.design.yaml"
         design="infra/checkout"

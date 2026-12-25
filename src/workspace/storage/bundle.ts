@@ -42,7 +42,7 @@ const findReachableOids = async (
           if (entry === null) return undefined;
           return await entry.oid();
         },
-      }).catch(() => [])) as (string | undefined)[];
+      })) as (string | undefined)[];
 
       return [oid, ...entries.filter((each) => each !== undefined)];
     }),
@@ -57,6 +57,8 @@ const findReachableOids = async (
  * Every branch rather than the current one: this is somebody taking their work
  * with them, and leaving a branch behind because they were standing somewhere
  * else is the kind of loss that is only noticed later.
+ *
+ * It throws where an object is missing. A bundle without it looks like a backup and is none.
  *
  * `undefined` for a repository with no commits — there is nothing to bundle, and
  * `git` refuses an empty bundle rather than producing a useless one.
@@ -99,7 +101,7 @@ export const buildBundle = async (
   const { log } = await loadGit();
   const reachableCommits = await Promise.all(
     refs.map(async (ref) => {
-      const entries = await log({ fs, dir, ref: ref.oid }).catch(() => []);
+      const entries = await log({ fs, dir, ref: ref.oid });
       return entries.map((each) => each.oid);
     }),
   );

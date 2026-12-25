@@ -22,7 +22,7 @@ const SOURCE_ROOT = fileURLToPath(new URL("./src", import.meta.url));
 const SOURCE_FILE = /\.tsx?$/;
 const TYPE_ONLY_IMPORT = /import\s+type\s[^;]*?from\s*["'][^"']+["']/gs;
 const PREBUNDLED_SPECIFIER =
-  /(?:from\s*|import\s*\(\s*|import\s*)["'](@base-ui\/react\/[^"']+|isomorphic-git(?:\/[^"']+)?)["']/g;
+  /(?:from\s*|import\s*\(\s*|import\s*)["'](@base-ui\/react\/[^"']+|(?:@isomorphic-git\/lightning-fs|isomorphic-git)(?:\/[^"']+)?)["']/g;
 
 /**
  * The package subpaths the app imports, which Vite must optimise before the first test runs.

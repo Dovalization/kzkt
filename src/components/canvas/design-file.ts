@@ -1,6 +1,8 @@
 import { toCanonicalDesignForm, toCanonicalJson } from "kzkt/design/canonical-form";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
+
+import { AppFailure } from "@/shared/errors/app-failure";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -35,6 +37,18 @@ export const parseDesignFile = (
     };
   } catch {
     return undefined;
+  }
+};
+
+/**
+ * Throws where a version has the design and this build cannot read it, before that version replaces
+ * anything. A board that stays as it was over such a file writes the old design over it.
+ */
+export const assertReadableVersion = (text: string | undefined, branch: string): void => {
+  if (text === undefined) return;
+  const parsed = tryParseDesignText(text);
+  if (parsed.kind === "unreadable") {
+    throw new AppFailure("version-unreadable", { branch }, parsed.reason);
   }
 };
 

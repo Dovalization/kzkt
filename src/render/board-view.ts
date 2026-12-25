@@ -15,6 +15,7 @@ import { easeOutBack } from "./animation/easing";
 import { createFooterEase } from "./animation/footer-ease";
 import { renderBoard } from "./board-layer";
 import { renderCardIcons } from "./card-icons";
+import { createEdgeAttachmentCache } from "./edge-attachment-cache";
 import { type EdgeAnnotationView, renderEdgeAnnotations } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
@@ -145,6 +146,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const linkedMarker = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
+  const attachmentCache = createEdgeAttachmentCache();
   const annotationPool = new Map<string, EdgeAnnotationView>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
@@ -340,6 +342,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
+    const attachmentsFor = attachmentCache(byId);
     // A place, not a card — see `LoopState.phantom`. It joins the lookup the
     // anchors resolve through so the pending edge is an ordinary claim, and
     // joins nothing else.
@@ -423,6 +426,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.solvedReplicaCounts,
         loop.solution,
         loop.elapsedSeconds,
+        attachmentsFor,
       );
     } else edges.clear();
     renderNodes(
@@ -499,6 +503,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           coveredBottomPx: loop.coveredBottomPx,
           getFooterDrop: getPortDrop,
           solvedReplicaCounts: loop.solvedReplicaCounts,
+          attachmentsFor,
         })
       : new Map();
 
@@ -542,6 +547,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             loop.edgeFindings,
             getPortDrop,
             loop.solvedReplicaCounts,
+            attachmentsFor,
           )
         : [],
       (badge) => [
