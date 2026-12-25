@@ -1,21 +1,23 @@
+import {
+  formatCostUnits,
+  formatErrorRate,
+  formatLatency,
+  formatRps,
+  getRoundedErrorPercent,
+  getRoundedLatencyMs,
+} from "kzkt/simulation/figure-format";
 import { describe, expect, it } from "vitest";
 
 import {
   capitaliseLabel,
   ERROR_FLOOR,
   formatAnsweredRate,
-  formatCostUnits,
   formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
   formatSloTarget,
   formatSloValue,
   formatUtilisation,
   isFailing,
   isVisibleChange,
-  roundedErrorPercent,
-  roundedLatencyMs,
   sharePercent,
   signedFixed,
   toPercent,
@@ -266,7 +268,7 @@ describe("formatLatency", () => {
     expect(formatLatency(3_564_000)).toBe("59min");
     expect(formatLatency(3_576_000)).toBe("1h");
     expect(formatLatency(99.96)).toBe("100ms");
-    expect(roundedLatencyMs(999.6)).toBe(1_000);
+    expect(getRoundedLatencyMs(999.6)).toBe(1_000);
   });
 
   /** Request latencies are the common case and must read exactly as before. */
@@ -290,12 +292,12 @@ describe("formatLatency", () => {
  * itself — it is a client component — so the rounding it depends on is
  * fixed here instead.
  */
-describe("roundedLatencyMs", () => {
+describe("getRoundedLatencyMs", () => {
   it("agrees with formatLatency's own rounding on both sides of the boundary", () => {
-    expect(roundedLatencyMs(74.8)).toBe(74.8);
-    expect(roundedLatencyMs(99.94)).toBe(99.9);
-    expect(roundedLatencyMs(100)).toBe(100);
-    expect(roundedLatencyMs(250.4)).toBe(250);
+    expect(getRoundedLatencyMs(74.8)).toBe(74.8);
+    expect(getRoundedLatencyMs(99.94)).toBe(99.9);
+    expect(getRoundedLatencyMs(100)).toBe(100);
+    expect(getRoundedLatencyMs(250.4)).toBe(250);
   });
 
   /**
@@ -305,17 +307,17 @@ describe("roundedLatencyMs", () => {
    */
   it("collapses to the printed value at every unit, not just milliseconds", () => {
     expect(formatLatency(909_220)).toBe(formatLatency(909_300));
-    expect(roundedLatencyMs(909_220)).toBe(roundedLatencyMs(909_300));
-    expect(roundedLatencyMs(909_220)).toBe(900_000);
-    expect(roundedLatencyMs(1_249)).toBe(1_200);
+    expect(getRoundedLatencyMs(909_220)).toBe(getRoundedLatencyMs(909_300));
+    expect(getRoundedLatencyMs(909_220)).toBe(900_000);
+    expect(getRoundedLatencyMs(1_249)).toBe(1_200);
   });
 });
 
-describe("roundedErrorPercent", () => {
+describe("getRoundedErrorPercent", () => {
   it("agrees with formatErrorRate's own rounding on both sides of the boundary", () => {
-    expect(roundedErrorPercent(0.001)).toBe(0.1);
-    expect(roundedErrorPercent(0.0996)).toBe(10);
-    expect(roundedErrorPercent(0.2)).toBe(20);
+    expect(getRoundedErrorPercent(0.001)).toBe(0.1);
+    expect(getRoundedErrorPercent(0.0996)).toBe(10);
+    expect(getRoundedErrorPercent(0.2)).toBe(20);
   });
 
   it("is exactly what a user would print, at the printed precision", () => {
@@ -329,7 +331,7 @@ describe("roundedErrorPercent", () => {
 
     expect(formatErrorRate(before)).toBe("0.1%");
     expect(formatErrorRate(after)).toBe("0.0%");
-    expect(roundedErrorPercent(after) - roundedErrorPercent(before)).not.toBe(0);
+    expect(getRoundedErrorPercent(after) - getRoundedErrorPercent(before)).not.toBe(0);
   });
 });
 

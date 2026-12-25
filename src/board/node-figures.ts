@@ -1,15 +1,9 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
-import {
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-  isFailing,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, formatCount, formatUtilisation, isFailing } from "@/shared/lib/format";
 
 import { buildMiddleCut } from "./node-label-fit";
 
@@ -235,10 +229,10 @@ export const formatWaitedOnLabel = (label: string): string =>
 const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
   if (!breakdown || breakdown.inheritedErrorRate < ERROR_FLOOR) {
-    return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
+    return "Requests that did not get a response — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get a response — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
@@ -394,7 +388,7 @@ const LOUD_STATUSES: ReadonlySet<NodeStatus> = new Set([
  * it is the more urgent fact and because the card must not contradict itself.
  */
 export const formatStatusWord = (state: NodeState): string =>
-  isFailingBehindItsStatus(state) ? "failing" : STATUS_WORD[state.status];
+  isFailingBehindItsStatus(state) ? "failing" : STATUS_LABEL[state.status].toLowerCase();
 
 /** Failing while its status says it is fine, which `status` cannot say. */
 export const isFailingBehindItsStatus = (state: NodeState): boolean => {
@@ -418,16 +412,6 @@ const findStatusLimit = (state: NodeState, shedAbove: number | undefined): strin
 
 /** A node on a loop whose load never settles, in the red of a failing node. */
 const NEVER_SETTLES_ROW: CardRow = { label: "never settles", isFailing: true };
-
-const STATUS_WORD: Record<NodeStatus, string> = {
-  idle: "no traffic",
-  healthy: "healthy",
-  queueing: "pool exhausted",
-  limited: "rate limited",
-  shedding: "shedding",
-  saturated: "saturated",
-  down: "down",
-};
 
 /**
  * The replicas row, which takes the status word when no figure on the card shows the status.

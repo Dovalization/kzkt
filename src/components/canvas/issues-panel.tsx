@@ -10,6 +10,7 @@ import { InfoPopover } from "@/components/ui/info-hint";
 import { SEVERITY_COLOUR, TEXT_TONE, WINDOW_RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { useInteractionStore } from "./interaction-provider";
@@ -162,7 +163,7 @@ export function IssuesPanel() {
 
     return (
       <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing to report. No rule fired against this design at the traffic it is carrying.
+        No issues at the current traffic.
       </p>
     );
   }
@@ -241,6 +242,7 @@ function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
       <FixAction
         finding={finding}
         rule={rule}
+        findFocusAfterApply={findBottomPanelTab}
         trigger={
           <button
             ref={fixRef}

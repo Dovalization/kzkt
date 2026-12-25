@@ -2,7 +2,7 @@ schema: kzkt/rule@1
 id: service.thread-pool-full-near-capacity
 severity: warn
 introducedIn: "0.3.0"
-title: Thread pool full, near capacity
+title: Thread pool full
 
 message: >-
   Every thread is taken, by work and by calls that wait. The node refuses the

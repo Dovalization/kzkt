@@ -250,7 +250,7 @@ export const Retrying: Story = {
     await expect(carries.getByText("Sent in all").nextSibling).toHaveTextContent("2.0k rps");
 
     await userEvent.keyboard("{Escape}");
-    const wait = await openSource(canvasElement, "Wait p99", "Caller wait p99");
+    const wait = await openSource(canvasElement, "Wait p99");
     await expect(wait.getByText("Attempts, at most").nextSibling).toHaveTextContent("3");
     await expect(wait.getByText(/waits longest on this call for Orders\.$/)).toBeVisible();
   },

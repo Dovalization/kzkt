@@ -5,6 +5,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,7 +114,7 @@ const expectTheSolvesFigures = (output: string, text: string) => {
     const row = rowOf(rows, node.id);
     const [served = "", offered = served] = row.served.split(" of ");
 
-    expect(row.status).toBe(state.status);
+    expect(row.status).toBe(STATUS_LABEL[state.status]);
     // Printed whole at 100 rps and above, to a tenth below.
     const precision = state.throughputRps >= 100 ? 0.5 : 0.05;
     expect(Math.abs(asNumber(served) - state.throughputRps)).toBeLessThanOrEqual(precision);
@@ -148,7 +149,7 @@ describe("kzkt solve", () => {
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);
     const mailer = rowOf(rowsFor(text), "mailer");
 
-    expect(mailer.status).toBe("saturated");
+    expect(mailer.status).toBe("Saturated");
     expect(mailer.served).toMatch(/^\d+ of \d+$/);
     expect(asProse(output)).toContain("Busiest Receipt mailer, at ");
     expectTheSolvesFigures(output, text);
@@ -246,7 +247,7 @@ describe("kzkt solve", () => {
 
       expect(storefront?.shortId).toBe(storefront?.id.slice(0, 7));
       expect(lineOf(output, storefront ?? rowOf(rows, ""))).toMatch(
-        /^ {2}Storefront API +[0-9a-f]{7} +healthy/,
+        /^ {2}Storefront API +[0-9a-f]{7} +Healthy/,
       );
       expect(new Set(rows.map((row) => row.shortId)).size).toBe(rows.length);
     });
@@ -274,7 +275,7 @@ describe("kzkt solve", () => {
     const painted = solveCommand([CHECKOUT], true).output;
 
     expect(plain).not.toContain("\u001b[");
-    expect(painted).toContain("\u001b[32mhealthy\u001b[0m");
+    expect(painted).toContain("\u001b[32mHealthy\u001b[0m");
     // eslint-disable-next-line no-control-regex -- the escape code is what is under test
     expect(painted.replaceAll(/\u001b\[\d+m/g, "")).toBe(plain);
   });

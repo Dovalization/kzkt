@@ -1,5 +1,4 @@
-import { buildSeedDesign, buildStarterDesign } from "kzkt/design/new-design";
-import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { buildStarterDesign } from "kzkt/design/new-design";
 
 import { drawDesignName, freeName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
@@ -15,11 +14,8 @@ export interface StartingDesign {
 }
 
 interface StartingDesignInput {
-  /** Absent for a blank design. */
-  starter: Scenario | undefined;
+  starter: Scenario;
   isTaken: (name: string) => boolean;
-  drawRandom: () => number;
-  newId: () => string;
 }
 
 /** The slug of a title, numbered on a clash, and the title numbered the same way. */
@@ -34,22 +30,10 @@ const buildNameFromTitle = (
 };
 
 /**
- * What `/designs/new` makes. A blank design gets a drawn name and the title of that name. A design
- * from a starter is named after the starter, numbered on a clash, and has no description. It has no
- * `scenarioId`, so its findings show.
+ * What `/designs/new?starter=` makes: a design named after the starter, numbered on a clash, with no
+ * description. It has no `scenarioId`, so its findings show.
  */
-export const startingDesign = ({
-  starter,
-  isTaken,
-  drawRandom,
-  newId,
-}: StartingDesignInput): StartingDesign => {
-  if (starter === undefined) {
-    const name = drawDesignName(drawRandom, isTaken);
-    const design = buildSeedDesign(newId, titleFromName(name));
-    return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
-  }
-
+export const startingDesign = ({ starter, isTaken }: StartingDesignInput): StartingDesign => {
   const { name, title } = buildNameFromTitle(starter.title, isTaken);
   const design = { ...buildStarterDesign(starter), title };
   return { name, design, workload: starter.workload };

@@ -74,7 +74,7 @@ describe("a node whose store refuses", () => {
 });
 
 const waitForResilience = async (): Promise<HTMLElement> => {
-  const status = await screen.findByRole("button", { name: /^Pool exhausted/ });
+  const status = await screen.findByRole("button", { name: /^Thread pool full/ });
   const resilience = status.ownerDocument.querySelector<HTMLElement>("[data-slot=resilience]");
   if (!resilience) throw new Error("the node should have a Resilience section");
   return resilience;
@@ -104,7 +104,7 @@ describe("the row of more traffic in Resilience", () => {
     const resilience = await waitForResilience();
 
     const row = await within(resilience).findByRole("button", {
-      name: "If traffic grows: at its limit now, concurrency limit at 4.25×",
+      name: "If traffic grows: at its limit now, thread pool full at 4.25×",
     });
     expect(row).toHaveTextContent(/^If traffic growsat its limit now$/);
     await userEvent.click(row);
@@ -122,7 +122,7 @@ describe("the cause of a loud status", () => {
       trafficFactor: 8,
     });
 
-    expect(now).toHaveAccessibleName(/^Pool exhausted, 64% utilisation, waits on Order ledger$/);
+    expect(now).toHaveAccessibleName(/^Thread pool full, 64% utilisation, waits on Order ledger$/);
     expect(wayOut).toHaveTextContent(/^waits onOrder ledger$/);
   });
 
@@ -319,7 +319,7 @@ describe("the marks beside the figures", () => {
     });
     const panel = await screen.findByRole("dialog", { name: "Errors" });
     expect(panel).toHaveTextContent(
-      /Refused here, pool full1\.9%From Posts9\.9%From Author profiles8\.4%/,
+      /Refused here, thread pool full1\.9%From Posts9\.9%From Author profiles8\.4%/,
     );
   });
 });

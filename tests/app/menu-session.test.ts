@@ -3,6 +3,7 @@ import { isValidElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContinuePanel } from "@/components/menu/continue-panel";
+import { StartPage } from "@/components/menu/start-page";
 import { SHARED_STORE } from "@/workspace/local-store";
 
 import type { ReactNode } from "react";
@@ -31,7 +32,11 @@ const findElement = (node: ReactNode, type: unknown): ReactNode => {
 
 const readContinueProps = async () => {
   const { default: MenuPage } = await import("@/app/page");
-  const panel = findElement(await MenuPage(), ContinuePanel);
+  const page = await MenuPage();
+  if (!isValidElement<Parameters<typeof StartPage>[0]>(page)) {
+    throw new Error("The menu is not the start page.");
+  }
+  const panel = findElement(StartPage(page.props), ContinuePanel);
   if (!isValidElement<{ stores: unknown; allDesignsHref: string }>(panel)) {
     throw new Error("The menu has no Continue panel.");
   }

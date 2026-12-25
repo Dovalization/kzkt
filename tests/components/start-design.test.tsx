@@ -6,7 +6,6 @@ const replace = vi.fn<(href: string) => void>();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 import { scenarios } from "@/components/canvas/registry";
-import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
 import { StartDesign } from "@/components/designs/start-design";
 import { toFileName } from "@/git-provider/design-path";
 
@@ -18,7 +17,7 @@ const freshStore = () => ({
   addressSegment: "public",
 });
 
-const startAndWait = async (starterId: string | undefined): Promise<string> => {
+const startAndWait = async (starterId: string): Promise<string> => {
   render(<StartDesign starterId={starterId} store={freshStore()} author={author} />);
   await waitFor(
     () => {
@@ -31,23 +30,15 @@ const startAndWait = async (starterId: string | undefined): Promise<string> => {
 
 beforeEach(() => {
   replace.mockClear();
-  sessionStorage.clear();
 });
 
 describe("starting a design", () => {
-  it("opens a design from an example at once, under the example's name, with no window", async () => {
+  it("opens a design from an example at once, under the example's name", async () => {
     const starter = scenarios.get("checkout.fan-out");
     if (starter === undefined) throw new Error("the corpus should have checkout.fan-out");
 
     const href = await startAndWait(starter.id);
 
     expect(href).toBe(`/designs/local/public/${toFileName(starter.title)}`);
-    expect(sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY)).toBeNull();
-  });
-
-  it("opens a blank design with the window over the board", async () => {
-    const href = await startAndWait(undefined);
-
-    expect(sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY)).toBe(href);
   });
 });

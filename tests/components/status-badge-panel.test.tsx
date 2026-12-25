@@ -2,13 +2,15 @@ import { useEffect } from "react";
 
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { useSolution } from "@/components/canvas/solution-provider";
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
-import { formatErrorRate } from "@/shared/lib/format";
+
+import { setFocusShown } from "./focus-shown";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
@@ -102,8 +104,8 @@ describe("the panel of a full pool's mark", () => {
 
     expect(await screen.findByText(/Every thread waits on a call/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
-    expect(panelText()).toContain("Pool exhausted");
-    expect(panelText()).not.toContain("Thread pool full");
+    expect(panelText()).toContain("Thread pool full");
+    expect(panelText()).not.toContain("Thread pool full,");
   });
 
   it("has the utilisation in its title bar, as the top of the inspector does, and leaves the share refused to Errors", async () => {
@@ -122,10 +124,10 @@ describe("the panel of a full pool's mark", () => {
   it("lists in Errors where the errors come from, as the inspector's Errors panel does", async () => {
     open();
     hoverBadgeGroup(0);
-    const ownRow = (await screen.findByText("Refused here, pool full")).parentElement;
+    const ownRow = (await screen.findByText("Refused here, thread pool full")).parentElement;
     const errorRate = tap.solution?.nodes.api?.errorRate ?? 0;
 
-    expect(ownRow).toHaveTextContent(/^Refused here, pool full\d+(\.\d+)?%$/);
+    expect(ownRow).toHaveTextContent(/^Refused here, thread pool full\d+(\.\d+)?%$/);
     expect(panelText()).toMatch(new RegExp(`^Errors${formatErrorRate(errorRate)}`));
     expect(panelText()).not.toContain("Waits on");
   });
@@ -245,6 +247,10 @@ const oneReplicaStore: CanvasScene = {
 };
 
 describe("the kept panel of an issue", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("previews the fix, and stays kept while the preview is open", async () => {
     render(
       <CanvasProviders scene={oneReplicaStore}>
@@ -260,7 +266,7 @@ describe("the kept panel of an issue", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
-        badge: "One replica holding state",
+        badge: "Data on one replica",
         isFromKeyboard: false,
       });
     });
@@ -274,7 +280,8 @@ describe("the kept panel of an issue", () => {
   it.each([
     ["the selection's menu", "expanded", "More actions"],
     ["the control that shows the inspector, where it is closed", "collapsed", "Show the inspector"],
-  ])("gives the focus to %s after Apply", async (_where, state, target) => {
+  ])("gives the focus to %s after Apply with the keyboard", async (_where, state, target) => {
+    setFocusShown(true);
     render(
       <CanvasProviders scene={oneReplicaStore}>
         <CaptureInteraction />
@@ -297,13 +304,15 @@ describe("the kept panel of an issue", () => {
           index: 0,
           screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
         },
-        badge: "One replica holding state",
+        badge: "Data on one replica",
         isFromKeyboard: true,
       });
     });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
+    (await screen.findByRole("button", { name: "Preview fix" })).focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByRole("button", { name: /^Apply/ })).focus();
+    await userEvent.keyboard("{Enter}");
 
     await waitFor(() => {
       expect(tap.store?.getState().kept).toBeUndefined();
