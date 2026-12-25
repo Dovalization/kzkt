@@ -11,6 +11,8 @@ export interface FileSlip {
   keyPath: readonly string[];
   /** The key, or the id of the node, as it is in the file. */
   written: string;
+  /** What the key holds, or the id again. */
+  value: unknown;
   /** The one name that is near enough, and that exists there. */
   nearestName: string | undefined;
   /** Whether `nearestName` in its place gives a valid file, and takes the place of nothing. */
@@ -115,6 +117,7 @@ const findUnreadKeysIn = (
         kind: "unread-key",
         keyPath: [...keyPath, key],
         written: key,
+        value: each,
         nearestName,
         isRepairable: isFree && isValidThere,
       },
@@ -141,6 +144,7 @@ export const findUnknownEntries = ({ nodes, workload }: WithEntries): FileSlip[]
         kind: "unknown-entry",
         keyPath: ["workload", "requestClasses", id, "entryNodeId"],
         written: entryNodeId,
+        value: entryNodeId,
         nearestName,
         isRepairable: nearestName !== undefined,
       };
@@ -153,6 +157,29 @@ export const describeSlip = ({ kind, written, nearestName }: FileSlip): string =
       ? `\`${written}\` has no effect.`
       : `This request class enters at \`${written}\`, which is not in the design.`;
   return nearestName === undefined ? problem : `${problem} Did you mean \`${nearestName}\`?`;
+};
+
+/**
+ * The file with the value of a slip under the nearest name. For a design that went on after the file
+ * was read, where the slip is not in the text any more. `undefined` where its place is gone, or taken.
+ */
+export const withSlipValue = (
+  text: string,
+  { kind, keyPath, nearestName, value }: FileSlip,
+): string | undefined => {
+  if (nearestName === undefined) return undefined;
+  const document = parseDocument(text);
+  const elementPath = keyPath.slice(0, Math.min(keyPath.length - 1, 2));
+  if (!document.hasIn(elementPath)) return undefined;
+
+  if (kind === "unknown-entry") {
+    document.setIn(keyPath, nearestName);
+    return document.toString({ lineWidth: 0 });
+  }
+  const namedPath = [...keyPath.slice(0, -1), nearestName];
+  if (document.hasIn(namedPath)) return undefined;
+  document.setIn(namedPath, document.createNode(value));
+  return document.toString({ lineWidth: 0 });
 };
 
 const findEntry = (node: unknown, name: string) =>

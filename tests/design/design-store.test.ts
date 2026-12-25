@@ -770,11 +770,7 @@ describe("load", () => {
     expect(design.getState().workload.rps).toBe(7500);
   });
 
-  it("re-points an INCOMING workload too, not just the resident one", () => {
-    // An incoming workload used to be taken verbatim, which was safe only
-    // while no storage path carried one. Both do now, so a design saved
-    // before a node was deleted arrives naming it — and a dangling source
-    // injects no traffic, the same silent failure the resident case fixes.
+  it("keeps an entry that the INCOMING traffic states, also one that is not in the design", () => {
     const design = store();
 
     design.getState().load(chain(), {
@@ -784,7 +780,8 @@ describe("load", () => {
       ],
     });
 
-    expect(design.getState().workload.requestClasses[0]?.entryNodeId).toBe(chain().nodes[0]?.id);
+    // The person is told, and chooses. A change with no word would be in the file at the next edit.
+    expect(design.getState().workload.requestClasses[0]?.entryNodeId).toBe("deleted");
   });
 });
 

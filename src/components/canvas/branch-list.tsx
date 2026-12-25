@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { toDesignName } from "kzkt/design/format/discover";
 import { Cloud, GitBranch, HardDrive, Trash } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
@@ -22,6 +23,8 @@ interface BranchListProps {
   /** The branches the remote has. Anything absent from it is local-only. */
   onRemote: string[];
   changes: FileChange[];
+  /** Changes to the other designs of this copy, which a switch would write over as well. */
+  otherChanges: FileChange[];
   onSwitch: (name: string) => void;
   onDelete: (name: string) => void;
 }
@@ -63,13 +66,16 @@ export function BranchList({
   branch,
   branches,
   changes,
+  otherChanges,
   fallback,
   remote,
   onRemote,
   onSwitch,
   onDelete,
 }: BranchListProps) {
-  const isDirty = changes.length > 0;
+  const isDirty = changes.length + otherChanges.length > 0;
+  const otherNames = otherChanges.map(({ path }) => toDesignName(path)).join(", ");
+  const what = changes.length > 0 ? "your changes" : `your changes to ${otherNames}`;
   const reasonId = useId();
   const isHeldBack = isDirty && branches.length > 1;
 
@@ -176,7 +182,7 @@ export function BranchList({
       </ul>
       {isHeldBack && (
         <p id={reasonId} className="text-xs text-muted-foreground">
-          Commit your changes to switch to another branch.
+          Commit {what} to switch to another branch.
         </p>
       )}
     </div>
