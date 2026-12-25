@@ -28,6 +28,16 @@ export const toCardTint = (level: number): number => {
   );
 };
 
+/** Below this light a card says nothing: its words and figures go before its shape does. */
+const WORDS_FROM = 0.5;
+
+/**
+ * How visible a card's words and figures are at this light level: none up to `WORDS_FROM`, then
+ * rising to all of them at 1. A dim card keeps its shape and loses what it says.
+ */
+export const toWordsLevel = (level: number): number =>
+  Math.min(1, Math.max(0, (level - WORDS_FROM) / (1 - WORDS_FROM)));
+
 export const getLightLevel = (
   light: BoardLight | undefined,
   kind: "nodes" | "edges",

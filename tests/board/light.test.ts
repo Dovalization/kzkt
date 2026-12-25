@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type BoardLight, getLightLevel, toCardTint } from "@/board/light";
+import { type BoardLight, getLightLevel, toCardTint, toWordsLevel } from "@/board/light";
 
 const LIGHT: BoardLight = {
   nodes: new Map([
@@ -59,6 +59,22 @@ describe("toCardTint", () => {
       expect(channels.red).toBeGreaterThan(previous?.red ?? 256);
       expect(channels.green).toBeGreaterThan(previous?.green ?? 256);
       expect(channels.blue).toBeGreaterThan(previous?.blue ?? 256);
+    });
+  });
+});
+
+describe("a card's words in the light", () => {
+  it("go before the card does", () => {
+    expect(toWordsLevel(0)).toBe(0);
+    expect(toWordsLevel(0.5)).toBe(0);
+    expect(toWordsLevel(1)).toBe(1);
+  });
+
+  it("come back as the light rises past half", () => {
+    const levels = [0.5, 0.625, 0.75, 0.875, 1].map(toWordsLevel);
+
+    levels.slice(1).forEach((level, index) => {
+      expect(level).toBeGreaterThan(levels[index] ?? 1);
     });
   });
 });

@@ -168,6 +168,8 @@ export const renderLabels = (
   /** How much this zoom lets a card say. Nothing here is drawn at `shape`. */
   tier: DetailTier,
   showsHeadline = false,
+  /** How visible each card's words and figures are, 0 to 1. */
+  getWordsLevel: (nodeId: string) => number = () => 1,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -193,6 +195,11 @@ export const renderLabels = (
       container.addChild(...getTexts(labels));
       pool.set(renderable.id, labels);
     }
+
+    const words = getWordsLevel(renderable.id);
+    getTexts(labels).forEach((text) => {
+      text.alpha = words;
+    });
 
     const { position } = renderable;
     // Floored, so text on a node at the far end of a zoomed-out board stays legible
@@ -305,9 +312,9 @@ export const renderLabels = (
       const fontWeight = isCountRow ? "700" : "400";
       if (label.style.fontWeight !== fontWeight) label.style.fontWeight = fontWeight;
 
-      label.alpha = readingAlpha;
-      limit.alpha = readingAlpha;
-      value.alpha = readingAlpha;
+      label.alpha = readingAlpha * words;
+      limit.alpha = readingAlpha * words;
+      value.alpha = readingAlpha * words;
 
       // Blanked rather than left holding whatever it last showed, which is what a node
       // recovering from saturation would otherwise do with its vacated fault rows.

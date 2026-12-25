@@ -5,7 +5,7 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
-import { getLightLevel, toCardTint } from "@/board/light";
+import { getLightLevel, toCardTint, toWordsLevel } from "@/board/light";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -623,7 +623,15 @@ export const createBoardView = async (
       ],
     );
 
-    renderLabels(getStage, labelPool, projector, renderables, tier, options.showsHeadline === true);
+    renderLabels(
+      getStage,
+      labelPool,
+      projector,
+      renderables,
+      tier,
+      options.showsHeadline === true,
+      (nodeId) => toWordsLevel(getLightLevel(loop.light, "nodes", nodeId)),
+    );
 
     renderOverlay(
       overlay,
