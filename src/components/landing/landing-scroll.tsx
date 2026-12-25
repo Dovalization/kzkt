@@ -55,8 +55,15 @@ const LINE_PX = 16;
 /** A new flick waits until the scroll reaches its stop, or this long past the lock. */
 const SETTLE_MS = 900;
 const SETTLED_PX = 2;
-/** Behind the ending, the whole board stays, this faint. */
-const END_BOARD_OPACITY = 0.13;
+/**
+ * The way out, as shares of its move: the camera pulls back to the whole board at full light,
+ * the board stands with a slow drift, then it goes dark, and only then the ending's text comes.
+ */
+const END_PULL_SHARE = 0.53;
+const END_DARK_FROM = 0.66;
+const END_DRIFT_RATIO = 0.025;
+/** A board coming back from the dark ending takes this share of its move to light up. */
+const BOARD_RETURN_SHARE = 0.5;
 
 /** When, as a share of the camera's move, the old shadow goes, the new one comes, and the text comes. */
 interface Cue {
@@ -65,6 +72,8 @@ interface Cue {
   text: number;
 }
 const CUE: Cue = { shadeOut: 0, shadeIn: 0.3, text: 0.54 };
+/** The ending's text waits until its board is dark. */
+const END_CUE: Cue = { shadeOut: 0, shadeIn: 0.3, text: 1 };
 /** The third stop starts its camera later, so its shadow and its text wait too. */
 const LATE_CUE: Cue = { shadeOut: 0.28, shadeIn: 0.5, text: 0.74 };
 const SHADE_FADE = 0.42;
@@ -90,6 +99,7 @@ interface Move {
   toLight: BoardLight;
   fromTraffic: number;
   toTraffic: number;
+  fromBoardOpacity: number;
   fromBarOffset: number;
   toBarOffset: number;
   cue: Cue;
@@ -124,7 +134,16 @@ const getStopDesign = (
   (stop === 2 ? story?.replicas?.design : stop === 3 ? story?.capacity?.design : undefined) ??
   example.design;
 
+const toShare = (value: number) => Math.min(1, Math.max(0, value));
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
+
+/** On the way out the board stands at full light, then goes dark. */
+const toWayOutOpacity = (elapsed: number) =>
+  1 - toEased((elapsed - END_DARK_FROM) / (1 - END_DARK_FROM));
+
+/** Any other move lights the board again, from wherever it was. */
+const toLitOpacity = (fromOpacity: number, elapsed: number) =>
+  mix(fromOpacity, 1, toEased(elapsed / BOARD_RETURN_SHARE));
 
 const findSubjects = (
   example: LandingExample,
@@ -210,7 +229,9 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     camera: undefined as Camera | undefined,
     light: undefined as BoardLight | undefined,
     traffic: CALM_TRAFFIC,
+    boardOpacity: 1,
     barOffset: 0,
+    isBack: false,
     size: "",
     subjects: undefined as StopSubjects | undefined,
     shown: 0,
@@ -291,6 +312,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         toLight: lightFor(stop, input),
         fromTraffic: state.traffic,
         toTraffic: stop === 0 ? CALM_TRAFFIC : STORM_TRAFFIC,
+        fromBoardOpacity: state.boardOpacity,
         fromBarOffset: state.barOffset,
         toBarOffset: stop === 0 ? toHeroBarOffset(input.heroBottomPosition) : 0,
         cue,
@@ -335,7 +357,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       if (!state.move || stop !== state.move.stop) {
         const isBack = state.move !== undefined && stop < state.move.stop;
         const durationMs = isBack ? BACK_MS : (MOVE_MS[stop] ?? 1000);
-        const cue = stop === 3 && !isBack ? LATE_CUE : CUE;
+        const cue = isBack ? CUE : stop === 3 ? LATE_CUE : stop === END_STOP_INDEX ? END_CUE : CUE;
+        state.isBack = isBack;
         startMove({ stop, now, input, durationMs, cue });
       } else if (size !== state.size || isNewStory) {
         // A resize or the story's answer moves the frame, not the stop: land on it again at once.
@@ -357,7 +380,16 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       if (!move) return;
       const elapsed = move.durationMs === 0 ? 1 : (now - move.startedAt) / move.durationMs;
       const share = toEased(elapsed);
-      const camera = mixCamera(move.fromCamera, move.toCamera, share);
+      const isWayOut = move.stop === END_STOP_INDEX && !state.isBack;
+      const cameraShare = isWayOut ? toEased(elapsed / END_PULL_SHARE) : share;
+      const pulled = mixCamera(move.fromCamera, move.toCamera, cameraShare);
+      const drift = isWayOut
+        ? 1 - END_DRIFT_RATIO * toShare((elapsed - END_PULL_SHARE) / (1 - END_PULL_SHARE))
+        : 1;
+      const camera = { ...pulled, zoom: pulled.zoom * drift };
+      state.boardOpacity = isWayOut
+        ? toWayOutOpacity(toShare(elapsed))
+        : toLitOpacity(move.fromBoardOpacity, toShare(elapsed));
       state.barOffset = mix(move.fromBarOffset, move.toBarOffset, share);
       const light = mixLight(move.fromLight, move.toLight, share);
       const rawTraffic = move.fromTraffic + (move.toTraffic - move.fromTraffic) * share;
@@ -387,8 +419,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         setShown(move.stop);
       }
       const board = boardRef.current;
-      if (board)
-        board.style.opacity = move.stop === END_STOP_INDEX ? END_BOARD_OPACITY.toString() : "1";
+      if (board) board.style.opacity = state.boardOpacity.toFixed(3);
       const header = document.querySelector<HTMLElement>('[data-landing="header"]');
       if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
@@ -460,7 +491,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
   return (
     <div ref={rootRef} data-story={mode} className="group/story relative">
       <div ref={stageRef} aria-hidden className="sticky top-0 h-svh overflow-hidden">
-        <div ref={boardRef} className="absolute inset-0 transition-opacity duration-700">
+        <div ref={boardRef} className="absolute inset-0">
           {isBoardMounted && (
             <LandingStage
               example={example}
