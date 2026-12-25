@@ -1,4 +1,6 @@
 import { getNodeDisplayName } from "../../design/display-name";
+import { toNodeStatus } from "../node-status";
+import { findNeverSettlingNodeIds } from "../unsettled-nodes";
 import { toWriteRequestClassIds } from "../workload";
 import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
 import {
@@ -195,11 +197,28 @@ export function solve(
     ]),
   );
 
+  const findings = solveFindings({
+    flow: {
+      ...flow,
+      unsettledCycleNodeIds: toFileOrder(flow.unsettledCycleNodeIds, nodePositions),
+      ...(flow.divergingCycle && {
+        divergingCycle: {
+          ...flow.divergingCycle,
+          nodeIds: toFileOrder(flow.divergingCycle.nodeIds, nodePositions),
+        },
+      }),
+    },
+    unreachedRequestClassIds: unreached,
+    unknownRequestClassValues,
+    boundedValues,
+    getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
+  });
+
   return {
     status: flow.status,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
-    nodes: toRecordInFileOrder(nodes, nodePositions),
+    nodes: toRecordInFileOrder(withUnconvergedStatus(nodes, findings), nodePositions),
     edges: toRecordInFileOrder(edges, edgePositions),
     system: buildSystemMetrics(
       nodes,
@@ -208,24 +227,27 @@ export function solve(
       latencyP50ByNodeRequestClass,
       flow.errorRateByNodeRequestClass,
     ),
-    findings: solveFindings({
-      flow: {
-        ...flow,
-        unsettledCycleNodeIds: toFileOrder(flow.unsettledCycleNodeIds, nodePositions),
-        ...(flow.divergingCycle && {
-          divergingCycle: {
-            ...flow.divergingCycle,
-            nodeIds: toFileOrder(flow.divergingCycle.nodeIds, nodePositions),
-          },
-        }),
-      },
-      unreachedRequestClassIds: unreached,
-      unknownRequestClassValues,
-      boundedValues,
-      getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
-    }),
+    findings,
   };
 }
+
+/** The nodes of a cycle that never settles show `unconverged`, from the same issue the board reads. */
+const withUnconvergedStatus = (
+  nodes: Record<string, NodeState>,
+  findings: readonly Finding[],
+): Record<string, NodeState> => {
+  const unconvergedNodeIds = new Set(findNeverSettlingNodeIds(findings));
+  if (unconvergedNodeIds.size === 0) return nodes;
+
+  return Object.fromEntries(
+    Object.entries(nodes).map(([nodeId, state]) => [
+      nodeId,
+      unconvergedNodeIds.has(nodeId)
+        ? { ...state, status: toNodeStatus({ ...state, isUnconverged: true }) }
+        : state,
+    ]),
+  );
+};
 
 /**
  * Each node's walked values, cut down to the request classes that actually arrive

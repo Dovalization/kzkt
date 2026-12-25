@@ -201,6 +201,20 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 | `limited`   | its stated rate limit refuses load (§1.8)          | Rate limited       |
 | `queueing`  | the thread pool is at its limit (§1.7)             | Thread pool full   |
 
+These seven values are the load status, `loadStatus`. The rules read it. The node status,
+`status`, adds two values and is the one word that the board and the command line show:
+
+| Status        | Condition                                         | Word on the legend |
+| ------------- | ------------------------------------------------- | ------------------ |
+| `failing`     | error rate ≥ 1% (`FAILING_ERROR_SHARE`)           | Failing            |
+| `unconverged` | on the loop of the issue `solve.did-not-converge` | Never settles      |
+
+The node status is the first value that applies, in this order: `down`, `unconverged`,
+`saturated`, `shedding`, `limited`, `queueing`, `failing`, `idle`, `healthy`
+(`packages/kzkt/src/simulation/node-status.ts`). A limit at the node itself comes before errors
+from below. Headroom does not stop at `failing`, because a failing node takes its errors from
+what it calls, and the limit is that node's.
+
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
 refused. A rate limit refuses the requests above it, so `limited` paints orange too, and its badge

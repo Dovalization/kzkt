@@ -1,3 +1,5 @@
+import { toNodeStatus } from "kzkt/simulation/node-status";
+
 import { getRatesAt, isByRequestClassWrapped, type RequestClassRates } from "./by-request-class";
 import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
@@ -13,6 +15,7 @@ import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
 import type { CeilingTerms } from "./iteration-facts";
 import type { NodeInstance } from "kzkt/design/design";
+import type { LoadStatus } from "kzkt/primitives";
 import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
 
@@ -116,7 +119,7 @@ export interface LastIterationNode {
   concurrencyLimit: number;
 }
 
-export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): NodeState["status"] => {
+export const toLoadStatus = (settled: LastIterationNode, isPoolBound: boolean): LoadStatus => {
   const { offeredRps, utilisation, resolved, replicas } = settled;
 
   const hasCapacity = resolved.replicaCapacityRps > 0;
@@ -384,6 +387,9 @@ export const toNodeState = (
     ? isPoolAtLimit || (ceiling !== undefined && settled.throughputRps >= ceiling.rps * (1 - 1e-6))
     : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
 
+  const errorRate = getWeightedErrorRate(settled, errorRateByRequestClass);
+  const loadStatus = toLoadStatus(settled, isPoolBound);
+
   return {
     offeredRps: settled.offeredRps,
     throughputRps: settled.throughputRps,
@@ -406,9 +412,10 @@ export const toNodeState = (
     latencyP99Ms: latencyMs,
     latencyP50Ms,
     ...(latencySplit ? { latencyP99BreakdownMs: latencySplit } : {}),
-    errorRate: getWeightedErrorRate(settled, errorRateByRequestClass),
+    errorRate,
     errorBreakdown: getWeightedBreakdown(settled, errorBreakdownByRequestClass),
-    status: toStatus(settled, isPoolBound),
+    loadStatus,
+    status: toNodeStatus({ loadStatus, errorRate, isUnconverged: false }),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
     // reading it can produce.

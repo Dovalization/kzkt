@@ -9,7 +9,7 @@
 
 import type { WorkloadInput } from "./workload";
 import type { Design } from "kzkt/design/design";
-import type { NodeStatus, Unit } from "kzkt/primitives";
+import type { LoadStatus, NodeStatus, Unit } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
@@ -190,6 +190,9 @@ export interface NodeState {
    * inherited from what it calls. Absent only before the first solve.
    */
   errorBreakdown?: ErrorBreakdown;
+  /** What the load does to the node's own capacity. The rules read it. */
+  loadStatus: LoadStatus;
+  /** The one word a node shows, everywhere: `toNodeStatus`. */
   status: NodeStatus;
 
   /**

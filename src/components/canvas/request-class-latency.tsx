@@ -2,8 +2,9 @@
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
 import { splitLatency } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 
-import { ERROR_FLOOR, formatAnsweredRate } from "@/shared/lib/format";
+import { formatAnsweredRate } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "./solution-provider";
 
@@ -52,7 +53,7 @@ const useRows = (): RequestClassLatency[] => {
 export const useAnsweredNote = (): string | undefined => {
   const rows = useRows();
   const { errorRate } = useSolution().system;
-  if (rows.length === 0 || errorRate < ERROR_FLOOR) return undefined;
+  if (rows.length === 0 || errorRate < FAILING_ERROR_SHARE) return undefined;
   return `The times are for the ${formatAnsweredRate(errorRate)} of requests that get a response.`;
 };
 

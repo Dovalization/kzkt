@@ -10,13 +10,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   capitaliseLabel,
-  ERROR_FLOOR,
   formatAnsweredRate,
   formatCount,
   formatSloTarget,
   formatSloValue,
   formatUtilisation,
-  isFailing,
   isVisibleChange,
   sharePercent,
   signedFixed,
@@ -382,19 +380,6 @@ describe("formatAnsweredRate", () => {
       const errors = Number.parseFloat(formatErrorRate(errorRate));
       expect(answered + errors).toBeCloseTo(100, 9);
     }
-  });
-});
-
-describe("isFailing", () => {
-  it("is the floor, inclusive — the badge and the caption ask the same question", () => {
-    expect(isFailing({ errorRate: ERROR_FLOOR })).toBe(true);
-    expect(isFailing({ errorRate: ERROR_FLOOR - 1e-9 })).toBe(false);
-  });
-
-  it("ignores the baseline every healthy component carries", () => {
-    // `baseErrorRate` is nonzero by design, so a surface reacting to anything
-    // above zero glows forever.
-    expect(isFailing({ errorRate: 0.001 })).toBe(false);
   });
 });
 

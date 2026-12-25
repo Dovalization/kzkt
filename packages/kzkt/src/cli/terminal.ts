@@ -37,6 +37,8 @@ export const STATUS_TONE: Record<NodeStatus, Tone> = {
   shedding: "orange",
   saturated: "red",
   down: "violet",
+  failing: "red",
+  unconverged: "red",
 };
 
 export const SEVERITY_TONE: Record<Severity, Tone> = {

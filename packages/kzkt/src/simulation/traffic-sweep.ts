@@ -40,8 +40,11 @@ export const TRAFFIC_LADDER: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 12, 16]
  */
 export const TRAFFIC_STEP = 0.25;
 
-/** `idle` is a node nothing reaches, not a node coping. Neither is a problem. */
-const COPING: readonly NodeStatus[] = ["idle", "healthy"];
+/**
+ * `idle` is a node nothing reaches, not a node coping. Neither is a problem. A `failing` node takes
+ * its errors from what it calls, and the limit is that node's.
+ */
+export const COPING_STATUSES: readonly NodeStatus[] = ["idle", "healthy", "failing"];
 
 export interface BreakingPoint {
   nodeId: string;
@@ -66,7 +69,7 @@ export const findBreakingPoints = (
     .flatMap((nodeId): BreakingPoint[] => {
       const broke = rungs.find((rung) => {
         const status = rung.solution.nodes[nodeId]?.status;
-        return status !== undefined && !COPING.includes(status);
+        return status !== undefined && !COPING_STATUSES.includes(status);
       });
 
       const state = broke?.solution.nodes[nodeId];
@@ -252,7 +255,7 @@ export const findHeadroomRanges = (
         getCalmSummary(trafficFactor)?.nodes[nodeId]?.status;
       const isBrokenAt = (trafficFactor: number) => {
         const status = getStatus(trafficFactor);
-        return status !== undefined && !COPING.includes(status);
+        return status !== undefined && !COPING_STATUSES.includes(status);
       };
       const firstUnproven = factors.findIndex(
         (trafficFactor) => getCalmSummary(trafficFactor) === undefined || isBrokenAt(trafficFactor),
@@ -423,7 +426,7 @@ export const findHighestHoldingRps = (
 
     return (
       isConverged(solution) &&
-      Object.values(solution.nodes).every((node) => COPING.includes(node.status))
+      Object.values(solution.nodes).every((node) => COPING_STATUSES.includes(node.status))
     );
   };
 

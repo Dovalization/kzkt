@@ -5,13 +5,14 @@ import { useState } from "react";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
+import { COPING_STATUSES } from "kzkt/simulation/traffic-sweep";
 import {
   type BreakingPoint,
   type HeadroomRange,
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
 
-import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
+import { STATUS_MEANING } from "@/board/node-badges";
 import { findStatusExplanation } from "@/board/status-explanations";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -45,7 +46,6 @@ import {
   type ImpactOutcome,
 } from "./health-card-words";
 import { PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
-import { FAILING_LABEL, NEVER_SETTLES_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { ClassAboveItsLimit } from "./status";
@@ -180,7 +180,9 @@ const buildStatusDetail = ({
   }
 
   const { rateLimitNote, classesAboveTheirLimit } = limits;
-  const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
+  const meaning = failure
+    ? STATUS_MEANING.failing
+    : (explanation ?? getStatusMeaning(status, cause));
   return (
     <>
       {failure && <PanelRow label="Errors" value={failure} />}
@@ -215,7 +217,7 @@ const buildNowCell = (input: NowCellInput): HealthCellWords => {
   };
 };
 
-/** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
+/** The status with its cause under it. A failing node shows its errors, and one that never settles a dash. */
 const withCause = (
   now: HealthCellWords,
   { failedShare, cause, status, limits, neverSettlesReason }: NowCellInput,
@@ -223,25 +225,19 @@ const withCause = (
   explanation: string | undefined,
 ): HealthCellWords => {
   const failure = failedShare && (
-    <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
+    <span className={TEXT_TONE[STATUS_COLOUR.failing]}>{failedShare}</span>
   );
   const causeWords = cause && toNodeCauseWords(cause);
-  const failedName = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
-  const name = neverSettlesReason ? `${NEVER_SETTLES_LABEL}. ${neverSettlesReason}` : failedName;
+  const failedName = failedShare ? `${STATUS_LABEL.failing}, ${failedShare} errors` : now.name;
+  const name = neverSettlesReason
+    ? `${STATUS_LABEL.unconverged}. ${neverSettlesReason}`
+    : failedName;
 
   return {
     ...now,
-    ...(failure && {
-      label: FAILING_LABEL,
-      isFailing: true,
-      tone: STATUS_COLOUR.saturated,
-      figure: failure,
-      caption: "errors",
-    }),
+    ...(failure && { isFailing: true, figure: failure, caption: "errors" }),
     ...(neverSettlesReason && {
-      label: NEVER_SETTLES_LABEL,
       isFailing: true,
-      tone: STATUS_COLOUR.saturated,
       figure: renderMuted("—"),
       caption: "",
     }),
@@ -350,7 +346,7 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
   const range = headroom.nodeRanges.get(nodeId) ?? NO_SOLVES_YET;
 
   // The ladder ignores the slider, so a node can already be past the limit that its factor names.
-  const isPastItsLimitNow = !QUIET_STATUSES.includes(status);
+  const isPastItsLimitNow = !COPING_STATUSES.includes(status);
 
   const buildSettled = (): SettledHeadroomCell => {
     const base = { kind: "headroom" as const, label: "Headroom" };
@@ -427,9 +423,10 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
     (held?.cell.name !== settledNow.cell.name || held.detailKey !== settledNow.detailKey);
   if (isHeldStale) setHeld(settledNow);
 
-  // A held "No headroom" beside a quiet status says two things at once, so the wait shows at once.
+  // A held "No headroom" beside a node at no limit of its own says two things at once, so the wait
+  // shows at once.
   const isHeldContradicted =
-    wait.isWaiting && held?.failsToday === true && QUIET_STATUSES.includes(status);
+    wait.isWaiting && held?.failsToday === true && COPING_STATUSES.includes(status);
 
   if (wait.isShown || isHeldContradicted) {
     return {

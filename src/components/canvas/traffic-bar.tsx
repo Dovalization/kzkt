@@ -2,16 +2,18 @@
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
 import { formatErrorRate, formatLatency } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
-import { findUnsettledNodes, formatNoEndValue } from "@/board/unsettled-nodes";
+import { formatNoEndValue } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Noted } from "@/components/ui/noted";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import { ERROR_FLOOR, formatAnsweredRate } from "@/shared/lib/format";
+import { formatAnsweredRate } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
@@ -106,7 +108,7 @@ export function TrafficBar() {
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
   const errorsTitle = isMeasurable ? ERRORS_TITLE : noEndValueTitle;
-  const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
+  const hasVisibleErrors = isMeasurable && solution.system.errorRate >= FAILING_ERROR_SHARE;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
   const errorsText = isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED;
   const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;

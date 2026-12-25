@@ -8,7 +8,7 @@ import { z } from "zod";
  * contributed file carries. Everything else that used to sit beside them is
  * owned by exactly one context and has gone there.
  *
- * `NodeStatus` stays, and it is the interesting one. It is solver output, so
+ * `LoadStatus` stays, and it is the interesting one. It is solver output, so
  * `simulation` looks like its home — but the rule language matches on it too,
  * and that language is `registry`. A word two contexts must agree on is the
  * definition of a shared kernel; putting it in either would make the other
@@ -33,18 +33,14 @@ export const Unit = z.enum([
 export type Unit = z.infer<typeof Unit>;
 
 /**
- * What a node is doing, as one word. Solver output — but Zod, and up here with
- * the shared vocabulary, because `NodePredicate` has to match on it and the
- * rule language is parsed from contributor YAML.
- *
- * `NodeState.status` is typed from this rather than repeating the union, so the
- * two cannot drift: a seventh status would otherwise be reportable by the
- * solver and unmatchable by every rule, silently.
+ * What the load does to a node's own capacity. Solver output — but Zod, and up here with the
+ * shared vocabulary, because `NodePredicate` matches on it and the rule language is parsed from
+ * contributor YAML. The rules read it until they move onto the node status.
  *
  * `down` breaks the idle→healthy→saturated ramp deliberately. It is not the far
  * end of "busy", it is a different kind of thing.
  */
-export const NodeStatus = z.enum([
+export const LoadStatus = z.enum([
   "idle",
   "healthy",
   "queueing",
@@ -53,6 +49,14 @@ export const NodeStatus = z.enum([
   "shedding",
   "down",
 ]);
+export type LoadStatus = z.infer<typeof LoadStatus>;
+
+/**
+ * What a node does now, as one word: its load status, or `failing` when errors come from what it
+ * calls, or `unconverged` on a cycle whose load has no end value. The board, the inspector, the
+ * pins and the command line all show this one.
+ */
+export const NodeStatus = z.enum([...LoadStatus.options, "failing", "unconverged"]);
 export type NodeStatus = z.infer<typeof NodeStatus>;
 
 /**

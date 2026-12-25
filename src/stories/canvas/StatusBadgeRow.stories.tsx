@@ -52,6 +52,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   errorRate: 0,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 50, queueingMs: 0, callWaitMs: 30 },
   ...over,

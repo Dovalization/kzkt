@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 
-import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
+import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
@@ -152,12 +152,12 @@ export function LegendPopover() {
               <ExplainedRow
                 markerColumn={NODE_COLUMN}
                 marker={
-                  <MarkDisc tone={STATUS_COLOUR.saturated}>
+                  <MarkDisc tone={STATUS_COLOUR.failing}>
                     <X className={GLYPH_CLASS} strokeWidth={3} />
                   </MarkDisc>
                 }
-                label="Failing"
-                meaning={FAILING_MEANING}
+                label={STATUS_LABEL.failing}
+                meaning={STATUS_MEANING.failing}
               />
             </LegendSection>
 

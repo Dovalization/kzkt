@@ -1,5 +1,5 @@
 import { Edge } from "kzkt/design/design";
-import { NodeStatus, SchemaFileBase } from "kzkt/primitives";
+import { LoadStatus, SchemaFileBase } from "kzkt/primitives";
 import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
@@ -43,7 +43,7 @@ export const NodePredicate = z.object({
      * simulated state rather than only about topology.
      */
     utilisation: NumericPredicate.optional(),
-    status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
+    status: z.union([LoadStatus, z.array(LoadStatus)]).optional(),
     /**
      * How many times over an even key would out-serve this one. Absent unless
      * the component is sharded, so a rule on it skips the rest.

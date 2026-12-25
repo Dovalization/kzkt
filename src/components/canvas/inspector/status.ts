@@ -10,15 +10,9 @@ import type { NodeStatus } from "kzkt/primitives";
 import type { NodeState } from "kzkt/simulation/output";
 import type { RequestClass } from "kzkt/simulation/workload";
 
-/** A quiet status with errors, which the board writes as "failing" (`formatStatusWord`). */
-export const FAILING_LABEL = "Failing";
-
-/** A node on a loop whose load never settles, which the board writes as "never settles". */
-export const NEVER_SETTLES_LABEL = "Never settles";
-
 /** What the calls on an edge do. */
 export const EDGE_STATUS_LABEL: Record<EdgeStatus, string> = {
-  failing: FAILING_LABEL,
+  failing: STATUS_LABEL.failing,
   retrying: "Retrying",
   healthy: STATUS_LABEL.healthy,
 };
@@ -36,6 +30,8 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
   saturated: "saturates",
   shedding: "starts shedding",
   down: "goes down",
+  failing: "starts failing",
+  unconverged: "never settles",
 };
 
 /**

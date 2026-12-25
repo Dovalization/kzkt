@@ -31,30 +31,6 @@ import type { Objective } from "kzkt/scenario/scenario";
 const MAX_QUOTED_PERCENT = 999;
 
 /**
- * Where an error rate starts being worth saying out loud.
- *
- * A healthy system carries a baseline — the registry gives every component a
- * `baseErrorRate` — so a surface that reacts to any nonzero figure glows
- * forever, which is the nagging ADR-033 rules out. One in a hundred
- * requests failing is where a user should look up.
- */
-export const ERROR_FLOOR = 0.01;
-
-/**
- * Whether a node is worth flagging as failing.
- *
- * Beside `ERROR_FLOOR` rather than beside either caller, for the reason the
- * floor itself is here: the node face reaches for it to swap latency out of the
- * caption, and the badge reaches for it to decide whether to draw at all. Those
- * two answering differently would put a red badge on a node whose caption says
- * it is fine.
- *
- * A lower bar than `saturated`, and a different question from it — a node can
- * be idle and failing, or full and fine.
- */
-export const isFailing = (state: { errorRate: number }): boolean => state.errorRate >= ERROR_FLOOR;
-
-/**
  * What fraction of what arrived never got served.
  *
  * `offeredRps - throughputRps` over offered. Admission control opens that gap —
@@ -62,7 +38,7 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
  * was computed on every solve and displayed on no surface at all until the hover
  * reveal, so a node dropping 40% of its traffic said so nowhere.
  *
- * Here rather than beside either reader for the reason `ERROR_FLOOR` is: the
+ * Here rather than beside either reader, because the
  * reveal and the inspector both print it, and two derivations of one quantity is
  * how they end up disagreeing.
  */

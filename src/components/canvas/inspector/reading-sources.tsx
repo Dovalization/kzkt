@@ -4,12 +4,13 @@ import {
   formatLatency,
   getRoundedErrorPercent,
 } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DollarSign, Gauge, X } from "lucide-react";
 
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { PanelCardBody, PanelCardFooter, PanelCardSection } from "@/components/ui/panel";
-import { ERROR_FLOOR, plural } from "@/shared/lib/format";
+import { plural } from "@/shared/lib/format";
 
 import { buildFormulaCaveat, FormulaBlock } from "./formula";
 import { PanelLine, PanelRow } from "./health-panel";
@@ -171,7 +172,7 @@ export const describeErrorsOverlap = (input: ErrorsInput): string | undefined =>
 
 const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
   const { state } = input;
-  if (state.errorRate < ERROR_FLOOR) return undefined;
+  if (state.errorRate < FAILING_ERROR_SHARE) return undefined;
 
   const errorsText = formatErrorRate(state.errorRate);
   const footer = describeErrorsOverlap(input);

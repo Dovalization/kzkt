@@ -4,9 +4,9 @@ import { cloneElement } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { NEVER_SETTLES_RULE_ID } from "kzkt/simulation/unsettled-nodes";
 
 import { toLinkedSubject } from "@/board/subject-links";
-import { NEVER_SETTLES_RULE_ID } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 
 import { FixPreview } from "./fix-preview";
