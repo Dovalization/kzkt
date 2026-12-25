@@ -18,7 +18,6 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
-import { CutText } from "@/components/ui/cut-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { plural, toPercent } from "@/shared/lib/format";
@@ -40,7 +39,7 @@ import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
 import { EdgeRouteRow } from "./edge-route-row";
 import { EdgeStatusSection } from "./edge-status";
-import { CompactHeader, InspectorHeader } from "./inspector-header";
+import { CompactHeader, HeaderQualifier, InspectorHeader } from "./inspector-header";
 import { NotesSection } from "./notes-section";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
@@ -582,13 +581,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             source={modeSource}
             onConfirm={confirmMode}
           />
-          {headerQualifier !== undefined && (
-            <CutText
-              text={headerQualifier}
-              isFocusable
-              className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
-            />
-          )}
+          {headerQualifier !== undefined && <HeaderQualifier text={headerQualifier} />}
           <EdgeLabel edge={edge} editing={labelEditing} />
         </div>
         <SecondEdgeOffer edgeId={edge.id} />
