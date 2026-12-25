@@ -108,6 +108,26 @@ describe("strokeFlowDashes", () => {
     expect(countDashes(open.calls)).toBe(11);
     expect(countDashes(closed.calls)).toBe(10);
   });
+
+  it("draws only the dashes that reach the screen, when it knows the screen", () => {
+    const pathAcrossAndPast = [
+      { x: -1000, y: 50 },
+      { x: 1100, y: 50 },
+    ];
+    const pattern = { length: 10, gap: 90 };
+    const everywhere = recordGraphics();
+    const onScreen = recordGraphics();
+
+    strokeFlowDashes(everywhere.graphics, pathAcrossAndPast, { ...style, pattern });
+    strokeFlowDashes(onScreen.graphics, pathAcrossAndPast, {
+      ...style,
+      pattern,
+      visibleArea: { width: 50, height: 100 },
+    });
+
+    expect(countDashes(everywhere.calls)).toBe(21);
+    expect(countDashes(onScreen.calls)).toBe(1);
+  });
 });
 
 describe("strokeFlowDashes on a wide line", () => {

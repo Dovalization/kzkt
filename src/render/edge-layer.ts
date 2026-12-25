@@ -16,7 +16,7 @@ import { PENDING_EDGE } from "@/board/edge-preview";
 import { toEdgeOpacityShare } from "@/board/light";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
-import { type Point, type Projector } from "@/board/projection";
+import { type Point, type Projector, type ScreenSize } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
 import {
@@ -363,6 +363,8 @@ export const renderEdges = (
   getEdgeLight: (edgeId: string) => number = () => 1,
   attachmentsFor: AttachmentsFor = (current) =>
     resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
+  /** The screen, so a dash outside it is not drawn. Absent draws every dash. */
+  visibleArea?: ScreenSize,
 ): void => {
   graphics.clear();
 
@@ -469,6 +471,7 @@ export const renderEdges = (
         pattern: DIM_DASH,
         opacityShare: getAlpha(state) * DIM_DASH_ALPHA * (1 - lightLevel),
         cap: "butt",
+        visibleArea,
       });
 
     /*
@@ -507,6 +510,7 @@ export const renderEdges = (
           // `cos` because the barbs reach back along the shaft, not across it.
           trimEndPx:
             ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD_RADIANS) * projector.getScaleAt(apexPoint),
+          visibleArea,
         });
       });
     }
