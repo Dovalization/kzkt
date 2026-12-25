@@ -75,8 +75,8 @@ describe("the notice after a reload for an update", () => {
     expect(addToast).toHaveBeenCalledTimes(1);
     expect(addToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "KZKT was updated",
-        description: "Your work is saved.",
+        title: "This is a new version",
+        description: "The page reloaded to open it. Your work is saved.",
       }),
     );
     firstLoad.unmount();

@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 import { selectNode } from "./board";
+import { test } from "./journey-test";
 import { emptyWorkspace, openSharedPage, suiteState, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -46,15 +47,15 @@ const uploadToImport = async (
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> => {
   await page.goto("/designs/import");
-  await page.getByRole("tab", { name: sourceName }).click();
-  await page.getByLabel("Or upload a file").setInputFiles(file);
+  await page.getByLabel("Choose a file").setInputFiles(file);
+  await expect(page.getByText(sourceName, { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+ nodes?$/)).toBeVisible();
   await expect(page.getByText(/^\d+ edges?$/)).toBeVisible();
 };
 
 /** Saves the previewed import, opens its board, and reads the design that the board holds. */
 const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
-  await page.getByRole("button", { name: "Save and open" }).click();
+  await page.getByRole("button", { name: "Open on the board" }).click();
   await page.waitForURL(/\/designs\/local\//);
   await waitForBoard(page);
   return page.evaluate(() => {
@@ -103,7 +104,7 @@ test.describe("O1.1: Kubernetes manifests", () => {
 
     expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
     expect(design.rate.source).toBe("assumed");
-    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("filled in");
+    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("inferred");
   });
 });
 
@@ -114,7 +115,7 @@ test.describe("O2.2: an OpenTelemetry trace export", () => {
 
   test.beforeAll(async ({ browser }, testInfo) => {
     const page = await openSharedPage(browser, testInfo);
-    await uploadToImport(page, "OpenTelemetry trace", {
+    await uploadToImport(page, "OpenTelemetry", {
       name: "otel-demo-traces.jsonl.gz",
       mimeType: "application/gzip",
       buffer: readFileSync(TRACES),

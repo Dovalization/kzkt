@@ -132,13 +132,13 @@ export const ARowMovesTheSlider: Story = {
     const rows = await waitFor(
       () => {
         const found = canvas.getAllByRole("button", { name: /\d×$/ });
-        if (found.length === 0) throw new Error("a node should give way on the starter");
+        if (found.length === 0) throw new Error("a node should reach a limit on the starter");
         return found;
       },
       { timeout: LADDER_TIMEOUT_MS },
     );
     const firstRow = rows[0];
-    if (!firstRow) throw new Error("a node should give way on the starter");
+    if (!firstRow) throw new Error("a node should reach a limit on the starter");
     const factor = /([\d.]+)×$/.exec(firstRow.getAttribute("aria-label") ?? "")?.[1];
 
     await userEvent.click(firstRow);
@@ -158,7 +158,10 @@ export const ANarrowPanelCutsNothing: Story = {
     const reached = await canvas.findAllByText(/^at \d+% utilisation$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
-    const words = [...reached, ...canvas.getAllByText(/ gives way$/)];
+    const words = [
+      ...reached,
+      ...canvas.getAllByText(/^(Capacity reached|Thread pool full|Rate limit reached)$/),
+    ];
 
     await expect(reached.length).toBeGreaterThan(1);
     words.forEach((element) => {
@@ -222,7 +225,7 @@ export const SaturationNamesItsLimit: Story = {
       timeout: LADDER_TIMEOUT_MS,
     });
 
-    await expect(reached.previousElementSibling).toHaveTextContent("Capacity gives way");
+    await expect(reached.previousElementSibling).toHaveTextContent("Capacity reached");
   },
 };
 
@@ -314,7 +317,7 @@ export const AWriteBoundStore: Story = {
       { name: /, where / },
       { timeout: LADDER_TIMEOUT_MS },
     );
-    if (!pin) throw new Error("the store should give way");
+    if (!pin) throw new Error("the store should reach a limit");
     await userEvent.click(pin);
     const replicasLine = await screen.findByText(/^spread its reads, not its writes/);
     await expect(replicasLine.closest("li")).toHaveTextContent(
@@ -384,6 +387,6 @@ export const ARateLimitedProvider: Story = {
     const reached = await canvas.findByText(/^at \d+% of the limit$/, undefined, {
       timeout: LADDER_TIMEOUT_MS,
     });
-    await expect(reached.previousElementSibling).toHaveTextContent("Rate limit gives way");
+    await expect(reached.previousElementSibling).toHaveTextContent("Rate limit reached");
   },
 };

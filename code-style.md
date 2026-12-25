@@ -1569,6 +1569,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Static JSON Zod parsing                     | Test/script-enforced | `ZD002`                            |
 | No broad or double assertions               | Test/script-enforced | `CS001`, `CS002`                   |
 | Result pattern                              | Test/script-enforced | `CS004`                            |
+| No raw error message on a screen            | Test/script-enforced | `CS022`                            |
 | Exported helper signatures                  | Test/script-enforced | `CS006`, `CS007`                   |
 | File size budget                            | Test/script-enforced | `CS011`                            |
 | Function length                             | Reported at `info`   | `CS012`                            |

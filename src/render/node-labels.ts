@@ -1,3 +1,4 @@
+import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
@@ -10,7 +11,7 @@ import {
 } from "@/board/node-geometry";
 import { buildNodeLabelLines } from "@/board/node-label-fit";
 import { type Point, type Projector } from "@/board/projection";
-import { capitaliseLabel } from "@/shared/lib/format";
+import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { getRowStatusColour, getThemeFont, IDLE_ALPHA, PALETTE, TEXT_SIZE } from "./theme";
 
@@ -32,6 +33,9 @@ export interface NodeLabels {
   replicas: Text;
   /** `used / total`, on the meter. What a percentage never said it was OF. */
   meter: Text;
+  /** One large figure at the tier that shows no rows, and the word that says what it counts. */
+  headline: Text;
+  headlineCaption: Text;
   /**
    * One label/value pair per body row, pooled whether the row is used or not.
    *
@@ -44,6 +48,30 @@ export interface NodeLabels {
 }
 
 const LIMIT_GAP = 4;
+
+/** In world units, so the figure scales with the card it sits on. */
+const HEADLINE_SIZE = { figure: 44, caption: 20 };
+const HEADLINE_OFFSET = { figure: 4, caption: -34 };
+/** Below this a client's errors round to nothing a glance can use, and its rate says more. */
+const HEADLINE_ERROR_FLOOR = 0.005;
+
+/**
+ * What one figure on a card says: its utilisation, or for a client its errors when there are
+ * enough to show and its rate when there are not.
+ */
+const buildHeadline = (renderable: RenderableNode): { figure: string; caption: string } => {
+  const { state } = renderable;
+  if (!state) return { figure: "", caption: "" };
+  if (renderable.component?.archetype === "client") {
+    return state.errorRate >= HEADLINE_ERROR_FLOOR
+      ? { figure: formatErrorRate(state.errorRate), caption: "errors" }
+      : { figure: formatRps(state.offeredRps), caption: "rps" };
+  }
+  return {
+    figure: formatUtilisation(state.utilisation, renderable.component?.baseline.shedAbove),
+    caption: "utilisation",
+  };
+};
 /** A 9-unit limit centred on the line sits above the baseline of the 11-unit word beside it. */
 const LIMIT_BASELINE_OFFSET = 0.9;
 
@@ -87,6 +115,8 @@ const buildLabels = (): NodeLabels => {
       style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeLabel },
     }),
     meter: createText(PALETTE.label, TEXT_SIZE.nodeMeter),
+    headline: createText(PALETTE.label, HEADLINE_SIZE.figure),
+    headlineCaption: createText(PALETTE.labelDim, HEADLINE_SIZE.caption),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
      * from the four below it: `replicas` is the one value on the card you can change,
@@ -114,6 +144,8 @@ const buildLabels = (): NodeLabels => {
   labels.label.anchor.set(0.5, 0.5);
   labels.replicas.anchor.set(0.5, 0.5);
   labels.meter.anchor.set(0.5, 0.5);
+  labels.headline.anchor.set(0.5, 0.5);
+  labels.headlineCaption.anchor.set(0.5, 0.5);
   labels.rows.forEach(({ label, limit, value }) => {
     label.anchor.set(0, 0.5);
     limit.anchor.set(0, 0.5);
@@ -135,6 +167,7 @@ export const renderLabels = (
   renderables: RenderableNode[],
   /** How much this zoom lets a card say. Nothing here is drawn at `shape`. */
   tier: DetailTier,
+  showsHeadline = false,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -198,9 +231,24 @@ export const renderLabels = (
         text.visible = false;
       });
       placeName();
+      if (showsHeadline) {
+        const headline = buildHeadline(renderable);
+        place(
+          labels.headline,
+          { x: position.x, y: position.y + HEADLINE_OFFSET.figure },
+          headline.figure,
+        );
+        place(
+          labels.headlineCaption,
+          { x: position.x, y: position.y + HEADLINE_OFFSET.caption },
+          headline.caption,
+        );
+      }
       return;
     }
 
+    labels.headline.visible = false;
+    labels.headlineCaption.visible = false;
     placeName();
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
@@ -227,6 +275,7 @@ export const renderLabels = (
       shedAbove: renderable.component?.baseline.shedAbove,
       waitedOnLabel: renderable.waitedOn && getNodeLabel(renderable.waitedOn),
       hasFixedReplicas: renderable.component?.fixedReplicas,
+      unsettled: renderable.unsettled,
     });
 
     /*
@@ -295,5 +344,7 @@ const getTexts = (labels: NodeLabels): Text[] => [
   labels.label,
   labels.replicas,
   labels.meter,
+  labels.headline,
+  labels.headlineCaption,
   ...labels.rows.flatMap(({ label, limit, value }) => [label, limit, value]),
 ];

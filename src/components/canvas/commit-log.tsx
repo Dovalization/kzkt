@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
+import { formatErrorRate, formatLatency } from "kzkt/simulation/figure-format";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
+import { Noted } from "@/components/ui/noted";
 import { showFailure } from "@/components/workspace/show-failure";
 import { readCaughtError } from "@/shared/errors/to-app-error";
-import { formatErrorRate, formatLatency } from "@/shared/lib/format";
+import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
 import { type Commit, readLog } from "@/workspace/storage/history";
@@ -17,10 +19,12 @@ import { readRemoteReachableOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./describe-changes";
-import { type DesignFile, parseDesignFile } from "./design-file";
+import { parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
 import { components, registryVersion } from "./registry";
 import { useSolveInput } from "./solution-provider";
+
+import type { DesignFileContent } from "@/design/merge-beside";
 
 /**
  * What this design's repository holds, and what each commit did to the numbers.
@@ -42,7 +46,7 @@ import { useSolveInput } from "./solution-provider";
  * sat on "Reading it…" for ever. And a commit this version cannot parse is a
  * different fact from one that holds nothing.
  */
-type CommittedDesign = NonNullable<DesignFile>;
+type CommittedDesign = DesignFileContent;
 
 type Reading =
   | { kind: "read"; after: CommittedDesign; before: CommittedDesign | undefined }
@@ -50,25 +54,6 @@ type Reading =
   | { kind: "absent" }
   /** It is there and this version cannot read it. */
   | { kind: "unreadable"; reason: string };
-
-/**
- * A user wants "3 minutes ago", not a time.
- *
- * Coarse on purpose. A commit list is scanned for order and recency, and a
- * précis to the second reads as data nobody asked for.
- */
-const sinceThen = (authoredAtMs: number, nowMs: number): string => {
-  const seconds = Math.max(0, Math.round((nowMs - authoredAtMs) / 1000));
-  if (seconds < 60) return "just now";
-
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${String(minutes)}m ago`;
-
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${String(hours)}h ago`;
-
-  return `${String(Math.round(hours / 24))}d ago`;
-};
 
 /** The subject line, which is all a row has width for. */
 const toSubject = (message: string): string => message.split("\n")[0] ?? message;
@@ -248,6 +233,7 @@ export function CommitLog() {
       {log.entries.map((entry) => {
         const isOnRemote = log.held.has(entry.oid);
         const subject = toSubject(entry.message);
+        const changedNote = describeChangedAt(entry.authoredAtMs, log.readAt);
 
         return (
           <li key={entry.oid} className="flex flex-col border-b border-border last:border-b-0">
@@ -266,7 +252,10 @@ export function CommitLog() {
               <span className="shrink-0 text-xs text-muted-foreground">{entry.author.name}</span>
 
               <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {sinceThen(entry.authoredAtMs, log.readAt)}
+                {/* A span with no focus of its own: the row is a button. */}
+                <Noted note={changedNote} render={<span />}>
+                  {formatChangedAt(entry.authoredAtMs, log.readAt)}
+                </Noted>
               </span>
 
               {/* The sha, which is the remote's sha as well now. Bright until the

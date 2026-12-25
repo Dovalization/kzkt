@@ -108,6 +108,7 @@ describe("toChangeset reconstructs the far side", () => {
     },
     removeGroup: { op: "removeGroup", groupId: "existing" },
     setTitle: { op: "setTitle", title: "Renamed" },
+    setDescription: { op: "setDescription", description: "What for." },
   };
 
   it.each(Object.entries(EVERY_COMMAND))("replays %s back onto the base", (op, command) => {

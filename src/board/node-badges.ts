@@ -1,6 +1,6 @@
-import { ERROR_FLOOR, formatErrorRate, getShedShare, isFailing } from "@/shared/lib/format";
+import { isFailing } from "@/shared/lib/format";
 
-import { type CardRow, FAULT_BADGES, formatIfAbove, formatStatusWord } from "./node-figures";
+import { type CardRow, FAULT_BADGES, formatStatusWord } from "./node-figures";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -13,14 +13,6 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * nothing about, and the level vocabulary has one home rather than being a
  * thing the renderer inferred from a label.
  */
-
-const REFUSING_STATUSES: ReadonlySet<NodeStatus> = new Set(["shedding", "queueing", "limited"]);
-
-/** A full pool and a rate limit refuse what does not fit, as a shedding node does, so each shows the share refused. */
-const formatStatusReading = (state: NodeState): string | undefined =>
-  REFUSING_STATUSES.has(state.status)
-    ? formatIfAbove(getShedShare(state), ERROR_FLOOR, formatErrorRate)
-    : undefined;
 
 /**
  * The status, for the status badge row. The body writes a loud status as a row too
@@ -44,13 +36,10 @@ const buildStatusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] =>
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
-  const value = formatStatusReading(state);
-
   return [
     {
       label: formatStatusWord(state),
       status: state.status,
-      ...(value !== undefined ? { value } : {}),
       ...(isNodeFailing && isStatusMisleading ? { isFailing: true } : {}),
     },
   ];
@@ -238,7 +227,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   queueing:
     "Every thread is busy or waiting on a call, so it refuses the requests that do not fit. The card names the node its threads wait on.",
   limited: "At its stated rate limit, so it refuses the requests above it at once, with no wait.",
-  shedding: "Past its shed threshold, so it is refusing some requests to protect the rest.",
+  shedding: "Busier than it accepts, so it refuses some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
 };

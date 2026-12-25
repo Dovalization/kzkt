@@ -1,18 +1,12 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
-import {
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-  isFailing,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, formatCount, formatUtilisation, isFailing } from "@/shared/lib/format";
 
 import { buildMiddleCut } from "./node-label-fit";
 
+import type { Unsettled } from "@/board/unsettled-nodes";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
@@ -234,10 +228,10 @@ export const formatWaitedOnLabel = (label: string): string =>
 const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
   if (!breakdown || breakdown.inheritedErrorRate < ERROR_FLOOR) {
-    return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
+    return "Requests that did not get a response — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get a response — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
@@ -415,10 +409,13 @@ const findStatusLimit = (state: NodeState, shedAbove: number | undefined): strin
   return undefined;
 };
 
+/** A node on a loop whose load never settles, in the red of a failing node. */
+const NEVER_SETTLES_ROW: CardRow = { label: "never settles", isFailing: true };
+
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
-  queueing: "pool exhausted",
+  queueing: "thread pool full",
   limited: "rate limited",
   shedding: "shedding",
   saturated: "saturated",
@@ -445,18 +442,23 @@ const buildReplicasRow = (state: NodeState): CardRow => {
  * a second opinion about which rows a node has would put a mark beside the wrong word.
  * The text and the badges are two renderings of this list.
  */
+/** The figures that have no end value where the load never settles. A client's wait is one. */
+const FIGURES_OF_END_VALUES: ReadonlySet<Figure> = new Set([...FIGURES_OF_ANSWERS, CLIENT_P99]);
+
 export interface BodyRowOptions {
   shedAbove?: number | undefined;
   /** The label of the node a full pool waits on, which takes the `call wait` row. */
   waitedOnLabel?: string | undefined;
   /** A component whose replicas nobody sets, such as a client, has no replicas row. */
   hasFixedReplicas?: boolean | undefined;
+  /** On a loop whose load never settles, or waiting on one: its answers have no end value. */
+  unsettled?: Unsettled | undefined;
 }
 
 export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
-  { shedAbove, waitedOnLabel, hasFixedReplicas = false }: BodyRowOptions = {},
+  { shedAbove, waitedOnLabel, hasFixedReplicas = false, unsettled }: BodyRowOptions = {},
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `buildStepperLayout` is pinned to row
@@ -480,6 +482,9 @@ export const buildBodyRows = (
 
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
+    if (unsettled !== undefined && FIGURES_OF_END_VALUES.has(figure)) {
+      return [{ label: figure.label, value: "—", isMuted: true }];
+    }
 
     if (figure.label !== taken) return [{ label: figure.label, value }];
 
@@ -495,7 +500,8 @@ export const buildBodyRows = (
   });
 
   const isStatusWritten = figures.some((row) => row.status !== undefined);
-  const lead = isStatusWritten ? replicas : buildReplicasRow(state);
+  const lead =
+    unsettled === "loop" ? NEVER_SETTLES_ROW : isStatusWritten ? replicas : buildReplicasRow(state);
   const leadRows = lead.label === "replicas" ? replicaRows : [lead];
   return [...leadRows, ...figures].slice(0, ROWS);
 };

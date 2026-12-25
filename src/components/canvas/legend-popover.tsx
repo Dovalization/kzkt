@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import {
   Activity,
   ChevronDown,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { SourceLinks } from "@/components/ui/source-links";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useKeyNames } from "@/components/ui/use-key-names";
 import {
@@ -27,7 +29,6 @@ import {
 } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { STATUS_LABEL } from "./inspector/status";
 import { StatusIcon } from "./status-icon";
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -251,6 +252,7 @@ export function LegendPopover() {
             ))}
           </TabsPanel>
         </Tabs>
+        <SourceLinks className="shrink-0 flex-col border-t border-border p-3 text-xs text-muted-foreground" />
       </PopoverContent>
     </Popover>
   );
@@ -259,7 +261,7 @@ export function LegendPopover() {
 /**
  * The ramp: the six colours `STATUS_COLOUR` declares, in the order it declares them.
  *
- * The words are `STATUS_LABEL`'s, which is the app's. The legend is the one place whose whole job is
+ * The words are `STATUS_LABEL`'s, the ones the app says. The legend is the one place whose whole job is
  * decoding the rest of the interface, so it is the one place that cannot use its own vocabulary.
  *
  * A node's words, not an edge's. "retrying" names an attempt count that only exists on a track, and

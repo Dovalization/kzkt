@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { screen, within } from "@testing-library/react";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { hasNoAnswers } from "@/board/node-figures";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
@@ -8,7 +9,6 @@ import { Announcements } from "@/components/canvas/inspector/health-card";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { StatusWord } from "@/components/canvas/inspector/node-status";
 import { ResilienceSection } from "@/components/canvas/inspector/resilience-section";
-import { STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { useBlastRadius } from "@/components/canvas/inspector/use-blast-radius";
 import { useHealthCells } from "@/components/canvas/inspector/use-health-cells";
 import { components } from "@/components/canvas/registry";
@@ -43,8 +43,6 @@ export function HealthCellsProbe({ nodeId }: { nodeId: string }) {
     statusLabel: STATUS_LABEL[status],
     statusValue: "10% utilisation",
     limits: {
-      utilisation: solution.nodes[nodeId]?.utilisation ?? 0,
-      shedAbove: 0.95,
       rateLimitNote: undefined,
       classesAboveTheirLimit: [],
     },

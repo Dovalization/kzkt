@@ -3,6 +3,7 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
+import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -25,9 +26,9 @@ import { findMovedLimits } from "@/simulation/moved-limits";
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
-import { type FigureMove, listFigureMoves } from "./fix-figures";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
+import { describeNoMove } from "./fix-no-move";
 import { listSizedNodeIds, writeFixReason } from "./fix-reason";
 import { describeNoFix } from "./no-fix";
 import { components, rules } from "./registry";
@@ -40,7 +41,7 @@ import { useShowInInspector } from "./use-show-in-inspector";
 import type { FixAsk, FixResolution } from "./solve-protocol";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { Finding } from "kzkt/simulation/output";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 /**
@@ -64,6 +65,11 @@ interface FixPreviewProps {
    * severity slot, where a button reading "Preview fix" would not fit.
    */
   trigger?: ReactElement<{ onClick?: () => void }>;
+  /**
+   * Where the focus goes after Apply, for a trigger that the fix takes off the screen. Without it,
+   * the trigger.
+   */
+  findFocusAfterApply?: (() => HTMLElement | null) | undefined;
 }
 
 interface ApplyButtonProps {
@@ -76,6 +82,8 @@ interface Preview {
   changes: readonly SubjectChange[];
   moves: readonly FigureMove[];
   effects: FixEffects;
+  /** The solve with the fix, at the traffic of the slider. */
+  after: SolveResult;
   /** The design now and the design the fix makes, to solve again above the slider. */
   loadCheck: LoadCheckRequest;
 }
@@ -131,6 +139,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
       command,
       changes: listSubjectChanges(command, input.design, components),
       moves: listFigureMoves(solution.system, after.system),
+      after,
       effects: {
         design: input.design,
         currentSystem: solution.system,
@@ -146,7 +155,8 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   };
 };
 
-export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
+export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
+  const isAppliedRef = useRef(false);
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
@@ -178,6 +188,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       title: describeApplied(changes, input, components),
       ...(description === undefined ? {} : { description }),
     };
+    isAppliedRef.current = true;
     runWithUndoToast(
       designStore,
       () => {
@@ -192,12 +203,20 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
     setPending(undefined);
   };
 
+  /** `true` is the dialog's own answer, which is the trigger. */
+  const findFocusAfterClose = (): HTMLElement | boolean => {
+    const target = isAppliedRef.current ? findFocusAfterApply?.() : null;
+    return target ?? true;
+  };
+
   // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards
   // the outcome rather than leaving a stale one behind for the dialog's next
   // open. Named rather than inlined onto `onOpenChange`: `Dialog` calls it
   // with `open` on every transition, not just on close.
   const discardOutcomeIfClosed = (open: boolean): void => {
-    if (!open) clearOutcome();
+    if (open) return;
+    isAppliedRef.current = false;
+    clearOutcome();
   };
 
   const noFix =
@@ -214,6 +233,9 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const message = preview && findFixMessage(preview.effects, loadCheck);
   const clearedCount = preview ? countCleared(preview.effects) : 0;
   const applyTone = readApplyTone(message);
+  const noMoveNote =
+    preview &&
+    describeNoMove({ command: preview.command, after: preview.after, onSelect: clearOutcome });
   const reason =
     preview &&
     writeFixReason({
@@ -239,6 +261,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
           // The names in it light their nodes and edges on the board, so the board stays sharp.
           <DialogContent
             initialFocus={cancelRef}
+            finalFocus={findFocusAfterClose}
             overlayClassName="supports-backdrop-filter:backdrop-blur-none"
             className="gap-0 sm:max-w-105"
           >
@@ -263,6 +286,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
                     moves={preview.moves}
                     design={preview.effects.design}
                     onSelect={clearOutcome}
+                    noMoveNote={noMoveNote}
                   />
                   <div aria-live="polite">
                     {message && (

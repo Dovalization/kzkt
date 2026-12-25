@@ -16,10 +16,10 @@ import type { NodeImpact } from "kzkt/simulation/solve-diff";
 
 describe("the Headroom captions", () => {
   it("name the limit a node reaches, cause first", () => {
-    expect(formatHeadroomCause("queueing")).toBe("concurrency limit");
+    expect(formatHeadroomCause("queueing")).toBe("thread pool full");
     expect(formatHeadroomCause("limited")).toBe("rate limit");
     expect(formatHeadroomCause("saturated")).toBe("capacity");
-    expect(formatHeadroomCause("shedding")).toBe("shed threshold");
+    expect(formatHeadroomCause("shedding", 0.9)).toBe("refuses above 90%");
     expect(formatHeadroomCause("down")).toBe("no replicas running");
   });
 
@@ -40,7 +40,7 @@ describe("the Headroom panel footer", () => {
 
   it("says why, when the limit is reached before utilisation runs out", () => {
     expect(formatHeadroomFooter(pointAt("queueing"))).toBe(
-      "The concurrency limit is reached first, at 43% utilisation.",
+      "The thread pool is full first, at 43% utilisation.",
     );
     expect(formatHeadroomFooter(pointAt("limited"))).toBe(
       "The rate limit is reached first, at 43% utilisation.",
@@ -57,26 +57,26 @@ describe("the Headroom panel footer", () => {
   });
 });
 
-describe("the If this dies panel heading", () => {
+describe("the If it goes down panel heading", () => {
   it("counts nodes, and the verb agrees with the count", () => {
     expect(formatTakenHeading(1)).toEqual({ counted: "node", verb: "goes down" });
     expect(formatTakenHeading(5)).toEqual({ counted: "nodes", verb: "go down" });
   });
 });
 
-describe("the If this dies caption", () => {
+describe("the If it goes down caption", () => {
   it("leaves the count to the figure, so it is said once", () => {
     expect(formatTakenCaption(3)).toBe("nodes go down with it");
     expect(formatTakenCaption(1)).toBe("node goes down with it");
   });
 
   it("keeps the count in the name for a screen reader", () => {
-    expect(formatTakenName(3)).toBe("If this dies, 3 nodes go down with it");
-    expect(formatTakenName(1)).toBe("If this dies, 1 node goes down with it");
+    expect(formatTakenName(3)).toBe("If it goes down, 3 nodes go down with it");
+    expect(formatTakenName(1)).toBe("If it goes down, 1 node goes down with it");
   });
 });
 
-describe("a row of the If this dies panel", () => {
+describe("a row of the If it goes down panel", () => {
   const goesDown: NodeImpact = {
     nodeId: "orders",
     status: { from: "healthy", to: "down" },
@@ -88,7 +88,7 @@ describe("a row of the If this dies panel", () => {
     expect(describeImpactOutcome("Orders", goesDown)).toEqual({
       status: "down",
       fromStatus: undefined,
-      errors: "100% errors",
+      errors: "100%",
       name: "Orders: Healthy to Down, +100.0% errors",
     });
   });
@@ -109,7 +109,7 @@ describe("a row of the If this dies panel", () => {
     expect(describeImpactOutcome("Checkout API", caller)).toEqual({
       status: "healthy",
       fromStatus: undefined,
-      errors: "97% errors",
+      errors: "97%",
       name: "Checkout API: +95.0% errors",
     });
   });

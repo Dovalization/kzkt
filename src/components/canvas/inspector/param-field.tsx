@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react";
 
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { PROVENANCE_ICON, SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
@@ -17,7 +19,7 @@ import type { ChosenSource } from "./figure-source";
 import type { LineAbout } from "./setting-line";
 import type { ProvenanceSource } from "kzkt/primitives";
 import type { Param } from "kzkt/registry/component";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 export type ParamValue = number | string | boolean;
 
@@ -77,21 +79,18 @@ const PAIR_SUFFIX = / \((p50|p99)\)$/;
 /** "Service time (p50)" is "Service time" in a pair line, and its field says "p50". */
 const toPairName = (label: string): string => label.replace(PAIR_SUFFIX, "");
 
-/** The help, after what the shortened field leaves out: the replica, and the unit of seconds. */
-const toHelp = (spec: Param): string | undefined => {
-  const prefixes = [
-    toShortLabel(spec.label) === spec.label ? undefined : "Per replica.",
-    isShownInSeconds(spec) ? "In seconds." : undefined,
-  ].filter((prefix) => prefix !== undefined);
-  return prefixes.length === 0 ? spec.help : [...prefixes, spec.help].join(" ").trim();
-};
+/** The help, and the unit of seconds that a long time's field leaves out. */
+const toHelp = (spec: Param): string | undefined =>
+  isShownInSeconds(spec) ? ["In seconds.", spec.help].join(" ").trim() : spec.help;
 
 const toAbout = (figure: ParamFigure, name: string): LineAbout => {
   const { spec, value, provenance, confidence, onSourceChange } = figure;
   return {
     name,
     help: toHelp(spec),
+    figure: formatFigure(spec, value),
     note: confidence && `${capitaliseLabel(confidence.label)}. ${confidence.explains}`,
+    noteIcon: toNoteIcon(figure),
     ...(spec.kind !== "text" && {
       source: {
         source: toFigureSource(value, provenance),
@@ -102,6 +101,33 @@ const toAbout = (figure: ParamFigure, name: string): LineAbout => {
       },
     }),
   };
+};
+
+/** The mark of where a figure comes from, for the strip at the foot of its panel. */
+const toNoteIcon = (figure: ParamFigure): ReactElement | undefined => {
+  const source = toFigureSource(figure.value, figure.provenance);
+  if (isFromOutside(source)) {
+    const ProvenanceIcon = PROVENANCE_ICON[source];
+    return <ProvenanceIcon aria-hidden />;
+  }
+  return figure.confidence && <SOFT_FIGURE_ICON aria-hidden />;
+};
+
+/** The figure in force with its unit, as the field shows it: "30k rps", "250 ms", "40%". */
+const formatFigure = (spec: Param, value: ParamValue | undefined): string | undefined => {
+  if (spec.kind === "text") return undefined;
+  if (spec.kind === "boolean") return (value ?? spec.default) === true ? "on" : "off";
+  if (spec.kind === "enum") {
+    const chosen = value ?? spec.default;
+    return spec.options.find((option) => option.value === chosen)?.label ?? String(chosen);
+  }
+
+  const stored = typeof value === "number" ? value : spec.default;
+  if (spec.unit === "rps") return `${formatRps(stored)} rps`;
+  const unit = toFullUnit(spec);
+  const shown = String(toShown(spec, stored));
+  if (unit === undefined) return shown;
+  return unit === "%" ? `${shown}%` : `${shown} ${unit}`;
 };
 
 /** What a field shows before its unit: where an imported figure came from, or a soft default. */
@@ -132,7 +158,7 @@ export function ParamLine({ figure, columnClassName }: ParamLineProps) {
   const shownLabel = isLoneTime ? toPairName(spec.label) : toShortLabel(spec.label);
   const isShortened = shownLabel !== spec.label;
   const label = toMarkedLabel(shownLabel, toFieldMark(figure));
-  const about = [toAbout(figure, spec.label)];
+  const about = [toAbout(figure, toShortLabel(spec.label))];
 
   return (
     <SettingLine
@@ -158,12 +184,7 @@ export function ParamLine({ figure, columnClassName }: ParamLineProps) {
 export function ParamPairLine({ figures, columnClassName }: ParamPairLineProps) {
   const firstSpec = figures[0].spec;
   const name = toPairName(firstSpec.label);
-  const unit = firstSpec.kind === "number" ? firstSpec.unit : undefined;
-  const shownUnit = isShownInSeconds(firstSpec)
-    ? "s"
-    : unit === undefined
-      ? undefined
-      : UNIT_SUFFIX[unit];
+  const shownUnit = toFullUnit(firstSpec);
   const labelText = shownUnit === undefined ? name : `${name} (${shownUnit})`;
   const mark = figures.map(toFieldMark).find((each) => each !== undefined);
   const label = toMarkedLabel(labelText, mark);
@@ -236,6 +257,12 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
   requests: "requests",
   jobs: "jobs",
   "usd-per-month": "$/mo",
+};
+
+/** The unit a number is shown in: seconds for a long time, else the unit the registry names. */
+const toFullUnit = (spec: Param): string | undefined => {
+  if (isShownInSeconds(spec)) return "s";
+  return spec.kind === "number" && spec.unit !== undefined ? UNIT_SUFFIX[spec.unit] : undefined;
 };
 
 /** A share is stored from 0 to 1 and typed as a percent. 12 digits drop the float noise of ×100 and ÷100. */
@@ -342,11 +369,7 @@ function NumberField({
   const shownMin = toShown(spec, spec.min);
   const shownMax = toShown(spec, spec.max);
   const shownStep = toShown(spec, spec.step ?? 1);
-  const fullUnit = isShownInSeconds(spec)
-    ? "s"
-    : spec.unit === undefined
-      ? undefined
-      : UNIT_SUFFIX[spec.unit];
+  const fullUnit = toFullUnit(spec);
   const shortUnit = fullUnit === undefined ? undefined : SHORT_UNIT[fullUnit];
   const unit = shownUnit ?? shortUnit ?? fullUnit;
   // `Input` keeps 0.45rem a character for a unit, the width of a mono one. A word of four letters or

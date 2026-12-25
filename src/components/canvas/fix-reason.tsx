@@ -21,6 +21,13 @@ const HOLDS_DATA: ReadonlySet<string> = new Set(["datastore", "queue", "stream"]
 const listCommands = (command: Command): readonly Command[] =>
   command.op === "batch" ? command.commands : [command];
 
+/** Whether every change of a fix is the timeout of a connection. */
+export const isTimeoutOnly = (command: Command): boolean =>
+  listCommands(command).every(
+    (each) =>
+      each.op === "patchEdge" && Object.keys(each.patch).every((key) => key === "timeoutMs"),
+  );
+
 /** The nodes that a fix gives another size. */
 export const listSizedNodeIds = (command: Command): ReadonlySet<string> =>
   new Set(
@@ -53,7 +60,7 @@ const describeSecondReplica = (
   });
   return hasData
     ? "With a second replica, one can fail and the data is still there."
-    : "With a second replica, one can fail and the other still answers.";
+    : "With a second replica, one can fail and the other still responds.";
 };
 
 /** The nodes as links, with the commas and the "and" of a list in a sentence. */

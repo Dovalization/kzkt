@@ -51,6 +51,18 @@ describe("buildNodeLabelLines", () => {
     ]);
   });
 
+  it.each([
+    ["recommendation-engine-worker", ["recommendation-", "engine-worker"]],
+    ["payment_reconciliation_job", ["payment_", "reconciliation_job"]],
+    ["eu.orders.fulfilment", ["eu.orders.", "fulfilment"]],
+  ])("breaks %s after a mark that joins its words, and keeps the mark", (name, lines) => {
+    expect(breakLabel(name)).toEqual(lines);
+  });
+
+  it("does not break after a mark that joins nothing", () => {
+    expect(breakLabel("Supercalifragilisticexpialidocious -")).toEqual(["Supercali…idocious", "-"]);
+  });
+
   it("never gives more than two lines", () => {
     const lines = breakLabel("One two three four five six seven eight nine ten eleven twelve");
 

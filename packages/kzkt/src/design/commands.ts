@@ -638,6 +638,26 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
 };
 
 /**
+ * Trimmed, and a blank description takes the key out, and `meta` with it when nothing else is
+ * in it: a design says what a person wrote, and no more. No node draws it.
+ */
+const setDescription = (
+  design: Design,
+  command: CommandWithOp<"setDescription">,
+): CommandResult => {
+  const description = command.description.trim();
+  const { meta = {}, ...rest } = design;
+  const { description: previous = "", ...otherMeta } = meta;
+  const nextMeta = description === "" ? otherMeta : { ...otherMeta, description };
+
+  return {
+    design: Object.keys(nextMeta).length === 0 ? rest : { ...rest, meta: nextMeta },
+    dirty: buildEmptyDirtySet(),
+    inverse: { op: "setDescription", description: previous },
+  };
+};
+
+/**
  * Deleting a group deletes nothing else — its children stay in the design,
  * only ungrouped. Organisational rather than structural, so unlike a removed
  * node's edges there is no invalid state to cascade away from.
@@ -796,6 +816,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return unsetLayout(design, command);
     case "setTitle":
       return setTitle(design, command);
+    case "setDescription":
+      return setDescription(design, command);
     // All-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in.
     case "batch":

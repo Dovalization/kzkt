@@ -13,6 +13,7 @@ import {
   getEdgeBadgeCentre,
 } from "@/board/edge-geometry";
 import { PENDING_EDGE } from "@/board/edge-preview";
+import { DIM_SHARE } from "@/board/light";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
@@ -20,13 +21,15 @@ import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours
 
 import {
   CARRYING_LINE_OPACITY_SHARE,
+  FLOW_DASH_ALPHA,
   FLOW_DASH_WIDTH_RATIO,
-  FLOW_SPEED_PX_PER_S,
+  getFlowPeriodPx,
   PLAIN_EDGE_WIDTH_UNITS,
   strokeFlowDashes,
 } from "./flow-dashes";
 import { getThemeColour, IDLE_ALPHA, PALETTE } from "./theme";
 
+import type { AttachmentsFor } from "./edge-attachment-cache";
 import type { RenderableNode } from "./graph-layer";
 import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
@@ -61,6 +64,10 @@ const EDGE_WIDTH = { min: 1.6, max: 6.5, reference: 50_000 };
  * test needs no epsilon, and a trickle of 0.2 rps is traffic somebody can point
  * at rather than an absence.
  */
+/** A dimmed edge's dashes, in screen pixels, and their share of the edge's opacity. */
+const DIM_DASH = { length: 5, gap: 5 };
+const DIM_DASH_ALPHA = 0.7;
+
 const isIdle = (state: EdgeState | undefined): boolean => (state?.attemptedRps ?? 0) <= 0;
 
 /**
@@ -351,15 +358,17 @@ export const renderEdges = (
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
   solvedReplicaCounts: ReadonlyMap<string, number>,
   solution?: SolveResult,
-  elapsedSeconds = 0,
+  getFlowPhase: (edgeId: string, periodPx: number) => number = () => 0,
+  /** How lit each edge is, 0 to 1. A dim edge keeps `DIM_SHARE.edge` of its opacity. */
+  getEdgeLight: (edgeId: string) => number = () => 1,
+  attachmentsFor: AttachmentsFor = (current) =>
+    resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 ): void => {
   graphics.clear();
 
-  const getEndpoint = (nodeId: string) => byId.get(nodeId);
-
   const attachments = toDrawnAttachments(
     design,
-    resolveEdgeAttachments(design, getEndpoint),
+    attachmentsFor(design),
     getFooterDrop,
     solvedReplicaCounts,
   );
@@ -395,7 +404,9 @@ export const renderEdges = (
     const state = solution?.edges[edge.id];
     const width = Math.max(1, getWidth(state) * projector.getScaleAt(apexPoint));
     const colour = getColour(isSelected, state);
-    const alpha = getAlpha(state);
+    const lightLevel = getEdgeLight(edge.id);
+    const light = DIM_SHARE.edge + (1 - DIM_SHARE.edge) * lightLevel;
+    const alpha = getAlpha(state) * light;
 
     // Under everything else this edge draws, so its line, flow and arrowhead stay on top.
     if (edge.id === linkedEdgeId) {
@@ -404,7 +415,7 @@ export const renderEdges = (
       graphics.stroke({
         color: PALETTE.nodeSelected,
         width: linkedWidth + 8,
-        alpha: 0.18,
+        alpha: 0.18 * lightLevel,
         cap: "round",
         join: "round",
       });
@@ -412,7 +423,7 @@ export const renderEdges = (
       graphics.stroke({
         color: PALETTE.nodeSelected,
         width: linkedWidth,
-        alpha: 0.55,
+        alpha: 0.55 * lightLevel,
         cap: "round",
         join: "round",
       });
@@ -428,20 +439,37 @@ export const renderEdges = (
       graphics.stroke({
         color: isHighlighted ? PALETTE.nodeSelected : PALETTE.edge,
         width: width + Math.max(3, 5 * projector.getScaleAt(apexPoint)),
-        alpha: isHighlighted ? 0.35 : 0.22,
+        alpha: (isHighlighted ? 0.35 : 0.22) * lightLevel,
         cap: "round",
         join: "round",
       });
     }
 
     /*
-     * The line always draws, and it is always SOLID now. The flow dashes ride
+     * The line always draws, and it is SOLID unless the edge is dimmed. The flow dashes ride
      * on top of it — a carrying edge rendered as dashes alone would flicker in
      * and out of existence as the gaps passed under it, and an edge is a fact
      * about the design whether or not anything is flowing down it.
      */
-    strokePath(graphics, screenPath);
-    graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
+    if (lightLevel > 0) {
+      strokePath(graphics, screenPath);
+      graphics.stroke({
+        color: colour,
+        width,
+        alpha: alpha * lightLevel,
+        cap: "round",
+        join: "round",
+      });
+    }
+    // A dimmed edge is a dashed line, which fades into the solid one as the edge lights.
+    if (lightLevel < 1)
+      strokeFlowDashes(graphics, screenPath, {
+        colour,
+        widthPx: width,
+        pattern: DIM_DASH,
+        opacityShare: getAlpha(state) * DIM_DASH_ALPHA * (1 - lightLevel),
+        cap: "butt",
+      });
 
     /*
      * A dot where this edge LEAVES, and nothing where it arrives — the arrowhead
@@ -463,25 +491,18 @@ export const renderEdges = (
       )
       .fill({
         color: isIdle(state) ? PALETTE.labelDim : PALETTE.portOut,
-        alpha: isIdle(state) ? IDLE_ALPHA : 0.85,
+        alpha: (isIdle(state) ? IDLE_ALPHA : 0.85) * light,
       });
 
     if (state && state.attemptedRps > 0) {
+      const dashWidthPx = width * FLOW_DASH_WIDTH_RATIO;
+      const phaseShare = getFlowPhase(edge.id, getFlowPeriodPx(dashWidthPx));
       buildDrawnTracks(isSelected, state).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
-          /*
-           * NEGATIVE, so the dashes travel source → target.
-           *
-           * `strokeFlowDashes` places a dash at `index * period - phase`, so a
-           * rising phase walks every dash toward distance zero — the START of
-           * the path. The flow has therefore been animating BACKWARDS, and
-           * nothing on the board could contradict it: the arrowhead that
-           * disagrees was drawn at the port anchor, under the port disc, on
-           * every edge. Two bugs holding each other up.
-           */
-          dashOffsetPx: -elapsedSeconds * FLOW_SPEED_PX_PER_S,
+          phaseShare,
           colour: track.colour,
-          widthPx: width * FLOW_DASH_WIDTH_RATIO,
+          opacityShare: FLOW_DASH_ALPHA * light,
+          widthPx: dashWidthPx,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
           trimEndPx:
@@ -506,6 +527,7 @@ export const renderEdges = (
       towards: approach,
       size: ARROWHEAD_SIZE * projector.getScaleAt(apexPoint),
       colour,
+      alpha: light,
     });
   });
 
@@ -581,12 +603,12 @@ export const buildEdgeBadges = (
   getFooterDrop: (nodeId: string) => number,
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
   solvedReplicaCounts: ReadonlyMap<string, number>,
+  attachmentsFor: AttachmentsFor = (current) =>
+    resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 ): EdgeBadge[] => {
-  const getEndpoint = (nodeId: string) => byId.get(nodeId);
-
   const attachments = toDrawnAttachments(
     design,
-    resolveEdgeAttachments(design, getEndpoint),
+    attachmentsFor(design),
     getFooterDrop,
     solvedReplicaCounts,
   );
@@ -658,10 +680,14 @@ interface Arrowhead {
   towards: Point;
   size: number;
   colour: number;
+  alpha: number;
 }
 
 /** Screen space, so it keeps its shape wherever on the plane the edge lands. */
-const renderArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
+const renderArrowhead = (
+  graphics: Graphics,
+  { tip, towards, size, colour, alpha }: Arrowhead,
+): void => {
   const angle = Math.atan2(tip.y - towards.y, tip.x - towards.x);
   const getBarb = (spread: number): Point => ({
     x: tip.x - size * Math.cos(angle + spread),
@@ -679,5 +705,5 @@ const renderArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arr
     // Opaque. It sits on the busiest point of an edge — the dashes end here,
     // the card starts here — and a mark that lets any of that through reads as
     // a smudge rather than as a direction.
-    .fill({ color: colour, alpha: 1 });
+    .fill({ color: colour, alpha });
 };

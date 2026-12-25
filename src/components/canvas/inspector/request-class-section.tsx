@@ -2,13 +2,12 @@
 
 import { useId, useState } from "react";
 
-import { Link, LinkOff } from "lucide-react";
+import { formatRps } from "kzkt/simulation/figure-format";
+import { ChevronDown, ChevronRight, Link, LinkOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";
@@ -59,10 +58,11 @@ export interface RequestClassSectionProps {
 interface ClassRowProps {
   requestClass: RequestClass;
   meta: string;
-  isSelected: boolean;
+  isOpen: boolean;
   isCarried: boolean;
   hasOwnValues: boolean;
-  onSelect: () => void;
+  carriesHelp: string;
+  onToggleOpen: () => void;
   onCarriedChange: (requestClassId: string, isCarried: boolean) => void;
 }
 
@@ -108,8 +108,8 @@ interface RetryLinkBetweenProps {
 const NAME_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
 /**
- * One row per request class, which is also the picker, and the selected class's settings below
- * it. A tick says whether the edge carries the class; a click on the row selects it.
+ * One row per request class, and the settings of the open class in a box under its row. A tick says
+ * whether the edge carries the class; a press on a carried class opens its box, one at a time.
  */
 export function RequestClassSection({
   edge,
@@ -126,112 +126,141 @@ export function RequestClassSection({
   const firstCarried = requestClasses.find(
     (requestClass) => arrivingIds.has(requestClass.id) && isCarried(requestClass.id),
   );
-  const [selectedId, setSelectedId] = useState(firstCarried?.id ?? requestClasses[0]?.id);
-  const selected =
-    requestClasses.find((requestClass) => requestClass.id === selectedId) ?? requestClasses[0];
+  const [openId, setOpenId] = useState(firstCarried?.id);
   const hasOwnValues = (requestClassId: string): boolean =>
     fields.some((field) => !link.isLinked(field.sourceKey, requestClassId));
 
-  const selectedSentence =
-    selected && describeNoFields(selected, arrivingIds, isCarried, sourceName);
-  const otherClasses = requestClasses.filter((requestClass) => requestClass !== selected);
-
   return (
-    <>
-      <SettingGroup heading="Requests">
-        <SettingLine label="Requests" isWide about={[{ name: "Carries", help: carriesHelp }]}>
-          <div
-            role="group"
-            aria-label="Requests"
-            className="-mx-2 flex min-w-0 flex-1 flex-col gap-0.5"
-          >
-            {requestClasses.map((requestClass) => {
-              const meta = toClassMeta(requestClass, state);
-              const isClassCarried = isCarried(requestClass.id);
-              const hasClassOwnValues = hasOwnValues(requestClass.id);
-              return (
-                <ClassRow
-                  key={requestClass.id}
-                  requestClass={requestClass}
-                  meta={meta}
-                  isSelected={requestClass === selected}
-                  isCarried={isClassCarried}
-                  hasOwnValues={hasClassOwnValues}
-                  onSelect={() => {
-                    setSelectedId(requestClass.id);
-                  }}
-                  onCarriedChange={onCarriedChange}
-                />
-              );
-            })}
-          </div>
-        </SettingLine>
-      </SettingGroup>
-      {selected && (
-        <>
-          <Separator />
-          <SettingGroup heading={selected.label} isRegion>
-            {selectedSentence === undefined ? (
-              <ClassLines
-                edge={edge}
-                fields={fields}
-                requestClass={selected}
-                isOnlyClass={false}
-                link={link}
-                otherClasses={otherClasses}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">{selectedSentence}</p>
-            )}
-          </SettingGroup>
-        </>
-      )}
-    </>
+    <SettingGroup heading="Requests">
+      <div role="group" aria-label="Requests" className="-mx-2 flex min-w-0 flex-col gap-0.5">
+        {requestClasses.map((requestClass) => {
+          const isClassCarried = isCarried(requestClass.id);
+          const isOpen = isClassCarried && requestClass.id === openId;
+          const toggleOpen = () => {
+            setOpenId(isOpen ? undefined : requestClass.id);
+          };
+          const meta = toClassMeta(requestClass, state);
+          const hasClassOwnValues = hasOwnValues(requestClass.id);
+          const row = (
+            <ClassRow
+              key={requestClass.id}
+              requestClass={requestClass}
+              meta={meta}
+              isOpen={isOpen}
+              isCarried={isClassCarried}
+              hasOwnValues={hasClassOwnValues}
+              carriesHelp={carriesHelp}
+              onToggleOpen={toggleOpen}
+              onCarriedChange={onCarriedChange}
+            />
+          );
+          if (!isOpen) return row;
+
+          const noFieldsSentence = describeNoFields(requestClass, arrivingIds, sourceName);
+          const otherClasses = requestClasses.filter((other) => other !== requestClass);
+          return (
+            <div
+              key={requestClass.id}
+              role="region"
+              aria-label={requestClass.label}
+              className="overflow-hidden rounded-lg border border-border"
+            >
+              {row}
+              <div className="p-3">
+                {noFieldsSentence === undefined ? (
+                  <ClassLines
+                    edge={edge}
+                    fields={fields}
+                    requestClass={requestClass}
+                    isOnlyClass={false}
+                    link={link}
+                    otherClasses={otherClasses}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{noFieldsSentence}</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </SettingGroup>
   );
 }
 
 function ClassRow({
   requestClass,
   meta,
-  isSelected,
+  isOpen,
   isCarried,
   hasOwnValues,
-  onSelect,
+  carriesHelp,
+  onToggleOpen,
   onCarriedChange,
 }: ClassRowProps) {
-  const carriesHelpId = useLineDescription();
   const ownNote = hasOwnValues ? ", has values of its own" : "";
   const name = `${requestClass.label}${ownNote}, ${meta}`;
+  const Chevron = isOpen ? ChevronDown : ChevronRight;
+  const words = (
+    <>
+      <span className={cn("min-w-0 truncate text-foreground", isCarried && "font-semibold")}>
+        {requestClass.label}
+      </span>
+      {hasOwnValues && <LinkOff aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+      <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{meta}</span>
+    </>
+  );
 
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-md px-2 py-1",
-        isSelected ? "bg-accent" : "hover:bg-accent/50",
+        "px-2 py-1.5",
+        isOpen ? "bg-muted" : "rounded-md",
+        isCarried && !isOpen && "hover:bg-accent/50",
       )}
     >
-      <Checkbox
-        aria-label={`Carries ${requestClass.label}`}
-        aria-describedby={carriesHelpId}
-        checked={isCarried}
-        onCheckedChange={(checked) => {
-          onCarriedChange(requestClass.id, checked);
-        }}
-      />
-      <button
-        type="button"
-        aria-label={name}
-        aria-pressed={isSelected}
-        onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
-        {hasOwnValues && (
-          <LinkOff aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <SettingLine label="Carries" isWide about={[{ name: "Carries", help: carriesHelp }]}>
+        <CarriesBox
+          requestClass={requestClass}
+          isCarried={isCarried}
+          onCarriedChange={onCarriedChange}
+        />
+        {isCarried ? (
+          <button
+            type="button"
+            aria-label={name}
+            aria-expanded={isOpen}
+            onClick={onToggleOpen}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {words}
+            <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">{words}</span>
         )}
-        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{meta}</span>
-      </button>
+      </SettingLine>
     </div>
+  );
+}
+
+/** The tick of a class, described by the help of the line it stands on. */
+function CarriesBox({
+  requestClass,
+  isCarried,
+  onCarriedChange,
+}: Pick<ClassRowProps, "requestClass" | "isCarried" | "onCarriedChange">) {
+  const carriesHelpId = useLineDescription();
+  const handleCarriedChange = (checked: boolean) => {
+    onCarriedChange(requestClass.id, checked);
+  };
+  return (
+    <Checkbox
+      aria-label={`Carries ${requestClass.label}`}
+      aria-describedby={carriesHelpId}
+      checked={isCarried}
+      onCheckedChange={handleCarriedChange}
+    />
   );
 }
 
@@ -443,14 +472,8 @@ const toClassMeta = (requestClass: RequestClass, state: EdgeState | undefined): 
 const describeNoFields = (
   requestClass: RequestClass,
   arrivingIds: ReadonlySet<string>,
-  isCarried: (requestClassId: string) => boolean,
   sourceName: string,
-): string | undefined => {
-  if (!arrivingIds.has(requestClass.id)) {
-    return `${requestClass.label} does not reach ${sourceName}, so this edge has none of it.`;
-  }
-  if (!isCarried(requestClass.id)) {
-    return `This edge does not carry ${requestClass.label}. Tick it to set its figures.`;
-  }
-  return undefined;
-};
+): string | undefined =>
+  arrivingIds.has(requestClass.id)
+    ? undefined
+    : `${requestClass.label} does not reach ${sourceName}.`;

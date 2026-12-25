@@ -64,53 +64,60 @@ export function SourceChoice({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-xs text-muted-foreground">Where it comes from</p>
-      <div
-        ref={groupRef}
-        role="group"
-        aria-label="Where it comes from"
-        className="flex flex-wrap gap-1"
-        onKeyDown={moveFocus}
-      >
-        {sources.map((each) => {
-          const isCurrent = each === source;
-          const isChoosable = isChosenSource(each) && offered.includes(each);
-          const isDimmed = !isChoosable && !isCurrent;
-          const handleClick = (): void => {
-            const isChange = !isCurrent && isChoosable;
-            if (isChange && isChosenSource(each)) onChoose(each);
-          };
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="whitespace-nowrap text-muted-foreground">Where it comes from</p>
+        <div
+          ref={groupRef}
+          role="group"
+          aria-label="Where it comes from"
+          className="ml-auto flex gap-1"
+          onKeyDown={moveFocus}
+        >
+          {sources.map((each) => {
+            const isCurrent = each === source;
+            const isChoosable = isChosenSource(each) && offered.includes(each);
+            const isDimmed = !isChoosable && !isCurrent;
+            const handleClick = (): void => {
+              const isChange = !isCurrent && isChoosable;
+              if (isChange && isChosenSource(each)) onChoose(each);
+            };
 
-          return (
-            <Noted
-              key={each}
-              note={SOURCE[each].explains}
-              // The panel of the figure takes Escape, and puts the focus back in the field.
-              shouldPassEscape
-              render={
-                <button
-                  ref={isCurrent ? entryRef : undefined}
-                  type="button"
-                  tabIndex={isCurrent ? 0 : -1}
-                  aria-pressed={isCurrent}
-                  aria-disabled={!isChoosable}
-                  onClick={handleClick}
-                  className={cn(
-                    "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
-                    isCurrent
-                      ? "bg-accent text-foreground"
-                      : "text-muted-foreground hover:bg-accent/60",
-                    isDimmed && "cursor-default opacity-50 hover:bg-transparent",
-                  )}
-                />
-              }
-            >
-              {SOURCE[each].label}
-            </Noted>
-          );
-        })}
+            return (
+              <Noted
+                key={each}
+                note={SOURCE[each].explains}
+                // The panel of the figure takes Escape, and puts the focus back in the field.
+                shouldPassEscape
+                render={
+                  <button
+                    ref={isCurrent ? entryRef : undefined}
+                    type="button"
+                    tabIndex={isCurrent ? 0 : -1}
+                    aria-pressed={isCurrent}
+                    aria-disabled={!isChoosable}
+                    onClick={handleClick}
+                    className={cn(
+                      "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
+                      isCurrent
+                        ? "bg-accent text-foreground"
+                        : "text-muted-foreground hover:bg-accent/60",
+                      isDimmed && "cursor-default opacity-50 hover:bg-transparent",
+                    )}
+                  />
+                }
+              >
+                {SOURCE[each].label}
+              </Noted>
+            );
+          })}
+        </div>
       </div>
-      {isDefaultNamed && <p className="text-xs text-muted-foreground">Default: {defaultText}</p>}
+      {isDefaultNamed && (
+        <p className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Default</span>
+          <span>{defaultText}</span>
+        </p>
+      )}
       {scopeNote && <p className="text-xs text-muted-foreground">{scopeNote}</p>}
     </div>
   );

@@ -136,7 +136,7 @@ interface StatusCase {
 
 const UNHEALTHY_CASES: StatusCase[] = [
   {
-    name: "pool exhausted",
+    name: "thread pool full",
     nodeState: state({ status: "queueing" }),
     colourToken: STATUS_COLOUR.queueing,
   },
@@ -201,11 +201,11 @@ describe("the outline of a card", () => {
     });
   });
 
-  it("uses one amber for shedding and pool exhausted, and one red for failing and saturated", () => {
+  it("uses one amber for shedding and thread pool full, and one red for failing and saturated", () => {
     const colour = (statusCase: string) =>
       getThemeColour(UNHEALTHY_CASES.find((entry) => entry.name === statusCase)?.colourToken ?? "");
 
-    expect(colour("shedding")).toBe(colour("pool exhausted"));
+    expect(colour("shedding")).toBe(colour("thread pool full"));
     expect(colour("failing")).toBe(colour("saturated"));
     expect(colour("shedding")).not.toBe(colour("saturated"));
   });

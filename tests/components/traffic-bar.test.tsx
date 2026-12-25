@@ -114,28 +114,17 @@ const buildOverloadedScene = (): CanvasScene => {
   };
 };
 
-describe("the share answered, beside the latency", () => {
-  it("says what share of the requests is answered once the system refuses some", () => {
+describe("the share answered, in the note on the readings", () => {
+  it("is not in the bar, which keeps the p50 and the p99 in one shape", () => {
     render(
       <CanvasProviders scene={buildOverloadedScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    expect(queryReading("answered")?.textContent).toBe("of the 28% answered");
+    expect(screen.getByText(/^p99/).textContent).toMatch(/^p99 \S+$/);
     expect(screen.getByText("72%")).toBeTruthy();
     expect(screen.getByText(/errors$/)).toBeTruthy();
-  });
-
-  it("gives the p50 and the p99 in the same shape as below the floor, with the share after the p99", () => {
-    render(
-      <CanvasProviders scene={buildOverloadedScene()}>
-        <TrafficBar />
-      </CanvasProviders>,
-    );
-
-    expect(screen.getByText(/^p50/)).toBeTruthy();
-    expect(screen.getByText(/^p99/).textContent).toMatch(/^p99 \S+ of the 28% answered$/);
   });
 
   it("gives the p50 and the p99 both while the errors are below the floor", () => {
@@ -167,21 +156,20 @@ describe("the share answered, beside the latency", () => {
       </CanvasProviders>,
     );
 
-    expect(queryReading("answered")).toBeNull();
+    expect(screen.queryByText(/answered/)).toBeNull();
   });
 });
 
 interface DropWidths {
   p50: number;
   slowestClass: number;
-  answeredWords: number;
   errorsWord: number;
   gap: number;
 }
 
 const readDropWidths = (container: HTMLElement): DropWidths => {
   const readWidth = (element: Element | null | undefined): number => {
-    const match = /@max-\[(\d+)px\]/.exec(element?.getAttribute("class") ?? "");
+    const match = /@max-\[(\d+)px\]:(?:sr-only|gap)/.exec(element?.getAttribute("class") ?? "");
     if (!match?.[1]) throw new Error(`no container query on ${element?.outerHTML ?? "nothing"}`);
     return Number(match[1]);
   };
@@ -189,24 +177,22 @@ const readDropWidths = (container: HTMLElement): DropWidths => {
   return {
     p50: readWidth(screen.getByText(/^p50/)),
     slowestClass: readWidth(queryReading("slowest-class")),
-    answeredWords: readWidth(queryReading("answered")),
     errorsWord: readWidth(screen.getByText(/errors$/)),
     gap: readWidth(container.querySelector("header.traffic-bar > div")),
   };
 };
 
 describe("what the bar gives up as it narrows", () => {
-  it("gives up the slowest class, then the words of the share, then the p50, then the word errors, then the gap", () => {
+  it("gives up the slowest class, then the p50, then the word errors, then the gap", () => {
     const { container } = render(
       <CanvasProviders scene={buildOverloadedScene()}>
         <TrafficBar />
       </CanvasProviders>,
     );
 
-    const { p50, slowestClass, answeredWords, errorsWord, gap } = readDropWidths(container);
+    const { p50, slowestClass, errorsWord, gap } = readDropWidths(container);
 
-    expect(slowestClass).toBeGreaterThan(answeredWords);
-    expect(answeredWords).toBeGreaterThan(p50);
+    expect(slowestClass).toBeGreaterThan(p50);
     expect(p50).toBeGreaterThan(errorsWord);
     expect(errorsWord).toBeGreaterThan(gap);
   });
@@ -219,7 +205,6 @@ describe("what the bar gives up as it narrows", () => {
     );
 
     expect(container.querySelector("header.traffic-bar")?.className).toContain("@container");
-    expect(queryReading("answered")?.className).toMatch(/@max-\[\d+px\]:sr-only/);
     expect(screen.getByText(/errors$/).className).toMatch(/@max-\[\d+px\]:sr-only/);
   });
 
@@ -232,7 +217,7 @@ describe("what the bar gives up as it narrows", () => {
 
     expect(
       screen.getByText(
-        /^The request with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that are answered\.$/,
+        /^The request with the slowest p99 is \S.* The p50 and the p99 are of the 28% of the requests that get a response\.$/,
       ),
     ).toBeTruthy();
   });

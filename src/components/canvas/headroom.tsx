@@ -3,21 +3,19 @@
 import { useMemo, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
+import { formatRps } from "kzkt/simulation/figure-format";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { ChevronRight, Lightbulb } from "lucide-react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { formatFactor, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
 import { HeadroomLine } from "./headroom-line";
 import { type Headroom } from "./headroom-provider";
 import { failsAtBaseTraffic } from "./headroom-range-words";
-import { formatHeadroomCause } from "./inspector/health-card-words";
-import { STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -49,35 +47,6 @@ import type { WriteLimitLine, WriteLimitNote } from "./write-limit";
 const SWEEP_MS = 5000;
 const SWEEP_HOLD_MS = 900;
 
-/** The panel is 384 px wide and the track 352 px. */
-const TRACK_WIDTH_PX = 352;
-
-/** One character of the `text-xs` monospace label. */
-const TICK_LABEL_CHARACTER_WIDTH_PX = 7.2;
-
-/** The clear space that stays between two neighbouring labels. */
-const TICK_LABEL_GAP_PX = 8;
-
-const getTickLabelWidthPx = (factor: number): number =>
-  formatFactor(factor).length * TICK_LABEL_CHARACTER_WIDTH_PX;
-
-/**
- * The multipliers whose tick shows a label, from left to right. A label that would come within
- * a gap of the last one shown does not show, and two ticks at one multiplier share one label (A78).
- * The distance is in pixels and uses the width of both labels, so "6.75×" needs more room than "2×".
- */
-export const shownTickLabels = (factors: readonly number[], max: number): number[] =>
-  [...new Set(factors)]
-    .sort((left, right) => left - right)
-    .reduce<number[]>((shown, factor) => {
-      const last = shown.at(-1);
-      if (last === undefined) return [factor];
-      const distancePx = ((factor - last) / max) * TRACK_WIDTH_PX;
-      const neededPx =
-        (getTickLabelWidthPx(last) + getTickLabelWidthPx(factor)) / 2 + TICK_LABEL_GAP_PX;
-      return distancePx >= neededPx ? [...shown, factor] : shown;
-    }, []);
-
 interface WriteLimitLeverProps {
   line: WriteLimitLine;
 }
@@ -94,8 +63,8 @@ interface BreakingRowProps {
   label: string;
   value: string;
   tone: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
-  /** What gives way, and how busy the node is there. Absent on a node that holds. */
-  reading?: { givesWay: string; reached: string };
+  /** The limit it reaches, and how busy the node is there. Absent on a node that holds. */
+  reading?: { limitReached: string; reached: string };
   /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
   onSelect?: () => void;
 }
@@ -109,11 +78,18 @@ interface BreakingRowProps {
  * already answered.
  */
 
-/** What gives way, in the words of the inspector's line for one node. */
-const describeWhatGivesWay = (status: BreakingPoint["status"]): string => {
+/** The limit that a node reaches, as its row says it. */
+const describeLimitReached = (
+  status: BreakingPoint["status"],
+  shedAbove: number | undefined,
+): string => {
   if (status === "down") return "No replicas running";
-  const cause = formatHeadroomCause(status) ?? "capacity";
-  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)} gives way`;
+  if (status === "queueing") return "Thread pool full";
+  if (status === "limited") return "Rate limit reached";
+  if (status === "shedding" && shedAbove !== undefined) {
+    return `Refuses above ${formatUtilisation(shedAbove)}`;
+  }
+  return "Capacity reached";
 };
 
 /** How far the node is there. A rate limit is the design's own, so it is read against that. */
@@ -128,26 +104,22 @@ const describeHowFar = (
   return `at ${formatUtilisation(point.utilisation, shedAbove)} utilisation`;
 };
 
-/** The limit a node reaches first, as a row's value and as words under the node's name. */
+/** The limit a node reaches first, as words under its name. */
 const describeFirstLimit = (
   point: BreakingPoint,
   shedAbove: number | undefined,
   rateLimitRps: number | undefined,
-): { firstLimit: string; cause: string } => {
+): string => {
   if (point.status === "limited" && rateLimitRps !== undefined) {
-    const rate = `${formatRps(rateLimitRps)} rps`;
-    return { firstLimit: "Rate limit", cause: `refuses above ${rate}` };
+    return `refuses above ${formatRps(rateLimitRps)} rps`;
   }
   if (point.status === "shedding" && shedAbove !== undefined) {
-    const threshold = formatUtilisation(shedAbove);
-    return { firstLimit: `Refuses above ${threshold}`, cause: `refuses above ${threshold}` };
+    return `refuses above ${formatUtilisation(shedAbove)}`;
   }
-  if (point.status === "queueing") {
-    return { firstLimit: "Concurrency limit", cause: "pool exhausted" };
-  }
-  if (point.status === "down") return { firstLimit: "No replicas", cause: "no replicas running" };
+  if (point.status === "queueing") return "thread pool full";
+  if (point.status === "down") return "no replicas running";
 
-  return { firstLimit: "Capacity", cause: "capacity reached" };
+  return "capacity reached";
 };
 
 /**
@@ -164,6 +136,7 @@ export function useSweepPlay(
 ): { play: () => void; isSweeping: boolean } {
   const interaction = useInteractionStore();
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
+  const isLooping = useInteraction((state) => state.isSweepLooping);
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 
   const play = (): void => {
@@ -178,7 +151,7 @@ export function useSweepPlay(
       durationMs: SWEEP_MS,
       trafficFactorStep: sliderStep,
       holdMs: SWEEP_HOLD_MS,
-      loop: false,
+      loop: isLooping,
     });
   };
 
@@ -187,13 +160,11 @@ export function useSweepPlay(
 
 export interface BreakingPointReading {
   label: string;
-  /** What gives way there, in the words of the row in Details. */
-  givesWay: string;
-  /** How far the node is there, beside what gives way. */
+  /** The limit it reaches there, in the words of the row in Details. */
+  limitReached: string;
+  /** How far the node is there, beside that limit. */
   reached: string;
-  /** The limit it reaches first, as the value of a row. */
-  firstLimit: string;
-  /** The same as words under the node's name, where a run of pins holds more than one. */
+  /** The limit it reaches first, as words under its name on the panel of a pin. */
   cause: string;
   utilisationText: string;
   /** What moves the break, for a store whose writes are the limit. */
@@ -219,97 +190,13 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
 
     return {
       label: getNodeDisplayName(point.nodeId, design, components),
-      givesWay: describeWhatGivesWay(point.status),
+      limitReached: describeLimitReached(point.status, shedAbove),
       reached: describeHowFar(point, shedAbove, rateLimitRps),
-      ...describeFirstLimit(point, shedAbove, rateLimitRps),
+      cause: describeFirstLimit(point, shedAbove, rateLimitRps),
       utilisationText: formatUtilisation(point.utilisation, shedAbove),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
     };
   };
-}
-
-interface HeadroomMarksProps {
-  points: readonly BreakingPoint[];
-  recoversUpTo: number | undefined;
-  /** The slider's own maximum, so a mark lands where the thumb would. */
-  max: number;
-}
-
-/**
- * The breaking points as ticks on the track, in the slider's own coordinates.
- *
- * Buttons rather than decorations: a mark you can press takes the slider to the
- * rung it names, which is what turns the answer into something checkable rather
- * than something asserted. Absolutely positioned over the track, so the range
- * input keeps its own behaviour and nothing here has to reimplement dragging.
- */
-export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps) {
-  const interaction = useInteractionStore();
-  const { design } = useSolveInput();
-  const recoveryLabel = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
-  const recoveryFactors = recoversUpTo !== undefined && recoversUpTo > 0 ? [recoversUpTo] : [];
-  const tickLabels = shownTickLabels(
-    [...points.map((point) => point.atTrafficFactor), ...recoveryFactors],
-    max,
-  );
-
-  return (
-    <div className="pointer-events-none absolute inset-0">
-      {tickLabels.map((factor) => (
-        <span
-          key={factor}
-          aria-hidden="true"
-          style={{ left: `${((factor / max) * 100).toString()}%` }}
-          className="absolute top-full mt-1 -translate-x-1/2 font-mono text-xs text-muted-foreground"
-        >
-          {formatFactor(factor)}
-        </span>
-      ))}
-      {recoversUpTo !== undefined && recoversUpTo > 0 && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={recoveryLabel}
-                style={{ left: `${((recoversUpTo / max) * 100).toString()}%` }}
-                onClick={() => {
-                  interaction.getState().setTrafficFactor(recoversUpTo);
-                }}
-                className={cn(
-                  "pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border focus-ring",
-                  BORDER_TONE.warning,
-                )}
-              />
-            }
-          />
-          <TooltipContent variant="note">{recoveryLabel}</TooltipContent>
-        </Tooltip>
-      )}
-      {points.map((point) => {
-        const tone = STATUS_COLOUR[point.status];
-        const named = getNodeDisplayName(point.nodeId, design, components);
-        const label = `${formatFactor(point.atTrafficFactor)}, where ${named} ${STATUS_VERB[point.status]}`;
-
-        return (
-          <button
-            key={point.nodeId}
-            type="button"
-            aria-label={label}
-            title={label}
-            style={{ left: `${((point.atTrafficFactor / max) * 100).toString()}%` }}
-            onClick={() => {
-              interaction.getState().setTrafficFactor(point.atTrafficFactor);
-            }}
-            className={cn(
-              "pointer-events-auto absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-ring",
-              BACKGROUND_TONE[tone],
-            )}
-          />
-        );
-      })}
-    </div>
-  );
 }
 
 /**
@@ -383,7 +270,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
         <p className="text-sm font-semibold text-foreground">If traffic grows</p>
         {headroomLine}
         {points?.map((point) => {
-          const { label, givesWay, reached } = readBreakingPoint(point);
+          const { label, limitReached, reached } = readBreakingPoint(point);
 
           return (
             <BreakingRow
@@ -392,7 +279,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
               label={label}
               value={formatFactor(point.atTrafficFactor)}
               tone={STATUS_COLOUR[point.status]}
-              reading={{ givesWay, reached }}
+              reading={{ limitReached, reached }}
               onSelect={() => {
                 interaction.getState().setTrafficFactor(point.atTrafficFactor);
               }}
@@ -437,7 +324,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
   );
 }
 
-/** One node: its name and the multiple, and under them what gives way there. */
+/** One node: its name and the multiple, and under them the limit it reaches there. */
 function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: BreakingRowProps) {
   const isHolding = reading === undefined;
   const content = (
@@ -456,7 +343,7 @@ function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: Breaking
       {reading !== undefined && (
         // Indented to stand under the name, past the icon before it.
         <div className="flex flex-wrap justify-between gap-x-2 pl-[calc(0.95em+0.25rem)] text-sm text-muted-foreground">
-          <span>{reading.givesWay}</span>
+          <span>{reading.limitReached}</span>
           <span>{reading.reached}</span>
         </div>
       )}
@@ -471,7 +358,7 @@ function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: Breaking
     <div className="relative -mx-1 px-1 py-0.5">
       <button
         type="button"
-        aria-label={`${label} ${reading?.givesWay ?? ""} ${value}`}
+        aria-label={`${label} ${reading?.limitReached ?? ""} ${value}`}
         onClick={onSelect}
         className="absolute inset-0 rounded-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
       />

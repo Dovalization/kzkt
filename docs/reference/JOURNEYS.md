@@ -329,10 +329,9 @@ I am the decision maker, before my first sign-in.
 **D7.1. I start a design with no account, and the board opens at once.**
 
 - From the menu, I start a design or a starter. No form asks for an account.
-- The menu lists my last three designs under "Continue". Before I open a design, it says that I have
-  none.
-- A design from a starter gets a drawn name, as any new design does. It holds the title of the
-  starter as its description.
+- The menu lists my last three designs under "Continue". Before I have a design, there is no
+  "Continue".
+- A design from a starter gets a drawn name, as any new design does. It has no description.
 - A dialog shows the title and the location of the new design one time. Escape keeps them as
   they are.
 - A dice button at the end of the title field draws a new generated title into the field. The title
@@ -511,7 +510,7 @@ holds it.**
 
 **O3.3. I select a service, and the inspector says what breaks if it stops, with no click.**
 
-- The status block has a row "If this dies". The row says what the other services lose when this
+- The status block has a row "If it goes down". The row says what the other services lose when this
   one stops. It shows it without a click, so a figure on the screen is always the answer for the
   design on the screen.
 - When other services break, the row says how many, and names the worst three with their errors.

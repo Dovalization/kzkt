@@ -1,5 +1,5 @@
-import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
-import { formatRps } from "@/shared/lib/format";
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { cn } from "@/shared/utils/cn";
 
 import type { NodeStatus } from "kzkt/primitives";
@@ -129,10 +129,9 @@ function CarriedBar({ readRps, writeRps, className }: CarriedBarProps) {
         data-slot="load-bar-labels"
         className={cn("relative flex px-4 in-data-[size=card]:px-3", placement, TEXT)}
       >
-        {carried.map(({ kind, rps }) => (
-          <span key={kind} className="flex items-center gap-1">
-            <RequestClassKindTag kind={kind} />
-            {formatRps(rps)}
+        {carried.map(({ kind, word, rps }) => (
+          <span key={kind}>
+            {formatRps(rps)} {word}
           </span>
         ))}
       </span>

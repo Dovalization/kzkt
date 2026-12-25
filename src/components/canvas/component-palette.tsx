@@ -84,7 +84,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 const FREQUENTLY_USED = "Frequently used";
 
 const CHANGE_NOTE =
-  "Keeps its name and connections. Settings that the new component doesn't have are dropped; undo brings them back.";
+  "Keeps its name and edges. Settings that the new component doesn't have are dropped; undo brings them back.";
 
 /** The node the palette changes, and what it is called, or nothing when the palette places. */
 const useChangingNode = () => {
@@ -388,12 +388,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       setPaletteOpen(false);
       if (component.id === changing.node.componentId) return;
 
-      designStore
-        .getState()
-        .dispatch(
-          toComponentChange(changing.node, component),
-          `changed ${changing.name} to ${component.title}`,
-        );
+      const { design, dispatch } = designStore.getState();
+      dispatch(
+        toComponentChange(changing.node, component, design.edges),
+        `changed ${changing.name} to ${component.title}`,
+      );
       return;
     }
 

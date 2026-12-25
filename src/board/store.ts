@@ -6,6 +6,7 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
 import type { ConnectionEnds } from "@/board/interaction/connect-edge";
+import type { BoardLight } from "@/board/light";
 import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
@@ -401,6 +402,8 @@ export interface InteractionState {
   isAnimating: boolean;
   /** The browser draws the board on the CPU, which makes every step of saving wait for a frame. */
   isSoftwareRenderer: boolean;
+  /** Which cards and edges are lit, set by a page that starts the board node by node. */
+  light: BoardLight | undefined;
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
@@ -471,13 +474,14 @@ export interface InteractionState {
   sweepTraffic: (options: TrafficSweepOptions) => void;
   /** Cancel a sweep and put the slider back where it was found. */
   stopSweep: () => void;
-  /** Run the sweep in flight again from its start. */
-  restartSweep: () => void;
+  /** Whether a run starts again at its end. It stays set between runs. */
+  isSweepLooping: boolean;
   /** Turn looping on or off, including mid-sweep. */
   setSweepLoop: (loop: boolean) => void;
   setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
   setSoftwareRenderer: (isSoftware: boolean) => void;
+  setLight: (light: BoardLight | undefined) => void;
   setSelection: (selection: Selection) => void;
   /** Select the edge already there, and offer the pull's ends as a second one. */
   offerSecondEdge: (edgeId: string, ends: ConnectionEnds) => void;
@@ -577,11 +581,13 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       kept: undefined,
       trafficFactor: 1,
       sweep: undefined,
+      isSweepLooping: false,
       usdPerCostUnit: undefined,
       // Starts running. A board that opens frozen looks broken rather than
       // paused, and the first thing anyone does with this tool is watch it move.
       isAnimating: true,
       isSoftwareRenderer: false,
+      light: undefined,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
       // Closed. It is a dialog over the middle of the board, so leaving it up
@@ -623,21 +629,16 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({ sweep: undefined, trafficFactor: running.resumeAt });
       },
 
-      restartSweep: () => {
-        if (get().sweep === undefined) return;
-        cancelSweep();
-        runSweep();
-      },
-
       setSweepLoop: (loop) => {
         const running = get().sweep;
-        if (running) set({ sweep: { ...running, loop } });
+        set({ isSweepLooping: loop, ...(running && { sweep: { ...running, loop } }) });
       },
 
       setUsdPerCostUnit: (rate) =>
         set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
       setSoftwareRenderer: (isSoftware) => set({ isSoftwareRenderer: isSoftware }),
+      setLight: (light) => set({ light }),
       setSelection: (selection) =>
         set(({ nameFocusNodeId, secondEdgeOffer }) => ({
           selection,
@@ -681,7 +682,11 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       openPaletteToChange: (nodeId) =>
         set({ isPaletteOpen: true, palettePoint: undefined, paletteChangeNodeId: nodeId }),
 
-      setTrafficStripOpen: (open) => set({ isTrafficStripOpen: open }),
+      // The strip holds the only control that stops a run, so a run stops with it.
+      setTrafficStripOpen: (open) => {
+        if (!open && get().sweep !== undefined) get().stopSweep();
+        set({ isTrafficStripOpen: open });
+      },
 
       setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),
     };

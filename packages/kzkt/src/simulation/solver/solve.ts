@@ -1,3 +1,4 @@
+import { getNodeDisplayName } from "../../design/display-name";
 import { toWriteRequestClassIds } from "../workload";
 import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
 import {
@@ -14,13 +15,7 @@ import {
   type UnknownRequestClassValue,
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
-import {
-  type DivergingCycle,
-  type Flow,
-  propagate,
-  type SolveStart,
-  withScaleFloors,
-} from "./graph";
+import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
@@ -213,6 +208,7 @@ export function solve(
       unreachedRequestClassIds: unreached,
       unknownRequestClassValues,
       boundedValues,
+      getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
     }),
   };
 }
@@ -395,6 +391,7 @@ interface SolveFacts {
   unknownRequestClassValues: readonly UnknownRequestClassValue[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];
+  getNodeName: (nodeId: string) => string;
 }
 
 interface SolveFinding {
@@ -427,6 +424,17 @@ const toNodeSubjects = (ids: readonly string[]): FindingSubject[] =>
 const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>
   toNodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
 
+const listLoopSubjects = (facts: SolveFacts): FindingSubject[] =>
+  facts.flow.divergingCycle
+    ? toNodeSubjects(facts.flow.divergingCycle.nodeIds)
+    : listDivergentSubjects(facts);
+
+const formatNameList = (names: readonly string[]): string => {
+  const rest = [...names];
+  const last = rest.pop() ?? "";
+  return rest.length === 0 ? last : `${rest.join(", ")} and ${last}`;
+};
+
 /**
  * Past this, a capacity ratio is quoted as a bound rather than a figure.
  *
@@ -448,55 +456,40 @@ const formatMultiple = (ratio: number): string =>
     ? `at ${ratio.toFixed(1)}×`
     : `past ${String(MAX_QUOTED_MULTIPLE)}×`;
 
-const formatPct = (fraction: number): string =>
-  Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
+/** The node furthest past its capacity, by name. A growth per pass is about the method, so it is not quoted. */
+const formatWorstClause = ({ flow, getNodeName }: SolveFacts): string =>
+  flow.divergence?.kind === "over-capacity"
+    ? ` ${getNodeName(flow.divergence.nodeId)} is ${formatMultiple(flow.divergence.trafficIntensity)} its capacity.`
+    : "";
 
-/** A growth that prints as "0%" says nothing, and the node that it names has settled. */
-const SMALLEST_QUOTED_GROWTH = 0.005;
-
-/**
- * "Moving" rather than "growing" for the second: it is the magnitude of the
- * round-over-round change, and under `oscillating` the load is not growing at
- * all — it is flipping direction, which is the case that arm most often
- * reports.
- */
-const formatWorstClause = ({ flow }: SolveFacts): string => {
-  if (!flow.divergence) return "";
-  if (
-    flow.divergence.kind === "growth-per-iteration" &&
-    flow.divergence.growthPerIteration < SMALLEST_QUOTED_GROWTH
-  ) {
-    return "";
+const describeGrowth = ({ flow, getNodeName }: SolveFacts): string => {
+  const cycle = flow.divergingCycle;
+  if (!cycle) {
+    return "The chain of calls is too long to follow to its end, so the load does not come to one figure.";
   }
-
-  return flow.divergence.kind === "over-capacity"
-    ? ` The worst is ${formatMultiple(flow.divergence.trafficIntensity)} its own capacity.`
-    : ` The busiest is still moving ${formatPct(flow.divergence.growthPerIteration)} per iteration.`;
+  const names = formatNameList(cycle.nodeIds.map(getNodeName));
+  if (cycle.kind === "limited") {
+    return `${names} send load to each other, and the load grows faster than their capacity limits stop it.`;
+  }
+  const noneOfThem = cycle.nodeIds.length === 2 ? "neither" : "none of them";
+  return `${names} send load to each other, and ${noneOfThem} has a capacity limit, so the load grows with no end.`;
 };
 
-const GROWTH_CAUSE_OF_CYCLE: Record<DivergingCycle, string> = {
-  unlimited: "nothing in this cycle has a capacity limit",
-  limited: "a cycle feeds it back and has not reached a capacity limit yet",
-};
-
-const describeGrowthCause = ({ flow }: SolveFacts): string =>
-  flow.divergingCycle
-    ? GROWTH_CAUSE_OF_CYCLE[flow.divergingCycle]
-    : "the design is deeper than the solve's iteration limit";
+const describeSwing = ({ flow, getNodeName }: SolveFacts): string =>
+  `The load${flow.divergence ? ` on ${getNodeName(flow.divergence.nodeId)}` : ""} goes up and down between two values and does not settle.`;
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.did-not-converge",
     severity: "error",
     title: "Load never settles",
-    message: (facts) =>
-      `Load keeps growing on every iteration, because ${describeGrowthCause(facts)}.${formatWorstClause(facts)}`,
+    message: (facts) => `${describeGrowth(facts)}${formatWorstClause(facts)}`,
     meaning:
-      "The figures on the board are only the last try of the solve, so do not rely on them. The load was still growing when the solve stopped.",
+      "The figures for these nodes have no end value, so do not rely on them. Each one shows “—” until the load settles.",
     howToFix:
-      "If these nodes call each other in a cycle, break the cycle, or put a node with a capacity limit in it. If the design is a long chain with a cycle in it, make the chain shorter.",
+      "Remove one edge in the cycle, or give one of its nodes a capacity limit, such as a rate limit. If the design is a long chain, make the chain shorter.",
     when: ({ flow }) => flow.status === "diverging",
-    subjects: listDivergentSubjects,
+    subjects: listLoopSubjects,
   },
   {
     ruleId: "solve.request-class-source-missing",
@@ -531,11 +524,9 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.oscillates",
     severity: "error",
-    title: "Load oscillates",
-    message: (facts) =>
-      `Load keeps swinging between iterations instead of settling, so these figures are the last iteration.${formatWorstClause(facts)}`,
-    meaning:
-      "The solve jumps between states and does not settle. The figures on the board are only its last try, so do not rely on them.",
+    title: "Load swings",
+    message: describeSwing,
+    meaning: "The figures for these nodes have no end value, so do not rely on them.",
     howToFix:
       "Look for a node that autoscales, or for a Fan-out, a Share or a Carries that differs by request class. Change one of them and see if the load settles.",
     when: ({ flow }) => flow.status === "oscillating",
@@ -544,11 +535,11 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.still-converging",
     severity: "warn",
-    title: "Solve still converging",
+    title: "Figures close, not exact",
     message: (facts) =>
-      `The solve reached its iteration limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
+      `The figures stopped just short of their end value, so they are close, not exact.${formatWorstClause(facts)}`,
     meaning:
-      "This is about the solve, and not a problem in your design. The figures are close to the final ones, but not exact.",
+      "This is not a problem in the design. The figures are close to their end value, but not exact.",
     howToFix: "You do not need to change anything. A shorter chain of calls settles sooner.",
     // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
     // cap the same way and says something sharper about why. Load movement

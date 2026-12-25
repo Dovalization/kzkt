@@ -1,14 +1,8 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { capitaliseLabel, ERROR_FLOOR, formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";
@@ -43,6 +37,8 @@ interface NodeReadings {
 
 interface NodeReadingOptions {
   sources?: Partial<Record<SourcedReading, ReactNode>>;
+  /** Why the answers of this node have no end value, as on a loop whose load never settles. */
+  noEndValueReason?: string | undefined;
 }
 
 type ReadingKey =
@@ -83,9 +79,9 @@ const COMPACT_READINGS: Record<Archetype, readonly ReadingKey[]> = {
 
 /** A node offered traffic that it answers none of has no served requests for these to describe. */
 const NO_ANSWERS_REASON = {
-  p50: "It answers no requests, so there is no p50 to show.",
-  p99: "It answers no requests, so there is no p99 to show.",
-  inQueue: "It answers no requests, so there is no queue time to show.",
+  p50: "No request gets a response, so there is no p50 to show.",
+  p99: "No request gets a response, so there is no p99 to show.",
+  inQueue: "No request gets a response, so there is no queue time to show.",
 } as const;
 
 const buildReadings = (
@@ -144,6 +140,14 @@ export const buildNodeReadings = (
       if (reading) {
         byKey[key] = { label: reading.label, value: "—", noValueReason: NO_ANSWERS_REASON[key] };
       }
+    }
+  }
+  const { noEndValueReason } = options;
+  if (noEndValueReason !== undefined) {
+    for (const key of ["p50", "p99", "inQueue", "errors"] as const) {
+      const reading = byKey[key];
+      if (reading)
+        byKey[key] = { label: reading.label, value: "—", noValueReason: noEndValueReason };
     }
   }
   const pick = (keys: readonly ReadingKey[]) =>

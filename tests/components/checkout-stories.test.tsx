@@ -35,7 +35,7 @@ const rowFigure = (row: RegExp): number => {
 };
 
 const COST = /Cost\D*?([\d.]+)\s*units?/;
-const USAGE = /(?:Healthy|Pool exhausted|Saturated|Shedding)\s*([\d.]+)%/;
+const USAGE = /(?:Healthy|Thread pool full|Saturated|Shedding)\s*([\d.]+)%/;
 
 // cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
 beforeAll(() => {
@@ -163,7 +163,7 @@ describe("the traffic strip, over the header and the inspector", () => {
       expect(within(details).getAllByText(label)[0]).toBeVisible();
     }
     const [firstPin] = strip.getAllByRole("button", { name: /^[\d.]+×, where / });
-    expect(firstPin).toHaveAccessibleName("2.5×, where Checkout API exhausts its thread pool");
+    expect(firstPin).toHaveAccessibleName("2.5×, where Checkout API fills its thread pool");
   });
 
   it("D3.1: the headroom is the first pin, at a position the slider can take", async () => {
@@ -185,7 +185,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     await frame.user.click(strip.getByRole("button", { name: "Details" }));
     const details = await screen.findByRole("dialog", { name: "Traffic details" });
     expect(details).toHaveTextContent("If traffic grows: 2.5×");
-    expect(details).toHaveTextContent(/Checkout API.*Concurrency limit gives way/);
+    expect(details).toHaveTextContent(/Checkout API.*Thread pool full/);
     await frame.user.keyboard("{Escape}");
 
     act(() => {
@@ -260,7 +260,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     expect(new Set(entries).size).toBe(1);
     expect(shares.reduce((total, share) => total + share, 0)).toBeCloseTo(1);
     expect(dialog).toHaveTextContent(
-      "A new request starts with the settings of Checkout on every connection.",
+      "A new request starts with the settings of Checkout on every edge.",
     );
 
     // Checkout alone calls the payments service.
@@ -274,7 +274,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     await frame.user.click(await screen.findByRole("menuitem", { name: /^Fixed rate/ }));
     type(within(dialog).getByRole("spinbutton", { name: "Rate of New request" }), "500");
     const readEntry = (label: string) =>
-      document.querySelector(`header.traffic-bar [title="${label}"]`)?.textContent ?? "";
+      document.querySelector(`header.traffic-bar [data-request="${label}"]`)?.textContent ?? "";
     const [fixedBefore, growingBefore] = [readEntry("New request"), readEntry("Order status")];
 
     expect(fixedBefore).toContain("fixed");

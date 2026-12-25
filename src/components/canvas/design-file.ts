@@ -5,6 +5,7 @@ import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/f
 import { AppFailure } from "@/shared/errors/app-failure";
 
 import type { Design } from "kzkt/design/design";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -16,6 +17,13 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * happens to be called from all of it. FORMAT is what it implements.
  */
 
+interface ParsedDesignFile {
+  design: Design;
+  workload: WorkloadInput | undefined;
+  /** What the file says and nothing reads. */
+  slips: readonly FileSlip[];
+}
+
 /**
  * The document a working-tree file holds, or nothing when there is none to
  * hold — the file is absent, or it does not parse.
@@ -24,9 +32,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * not touch the board. Absence arrives here since `readFile` stopped throwing
  * for it, which is what stopped it being reported as a storage failure.
  */
-export const parseDesignFile = (
-  text: string | undefined,
-): { design: Design; workload: WorkloadInput | undefined } | undefined => {
+export const parseDesignFile = (text: string | undefined): ParsedDesignFile | undefined => {
   if (text === undefined) return undefined;
 
   try {
@@ -34,6 +40,7 @@ export const parseDesignFile = (
     return {
       design: fromDesignDocument(parsed.document),
       workload: toWorkload(parsed.document),
+      slips: parsed.slips,
     };
   } catch {
     return undefined;
@@ -56,7 +63,7 @@ export const assertReadableVersion = (text: string | undefined, branch: string):
 export const buildDesignFile = (design: Design, workload: WorkloadInput): string =>
   toDesignText(toDesignDocument(design, workload));
 
-export type DesignFile = ReturnType<typeof parseDesignFile>;
+export type DesignFile = ParsedDesignFile | undefined;
 
 /**
  * Whether two files differ in their sidecars and nowhere else.

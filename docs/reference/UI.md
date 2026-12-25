@@ -83,20 +83,22 @@ and `InspectorSheetButton`. `src/stories/canvas/PageWidths.stories.tsx` checks t
 390 px.
 
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
-The bar is a container, and its own width decides. Below 1,352 px it drops "Slowest" and the
-class name. Below 1,129 px it drops "of the N% answered". Below 914 px it drops the word "errors"
-and keeps the red share. Below 845 px the gap between the pieces goes from 16 px to 8 px.
+The bar is a container, and its own width decides. Below 1,096 px it drops "Slowest" and the
+request name. Below 905 px it drops the p50. Below 818 px it drops the word "errors" and keeps
+the red share. Below 777 px the gap between the pieces goes from 16 px to 8 px.
 
-The bar holds one row down to 769 px. A wider bar loses nothing. The title of the readings keeps
-the class name and the share answered, so no figure loses its meaning. A screen reader still reads
+Each figure has a place of a fixed width, so a run of the traffic moves nothing. A request name
+longer than 16 characters is cut with a mark. The note on the readings keeps the whole name and
+the share of the requests that are answered, so no figure loses its meaning. A screen reader still reads
 each word that the bar gives up. Each width is the narrowest
 one-row width of the bar in the state before it, plus 4 px. The corpus scenarios at ×16 and
 checkout at ×6 gave the measurements.
 
-The sweep controls sit in the traffic bar. A panel over the board would hide what the sweep shows.
+The controls of a sweep sit in the traffic strip, left of the slider: Play, which is Stop while a
+run goes, and Loop. The slider is the progress of the run. A run stops when the strip closes.
 
 **The traffic strip is a panel over the top of the board** _(decided 2026-12-19)_. The chip in the
-traffic bar opens it. It holds the slider, the base rate, the request classes, the entry point
+traffic bar opens it. It holds the controls of a sweep, the factor with the rate under it, the slider, the base rate, the request classes, the entry point
 and Details. It is as wide as the board's cell. It has one row when the strip is 90 rem wide or
 more, and two rows when it is narrower. The strip decides this from its own width, not from the
 window. It reports its height as `--traffic-strip-height`. The inspector and the scenario panel
@@ -266,8 +268,8 @@ it are what speak instead.
 `saturated ≥100% 105%`, `shedding >90% 93%`. The word and the usage both wear the status colour.
 The limit beside the word says where the state starts. It is a size down, in the dim level.
 
-A loud status that no figure shows is `failing`, `pool exhausted` or `down`. That status takes
-the label of the replicas row, as the word alone, in the status colour: `pool exhausted ×4`.
+A loud status that no figure shows is `failing`, `thread pool full` or `down`. That status takes
+the label of the replicas row, as the word alone, in the status colour: `thread pool full ×4`.
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
@@ -282,7 +284,7 @@ outline and a ring on the crest. A card is quiet when it writes no status word: 
 `healthy` or `idle`, and it is not failing. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
 `getCardStatusColour` reads off the row that writes the status (`theme.ts`).
 
-The colours are amber for `shedding`, `pool exhausted` and `rate limited`, red for `failing`
+The colours are amber for `shedding`, `thread pool full` and `rate limited`, red for `failing`
 and `saturated`, and violet for `down`. A selected card keeps the selection colour on its outline.
 
 The ring shows at every zoom tier. At the shape tier the body is hidden, and the ring, the
@@ -485,6 +487,31 @@ Each setting of a node that is a figure has one ⋯ beside its label, also when 
 **ⓘ: information only, opens on hover, focus or tap. ⋯: holds a choice, opens on a press.** A field with no source keeps a plain ⓘ. A reading that has a cause has no ⓘ. Its name has a dotted line under it, and the name opens the panel in the same way as an ⓘ.
 
 One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
+
+### A panel beside the inspector
+
+These rules hold for every panel that opens from the inspector. The list is the type, the status,
+Utilisation, p99, Errors, Cost, the rows of Resilience, the help of each field and the owners. The
+call and the figures of an edge are in it too. The rules replace the press that held a panel open, which the product owner removed
+on 2026-12-24.
+
+- **A hover opens it.** The panel opens when the pointer rests for 300 ms on the name, or on the
+  field and its label. A press does not keep the panel open and does not close it.
+- **It stays while the pointer is on its way.** The panel stays open while the pointer is on the
+  name, on the panel, or on the way between them. It closes 300 ms after the pointer leaves them
+  all. While the pointer moves toward an open panel, no other name opens its panel.
+- **The controls in it work.** Links, the source choices and "More" work as usual. A press on the
+  link of a node closes the panel. A control that has the focus keeps the panel open.
+- **The keyboard opens it.** A keyboard focus opens the panel, and Escape closes it. Tab moves on
+  from the name. A field that the keyboard focused keeps its panel open while the user types. A
+  field that a press focused lets the panel close when the pointer leaves.
+- **A name that only explains has no dotted line.** Utilisation, Cost, p99, Errors, the status and
+  the type explain only, so their names have no dotted line and no hand cursor. A name that leads
+  to a node, an edge or a group keeps its dotted line.
+- **One place.** The panel stands 8 px left of the inspector. Its title bar is level with the middle
+  of the row that opened it. It moves only to stay on the board, and never covers the upper bar,
+  the traffic strip or the bottom panel. `placeBesideTheInspector` in `beside-the-inspector.ts` is
+  the rule, and every panel uses it.
 
 ### A destructive action has one step
 
@@ -1467,7 +1494,7 @@ The inspector shows three groups, in this order:
 
 1. **Now:** the status, then Resilience. The status is a section on the margins of the
    inspector, with no frame. Resilience under it is a section with two rows: "If traffic grows"
-   and "If this dies". Its rows need no ask (ADR-052).
+   and "If it goes down". Its rows need no ask (ADR-052).
    - The first line of the status has the icon of the status at 18 px and the status word at
      16 px, 600. At its right is the utilisation, at 16 px in the mono face.
    - The second line never wraps. At the left is the way out, at 14 px and quiet. A thin line
@@ -1503,11 +1530,12 @@ The inspector shows three groups, in this order:
      the panel ends with the issues of the node, as "2 issues", which opens them. When the way out
      gives the issues, the panel does not give them again.
    - Each row of Resilience is 32 px high. The label is at the left, quiet. The answer is at the
-     right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
-     limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
-     or a focus on the row opens its panel.
+     right, in words: "thread pool full at 2.25×", "no limit up to 16×", "at its limit now", "4
+     nodes go down" or "nothing else goes down". The count of nodes is red. The whole row is the
+     target, and it has no chevron, because a press does not open the panel. A hover or a focus on
+     the row opens its panel.
    - The accessible name of a row starts with the words that it shows: "If traffic grows: at its
-     limit now, concurrency limit at 4.25×". A user who says the visible words aloud finds the row.
+     limit now, thread pool full at 4.25×". A user who says the visible words aloud finds the row.
    - A screen reader hears when a run starts and when it ends: "Updating headroom", then the answer.
      These live regions stay in the inspector under every form of its header.
    - The headroom comes from the design's own traffic, and the slider does not change it. A node
@@ -1520,7 +1548,7 @@ The inspector shows three groups, in this order:
        error rate, and its icon is the red mark for errors. Its cause is where the errors come
        from: "from Event store", "from 2 calls", "from here and 2 calls" or "from its own error
        rate".
-     - "Pool exhausted" has the node that the full pool waits on: "waits on Order ledger".
+     - "Thread pool full" has the node that the full pool waits on: "waits on Order ledger".
      - "Shedding" and "Saturated" have a cause only when one shard is at its limit and an even key
        would leave room: "one hot shard is full".
      - "Rate limited" and "Down" have no cause. Their way out gives the limit, or that no
@@ -1540,10 +1568,8 @@ The inspector shows three groups, in this order:
      status. A healthy node has no badge, so it keeps the Activity icon. The other icons and all
      labels are neutral.
    - Each row is a button. Its name for a screen reader gives the full words. A hover or a
-     keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
-     the side of the board, level with the top of the card. Each row opens it there. A move from
-     one row to the next changes the panel at once. No panel covers a row. With no room on the side
-     of the board, the panel stays there and goes past the edge of the window.
+     keyboard focus opens its panel, and Escape closes it. The panel stands where every panel beside
+     the inspector stands (see "A panel beside the inspector" below).
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
      - The panel of the status is a card. Its title bar has the status icon and word, in the
@@ -1557,18 +1583,18 @@ The inspector shows three groups, in this order:
        requests, so there is no utilisation to show."
      - The Headroom panel has the heading "Headroom 2.5×". Its rows are "Holds at", "What
        happens" and "Traffic". When a limit stops the node before its utilisation is full, the
-       footer says so: "The concurrency limit is reached first, at 43% utilisation." The footer
+       footer says so: "The thread pool is full first, at 43% utilisation." The footer
        has a lightbulb icon, and only this panel has a footer. Past the top rung, the heading is
        "Headroom ≥16×". The traffic is the traffic at the top rung, and the footer is "Tested up
        to 16× and it reached no limit." A node that fails at today's traffic has the heading "No
        headroom", in the tone of its status, and no traffic row. A node that is down has the
-       heading "No headroom" and one line: "It answers no requests, so there is no headroom to
-       measure."
-     - The "If this dies" panel has the heading "If this dies, 3 nodes go down". The count and
+       heading "No headroom" and one line: "No request gets a response, so there is no headroom
+       to measure."
+     - The "If it goes down" panel has the heading "If it goes down, 3 nodes go down". The count and
        "nodes" are red together. The rows give the worst five nodes first, with where each one
        ends: a status, or "100% errors". A status that was not healthy before also gives the
        status that it had. After five rows, "and 2 more" counts the rest. Under the "Whole
-       design" heading, "Errors" and "p99 of answered requests" give the values where the design
+       design" heading, "Errors" and "p99 of requests with a response" give the values where the design
        ends, each only when it changed. When no node goes down, the heading is "Nothing else goes
        down".
      - While an answer is at work, a panel has its heading and no loading words.
@@ -1576,11 +1602,12 @@ The inspector shows three groups, in this order:
      the failure is already here, so "2.5×" and "≥16×" are neutral. The headroom line of the
      traffic strip's panel follows the same rule. The pins on the track of the strip keep the tone
      of their status, because a pin marks the point of the failure. The caption names the limit that it reaches, and only the
-     cause: "concurrency limit", "rate limit", "capacity" or "shed threshold". A node with no
+     cause: "thread pool full", "rate limit", "capacity" or "refuses above 90%", with the figure of
+     its component. A node with no
      replicas gives "no replicas running". The caption is the same when
      the node reaches the limit at a higher traffic and when it reaches it today. The name for a
-     screen reader gives the figure and the caption, for example "Headroom 2.5×, concurrency
-     limit". Each caption fits on one line beside the widest status, "Pool exhausted". No line
+     screen reader gives the figure and the caption, for example "Headroom 2.5×, thread pool
+     full". Each caption fits on one line beside the widest status, "Thread pool full". No line
      under the card repeats the reason, and the panel of the status gives the utilisation.
    - A node that holds at the top rung has the figure "≥16×" and the caption "no limit reached". The
      ladder stops at 16×, so the figure says "at least" and not "more than". Its name for a screen
@@ -1589,15 +1616,15 @@ The inspector shows three groups, in this order:
      another node: the ladder reached none of its own limits.
    - A node that gives way at today's traffic keeps the Headroom row. Its figure is "≤1×", in the
      tone of the status that the node is in now. The ladder fails at its first rung, 1×, so the
-     node gives way at 1× or below. The caption is the same limit as above, for example "shed
-     threshold". The name for a screen reader says the sign in words: "Headroom at most 1×, shed
-     threshold". A figure below 1× never shows.
+     node gives way at 1× or below. The caption is the same limit as above, for example "refuses
+     above 90%". The name for a screen reader says the sign in words: "Headroom at most 1×,
+     refuses above 90%". A figure below 1× never shows.
    - A node that is down has no headroom to measure. Its Headroom figure is a muted "—", as its
      utilisation is, and the caption stays "no replicas running". The name for a screen reader is
      "Headroom, nothing to measure, no replicas running".
-   - The "If this dies" figure is the number of nodes that go down. Its caption is "nodes go down
+   - The "If it goes down" figure is the number of nodes that go down. Its caption is "nodes go down
      with it", or "node goes down with it" for one node, so the number shows once. The name for a
-     screen reader keeps the full sentence, for example "If this dies, 3 nodes go down with it".
+     screen reader keeps the full sentence, for example "If it goes down, 3 nodes go down with it".
      When no other node goes down, the row says "Nothing else goes down" across the figure and the
      caption, in the size and colour of a caption.
    - A working row shows no loading words. The sweep goes across the figure and the caption. The
@@ -1605,7 +1632,7 @@ The inspector shows three groups, in this order:
      track and then rests. The bar is a quarter of the track. It shows after a delay of 150 ms,
      and it then takes 150 ms to fade in. With reduced motion the bar stays still and dim. The
      sweep comes from Carbon, and `THIRD-PARTY-NOTICES.md` gives its licence.
-   - After an edit, and on the first load, the Headroom and "If this dies" rows both show the
+   - After an edit, and on the first load, the Headroom and "If it goes down" rows both show the
      sweep. They show it until the ladder settles and the blast radius answers. Then the two
      answers show together. The card shows no partial range. A selection or the traffic slider
      runs only the blast radius, so the Headroom row keeps its figure.
@@ -1613,7 +1640,7 @@ The inspector shows three groups, in this order:
      and word at 14 px, 600, and two readings at its right. Each reading has its label at 12 px and its value
      at 14 px in the mono face. The word opens the same panel as in the whole form. The bar is the
      lower edge of the header: 4 px high, from edge to edge, with no words. With nothing to
-     measure, there is no bar. Headroom and "If this dies" stay in Resilience, under the header.
+     measure, there is no bar. Headroom and "If it goes down" stay in Resilience, under the header.
    - Fleet ends with what the fleet costs now, "Cost", after its fields. A fleet that autoscales
      also shows "Running", the replicas that run now, before "Cost". A client and a third-party API
      have no Fleet, so they show no cost.
@@ -1631,8 +1658,8 @@ The inspector shows three groups, in this order:
      keyboard its place. When the focus leaves, the header takes the form of the scroll.
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
-   - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
-     the name opens its panel. A healthy node has no dotted names on its readings.
+   - A figure with a cause opens its panel from its name, as every panel beside the inspector opens.
+     Its name has no dotted line under it. A healthy node opens no panel from its readings.
      - Utilisation: its formula, then what the node was offered, what it served, what its rate
        limit refused and what the node refused. Then each edge that brought the load, with its share.
    - A formula has two lines. The first line is the formula in words: "threads / (mean own work +
@@ -1821,12 +1848,12 @@ much, how long and how it fails.
 - "Carries" and its rate are in the corner. The bar under the two lines gives the reads and the
   writes, each as wide as its share. R is at the left end and W at the right end. One kind is in
   the centre.
-- The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait keeps the
-  full name, "Caller wait p99". An async edge that nobody waits on reads "Wait: none" at the left. A
-  call to a node that answers nothing reads "Wait: no response", because the wait that the solver
-  gives there is for no answer. The compact header says the same.
+- The figures under the bar are "Wait p50", "Wait p99" and "Errors". The panel of the wait has the
+  same name. An async edge that nobody waits on reads "Wait: none" at the left. A
+  call to a node that responds to nothing reads "Wait: no response", because the wait that the solver
+  gives there is for no response. The compact header says the same.
 - A reading with a cause has a dotted name, as on a node.
-  - Carries: the retries, the rate with them, the amplification and the answers that come later than
+  - Carries: the retries, the rate with them, the amplification and the responses that come later than
     the timeout. The name has its dotted line only when there are some.
   - Wait p99: the p99 of the node at the other end, the network, the attempts and the
     timeout. A fan-out of more than one adds the wait for the slowest of the calls, as "Slowest of 2

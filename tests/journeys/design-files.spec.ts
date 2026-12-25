@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 
+import { test } from "./journey-test";
 import {
   DESIGN_FILES,
   emptyWorkspace,
@@ -255,6 +256,8 @@ test.describe("local designs kept before they were encrypted", () => {
     await designs.reload();
     await expect(designs.getByRole("link", { name: "Kept before" })).toBeVisible();
     await expect(offer).toBeHidden();
+    // The first tab has the design until it leaves it.
+    await page.goto("about:blank");
     await designs.goto(opened.address);
     await waitForBoard(designs);
     await emptyWorkspace(designs);

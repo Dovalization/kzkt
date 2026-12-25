@@ -5,6 +5,7 @@ import { useId } from "react";
 import { withoutEntries } from "kzkt/design/provenance";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { CutText } from "@/components/ui/cut-text";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { toPercent, toShare } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -46,6 +47,8 @@ interface RequestClassField {
    *  whole number, so this is a real input constraint, not a display nicety. */
   step?: number;
   hint: string;
+  /** What the model does not count for this setting, at the foot of its help. */
+  notCounted?: string;
   placeholder?: string;
   read: (requestClassId: string) => number | "";
   onValueChange: (requestClassId: string, raw: string) => void;
@@ -109,9 +112,14 @@ export const toFieldAbout = (
   scopeNote: string | undefined,
 ): LineAbout => {
   const isStated = field.isStated(requestClass.id);
+  const value = field.read(requestClass.id);
+  const unitSuffix = field.unit === undefined || field.unit === "%" ? field.unit : ` ${field.unit}`;
+  const figure = value === "" ? field.defaultText : `${String(value)}${unitSuffix ?? ""}`;
   return {
     name: field.label,
+    figure,
     help: field.hint,
+    note: field.notCounted,
     source: {
       source: toFigureSource(
         isStated ? true : undefined,
@@ -202,7 +210,7 @@ export function CarriesLine({ options, isCarried, onCarriedChange, help }: Carri
 function CarriesBox({ requestClass, isCarried, onCarriedChange }: CarriesBoxProps) {
   const descriptionId = useLineDescription();
   return (
-    <label title={requestClass.label} className="flex min-w-0 items-center gap-1.5 text-sm">
+    <label className="flex min-w-0 items-center gap-1.5 text-sm">
       <Checkbox
         aria-describedby={descriptionId}
         checked={isCarried}
@@ -210,7 +218,7 @@ function CarriesBox({ requestClass, isCarried, onCarriedChange }: CarriesBoxProp
           onCarriedChange(requestClass.id, checked);
         }}
       />
-      <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
+      <CutText text={requestClass.label} className="min-w-0 truncate text-foreground" />
     </label>
   );
 }
@@ -262,7 +270,8 @@ const OFFERED_FOR_DEFAULT: readonly ChosenSource[] = ["measured", "default"];
  */
 const BREAKER_LABEL = "Breaker open";
 const BREAKER_HELP =
-  "Your estimate of how often it is open, as a percent of the time. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+  "The share of the time that the breaker is open. Those calls fail at once and never reach the far end.";
+const BREAKER_NOT_COUNTED = "Not counted: when it opens, and when it closes again.";
 
 export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const store = useDesignStore();
@@ -312,8 +321,10 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const about = [
     {
       name: BREAKER_LABEL,
+      figure: shownPercent === "" ? "None" : `${shownPercent}%`,
       help: BREAKER_HELP,
-      source: { source, offered, defaultText: "no breaker", onChoose: changeSource },
+      note: BREAKER_NOT_COUNTED,
+      source: { source, offered, defaultText: "None", onChoose: changeSource },
     },
   ];
 
@@ -333,7 +344,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
         min={0}
         max={100}
         step={1}
-        placeholder="no breaker"
+        placeholder="None"
         value={text}
         onChange={(event) => {
           commit(event.target.value);
@@ -401,6 +412,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
   const about = [
     {
       name: "Network",
+      figure: edge.networkMs === undefined ? "None" : `${String(edge.networkMs)} ms`,
       help: NETWORK_HELP,
       source: { source, offered, defaultText: "none (same rack)", onChoose: changeSource },
     },
@@ -421,7 +433,7 @@ export function EdgeNetworkField({ edge, columnClassName }: EdgeNetworkFieldProp
         className="font-mono placeholder:font-sans"
         min={0}
         step={1}
-        placeholder="none"
+        placeholder="None"
         unit="ms"
         value={text}
         onChange={(event) => {
@@ -439,11 +451,13 @@ const FALLBACK_OPTIONS = [
     value: "stale-cache",
     label: "Stale cache",
     help: "A failure becomes a response with old data.",
+    caveat: "Not counted: how old the data is.",
   },
   {
     value: "default-value",
     label: "Default value",
     help: "A failure becomes a response with a default.",
+    caveat: "Not counted: what a wrong default costs.",
   },
   {
     value: "fail",
@@ -453,7 +467,7 @@ const FALLBACK_OPTIONS = [
 ] as const;
 
 const FALLBACK_HELP =
-  "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
+  "Stale cache and default value count a failed call as one with a response. The model does not judge how good that response is. Fail fast changes the wait, not the errors.";
 
 export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
   const store = useDesignStore();

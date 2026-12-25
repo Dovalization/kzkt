@@ -1,18 +1,18 @@
+import {
+  formatCostUnits,
+  formatErrorRate,
+  formatLatency,
+  getRoundedErrorPercent,
+} from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
+import { DollarSign, Gauge, X } from "lucide-react";
 
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { PanelCardBody, PanelCardFooter, PanelCardSection } from "@/components/ui/panel";
-import {
-  ERROR_FLOOR,
-  formatCostUnits,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  roundedErrorPercent,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, plural } from "@/shared/lib/format";
 
 import { buildFormulaCaveat, FormulaBlock } from "./formula";
-import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
+import { PanelLine, PanelRow } from "./health-panel";
 import {
   CallLabel,
   LatencyRow,
@@ -43,8 +43,16 @@ interface ReadingSourcesInput {
 const CALLS_SHOWN_COUNT = 5;
 
 /** The share of the offered rate that fails at the node, after what its rate limit refused. */
-const describeOwnErrors = ({ state, cause }: ReadingSourcesInput): string => {
-  if (state.ceilingDerivation) return "Refused here, pool full";
+type ErrorsInput = Pick<ReadingSourcesInput, "state" | "cause" | "errorSources">;
+
+interface ErrorsRowsProps {
+  input: ErrorsInput;
+  /** Runs when a node named in a row is pressed. */
+  onSelect?: (() => void) | undefined;
+}
+
+const describeOwnErrors = ({ state, cause }: ErrorsInput): string => {
+  if (state.ceilingDerivation) return "Refused here, thread pool full";
   if (cause?.kind === "hot-shard") return "Refused here, hot shard full";
   const isAtCapacity = state.status === "saturated" || state.status === "shedding";
   return isAtCapacity ? "Refused here, no capacity left" : "Fails here";
@@ -105,7 +113,7 @@ const buildP99Panel = ({ state, waitSources }: ReadingSourcesInput): ReactNode =
   const p99Text = formatLatency(state.latencyP99Ms);
 
   return (
-    <SourcePanel reading="p99" value={p99Text}>
+    <SourcePanel reading="p99" value={p99Text} icon={<Gauge aria-hidden />}>
       <LatencyRow label="Own work" ms={split.serviceMs} />
       <LatencyRow label="In queue" ms={queueingMs} />
       {slowestCall && (
@@ -118,58 +126,83 @@ const buildP99Panel = ({ state, waitSources }: ReadingSourcesInput): ReactNode =
   );
 };
 
-const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
-  const { state, errorSources } = input;
-  if (state.errorRate < ERROR_FLOOR) return undefined;
-
-  const errorsText = formatErrorRate(state.errorRate);
+/** The share refused by the rate limit, the share that fails at the node, and the calls that fail. */
+const findErrorShares = ({ state, errorSources }: ErrorsInput) => {
   const limitedShare = getRefusedShare(state);
   const ownShare = Math.max(0, errorSources.nodeErrorRate - limitedShare);
   const calls = errorSources.calls.filter((call) => call.errorRate >= SMALLEST_SHOWN_SHARE);
+  return { limitedShare, ownShare, calls };
+};
+
+/** Where the errors of a node come from, a row for each place, as its Errors panel lists them. */
+export function ErrorsRows({ input, onSelect }: ErrorsRowsProps) {
+  const { limitedShare, ownShare, calls } = findErrorShares(input);
   const hiddenCount = Math.max(0, calls.length - CALLS_SHOWN_COUNT);
   const ownLabel = describeOwnErrors(input);
   const hasOwnRow = ownShare >= SMALLEST_SHOWN_SHARE;
-  const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
-  const sum = shares.reduce((total, share) => total + share, 0);
-  const isMoreThanTheFigure = roundedErrorPercent(sum) > roundedErrorPercent(state.errorRate);
 
   return (
-    <SourcePanel reading="Errors" value={errorsText}>
+    <>
       {limitedShare > 0 && <ShareRow label="Refused by the rate limit" share={limitedShare} />}
       {hasOwnRow && <ShareRow label={ownLabel} share={ownShare} />}
       {calls.slice(0, CALLS_SHOWN_COUNT).map((call) => (
         <ShareRow
           key={call.nodeId}
-          label={<CallLabel verb="From" nodeId={call.nodeId} />}
+          label={<CallLabel verb="From" nodeId={call.nodeId} onSelect={onSelect} />}
           share={call.errorRate}
         />
       ))}
       {hiddenCount > 0 && <PanelLine>and {String(hiddenCount)} more</PanelLine>}
-      {isMoreThanTheFigure && (
-        <div className="mt-2">
-          <PanelFooter>
-            One request can fail in more than one place, so these add up to more.
-          </PanelFooter>
-        </div>
-      )}
+    </>
+  );
+}
+
+/** The foot of the Errors panel, where the rows add up to more than the figure. */
+export const describeErrorsOverlap = (input: ErrorsInput): string | undefined => {
+  const { limitedShare, ownShare, calls } = findErrorShares(input);
+  const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
+  const sum = shares.reduce((total, share) => total + share, 0);
+  const isMoreThanTheFigure =
+    getRoundedErrorPercent(sum) > getRoundedErrorPercent(input.state.errorRate);
+  return isMoreThanTheFigure
+    ? "One request can fail in more than one place, so these add up to more."
+    : undefined;
+};
+
+const buildErrorsPanel = (input: ReadingSourcesInput): ReactNode => {
+  const { state } = input;
+  if (state.errorRate < ERROR_FLOOR) return undefined;
+
+  const errorsText = formatErrorRate(state.errorRate);
+  const footer = describeErrorsOverlap(input);
+
+  return (
+    <SourcePanel reading="Errors" value={errorsText} icon={<X aria-hidden />} footer={footer}>
+      <ErrorsRows input={input} />
     </SourcePanel>
   );
 };
 
-/** A fleet that grew costs more than the replicas that the design states. */
+/**
+ * What a replica costs and how many run. It opens on every node, although a figure with nothing to
+ * explain has no mark elsewhere, because "units" means nothing until it is said what one is.
+ */
 export const buildCostSource = ({
-  node,
+  component,
   state,
-}: Pick<ReadingSourcesInput, "node" | "state">): ReactNode => {
-  if (!node.autoscale || state.replicas === node.replicas) return undefined;
-
+}: Pick<ReadingSourcesInput, "component" | "state">): ReactNode => {
   const costText = formatCostUnits(state.costUnits);
-  const runningReplicas = formatCount(state.replicas);
-  const statedReplicas = `${formatCount(node.replicas)} to ${formatCount(node.autoscale.maxReplicas)}`;
+  const eachReplicaText = formatCostUnits(component.baseline.costUnits ?? 0);
+  const runningText = plural(state.replicas, "replica", "replicas");
   return (
-    <SourcePanel reading="Cost" value={costText}>
-      <PanelRow label="Replicas running" value={runningReplicas} />
-      <PanelRow label="Replicas set" value={statedReplicas} />
+    <SourcePanel
+      reading="Cost"
+      value={costText}
+      icon={<DollarSign aria-hidden />}
+      footer="One unit is what one replica of an app server costs."
+    >
+      <PanelRow label="Each replica" value={eachReplicaText} isWords />
+      <PanelRow label="Running" value={runningText} isWords />
     </SourcePanel>
   );
 };

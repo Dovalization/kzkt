@@ -82,6 +82,32 @@ describe("kzkt check", () => {
     expect(written()).toContain("(retry.without-timeout)");
   });
 
+  it("names a key that nothing reads, and fails no build for it", () => {
+    plant("collab.live-room", "infra/room/kzkt", (text) =>
+      text.replace("    replicas: 1\n", "    replicas: 1\n    replica: 2\n"),
+    );
+
+    expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
+    expect(written().replaceAll(/\n */g, " ")).toMatch(
+      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\? \(file\.unread-key\)/,
+    );
+
+    output.length = 0;
+    expect(run(["check", "--format=github"], write)).toBe(OK);
+    expect(written()).toMatch(/::notice file=.*,line=\d+,title=A key that has no effect::`/);
+  });
+
+  it("names the node that a request class enters at and that is not there", () => {
+    plant("collab.live-room", "infra/room/kzkt", (text) =>
+      text.replace("entryNodeId: client", "entryNodeId: cleint"),
+    );
+
+    run(["check", "--format=human"], write);
+    expect(written().replaceAll(/\n */g, " ")).toContain(
+      "enters at `cleint`, which is not in the design. Did you mean `client`? (file.unknown-entry)",
+    );
+  });
+
   it("exits 1 on a file that does not parse, naming the field", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
       text.replace("replicas: 4", "replicas: four"),

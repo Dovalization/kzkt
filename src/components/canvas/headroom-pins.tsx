@@ -75,14 +75,15 @@ const toTrackPosition = (factor: number, max: number): string =>
   `${((factor / max) * 100).toString()}%`;
 
 /**
- * The scale under the track and the breaking points on it, in the slider's own coordinates.
+ * The scale under the track and the breaking points on it, in the coordinates of the thumb.
  *
  * A pin always means that something gives way there. When the ladder has answered and nothing
  * gives way up to the top of the track, the top of the track carries a cap instead, which is not
  * a pin: it states that the design holds to there.
  *
- * Absolutely positioned over the track, so the range input keeps its own behaviour and nothing
- * here reimplements dragging.
+ * Absolutely positioned over the path of the thumb's centre, in by half of `--thumb` at each end,
+ * so the range input keeps its own behaviour and nothing here reimplements dragging. Its height
+ * ends where the numbers start: they stand inside the control row, on its bottom line.
  */
 export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: HeadroomPinsProps) {
   const interaction = useInteractionStore();
@@ -94,14 +95,14 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
 
   return (
     <TooltipProvider>
-      <div className="@container pointer-events-none absolute inset-0">
+      <div className="@container pointer-events-none absolute top-0 right-[calc(var(--thumb)/2)] bottom-3.5 left-[calc(var(--thumb)/2)]">
         {SCALE_FACTORS.map((factor) => (
           <span
             key={factor}
             aria-hidden="true"
             style={{ left: toTrackPosition(factor, max) }}
             className={cn(
-              "absolute top-full mt-1.5 -translate-x-1/2 font-mono text-2xs text-muted-foreground-subtle",
+              "absolute top-full -translate-x-1/2 font-mono text-2xs leading-[14px] text-muted-foreground-subtle",
               hasNoBreakingPoint && factor === max && "font-semibold text-muted-foreground",
             )}
           >
@@ -358,15 +359,17 @@ function PinBody({ group, onSelect }: { group: readonly BreakingPoint[]; onSelec
   if (first === undefined) return null;
 
   if (group.length === 1) {
-    const { firstLimit, utilisationText, note } = readBreakingPoint(first);
+    const { cause, utilisationText, note } = readBreakingPoint(first);
     const factorText = formatFactor(first.atTrafficFactor);
     return (
       <>
         <PanelCardRows>
-          <PanelCardRow label="Bottleneck">
-            <SubjectLink subject={{ kind: "node", nodeId: first.nodeId }} onSelect={onSelect} />
+          <PanelCardRow label={first.status === "down" ? "" : "Bottleneck"}>
+            <span className="flex flex-col items-end">
+              <SubjectLink subject={{ kind: "node", nodeId: first.nodeId }} onSelect={onSelect} />
+              <span className="text-xs text-muted-foreground">{cause}</span>
+            </span>
           </PanelCardRow>
-          <PanelCardRow label="First limit">{firstLimit}</PanelCardRow>
           <PanelCardRow label={`Utilisation at ${factorText}`}>
             <PanelFigure>{utilisationText}</PanelFigure>
           </PanelCardRow>

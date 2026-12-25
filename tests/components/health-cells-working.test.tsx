@@ -22,8 +22,8 @@ const { HealthCellsProbe, announced, cellOf, probeTap, visibleWithText, workingS
 
 const UPDATE_DELAY_MS = 150;
 
-/** The row of If this dies once the blast radius has answered for a node that others call. */
-const TAKES_NODES = /^If this dies\d+ (node goes|nodes go) down$/;
+/** The row of If it goes down once the blast radius has answered for a node that others call. */
+const TAKES_NODES = /^If it goes down\d+ (node goes|nodes go) down$/;
 
 const probeFor = (nodeId: string) => (
   <CanvasProviders scene={FIXTURE_SCENARIO}>
@@ -129,7 +129,7 @@ describe("the Headroom cell while the ladder runs", () => {
     mount();
     answerBoth();
 
-    expect(cellOf("headroom")).toHaveTextContent(/^If traffic growsconcurrency limit at 4\.25×$/);
+    expect(cellOf("headroom")).toHaveTextContent(/^If traffic growsthread pool full at 4\.25×$/);
   });
 
   it("keeps the figure for a run shorter than the delay, and shows no old figure after it", () => {
@@ -172,9 +172,13 @@ describe("a node that gives way at today's traffic", () => {
 
     expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: at its limit now");
 
-    // Its panel says what happens, and has no traffic to give: the failure is at today's.
-    expect(cellOf("headroom")).toHaveAccessibleDescription(/What happens/);
-    expect(cellOf("headroom")).not.toHaveAccessibleDescription(/Traffic/);
+    // Its panel says it is at its limit, and what gives way: the failure is at today's traffic.
+    act(() => {
+      cellOf("headroom").click();
+    });
+    const panel = document.querySelector("[data-slot=health-panel]");
+    expect(panel).toHaveTextContent(/^If traffic grows\s*at its limit/);
+    expect(panel).toHaveTextContent(/Bottleneck/);
   });
 });
 
@@ -193,7 +197,7 @@ describe("a node that recovers", () => {
   });
 });
 
-describe("the If this dies cell while the blast radius runs", () => {
+describe("the If it goes down cell while the blast radius runs", () => {
   it("shows nothing before the delay, then the sweep, and no loading words", () => {
     mount();
     expect(workingSweepsIn(cellOf("dies"))).toBe(0);
@@ -202,7 +206,7 @@ describe("the If this dies cell while the blast radius runs", () => {
 
     expect(workingSweepsIn(cellOf("dies"))).toBe(1);
     expect(visibleWithText("Checking what breaks")).toHaveLength(0);
-    expect(cellOf("dies")).toHaveAccessibleName("If this dies: checking what breaks");
+    expect(cellOf("dies")).toHaveAccessibleName("If it goes down: checking what breaks");
     expect(announced()).toContain("Checking what breaks");
   });
 
@@ -258,7 +262,7 @@ describe("the two answers of an edit", () => {
     expect(cellOf("dies")).toHaveTextContent(TAKES_NODES);
   });
 
-  it("leaves the Headroom figure alone on a selection, and shows the sweep in If this dies only", () => {
+  it("leaves the Headroom figure alone on a selection, and shows the sweep in If it goes down only", () => {
     const { rerender } = mount();
     answerBoth();
 

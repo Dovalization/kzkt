@@ -1,24 +1,33 @@
 "use client";
 
+import { formatRps } from "kzkt/simulation/figure-format";
 import { toRequestClassEntryRates, toSimpleWorkload } from "kzkt/simulation/workload";
 import { Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
-import { formatFactor, formatRps } from "@/shared/lib/format";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatFactor } from "@/shared/lib/format";
 
+import { sumEntryRps } from "./entry-rps";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { useSolution, useSolveInput } from "./solution-provider";
+import { useSolveInput } from "./solution-provider";
 import { TRAFFIC_STRIP_ID } from "./traffic-strip";
 
 import type { RequestClassEntryRate } from "kzkt/simulation/workload";
+import type { ReactNode } from "react";
 
 interface EntryRatesProps {
   entries: readonly RequestClassEntryRate[];
   /** The declared split, when a ratio expresses this workload. */
   writePercent: number | undefined;
+}
+
+interface NamedRateProps {
+  name: string;
+  children: ReactNode;
 }
 
 /**
@@ -36,7 +45,6 @@ export function TrafficControl() {
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const isOpen = useInteraction((state) => state.isTrafficStripOpen);
-  const solution = useSolution();
   // The RESOLVED workload, so this reads the same claim `solve()` answered.
   const { workload } = useSolveInput();
 
@@ -44,6 +52,7 @@ export function TrafficControl() {
   const entries = [...toRequestClassEntryRates(workload, trafficFactor)].sort(
     (left, right) => Number(left.kind === "write") - Number(right.kind === "write"),
   );
+  const totalRps = sumEntryRps(workload, trafficFactor);
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
@@ -53,7 +62,7 @@ export function TrafficControl() {
   const triggerName = [
     `Traffic, ${formatFactor(trafficFactor)}`,
     ...(simple ? [split] : []),
-    ...(isRateAssumed ? ["rate filled in"] : []),
+    ...(isRateAssumed ? ["rate inferred"] : []),
   ].join(", ");
 
   return (
@@ -70,13 +79,13 @@ export function TrafficControl() {
     >
       <span className="flex items-center gap-1.5">
         <Activity aria-hidden className="size-3.5 shrink-0" />
-        <span className="font-mono text-foreground">
-          <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
+        <span data-figure="total" className="font-mono text-foreground">
+          <LiveFigure width={9}>{formatRps(totalRps)} rps</LiveFigure>
         </span>
         {isRateAssumed && (
           <span className="flex items-center gap-1 text-xs">
             <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
-            filled in
+            inferred
           </span>
         )}
       </span>
@@ -102,7 +111,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
     const isAllWrites = writePercent === 100;
     return (
       <span className="flex items-center gap-1.5">
-        <span className="font-mono text-foreground">
+        <span data-figure="read-share" className="font-mono text-foreground">
           <LiveFigure width={4}>{`${String(isAllWrites ? 100 : 100 - writePercent)}%`}</LiveFigure>
         </span>
         <span>{isAllWrites ? "writes" : "reads"}</span>
@@ -113,15 +122,27 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
   return (
     <>
       {entries.map((entry) => (
-        <span key={entry.requestClassId} title={entry.label} className="flex items-center gap-1.5">
+        <NamedRate key={entry.requestClassId} name={entry.label}>
           <RequestClassKindTag isNamed kind={entry.kind} />
           {/* Before its own figure, where it cannot read as the next one's (A25). */}
           {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
-          <span className="font-mono text-foreground">
+          <span data-figure={`rate-${entry.requestClassId}`} className="font-mono text-foreground">
             <LiveFigure width={5}>{formatRps(entry.rps)}</LiveFigure>
           </span>
-        </span>
+        </NamedRate>
       ))}
     </>
+  );
+}
+
+/** A rate with the name of its request class in a note. The chip is one button, so the note is for the pointer. */
+function NamedRate({ name, children }: NamedRateProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span data-request={name} className="flex items-center gap-1.5" />}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   );
 }

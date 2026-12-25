@@ -46,6 +46,10 @@ that the import chose because the input says nothing has the mark `assumed`. An 
 user removes the mark, because the value then rests on the user. The import also lists each
 object and each span that it did not place, with the reason.
 
+_(2026-12-24: the screen, the command line, the history and the commit message call a value with
+the mark `assumed` "inferred". The key in the file does not change. "Assumed" on a screen is a
+value that the user typed.)_
+
 ## Consequences
 
 - `provenance.source` gains `assumed`, and the workload gains a `provenance` map. Both are

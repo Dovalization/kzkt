@@ -1,11 +1,12 @@
 import { getEdge } from "kzkt/design/lookup";
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { servesLess } from "kzkt/simulation/figure-moves";
 import { TriangleExclamationPoint, X } from "lucide-react";
 
 import { toLinkedSubject } from "@/board/subject-links";
-import { formatErrorRate, plural } from "@/shared/lib/format";
+import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { servesLess } from "./fix-figures";
 import { SubjectLink } from "./subject-link";
 
 import type { HigherLoadCheck } from "./use-higher-load-check";

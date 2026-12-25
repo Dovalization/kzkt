@@ -5,6 +5,7 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
+import { getLightLevel, toCardTint } from "@/board/light";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -15,8 +16,10 @@ import { easeOutBack } from "./animation/easing";
 import { createFooterEase } from "./animation/footer-ease";
 import { renderBoard } from "./board-layer";
 import { renderCardIcons } from "./card-icons";
+import { createEdgeAttachmentCache } from "./edge-attachment-cache";
 import { type EdgeAnnotationView, renderEdgeAnnotations } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
+import { createFlowPhases } from "./flow-dashes";
 import {
   buildRenderableNodes,
   DOT_HOVER_GROWTH,
@@ -45,7 +48,7 @@ import {
   renderIcons,
 } from "./type-icons";
 
-import type { BoardView, BoardViewState } from "./board-view-state";
+import type { BoardView, BoardViewOptions, BoardViewState } from "./board-view-state";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 
@@ -80,14 +83,19 @@ interface LoopState extends BoardViewState {
   lastFrameAt: number | undefined;
 }
 
-export const createBoardView = async (host: HTMLElement): Promise<BoardView> => {
+export const createBoardView = async (
+  host: HTMLElement,
+  options: BoardViewOptions = {},
+): Promise<BoardView> => {
   await waitForTheme();
 
   const app = new Application();
   await app.init({
     resizeTo: host,
     antialias: true,
-    background: getThemeColour("canvas-field"),
+    // Black at no alpha: the buffer is premultiplied, so a colour at alpha zero would ADD itself.
+    background: options.isGroundless === true ? 0x000000 : getThemeColour("canvas-field"),
+    backgroundAlpha: options.isGroundless === true ? 0 : 1,
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     preference: "webgl",
@@ -145,6 +153,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const linkedMarker = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
+  const attachmentCache = createEdgeAttachmentCache();
   const annotationPool = new Map<string, EdgeAnnotationView>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
@@ -170,10 +179,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * The only state in this loop that is INTEGRATED rather than pushed.
    *
    * Everything else drawn here is handed over by `board.tsx`; these two ease per
-   * frame off a wall clock, so they are held beside the loop rather than in it.
+   * frame off a wall clock and the dashes keep their phases, so they are held beside the loop.
    */
   const dotFocusEase = createDotFocus();
   const footerEase = createFooterEase();
+  const flowPhases = createFlowPhases();
   const focusedIcons = new Container();
   const focusedPool = new Map<string, PooledIcon>();
   const labelIcons: { spots: ReadonlyMap<string, EdgeLabelIconSpot> } = { spots: new Map() };
@@ -236,6 +246,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     lastFrameAt: undefined,
   };
 
+  const firstFrame = { isDrawn: false };
+
   const renderFrame = (timestamp: number): void => {
     loop.frame = 0;
     // A frame can still be in flight when the host unmounts — React's strict
@@ -284,7 +296,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * can disagree with the first.
      */
     const tier = toDetailTier(loop.camera.zoom);
-    renderBoard(board, projector, loop.camera, screen);
+    if (options.isGroundless === true) board.clear();
+    else renderBoard(board, projector, loop.camera, screen);
 
     if (loop.design) {
       renderGroups(
@@ -340,6 +353,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
+    const attachmentsFor = attachmentCache(byId);
     // A place, not a card — see `LoopState.phantom`. It joins the lookup the
     // anchors resolve through so the pending edge is an ordinary claim, and
     // joins nothing else.
@@ -355,11 +369,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         label: "",
       });
 
-    const footer = footerEase.step({
+    const easedFooter = footerEase.step({
       deltaMs: hoverDeltaMs,
       open: loop.openFooterNodeIds,
       present: renderables.map(({ id }) => id),
     });
+    // A dim card's badges wait for its light, as its figure does.
+    const footer = {
+      ...easedFooter,
+      getOpening: (nodeId: string) =>
+        easedFooter.getOpening(nodeId) * getLightLevel(loop.light, "nodes", nodeId),
+    };
     const getPortDrop = (nodeId: string) => getOpenFooterDrop(loop.openFooterNodeIds, nodeId);
 
     const toCandidates = (nodeId: string) =>
@@ -422,7 +442,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         getPortDrop,
         loop.solvedReplicaCounts,
         loop.solution,
-        loop.elapsedSeconds,
+        (edgeId, periodPx) => flowPhases.advance(edgeId, loop.elapsedSeconds, periodPx),
+        (edgeId) => getLightLevel(loop.light, "edges", edgeId),
+        attachmentsFor,
       );
     } else edges.clear();
     renderNodes(
@@ -461,7 +483,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       return loop.move?.nodeIds.has(nodeId) ? { isRefused: loop.move.isRefused } : undefined;
     };
 
-    for (const [nodeId, stage] of nodeStages) markHeld(stage.container, getHeldState(nodeId));
+    nodeStages.forEach((stage, nodeId) => {
+      const held = getHeldState(nodeId);
+      markHeld(stage.container, held);
+      if (!held) stage.container.tint = toCardTint(getLightLevel(loop.light, "nodes", nodeId));
+      stage.container.y = -(loop.light?.lift.get(nodeId) ?? 0);
+    });
 
     renderCardIcons(
       getStage,
@@ -499,6 +526,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           coveredBottomPx: loop.coveredBottomPx,
           getFooterDrop: getPortDrop,
           solvedReplicaCounts: loop.solvedReplicaCounts,
+          attachmentsFor,
         })
       : new Map();
 
@@ -542,6 +570,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             loop.edgeFindings,
             getPortDrop,
             loop.solvedReplicaCounts,
+            attachmentsFor,
           )
         : [],
       (badge) => [
@@ -594,7 +623,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    renderLabels(getStage, labelPool, projector, renderables, tier);
+    renderLabels(getStage, labelPool, projector, renderables, tier, options.showsHeadline === true);
 
     renderOverlay(
       overlay,
@@ -605,6 +634,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
     renderLinkedMarker(linkedMarker, loop.linkedMarker);
     app.render();
+    if (!firstFrame.isDrawn) {
+      firstFrame.isDrawn = true;
+      options.onFirstFrame?.();
+    }
 
     // Any clock can want the next frame. The hover and footer eases are the ones that
     // run on a stopped board, which is what makes them visible at all.
@@ -639,6 +672,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // the new size instead of the old one.
       app.resize();
       requestRender();
+    },
+    renderNow: () => {
+      if (loop.destroyed) return;
+      if (loop.frame !== 0) cancelAnimationFrame(loop.frame);
+      loop.frame = 0;
+      renderFrame(performance.now());
     },
     destroy: () => {
       loop.destroyed = true;

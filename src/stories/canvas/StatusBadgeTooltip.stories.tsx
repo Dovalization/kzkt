@@ -43,9 +43,13 @@ export const UnderLoad: Story = {
     // silently, which is the one failure a story cannot show.
     // By `data-slot` rather than a role: Base UI's popup does not set
     // `role="tooltip"`, and this is the attribute `ui/tooltip.tsx` stamps.
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tooltip-content"]')).not.toBeNull();
+    const panel = await waitFor(() => {
+      const shown = document.querySelector('[data-slot="tooltip-content"]');
+      expect(shown).not.toBeNull();
+      return shown as Element;
     }, AFTER_THE_SOLVE);
+    // The title bar has square corners, so the panel clips it to its own round ones.
+    await expect(getComputedStyle(panel).overflow).toBe("hidden");
   },
   decorators: [
     canvasHarness({

@@ -5,8 +5,17 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The comment of `kzkt diff --format markdown` is a table for each design.** It gives p99,
+  errors, served requests and cost before and after, then each node whose status changes, in the
+  words and the formats of the board. A bold value got worse. It names a node by its name, not by
+  its id. It gives no figure where the solver does not settle, and it shows a cost that changed
+  where nothing else did. It was one sentence of differences. `--format human` does not change.
+- **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
+  It gives the line, and the nearest name where there is one. It does the same for a request class
+  that enters at a node which is not in the design. It is a note, so no build fails for it.
+  `kzkt diff` names them too, for the files that the change touched.
 - **`kzkt solve` says where a figure comes from in other words.** A figure that an import chose is
-  "filled in by the import", and a figure that you set is "set by you". The line read "assumed" and
+  "inferred by the import", and a figure that you set is "set by you". The line read "assumed" and
   "stated" before. The keys in a design file do not change.
 - **The command line writes each error to stderr.** It wrote them to stdout before. A script that
   reads an error from stdout must read stderr. The exit codes do not change.

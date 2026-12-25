@@ -162,7 +162,7 @@ describe("the edge inspector's readings", () => {
 
     const readings = readingsOf("Checkout API → Receipts");
     expect(labelsIn(readings)).toEqual(["Carries", "Errors"]);
-    expect(readings.getByText("Wait").nextSibling).toHaveTextContent(/^none$/);
+    expect(readings.getByText("Wait").nextSibling).toHaveTextContent(/^None$/);
   });
 
   it("say on a healthy edge too which caller waits longest on it", async () => {
@@ -175,7 +175,7 @@ describe("the edge inspector's readings", () => {
     ]);
 
     await userEvent.click(marks[0] as HTMLElement);
-    const panel = await screen.findByRole("dialog", { name: "Caller wait p99" });
+    const panel = await screen.findByRole("dialog", { name: "Wait p99" });
     expect(panel).toHaveTextContent(/Shoppers waits longest on this call\.$/);
   });
 
@@ -184,7 +184,7 @@ describe("the edge inspector's readings", () => {
     const wait = readingsOf("Shoppers → Checkout API");
     const mark = wait.getByRole("button", { name: /^Why Wait p99 is/ });
     await userEvent.click(mark);
-    const panel = within(await screen.findByRole("dialog", { name: "Caller wait p99" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Wait p99" }));
     const valueOf = (label: string) => panel.queryByText(label)?.nextSibling?.textContent;
     return { reading: mark.getAttribute("aria-label")?.split(" is ")[1], valueOf };
   };
@@ -237,7 +237,7 @@ describe("the edge inspector's readings", () => {
       return percent;
     };
 
-    expect(await readPercent("Carries", /Answers later than 60ms([\d.]+)%/)).toBe(100);
+    expect(await readPercent("Carries", /Responses later than 60ms([\d.]+)%/)).toBe(100);
     const refused = await readPercent("Errors", /Fails at Checkout API([\d.]+)%/);
     const timedOut = await readPercent("Errors", /Timed out at 60ms([\d.]+)%/);
     expect(refused).toBeGreaterThan(1);
