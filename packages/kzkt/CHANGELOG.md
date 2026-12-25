@@ -13,8 +13,7 @@ rule fires on says so here, because a build can go red with no change to the des
 - **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
   fails for it.
 - **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where
-  the caller holds a thread while it waits. A client is not such a caller. "Waiting with no timeout
-  on a saturated node" stays an error, and on one call it says that in place of the new rule.
+  the caller holds a thread while it waits. A client is not such a caller.
 - **"Waiting with no timeout on a saturated node" is gone.** The full node has its own error now,
   at the node, and takes over the button that sizes it. An `ignore` list that names the old rule
   is accepted, and the command says that it is no longer a rule.
