@@ -201,6 +201,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Give this one another name.",
     actions: ["retry"],
   },
+  /** The files of a copy are shared by its designs, and a switch of branch writes over all of them. */
+  "other-design-uncommitted": {
+    writeReason: ({ designName }) => `Your changes to ${designName} are not committed.`,
+    writeNextStep: () => "Open that design and commit them, then try again.",
+    actions: ["commit", "retry"],
+  },
   /** Both sides changed a design that is not the one on the board. */
   "other-design-differs": {
     writeReason: ({ designName }) => `Both sides changed another design, ${designName}.`,

@@ -137,6 +137,45 @@ describe("a link in a repository", () => {
     },
   );
 
+  it.each(["/", "..", "../..", "."])(
+    "in a folder, and up to %s, ends each step",
+    async (target) => {
+      const { workspace, disk } = await mount();
+      const toBlob = async (path: string, text: string, mode: string) => {
+        const oid = await git.writeBlob({ ...disk, blob: new TextEncoder().encode(text) });
+        return { path, oid, mode, type: "blob" as const };
+      };
+      const inside = [
+        await toBlob("in.design.yaml", "title: In\n", "100644"),
+        await toBlob("up", target, "120000"),
+      ];
+      const folder = await git.writeTree({ ...disk, tree: inside });
+      const top = await toBlob("shop.design.yaml", "title: Shop\n", "100644");
+      const tree = await git.writeTree({
+        ...disk,
+        tree: [top, { path: "folder", oid: folder, mode: "040000", type: "tree" }],
+      });
+      await git.commit({ ...disk, message: "Move", author: AUTHOR, tree });
+      await git.checkout({ ...disk, ref: "main", force: true });
+      const up = await disk.fs.promises.lstat(`/${OURS}/folder/up`);
+      expect(up.isSymbolicLink()).toBe(true);
+
+      const files = ["folder/in.design.yaml", "shop.design.yaml"];
+      expect((await listWorkingPaths(workspace, OURS)).sort()).toEqual(files);
+      expect(await readChanges(workspace, OURS)).toEqual([]);
+      await writeFile(workspace, OURS, "shop.design.yaml", "title: Two\n");
+      const ref = (await commit(workspace, OURS, "Change", AUTHOR)) ?? "";
+      expect((await git.listFiles({ ...disk, ref })).sort()).toEqual([
+        "folder/in.design.yaml",
+        "folder/up",
+        "shop.design.yaml",
+      ]);
+      expect(await removeRepository(workspace, OURS)).toBe(true);
+      expect(await readFile(workspace, NEXT, PLAN)).toBe("title: Plan\n");
+      expect(await readChanges(workspace, NEXT)).toEqual([]);
+    },
+  );
+
   it("goes with its repository, and what it names stays", async () => {
     const { workspace } = await mount();
     expect(await removeRepository(workspace, OURS)).toBe(true);

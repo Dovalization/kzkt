@@ -7,6 +7,7 @@ import {
   conflictAnswers,
   readMergeBase,
   toOtherDesignFailure,
+  toUncommittedFailure,
 } from "@/components/canvas/conflict-resolution";
 import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
 import { pendingHistory } from "@/design/store";
@@ -64,7 +65,7 @@ import {
 import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failure";
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
-import { initialSnapshot } from "./repository-snapshot";
+import { initialSnapshot, splitChanges } from "./repository-snapshot";
 import { createWriteQueue } from "./write-queue";
 
 import type { RepositoryActions } from "./repository-actions";
@@ -164,6 +165,7 @@ export const bindRepository = (
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   // `main` for a repository with no remote, until the first `refresh` reads where HEAD is.
   const openedAt = remote?.branch ?? "main";
+  const ownPath = remote === undefined ? undefined : designPath;
 
   /*
    * The mutable state, in a const-owned object rather than bindings that
@@ -242,6 +244,7 @@ export const bindRepository = (
         isDesignAbsent: pushState.isDesignAbsent,
       }),
       changes: pushState.changes,
+      otherChanges: pushState.otherChanges,
       uncommittedText: pushState.uncommittedText,
       branches: pushState.branches,
       remoteBranches: pushState.remoteBranches,
@@ -306,7 +309,7 @@ export const bindRepository = (
     const isDesignAbsent = onDisk === undefined && localHead !== undefined;
 
     publish({
-      changes: pending,
+      ...splitChanges(pending, ownPath),
       uncommittedText: pending.some(({ path }) => path === designPath) ? onDisk : undefined,
       /*
        * **The union, which is what a clone made possible.** `listBranches` is
@@ -692,14 +695,14 @@ export const bindRepository = (
     }
 
     await refresh();
-    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+    throw toUncommittedFailure(pushState);
   };
 
   const assertNothingUnderSwitch = async (name: string): Promise<void> => {
     await boardFile.writeUnwritten();
     if ((await listWorkUnderSwitch(workspaceId, repositoryId, name)).length === 0) return;
     await refresh();
-    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+    throw toUncommittedFailure(pushState);
   };
 
   const assertReadableBranch = async (name: string): Promise<void> => {
@@ -824,7 +827,7 @@ export const bindRepository = (
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
         await boardFile.writeUnwritten();
-        made.oid = await commit(workspaceId, repositoryId, message, author);
+        made.oid = await commit(workspaceId, repositoryId, message, author, ownPath);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.
@@ -888,15 +891,7 @@ export const bindRepository = (
       return await buildBundle(workspaceId, repositoryId);
     },
 
-    /**
-     * Move to a branch, and put on screen whatever it holds.
-     *
-     * The checkout rewrites the working tree — `git checkout`'s own behaviour,
-     * which `refs.ts` records rather than softens — so the store has to
-     * adopt what landed. Without that the board would keep showing the branch
-     * you left while the disk held the one you moved to, which is the
-     * disagreement this phase exists to not have.
-     */
+    /** Move to a branch, and put on the board whatever it holds: the switch writes the files anew. */
     switchTo: async (name: string) => {
       await ready;
       await runGitStep(async () => {

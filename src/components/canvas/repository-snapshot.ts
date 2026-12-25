@@ -16,8 +16,10 @@ import type { FileChange } from "@/workspace/status";
 /** Everything a caller draws, in one value. */
 export interface LocalRepositorySnapshot {
   state: LocalRepositoryState;
-  /** What the working tree has that the last commit does not. */
+  /** What the next commit takes: this design, where it has changes. */
   changes: FileChange[];
+  /** The other files of this copy with changes. They stay as they are, and a switch of branch waits for them. */
+  otherChanges: FileChange[];
   /** The file of this design, where it has changes that are not committed. */
   uncommittedText: string | undefined;
   /** Every branch this repository has. */
@@ -107,6 +109,25 @@ export interface LocalRepositorySnapshot {
 }
 
 /**
+ * A repository with a remote can hold designs of other people and of other tabs, and a commit takes the
+ * one on the board. One with no remote holds one design, whose rename is two files in one commit.
+ */
+export const splitChanges = (
+  pending: FileChange[],
+  ownPath: string | undefined,
+): Pick<LocalRepositorySnapshot, "changes" | "otherChanges"> => {
+  const isOwn = ({ path }: FileChange) => ownPath === undefined || path === ownPath;
+  return {
+    changes: pending.filter(isOwn),
+    otherChanges: pending.filter((change) => !isOwn(change)),
+  };
+};
+
+/** Whether a switch of branch would write over something: it puts every file of the copy anew. */
+export const hasWorkUnderSwitch = ({ changes, otherChanges }: LocalRepositorySnapshot): boolean =>
+  changes.length + otherChanges.length > 0;
+
+/**
  * Whether their version would write over work that is in no commit. Another design has a file of its
  * own. Their own text is no work: an answer that the disk refused halfway leaves it here.
  */
@@ -137,6 +158,7 @@ export const initialSnapshot = (
   // name. `headSha` beside it is the REMOTE's, which is a different fact.
   head: undefined,
   changes: [],
+  otherChanges: [],
   uncommittedText: undefined,
   designOn: [],
   droppedOnRebase: 0,

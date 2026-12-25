@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -61,6 +61,49 @@ describe("the git item, with nothing pending", () => {
     render(<GitControls />);
 
     expect(screen.getByRole("button", { name: "Pushed — main" })).toBeInTheDocument();
+  });
+});
+
+describe("the git item, where other designs of the repository have changes", () => {
+  const ORDERS = { path: "systems/orders.design.yaml", kind: "modified" } as const;
+
+  const openPanelOn = async (over: Partial<BoundRepository["snapshot"]>) => {
+    const repository = toCleanRepository(true);
+    const remote = { gitProvider: "github", host: "github.com", projectPath: "acme/designs" };
+    const home = { ...repository.home, remote: { ...remote, defaultBranch: "main" } };
+    const snapshot = { ...repository.snapshot, branches: ["main", "sale"], ...over };
+    bound.repository = { ...repository, home, snapshot } as unknown as BoundRepository;
+    render(<GitControls />);
+    await userEvent.click(screen.getByRole("button", { name: / — / }));
+  };
+
+  it("names them with the way to each, and offers no commit of them", async () => {
+    const gone = { path: "old.design.yaml", kind: "deleted" } as const;
+    await openPanelOn({ otherChanges: [ORDERS, gone] });
+
+    const list = screen.getByRole("list", { name: "Other designs with changes" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    const link = within(list).getByRole("link", { name: ORDERS.path });
+    expect(link).toHaveAttribute("href", "/designs/github.com/acme/designs/-/systems/orders");
+    expect(within(list).queryByRole("link", { name: gone.path })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Commit on/ })).toBeNull();
+  });
+
+  it("leads to them on the branch that the files are on", async () => {
+    await openPanelOn({ branch: "sale", otherChanges: [ORDERS] });
+    expect(screen.getByRole("link", { name: ORDERS.path }).getAttribute("href")).toMatch(
+      /orders\?branch=sale$/,
+    );
+  });
+
+  it("holds a switch back, and says for which design", async () => {
+    await openPanelOn({ otherChanges: [ORDERS] });
+    await userEvent.click(screen.getByRole("button", { name: "main" }));
+
+    expect(screen.getByRole("button", { name: /^local only\s*sale$/ })).toBeDisabled();
+    expect(
+      screen.getByText("Commit your changes to systems/orders to switch to another branch."),
+    ).toBeVisible();
   });
 });
 

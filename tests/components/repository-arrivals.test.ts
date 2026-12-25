@@ -413,7 +413,8 @@ describe("two people who work on two designs of one repository", () => {
       const messages = await repository.listMessages();
       expect(messages).toContain("Mine on orders");
       expect(messages).not.toContain("Mine here");
-      expect(seen.at(-1)?.changes).toEqual([{ path: OTHER, kind: "modified" }]);
+      expect(seen.at(-1)?.changes).toEqual([]);
+      expect(seen.at(-1)?.otherChanges).toEqual([{ path: OTHER, kind: "modified" }]);
       expect(repository.findLabel()).toBe(answer === "takeTheirs" ? undefined : "mine");
       binding.stop();
     },
@@ -534,7 +535,7 @@ describe("two people who work on two designs of one repository", () => {
     await binding.commit("Mine here");
     await writeFile(workspaceId, repositoryId, OTHER, repository.others("Not committed"));
     expect(await binding.sync()).toBe("diverged");
-    expect(seen.at(-1)?.changes).toEqual([{ path: OTHER, kind: "modified" }]);
+    expect(seen.at(-1)?.otherChanges).toEqual([{ path: OTHER, kind: "modified" }]);
     expect(seen.at(-1)).not.toSatisfy(hasWorkUnderTheirs);
 
     await binding.takeTheirs();
@@ -558,7 +559,10 @@ describe("two people who work on two designs of one repository", () => {
     expect(await binding.sync()).toBe("diverged");
 
     for (const answer of ["takeTheirs", "replayOntoTheirs"] as const) {
-      await expect(binding[answer]()).rejects.toMatchObject({ code: "uncommitted-changes" });
+      await expect(binding[answer]()).rejects.toMatchObject({
+        code: "other-design-uncommitted",
+        facts: { designName: "third" },
+      });
     }
     expect(await readFile(workspaceId, repositoryId, third)).toContain("Not committed");
     expect(await repository.readOther()).toContain("Orders by me");
@@ -677,6 +681,59 @@ describe("two people who work on two designs of one repository", () => {
     };
     return { store, seen, binding, setLabel };
   };
+
+  it("commits the design on the board, and leaves the half-done one of another tab", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    other.setLabel("half done");
+    await vi.waitFor(async () => {
+      expect(await board.readOther()).toContain("half done");
+    });
+    board.setLabel("mine");
+    await board.expectOnDisk("mine");
+    await vi.waitFor(() => {
+      expect(board.seen.at(-1)?.changes).toEqual([{ path: DESIGN, kind: "modified" }]);
+    });
+    expect(board.seen.at(-1)?.otherChanges).toEqual([{ path: OTHER, kind: "modified" }]);
+    await board.binding.commit("Mine here");
+
+    expect(board.seen.at(-1)).toMatchObject({ changes: [], commitsAhead: 1 });
+    const { workspaceId, repositoryId } = board.home;
+    expect(await readChanges(workspaceId, repositoryId)).toEqual([
+      { path: OTHER, kind: "modified" },
+    ]);
+    expect(await board.readOther()).toContain("half done");
+    await other.binding.commit("Mine there");
+    expect(await readChanges(workspaceId, repositoryId)).toEqual([]);
+    expect((await board.listMessages()).slice(0, 2)).toEqual(["Mine there", "Mine here"]);
+    board.binding.stop();
+    other.binding.stop();
+  });
+
+  it("has nothing to commit where only another design has changes", async () => {
+    const board = await mountBeside();
+    const { workspaceId, repositoryId } = board.home;
+    await writeFile(workspaceId, repositoryId, OTHER, board.others("Half done"));
+
+    expect(await board.binding.commit("Nothing")).toBe(false);
+    expect(await board.listMessages()).not.toContain("Nothing");
+    expect(await board.readOther()).toContain("Half done");
+    board.binding.stop();
+  });
+
+  it("names the other design whose changes a switch would write over", async () => {
+    const board = await mountBeside();
+    const { workspaceId, repositoryId } = board.home;
+    await board.binding.startBranch("sale");
+    await writeFile(workspaceId, repositoryId, OTHER, board.others("Half done"));
+
+    await expect(board.binding.switchTo("main")).rejects.toMatchObject({
+      code: "other-design-uncommitted",
+      facts: { designName: "systems/orders" },
+    });
+    expect(await board.readOther()).toContain("Half done");
+    board.binding.stop();
+  });
 
   it("does not undo theirs from a tab that was open before another tab brought it", async () => {
     const board = await mountBeside();
