@@ -649,7 +649,8 @@ summed per-attempt reach without one; the tolerance is that bracket over 2²⁰,
 on a bracket of seconds, and at most the upper end of the current bracket over 2²⁰, so a timeout far
 above the wait does not make the stop coarser than the wait. The mixture is a sum of `normalCdf` evaluations whose own error is
 7.5 × 10⁻⁸, and latency is read at a tenth of a millisecond, so a finer answer is precision the
-model never had. A Newton step is taken wherever it lands inside the bracket and at least halves the
+model never had. The search ends only where the level is within 10⁻³ of the wanted one too, because on
+a narrow component a step can be small where the level is far _(2026-12-25)_. A Newton step is taken wherever it lands inside the bracket and at least halves the
 previous step, and the bracket is bisected otherwise — so on a staircase, where every component is
 a point mass and the density is zero, the search IS the bisection, and it reads `F ≥ q` as the high
 side so that it lands on `inf{x : F(x) ≥ q}`, the left edge of the tread, which is the quantile
@@ -977,8 +978,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 28 have a repair, and the repair of item 12 was
-declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 64 items, 29 have a repair, and the repair of item 12 was
+declined. The other 34 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
 forms.
 
@@ -1577,12 +1578,17 @@ probes and the prototypes are kept outside the repository.
     −42% to +254% of the true p99. A target behind a cache has such a pair. The direction is
     both. Found on 2026-12-21, with one probe of the kernel. Not reproduced. Open.
 
-59. A pair that is almost constant breaks the Newton search — §3.4. The search accepts a small step
-    on a narrow component where the residual is large. Of 35,280 levels against an exact inverse,
-    1,490 are off by more than 1%. Each of them has a p99 of 1.00001 times the p50 or less. One reads 10.0
-    where the true value is 50.0. At a ratio of 1.05 or more the worst error is 0.15%.
-    `docs/evidence/scope-correctly-rounded.md` names it as open. Found again on 2026-12-21, with one
-    probe of the kernel. Not reproduced. Open.
+59. ~~The search for the wait of a retried call can stop at the wrong place.~~ **Fixed** — §3.4, on
+    2026-12-25. The search accepted a small Newton step. On a narrow component of the mixture a step
+    can be small where the level is still far, so the search stopped before it. Now the level must
+    be within 10⁻³ of the wanted one too. Of 60,000 waits of random calls against an exact search,
+    1,890 were off by more than 1%, and none is now. The largest error is now 0.006%. Most of the
+    1,890 have a p99 of at most 1.0001 times the p50. 78 have a wider pair, and those were off by up
+    to 75%. The error went both ways.
+
+    In 24,000 solves of 4,000 random designs, 735 change, and most of them by very little. 276
+    settled solves were more than 1% off the exact search, and 70 are now. 206 came closer, and none
+    went further away.
 
 60. A client's backlog depends on the replicas of the client — §1.6. A client with 1 replica shows a
     backlog of 214.79, and the same client with 0 replicas shows 0. The bound is the queue times

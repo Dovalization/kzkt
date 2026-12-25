@@ -196,8 +196,8 @@ With the last bits of fdlibm the remainder is 0, so the mixture is a staircase a
 The branch makes an attempt on a zero-width pair a constant, `min(p50, cap)`, with no variance. That
 moves no number in the snapshot.
 
-**What is still open.** The search accepts a small Newton step as converged, even where the residual is not small. The search relies on a CDF that rises wherever a component is
-continuous. Suppose that a real narrow component sits beside a point mass, and the level asked for falls on the tread of that mass. Then the search stops at the wrong edge of the tread. No design in the corpus has one.
+**What was still open.** _(Repaired on 2026-12-25: the search now asks for a small residual as well as a small step. MODEL.md §8 item 59.)_ The search accepted a small Newton step as converged, even where the residual was not small. The search relies on a CDF that rises wherever a component is
+continuous. Suppose that a real narrow component sits beside a point mass, and the level asked for falls on the tread of that mass. Then the search stopped at the wrong edge of the tread. No design in the corpus has one.
 
 ### 6.3 The cost, with `pow`
 

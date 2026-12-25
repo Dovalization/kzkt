@@ -82,6 +82,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A fleet with a scaler that is declared at 0 replicas is not `down` while it answers.** Its status
   now comes from the replicas that the scaler runs. A rule that asks for a status can change its
   answer for such a node.
+- **The wait of a retried call is right where the target takes almost the same time for each
+  request.** The search for it could stop before the answer, too high or too low. No design that
+  ships with kzkt changes.
 
 ## 0.3.0 (2026-12-16)
 
