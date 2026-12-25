@@ -20,6 +20,10 @@ const NO_LONGER_FITS = {
   type: "info" as const,
 };
 
+const repairSlip = (store: DesignStore, slip: FileSlip): void => {
+  if (!setNearestNameOn(store, slip)) toast.add(NO_LONGER_FITS);
+};
+
 /**
  * Says once what a design file has that nothing reads, and offers what puts it right. The rows stay
  * while they are open, also after a change took their lines out of the file.
@@ -51,7 +55,7 @@ export const useFileSlips = (
             ? {
                 children: repairLabel,
                 onClick: () => {
-                  if (!setNearestNameOn(store, slip)) toast.add(NO_LONGER_FITS);
+                  repairSlip(store, slip);
                 },
               }
             : {
@@ -70,7 +74,7 @@ export const useFileSlips = (
     setShown((rows) => rows.filter((row) => row !== slip));
   };
   const handleRepair = (slip: FileSlip) => {
-    setNearestNameOn(store, slip);
+    repairSlip(store, slip);
     removeRow(slip);
   };
   const handleEntryChange = (slip: FileSlip, nodeId: string) => {
