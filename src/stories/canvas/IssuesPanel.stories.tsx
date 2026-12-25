@@ -105,7 +105,7 @@ export const Withheld: Story = {
 export const NothingToReport: Story = {
   decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(/no issues at this traffic/i)).toBeVisible();
+    await expect(await canvas.findByText(/no issues at the current traffic/i)).toBeVisible();
     await expect(canvas.queryByText(/issues are hidden/i)).toBeNull();
   },
 };

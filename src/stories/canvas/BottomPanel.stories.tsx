@@ -34,7 +34,7 @@ const listOf = (canvas: HTMLElement): HTMLElement => {
 export const ShortList: Story = {
   decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvasElement, canvas }) => {
-    await canvas.findByText(/no issues at this traffic/i);
+    await canvas.findByText(/no issues at the current traffic/i);
     await expect(listOf(canvasElement).clientHeight).toBeLessThan(112);
   },
 };

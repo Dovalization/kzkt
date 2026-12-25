@@ -162,7 +162,7 @@ export function IssuesPanel() {
 
     return (
       <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        No issues at this traffic.
+        No issues at the current traffic.
       </p>
     );
   }
