@@ -1,9 +1,9 @@
 import type { PendingConnection } from "./graph-layer";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
-import type { BoardLight } from "@/board/light";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { GroupKind } from "@/board/group-kinds";
 import type { Hovered } from "@/board/hovered";
+import type { BoardLight } from "@/board/light";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
 import type { LinkedSubject, MarkerPlacement } from "@/board/subject-links";
