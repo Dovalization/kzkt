@@ -122,7 +122,7 @@ const formatPlace = (annotation: Annotation): string =>
  * The annotations of each issue together. One issue of a file is one claim, at each place that it
  * names.
  */
-const groupByIssue = (annotations: readonly Annotation[]): Annotation[][] => {
+const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] => {
   const issues = new Map<string, Annotation[]>();
   annotations.forEach((each) => {
     const key = JSON.stringify([each.file, each.ruleId, each.message, each.profile]);
@@ -152,7 +152,7 @@ const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: 
 };
 
 export const formatHumanReport = (report: Report, paint: Paint = plain): string => {
-  const issues = groupByIssue(report.annotations);
+  const issues = buildIssueGroups(report.annotations);
   const lines = [
     ...report.rejected.map((each) =>
       wrap(`${paint(each.file, "red")}: ${each.reason}`, "  ", "    "),
