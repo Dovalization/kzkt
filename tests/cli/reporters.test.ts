@@ -73,6 +73,21 @@ describe("a rule that is new in this version", () => {
   });
 });
 
+describe("the report for a person", () => {
+  it("gives one issue on two calls one block, with each place and one message", () => {
+    const report = reportFor("checkout.fan-out");
+    const retries = report.annotations.filter((each) => each.ruleId === "retry.without-timeout");
+    const printed = formatReport(report, "human");
+
+    expect(retries).toHaveLength(2);
+    expect(printed.split("(retry.without-timeout)")).toHaveLength(2);
+    retries.forEach((each) => {
+      expect(printed).toContain(`:${String(each.line)}\n`);
+    });
+    expect(printed).toContain("1 design read. 1 issue\n");
+  });
+});
+
 describe("where an annotation points", () => {
   it("lands on the block of the edge each finding is about", () => {
     const report = reportFor("checkout.fan-out");

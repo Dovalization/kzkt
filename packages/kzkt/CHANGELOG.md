@@ -5,6 +5,10 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt check` groups its report by issue.** A rule that fires on several nodes or calls gives one
+  block, with each place and the message once, and the last line counts issues and not places. A note
+  on the text of a file comes after the errors and warnings. The `github` and `sarif` formats still
+  have one entry for each place, and the exit codes do not change.
 - **The command line says "issue" where it said "finding".** `kzkt check` ends with "4 issues", and
   `kzkt explain` says what an issue means. The exit codes, the rule ids and the SARIF output do not
   change. A script that reads the last line of `kzkt check` must read the new word.

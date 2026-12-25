@@ -58,7 +58,7 @@ const getLineNumber = (
   positions?.get(`${subject.kind === "node" ? "nodes" : "edges"}.${subject.id}`)?.line;
 
 /**
- * One annotation per SUBJECT, matching how the Issues panel already files them.
+ * One annotation per SUBJECT.
  * A finding naming three nodes is three places a user has to look.
  */
 export const annotations = (
@@ -118,33 +118,53 @@ const formatReportOnlyNote = (report: Report, ruleId: string): string =>
 const formatPlace = (annotation: Annotation): string =>
   annotation.line === undefined ? annotation.file : `${annotation.file}:${annotation.line}`;
 
-/** The severity and the place on one line, the claim wrapped under it. */
-const formatHumanFinding = (report: Report, annotation: Annotation, paint: Paint): string => {
+/**
+ * The annotations of each issue together. One issue of a file is one claim, at each place that it
+ * names.
+ */
+const groupByIssue = (annotations: readonly Annotation[]): Annotation[][] => {
+  const issues = new Map<string, Annotation[]>();
+  annotations.forEach((each) => {
+    const key = JSON.stringify([each.file, each.ruleId, each.message, each.profile]);
+    const places = issues.get(key);
+    if (places) places.push(each);
+    else issues.set(key, [each]);
+  });
+  return [...issues.values()];
+};
+
+/** The severity and the first place on one line, each other place under it, then the claim. */
+const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: Paint): string => {
+  const [annotation] = places;
+  if (annotation === undefined) return "";
   const severity = annotation.severity.padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
+  const [first = "", ...others] = new Set(places.map(formatPlace));
   const claim =
     `${annotation.message} ${paint(`(${annotation.ruleId})`, "dim")}` +
     formatReportOnlyNote(report, annotation.ruleId) +
     (annotation.profile === undefined ? "" : ` [${annotation.profile}]`);
   return [
-    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${formatPlace(annotation)}`,
+    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${first}`,
+    ...others.map((place) => `${indent}${place}`),
     wrap(claim, indent),
   ].join("\n");
 };
 
 export const formatHumanReport = (report: Report, paint: Paint = plain): string => {
+  const issues = groupByIssue(report.annotations);
   const lines = [
     ...report.rejected.map((each) =>
       wrap(`${paint(each.file, "red")}: ${each.reason}`, "  ", "    "),
     ),
-    ...report.annotations.map((each) => formatHumanFinding(report, each, paint)),
+    ...issues.map((places) => formatHumanIssue(report, places, paint)),
   ];
 
   const designsRead = `${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`;
   const counted =
     report.annotations.length === 0 && report.rejected.length === 0
       ? "Nothing to report."
-      : `${report.annotations.length} issue${report.annotations.length === 1 ? "" : "s"}` +
+      : `${issues.length} issue${issues.length === 1 ? "" : "s"}` +
         (report.rejected.length === 0
           ? ""
           : `, ${report.rejected.length} file${report.rejected.length === 1 ? "" : "s"} not checked`);
@@ -300,13 +320,14 @@ export const toReport = (
     // A migrated file has no positions to point at, and says so at
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
+    // The findings arrive errors first, and a note on the text of the file goes after them.
     return [
-      ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),
       ...outcome.profiles.flatMap((each) =>
         each.findings.flatMap((finding) =>
           annotations(finding, designPath, positions, each.profile),
         ),
       ),
+      ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),
     ];
   }),
   rejected: outcomes.flatMap((outcome) =>
