@@ -115,6 +115,17 @@ describe("a fix worked out on a worker", () => {
     expect(screen.queryByText("Working out the fix…")).toBeNull();
   });
 
+  it("does nothing when the worker of a closed dialog fails after that", async () => {
+    const worker = await openPreview();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const reported = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const event = worker.fail();
+
+    expect(reported).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it("works out the fix on the main thread when the worker fails", async () => {
     const worker = await openPreview();
     vi.spyOn(console, "error").mockImplementation(() => undefined);

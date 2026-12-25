@@ -6,15 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDesignStore } from "@/design/store";
 
 const openHomeFresh = vi.fn();
+const openHomeInPlace = vi.fn();
 const addToast = vi.fn();
-const keys = { areHeld: true };
+const keys = { areHeld: true, isClosed: false };
 
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: () => openHomeFresh() }));
+vi.mock("@/components/auth/open-home-fresh", () => ({
+  openHomeFresh: () => openHomeFresh(),
+  openHomeInPlace: () => openHomeInPlace(),
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: (item: unknown) => addToast(item) } }));
 vi.mock("@/workspace/storage/workspace-key", () => ({
   holdsWorkspaceKey: () => keys.areHeld,
   clearWorkspaceKeys: () => {
     keys.areHeld = false;
+  },
+  forgetWorkspaceKeysForGood: () => {
+    keys.areHeld = false;
+    keys.isClosed = true;
   },
 }));
 
@@ -37,7 +45,9 @@ const wouldBrowserAsk = (): boolean => {
 
 beforeEach(() => {
   keys.areHeld = true;
+  keys.isClosed = false;
   openHomeFresh.mockClear();
+  openHomeInPlace.mockClear();
   addToast.mockClear();
   window.sessionStorage.clear();
   vi.useFakeTimers();
@@ -106,6 +116,52 @@ describe("a page that leaves after a sign-out", () => {
     markLanded();
     await Promise.all([first, second]);
     expect(openHomeFresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+const showAgain = (isFromCache: boolean): void => {
+  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: isFromCache }));
+};
+
+describe("the keys of a page that left after a sign-out", () => {
+  it("are asked for no more, once each write that was waiting has landed", async () => {
+    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const markLanded = markWritePending();
+
+    const leaving = openHomeAfterSignOut();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(keys.isClosed).toBe(false);
+
+    markLanded();
+    await leaving;
+    expect(keys.isClosed).toBe(true);
+  });
+
+  it("can still be asked for by a write that is late, until it lands", async () => {
+    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const markLanded = markWritePending();
+
+    const leaving = openHomeAfterSignOut();
+    await vi.advanceTimersByTimeAsync(1000);
+    await leaving;
+    expect(keys.areHeld).toBe(false);
+    expect(keys.isClosed).toBe(false);
+
+    markLanded();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keys.isClosed).toBe(true);
+  });
+
+  it("stay closed where the browser shows the page again, and the page goes to the start page", async () => {
+    const { openHomeAfterSignOut } = await openPage();
+    await openHomeAfterSignOut();
+
+    showAgain(false);
+    expect(openHomeInPlace).not.toHaveBeenCalled();
+
+    showAgain(true);
+    expect(openHomeInPlace).toHaveBeenCalled();
+    expect(keys.isClosed).toBe(true);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   listCheckTrafficFactors,
 } from "@/simulation/higher-load-check";
 
+import { cancelWorker } from "./cancel-worker";
 import { describeWorkerError } from "./describe-worker-error";
 import { components } from "./registry";
 
@@ -115,9 +116,7 @@ export function useHigherLoadCheck(request: LoadCheckRequest | undefined): Highe
     });
 
     return () => {
-      workers.forEach((worker) => {
-        worker.terminate();
-      });
+      workers.forEach(cancelWorker);
     };
   }, [request, asks]);
 

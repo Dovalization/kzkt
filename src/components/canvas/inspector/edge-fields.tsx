@@ -5,6 +5,7 @@ import { useId } from "react";
 import { withoutEntries } from "kzkt/design/provenance";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { CutText } from "@/components/ui/cut-text";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { toPercent, toShare } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -206,7 +207,7 @@ export function CarriesLine({ options, isCarried, onCarriedChange, help }: Carri
 function CarriesBox({ requestClass, isCarried, onCarriedChange }: CarriesBoxProps) {
   const descriptionId = useLineDescription();
   return (
-    <label title={requestClass.label} className="flex min-w-0 items-center gap-1.5 text-sm">
+    <label className="flex min-w-0 items-center gap-1.5 text-sm">
       <Checkbox
         aria-describedby={descriptionId}
         checked={isCarried}
@@ -214,7 +215,7 @@ function CarriesBox({ requestClass, isCarried, onCarriedChange }: CarriesBoxProp
           onCarriedChange(requestClass.id, checked);
         }}
       />
-      <span className="min-w-0 truncate text-foreground">{requestClass.label}</span>
+      <CutText text={requestClass.label} className="min-w-0 truncate text-foreground" />
     </label>
   );
 }
