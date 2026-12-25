@@ -183,6 +183,8 @@ export const FocusAfterADelete: Story = {
     await waitFor(() => {
       expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
     });
+    await screen.findByText("Deleted");
+    await expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
 
     window.designStore?.getState().undo();
     selectTheRetriedCall();

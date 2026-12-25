@@ -23,11 +23,14 @@ interface OneTabProps {
 export function OneTab({ lockName, thing, label, children }: OneTabProps) {
   const [turn] = useState(createDesignTurn);
   const [status, setStatus] = useState<"asking" | "waiting" | "open">("asking");
+  const [hasWaited, setHasWaited] = useState(false);
 
   useEffect(() => {
     const asking = new AbortController();
     const onWaiting = () => {
-      if (!asking.signal.aborted) setStatus("waiting");
+      if (asking.signal.aborted) return;
+      setStatus("waiting");
+      setHasWaited(true);
     };
     void turn.take(lockName, { signal: asking.signal, onWaiting }).then(
       (isTaken) => {
@@ -51,13 +54,12 @@ export function OneTab({ lockName, thing, label, children }: OneTabProps) {
     [turn],
   );
 
-  if (status !== "open") {
-    // One region for both, because a screen reader says what changes in one that it knows already.
-    return (
+  return (
+    <>
+      {/* One region for each step, because a screen reader says what changes in one that it knows. */}
       <div role="status" className="contents">
-        {status === "asking" ? (
-          <BoardSkeleton label={label} />
-        ) : (
+        {status === "asking" && <BoardSkeleton label={label} />}
+        {status === "waiting" && (
           <DesignMessage
             title={`This ${thing} is already open in another tab.`}
             fault="edge"
@@ -66,8 +68,9 @@ export function OneTab({ lockName, thing, label, children }: OneTabProps) {
             Close it there, and it opens here.
           </DesignMessage>
         )}
+        {status === "open" && hasWaited && <span className="sr-only">The {thing} is open</span>}
       </div>
-    );
-  }
-  return <DesignTurnProvider turn={turn}>{children}</DesignTurnProvider>;
+      {status === "open" && <DesignTurnProvider turn={turn}>{children}</DesignTurnProvider>}
+    </>
+  );
 }
