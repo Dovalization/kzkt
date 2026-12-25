@@ -233,7 +233,11 @@ function UnreachedView({ unreached, design, host, projectPath, workspaceId }: Un
     );
   }
 
-  return <Unreachable reason={unreached.reason} gitProvider={gitProvider} host={host} />;
+  return (
+    <Unreachable reason={unreached.reason} gitProvider={gitProvider} host={host}>
+      {unpushedCommits}
+    </Unreachable>
+  );
 }
 
 /** Every repository KZKT can read on one server. */

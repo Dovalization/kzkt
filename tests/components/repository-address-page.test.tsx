@@ -66,8 +66,12 @@ describe.each(ADDRESSES)("%s that this person has no access to", (_name, address
     expect(screen.getByText(work)).toBeVisible();
   });
 
-  it("names it where nothing is connected", async () => {
-    reached.answer = { reason: "not-connected", gitProvider: "github" };
+  it.each([
+    ["nothing is connected", "not-connected"],
+    ["the connection has expired", "refused"],
+    ["the Git provider does not answer", "no-answer"],
+  ])("names it where %s", async (_when, reason) => {
+    reached.answer = { reason, gitProvider: "github" };
     await openAddress([...address]);
     expect(screen.getByText(work)).toBeVisible();
   });

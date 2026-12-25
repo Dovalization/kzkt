@@ -7,6 +7,7 @@ import { cn } from "@/shared/utils/cn";
 
 import type { ConnectionStanding } from "@/git-provider/connection-standing";
 import type { GitProvider } from "@/git-provider/identity";
+import type { ReactNode } from "react";
 
 export type UnreachableReason = Extract<ConnectionStanding["kind"], "refused" | "no-answer">;
 
@@ -14,6 +15,8 @@ interface UnreachableProps {
   reason: UnreachableReason;
   gitProvider: GitProvider;
   host: string;
+  /** Between the reason and the step, for what this browser holds of the address. */
+  children?: ReactNode;
 }
 
 const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = {
@@ -30,7 +33,7 @@ const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = 
   },
 };
 
-export function Unreachable({ reason, gitProvider, host }: UnreachableProps) {
+export function Unreachable({ reason, gitProvider, host, children }: UnreachableProps) {
   const { title, lede } = EXPLANATION[reason];
 
   return (
@@ -40,6 +43,8 @@ export function Unreachable({ reason, gitProvider, host }: UnreachableProps) {
         title={title}
         lede={`${lede} (${host})`}
       />
+
+      {children}
 
       {reason === "refused" && (
         <ConnectionLink
