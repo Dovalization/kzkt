@@ -36,6 +36,9 @@ const formatStated = (value: unknown): string => (value === undefined ? "default
  *   the explicit `removeEdge` behind it with nothing to remove.
  * - **Nodes before everything that names one.** `addEdge` and `setGroup` both
  *   refuse a reference the design does not hold.
+ * - **An edge that moved off a removed node before that node goes.** The base still
+ *   has the edge there, so the removal would take it. Its new end can be a node that
+ *   was added, so the added nodes come first of all.
  * - **`index` is never carried.** Array position is not semantic
  *   (`toCanonicalDesignForm` sorts), and a position from `afterDesign` means nothing in
  *   the document this replays onto.
@@ -195,6 +198,22 @@ export const toChangeset = (
           : `${nodeLabel(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
+  const toEdgePatchCommand = ({
+    edgeId,
+    patch,
+  }: DesignDiff["edgesChanged"][number]): LabelledCommand => ({
+    command: { op: "patchEdge", edgeId, patch },
+    label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
+  });
+  const isMovedOffRemovedNode = (edgeId: string): boolean => {
+    const edge = getEdge(base, edgeId);
+    const ends = edge ? [edge.from.nodeId, edge.to.nodeId] : [];
+    return ends.some((nodeId) => diff.nodesRemoved.includes(nodeId));
+  };
+  const moves: LabelledCommand[] = diff.edgesChanged
+    .filter(({ edgeId }) => isMovedOffRemovedNode(edgeId))
+    .map(toEdgePatchCommand);
+
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
       const edge = getEdge(afterDesign, edgeId);
@@ -207,10 +226,9 @@ export const toChangeset = (
           ]
         : [];
     }),
-    ...diff.edgesChanged.map(({ edgeId, patch }) => ({
-      command: { op: "patchEdge" as const, edgeId, patch },
-      label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
-    })),
+    ...diff.edgesChanged
+      .filter(({ edgeId }) => !isMovedOffRemovedNode(edgeId))
+      .map(toEdgePatchCommand),
   ];
 
   /*
@@ -238,8 +256,9 @@ export const toChangeset = (
         ];
 
   return [
-    ...removals,
     ...additions,
+    ...moves,
+    ...removals,
     ...settings,
     ...provenance,
     ...connections,
