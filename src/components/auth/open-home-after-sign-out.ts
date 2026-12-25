@@ -10,6 +10,9 @@ const UNSAVED_MARK = "kzkt.left-before-a-write-landed";
 
 const leaving = { begun: undefined as Promise<void> | undefined };
 
+/** Whether this page is on its way out after a sign-out. */
+export const isLeavingAfterSignOut = (): boolean => leaving.begun !== undefined;
+
 /** Whether every write landed in time. */
 const waitForWritesInTime = async (): Promise<boolean> => {
   const timer = { id: undefined as ReturnType<typeof setTimeout> | undefined };
