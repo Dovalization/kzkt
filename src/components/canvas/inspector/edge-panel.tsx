@@ -33,7 +33,7 @@ import {
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
 import { EdgeStatusSection } from "./edge-status";
-import { CompactHeader, InspectorHeader } from "./inspector-header";
+import { CompactHeader, HeaderQualifier, InspectorHeader } from "./inspector-header";
 import { NotesSection } from "./notes-section";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
@@ -575,14 +575,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             source={modeSource}
             onConfirm={confirmMode}
           />
-          {headerQualifier !== undefined && (
-            <span
-              title={headerQualifier}
-              className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
-            >
-              {headerQualifier}
-            </span>
-          )}
+          {headerQualifier !== undefined && <HeaderQualifier text={headerQualifier} />}
           <EdgeLabel edge={edge} editing={labelEditing} />
         </div>
         <SecondEdgeOffer edgeId={edge.id} />

@@ -15,7 +15,7 @@ import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository as GitProviderRepository } from "@/git-provider/repository";
@@ -24,7 +24,6 @@ import type { PullResult } from "@/workspace/storage/workspace";
 
 interface RepositoryDesignsProps {
   workspaceId: string;
-  repositoryId: string;
   origin: Repository;
   defaultBranch: string;
   /** For the links out, which are addresses rather than local ids. */
@@ -47,7 +46,6 @@ const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
 
 export function RepositoryDesigns({
   workspaceId,
-  repositoryId,
   origin,
   defaultBranch,
   repository,
@@ -64,7 +62,8 @@ export function RepositoryDesigns({
    */
   const onPull = () => {
     setIsPulling(true);
-    void pullBranch(workspaceId, repositoryId)
+    void findCloneId(workspaceId, origin)
+      .then((repositoryId) => pullBranch(workspaceId, repositoryId))
       .then((outcome) => {
         toast.add(PULL_SAID[outcome]);
         setFetchedAt(Date.now());
@@ -89,6 +88,7 @@ export function RepositoryDesigns({
     const mounted = { isCurrent: true };
 
     const list = async (): Promise<void> => {
+      const repositoryId = await findCloneId(workspaceId, origin);
       await ensureClone(workspaceId, repositoryId, origin, defaultBranch);
 
       const paths = (await listWorkingPaths(workspaceId, repositoryId)).filter(isDesignPath);
@@ -112,7 +112,7 @@ export function RepositoryDesigns({
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, repositoryId, origin, defaultBranch, fetchedAt]);
+  }, [workspaceId, origin, defaultBranch, fetchedAt]);
 
   if (listing.kind === "reading") return <DesignListSkeleton label={origin.projectPath} />;
 

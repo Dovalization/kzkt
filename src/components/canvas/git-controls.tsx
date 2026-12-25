@@ -29,7 +29,7 @@ import { BranchList } from "@/components/canvas/branch-list";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { downloadBackup } from "@/components/canvas/download-backup";
-import { useGitPanelRequest } from "@/components/canvas/git-panel-request";
+import { COMMIT_ACTION, useGitPanelRequest } from "@/components/canvas/git-panel-request";
 import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { RepositoryFailure } from "@/components/canvas/repository-failure";
 import { readRepositoryError } from "@/components/canvas/repository-origin";
@@ -151,6 +151,7 @@ const switchBranch = async (
     showFailure({
       title: { action: "Could not switch to", name, thing: "the branch" },
       ...readRepositoryError(error, repository),
+      steps: { commit: COMMIT_ACTION },
     });
   }
 };
@@ -406,16 +407,22 @@ function GitPanel({
       <PanelCardHeader {...problemBar}>
         {remote ? (
           <PopoverTitle render={<PanelCardTitle />}>
-            <a
-              href={`https://${remote.host}/${remote.projectPath}`}
-              target="_blank"
-              rel="noreferrer"
-              title={`${remote.host}/${remote.projectPath}`}
-              className="focus-ring -mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 hover:text-primary"
-            >
-              <GitProviderMark gitProvider={remote.gitProvider} className="size-4 shrink-0" />
-              <span className="truncate font-mono">{remote.projectPath}</span>
-            </a>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <a
+                    href={`https://${remote.host}/${remote.projectPath}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 focus-ring hover:text-primary"
+                  />
+                }
+              >
+                <GitProviderMark gitProvider={remote.gitProvider} className="size-4 shrink-0" />
+                <span className="truncate font-mono">{remote.projectPath}</span>
+              </TooltipTrigger>
+              <TooltipContent>{`${remote.host}/${remote.projectPath}`}</TooltipContent>
+            </Tooltip>
           </PopoverTitle>
         ) : (
           <>
@@ -603,7 +610,7 @@ function RemoteActions({ repository, isPublishReturn }: RemoteActionsProps) {
   };
 
   const onDownloadBundle = () => {
-    downloadBackup(repository);
+    downloadBackup(repository, designStore);
   };
 
   // The design as the board holds it now, with the edits not yet committed.

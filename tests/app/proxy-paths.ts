@@ -22,20 +22,34 @@ export const GATED_PATHS = [
   "/designs/unsaved/brave--otter",
   "/designs/unsavedx",
   "/scenarios/",
-  "/scenarios/checkout.fan-out/x",
   "/scenarios/..",
   "/scenarios/Checkout.fan-out",
   "/scenarios/checkout..fan-out",
   "/scenarios/.checkout",
   "/connections",
-  "/playground",
-  "/playground/checkout.fan-out",
   "/designs/github.com",
   "/designs/github.com/acme/designs",
   "/designs/github.com/acme/designs/-/checkout",
-  "/scenarios-admin",
-  "/sign-in-review",
   "/brand/kzkt-wordmark-on-light.svg",
+  "/design%73",
+  "/DESIGNS",
+  "/designs//local/ada",
+  "/Connections/",
+  "/nothing-here.txt",
+  "/playground/checkout.fan-out",
+  "/storybook",
+];
+
+/** Addresses that no route of the app answers. A visitor gets the "not found" page, with no sign-in. */
+export const UNKNOWN_PATHS = [
+  "/nothing-here",
+  "/nothing/here/at-all",
+  "/playground",
+  "/scenarios-admin",
+  "/scenarios/checkout.fan-out/x",
+  "/sign-in-review",
+  "/connect",
+  "/connect/github/elsewhere",
 ];
 
 export const OPEN_PATHS = [

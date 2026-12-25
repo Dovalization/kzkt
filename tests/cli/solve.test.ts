@@ -76,10 +76,10 @@ const rowOf = (rows: readonly NodeRow[], id: string): NodeRow => {
   return row;
 };
 
-/** The printed line of a node: it starts with the node's id. */
-const lineOf = (output: string, id: string): string => {
-  const line = output.split("\n").find((each) => each.startsWith(`  ${id} `));
-  if (line === undefined) throw new Error(`no line for ${id}`);
+/** The printed line of a node: its second cell is the node's short id. */
+const lineOf = (output: string, row: NodeRow): string => {
+  const line = output.split("\n").find((each) => each.split(/ {2,}/)[2] === row.shortId);
+  if (line === undefined) throw new Error(`no line for ${row.id}`);
   return line;
 };
 
@@ -122,7 +122,7 @@ const expectTheSolvesFigures = (output: string, text: string) => {
       0.005,
     );
 
-    const line = lineOf(output, node.id);
+    const line = lineOf(output, row);
     [row.status, row.served, row.p99, row.errors].forEach((cell) => {
       expect(line).toContain(cell);
     });
@@ -150,7 +150,7 @@ describe("kzkt solve", () => {
 
     expect(mailer.status).toBe("saturated");
     expect(mailer.served).toMatch(/^\d+ of \d+$/);
-    expect(asProse(output)).toContain("Busiest mailer (Receipt mailer), at ");
+    expect(asProse(output)).toContain("Busiest Receipt mailer, at ");
     expectTheSolvesFigures(output, text);
   });
 
@@ -197,7 +197,7 @@ describe("kzkt solve", () => {
 
     expect(rowOf(rowsFor(text), "ledger").inputs).toBe("1 measured, 1 set by you");
     expect(asProse(output)).toContain(
-      "registry default, except on ledger (1 measured, 1 set by you).",
+      "registry default, except on Order ledger (1 measured, 1 set by you).",
     );
   });
 
@@ -214,10 +214,59 @@ describe("kzkt solve", () => {
       join(ROOT, "tests/format/golden/timeline.fan-out.design.yaml"),
     ]);
     const lines = output.split("\n");
+    const text = readFileSync(
+      join(ROOT, "tests/format/golden/timeline.fan-out.design.yaml"),
+      "utf8",
+    );
 
     expect(lines.filter((line) => [...line].length > 80)).toEqual([]);
-    // The longest label gives way rather than the table.
-    expect(lineOf(output, "timelines")).toContain("…");
+    // The longest name gives way rather than the table.
+    expect(lineOf(output, rowOf(rowsFor(text), "timelines"))).toContain("…");
+  });
+
+  it("tells two nodes with one name apart by their ids, under the table", () => {
+    const text = readFileSync(CHECKOUT, "utf8")
+      .replace("label: Order records", "label: Order ledger")
+      .replace(
+        "    label: Order ledger\n    replicas: 2\n",
+        "    label: Order ledger\n    replicas: 2\n    params:\n      replicaCapacityRps: 900\n",
+      );
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
+
+    expect(asProse(output)).toContain("except on Order ledger (ledger, 1 set by you).");
+  });
+
+  describe("on a design whose ids were minted", () => {
+    const text = readFileSync(join(ROOT, "docs/case-study/black-friday-sale.design.yaml"), "utf8");
+    const { output } = solveCommand([join(ROOT, "docs/case-study/black-friday-sale.design.yaml")]);
+    const rows = rowsFor(text);
+
+    it("prints the name first and whole, and the id cut to seven characters", () => {
+      const storefront = rows.find((row) => row.name === "Storefront API");
+
+      expect(storefront?.shortId).toBe(storefront?.id.slice(0, 7));
+      expect(lineOf(output, storefront ?? rowOf(rows, ""))).toMatch(
+        /^ {2}Storefront API +[0-9a-f]{7} +healthy/,
+      );
+      expect(new Set(rows.map((row) => row.shortId)).size).toBe(rows.length);
+    });
+
+    it("names a node with no label by what it is", () => {
+      const { design } = asTheAppWould(text);
+      const unlabelled = design.nodes.filter((node) => node.label === undefined);
+
+      expect(unlabelled.length).toBeGreaterThan(0);
+      unlabelled.forEach((node) => {
+        expect(rowOf(rows, node.id).name).toBe(COMPONENT_REGISTRY.get(node.componentId)?.title);
+      });
+    });
+
+    it("names the nodes under the table, with an id only where two share a name", () => {
+      const prose = asProse(output);
+
+      expect(prose).toContain("Busiest Storefront API, at ");
+      expect(prose).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    });
   });
 
   it("paints for a terminal without moving a column", () => {
