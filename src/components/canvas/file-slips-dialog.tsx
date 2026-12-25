@@ -89,7 +89,8 @@ export function FileSlipsDialog({
   );
 }
 
-function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) {
+/** One slip with what puts it right. The import preview lists the slips of a file with it too. */
+export function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) {
   const place = getSlipPlace(slip, board);
   const { nearestName } = slip;
   const canRepair = buildSlipRepair(slip, board) !== undefined;

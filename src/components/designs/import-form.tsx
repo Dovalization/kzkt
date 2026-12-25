@@ -33,8 +33,10 @@ import { readTakenNames } from "./taken-names";
 import type { ImportSource } from "@/components/designs/detect-import-source";
 import type { ImportWay } from "@/components/designs/import-drop-area";
 import type { ImportedDesign } from "@/components/designs/import-preview";
+import type { ImportFileRead } from "@/components/designs/read-import-file";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { ImportResult } from "kzkt/design/import-result";
 
 interface SourceConfig {
@@ -120,7 +122,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
         import("kzkt/design/format/text"),
         import("kzkt/design/format/document"),
       ]);
-      const { document } = parseDesignText(designText);
+      const { document, slips } = parseDesignText(designText);
       const design = fromDesignDocument(document);
       const workload = toWorkload(document);
       const imported: ImportResult = { design, skipped: [], serviceTimes: [], untimed: [] };
@@ -128,9 +130,18 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // laid out the way an import is, rather than opening as one row.
       const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
 
-      return workload === undefined ? placed : { ...placed, workload };
+      return { ...placed, slips, ...(workload === undefined ? {} : { workload }) };
     },
   },
+};
+
+/** Why a chosen file gave nothing. Text that was read and is empty says so. */
+const formatFileFault = (name: string, kind: ImportFileRead["kind"]): string => {
+  if (kind === "unreadable") return `${name} could not be read. Choose it again.`;
+  if (kind === "damaged-gzip") {
+    return `${name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`;
+  }
+  return `${name} is empty.`;
 };
 
 interface ImportProblemProps {
@@ -263,26 +274,26 @@ export function ImportForm({ home }: ImportFormProps) {
     (file: File): void => {
       clearFaults();
       setGiven({ kind: "file", name: file.name });
-      void readImportFile(file).then(
-        (fileText) => {
-          if (fileText.trim() === "") {
-            setFileFault(`${file.name} is empty.`);
-            setGiven(NOTHING_GIVEN);
-            return;
-          }
-          setGiven({ kind: "file", name: file.name, text: fileText });
-        },
-        () => {
-          setFileFault(
-            `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
-          );
-          setGiven(NOTHING_GIVEN);
-        },
-      );
+      void readImportFile(file).then((outcome) => {
+        if (outcome.kind === "text" && outcome.text.trim() !== "") {
+          setGiven({ kind: "file", name: file.name, text: outcome.text });
+          return;
+        }
+        setFileFault(formatFileFault(file.name, outcome.kind));
+        setGiven(NOTHING_GIVEN);
+      });
     },
     [clearFaults],
   );
-  const isFileOver = useFileOverPage(handleFile);
+  const handleFolder = useCallback(
+    (name: string): void => {
+      clearFaults();
+      setFileFault(`${name} is a folder. Choose the files in it.`);
+      setGiven(NOTHING_GIVEN);
+    },
+    [clearFaults],
+  );
+  const isFileOver = useFileOverPage(handleFile, handleFolder);
 
   const handlePasteText = (): void => {
     clearFaults();
@@ -306,6 +317,15 @@ export function ImportForm({ home }: ImportFormProps) {
   const anotherFileRef = useRef<HTMLInputElement>(null);
   const handleChooseAnother = (): void => {
     anotherFileRef.current?.click();
+  };
+
+  /** Writes the repair into the text itself, so the preview and the design come from one file. */
+  const handleSlipRepair = (slip: FileSlip, written: string): void => {
+    void import("kzkt/design/format/slips").then(({ withNearestName }) => {
+      const repaired = withNearestName(text, { ...slip, nearestName: written });
+      if (given.kind === "file") setGiven({ ...given, text: repaired });
+      if (given.kind === "paste") handlePastedText(repaired);
+    });
   };
 
   /** Only ever the read that matches what was given last. */
@@ -392,7 +412,7 @@ export function ImportForm({ home }: ImportFormProps) {
             Choose another
           </Button>
         </header>
-        <ImportPreview preview={preview} />
+        <ImportPreview preview={preview} onSlipRepair={handleSlipRepair} />
         {createError && (
           <div className="border-t border-border p-3">
             <FailureMessage

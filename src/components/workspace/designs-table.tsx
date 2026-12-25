@@ -10,16 +10,12 @@ import { Noted } from "@/components/ui/noted";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { FailureAction } from "@/components/workspace/failure-action";
-import { showFailure } from "@/components/workspace/show-failure";
 import { StoreName } from "@/components/workspace/store-icon";
+import { useRepositoryRemoval } from "@/components/workspace/use-repository-removal";
 import { useStoreDesigns } from "@/components/workspace/use-store-designs";
 import { DesignExport, ForgetRepository } from "@/components/workspace/workspace-list";
-import { AppFailure } from "@/shared/errors/app-failure";
-import { readCaughtError } from "@/shared/errors/to-app-error";
 import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/format";
-import { removeRecentDesigns } from "@/workspace/storage/recent";
-import { removeRepository } from "@/workspace/storage/workspace";
 import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { StoreDesignRow } from "@/components/workspace/use-store-designs";
@@ -42,11 +38,14 @@ interface DesignRowProps {
   row: Extract<StoreDesignRow, { kind: "design" }>;
   readAtMs: number;
   onForget: (id: string, name: string) => void;
+  isRemoving: boolean;
 }
 
 interface SealedRowProps {
+  store: LocalStore;
   row: Extract<StoreDesignRow, { kind: "sealed" }>;
   onForget: (id: string, name: string) => void;
+  isRemoving: boolean;
 }
 
 interface MessageRowProps {
@@ -86,22 +85,10 @@ export function DesignsTable({ stores, showsStoreHeadings = true }: DesignsTable
 function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
   const listing = useStoreDesigns(store.workspaceId);
   const storeHref = sceneHref.localStore(store.addressSegment);
+  const { removingIds, remove } = useRepositoryRemoval(store.workspaceId, announceWorkspaceChanged);
 
   const forget = (id: string, name: string) => {
-    const handleFailure = (error: unknown) => {
-      const title = { action: "Could not remove", name, thing: "the design" };
-      showFailure({ title, error: readCaughtError(error) });
-    };
-
-    void removeRepository(store.workspaceId, id)
-      .then((isGone) => {
-        if (!isGone) throw new AppFailure("storage-failed");
-
-        // A repository that has left this browser is not somewhere anybody was recently.
-        removeRecentDesigns(store.workspaceId, id);
-        announceWorkspaceChanged();
-      })
-      .catch(handleFailure);
+    remove(id, { action: "Could not remove", name, thing: "the design" });
   };
 
   // The list reads the store again each time that it is told of a change.
@@ -144,24 +131,32 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
         </MessageRow>
       )}
       {listing.kind === "read" &&
-        listing.rows.map((row) =>
-          row.kind === "design" ? (
+        listing.rows.map((row) => {
+          const isRemoving = removingIds.has(row.repository.repository.id);
+          return row.kind === "design" ? (
             <DesignRow
               key={`${row.repository.repository.id}:${row.design}`}
               store={store}
               row={row}
               readAtMs={listing.readAtMs}
               onForget={forget}
+              isRemoving={isRemoving}
             />
           ) : (
-            <SealedRow key={row.repository.repository.id} row={row} onForget={forget} />
-          ),
-        )}
+            <SealedRow
+              key={row.repository.repository.id}
+              store={store}
+              row={row}
+              onForget={forget}
+              isRemoving={isRemoving}
+            />
+          );
+        })}
     </tbody>
   );
 }
 
-function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
+function DesignRow({ store, row, readAtMs, onForget, isRemoving }: DesignRowProps) {
   const href = useDesignHref(row.repository, row.design, store);
   const editedNote =
     row.editedAtMs === undefined ? undefined : describeChangedAt(row.editedAtMs, readAtMs);
@@ -195,16 +190,21 @@ function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
       <td className="py-3 text-muted-foreground tabular-nums">{editedAt}</td>
       <td className="py-3 text-muted-foreground tabular-nums">{nodeCount}</td>
       <td className="py-3 pr-2">
-        <span className="flex justify-end gap-0.5">
+        <span className="flex items-center justify-end gap-0.5">
           <DesignExport repository={row.repository} design={row.design} store={store} />
-          <ForgetRepository repository={row.repository} onForget={forget} />
+          <ForgetRepository
+            store={store}
+            repository={row.repository}
+            onForget={forget}
+            isRemoving={isRemoving}
+          />
         </span>
       </td>
     </tr>
   );
 }
 
-function SealedRow({ row, onForget }: SealedRowProps) {
+function SealedRow({ store, row, onForget, isRemoving }: SealedRowProps) {
   const forget = (id: string) => {
     onForget(id, row.repository.repository.name);
   };
@@ -221,7 +221,12 @@ function SealedRow({ row, onForget }: SealedRowProps) {
       <td className="py-3 font-mono text-muted-foreground">{MISSING_FIGURE}</td>
       <td className="py-3 pr-2">
         <span className="flex justify-end">
-          <ForgetRepository repository={row.repository} onForget={forget} />
+          <ForgetRepository
+            store={store}
+            repository={row.repository}
+            onForget={forget}
+            isRemoving={isRemoving}
+          />
         </span>
       </td>
     </tr>
