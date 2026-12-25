@@ -20,7 +20,7 @@ import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { findFocusForSelection } from "./find-selection-actions";
 import { useFindings } from "./findings-provider";
-import { FixAction } from "./fix-action";
+import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
@@ -195,7 +195,8 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
   const isFindingBadge = badge.severity !== undefined;
   const { pressable } = context;
   const rule = pressable && rules.find((each) => each.id === pressable.ruleId);
-  const hasFix = isFindingBadge && rule?.fix !== undefined;
+  const isFixOffered = pressable !== undefined && getFixLabel(rule, pressable) !== undefined;
+  const hasFix = isFindingBadge && isFixOffered;
 
   return (
     <div className="flex flex-col">

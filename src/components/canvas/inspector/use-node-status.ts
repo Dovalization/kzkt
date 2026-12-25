@@ -14,6 +14,7 @@ import {
   formatUtilisationReading,
   STATUS_LABEL,
 } from "./status";
+import { useNoEndValue } from "./use-no-end-value";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -30,6 +31,7 @@ export const useNodeStatus = (
 ) => {
   const solution = useSolution();
   const { design, workload } = useSolveInput();
+  const noEndValue = useNoEndValue(node.id);
 
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
@@ -62,6 +64,7 @@ export const useNodeStatus = (
   const readings =
     state &&
     buildNodeReadings(component.archetype, state, {
+      noEndValueReason: noEndValue?.reason,
       ...(hasSources && {
         sources: buildReadingSources({
           node,
@@ -93,6 +96,7 @@ export const useNodeStatus = (
       hasNoAnswers: state !== undefined && hasNoAnswers(state),
       failedShare,
       cause,
+      neverSettlesReason: noEndValue?.unsettled === "loop" ? noEndValue.reason : undefined,
     },
   };
 };

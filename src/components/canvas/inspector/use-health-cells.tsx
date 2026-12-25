@@ -50,7 +50,7 @@ import {
   type ImpactOutcome,
 } from "./health-card-words";
 import { PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
-import { FAILING_LABEL, STATUS_LABEL } from "./status";
+import { FAILING_LABEL, NEVER_SETTLES_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { ClassAboveItsLimit } from "./status";
@@ -75,6 +75,8 @@ export interface HealthCellsInput {
   failedShare: string | undefined;
   /** Why the node has this status, when the figure beside it does not say so. */
   cause: NodeCause | undefined;
+  /** Why the node's figures have no end value, on a loop whose load never settles. */
+  neverSettlesReason?: string | undefined;
   blastRadius: BlastRadiusWork;
 }
 
@@ -221,7 +223,7 @@ const buildNowCell = (input: NowCellInput): HealthCellWords => {
 /** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
 const withCause = (
   now: HealthCellWords,
-  { failedShare, cause, status, limits }: NowCellInput,
+  { failedShare, cause, status, limits, neverSettlesReason }: NowCellInput,
   design: Design,
   explanation: string | undefined,
 ): HealthCellWords => {
@@ -229,7 +231,8 @@ const withCause = (
     <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
   );
   const causeWords = cause && toNodeCauseWords(cause);
-  const name = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
+  const failedName = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
+  const name = neverSettlesReason ? `${NEVER_SETTLES_LABEL}. ${neverSettlesReason}` : failedName;
 
   return {
     ...now,
@@ -239,6 +242,13 @@ const withCause = (
       tone: STATUS_COLOUR.saturated,
       figure: failure,
       caption: "errors",
+    }),
+    ...(neverSettlesReason && {
+      label: NEVER_SETTLES_LABEL,
+      isFailing: true,
+      tone: STATUS_COLOUR.saturated,
+      figure: renderMuted("—"),
+      caption: "",
     }),
     name: causeWords ? `${name}, ${formatCause(causeWords, design)}` : name,
     cause: causeWords && <CauseLine {...causeWords} />,

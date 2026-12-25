@@ -49,6 +49,28 @@ const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined)
 const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
   labelsOf(node, archetype).slice(1);
 
+describe("a card whose load never settles", () => {
+  it("leads with never settles, in red, and shows its answers as a muted dash", () => {
+    const rows = buildBodyRows(state(), "service", { unsettled: "loop" });
+
+    expect(rows[0]).toEqual({ label: "never settles", isFailing: true });
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+
+  it("shows a muted dash on a node that waits on the loop, and keeps its replicas", () => {
+    const rows = buildBodyRows(state(), "service", { unsettled: "waits" });
+
+    expect(rows[0]).toEqual({ label: "replicas" });
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+
+  it("shows a muted dash for the wait of a client that calls into the loop", () => {
+    const rows = buildBodyRows(state(), "client", { hasFixedReplicas: true, unsettled: "waits" });
+
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+});
+
 describe("a card whose replicas nobody sets", () => {
   const fixed = { hasFixedReplicas: true };
 

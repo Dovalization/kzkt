@@ -231,7 +231,7 @@ function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
     />
   );
 
-  const fixLabel = getFixLabel(rule);
+  const fixLabel = getFixLabel(rule, finding);
   if (fixLabel === undefined) return severity;
 
   return (
@@ -277,7 +277,7 @@ export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  */
 export function IssueRow({ finding, onShow, reach }: IssueRowProps) {
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
-  const fixLabel = getFixLabel(rule);
+  const fixLabel = getFixLabel(rule, finding);
   // The row's wrench owns the fix, so its dialog outlives the popover that also offers it.
   const fixRef = useRef<HTMLButtonElement>(null);
   const handleFix = () => {
