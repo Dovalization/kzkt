@@ -53,10 +53,10 @@ const BAR_TONE: Record<Tone, string> = {
 /** The ring of a card takes the tone of its first bar. */
 const RING_OF_FIRST_BAR = [
   "ring-border",
-  "has-[>[data-tone=warning]:first-child]:ring-warning/50",
-  "has-[>[data-tone=status-shedding]:first-child]:ring-status-shedding/50",
-  "has-[>[data-tone=status-saturated]:first-child]:ring-status-saturated/50",
-  "has-[>[data-tone=status-down]:first-child]:ring-status-down/50",
+  "has-[>[data-tone=warning]:first-child]:ring-warning/45",
+  "has-[>[data-tone=status-shedding]:first-child]:ring-status-shedding/45",
+  "has-[>[data-tone=status-saturated]:first-child]:ring-status-saturated/45",
+  "has-[>[data-tone=status-down]:first-child]:ring-status-down/45",
 ];
 
 /** A title bar, a body, and a foot when there is a reason to give. */
@@ -168,7 +168,7 @@ export function PanelCardSection({
       className={cn("flex flex-col gap-2 not-first:pt-1", className)}
       {...props}
     >
-      <p className="leading-5 font-semibold text-foreground">{heading}</p>
+      <h3 className="leading-5 font-semibold text-foreground">{heading}</h3>
       {children}
     </div>
   );

@@ -33,7 +33,7 @@ export const LongestStarter: Story = {
   play: async ({ canvas }) => {
     const nodeCount = longest.starter?.nodes.length ?? 0;
 
-    await expect(canvas.getAllByTitle(/.+/)).toHaveLength(nodeCount);
+    await expect(canvas.getAllByRole("img")).toHaveLength(nodeCount);
     await expect(canvas.getByText(`${String(nodeCount)} nodes`)).toBeVisible();
   },
 };
@@ -42,7 +42,7 @@ export const LongestStarter: Story = {
 export const WithoutAStarter: Story = {
   args: { scenario: withoutStarter },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByTitle(/.+/)).toHaveLength(1);
+    await expect(canvas.getAllByRole("img")).toHaveLength(1);
     await expect(
       canvas.getByText("Starts with only the client: you build the rest."),
     ).toBeVisible();

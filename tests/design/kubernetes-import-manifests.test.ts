@@ -368,6 +368,20 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
     });
   });
 
+  it("marks the component where the image has a product only in its name, and not where it is one", () => {
+    const read = (image: string) =>
+      importManifests(
+        createIdFactory(),
+        ORDERS_DB.replace("image: postgres:16", `image: ${image}`),
+      ).design.nodes.find(({ componentId }) => componentId === "sql-store")?.provenance;
+
+    expect(read("postgres:16")).toEqual({ replicas: { source: "derived" } });
+    expect(read("example/postgres-exporter:1")).toEqual({
+      componentId: { source: "assumed" },
+      replicas: { source: "derived" },
+    });
+  });
+
   it("makes a call between two services synchronous, and marks the mode as assumed", () => {
     const design = imported(service("frontend", { CART_ADDR: "cart:8080" }), service("cart"));
 
@@ -496,6 +510,25 @@ describe("importManifests gives the client one front door (A50)", () => {
     expect(others).toEqual([]);
     expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("admin");
     expect(entry).not.toHaveProperty("provenance");
+  });
+
+  describe("with an Ingress that has a default backend", () => {
+    const withDefault = (ingress: string, name: string) =>
+      ingress.replace("spec:\n", `spec:\n  defaultBackend:\n    service:\n      name: ${name}\n`);
+    const documents = [service("worker"), service("api", { WORKER_ADDR: "worker:8080" })];
+    const listDoors = (ingress: string) => {
+      const design = imported(...documents, service("admin"), ingress);
+      return clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId));
+    };
+
+    it("enters there where no rule names a Service", () => {
+      const [head = ""] = ingressTo("unused").split("  rules:");
+      expect(listDoors(withDefault(head, "admin"))).toEqual(["admin"]);
+    });
+
+    it("enters at the Service of a rule, where one names it", () => {
+      expect(listDoors(withDefault(ingressTo("worker"), "admin"))).toEqual(["worker"]);
+    });
   });
 
   it.each(["LoadBalancer", "NodePort"])(
