@@ -45,6 +45,14 @@ describe("the edits that are not on disk", () => {
     expect(unwritten.hasAny()).toBe(true);
   });
 
+  it("are there where another log starts with no edit, such as moved cards that were kept", () => {
+    const { design, nodeId, workload, store, unwritten } = mount();
+    const layout = { ...design.layout, [nodeId]: { x: 4321, y: 88 } };
+    store.getState().replay({ ...design, layout }, workload, []);
+
+    expect(unwritten.hasAny()).toBe(true);
+  });
+
   it("stay so when a write from before another version ends after it", () => {
     const { design, workload, store, unwritten, setLabel, findLabel } = mount();
     setLabel("one");
