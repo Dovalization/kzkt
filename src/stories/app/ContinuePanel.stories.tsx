@@ -38,6 +38,16 @@ const fileTitled = (title: string): string => {
   return buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
 };
 
+/** A design file with this title and description. */
+const fileDescribed = (title: string, description: string): string => {
+  const design = {
+    ...buildSeedDesign(() => crypto.randomUUID()),
+    title,
+    meta: { description },
+  };
+  return buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+};
+
 /** One design in its own repository, opened `ageMinutes` before the others. */
 const seedOpened = async (
   store: LocalStore,
@@ -126,5 +136,42 @@ export const NamedByTheFile: Story = {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await expect(cells[0]).toHaveTextContent("untitled");
     await expect(cells[1]).toHaveTextContent("broken");
+    await expect(cells[1]).toHaveTextContent("This design cannot be read");
+  },
+};
+
+/**
+ * The description of a design stands under its title while the card has the keyboard focus, and
+ * the place it is kept is named beside its icon.
+ */
+export const DescriptionWithTheFocus: Story = {
+  args: {
+    stores: [toAccountStore({ accountId: "story-continue-description", login: "ada" })],
+    allDesignsHref: "/designs",
+  },
+  beforeEach: async ({ args }) => {
+    const [store] = args.stores;
+    if (store === undefined) return;
+    await seedOpened(
+      store,
+      "search",
+      0,
+      fileDescribed("Search rebuild", "Can the cache go in front?"),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const card = await canvas.findByRole("link", { name: /Search rebuild/ });
+    const description = await canvas.findByText("Can the cache go in front?");
+    await expect(description).toHaveStyle({ opacity: "0" });
+
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(card).toHaveFocus();
+    await waitFor(() => expect(description).toHaveStyle({ opacity: "1" }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+        "My local designs",
+      ),
+    );
   },
 };
