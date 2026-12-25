@@ -1,3 +1,5 @@
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
+
 import { getNodeDisplayName } from "../design/display-name";
 import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
 
@@ -195,7 +197,7 @@ const buildNodeRow = (
     shortId,
     // A solve that did not converge says only where the load grows, which is what throughput shows.
     // Its status, utilisation, p99 and errors would read as figures, and they are not.
-    status: isConverged ? state.status : "—",
+    status: isConverged ? STATUS_LABEL[state.status] : "—",
     utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,

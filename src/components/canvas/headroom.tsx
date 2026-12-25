@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { formatRps } from "kzkt/simulation/figure-format";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { ChevronRight, Lightbulb } from "lucide-react";
@@ -84,7 +85,7 @@ const describeLimitReached = (
   shedAbove: number | undefined,
 ): string => {
   if (status === "down") return "No replicas running";
-  if (status === "queueing") return "Thread pool full";
+  if (status === "queueing") return STATUS_LABEL.queueing;
   if (status === "limited") return "Rate limit reached";
   if (status === "shedding" && shedAbove !== undefined) {
     return `Refuses above ${formatUtilisation(shedAbove)}`;
@@ -116,7 +117,7 @@ const describeFirstLimit = (
   if (point.status === "shedding" && shedAbove !== undefined) {
     return `refuses above ${formatUtilisation(shedAbove)}`;
   }
-  if (point.status === "queueing") return "thread pool full";
+  if (point.status === "queueing") return STATUS_LABEL.queueing.toLowerCase();
   if (point.status === "down") return "no replicas running";
 
   return "capacity reached";

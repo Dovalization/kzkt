@@ -163,7 +163,7 @@ export function IssuesPanel() {
 
     return (
       <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing to report. No rule fired against this design at the traffic it is carrying.
+        No issues at the current traffic.
       </p>
     );
   }

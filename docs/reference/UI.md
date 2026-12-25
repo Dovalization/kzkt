@@ -45,7 +45,7 @@ That argument still stands, so the motion is bought back deliberately — see §
 | Surface          | What it is                 | Rule                                               |
 | ---------------- | -------------------------- | -------------------------------------------------- |
 | The board        | Pixi, world space          | Draws a resolved `BoardViewState` and nothing else |
-| The frame        | React, shadcn `base-nova`  | Inspector, panels, findings, header                |
+| The frame        | React, shadcn `base-nova`  | Inspector, panels, issues, header                  |
 | The bottom panel | Tabs over the board's foot | Overlays the canvas; never takes its height        |
 | The inspector    | Right, over the board      | Overlays the canvas; never takes its width         |
 
@@ -115,7 +115,7 @@ surface and redraws every node, and until the surface catches up the grid stops 
 old edge was. A panel that never takes the space cannot leave a hole in it.
 
 **The board holds still when the Issues list changes the panel height.** The list grows and
-shrinks with the findings, and the traffic slider moves the findings. The board refits only
+shrinks with the issues, and the traffic slider moves the issues. The board refits only
 when the user opens, closes or collapses the panel, or picks another tab. A refit under a drag zooms the board while the hand is on it.
 
 **The inspector scrolls, and a fade shows when more lies below.** The inspector keeps its
@@ -709,7 +709,7 @@ discovered again.
 
 **Do not take: sockets that refuse.** Blender's are typed and coloured, and an incompatible
 link is rejected. Invariant 7 is the opposite and deliberately so — `accepts` RANKS and never
-forbids, so a questionable topology gets a rule finding rather than a hard stop. The COLOUR is
+forbids, so a questionable topology gets a rule issue rather than a hard stop. The COLOUR is
 takeable; the refusal is not.
 
 **Licence:** GPL. Direction only; no code.
@@ -719,7 +719,7 @@ takeable; the refusal is not.
 **Take:** the frame is largely this already, and deliberately. A bottom panel with tabs
 (Problems / Output ↔ Issues / History), a status bar carrying the branch and the error and
 warning counts, a palette on `Cmd+Shift+P`, which lists components. The Problems panel's grouping by subject
-with a severity glyph and a jump to the source is exactly what the findings list does.
+with a severity glyph and a jump to the source is exactly what the issues list does.
 
 **Take next:** the way a panel is a _place_ rather than a mode — you can leave Problems open
 while you work — and the peek widget, which shows a thing in context without navigating away.
@@ -738,7 +738,7 @@ error rate, one at a time, with the legend saying which. Also the speed control 
 / 2× / 3×) as a first-class object rather than a hidden setting.
 
 **Do not take:** the advisors. Anthropomorphised critics who interrupt are precisely the
-nagging `docs/evidence/design-doc.md` rules out — a finding states a fact and offers a repair, and says
+nagging `docs/evidence/design-doc.md` rules out — an issue states a fact and offers a repair, and says
 nothing when there is nothing wrong.
 
 **Licence:** commercial. Direction only.
@@ -799,7 +799,7 @@ _Written 2026-09-07, before the repairs in `docs/evidence/scope-edge-placement.m
 
 **Scope: layout only.** Where a card sits, which face a line leaves by, where it bends,
 what moves when you move something. Nothing here is about the simulation — not a number,
-not a status, not a finding. A story that needs the solver to be right is in the wrong
+not a status, not an issue. A story that needs the solver to be right is in the wrong
 file.
 
 **The user these are written for** runs the system they are drawing. They arrive with a
@@ -1363,7 +1363,7 @@ up to two. The rules below say where the board draws them.
    vertical run, a plate can cover the short part of its own line just above its badge slot.
 2. **L2. A label never covers another line, another label, a badge on an edge, the open footer
    of a card, or the text of a card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
-   is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
+   is a disc that shows an issue or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
 3. **L3. A label sits at the badge slot of its edge, the apex where the first badge goes.** On
@@ -1505,7 +1505,7 @@ The inspector shows three groups, in this order:
      "no replicas running". Else it is the issues of the node, as "2 issues" with the icon of the
      worst severity, dotted. That name opens the issues with their fixes. Else it is "over its
      capacity" for a saturated node, and "no issues" for the other nodes.
-   - A scenario hides its findings. There the line has no words, because "no issues" can be
+   - A scenario hides its issues. There the line has no words, because "no issues" can be
      false there.
    - A node with no traffic and a node that is down have nothing to measure. Their bar and their
      figures fold away in 200 ms, and at once with reduced motion. The part that folds takes no
@@ -1905,7 +1905,7 @@ An empty field shows its placeholder, such as "none", and no unit.
 ### 8.7 Names, not identifiers
 
 The frame shows titles and labels. An id shows only where a person copies it: in a tooltip, or
-with a "copy id" control. A rule id is not in a finding row. The Why panel maps each term of the
+with a "copy id" control. A rule id is not in an issue row. The Why panel maps each term of the
 engine to its title in the app. The engine and the CLI output keep their own labels.
 
 ### 8.8 Case and symbols
