@@ -52,12 +52,15 @@ import {
   type WorkspaceRepository,
 } from "@/workspace/workspace";
 
-/** A directory is a repository when it has a `.git` in it, and not before. */
+/**
+ * A directory is a repository when git has a `HEAD` in it, and not before. A push that ends after the
+ * removal of its repository writes its refs into an empty folder, and that is not one.
+ */
 export const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
   return await fs
-    .stat(`${toRepositoryRoot(id)}/.git`)
-    .then((stats) => stats.isDirectory())
+    .stat(`${toRepositoryRoot(id)}/.git/HEAD`)
+    .then((stats) => stats.isFile())
     .catch(orWhenMissing(false));
 };
 

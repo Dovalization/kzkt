@@ -18,6 +18,7 @@ import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import {
   isRepository,
+  readRepositories,
   removeClosedRepository,
   removeRepository,
 } from "@/workspace/storage/workspace";
@@ -221,5 +222,18 @@ describe("a repository that somebody removes", () => {
     await removeClosedRepository(workspaceId, id);
     reading.mockRestore();
     expect(await isRepository(workspaceId, id)).toBe(false);
+  });
+});
+
+describe("the folder that a push leaves when it ends after the removal", () => {
+  it("is not a repository, and the list still has the others", async () => {
+    const workspaceId = await seed(LOCAL_ID);
+    const disk = getWorkspaceFilesystem(workspaceId).promises;
+    await disk.mkdir("/left-over");
+    await disk.mkdir("/left-over/.git");
+    await disk.mkdir("/left-over/.git/refs");
+
+    const found = await readRepositories(workspaceId);
+    expect(found.map(({ repository }) => repository.id)).toEqual([LOCAL_ID]);
   });
 });
