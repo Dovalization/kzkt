@@ -1818,7 +1818,8 @@ board finds that wait, and each caller serves its threads over its own hold and 
   exact answer in §9.4. That is the margin that a ceiling keeps below a step.
 - The p50 of each caller is within 4% of the event simulation, except for `b` in
   `shared-store-narrow`, at −9%, and for the two rows of `shared-store-quiet`, at −8%. The
-  board adds the wait, which is a mean, to both quantiles of a caller that it does not hold back. The wait in the event simulation has a spread.
+  board adds the wait, which is a mean, to both quantiles of a caller that it does not
+  hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
 - `shared-store-unequal` was the case of item 26 of §8. The store refuses half of the calls, and a
@@ -2014,7 +2015,7 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 | Figure                                              | Strongest check today                                                                      | Known error                                                                                                                                                             | Where                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07% there. With parallel calls it is too high: +26% with three calls, and +68% on a tree of 364 services (§8 item 20)                                                | §9.4, §9.2             |
-| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate: the shed threshold (assumption 5 of §9.1). −100% for a rare call that fails, as a fan-out (T1). In `stall` it answers all, not 0            | §9.2                   |
+| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate: the shed threshold (§9.1). −100% for a rare call that fails, as a fan-out (T1). In `stall` it answers all, and the simulation 0             | §9.2                   |
 | The error share                                     | The event simulation                                                                       | 10 points high at a node at its rate. 5 points low at a full pool with parallel calls. 100 points low in `stall`, and 90 high for a rare call that fails (T1)           | §9.2                   |
 | The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board's figures are within 3 points of the formula's at 16 and 64 servers (§9.5) | §2.3, §9.5             |
 | The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9 with many servers. With few servers or few threads: p50 up to 56% high, p99 from 11% low to 53% high                                             | §9.2, the control rows |
