@@ -30,6 +30,7 @@ edges:
     carries:
       - browse
     fanout: 1
+    timeoutMs: 144
   api-orders:
     from:
       nodeId: api
@@ -39,6 +40,7 @@ edges:
     carries:
       - buy
     fanout: 1
+    timeoutMs: 256
   catalogue-orders:
     from:
       nodeId: catalogue
@@ -48,6 +50,7 @@ edges:
     carries:
       - browse
     fanout: 1
+    timeoutMs: 128
   client-edge:
     from:
       nodeId: client
@@ -62,6 +65,7 @@ edges:
       nodeId: api
     mode: sync
     fanout: 1
+    timeoutMs: 436
 workload:
   rps: 400
   requestClasses:

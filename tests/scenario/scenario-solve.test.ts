@@ -44,7 +44,7 @@ describe("solving the feed scenario", () => {
     // The base-rate floor of the components on the path, not a design fault:
     // nothing is over capacity at 1x. It was exactly zero while this scenario
     // seeded a lone client, which had no path to have a floor.
-    expect(result.system.errorRate).toBeCloseTo(0.000472, 6);
+    expect(result.system.errorRate).toBeCloseTo(0.000486, 6);
     expect(isConverged(result)).toBe(true);
   });
 

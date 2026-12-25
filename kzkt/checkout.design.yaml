@@ -51,6 +51,7 @@ edges:
       nodeId: orders
     mode: sync
     fanout: 1
+    timeoutMs: 4920
   history-ledger:
     from:
       nodeId: history
@@ -60,6 +61,7 @@ edges:
     carries:
       - browse
     fanout: 1
+    timeoutMs: 1040
   notify-mailer:
     from:
       nodeId: notify
@@ -76,6 +78,7 @@ edges:
     carries:
       - browse
     fanout: 1
+    timeoutMs: 1056
   orders-ledger:
     from:
       nodeId: orders

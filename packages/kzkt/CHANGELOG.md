@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The starters and the template give their calls a timeout**, the value that the fix of the board
+  suggests. The calls of a client and of "The checkout that retries itself down" have none. A call
+  that reaches its timeout fails, so error rates under heavy traffic can be higher than before.
 - **Two new rules, which report and do not block in this version.**
   `timeout.shorter-than-the-response-time` fires where 1 call in 20 or more reaches its timeout and
   the target is healthy. `scale.little-capacity-left` warns on a healthy node above 80% of its

@@ -355,7 +355,8 @@ describe("a wait with no timeout on a target that is full", () => {
     const loaded: Loaded = {
       design: {
         ...starter,
-        edges: starter.edges.map((each) =>
+        // With no timeout, so that the wait on a full target has no limit.
+        edges: starter.edges.map(({ timeoutMs, ...each }) =>
           each.id === "edge-feed" ? { ...each, fanout: 5 } : each,
         ),
       },

@@ -45,6 +45,7 @@ edges:
     carries:
       - read
     fanout: 1
+    timeoutMs: 1787
   client-cdn:
     from:
       nodeId: client
@@ -71,6 +72,7 @@ edges:
       nodeId: feed
     mode: sync
     fanout: 1
+    timeoutMs: 1755
   feed-authors:
     from:
       nodeId: feed
@@ -80,6 +82,7 @@ edges:
     carries:
       - read
     fanout: 1
+    timeoutMs: 147
   feed-graph:
     from:
       nodeId: feed
@@ -89,6 +92,7 @@ edges:
     carries:
       - read
     fanout: 1
+    timeoutMs: 72
   feed-posts:
     from:
       nodeId: feed
@@ -96,6 +100,7 @@ edges:
       nodeId: posts
     mode: sync
     fanout: 1
+    timeoutMs: 78
 workload:
   rps: 4000
   requestClasses:

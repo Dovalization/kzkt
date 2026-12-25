@@ -57,12 +57,14 @@ starter:
       from: { nodeId: gateway }
       to: { nodeId: api }
       mode: sync
+      timeoutMs: 1917
       fanout: 1
     - id: api-sessions
       label: read the session
       from: { nodeId: api }
       to: { nodeId: sessions }
       mode: sync
+      timeoutMs: 16
       fanout: 1
       carries: [read]
     - id: api-ledger
@@ -70,6 +72,7 @@ starter:
       from: { nodeId: api }
       to: { nodeId: ledger }
       mode: sync
+      timeoutMs: 352
       fanout: 1
       networkMs: 70
   layout:

@@ -46,6 +46,7 @@ edges:
     carries:
       - read
     fanout: 1
+    timeoutMs: 16
     label: read the timeline
   api-tweets:
     from:
@@ -56,6 +57,7 @@ edges:
     carries:
       - post
     fanout: 1
+    timeoutMs: 256
     label: store the post
   client-api:
     from:

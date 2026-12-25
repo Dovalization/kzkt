@@ -433,18 +433,21 @@ describe("a caller in front of a full target, with one attempt (item 26 of MODEL
   );
 });
 
-/** The headline of each starter at 1×, captured on `776d95da`. No node refuses at that level. */
+/**
+ * The headline of each starter at 1×, captured on `776d95da`. No node refuses at that level. The
+ * error rates of four starters moved with their timeouts, which cut off a few calls.
+ */
 const STARTER_HEADLINES_AT_1X: Readonly<Record<string, number[]>> = {
   "checkout.fan-out": [
     1200, 0.000674654182670098, 26.0009353120065, 75.31029801018833, 117.00758459628109,
   ],
-  "feed.read-path": [4000, 0.0004718615230477841, 17, 46.708371411707596, 91],
+  "feed.read-path": [4000, 0.00048555055739232247, 17, 46.708371411707596, 91],
   "ingest.write-path": [
-    6000, 0.00079683210969984, 21.000000607487525, 55.49204456156221, 83.0000036437506,
+    6000, 0.0007968325272492171, 21.000000607487525, 55.49204456156221, 83.0000036437506,
   ],
-  "region.split": [6000, 0.0008947540261489805, 91, 131.39782000491797, 153],
+  "region.split": [6000, 0.0008963277605901266, 91, 131.39782000491797, 153],
   "timeline.fan-out": [
-    8000, 0.0005999499999999047, 24.000000000522025, 69.96775400235134, 109.0000000019576,
+    8000, 0.0006017009139001195, 24.000000000522025, 69.96775400235134, 109.0000000019576,
   ],
 };
 

@@ -82,12 +82,18 @@ const withOneReplicaEach = (design: Design): Design => ({
   nodes: design.nodes.map((node) => ({ ...node, replicas: 1, autoscale: undefined })),
 });
 
+/** The starter with no timeout on a call: the fixes of a full node need a wait that nothing limits. */
+const withoutTimeouts = (design: Design): Design => ({
+  ...design,
+  edges: design.edges.map(({ timeoutMs, ...edge }) => edge),
+});
+
 const openStarter = async (starterId: string, fix: FixOfProps, change = asIs) => {
   const scenario = buildScenarioRegistry().get(starterId);
   if (!scenario) throw new Error(`the registry should carry ${starterId}`);
   // Without its scenario, or the design is an attempt and holds its issues back.
   const design = { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
-  return openPreview(change(design), scenario.workload, fix);
+  return openPreview(change(withoutTimeouts(design)), scenario.workload, fix);
 };
 
 describe("what a fix does to the issue of its window", () => {

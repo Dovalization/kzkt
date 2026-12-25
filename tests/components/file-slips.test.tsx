@@ -30,7 +30,11 @@ import type { DesignStore } from "@/design/store";
 
 /** A design file that somebody edited by hand, opened on the board. */
 
-const TEMPLATE = readFileSync("designs-template/shop.design.yaml", "utf8");
+// With no timeout on a call, so that a slip can be the only line that states one.
+const TEMPLATE = readFileSync("designs-template/shop.design.yaml", "utf8").replaceAll(
+  /^ {4}timeoutMs: \d+\n/gm,
+  "",
+);
 const EDGE = "      nodeId: edge\n    mode: sync\n";
 const NODE = "    label: Shop API\n    replicas: 3\n";
 const ENTRY = "      label: Buy\n      entryNodeId: client";

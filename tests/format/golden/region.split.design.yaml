@@ -31,6 +31,7 @@ edges:
     mode: sync
     fanout: 1
     networkMs: 70
+    timeoutMs: 352
     label: every read and every write
   api-sessions:
     from:
@@ -41,6 +42,7 @@ edges:
     carries:
       - read
     fanout: 1
+    timeoutMs: 16
     label: read the session
   client-gateway:
     from:
@@ -56,6 +58,7 @@ edges:
       nodeId: api
     mode: sync
     fanout: 1
+    timeoutMs: 1917
 groups:
   legacy:
     label: Legacy region
