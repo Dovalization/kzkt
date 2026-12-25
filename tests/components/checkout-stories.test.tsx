@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { buildStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { openFrame } from "./checkout-frame";
+import { setFocusShown } from "./focus-shown";
 
 /**
  * Stories of `docs/reference/JOURNEYS.md` that need the whole frame and no page: an edit in one place,
@@ -388,6 +389,10 @@ describe("a finding on the starter of a scenario", () => {
 });
 
 describe("the focus of a line of Issues that goes away", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const openIssues = async () => {
     const starter = buildScenarioRegistry().get("checkout.fan-out");
     if (!starter) throw new Error("the corpus should have checkout.fan-out");
@@ -407,6 +412,7 @@ describe("the focus of a line of Issues that goes away", () => {
 
   it("goes to the tab after its fix", async () => {
     const { frame, fix } = await openIssues();
+    setFocusShown(true);
     act(() => {
       fix.focus();
     });
@@ -419,13 +425,20 @@ describe("the focus of a line of Issues that goes away", () => {
     await expectIssuesTab();
   });
 
+  it("goes to no control after its fix with the mouse, so the keys of the board work", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(false);
+    await frame.user.click(fix);
+    await frame.user.click(await screen.findByRole("button", { name: /^Apply / }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.body).toHaveFocus();
+  });
+
   it("goes to the tab after its edges are deleted", async () => {
     const { frame, fix } = await openIssues();
-    // After a click of another test, jsdom says of each focus that it does not show.
-    const { matches } = Element.prototype;
-    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector) {
-      return selector === ":focus-visible" || matches.call(this, selector);
-    });
+    setFocusShown(true);
     act(() => {
       fix.focus();
     });
@@ -437,7 +450,6 @@ describe("the focus of a line of Issues that goes away", () => {
       dispatch({ op: "batch", label: "deleted edges", commands }, "deleted edges");
     });
     await expectIssuesTab();
-    vi.restoreAllMocks();
   });
 });
 

@@ -197,6 +197,48 @@ export const FocusAfterADelete: Story = {
   },
 };
 
+const expectTheBoardKeys = async ({ userEvent }: BrowserInput): Promise<void> => {
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  const before = countNodes();
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await waitFor(() => {
+    expect(window.interactionStore?.getState().selection.nodes.size).toBe(before);
+  });
+  await userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
+  await expectNodes(before * 2);
+};
+
+/** With the mouse the page has the focus after a window, so the keys of the board work at once. */
+export const BoardKeysAfterAWindowWithTheMouse: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const { userEvent } = input;
+    const title = canvasElement.querySelector<HTMLElement>("header h1 button");
+    if (!title) throw new Error("the header should show the title");
+    await userEvent.click(title);
+    const dialog = within(await screen.findByRole("dialog", { name: "Title and location" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expectTheBoardKeys(input);
+    window.designStore?.getState().undo();
+
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [wrench] = await issues.findAllByRole(
+      "button",
+      { name: /^Preview fix for/ },
+      { timeout: 10_000 },
+    );
+    if (!wrench) throw new Error("an issue should offer a fix");
+    await userEvent.click(wrench);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Apply / }, { timeout: 10_000 }),
+    );
+    await expectTheBoardKeys(input);
+  },
+};
+
 /** The fix takes its line out of the list, and the next Tab goes on from the list. */
 export const FocusAfterAFix: Story = {
   play: async ({ canvasElement }) => {

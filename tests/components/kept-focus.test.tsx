@@ -5,6 +5,8 @@ import { BOTTOM_PANEL_ATTRIBUTE } from "@/components/canvas/find-bottom-panel-ta
 import { INSPECTOR_TOGGLE_ATTRIBUTE } from "@/components/canvas/inspector-toggle";
 import { useKeptFocus } from "@/components/canvas/use-kept-focus";
 
+import { setFocusShown } from "./focus-shown";
+
 interface FrameProps {
   hasEdge: boolean;
 }
@@ -38,14 +40,6 @@ const loseTheEdge = async (focus: () => void) => {
   focus();
   view.rerender(<Frame hasEdge={false} />);
   await settle();
-};
-
-const { matches } = Element.prototype;
-/** jsdom guesses it from the events of the tests before, and a browser knows it. */
-const setFocusShown = (isShown: boolean) => {
-  vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector) {
-    return selector === ":focus-visible" ? isShown : matches.call(this, selector);
-  });
 };
 
 beforeEach(() => {

@@ -106,7 +106,10 @@ interface TitleAndLocationDialogProps {
   title: string;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  /** The control that opened it, which has the focus again when it closes. */
+  /**
+   * The control that has the focus again when it closes. Empty after a press with the pointer, and
+   * the board then has its keys at once.
+   */
   openerRef?: RefObject<HTMLElement | null>;
 }
 
@@ -135,6 +138,8 @@ export function TitleAndLocationDialog({
 }: TitleAndLocationDialogProps) {
   const [isSaving, setIsSaving] = useState(false);
 
+  const findFocusAfterClose = (): HTMLElement | false => openerRef?.current ?? false;
+
   /** The window stays for as long as the change is being made, so it can say how that ended. */
   const handleOpenChange = (nextIsOpen: boolean) => {
     if (!isSaving) onOpenChange(nextIsOpen);
@@ -145,7 +150,7 @@ export function TitleAndLocationDialog({
       <DialogContent
         className="flex flex-col gap-4"
         isCloseDisabled={isSaving}
-        {...(openerRef && { finalFocus: openerRef })}
+        finalFocus={findFocusAfterClose}
       >
         <DialogHeader icon={<Pencil aria-hidden />}>
           <DialogTitle>Title and location</DialogTitle>
