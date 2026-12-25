@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { cancelWorker } from "@/components/canvas/cancel-worker";
+
 import type { LandingStory } from "./landing-story";
 
 /**
@@ -18,14 +20,14 @@ export const useLandingStory = (): LandingStory | undefined => {
     });
     worker.addEventListener("message", (event: MessageEvent<LandingStory>) => {
       setStory(event.data);
-      worker.terminate();
+      cancelWorker(worker);
     });
     worker.addEventListener("error", (event) => {
       console.error("The landing story could not be solved", event.message);
-      worker.terminate();
+      cancelWorker(worker);
     });
     worker.postMessage("solve");
-    return () => worker.terminate();
+    return () => cancelWorker(worker);
   }, []);
 
   return story;

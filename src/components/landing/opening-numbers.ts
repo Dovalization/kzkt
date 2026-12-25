@@ -1,6 +1,6 @@
 import { GRID_MAJOR_EVERY } from "@/board/grid";
 
-import { GRID_ALPHA } from "./landing-frames";
+import { GROUND_GRID_PCT } from "./landing-frames";
 
 import type { Point } from "@/board/projection";
 
@@ -258,7 +258,7 @@ export const FLOOR_ALPHA = { major: 22, minor: 10 };
 
 export const GRID_LINES = {
   floor: `color-mix(in srgb, var(--canvas-grid-major) ${FLOOR_ALPHA.major}%, transparent)`,
-  floorMinor: `color-mix(in srgb, var(--canvas-grid-minor) ${GRID_ALPHA.minor}%, transparent)`,
+  floorMinor: `color-mix(in srgb, var(--canvas-grid-minor) ${GROUND_GRID_PCT.minor}%, transparent)`,
   lit: "var(--canvas-grid-major)",
   litMinor: "color-mix(in srgb, var(--canvas-grid-major) 35%, transparent)",
 };

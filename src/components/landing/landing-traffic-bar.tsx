@@ -2,35 +2,38 @@
 
 import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 
-import { useInteraction } from "@/components/canvas/interaction-provider";
-import { useSolution } from "@/components/canvas/solution-provider";
+import { useSolution, useSolveInput } from "@/components/canvas/solution-provider";
 import { BACKGROUND_TONE } from "@/shared/lib/colours";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { BAR_STYLE } from "./landing-frames";
+import { BAD_SHARE } from "./landing-story";
 
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
-/** The bar's scale, as multiples of today's traffic, and the marks along it. */
-const RAIL_MAX = 8;
-const RAIL_MARKS = [0, 1, 2, 4, 6, 8];
-/** A failure share the bar calls out in red. */
-const BAD_SHARE = 0.01;
-
-const toRailShare = (factor: number) =>
-  `${((Math.min(factor, RAIL_MAX) / RAIL_MAX) * 100).toFixed(2)}%`;
+/** The marks along the rail, as multiples of today's traffic, for each place the rail can end. */
+const RAIL_MARKS: Record<number, readonly number[]> = {
+  8: [0, 1, 2, 4, 6, 8],
+  16: [0, 2, 4, 8, 12, 16],
+};
 
 interface LandingTrafficBarProps {
   points: readonly BreakingPoint[];
+  /** The traffic at the rail's right end, as a multiple of today's. */
+  railEnd: number;
 }
 
 /**
  * The traffic, read off the live solve: how much, where the next part gives way, and what share of
- * requests fails. Compact and centred, at most 740 pixels wide.
+ * requests fails. Every figure is the same solve's, so the traffic never stands beside the
+ * failures of the traffic before it. Compact and centred, at most 740 pixels wide.
  */
-export function LandingTrafficBar({ points }: LandingTrafficBarProps) {
-  const trafficFactor = useInteraction((state) => state.trafficFactor);
+export function LandingTrafficBar({ points, railEnd }: LandingTrafficBarProps) {
+  const toRailShare = (factor: number) =>
+    `${((Math.min(factor, railEnd) / railEnd) * 100).toFixed(2)}%`;
+  const marks = RAIL_MARKS[railEnd] ?? [0, railEnd];
+  const trafficFactor = useSolveInput().trafficFactor ?? 1;
   const solution = useSolution();
   const errorRate = solution.system.errorRate;
   const isBad = errorRate >= BAD_SHARE;
@@ -57,7 +60,7 @@ export function LandingTrafficBar({ points }: LandingTrafficBarProps) {
       </div>
       <div
         data-landing="traffic"
-        data-max={RAIL_MAX}
+        data-max={railEnd}
         className="relative mb-3 h-1 rounded-full bg-border"
       >
         {pinStyle && <span data-landing="pin" style={pinStyle} className={pinClass} />}
@@ -65,7 +68,7 @@ export function LandingTrafficBar({ points }: LandingTrafficBarProps) {
           style={knobStyle}
           className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
         />
-        {RAIL_MARKS.map((mark) => (
+        {marks.map((mark) => (
           <span
             key={mark}
             style={{ left: toRailShare(mark) }}

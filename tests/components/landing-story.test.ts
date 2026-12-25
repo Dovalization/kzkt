@@ -1,12 +1,18 @@
 import { formatErrorRate } from "kzkt/simulation/figure-format";
 import { solve } from "kzkt/simulation/solver";
-import { readLadder } from "kzkt/simulation/traffic-sweep";
 import { describe, expect, it } from "vitest";
 
 import { components, registryVersion } from "@/components/canvas/registry";
 import { buildLandingExample } from "@/components/landing/landing-example";
-import { buildLandingStory, STORY_SETTINGS } from "@/components/landing/landing-story";
-import { buildStopWords, QUIET_HEADLINES } from "@/components/landing/landing-story-words";
+import {
+  BAD_SHARE,
+  buildLandingStory,
+  getRailEnd,
+  type LandingStory,
+  type StoryBreak,
+  type StoryVariant,
+} from "@/components/landing/landing-story";
+import { buildStopWords } from "@/components/landing/landing-story-words";
 import { formatFactor } from "@/shared/lib/format";
 
 import type { Design } from "kzkt/design/design";
@@ -14,82 +20,192 @@ import type { Design } from "kzkt/design/design";
 const { design, workload } = buildLandingExample();
 const input = { design, workload, registryVersion, components };
 
-const solveAtStoryTraffic = (solved: Design) =>
-  solve(
-    { design: solved, workload, registryVersion, trafficFactor: STORY_SETTINGS.trafficFactor },
-    { components },
-  );
+const getErrorRateAt = (solved: Design, trafficFactor: number) =>
+  solve({ design: solved, workload, registryVersion, trafficFactor }, { components }).system
+    .errorRate;
 
-describe("the landing story", () => {
+const withCapacity = (nodeId: string, replicaCapacityRps: number): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) =>
+    node.id === nodeId ? { ...node, params: { ...node.params, replicaCapacityRps } } : node,
+  ),
+});
+
+describe("the landing story of the example as it is", () => {
   const story = buildLandingStory(input);
+  const broken = story.base.firstBreak;
   const words = buildStopWords(story);
 
-  it("reads where the example breaks first from the ladder", () => {
-    const first = readLadder({ design, workload, registryVersion }, components).points[0];
-    expect(story.base.firstBreak?.nodeId).toBe(first?.nodeId);
-    expect(story.base.firstBreak?.trafficFactor).toBe(first?.atTrafficFactor);
+  it("is told at a traffic past the first break, where a bad share of requests fails", () => {
+    expect(broken).toBeDefined();
+    expect(story.trafficFactor).toBeGreaterThan(broken?.trafficFactor ?? Infinity);
+    expect(story.base.errorRate).toBeGreaterThanOrEqual(BAD_SHARE);
+    expect(getRailEnd(story)).toBeGreaterThanOrEqual(story.trafficFactor);
   });
 
-  it("takes each failure share from a solve at the story's traffic", () => {
-    expect(story.base.errorRate).toBe(solveAtStoryTraffic(design).system.errorRate);
-    const variants = [story.replicas, story.capacity].filter((variant) => variant !== undefined);
-    expect(variants).toHaveLength(2);
-    variants.forEach((variant) => {
-      expect(variant.errorRate).toBe(solveAtStoryTraffic(variant.design).system.errorRate);
+  it("shows each stop's figure as a solve of its design at the story's traffic", () => {
+    const designs = [design, story.replicas?.design, story.capacity?.design];
+    words.forEach((stop, index) => {
+      const shown = designs[index];
+      expect(shown).toBeDefined();
+      expect(stop.figure).toBe(
+        formatErrorRate(getErrorRateAt(shown ?? design, story.trafficFactor)),
+      );
     });
   });
 
-  it("changes only the node that breaks first", () => {
-    const brokenId = story.base.firstBreak?.nodeId;
+  it("doubles the replicas, then the capacity, of the node that breaks first and of no other", () => {
+    const brokenId = broken?.nodeId;
+    const before = design.nodes.find((node) => node.id === brokenId);
     const replicated = story.replicas?.design.nodes.find((node) => node.id === brokenId);
-    expect(replicated?.replicas).toBe(STORY_SETTINGS.replicas);
-    const widened = story.capacity?.design.nodes.find((node) => node.id === brokenId);
-    const capacity = widened?.params?.replicaCapacityRps;
-    const declared = components
-      .get(widened?.componentId ?? "")
-      ?.params.find((param) => param.key === "replicaCapacityRps");
-    const original = declared?.kind === "number" ? declared.default : Number.NaN;
-    expect(capacity).toBe(original * STORY_SETTINGS.capacityRatio);
-    const untouched = (variant: Design | undefined) =>
-      variant?.nodes.filter((node) => node.id !== brokenId);
+    expect(replicated?.replicas).toBe((before?.replicas ?? 1) * 2);
+    expect(story.replicaCount).toBe(replicated?.replicas);
     const others = design.nodes.filter((node) => node.id !== brokenId);
-    expect(untouched(story.replicas?.design)).toEqual(others);
-    expect(untouched(story.capacity?.design)).toEqual(others);
+    const untouched = (variant: StoryVariant | undefined) =>
+      variant?.design.nodes.filter((node) => node.id !== brokenId);
+    expect(untouched(story.replicas)).toEqual(others);
+    expect(untouched(story.capacity)).toEqual(others);
   });
 
-  it("writes every figure of the stops from the solves", () => {
-    const [breaks, replicas, capacity] = words;
-    const first = story.base.firstBreak;
-    expect(breaks?.headline).toContain(first?.label ?? "no label");
-    expect(breaks?.sentences.join(" ")).toContain(formatFactor(first?.trafficFactor ?? 0));
-    expect(breaks?.figure).toBe(formatErrorRate(story.base.errorRate));
-    expect(replicas?.figure).toBe(formatErrorRate(story.replicas?.errorRate ?? 0));
-    expect(capacity?.figure).toBe(formatErrorRate(story.capacity?.errorRate ?? 0));
-    const next = story.capacity?.firstBreak;
-    if (next) {
-      expect(capacity?.sentences.join(" ")).toContain(formatFactor(next.trafficFactor));
-      expect(capacity?.sentences.join(" ")).toContain(next.label);
-    }
+  it("gives a store's reason only for a store", () => {
+    const saysWrites = words.some((stop) => stop.sentences.join(" ").includes("write"));
+    expect(saysWrites).toBe(
+      broken?.archetype === "datastore" && words[1]?.headline === "More replicas won't help",
+    );
+  });
+});
+
+describe("the landing story when the solver's figures move", () => {
+  it("moves its traffic past a break that moves past today's story traffic", () => {
+    const today = buildLandingStory(input);
+    const brokenId = today.base.firstBreak?.nodeId ?? "";
+    const capacity = components
+      .get(design.nodes.find((node) => node.id === brokenId)?.componentId ?? "")
+      ?.params.find((param) => param.key === "replicaCapacityRps");
+    const declared = capacity?.kind === "number" ? capacity.default : Number.NaN;
+    const moved = buildLandingStory({ ...input, design: withCapacity(brokenId, declared * 1.6) });
+    const movedBreak = moved.base.firstBreak;
+
+    expect(movedBreak).toBeDefined();
+    expect(moved.trafficFactor).toBeGreaterThan(movedBreak?.trafficFactor ?? Infinity);
+    expect(moved.trafficFactor).not.toBe(today.trafficFactor);
+    const movedWords = buildStopWords(moved);
+    movedWords.forEach((stop) =>
+      expect(stop.figureCaption).not.toContain(formatFactor(today.trafficFactor)),
+    );
+    expect(moved.base.errorRate).toBeGreaterThanOrEqual(BAD_SHARE);
+  });
+});
+
+const BREAK: StoryBreak = {
+  nodeId: "orders",
+  label: "Orders",
+  archetype: "service",
+  trafficFactor: 4.25,
+  status: "saturated",
+};
+
+const buildVariant = (errorRate: number, firstBreak: StoryBreak | undefined): StoryVariant => ({
+  design,
+  firstBreak,
+  points: [],
+  errorRate,
+});
+
+const buildStory = (changes: Partial<LandingStory> = {}): LandingStory => ({
+  trafficFactor: 5,
+  base: buildVariant(0.2, BREAK),
+  replicas: buildVariant(0.18, BREAK),
+  replicaCount: 4,
+  capacity: buildVariant(0.001, {
+    ...BREAK,
+    nodeId: "records",
+    label: "Records",
+    trafficFactor: 9,
+  }),
+  ...changes,
+});
+
+describe("the words of each stop", () => {
+  it("names the part that breaks first, the traffic where it does, and the traffic of the figure", () => {
+    const [first] = buildStopWords(buildStory({ trafficFactor: 6.5 }));
+
+    expect(first?.headline).toBe("Orders breaks first");
+    expect(first?.sentences).toEqual(["At 4.25× today's traffic, it is full."]);
+    expect(first?.figureCaption).toBe("of requests fail at 6.5×");
   });
 
-  it("follows the solver when a figure moves", () => {
-    const brokenId = story.base.firstBreak?.nodeId ?? "";
-    const stronger = {
-      ...input,
-      design: {
-        ...design,
-        nodes: design.nodes.map((node) =>
-          node.id === brokenId
-            ? { ...node, params: { ...node.params, replicaCapacityRps: 1e6 } }
-            : node,
-        ),
+  it("gives no store's reason when more replicas of another part do not help", () => {
+    const [, replicas] = buildStopWords(buildStory());
+
+    expect(replicas?.headline).toBe("More replicas won't help");
+    expect(replicas?.sentences).toEqual(["Its failures fall by less than half."]);
+    expect(replicas?.figureCaption).toBe("still fail with four replicas");
+  });
+
+  it("gives a store's reason when more replicas of a store do not help", () => {
+    const store = { ...BREAK, archetype: "datastore" as const };
+    const [, replicas] = buildStopWords(
+      buildStory({ base: buildVariant(0.2, store), replicas: buildVariant(0.18, store) }),
+    );
+
+    expect(replicas?.sentences).toEqual([
+      "Every replica has to do every write.",
+      "Another one fills up just as fast.",
+    ]);
+  });
+
+  it("says more replicas help, with their count, when they cut the failures by more than half", () => {
+    const [, replicas] = buildStopWords(
+      buildStory({ replicas: buildVariant(0.02, BREAK), replicaCount: 6 }),
+    );
+
+    expect(replicas?.headline).toBe("More replicas help");
+    expect(replicas?.sentences).toEqual(["Six replicas share the load."]);
+    expect(replicas?.figureCaption).toBe("fail with six replicas");
+  });
+
+  it("says where twice the capacity holds to, and what gives way next", () => {
+    const next = (nodeId: string, label: string) =>
+      buildVariant(0.001, { ...BREAK, nodeId, label, trafficFactor: 9 });
+
+    const [, , other] = buildStopWords(buildStory({ capacity: next("records", "Records") }));
+    const [, , again] = buildStopWords(buildStory({ capacity: next("orders", "Orders") }));
+    const [, , none] = buildStopWords(buildStory({ capacity: buildVariant(0, undefined) }));
+    const [, , short] = buildStopWords(buildStory({ capacity: buildVariant(0.15, BREAK) }));
+
+    expect(other?.headline).toBe("Twice the capacity will");
+    expect(other?.sentences).toEqual(["It holds up to 9×.", "Then Records is next."]);
+    expect(again?.sentences).toEqual(["It holds up to 9×.", "Then Orders gives way again."]);
+    expect(none?.sentences).toEqual(["It holds to the end of the scale."]);
+    expect(short?.headline).toBe("Twice the capacity is not enough");
+  });
+
+  it("says nothing breaks when nothing does, with the figure at the end of the scale", () => {
+    const stops = buildStopWords(
+      buildStory({
+        trafficFactor: 16,
+        base: buildVariant(0, undefined),
+        replicas: undefined,
+        replicaCount: undefined,
+        capacity: undefined,
+      }),
+    );
+
+    expect(stops).toEqual([
+      {
+        headline: "Nothing breaks",
+        sentences: ["Up to the end of the scale, every part copes."],
+        figure: "0.0%",
+        figureCaption: "of requests fail at 16×",
+        isBad: false,
       },
-    };
-    const moved = buildStopWords(buildLandingStory(stronger));
-    expect(moved[0]?.headline).not.toBe(words[0]?.headline);
+    ]);
   });
 
-  it("has quiet words with no figure for the page before the solves", () => {
-    QUIET_HEADLINES.forEach((headline) => expect(headline).not.toMatch(/\d/));
+  it("judges no fix where requests do not fail at the story's traffic", () => {
+    const stops = buildStopWords(buildStory({ base: buildVariant(0.001, BREAK) }));
+
+    expect(stops.map((stop) => stop.headline)).toEqual(["Orders breaks first"]);
   });
 });

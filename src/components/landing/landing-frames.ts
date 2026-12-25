@@ -1,5 +1,6 @@
 import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
+import { GRID_ALPHA } from "@/board/grid";
 import { getCardBounds } from "@/board/node-geometry";
 import { buildProjector } from "@/board/projection";
 import { components } from "@/components/canvas/registry";
@@ -10,12 +11,14 @@ import type { Camera, Point, ScreenSize, WorldRect } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 /** The stops of the page, in order: the hero, the three moments of the board demo, the ending. */
-export const STOP_COUNT = 5;
-export const DEMO_STOPS = [1, 2, 3] as const;
-export const END_STOP_INDEX = 4;
+export const STOP = { hero: 0, run: 1, close: 2, fix: 3, end: 4 } as const;
+export const DEMO_STOPS = [STOP.run, STOP.close, STOP.fix] as const;
 
-/** The page's grid, the same as the board's at the board's own alpha, in percent; minor lines go when they crowd. */
-export const GRID_ALPHA = { major: 20, minor: 24 };
+/** The page's grid is the board's, at the board's own alpha, in CSS percent. */
+export const GROUND_GRID_PCT = {
+  major: Math.round(GRID_ALPHA.major * 100),
+  minor: Math.round(GRID_ALPHA.minor * 100),
+};
 
 /** Below this width the text sits above the board rather than beside it. */
 const NARROW_PX = 760;
@@ -25,6 +28,8 @@ const BAR_TOP_PX = HEADER_PX + 16;
 const BAR_HEIGHT_PX = 56;
 /** Under the hero, the bar stands this far below its text, over the board. */
 const HERO_BAR_GAP_PX = 16;
+/** On a short screen the hero's board keeps this much room, and runs on below the screen's foot. */
+const HERO_LEAST_ROOM_PX = 220;
 /** How far the bar moves down from its place at the top to stand under the hero's text. */
 export const toHeroBarOffset = (heroBottomPosition: number): number =>
   heroBottomPosition + HERO_BAR_GAP_PX - BAR_TOP_PX;
@@ -43,8 +48,12 @@ const NARROW_TEXT_SHARE = 0.42;
 const NARROW_FIX_TEXT_SHARE = 0.55;
 
 /** Which side of the board a stop's text sits on. The close view puts it at the right. */
-export type TextSide = "left" | "right";
-export const TEXT_SIDE: Record<number, TextSide> = { 1: "left", 2: "right", 3: "left" };
+type TextSide = "left" | "right";
+export const TEXT_SIDE: Record<number, TextSide> = {
+  [STOP.run]: "left",
+  [STOP.close]: "right",
+  [STOP.fix]: "left",
+};
 
 interface ScreenBox {
   left: number;
@@ -62,7 +71,7 @@ interface Column {
   gap: number;
 }
 
-export const toColumn = (width: number, height: number): Column => {
+const toColumn = (width: number, height: number): Column => {
   const isNarrow = width < NARROW_PX;
   const content = Math.min(1280, width - (isNarrow ? 32 : 96));
   const left = (width - content) / 2;
@@ -88,20 +97,22 @@ export const toBoardArea = ({
 }): ScreenBox => {
   const { width, height } = screen;
   const column = toColumn(width, height);
-  if (stop === 0)
+  if (stop === STOP.hero) {
+    const top = heroBottomPosition + HERO_BAR_GAP_PX + BAR_HEIGHT_PX + 24;
     return {
       left: 24,
-      top: heroBottomPosition + HERO_BAR_GAP_PX + BAR_HEIGHT_PX + 24,
+      top,
       right: width - 24,
-      bottom: height - 24,
+      bottom: Math.max(height - 24, top + HERO_LEAST_ROOM_PX),
     };
-  if (stop === END_STOP_INDEX) return { left: 24, top: 24, right: width - 24, bottom: height - 24 };
+  }
+  if (stop === STOP.end) return { left: 24, top: 24, right: width - 24, bottom: height - 24 };
   if (column.isNarrow) {
     return {
       left: column.left,
       top: Math.max(
         BOARD_TOP_PX,
-        height * (stop === 3 ? NARROW_FIX_TEXT_SHARE : NARROW_TEXT_SHARE),
+        height * (stop === STOP.fix ? NARROW_FIX_TEXT_SHARE : NARROW_TEXT_SHARE),
       ),
       right: column.right,
       bottom: height - 16,
@@ -112,7 +123,7 @@ export const toBoardArea = ({
     left: isTextLeft ? column.left + column.text + column.gap : column.left,
     top: BOARD_TOP_PX,
     right: isTextLeft ? column.right : column.right - column.text - column.gap,
-    bottom: height - (stop === 2 ? BOARD_BOTTOM_PX : FADED_BOTTOM_PX),
+    bottom: height - (stop === STOP.close ? BOARD_BOTTOM_PX : FADED_BOTTOM_PX),
   };
 };
 
@@ -189,19 +200,20 @@ export const toStopSubject = (
   stop: number,
   subjects: StopSubjects,
 ): ReadonlySet<string> | undefined =>
-  stop === 1 ? subjects.run : stop === 2 ? subjects.close : stop === 3 ? subjects.fix : undefined;
+  stop === STOP.run
+    ? subjects.run
+    : stop === STOP.close
+      ? subjects.close
+      : stop === STOP.fix
+        ? subjects.fix
+        : undefined;
 
 /** The camera that puts a world box in the middle of a screen box, at a share of the room. */
-export const fitBox = (
-  box: WorldRect,
-  area: ScreenBox,
-  screen: ScreenSize,
-  share: number,
-): Camera => {
+const fitBox = (box: WorldRect, area: ScreenBox, screen: ScreenSize, share: number): Camera => {
   const zoom =
     Math.min(
-      (area.right - area.left) / (box.maxX - box.minX),
-      (area.bottom - area.top) / (box.maxY - box.minY),
+      Math.max(1, area.right - area.left) / (box.maxX - box.minX),
+      Math.max(1, area.bottom - area.top) / (box.maxY - box.minY),
     ) * share;
   const centreX = (box.minX + box.maxX) / 2;
   const centreY = (box.minY + box.maxY) / 2;
@@ -225,7 +237,13 @@ export interface FrameInput {
 }
 
 /** Room left round a framed subject, per stop: the close view leaves the most. */
-const SHARE: Record<number, number> = { 0: 0.92, 1: 0.96, 2: 0.6, 3: 0.86, 4: 0.9 };
+const SHARE: Record<number, number> = {
+  [STOP.hero]: 0.92,
+  [STOP.run]: 0.96,
+  [STOP.close]: 0.6,
+  [STOP.fix]: 0.86,
+  [STOP.end]: 0.9,
+};
 
 export const buildStopCamera = (stop: number, input: FrameInput): Camera => {
   const { design, subjects, screen, heroBottomPosition, drawnBottomPosition } = input;
@@ -235,7 +253,7 @@ export const buildStopCamera = (stop: number, input: FrameInput): Camera => {
   const chosen = subject ? toBounds(toPositions(design, subject)) : all;
   const box = chosen ?? { minX: -100, maxX: 100, minY: -100, maxY: 100 };
   const withLoop =
-    subject === undefined || stop === 1
+    subject === undefined || stop === STOP.run
       ? { ...box, minY: Math.min(box.minY, drawnBottomPosition) }
       : box;
   return fitBox(withLoop, area, screen, SHARE[stop] ?? 0.9);
@@ -309,9 +327,9 @@ const CLOSE_STOPS = [
 /** The share of the oval's radius that stays nearly clear: a card inside it keeps its words. */
 const CLEAR_SHARE = 0.66;
 const SHADE_SHAPE: Record<number, { wide: number; round: number }> = {
-  1: { wide: 0.95, round: 1.08 },
-  2: { wide: 1.03, round: 1.05 },
-  3: { wide: 1.05, round: 1.04 },
+  [STOP.run]: { wide: 0.95, round: 1.08 },
+  [STOP.close]: { wide: 1.03, round: 1.05 },
+  [STOP.fix]: { wide: 1.05, round: 1.04 },
 };
 
 export const buildStopShade = (
@@ -341,9 +359,9 @@ export const buildStopShade = (
     y: centreY,
     radiusX: reach,
     radiusY: reach * shape.round,
-    stops: stop === 2 ? CLOSE_STOPS : SOFT_STOPS,
+    stops: stop === STOP.close ? CLOSE_STOPS : SOFT_STOPS,
     // On a phone the subject reaches the foot of the screen, where a fade would dim it.
-    fadesEdges: stop !== 2 && !column.isNarrow,
+    fadesEdges: stop !== STOP.close && !column.isNarrow,
   };
 };
 
