@@ -12,8 +12,8 @@ import { PanelLink } from "@/components/menu/panel-link";
 import { ScenarioList } from "@/components/menu/scenario-list";
 import { StartHeading } from "@/components/menu/start-heading";
 import { buttonVariants } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/page-footer";
 import { PageShell } from "@/components/ui/page-shell";
-import { VersionFooter } from "@/components/ui/version-footer";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 import { SHARED_STORE } from "@/workspace/local-store";
@@ -77,7 +77,7 @@ export default async function MenuPage() {
         </MenuPanel>
       </div>
 
-      <VersionFooter commitSha={commitSha} />
+      <PageFooter commitSha={commitSha} />
     </PageShell>
   );
 }
