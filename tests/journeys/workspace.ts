@@ -100,6 +100,18 @@ export const waitForBoard = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.designStore !== undefined);
 };
 
+/** Whether the page would ask before it goes, which it does while a write is pending. */
+export const isWritePending = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+
+/** What a tab says in place of a design that another tab has. */
+export const openElsewhere = (page: Page) =>
+  page.getByRole("heading", { name: /^This (design|scenario) is already open in another tab\.$/ });
+
 export const locationDialog = (page: Page) =>
   page.getByRole("dialog", { name: "Title and location" });
 

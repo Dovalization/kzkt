@@ -5,6 +5,11 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The comment of `kzkt diff --format markdown` is a table for each design.** It gives p99,
+  errors, served requests and cost before and after, then each node whose status changes, in the
+  words and the formats of the board. A bold value got worse. It names a node by its name, not by
+  its id. It gives no figure where the solver does not settle, and it shows a cost that changed
+  where nothing else did. It was one sentence of differences. `--format human` does not change.
 - **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
   It gives the line, and the nearest name where there is one. It does the same for a request class
   that enters at a node which is not in the design. It is a note, so no build fails for it.

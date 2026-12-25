@@ -225,7 +225,8 @@ describe("kzkt diff", () => {
     diff("--format=markdown");
 
     expect(written()).toContain("### What this changes");
-    expect(written()).toContain("- kzkt/checkout.design.yaml");
+    expect(written()).toContain("#### kzkt/checkout.design.yaml");
+    expect(written()).toContain("| Whole design | Before | After |\n| --- | --- | --- |\n| p99 |");
   });
 });
 
@@ -295,26 +296,19 @@ describe("a comparison that must not read as quiet", () => {
     plant("head", slowerLedger);
 
     diff("--format=markdown");
-    expect(written()).not.toContain("the workload changed");
+    expect(written()).not.toContain("workload changed");
 
     output.length = 0;
     plant("head", busier);
     diff("--format=markdown");
-    expect(written()).toContain("the workload changed too");
-    expect(written()).toMatch(/throughput \+\d+ rps/);
-  });
+    expect(written()).toContain("The workload changed too");
+    expect(written()).toMatch(/\| Served \| [\d.]+k? rps \|/);
 
-  it("gives a change of the error rate in percent", () => {
-    plant("base");
-    plant("head", (text) =>
-      slowerLedger(text).replace("replicaCapacityRps: 800", "replicaCapacityRps: 50"),
-    );
-
-    diff("--format=markdown");
-
-    // The system's figure, which stands before the line of any one node.
-    const percent = Number(/(?:— |ms, )errors \+(\d+\.\d\d)%/.exec(written())?.[1]);
-    expect(percent).toBeGreaterThan(1);
+    output.length = 0;
+    diff("--format=human");
+    const sentence = written().replaceAll(/\n */g, " ");
+    expect(sentence).toContain("(the workload changed too");
+    expect(sentence).toMatch(/throughput \+\d+ rps/);
   });
 
   it("refuses a base that is a file, and a format that it does not have", () => {
@@ -332,5 +326,114 @@ describe("a comparison that must not read as quiet", () => {
     );
     expect(errors.join("")).toContain("is not a directory");
     expect(errors.join("")).toContain("unknown --format `xml`");
+  });
+});
+
+/** The cells of the row of a table that starts with a label, or nothing where it has no such row. */
+const readRow = (label: string): string[] | undefined =>
+  written()
+    .split("\n")
+    .map((line) => line.split("|").map((cell) => cell.trim()))
+    .find((cells) => cells[1] === label)
+    ?.slice(2, 4);
+
+const withSpareCaches = (replicas: number) => (text: string) =>
+  text.replace(
+    "nodes:\n",
+    `nodes:\n  spare:\n    componentId: cache\n    replicas: ${String(replicas)}\n  extra:\n    componentId: cache\n    replicas: 1\n`,
+  );
+
+describe("the table of a comment", () => {
+  const SHARE = /^\d+(\.\d)?%$/;
+
+  it("gives each figure before and after, and makes the worse one bold", () => {
+    plant("base");
+    plant("head", slowerLedger);
+
+    diff("--format=markdown");
+
+    const [before, after] = readRow("Errors") ?? [];
+    expect(before).toMatch(SHARE);
+    expect(after).toMatch(/^\*\*\d+(\.\d)?%\*\*$/);
+    expect(readRow("Served")?.[1]).toMatch(/^\*\*.+ rps\*\*$/);
+    expect(readRow("Order ledger")).toEqual(["Healthy", expect.stringMatching(/^\*\*.+\*\*$/)]);
+    expect(written()).not.toContain("ledger errors");
+  });
+
+  it("makes nothing bold that got better", () => {
+    plant("base", slowerLedger);
+    plant("head");
+
+    diff("--format=markdown");
+
+    expect(readRow("Errors")?.[1]).toMatch(SHARE);
+    expect(readRow("Order ledger")?.[1]).toBe("Healthy");
+    expect(written()).not.toContain("**");
+  });
+
+  it("shows a cost where nothing else moves, which the sentence of a terminal cannot", () => {
+    plant("base", withSpareCaches(1));
+    plant("head", withSpareCaches(4));
+
+    diff("--format=markdown");
+
+    expect(readRow("Cost")).toEqual([
+      expect.stringMatching(/ units$/),
+      expect.stringMatching(/^[\d.]+ units$/),
+    ]);
+    expect(readRow("p99")).toBeUndefined();
+    expect(written()).not.toContain("**");
+
+    output.length = 0;
+    diff("--format=human");
+    expect(written()).toContain("moves nothing a solver can see");
+  });
+
+  it("names each node that was added or removed, and tells two of one name apart", () => {
+    plant("base");
+    plant("head", withSpareCaches(1));
+    diff("--format=markdown");
+    expect(written()).toContain("\n\nAdded: Cache (spare), Cache (extra).");
+
+    output.length = 0;
+    plant("base", withSpareCaches(1));
+    plant("head");
+    diff("--format=markdown");
+    expect(written()).toContain("\n\nRemoved: Cache (spare), Cache (extra).");
+  });
+
+  it("keeps the name of a node as text", () => {
+    const rename = (text: string) =>
+      text.replace("label: Order ledger", 'label: "Led|ger [a](b) *v2*"');
+    plant("base", rename);
+    plant("head", (text) => rename(slowerLedger(text)));
+
+    diff("--format=markdown");
+
+    expect(written()).toContain("| Led&#124;ger \\[a\\](b) \\*v2\\* | Healthy |");
+  });
+
+  it("says in one line that no figure that it prints moves", () => {
+    plant("base");
+    plant("head", (text) =>
+      text.replace("rps: 1200", "rps: 1200.000001").replace("label: Shoppers", "label: Buyers"),
+    );
+
+    diff("--format=markdown");
+
+    expect(written()).toContain(
+      "- kzkt/checkout.design.yaml — changed, and no figure or status moves",
+    );
+  });
+
+  it("gives no figure for a design that the solver does not settle", () => {
+    const loop = join(import.meta.dirname, "..", "fixtures", "cli", "unsettled-loop.design.yaml");
+    plant("base", (text) => text.replaceAll("fanout: 2", "fanout: 0.5"), loop);
+    plant("head", undefined, loop);
+
+    diff("--format=markdown");
+
+    expect(written()).toContain("The solver does not settle after the change");
+    expect(written()).not.toContain("| Whole design |");
   });
 });

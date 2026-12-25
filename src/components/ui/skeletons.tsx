@@ -279,7 +279,7 @@ export function ConnectionListSkeleton({ connections }: ConnectionListSkeletonPr
     <ul
       className="flex flex-col divide-y divide-border border-y border-border"
       {...busy}
-      aria-label="Checking what each connection can reach"
+      aria-label="Checking what each edge can reach"
     >
       {Array.from({ length: Math.max(connections, 1) }, (_, row) => (
         <li key={row} className="flex items-center justify-between gap-4 px-3 py-3">

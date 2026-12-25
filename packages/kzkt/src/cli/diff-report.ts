@@ -1,12 +1,15 @@
 import { describeSlip } from "kzkt/design/format/slips";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
 
-import type { DesignComparison, DiffResult } from "./diff";
+import type { BoardChange, DesignComparison, DiffResult } from "./diff";
+import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
- * A comparison as prose. Two renderings, one set of sentences.
+ * A comparison as text. A terminal gets one sentence for each design. A comment gets a table of
+ * the figures for each design that has one, in the words and the formats of the board.
  */
 
 export type DiffFormat = "human" | "markdown";
@@ -28,6 +31,12 @@ const toMarkdownText: Quote = (text) =>
     .replaceAll(">", "&gt;")
     .replaceAll("|", "&#124;")
     .replace(/\s*[\r\n]+\s*/g, " ");
+
+/** A name of a node goes into a comment as written, so it can start no emphasis and no link. */
+const toMarkdownName: Quote = (text) => toMarkdownText(text).replace(/[\\`*_[\]~]/g, "\\$&");
+
+/** It follows "the" in a sentence of a terminal, and "The" under a table. */
+const WORKLOAD_CAVEAT = "workload changed too, so this is not attributable to the design alone";
 
 const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
   impact.status === undefined
@@ -84,9 +93,7 @@ const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): st
       return `${path} — cannot be compared: ${quote(entry.reason)}`;
     case "moved": {
       const moved = formatMovementLines(entry.comparison, paint, quote).join(", ");
-      const caveat = entry.workloadChanged
-        ? " (the workload changed too, so this is not attributable to the design alone)"
-        : "";
+      const caveat = entry.workloadChanged ? ` (the ${WORKLOAD_CAVEAT})` : "";
       return `${path} — ${moved}${caveat}`;
     }
   }
@@ -99,6 +106,66 @@ const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
         `${quote(path)}${line === undefined ? "" : `:${line.toString()}`} — ${quote(describeSlip(slip))}`,
     ),
   );
+
+/** How bad a status is. A change to a higher rank is a change for the worse. */
+const STATUS_RANK: Record<NodeStatus, number> = {
+  idle: 0,
+  healthy: 0,
+  queueing: 1,
+  limited: 1,
+  shedding: 1,
+  saturated: 2,
+  down: 3,
+};
+
+const formatBold = (text: string): string => `**${text}**`;
+
+const formatTable = ({ figures, statuses }: BoardChange): string[] => {
+  const rows = [
+    ...figures.map(({ label, before, after, tone }) => [
+      label,
+      before,
+      tone === "worse" ? formatBold(after) : after,
+    ]),
+    ...statuses.map(({ name, from, to }) => [
+      toMarkdownName(name),
+      STATUS_LABEL[from],
+      STATUS_RANK[to] > STATUS_RANK[from] ? formatBold(STATUS_LABEL[to]) : STATUS_LABEL[to],
+    ]),
+  ];
+  if (rows.length === 0) return [];
+
+  const lines = [["Whole design", "Before", "After"], ["---", "---", "---"], ...rows];
+  return [lines.map((cells) => `| ${cells.join(" | ")} |`).join("\n")];
+};
+
+const formatNames = (lead: string, names: readonly string[]): string[] =>
+  names.length === 0 ? [] : [`${lead}: ${names.map(toMarkdownName).join(", ")}.`];
+
+/** The table of a design and what goes under it, or nothing where there is neither. */
+const formatSection = (entry: DesignComparison): string | undefined => {
+  if (entry.kind !== "moved" && entry.kind !== "quiet") return undefined;
+
+  const { board } = entry;
+  const blocks = [
+    ...formatTable(board),
+    ...(board.unsettled === undefined
+      ? []
+      : [`The solver does not settle ${board.unsettled} the change, so there are no figures.`]),
+    ...formatNames("Added", board.added),
+    ...formatNames("Removed", board.removed),
+  ];
+  if (blocks.length === 0) return undefined;
+
+  const caveat = entry.kind === "moved" && entry.workloadChanged ? [`The ${WORKLOAD_CAVEAT}.`] : [];
+  return [`#### ${toMarkdownText(entry.path)}`, ...blocks, ...caveat].join("\n\n");
+};
+
+/** A design with no table takes one line. */
+const formatListLine = (entry: DesignComparison): string =>
+  entry.kind === "moved"
+    ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves`
+    : `- ${formatSentence(entry, plain, toMarkdownText)}`;
 
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
@@ -128,14 +195,14 @@ export const formatDiff = (
     return `${sentences.map((sentence) => wrap(sentence, "  ", "    ")).join("\n")}\n`;
   }
 
-  /*
-   * A heading and a list, and no table. A comment renders inside a thread that
-   * is already mostly prose, and the deltas are one line each — a table would
-   * be scaffolding around three words.
-   */
-  const body = result.designs
-    .map((entry) => `- ${formatSentence(entry, plain, toMarkdownText)}`)
+  // The tables come first, so that a line of the list does not read as part of a design above it.
+  const entries = result.designs.map((entry) => ({ entry, section: formatSection(entry) }));
+  const sections = entries.flatMap(({ section }) => section ?? []);
+  const list = entries
+    .filter(({ section }) => section === undefined)
+    .map(({ entry }) => formatListLine(entry))
     .join("\n");
+  const body = [...sections, ...(list === "" ? [] : [list])].join("\n\n");
   const slipSentences = listSlipSentences(result, toMarkdownText);
   const notes =
     slipSentences.length === 0

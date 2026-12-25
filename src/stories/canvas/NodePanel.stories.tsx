@@ -152,7 +152,7 @@ const inTheWholeHeader = (canvasElement: HTMLElement) => {
 export const Saturated: Story = {
   args: argsFor(NODE.orders, 12),
   play: async ({ canvasElement }) => {
-    await expect(inTheWholeHeader(canvasElement).getByText("Pool exhausted")).toBeVisible();
+    await expect(inTheWholeHeader(canvasElement).getByText("Thread pool full")).toBeVisible();
     await waitForSettledHeadroom(canvasElement);
   },
 };
@@ -171,7 +171,7 @@ export const FullPoolNamesTheNode: Story = {
     await expect(link).toBeVisible();
 
     // The status row ends above the cause, so the ring of its focus does not cross the words.
-    const status = healthCell(canvasElement, /^Pool exhausted/).getBoundingClientRect();
+    const status = healthCell(canvasElement, /^Thread pool full/).getBoundingClientRect();
     await expect(status.bottom).toBeLessThanOrEqual(cause.getBoundingClientRect().top);
 
     // The room to press is higher than the line, and the ring of a focus stays on the line.
@@ -339,7 +339,7 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
     const nowCell = healthCell(canvasElement, /^Down/);
     await expect(nowCell).toHaveAccessibleName("Down, no utilisation to show");
     for (const figure of ["p50", "p99"]) {
-      const reason = `It answers no requests, so there is no ${figure} to show.`;
+      const reason = `No request gets a response, so there is no ${figure} to show.`;
       const words = inTheWholeHeader(canvasElement).getByText(reason, { selector: ".sr-only" });
       await expect(words.parentElement).toHaveTextContent("—");
     }
@@ -347,7 +347,7 @@ export const ReadingsOfANodeThatAnswersNothing: Story = {
   },
 };
 
-/** The concurrency limit gives way first, so the footer says it, with the utilisation there. */
+/** The thread pool fills first, so the footer says it, with the utilisation there. */
 export const HeadroomPanelSaysWhatHappens: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
@@ -379,7 +379,7 @@ export const ResilienceSaysWhatHappensLater: Story = {
     if (!section) throw new Error("the node should have a Resilience section");
     const rows = within(section);
     await expect(rows.getByText("If traffic grows")).toBeVisible();
-    await expect(rows.getByText("If this dies")).toBeVisible();
+    await expect(rows.getByText("If it goes down")).toBeVisible();
     await expect(rows.getByText(/ at \d+(\.\d+)?×$/)).toBeVisible();
     await waitFor(() => expect(rows.getByText(/^(node goes|nodes go) down$/)).toBeVisible(), {
       timeout: HEADROOM_TIMEOUT_MS,
@@ -391,7 +391,7 @@ export const ResilienceSaysWhatHappensLater: Story = {
 export const IfThisDiesPanel: Story = {
   args: argsFor(NODE.orders, 1),
   play: async ({ canvasElement }) => {
-    const cell = await waitFor(() => healthCell(canvasElement, /^If this dies: \d+ nodes/), {
+    const cell = await waitFor(() => healthCell(canvasElement, /^If it goes down: \d+ nodes/), {
       timeout: HEADROOM_TIMEOUT_MS,
     });
     const panel = await openCellPanel(cell);
@@ -410,7 +410,7 @@ export const IfThisDiesPanelNothingElse: Story = {
   args: argsFor(NODE.mailer, 1),
   play: async ({ canvasElement }) => {
     const cell = await waitFor(
-      () => healthCell(canvasElement, /^If this dies: nothing else goes down$/),
+      () => healthCell(canvasElement, /^If it goes down: nothing else goes down$/),
       { timeout: HEADROOM_TIMEOUT_MS },
     );
     const panel = await openCellPanel(cell);
@@ -884,7 +884,7 @@ export const HeaderCompact: Story = {
     }
     await expect(header().queryByText("Offered")).toBeNull();
     await expect(header().queryByText("App server · Compute")).toBeNull();
-    await expect(header().queryByRole("button", { name: /^If this dies/ })).toBeNull();
+    await expect(header().queryByRole("button", { name: /^If it goes down/ })).toBeNull();
     // The bar is the lower edge of the header: thin, and with no words.
     const bar = panel
       .getByRole("region", { name: "Checkout API, now" })
@@ -933,10 +933,10 @@ export const HeaderCompactPoolExhausted: Story = {
 
     await scrollTheInspector(canvasElement, FOLDED_PX);
     await waitForTheHeader(panel.getByRole("region", { name: "Checkout API, now" }), "compact");
-    const status = header().getByRole("button", { name: /^Pool exhausted, / });
+    const status = header().getByRole("button", { name: /^Thread pool full, / });
     const line = status.closest("[data-slot=status-line]");
     await expect(line?.querySelector("svg")).toHaveClass("lucide-layers");
-    await expect(status).toHaveTextContent(/^Pool exhausted$/);
+    await expect(status).toHaveTextContent(/^Thread pool full$/);
     await expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth);
     await expect(panel.getByRole("heading", { name: "Checkout API" })).toBeVisible();
   },
@@ -1058,7 +1058,7 @@ export const FormulaOnThePoolRate: Story = {
     const panel = within(canvasElement);
     await expect(panel.getAllByRole("button", { name: "Formula for utilisation" })).toHaveLength(1);
 
-    await userEvent.click(panel.getByRole("button", { name: /^Pool exhausted, / }));
+    await userEvent.click(panel.getByRole("button", { name: /^Thread pool full, / }));
     const formula = within(await screen.findByRole("dialog", { name: "Status" }));
 
     await expect(formula.getByText("What its threads can serve")).toBeVisible();

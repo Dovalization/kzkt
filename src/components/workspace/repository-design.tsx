@@ -19,7 +19,10 @@ import {
   DesignNotOpened,
   UnreadableDesign,
 } from "@/components/workspace/design-message";
+import { OneTab } from "@/components/workspace/one-tab";
 import { readCaughtError } from "@/shared/errors/to-app-error";
+import { toRepositoryId } from "@/workspace/repository";
+import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -50,7 +53,19 @@ type Opened =
   | { kind: "failed"; error: AppError }
   | { kind: "unreadable"; text: string; reason: string };
 
-export function RepositoryDesign({
+export function RepositoryDesign(props: RepositoryDesignProps) {
+  const { workspaceId, origin, designPath, design } = props;
+  // By the address, which is known at once and is one for each repository, in whatever folder it is.
+  const repositoryId = toRepositoryId(origin);
+  const lockName = toDesignLockName({ workspaceId, repositoryId, designPath });
+  return (
+    <OneTab thing="design" lockName={lockName} label={design}>
+      <RepositoryDesignInTurn {...props} />
+    </OneTab>
+  );
+}
+
+function RepositoryDesignInTurn({
   workspaceId,
   origin,
   designPath,

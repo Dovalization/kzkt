@@ -92,7 +92,9 @@ test.describe("the pages a visitor reaches", () => {
 
     for (const path of ["/", "/designs/import", "/scenarios", "/scenarios/checkout.fan-out"]) {
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      // A board starts its solve workers after the load, and Playwright never sees their files end.
+      if (path.startsWith("/scenarios/")) await waitForBoard(page);
+      else await page.waitForLoadState("networkidle");
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 
       expect.soft(scrollWidth, path).toBeLessThanOrEqual(390);

@@ -125,7 +125,7 @@ describe("the colour of a card's status word", () => {
 
   it.each([
     {
-      name: "pool exhausted",
+      name: "thread pool full",
       nodeState: buildState({ status: "queueing" }),
       token: STATUS_COLOUR.queueing,
     },
