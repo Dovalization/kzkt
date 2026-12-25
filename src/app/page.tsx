@@ -5,6 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { DovalLogo } from "@/components/landing/doval-logo";
 import { buildLandingExample, EXAMPLE_ID } from "@/components/landing/landing-example";
 import { LandingScroll } from "@/components/landing/landing-scroll";
+import { LATEST_START_MS, OPENING_DECISION_SCRIPT } from "@/components/landing/opening-decision";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
@@ -18,6 +19,13 @@ const LARGE_OUTLINE_BUTTON = cn(
   "h-10 px-5 text-base",
 );
 const QUESTION_LINK = "text-foreground underline underline-offset-4 decoration-muted-foreground/50";
+/**
+ * The cover the opening plays in. It shows only when the decision script set the attribute, so a
+ * user with no script, with reduced motion or who has seen it gets the page at once. The page
+ * under it is not drawn until the film reaches it, and both fall back by themselves if the film
+ * never starts.
+ */
+const OPENING_COVER_CSS = `@keyframes landing-cover-out{to{opacity:0;visibility:hidden}}[data-landing=opening]{display:none}html[data-opening] [data-landing=opening]{display:block;position:fixed;inset:0;z-index:50;background:var(--canvas-field);animation:landing-cover-out .4s ${LATEST_START_MS}ms forwards}@keyframes landing-page-in{to{visibility:visible}}html[data-opening]:not([data-opening-page]) [data-landing=page]{visibility:hidden;animation:landing-page-in 0s ${LATEST_START_MS}ms forwards}html[data-opening-film]:not([data-opening-page]) [data-landing=page]{animation:none}`;
 
 export default function LandingPage() {
   const example = buildLandingExample();
@@ -26,7 +34,14 @@ export default function LandingPage() {
 
   const hero = (
     <div className="flex flex-col items-center gap-4 px-5 pt-24 pb-6 text-center [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:pt-16">
-      <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="KZKT" width={172} height={40} priority />
+      <Image
+        src="/brand/kzkt-wordmark-on-dark.svg"
+        alt="KZKT"
+        data-landing="logo"
+        width={172}
+        height={40}
+        priority
+      />
       <h1 className="mt-4 text-5xl font-semibold tracking-tight min-[760px]:text-6xl">
         What breaks first?
       </h1>
@@ -107,21 +122,26 @@ export default function LandingPage() {
   );
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip bg-(--canvas-field)">
-      <header
-        data-landing="header"
-        className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[var(--landing-ground,var(--canvas-field))] px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
-      >
-        <Link href="/" aria-label="KZKT">
-          <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="" width={86} height={20} />
-        </Link>
-        <Link href={startHref} className={cn(buttonVariants({ size: "sm" }))}>
-          Start a design
-        </Link>
-      </header>
-      <main>
-        <LandingScroll example={example} hero={hero} ending={ending} />
-      </main>
-    </div>
+    <>
+      <script dangerouslySetInnerHTML={{ __html: OPENING_DECISION_SCRIPT }} />
+      <style>{OPENING_COVER_CSS}</style>
+      <div data-landing="opening" aria-hidden />
+      <div data-landing="page" className="relative min-h-dvh overflow-x-clip bg-(--canvas-field)">
+        <header
+          data-landing="header"
+          className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[var(--landing-ground,var(--canvas-field))] px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
+        >
+          <Link href="/" aria-label="KZKT">
+            <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="" width={86} height={20} />
+          </Link>
+          <Link href={startHref} className={cn(buttonVariants({ size: "sm" }))}>
+            Start a design
+          </Link>
+        </header>
+        <main>
+          <LandingScroll example={example} hero={hero} ending={ending} />
+        </main>
+      </div>
+    </>
   );
 }

@@ -15,6 +15,8 @@ import {
   END_STOP_INDEX,
   findStopSubjects,
   type FrameInput,
+  getDrawnPlaces,
+  GRID_ALPHA,
   HERO_TOP_STYLE,
   mixCamera,
   mixLight,
@@ -25,6 +27,9 @@ import {
   toStopSubject,
 } from "./landing-frames";
 import { buildStopWords, QUIET_HEADLINES, type StopWords } from "./landing-story-words";
+import { isOpeningOnTime, isOpeningWanted } from "./opening-decision";
+import { type OpeningControls, playOpeningFilm } from "./opening-film";
+import { createBoardShare, type HandedBack } from "./opening-hand-over";
 import { useLandingStory } from "./use-landing-story";
 
 import type { LandingExample } from "./landing-example";
@@ -49,6 +54,10 @@ const CALM_TRAFFIC = 1;
 const STORM_TRAFFIC = 5;
 /** The traffic rises in half steps while the camera moves: each step is a solve. */
 const TRAFFIC_STEP = 0.5;
+/** After the opening, the traffic rises once by itself past the first break, and comes back. */
+const RISE = { from: 1, to: 5, ms: 5000 };
+/** The board goes on from the opening's last light and traffic to the stop's in this long. */
+const HAND_BACK_MS = 400;
 /** A flick moves once its wheel travel passes this, and its tail is spent until a pause this long. */
 const FLICK_PX = 20;
 const FLICK_GAP_MS = 160;
@@ -71,8 +80,6 @@ const GROUND_FROM = { red: 12, green: 14, blue: 26 };
 const GROUND_TO = { red: 3, green: 4, blue: 9 };
 const DARK_SHARE = { boardGone: 0.3, scroll: 0.7 };
 const GRID_FADE = { boardGone: 0.5, scroll: 0.72 };
-/** The same grid as the board's, at the board's own alpha; minor lines go when they crowd. */
-const GRID_ALPHA = { major: 20, minor: 24 };
 const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
 /** When, as a share of the camera's move, the old shadow goes, the new one comes, and the text comes. */
@@ -113,6 +120,8 @@ interface Move {
   fromBarOffset: number;
   toBarOffset: number;
   cue: Cue;
+  /** The move that takes the board over from the opening, which mixes the hero's light too. */
+  isHandBack?: boolean;
 }
 
 interface ShadeLayer {
@@ -173,6 +182,28 @@ const toWayOutOpacity = (elapsed: number) =>
 const toLitOpacity = (fromOpacity: number, elapsed: number) =>
   mix(fromOpacity, 1, toEased(elapsed / BOARD_RETURN_SHARE));
 
+/**
+ * The move that takes the board over from the opening: a move under way goes on from the
+ * opening's last light and traffic, and the hero at rest mixes from them to its own again.
+ */
+const buildHandBackMove = (move: Move, handed: HandedBack, now: number): Move => {
+  const fromLight = handed.light ?? move.fromLight;
+  const fromTraffic = handed.trafficFactor ?? move.fromTraffic;
+  const isUnderWay = now < move.startedAt + move.durationMs;
+  if (isUnderWay || move.stop !== 0) return { ...move, fromLight, fromTraffic };
+  return {
+    ...move,
+    startedAt: now,
+    durationMs: HAND_BACK_MS,
+    fromCamera: move.toCamera,
+    fromLight,
+    fromTraffic,
+    fromBoardOpacity: 1,
+    fromBarOffset: move.toBarOffset,
+    isHandBack: true,
+  };
+};
+
 const findSubjects = (
   example: LandingExample,
   story: LandingStory | undefined,
@@ -216,6 +247,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
   }, [story, subjects]);
 
   const [isBoardMounted, setBoardMounted] = useState(false);
+  const [boardShare] = useState(createBoardShare);
   const [target, setTarget] = useState(0);
   const [shown, setShown] = useState(0);
   /** Undefined until the script runs, so a page with no script shows every stop's text. */
@@ -268,6 +300,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     shown: 0,
     /** The move whose last frame is drawn, so a board at rest is not drawn again. */
     settledMove: undefined as Move | undefined,
+    handedBack: undefined as HandedBack | undefined,
+    rise: undefined as { startedAt: number | undefined } | undefined,
   });
 
   const buildCamera = useCallback(
@@ -283,10 +317,36 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     [cameraFor, readFrameInput],
   );
 
-  const handleReady = useCallback((controls: StageControls) => {
-    controlsRef.current = controls;
-    controls.startFlow();
-  }, []);
+  const handleReady = useCallback(
+    (controls: StageControls) => {
+      controlsRef.current = controls;
+      boardShare.setBoard(controls);
+      if (!boardShare.isFilmTelling()) controls.startFlow();
+    },
+    [boardShare],
+  );
+
+  const readFilmControls = useCallback((): OpeningControls | undefined => {
+    if (!controlsRef.current) return undefined;
+    const readGeometry = () => {
+      const stage = stageRef.current;
+      const input = readFrameInput();
+      const camera = director.current.camera ?? (input ? cameraFor(0, input) : undefined);
+      if (!stage || !camera) return { entryNodeId: example.entryNodeId, cards: {}, edges: [] };
+      const rect = stage.getBoundingClientRect();
+      return getDrawnPlaces(example.design, example.entryNodeId, camera, {
+        origin: { x: rect.left, y: rect.top },
+        screen: { width: stage.clientWidth, height: stage.clientHeight },
+      });
+    };
+    return {
+      ...boardShare.film,
+      readGeometry,
+      releaseBoard: () => {
+        director.current.handedBack = boardShare.takeFromFilm();
+      },
+    };
+  }, [boardShare, cameraFor, example.design, example.entryNodeId, readFrameInput]);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -297,13 +357,24 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     };
     applyMotion();
     motion.addEventListener("change", applyMotion);
-    const mountFrame = requestAnimationFrame(() => setBoardMounted(true));
+    const showBoard = () => setBoardMounted(true);
+    const cover = document.querySelector<HTMLElement>('[data-landing="opening"]');
+    const isFilmWanted = root.dataset.opening === "1" && isOpeningWanted() && isOpeningOnTime();
+    const film = { mountFrame: 0, stop: () => {} };
+    if (cover && isFilmWanted) {
+      boardShare.startFilm();
+      film.stop = playOpeningFilm(cover, readFilmControls, showBoard);
+    } else {
+      delete root.dataset.opening;
+      film.mountFrame = requestAnimationFrame(showBoard);
+    }
     return () => {
       motion.removeEventListener("change", applyMotion);
-      cancelAnimationFrame(mountFrame);
+      cancelAnimationFrame(film.mountFrame);
+      film.stop();
       root.style.scrollSnapType = "";
     };
-  }, []);
+  }, [boardShare, readFilmControls]);
 
   useEffect(() => {
     const loop = { frame: 0 };
@@ -348,6 +419,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         toBarOffset: stop === 0 ? toHeroBarOffset(input.heroBottomPosition) : 0,
         cue,
       };
+      state.rise = undefined;
       const back = state.layers[state.front];
       const other = state.layers[1 - state.front];
       if (back && other) {
@@ -406,6 +478,10 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       grid.style.backgroundSize = [majorSize, majorSize, minorSize, minorSize].join(",");
       grid.style.backgroundPosition = Array(4).fill(position).join(",");
       grid.style.opacity = opacity.toFixed(3);
+      grid.dataset.cell = major.toFixed(2);
+      grid.dataset.lineX = (origin.x % major).toFixed(2);
+      grid.dataset.lineY = (origin.y % major).toFixed(2);
+      grid.dataset.minorShare = minorShare.toFixed(1);
       document.documentElement.style.setProperty("--landing-ground", colour);
     };
 
@@ -437,6 +513,14 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       }
       state.size = size;
       state.subjects = latest.current.subjects;
+      const handed = state.handedBack;
+      if (handed && state.move) {
+        state.handedBack = undefined;
+        state.move = buildHandBackMove(state.move, handed, now);
+        state.settledMove = undefined;
+        state.rise = { startedAt: undefined };
+        controlsRef.current?.startFlow();
+      }
 
       const move = state.move;
       if (!move) return;
@@ -462,10 +546,23 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       const controls = controlsRef.current;
       const isMoving = elapsed < 1 || state.settledMove !== move;
       if (controls && isMoving) {
+        const isLightFull =
+          (move.stop === 0 || move.stop === END_STOP_INDEX) && !(move.isHandBack && elapsed < 1);
         controls.setCamera(camera);
-        controls.setLight(move.stop === 0 || move.stop === END_STOP_INDEX ? undefined : light);
-        controls.setTraffic(elapsed < 1 ? traffic : move.toTraffic);
+        boardShare.scroll.setLight(isLightFull ? undefined : light);
+        boardShare.scroll.setTraffic(elapsed < 1 ? traffic : move.toTraffic);
         if (elapsed >= 1) state.settledMove = move;
+      }
+      const rise = state.rise;
+      const isRising = rise !== undefined && move.stop === 0 && elapsed >= 1;
+      if (rise && isRising) {
+        const startedAt = rise.startedAt ?? now;
+        rise.startedAt = startedAt;
+        const progress = Math.min(1, (now - startedAt) / RISE.ms);
+        const risen = RISE.from + (RISE.to - RISE.from) * Math.sin(Math.PI * progress);
+        state.traffic = Math.round(risen / TRAFFIC_STEP) * TRAFFIC_STEP;
+        boardShare.scroll.setTraffic(state.traffic);
+        if (progress >= 1) state.rise = undefined;
       }
 
       const front = state.layers[state.front];
@@ -494,9 +591,17 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       }
     };
 
+    const stopRise = () => {
+      state.rise = undefined;
+    };
+    const touchEvents = ["pointerdown", "wheel", "keydown", "touchstart"] as const;
+    touchEvents.forEach((name) => window.addEventListener(name, stopRise, { passive: true }));
     loop.frame = requestAnimationFrame(handleFrame);
-    return () => cancelAnimationFrame(loop.frame);
-  }, [cameraFor, example, lightFor, readFrameInput]);
+    return () => {
+      cancelAnimationFrame(loop.frame);
+      touchEvents.forEach((name) => window.removeEventListener(name, stopRise));
+    };
+  }, [boardShare, cameraFor, example, lightFor, readFrameInput]);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -559,9 +664,15 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         aria-hidden
         className="pointer-events-none fixed inset-0 bg-[var(--landing-ground,var(--canvas-field))]"
       >
-        <div ref={gridRef} style={STILL_GRID_STYLE} className="absolute inset-0" />
+        <div
+          ref={gridRef}
+          data-landing="grid"
+          style={STILL_GRID_STYLE}
+          className="absolute inset-0"
+        />
       </div>
       <div ref={stageRef} aria-hidden className="sticky top-0 h-svh overflow-hidden">
+        <div data-landing="light-slot" className="pointer-events-none absolute inset-0" />
         <div ref={boardRef} className="absolute inset-0">
           {isBoardMounted && (
             <LandingStage

@@ -24,6 +24,8 @@ interface ExampleLattice {
 
 export interface LandingExample {
   design: Design;
+  /** The node the example's requests enter at. */
+  entryNodeId: string;
   workload: WorkloadInput;
   scene: CanvasScene;
   lattice: ExampleLattice;
@@ -105,9 +107,12 @@ export const buildLandingExample = (): LandingExample => {
     routes: { ...starter.routes, ...LANDING_ROUTES },
   };
   const workload = scenario.workload;
+  const entryNodeId = workload.requestClasses[0]?.entryNodeId;
+  if (!entryNodeId) throw new Error(`${EXAMPLE_ID} has no entry`);
 
   return {
     design,
+    entryNodeId,
     workload,
     scene: { name: "design", design: { id: "landing-example", design, workload } },
     lattice: buildLattice(design),

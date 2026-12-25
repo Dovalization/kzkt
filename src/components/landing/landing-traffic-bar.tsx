@@ -55,7 +55,11 @@ export function LandingTrafficBar({ points }: LandingTrafficBarProps) {
           {formatRps(solution.system.totalRps)} rps
         </span>
       </div>
-      <div className="relative mb-3 h-1 rounded-full bg-border">
+      <div
+        data-landing="traffic"
+        data-max={RAIL_MAX}
+        className="relative mb-3 h-1 rounded-full bg-border"
+      >
         {pinStyle && <span data-landing="pin" style={pinStyle} className={pinClass} />}
         <span
           style={knobStyle}
