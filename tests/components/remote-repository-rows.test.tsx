@@ -26,22 +26,22 @@ const AUTHOR = { name: "Ada", email: "ada@example.com" };
 // jsdom has no Web Locks, so what the other tab does is said here.
 const open = vi.hoisted(() => ({
   design: undefined as string | undefined,
-  /** What the first look of the window waits for. */
-  gate: Promise.resolve(),
+  /** What each look of the window waits for. */
+  readDisk: () => Promise.resolve(),
   removeClosedRepository: vi.fn(),
 }));
 const buildBlocker = (designName: string) => new AppFailure("open-in-another-tab", { designName });
 vi.mock("@/workspace/storage/workspace", async (importActual) => ({
   ...(await importActual<typeof WorkspaceModule>()),
   findRemovalBlocker: async () => {
-    await open.gate;
+    await open.readDisk();
     return open.design === undefined ? undefined : buildBlocker(open.design);
   },
   removeClosedRepository: open.removeClosedRepository,
 }));
 afterEach(() => {
   open.design = undefined;
-  open.gate = Promise.resolve();
+  open.readDisk = () => Promise.resolve();
 });
 
 const toSummary = (repository: ProviderRepository["repository"]): ProviderRepository => ({
@@ -113,7 +113,7 @@ describe("a repository in the list of a connection", () => {
     const workspaceId = "remote-rows-failed-look";
     const id = toRepositoryId(ORIGIN);
     await asCloned(workspaceId, id, "main", [{ path: DESIGN, text: "title: Checkout\n" }]);
-    open.gate = Promise.reject(new Error("This file cannot be read."));
+    open.readDisk = () => Promise.reject(new Error("This file cannot be read."));
     await openTheWindow(workspaceId);
 
     expect(await screen.findByText(/the only copy/)).toBeVisible();
@@ -125,9 +125,10 @@ describe("a repository in the list of a connection", () => {
     const id = toRepositoryId(ORIGIN);
     await asCloned(workspaceId, id, "main", [{ path: DESIGN, text: "title: Checkout\n" }]);
     const look = { finish: () => {} };
-    open.gate = new Promise((resolve) => {
+    const firstLook = new Promise<void>((resolve) => {
       look.finish = resolve;
     });
+    open.readDisk = () => firstLook;
     await openTheWindow(workspaceId);
     expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
     look.finish();
