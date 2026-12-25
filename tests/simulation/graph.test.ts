@@ -137,6 +137,30 @@ describe("getDivergence", () => {
     expect(result?.kind === "over-capacity" && result.trafficIntensity).toBeGreaterThan(1);
   });
 
+  it("counts the work of a write on each copy, as the utilisation of the node does", () => {
+    const withLedger: Design = {
+      ...design,
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "ledger", componentId: "sql-store", replicas: 21 },
+      ],
+    };
+    const designIndex = buildDesignIndex(withLedger, REGISTRY, new Set(["order"]));
+    const loads = new Map([
+      ["browse", 7600],
+      ["order", 7000],
+    ]);
+    const offered = new Map([
+      ["client", loads],
+      ["ledger", loads],
+    ]);
+
+    const result = getDivergence(designIndex, offered, new Map());
+
+    expect(result?.nodeId).toBe("ledger");
+    expect(result?.kind).toBe("over-capacity");
+  });
+
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {
     // Both nodes are `client` — no `replicaCapacityRps` anywhere.
     const uncapped: Design = {

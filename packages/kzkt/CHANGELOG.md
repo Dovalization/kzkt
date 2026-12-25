@@ -94,6 +94,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A loop of calls with no timeout is named where its calls multiply too.** The latency of such a
   design was `null` or a very large number, and the only issue was about the load. It is now the
   wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
+- **"Load never settles" names the store whose copies are full.** It left out the work that a write
+  puts on each copy, so it could name a node that was not busy.
 
 ## 0.3.0 (2026-12-16)
 
