@@ -1,4 +1,4 @@
-import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
+import { getRequestClassValueOr, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
 import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
@@ -331,7 +331,7 @@ export const useEdgeReadings = ({
   const target = useSolution().nodes[edge.to.nodeId];
   if (!state) return undefined;
 
-  const timeoutMs = getSharedValue<number>(edge.timeoutMs);
+  const timeoutMs = toTimeoutMs(getSharedValue<number>(edge.timeoutMs));
   const status = getEdgeStatus(state);
   const input = { edge, state, status, target, timeoutMs, waitedOnForClasses };
   const { callerWaitMs } = state;

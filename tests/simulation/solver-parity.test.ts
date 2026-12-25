@@ -923,6 +923,27 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * bench trees.
  *
  * The product owner signed off on 2026-12-25.
+ *
+ * ── A timeout of 0 or less is no timeout (signed off 2026-12-25) ──
+ *
+ * The solver read such a timeout as a caller that waits forever in the error rate,
+ * and as a wait of 0 or less in the latency. So a full service looked healthy to
+ * its caller. Both now read one function, `getTimeoutMs`, and so do the rules, so
+ * `retry.without-timeout` fires on a timeout of 0. MODEL.md §8 item 45.
+ *
+ * What moved: 869 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic, each with such a timeout. 284 had a wait below 0. Each design with
+ * a timeout of 0 now gives the figures of the same design with none, to the bit.
+ * An app server that calls one with 2 replicas, with a timeout of 0:
+ *   traffic   caller p50, before / now   status, before / now
+ *   100 rps       12 / 24 ms             healthy / healthy
+ *   1,500 rps     12 / 38 ms             healthy / healthy
+ *   1,700 rps     12 / 1,596 ms          healthy / queueing
+ *
+ * Nothing in this file moved, and none of 23,660 solves of the starters, the
+ * one-edit designs and the bench trees. No shipped design has such a timeout.
+ *
+ * The product owner signed off on 2026-12-25, the rule and the field with it.
  */
 
 const REGISTRY = buildComponentRegistry();

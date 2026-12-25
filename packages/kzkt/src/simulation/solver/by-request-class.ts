@@ -20,6 +20,15 @@ export function getRequestClassValue<T>(
   return value.byRequestClass[requestClassId] ?? value.default;
 }
 
+/** How long a caller waits before it gives up. Absent and 0 or less both mean that it never does. */
+export const toTimeoutMs = (stated: number | undefined): number | undefined =>
+  stated === undefined || stated <= 0 ? undefined : stated;
+
+export const getTimeoutMs = (
+  timeoutMs: ByRequestClass<number> | undefined,
+  requestClassId: string,
+): number | undefined => toTimeoutMs(getRequestClassValue(timeoutMs, requestClassId));
+
 /** The same read with a stated fallback, for the many places absence means one. */
 export const getRequestClassValueOr = <T>(
   value: ByRequestClass<T> | undefined,

@@ -9,6 +9,7 @@ import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
 import { getRequestClassValue, getRequestClassValueOr } from "kzkt/simulation/solver";
+import { getTimeoutMs, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
@@ -78,8 +79,8 @@ const CONFIRM_ONLY: readonly ChosenSource[] = ["stated"];
 const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together, for every class.";
 
 /** `none` stands for an absent fallback, which the model reads the same way. */
-/** Empty means no timeout — the caller waits forever, per invariant 6. */
-const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
+/** An empty field is no timeout, and the caller waits forever. So does the solver read 0 or less. */
+const TIMEOUT_BOUNDS = { min: 1, max: Number.POSITIVE_INFINITY, isWhole: false };
 
 /**
  * Edges are first-class here.
@@ -402,17 +403,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     {
       label: "Timeout",
       unit: "ms",
-      min: 0,
+      min: TIMEOUT_BOUNDS.min,
       placeholder: "None",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
+      read: (requestClassId) => getTimeoutMs(edge.timeoutMs, requestClassId) ?? "",
       onValueChange: (requestClassId, raw) => {
-        setTimeoutMs(requestClassId, parseTimeoutMs(raw));
+        const timeoutMs = clampToBounds(Number(raw), TIMEOUT_BOUNDS);
+        if (raw === "") setTimeoutMs(requestClassId, undefined);
+        else if (timeoutMs !== undefined) setTimeoutMs(requestClassId, timeoutMs);
       },
       sourceKey: "timeoutMs",
       defaultText: "None",
-      isStated: (requestClassId) =>
-        getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
+      isStated: (requestClassId) => getTimeoutMs(edge.timeoutMs, requestClassId) !== undefined,
       clear: (requestClassId) => {
         setTimeoutMs(requestClassId, undefined);
       },
@@ -499,7 +501,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const sharedRetry = getSharedValue(edge.retry) ?? { attempts: 1 };
-  const sharedTimeoutMs = getSharedValue(edge.timeoutMs);
+  const sharedTimeoutMs = toTimeoutMs(getSharedValue(edge.timeoutMs));
   const sharedRetryBudget =
     sharedRetry.budgetShare === undefined
       ? ""
@@ -515,7 +517,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const link: RequestClassLink = {
     isLinked: (key, requestClassId) => !hasOwnValue<unknown>(edge[key], requestClassId),
     canUnlink: (key, requestClassId) =>
-      key !== "timeoutMs" || getRequestClassValue(edge.timeoutMs, requestClassId) !== undefined,
+      key !== "timeoutMs" || getTimeoutMs(edge.timeoutMs, requestClassId) !== undefined,
     onLinkChange: (key, requestClassId, isLinked) => {
       const requestClassLabel =
         requestClasses.find((each) => each.id === requestClassId)?.label ?? requestClassId;

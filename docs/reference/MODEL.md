@@ -587,7 +587,7 @@ the traffic — 300 rps of 2,000 in the audit's reproduction.
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Independent failures combine as `1 − Π(1 − r)`                                                                                                      | a shedding node is usually also slow, so this slightly overstates; safe direction, named                                                                                     | `edge.ts` `combineFailures`      |
 | A timeout fires at `P(X > T − rtt)` on the target's fitted pair                                                                                     | exact for a constant round trip; a log-normal refitted to a shifted pair is a different distribution                                                                         | `edge.ts` `getEdgeTimeoutRate`   |
-| `timeoutMs` absent or `≤ 0` is "waits forever"                                                                                                      | a real configuration, not a missing value (invariant 6)                                                                                                                      | `edge.ts`                        |
+| `timeoutMs` absent or `≤ 0` is "waits forever", for the solver and for the rules                                                                    | a real configuration, not a missing value (invariant 6)                                                                                                                      | `getTimeoutMs`                   |
 | Edge failure = timeout **or** the target already failed                                                                                             | `f + (1 − f) t` is exactly "downstream errors return before the timer, survivors race it"                                                                                    | `edge.ts` `getEdgeErrorRate`     |
 | A node's own failure = base error rate **or** shed rate                                                                                             | shedding is an observable refusal                                                                                                                                            | `walk.ts`                        |
 | Fan-out multiplies failure, `1 − (1 − r)^N`                                                                                                         | a request needing N responses fails if any one does                                                                                                                          | `edge.ts` `getFanoutErrorRate`   |
@@ -977,8 +977,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 27 have a repair, and the repair of item 12 was
-declined. The other 36 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 64 items, 28 have a repair, and the repair of item 12 was
+declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33 and 43 each have a repair for one of their
 forms.
 
@@ -1428,15 +1428,17 @@ probes and the prototypes are kept outside the repository.
     simulation serves 800 rps, so this figure is further from it than 760 was. Where the service
     times are measured, item 35 gives a limit of 800 rps.
 
-45. A timeout of 0 or less makes the wait 0 or less — §3.2. §3.2 says that a timeout that is
-    absent or 0 or less waits forever, and the error rate agrees (`edge.ts`). The wait does not
-    agree, because it tests only for an absent timeout. So the edge wait is the smaller of the
-    wait and the timeout. The p50 of the caller reads 12 ms where it is 18 ms, and its p99 reads 45
-    ms where it is 77 ms. A timeout of −5 ms gives an edge wait of −5 ms. `retry-wait.ts` has the
-    same test in two more places. In 120,006 solves of random designs, 2,916 edge waits are less
-    than 0. A timeout of 0 in place of none changes a status in 2,486 solves. The Timeout field of
-    the inspector accepts 0. The direction is not safe. Found on 2026-12-21, with a probe by hand.
-    Open.
+45. ~~A timeout of 0 or less makes the wait 0 or less.~~ **Fixed** — §3.2, on 2026-12-25. §3.2 says
+    that a caller with such a timeout waits forever, and the error rate agreed. The wait did not: it
+    was the smaller of the wait and the timeout, so the call was free. Take an app server that calls
+    one with 2 replicas, which serve 1,600 rps, with a timeout of 0. At 1,700 rps the p50 of the
+    caller read 12 ms and its status was `healthy`. It now reads 1,596 ms and `queueing`, the
+    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 869 change. 284 of
+    them had a wait below 0, and none has now.
+
+    The rules read such a timeout as a timeout until the same day. They now agree with the solver, so
+    `retry.without-timeout` fires on it. The Timeout field of the inspector starts at 1, and an empty
+    field is no timeout.
 
 46. A retried call whose timeout fires reads its p99 14% to 22% low — §3.4. The wait of k attempts
     comes from k draws of one attempt (`retry-wait.ts`). In truth each of the k − 1 attempts that
