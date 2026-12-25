@@ -1,6 +1,7 @@
 import { isEmpty, matchSubjects } from "./matcher";
 
 import type { RuleContext } from "./context";
+import type { Edge } from "kzkt/design/design";
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 
@@ -23,11 +24,9 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
 /**
  * One finding per rule, with every subject it matched listed on it.
  *
- * Not one finding per subject. `supersededBy` names a rule rather than a
- * subject, so per-subject findings would make suppression ask a question it
- * cannot answer; and a collapsed row saying "3 nodes" beats the same sentence
- * printed three times, which is the difference between a surface that ranks and
- * one that nags.
+ * Not one finding per subject: a collapsed row saying "3 nodes" beats the same
+ * sentence printed three times, which is the difference between a surface that
+ * ranks and one that nags.
  *
  * A rule that matches nothing produces nothing. There is no "passed" finding —
  * an advisory surface listing what is fine is a surface nobody reads.
@@ -55,18 +54,41 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
     ];
   });
 
-const findReportedFindings = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
-  const fired = new Set(findings.map((finding) => finding.ruleId));
+/** A finding of the solver says that the figures have no end value, so it counts everywhere. */
+const isSolverFindingId = (ruleId: string): boolean => ruleId.startsWith("solve.");
 
-  const yieldsTo = new Map(
-    rules
-      .filter((rule) => rule.supersededBy !== undefined)
-      .map((rule) => [rule.id, rule.supersededBy ?? []]),
-  );
+const toSubjectKey = ({ kind, id }: FindingSubject): string => `${kind}:${id}`;
 
-  return findings.filter(
-    (finding) => !(yieldsTo.get(finding.ruleId) ?? []).some((other) => fired.has(other)),
-  );
+/** The places that a finding speaks for: its subjects, and the node that each of its edges calls. */
+const listCoveredKeys = (finding: Finding, calledByEdge: ReadonlyMap<string, string>): string[] =>
+  finding.subjects.flatMap((subject) => {
+    const called = subject.kind === "edge" ? calledByEdge.get(subject.id) : undefined;
+    const key = toSubjectKey(subject);
+    return called === undefined ? [key] : [key, toSubjectKey({ kind: "node", id: called })];
+  });
+
+/**
+ * A rule yields, on a node or an edge, to a rule of its `supersededBy` that is about the same one.
+ * To the solver it yields everywhere. What fired counts, also where it yielded in its turn.
+ */
+const findReportedFindings = (
+  findings: readonly Finding[],
+  rules: readonly Rule[],
+  edges: readonly Edge[],
+): Finding[] => {
+  const calledByEdge = new Map(edges.map((edge) => [edge.id, edge.to.nodeId]));
+  const yieldsTo = new Map(rules.map((rule) => [rule.id, new Set(rule.supersededBy)]));
+
+  return findings.flatMap((finding) => {
+    const superseders = findings.filter((other) => yieldsTo.get(finding.ruleId)?.has(other.ruleId));
+    if (superseders.length === 0) return [finding];
+    if (superseders.some((other) => isSolverFindingId(other.ruleId))) return [];
+
+    const covered = new Set(superseders.flatMap((other) => listCoveredKeys(other, calledByEdge)));
+    const subjects = finding.subjects.filter((subject) => !covered.has(toSubjectKey(subject)));
+    if (subjects.length === finding.subjects.length) return [finding];
+    return subjects.length === 0 ? [] : [{ ...finding, subjects }];
+  });
 };
 
 /**
@@ -96,6 +118,7 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
   findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
+    context.design.edges,
   ).sort(compareByRank);
 
 /**

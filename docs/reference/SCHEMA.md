@@ -112,7 +112,9 @@ The solver stops after 64 iterations (`simulation/solver/graph.ts`). A solve tha
 has a status other than `converged`.
 
 A rule that reads a solved figure lists the issues of an unsettled solve in `supersededBy`, because
-an unsettled solve stops at figures that prove nothing.
+an unsettled solve stops at figures that prove nothing. Those hide the rule in the whole design. A
+rule in the list hides it only on the nodes and edges that the other rule is about. An issue on an
+edge is also about the node that it calls.
 
 ## Decisions on the shape
 

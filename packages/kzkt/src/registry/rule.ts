@@ -343,7 +343,10 @@ export const Rule = SchemaFileBase.extend({
   /** What a person can do about it, in one to three sentences, with what each way costs. */
   howToFix: z.string(),
   match: Matcher,
-  /** Suppress when another rule already fired — avoids nagging pile-ups. */
+  /**
+   * Not reported on a node or an edge that a rule of this list is about, which says more. An issue
+   * of the solver in this list hides the rule in the whole design.
+   */
   supersededBy: z.array(z.string()).optional(),
   /**
    * The kzkt version that added this rule. `kzkt check` reports a rule in the version that
