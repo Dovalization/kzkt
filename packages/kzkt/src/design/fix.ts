@@ -436,7 +436,7 @@ const getCallerWaitTimeoutMs = (
   const targetLatencyMs =
     valueFrom.percentile === "p99" ? target?.latencyP99Ms : target?.latencyP50Ms;
   const waitMs = callerWaitMs ?? (targetLatencyMs ?? 0) + getEdgeNetworkMs(edge);
-  // A wait of a few microseconds rounds to a timeout of 0, which bounds no call.
+  // A wait below an eighth of a millisecond would round to a timeout of 0, which bounds no call.
   return Math.max(1, Math.round(waitMs * valueFrom.marginFactor));
 };
 
