@@ -28,14 +28,16 @@ const ROW_CLASS = "grid gap-3.5 p-4 sm:grid-cols-3";
 /**
  * The last designs opened in this browser, for the session that reads the page.
  *
- * It reads the disk after mount, so the server and the first paint show a skeleton of the same
- * height as the cells.
+ * It reads the disk after mount, and shows a skeleton of the same height as the cells until then.
+ * With no design to continue there is no panel at all.
  */
 export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
   const listing = useRecentDesigns(stores, SHOWN_COUNT);
   const cards = useContinueCards(listing.kind === "read" ? listing.designs : NO_DESIGNS);
 
   const allDesigns = <PanelLink href={allDesignsHref} label="All designs" />;
+
+  if (listing.kind === "read" && listing.designs.length === 0) return null;
 
   return (
     <MenuPanel
@@ -57,13 +59,7 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
         </div>
       )}
 
-      {listing.kind === "read" && listing.designs.length === 0 && (
-        <p className="flex min-h-16 items-center px-4 text-sm text-muted-foreground">
-          No designs yet. Start one below.
-        </p>
-      )}
-
-      {listing.kind === "read" && listing.designs.length > 0 && (
+      {listing.kind === "read" && (
         <ul className={ROW_CLASS}>
           {listing.designs.map((opened) => {
             const openedKey = toOpenedKey(opened);

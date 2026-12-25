@@ -10,8 +10,9 @@ import { ContinuePanel } from "@/components/menu/continue-panel";
 import { MenuPanel } from "@/components/menu/menu-panel";
 import { PanelLink } from "@/components/menu/panel-link";
 import { ScenarioList } from "@/components/menu/scenario-list";
+import { StartHeading } from "@/components/menu/start-heading";
 import { buttonVariants } from "@/components/ui/button";
-import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { PageShell } from "@/components/ui/page-shell";
 import { VersionFooter } from "@/components/ui/version-footer";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
@@ -39,9 +40,12 @@ export default async function MenuPage() {
     <PageShell account={<AccountPanel />}>
       <div className="flex flex-col gap-6">
         {/* No wordmark here: the header carries it on every page. */}
-        <PageHeading title="Your designs" />
+        <StartHeading stores={stores} />
 
-        <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        {/* The same mark that chooses the title: no panel for a person with nothing to continue. */}
+        <div className="hidden in-data-[has-designs]:block">
+          <ContinuePanel stores={stores} allDesignsHref={allDesignsHref} />
+        </div>
 
         <MenuPanel
           icon={FilePlus}

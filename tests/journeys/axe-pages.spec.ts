@@ -145,7 +145,7 @@ test.describe("the pages a visitor reaches", () => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("status", { name: "Reading recent designs" })).toHaveCount(0);
-    await expect(page.getByText("No designs yet. Start one below.")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Continue" })).toBeVisible();
     await expectNoViolations(page, "the menu, with a design in Continue");
   });
 });
