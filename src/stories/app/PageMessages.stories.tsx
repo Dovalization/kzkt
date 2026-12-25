@@ -103,11 +103,29 @@ export const NothingAtTheAddress: Story = {
   parameters: { nextjs: { navigation: { pathname: "/nothing-here" } } },
   render: () => (
     <main>
-      <PageNotFound />
+      <PageNotFound session="account" />
     </main>
   ),
   play: async ({ canvas }) => {
     await expect(canvas.getByText("/nothing-here")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "All designs" })).toHaveAttribute(
+      "href",
+      "/designs",
+    );
+  },
+};
+
+/** A visitor has no account, so the way to their designs is the start page. */
+export const NothingAtTheAddressForAVisitor: Story = {
+  parameters: { nextjs: { navigation: { pathname: "/nothing-here" } } },
+  render: () => (
+    <main>
+      <PageNotFound session="visitor" />
+    </main>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "All designs" })).toHaveAttribute("href", "/");
+    await expect(canvas.queryByRole("link", { name: "Home" })).toBeNull();
   },
 };
 
