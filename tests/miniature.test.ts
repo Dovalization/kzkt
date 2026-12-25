@@ -154,6 +154,17 @@ describe("a design's miniature", () => {
     expect(getNamedNodeIds(buildMiniature(crowded, COMPONENTS))).not.toContain("centre");
   });
 
+  it.each([
+    ["frontend-proxy", ["frontend-", "proxy"]],
+    ["fraud-detection", ["fraud-", "detection"]],
+    ["valkey-cart", ["valkey-", "cart"]],
+    ["recommendation", ["recommendation"]],
+  ])("writes the whole of %s", (label, lines) => {
+    const alone = placed([service("api", label)], { api: { x: 0, y: 0 } });
+
+    expect(buildMiniature(alone, COMPONENTS).names.map((name) => name.lines)).toEqual([lines]);
+  });
+
   it("draws nothing for an empty design", () => {
     const miniature = buildMiniature({ title: "Empty", nodes: [], edges: [] }, COMPONENTS);
 

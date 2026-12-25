@@ -5,7 +5,7 @@ import { buildEdgeAttachments } from "./edge-attachments";
 import { buildEdgePath, isTopOrBottom } from "./edge-geometry";
 import { buildPlacedNodes } from "./layout";
 import { CARD_SIZE } from "./node-geometry";
-import { buildNodeLabelLines } from "./node-label-fit";
+import { buildNodeLabelLines, getUnbrokenWidth } from "./node-label-fit";
 
 import type { EdgeAttachment } from "./edge-attachments";
 import type { Point, WorldRect } from "./projection";
@@ -25,6 +25,8 @@ export type MiniatureVariant = keyof typeof MINIATURE_CREST_RADIUS;
 
 const NAME_FONT_SIZE = 11;
 const NAME_MAX_WIDTH = 64;
+/** The most that a line takes so that one long word, as "recommendation", is not cut. */
+const NAME_WORD_MAX_WIDTH = 96;
 const NAME_LINE_HEIGHT = NAME_FONT_SIZE * 1.2;
 const NAME_GAP = 2;
 /** IBM Plex Sans at 500 averages a little over half an em, so a name's box is a bound and not a measure. */
@@ -82,6 +84,13 @@ export interface Miniature {
 }
 
 const getNameWidth = (text: string): number => text.length * NAME_FONT_SIZE * GLYPH_WIDTH_PER_EM;
+
+/** A name's lines, broken as the board breaks a card's name. */
+const buildNameLines = (name: string): string[] => {
+  const unbrokenWidth = getUnbrokenWidth(name, getNameWidth);
+  const maximumWidth = Math.max(NAME_MAX_WIDTH, Math.min(unbrokenWidth, NAME_WORD_MAX_WIDTH));
+  return buildNodeLabelLines(name, getNameWidth, maximumWidth);
+};
 
 /** The stub from a crest's centre to its card's port, square to the side the port is on. */
 const buildCentreLink = (centre: Point, port: Point, side: EdgeSide): Point[] =>
@@ -306,11 +315,7 @@ export const buildMiniature = (
     crest,
     places: buildNamePlaces(
       crest,
-      buildNodeLabelLines(
-        getNodeDisplayName(crest.nodeId, design, components),
-        getNameWidth,
-        NAME_MAX_WIDTH,
-      ),
+      buildNameLines(getNodeDisplayName(crest.nodeId, design, components)),
       nameCrestRadius,
     ),
   }));
