@@ -1,0 +1,37 @@
+schema: kzkt/rule@1
+id: timeout.shorter-than-the-response-time
+severity: error
+introducedIn: "0.4.0"
+title: Timeout shorter than the response time
+
+message: >-
+  At least 1 call in 20 reaches its timeout, and its target is healthy.
+
+meaning: >-
+  The target has capacity to spare, so these failures come from the timeout and
+  not from load. More replicas do not help.
+
+howToFix: >-
+  Raise Timeout above the p99 of the target's response time. If the target
+  waits on a slow call of its own, look there first.
+
+match:
+  kind: edge
+  where:
+    edge:
+      timeoutRate: { gte: 0.05 }
+      to:
+        node:
+          status: healthy
+
+# A timeout that is no longer than the network hop has its own rule, which says why.
+supersededBy:
+  - network.timeout-inside-the-round-trip
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: ask
+  field: timeoutMs
