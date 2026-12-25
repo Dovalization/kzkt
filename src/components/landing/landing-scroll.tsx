@@ -205,6 +205,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const fadeRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const shadeRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
@@ -482,6 +483,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       const board = boardRef.current;
       if (board) board.style.opacity = state.boardOpacity.toFixed(3);
       setGroundStyles(camera, input);
+      const fade = fadeRef.current;
+      if (fade) fade.style.opacity = DEMO_STOPS.some((each) => each === move.stop) ? "1" : "0";
       const header = document.querySelector<HTMLElement>('[data-landing="header"]');
       if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
@@ -578,6 +581,13 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
             className="pointer-events-none absolute inset-0 opacity-0"
           />
         ))}
+        <div
+          ref={fadeRef}
+          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500"
+        >
+          <div className="absolute inset-x-0 top-0 h-[200px] bg-linear-to-b from-[var(--landing-ground,var(--canvas-field))] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 hidden h-[190px] bg-linear-to-t min-[760px]:block from-[var(--landing-ground,var(--canvas-field))] to-transparent" />
+        </div>
       </div>
 
       <div className="relative -mt-[100svh]">
