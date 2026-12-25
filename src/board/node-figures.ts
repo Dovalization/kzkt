@@ -1,15 +1,8 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
-import {
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-  isFailing,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, formatCount, formatUtilisation, isFailing } from "@/shared/lib/format";
 
 import { buildMiddleCut } from "./node-label-fit";
 

@@ -2,13 +2,13 @@ import { useEffect } from "react";
 
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { formatErrorRate } from "kzkt/simulation/figure-format";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { useSolution } from "@/components/canvas/solution-provider";
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
-import { formatErrorRate } from "@/shared/lib/format";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CATEGORY_LABELS } from "kzkt/registry/component";
+import { formatCostUnits, formatRps, splitLatency } from "kzkt/simulation/figure-format";
 
 import { SOFT_FIGURE_ICON, TYPE_ICON } from "@/components/ui/icons";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/panel";
 import { Separator } from "@/components/ui/separator";
 import { typeIconName } from "@/shared/lib/component-icons";
-import { formatCostUnits, formatRps, splitLatency } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
 

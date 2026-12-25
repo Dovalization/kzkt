@@ -1,6 +1,6 @@
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { expect, screen } from "storybook/test";
 
-import { STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { LegendPopover } from "@/components/canvas/legend-popover";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";

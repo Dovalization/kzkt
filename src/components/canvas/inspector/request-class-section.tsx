@@ -2,12 +2,12 @@
 
 import { useId, useState } from "react";
 
+import { formatRps } from "kzkt/simulation/figure-format";
 import { ChevronDown, ChevronRight, Link, LinkOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "../design-provider";

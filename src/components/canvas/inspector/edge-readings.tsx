@@ -1,4 +1,6 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
@@ -9,14 +11,7 @@ import {
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
 import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-} from "@/shared/lib/format";
+import { capitaliseLabel, ERROR_FLOOR, formatCount } from "@/shared/lib/format";
 
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -31,7 +26,7 @@ import {
   SMALLEST_SHOWN_SHARE,
   SourcePanel,
 } from "./source-panel";
-import { EDGE_STATUS_LABEL, STATUS_LABEL } from "./status";
+import { EDGE_STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";

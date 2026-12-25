@@ -2,6 +2,7 @@
 
 import { Fragment, useId } from "react";
 
+import { formatCostUnits } from "kzkt/simulation/figure-format";
 import { isByRequestClassWrapped } from "kzkt/simulation/solver/by-request-class";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 import { Activity } from "lucide-react";
@@ -9,7 +10,7 @@ import { Activity } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCostUnits, plural } from "@/shared/lib/format";
+import { plural } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";

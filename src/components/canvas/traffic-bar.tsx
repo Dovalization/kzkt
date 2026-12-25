@@ -1,6 +1,7 @@
 "use client";
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
+import { formatErrorRate, formatLatency } from "kzkt/simulation/figure-format";
 import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
@@ -10,12 +11,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Noted } from "@/components/ui/noted";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import {
-  ERROR_FLOOR,
-  formatAnsweredRate,
-  formatErrorRate,
-  formatLatency,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, formatAnsweredRate } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
