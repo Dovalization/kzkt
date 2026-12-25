@@ -533,7 +533,8 @@ the honest default for one rack and is the absence of a claim rather than a clai
 network is free.
 
 It is inside the `timeoutMs` budget, not added to it — a caller's timer starts when it
-sends, so a `timeoutMs` at or below `networkMs` is a call that can never succeed.
+sends, so a `timeoutMs` at or below `networkMs` is a call that can never succeed. A `timeoutMs`
+of 0 or less is no timeout, the same as an absent one: the caller waits forever.
 
 ### 5.5 `provenance`
 

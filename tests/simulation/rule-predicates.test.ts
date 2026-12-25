@@ -416,17 +416,20 @@ describe("matchesEdge", () => {
     ).toBe(true);
   });
 
-  it("treats a timeout of zero as a timeout", () => {
-    // Emptiness, not falsiness. A `0` read as absent would make the rule about
-    // missing timeouts miss the tightest one anybody could set.
-    const tight = design(CHAIN.nodes, [
+  it.each([0, -5])("treats a timeout of %s as no timeout, as the solver does", (timeoutMs) => {
+    // It was a timeout here from 2026-08-01, as the tightest one that anybody could set. The solver
+    // reads it as a caller that waits forever, so the rule about missing timeouts was silent on it.
+    const endless = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
-      edge("api-db", "api", "db", { timeoutMs: 0 }),
+      edge("api-db", "api", "db", { timeoutMs, networkMs: 10 }),
     ]);
+    const matches = (where: EdgePredicate["edge"]) =>
+      matchesEdge(edgeIn(endless, "api-db"), { edge: where }, contextFor(endless));
 
-    expect(
-      matchesEdge(edgeIn(tight, "api-db"), { edge: { hasTimeout: true } }, contextFor(tight)),
-    ).toBe(true);
+    expect(matches({ hasTimeout: false })).toBe(true);
+    expect(matches({ hasTimeout: true })).toBe(false);
+    // It is not a timeout that the network alone uses up, either.
+    expect(matches({ timeoutHeadroomMs: { lte: 0 } })).toBe(false);
   });
 
   it("spells absence as hasTimeout: false", () => {

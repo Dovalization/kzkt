@@ -352,6 +352,20 @@ describe("saturation", () => {
     expect(result.nodes.api?.status).toBe("down");
   });
 
+  it("does not read a fleet as down while its scaler runs a replica", () => {
+    const declaredAtZero = chain({ api: 0, db: 1 });
+    const design: Design = {
+      ...declaredAtZero,
+      nodes: declaredAtZero.nodes.map((node) =>
+        node.id === "api" ? { ...node, autoscale: { maxReplicas: 8 } } : node,
+      ),
+    };
+    const api = solve(at(1, design), components).nodes.api;
+
+    expect(api?.throughputRps).toBeGreaterThan(0);
+    expect(api?.status).toBe("healthy");
+  });
+
   it("caps a saturated node's latency at its own queue's drain time", () => {
     // A bounded queue cannot hold more wait than it takes to drain: 18ms of
     // service plus 1,024 declared slots at 12,000 rps, plus the wait for one of
@@ -1410,6 +1424,57 @@ describe("a cycle", () => {
       (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
     );
     expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "client", "db"]);
+  });
+
+  it("reports the wait as unbounded where each lap multiplies it past the largest number", () => {
+    // The fan-outs multiply the load and the wait in each round, so the load does not settle
+    // either. The figures are the one-trip floor, as in the test above, and not Infinity.
+    const multiplyingLoop: Design = {
+      title: "A loop that multiplies its wait",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 1 },
+        { id: "vectors", componentId: "vector-store", replicas: 4 },
+        { id: "balancer", componentId: "load-balancer", replicas: 1 },
+        { id: "topic", componentId: "pubsub-topic", replicas: 1 },
+      ],
+      edges: [
+        { ...edge("client-cache", "client", "cache"), carries: ["reads"] },
+        edge("cache-vectors", "cache", "vectors"),
+        edge("balancer-topic", "balancer", "topic"),
+        edge("vectors-topic", "vectors", "topic"),
+        edge("cache-client", "cache", "client", 33.75),
+        edge("topic-cache", "topic", "cache", 12.7),
+      ],
+    };
+    const workload: WorkloadInput = {
+      rps: 147,
+      requestClasses: [
+        {
+          id: "writes",
+          label: "Writes",
+          entryNodeId: "balancer",
+          traffic: { share: 0.739 },
+          kind: "write",
+        },
+        { id: "reads", label: "Reads", entryNodeId: "client", traffic: { share: 0.541 } },
+      ],
+    };
+    const result = solve(
+      { design: multiplyingLoop, workload, registryVersion: "test" },
+      components,
+    );
+    const waits = Object.values(result.nodes).flatMap((node) => [
+      node.latencyP99Ms,
+      node.latencyP99BreakdownMs?.queueingMs,
+    ]);
+
+    expect(waits.filter((wait) => !Number.isFinite(wait))).toEqual([]);
+    expect(Number.isFinite(result.system.p99)).toBe(true);
+    expect(isConverged(result)).toBe(false);
+    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+      "solve.sync-cycle-latency-unbounded",
+    );
   });
 
   it("converges the same loop the moment one leg declares a timeout", () => {
@@ -3074,5 +3139,90 @@ describe("what the solver never reads", () => {
     expect(solve({ ...at(4, annotated), workload }, components)).toEqual(
       solve(at(4, plain), components),
     );
+  });
+});
+
+describe("the lists of a result, where the ids sort another way than the file", () => {
+  const LOOP = ["s1", "s2", "s10"];
+  const design: Design = {
+    title: "A loop",
+    nodes: [
+      { id: "zed", componentId: "client", replicas: 1 },
+      ...LOOP.map((id) => ({ id, componentId: "app-server", replicas: 40 })),
+    ],
+    edges: [
+      edge("z-in", "zed", "s1"),
+      edge("b", "s1", "s2"),
+      edge("c", "s2", "s10"),
+      edge("a-back", "s10", "s1"),
+    ],
+  };
+  const solveLoop = (back: Partial<Edge>) =>
+    solve(
+      {
+        design: {
+          ...design,
+          edges: design.edges.map((each) => (each.id === "a-back" ? { ...each, ...back } : each)),
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 2000 },
+        registryVersion: "test",
+      },
+      components,
+    );
+
+  it("have the nodes and the edges in the order of the file", () => {
+    const { nodes, edges } = solveLoop({ timeoutMs: 500, trafficShare: 0.1 });
+    expect(Object.keys(nodes)).toEqual(["zed", ...LOOP]);
+    expect(Object.keys(edges)).toEqual(["z-in", "b", "c", "a-back"]);
+  });
+
+  it("name the nodes of a loop with no timeout in the order of the file", () => {
+    const { findings } = solveLoop({ trafficShare: 0.1 });
+    const loop = findings.find(({ ruleId }) => ruleId === "solve.sync-cycle-latency-unbounded");
+    const ids = loop?.subjects.flatMap((subject) => (subject.kind === "node" ? [subject.id] : []));
+    expect(ids?.filter((id) => id !== "zed")).toEqual(LOOP);
+  });
+
+  it("name the nodes of a loop that grows in the order of the file, in its sentence too", () => {
+    // A client has no capacity limit, so what these send each other only grows.
+    const ids = ["s2", "s10"];
+    const { findings } = solve(
+      {
+        design: {
+          title: "A loop that grows",
+          nodes: ["zed", ...ids].map((id) => ({ id, componentId: "client", replicas: 1 })),
+          edges: [edge("in", "zed", "s2", 2), edge("b", "s2", "s10", 2), edge("a", "s10", "s2", 2)],
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 1 },
+        registryVersion: "test",
+      },
+      components,
+    );
+    const growing = findings.find(({ message }) => message.includes("send load to each other"));
+    expect(growing?.subjects.map((subject) => ("id" in subject ? subject.id : ""))).toEqual(ids);
+  });
+
+  it("list callers that send the same load in the order of the file", () => {
+    const callers = ["y", "x"];
+    const { nodes } = solve(
+      {
+        design: {
+          title: "Two callers",
+          nodes: [
+            { id: "zed", componentId: "client", replicas: 1 },
+            ...[...callers, "shared"].map((id) => ({ id, componentId: "app-server", replicas: 4 })),
+          ],
+          edges: [
+            ...callers.map((id) => edge(`in-${id}`, "zed", id)),
+            ...callers.map((id) => edge(`out-${id}`, id, "shared")),
+          ],
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 100 },
+        registryVersion: "test",
+      },
+      components,
+    );
+    const lists = [nodes.shared?.derivation?.contributors?.map(({ edgeId }) => edgeId)];
+    expect(lists).toEqual([["out-y", "out-x"]]);
   });
 });

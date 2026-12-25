@@ -2,6 +2,7 @@ import {
   getRatesAt,
   getRequestClassValue,
   getRequestClassValueOr,
+  getTimeoutMs,
   listDeclaredValues,
 } from "./by-request-class";
 import { pow } from "./correctly-rounded";
@@ -159,10 +160,10 @@ export const getEdgeTimeoutRate = (
   requestClassId: string,
   target: LatencyPair,
 ): number => {
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  const timeoutMs = getTimeoutMs(edge.timeoutMs, requestClassId);
   // No timeout means the caller waits forever — a real and common
   // configuration, not a missing value (invariant 6).
-  if (timeoutMs === undefined || timeoutMs <= 0) return 0;
+  if (timeoutMs === undefined) return 0;
 
   const forTheTarget = timeoutMs - getEdgeNetworkMs(edge);
   if (forTheTarget <= 0) return 1;
@@ -170,10 +171,8 @@ export const getEdgeTimeoutRate = (
   return exceedance(target.p50Ms, target.p99Ms, forTheTarget);
 };
 
-const hasTimeout = (edge: Edge, requestClassId: string): boolean => {
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
-  return timeoutMs !== undefined && timeoutMs > 0;
-};
+const hasTimeout = (edge: Edge, requestClassId: string): boolean =>
+  getTimeoutMs(edge.timeoutMs, requestClassId) !== undefined;
 
 /** At most one attempt: the edge declares none, or its budget lets no call retry. */
 const isTriedOnce = (edge: Edge, requestClassId: string): boolean => {
@@ -244,7 +243,7 @@ const getCallerWaitP99Facts = (
   call: { target: LatencyPair; attemptErrorRate: number; fanout: number },
 ): CallerWaitFacts => {
   const { target, attemptErrorRate, fanout } = call;
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  const timeoutMs = getTimeoutMs(edge.timeoutMs, requestClassId);
   const attempts = getEdgeAttempts(edge, requestClassId);
   const networkMs = getEdgeNetworkMs(edge);
   const rejected = getBreakerOpenShare(edge);
@@ -294,7 +293,7 @@ export const getEdgeWaitMsByQuantile = (
   caches: { retriedWaits: RetriedWaits; work?: SolveWork },
 ): QuantileFunction => {
   const { target, errorRate, parallelCalls } = call;
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  const timeoutMs = getTimeoutMs(edge.timeoutMs, requestClassId);
   const attempts = getEdgeAttempts(edge, requestClassId);
   const networkMs = getEdgeNetworkMs(edge);
   const rejected = getBreakerOpenShare(edge);

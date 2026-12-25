@@ -93,6 +93,39 @@ const choose = (panel: HTMLElement, source: string) => {
 
 const field = (name: string) => screen.getByRole("spinbutton", { name });
 
+describe("the timeout of an edge", () => {
+  const type = (text: string) => {
+    fireEvent.change(field("Timeout"), { target: { value: text } });
+  };
+
+  it("starts at 1, and an empty field is no timeout", () => {
+    open({ timeoutMs: 300 });
+    expect(field("Timeout")).toHaveAttribute("aria-valuemin", "1");
+
+    type("0");
+    expect(readEdge().timeoutMs).toBe(1);
+    expect(field("Timeout")).toHaveValue("1");
+    type("-");
+    expect(readEdge().timeoutMs).toBe(1);
+    type("1.5");
+    expect(readEdge().timeoutMs).toBe(1.5);
+    type("");
+    expect(readEdge()).not.toHaveProperty("timeoutMs");
+  });
+
+  it("shows a 0 of the file as None, and no wait that it cuts off", async () => {
+    open({ timeoutMs: 0 });
+    expect(field("Timeout")).toHaveValue("");
+    expect(field("Timeout")).toHaveAttribute("placeholder", "None");
+
+    const [mark] = await screen.findAllByRole("button", { name: /^Why Wait p99 is / });
+    if (!mark) throw new Error("the wait should say why");
+    fireEvent.click(mark);
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).getByText("Timeout").nextSibling).toHaveTextContent(/^None$/);
+  });
+});
+
 describe("an edge's numeric field says what its figure rests on", () => {
   it("marks the timeout as measured from its panel", async () => {
     open({ timeoutMs: 300 });

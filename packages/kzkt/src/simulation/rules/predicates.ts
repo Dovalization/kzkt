@@ -1,7 +1,7 @@
 import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
 
 import { getEdgeRefusedShare } from "../refused-share";
-import { getRequestClassValue } from "../solver/by-request-class";
+import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
 
 import type { RuleContext } from "./context";
@@ -192,7 +192,7 @@ const matchesEndpoint = (
  * as a write path (A34), and a timeout on a type that never arrives silenced
  * `retry.without-timeout` for the type that does (A42). `scope-product-audit.md` has both.
  *
- * Presence is `!== undefined`, never truthiness, because a timeout of `0` is still a timeout.
+ * A timeout of 0 or less is no timeout, as the solver reads it: the caller waits forever.
  */
 const matchesType = (
   edge: Edge,
@@ -213,13 +213,13 @@ const matchesType = (
   ) &&
   isClauseMet(
     where.hasTimeout,
-    (want) => (getRequestClassValue(edge.timeoutMs, requestClassId) !== undefined) === want,
+    (want) => (getTimeoutMs(edge.timeoutMs, requestClassId) !== undefined) === want,
   ) &&
   // Read off the DOCUMENT rather than the solve, so it fires on a design
   // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
   // fixed point to be true.
   isClauseMet(where.timeoutHeadroomMs, (want) => {
-    const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+    const timeoutMs = getTimeoutMs(edge.timeoutMs, requestClassId);
     return timeoutMs !== undefined && matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want);
   });
 

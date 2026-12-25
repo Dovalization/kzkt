@@ -37,8 +37,9 @@ registry lookup of its own (invariant 1). In order:
    `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
    or an issue that names the value.
-1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
-   registry and its own sparse params; index edges by source; mark which edges a caller waits
+1. **Index the design** — `design-index.ts`. Read the nodes and the edges in the order of their
+   ids (`id-order.ts`, _2026-12-25_), so the order in the file changes no figure. Resolve every
+   node's capacity against the registry and its own sparse params; index edges by source; mark which edges a caller waits
    on (`sync`, or `async` with `awaited`); collect the write request classes.
 2. **Entry rates** — where each workload request class enters and at what rate, scaled by the
    traffic factor. `workload.ts`.
@@ -192,7 +193,7 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 
 | Status      | Condition                                          | Word on the legend |
 | ----------- | -------------------------------------------------- | ------------------ |
-| `down`      | has a ceiling and zero replicas                    | Down               |
+| `down`      | has a ceiling and runs zero replicas               | Down               |
 | `idle`      | offered nothing                                    | No traffic         |
 | `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
 | `saturated` | ρ ≥ 1                                              | Saturated          |
@@ -586,7 +587,7 @@ the traffic — 300 rps of 2,000 in the audit's reproduction.
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Independent failures combine as `1 − Π(1 − r)`                                                                                                      | a shedding node is usually also slow, so this slightly overstates; safe direction, named                                                                                     | `edge.ts` `combineFailures`      |
 | A timeout fires at `P(X > T − rtt)` on the target's fitted pair                                                                                     | exact for a constant round trip; a log-normal refitted to a shifted pair is a different distribution                                                                         | `edge.ts` `getEdgeTimeoutRate`   |
-| `timeoutMs` absent or `≤ 0` is "waits forever"                                                                                                      | a real configuration, not a missing value (invariant 6)                                                                                                                      | `edge.ts`                        |
+| `timeoutMs` absent or `≤ 0` is "waits forever", for the solver and for the rules                                                                    | a real configuration, not a missing value (invariant 6)                                                                                                                      | `getTimeoutMs`                   |
 | Edge failure = timeout **or** the target already failed                                                                                             | `f + (1 − f) t` is exactly "downstream errors return before the timer, survivors race it"                                                                                    | `edge.ts` `getEdgeErrorRate`     |
 | A node's own failure = base error rate **or** shed rate                                                                                             | shedding is an observable refusal                                                                                                                                            | `walk.ts`                        |
 | Fan-out multiplies failure, `1 − (1 − r)^N`                                                                                                         | a request needing N responses fails if any one does                                                                                                                          | `edge.ts` `getFanoutErrorRate`   |
@@ -751,7 +752,7 @@ its own terms, to rounding, and `tests/simulation/derivation-arithmetic.test.ts`
 | A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                                 | `walk.ts` `CycleSeed`                     |
 | Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                         | `graph.ts` `hasLatencyConverged`          |
 | Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                                 | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing, and so is one whose wait is above 64 laps                       | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
 
 At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction for the
 served rate. It is in the unsafe direction for a caller whose pool waits on the node. The refused
@@ -976,9 +977,10 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 25 have a repair, and the repair of item 12 was
-declined. The other 38 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
-sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one of their forms.
+signed off before it lands. Of the 64 items, 28 have a repair, and the repair of item 12 was
+declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
+forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1352,7 +1354,7 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
     consequence of assumption 5. The next step, after the opening, is a shed threshold in the
     event simulation, so that these rows test the board against its own declaration. Open.
 
-41. Two figures of a node at zero replicas do not agree with what it does — §1.5.
+41. A node that answers nothing still gives a p99 and a queue time — §1.5.
 
     A fixed fleet at zero replicas answers no requests, but it still gives a p99 and a queue time.
     The walk reads the wait of the requests that the node answers. There are none, so the figures
@@ -1363,11 +1365,12 @@ sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one 
     The UI shows a muted "—" for these figures (UI.md §8.12). A repair stops the solver output of
     them. That moves a solver number, so it needs a sign-off and a parity record.
 
-    A fleet with a scaler at zero replicas reads `down`, but it answers. The scaler runs 1
-    replica, and the status reads the replicas of the design. At zero replicas, `orders` in
-    `checkout.fan-out` runs 1 replica and answers all of its 1,200 rps at 40% utilisation, but it
-    reads `down`. With 1 replica, the same figures read `healthy`. Found on 2026-12-21, in a
-    look at the health card. Open.
+    ~~A fleet with a scaler, declared at zero replicas, reads `down` while it answers.~~ **Fixed**,
+    on 2026-12-25. The status read the replicas of the design, and the scaler runs others. At zero
+    replicas, `orders` in `checkout.fan-out` runs 1 replica and answers all of its 1,200 rps at 40%
+    utilisation. It read `down`, and it now reads `healthy`, as with 1 replica. A fleet of zero with
+    no scaler still reads `down`. Found on 2026-12-21, in a look at the health card. The first half
+    is open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -1400,23 +1403,22 @@ probes and the prototypes are kept outside the repository.
     event simulation. With 2 attempts the chain recovers in both. A design with a wait cycle keeps
     the start at 20 times, because the one sweep needs an order of the callers. Item 65 is open.
 
-43. The order of the nodes in the file decides which of two callers gets the room in a full shared
-    pool — §1.7. A client sends half of its traffic to `a` and half to `b`, with 16 threads each. Both
-    call `c`, with 8 threads. At 400 rps, `a` serves 36 rps at a p50 of 14.5 s, and `b` serves 183
-    rps at a p50 of 2.9 s. Swap `a` and `b` in `design.nodes`, and the figures swap. In truth the
-    split is even. The shared wait runs only where the step is the queue of a callee
-    (`ceiling.ts`). It does not run where the step is the pool of a callee.
+43. Two callers that share a full pool do not get an even share of it — §1.7. A client sends half of
+    its traffic to `a` and half to `b`, with 16 threads each. Both call `c`, with 8 threads. At 400
+    rps, `a` serves 36 rps at a p50 of 14.5 s, and `b` serves 183 rps at a p50 of 2.9 s. In truth
+    the split is even. The search gives the room to one caller first. The shared wait runs only where
+    the step is the queue of a callee (`ceiling.ts`), and not where the step is the pool of a callee.
+    A load balancer that sends traffic to two identical chains of a queue, two gateways and cold
+    storage is the same family. One chain read healthy with a p50 of 17.9 ms, and its twin read
+    `queueing` with a p50 of 15,327,353 ms. Found on 2026-12-21, with a probe by hand. Open.
 
-    Random designs find the same family with no pool made by hand. A load balancer sends traffic
-    to two identical chains of a queue, two gateways and cold storage. One chain reads healthy
-    with a p50 of 17.9 ms, and its twin reads `queueing` with a p50 of 15,327,353 ms. Reverse the
-    arrays and the two swap. A change of 10⁻⁹ in one service time changes which twin pays. Of
-    2,000 random designs with two identical halves, 21 break this way, and 19 of them settle.
-
-    This breaks the relation of §10.3 that the order of the nodes changes no figure. The solve key
-    sorts the nodes (`solve-key.ts`), so the two orders share one cache entry, while `solve()`
-    gives two answers. No starter has the shape: 38,208 solves of the corpus in the reversed order
-    give no difference. Found on 2026-12-21, with a probe by hand. Open.
+    ~~The order of the nodes in the file decides which of the two gets the room.~~ **Fixed** — §0, on
+    2026-12-25. A swap of `a` and `b` in `design.nodes` swapped the figures. The solve now reads the
+    nodes and the edges in the order of their ids, as the solve key does. So each order of the file
+    gives one answer, and the cache agrees with `solve()`. A change of an id can still change which
+    caller pays. In 24,000 solves of 4,000 random designs, 453 depended on the order of the nodes,
+    and none does now. The repair moved 143 of them: 4 of those stopped settling, and 5 started. No
+    figure of a starter moved, except in its last bits.
 
 44. ~~A full pool can serve up to 5.3% more than its limit.~~ **Fixed** — §1.7, on 2026-12-21.
     An App Server at a rate of 800, with a service time of 10 ms and 12 threads, called a service
@@ -1427,15 +1429,18 @@ probes and the prototypes are kept outside the repository.
     simulation serves 800 rps, so this figure is further from it than 760 was. Where the service
     times are measured, item 35 gives a limit of 800 rps.
 
-45. A timeout of 0 or less makes the wait 0 or less — §3.2. §3.2 says that a timeout that is
-    absent or 0 or less waits forever, and the error rate agrees (`edge.ts`). The wait does not
-    agree, because it tests only for an absent timeout. So the edge wait is the smaller of the
-    wait and the timeout. The p50 of the caller reads 12 ms where it is 18 ms, and its p99 reads 45
-    ms where it is 77 ms. A timeout of −5 ms gives an edge wait of −5 ms. `retry-wait.ts` has the
-    same test in two more places. In 120,006 solves of random designs, 2,916 edge waits are less
-    than 0. A timeout of 0 in place of none changes a status in 2,486 solves. The Timeout field of
-    the inspector accepts 0. The direction is not safe. Found on 2026-12-21, with a probe by hand.
-    Open.
+45. ~~A timeout of 0 or less makes the wait 0 or less.~~ **Fixed** — §3.2, on 2026-12-25. §3.2 says
+    that a caller with such a timeout waits forever, and the error rate agreed. The wait did not: it
+    was the smaller of the wait and the timeout, so the call was free. Take an app server that calls
+    one with 2 replicas, which serve 1,600 rps, with a timeout of 0. At 1,700 rps the p50 of the
+    caller read 12 ms and its status was `healthy`. It now reads 1,596 ms and `queueing`, the
+    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 863 change. 260 of
+    them had a wait below 0, and none has now. One design stopped settling, at each of its six
+    levels of traffic.
+
+    The rules read such a timeout as a timeout until the same day. They now agree with the solver, so
+    `retry.without-timeout` fires on it. The Timeout field of the inspector starts at 1, and an empty
+    field is no timeout.
 
 46. A retried call whose timeout fires reads its p99 14% to 22% low — §3.4. The wait of k attempts
     comes from k draws of one attempt (`retry-wait.ts`). In truth each of the k − 1 attempts that
@@ -1471,14 +1476,15 @@ probes and the prototypes are kept outside the repository.
     timeout. The system figures of that design now read 10.998 ms and 60.997 ms at 10⁸ and
     10⁹ ms. Before, they read 1.0 ms, the front end's own time. No starter figure moved.
 
-49. A cycle with no timeout can show Infinity and NaN, under the wrong issue — §4. In a random
-    design with a cycle, the system p99 is not finite (`null` in JSON). Four nodes have a queueing
-    time that is not a number. The only finding is `solve.oscillates`. In another design
-    the issue is `solve.still-converging`, and its text says that the figures are close. The
-    issue for a cycle with no bound fires only where `unsettledCycleNodeIds` is not empty
-    (`solve.ts`). Here it is empty. In 120,006 solves of random designs, 50 have a system p99 that
-    is not finite. Each one that the review checked has a cycle. Found on 2026-12-21, with
-    random designs. Open.
+49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong issue.~~ **Fixed** — §4,
+    on 2026-12-25. Where the calls of a cycle multiply, each round multiplies its wait too. After 64
+    rounds the system p99 was not finite, or it was millions of years. The only issue was about
+    the load, because the solve looked for an endless wait only where the load settled. Now a cycle
+    whose load did not settle gets a test of its own. A lap in each round adds at most one lap to the
+    wait. So a wait above 64 laps grew faster, and nothing limits it. The solve then gives the wait
+    of one lap and the issue "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
+    designs, 108 change, and none of them settles before or after. 10 had a figure that was not
+    finite, and none has now.
 
 50. A parallel fan-out into a loaded target: the wait of the target reads up to 64% low — §2.1.
     The model takes the arrivals at each node as Poisson (`POISSON_ARRIVAL_VARIABILITY` in
@@ -1584,10 +1590,12 @@ probes and the prototypes are kept outside the repository.
     the replicas (`node-state.ts`). The figure is for display only. Found on 2026-12-21, with a
     probe by hand. Open.
 
-61. The issue for a solve that does not settle can name a node that is still — §4. It named the
-    client at "0% per iteration", where the store behind it was at 358% of its rate with the write
-    charge. `getDivergence` (`graph.ts`) leaves the write charge out. Text only. Found on
-    2026-12-21, in one run of random designs. Not reproduced. Open.
+61. ~~The issue for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
+    2026-12-25. It named the client, whose load moved 0% in each round, where the store behind it was
+    at 358% of its rate. `getDivergence` (`graph.ts`) looks for the node that is the furthest above
+    its rate, and it left out the write charge of §1.4. It now reads the utilisation that the node
+    shows, so the issue names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
+    random designs, 22 name another node. No figure moves.
 
 62. The log-normal shape reads the timeouts of a narrow target low, and the floor on `Cs²` hides it
     — §3.2. With one timeout and no retry, the timeout share of the board is right on a target of

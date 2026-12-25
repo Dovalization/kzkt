@@ -809,6 +809,11 @@ describe("getEdgeWaitMs", () => {
         },
       );
 
+    // Absent and 0 or less both mean that the caller waits forever, so they read the same.
+    for (const timeoutMs of [0, -5]) {
+      expect(waitAt(timeoutMs, 0.5)).toBe(waitAt(undefined, 0.5));
+      expect(waitAt(timeoutMs, P99)).toBe(waitAt(undefined, P99));
+    }
     for (const timeoutMs of [1e8, 1e9]) {
       expect(waitAt(timeoutMs, 0.5)).toBeCloseTo(waitAt(undefined, 0.5), 3);
       expect(waitAt(timeoutMs, P99)).toBeCloseTo(waitAt(undefined, P99), 3);
