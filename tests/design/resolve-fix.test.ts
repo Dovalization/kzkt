@@ -707,6 +707,37 @@ describe("resolveFix", () => {
     expect(() => resolveHotShard(hotStore(0.5), 30_000, 1)).toThrow(/no capacity fix within reach/);
   });
 
+  it("retry.without-timeout: gives a call that answers at once a timeout of 1 ms, never 0", () => {
+    const rule = ruleFor("retry.without-timeout");
+    const design: Design = {
+      title: "Sessions in memory",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
+        {
+          id: "sessions",
+          componentId: "keyvalue-store",
+          replicas: 2,
+          params: { serviceTimeP50Ms: 0.05, serviceTimeP99Ms: 0.1 },
+        },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-sessions", "api", "sessions", { retry: { attempts: 3 } }),
+      ],
+    };
+    const { input, solution } = solveDesign(design);
+    const [finding] = findingsAt(rule, design, 1);
+    const [subject] = finding?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the retried call to fire");
+
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+    expect(commands).toEqual([
+      { op: "patchEdge", edgeId: "api-sessions", patch: { timeoutMs: 1 } },
+    ]);
+    expect(findingsAt(rule, applyFix(design, commands), 1)).toEqual([]);
+  });
+
   it("throws rather than guessing when a value source doesn't match the field it names", () => {
     // callerWait resolves timeoutMs, not replicas — every shipped rule that
     // fixes replicas uses one of the three capacity kinds instead, so this
