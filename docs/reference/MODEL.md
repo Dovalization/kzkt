@@ -198,7 +198,7 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 | `saturated` | ρ ≥ 1                                              | Saturated          |
 | `shedding`  | ρ > `shedAbove`                                    | Shedding           |
 | `limited`   | its stated rate limit refuses load (§1.8)          | Rate limited       |
-| `queueing`  | the thread pool is at its limit (§1.7)             | Pool exhausted     |
+| `queueing`  | the thread pool is at its limit (§1.7)             | Thread pool full   |
 
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share

@@ -1,5 +1,6 @@
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+
 import { toLinkedSubject } from "@/board/subject-links";
-import { formatErrorRate } from "@/shared/lib/format";
 import { findWorstLimit } from "@/simulation/moved-limits";
 
 import { isTimeoutOnly } from "./fix-reason";
@@ -58,7 +59,7 @@ export const describeNoMove = ({ onSelect, ...input }: NoMoveWords): ReactNode =
   return (
     <>
       {lead}
-      {errorSentence} The limit is{" "}
+      {errorSentence} The bottleneck is{" "}
       <SubjectLink subject={limit} onSelect={onSelect} className="font-[inherit]" />.
     </>
   );

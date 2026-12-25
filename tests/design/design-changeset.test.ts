@@ -143,6 +143,31 @@ describe("toChangeset reconstructs the far side", () => {
     expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
+  it.each([
+    ["a store that is there", "client", []],
+    [
+      "a store that is new",
+      "cache",
+      [{ op: "addNode", node: { id: "cache", componentId: "cache", replicas: 1 } }],
+    ],
+  ] satisfies [string, string, Command[]][])(
+    "keeps an edge that moved off a removed node to %s",
+    (_name, nodeId, added) => {
+      const target = after(
+        ...added,
+        { op: "patchEdge", edgeId: "api-db", patch: { to: { nodeId } } },
+        { op: "removeNode", nodeId: "db" },
+      );
+
+      expect(target.edges.map(({ id }) => id)).toContain("api-db");
+      const patches = toChangeset(CHAIN, target).filter(
+        ({ command }) => command.op === "patchEdge",
+      );
+      expect(patches).toHaveLength(1);
+      expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
+    },
+  );
+
   it("adds a node before the edge that names it", () => {
     const target = after(
       { op: "addNode", node: { id: "cache", componentId: "cache", replicas: 1 } },

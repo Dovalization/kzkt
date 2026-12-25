@@ -16,7 +16,6 @@ import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { toChanges } from "@/workspace/status";
 import { buildBundle } from "@/workspace/storage/bundle";
-import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
@@ -32,7 +31,6 @@ import {
   readRemoteTrackingOid,
 } from "@/workspace/storage/refs";
 import {
-  cloneRepository,
   deleteRemoteBranch,
   fetchRemote,
   isPreMigration,
@@ -48,7 +46,7 @@ import {
   readFileAt,
   toBlobOid,
 } from "@/workspace/storage/working-tree";
-import { ensureClone, removeRepository } from "@/workspace/storage/workspace";
+import { ensureClone, ensureNoOldCopy } from "@/workspace/storage/workspace";
 
 import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
@@ -133,7 +131,7 @@ export interface BindOptions {
 }
 
 /** Long for a write, and short for a person: a disk that hangs must not keep the design closed. */
-const OLD_BINDING_WAIT_MS = 5000;
+const LONGEST_WRITE_MS = 5000;
 
 const waitAtMost = async (work: Promise<void> | undefined, limitMs: number): Promise<void> => {
   if (work === undefined) return;
@@ -141,8 +139,9 @@ const waitAtMost = async (work: Promise<void> | undefined, limitMs: number): Pro
   const limit = new Promise<void>((resolve) => {
     timer.id = setTimeout(resolve, limitMs);
   });
-  await Promise.race([work, limit]);
-  clearTimeout(timer.id);
+  await Promise.race([work, limit]).finally(() => {
+    clearTimeout(timer.id);
+  });
 };
 
 /** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
@@ -334,6 +333,19 @@ export const bindRepository = (
   const { enqueue, runInQueue, runGitStep } = queue;
 
   /**
+   * A write of the board, at a time when no other tab makes a step of git: a sync there could bring a
+   * new version between the read and the write. One that hangs gives the turn back, and goes on.
+   */
+  const runWrite = async (write: () => Promise<void>): Promise<void> => {
+    const running: { work?: Promise<void> } = {};
+    await runInTurn(async () => {
+      running.work = write();
+      await waitAtMost(running.work, LONGEST_WRITE_MS);
+    });
+    await running.work;
+  };
+
+  /**
    * Where this working copy came from, when it came from anywhere.
    *
    * `undefined` for a repository with no remote, which is not a missing value:
@@ -352,7 +364,7 @@ export const bindRepository = (
   });
 
   const ready = enqueue(async () => {
-    await waitAtMost(after, OLD_BINDING_WAIT_MS);
+    await waitAtMost(after, LONGEST_WRITE_MS);
     const from = origin();
 
     if (from === undefined) {
@@ -423,7 +435,7 @@ export const bindRepository = (
     }
 
     if (keepsStore) {
-      await boardFile.write();
+      await runWrite(boardFile.write);
       await refresh();
       return;
     }
@@ -444,7 +456,7 @@ export const bindRepository = (
       // that was only put on the board is on disk as it is.
       if (!unwritten.hasAny()) return;
       try {
-        await boardFile.write();
+        await runWrite(boardFile.write);
       } finally {
         markWriteLanded();
       }
@@ -638,10 +650,7 @@ export const bindRepository = (
   const migrate = async (from: Repository) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
-    await runInCloneTurn(workspaceId, repositoryId, async () => {
-      await removeRepository(workspaceId, repositoryId);
-      await cloneRepository(workspaceId, repositoryId, from, openedAt);
-    });
+    await ensureNoOldCopy(workspaceId, repositoryId, from, openedAt);
 
     if (!isDirty) return;
 
@@ -818,7 +827,7 @@ export const bindRepository = (
       // In its turn, so the edits that were made before it are in the files.
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
-        await boardFile.writeUnwritten();
+        await runWrite(boardFile.writeUnwritten);
         made.oid = await commit(workspaceId, repositoryId, message, author, ownPath);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been

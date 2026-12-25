@@ -6,6 +6,7 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
 import type { ConnectionEnds } from "@/board/interaction/connect-edge";
+import type { BoardLight } from "@/board/light";
 import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
@@ -401,6 +402,8 @@ export interface InteractionState {
   isAnimating: boolean;
   /** The browser draws the board on the CPU, which makes every step of saving wait for a frame. */
   isSoftwareRenderer: boolean;
+  /** Which cards and edges are lit, set by a page that starts the board node by node. */
+  light: BoardLight | undefined;
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
@@ -478,6 +481,7 @@ export interface InteractionState {
   setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
   setSoftwareRenderer: (isSoftware: boolean) => void;
+  setLight: (light: BoardLight | undefined) => void;
   setSelection: (selection: Selection) => void;
   /** Select the edge already there, and offer the pull's ends as a second one. */
   offerSecondEdge: (edgeId: string, ends: ConnectionEnds) => void;
@@ -583,6 +587,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // paused, and the first thing anyone does with this tool is watch it move.
       isAnimating: true,
       isSoftwareRenderer: false,
+      light: undefined,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
       // Closed. It is a dialog over the middle of the board, so leaving it up
@@ -633,6 +638,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
       setSoftwareRenderer: (isSoftware) => set({ isSoftwareRenderer: isSoftware }),
+      setLight: (light) => set({ light }),
       setSelection: (selection) =>
         set(({ nameFocusNodeId, secondEdgeOffer }) => ({
           selection,

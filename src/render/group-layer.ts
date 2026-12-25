@@ -155,7 +155,6 @@ export const renderGroups = (
           requestedRadius: cornerRadius,
         }),
         {
-          dashOffsetPx: 0,
           colour: stroke.color,
           widthPx: stroke.width,
           pattern: BOUNDARY_DASH,

@@ -1,4 +1,4 @@
-import { test as setup } from "@playwright/test";
+import { test as setup } from "./journey-test";
 
 /** Each route that a journey opens, in the order the journeys need them. */
 const ROUTES_TO_COMPILE = ["/", "/designs", "/designs/import", "/scenarios"];

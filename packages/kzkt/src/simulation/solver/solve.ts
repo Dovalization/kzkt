@@ -487,7 +487,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     meaning:
       "The figures for these nodes have no end value, so do not rely on them. Each one shows “—” until the load settles.",
     howToFix:
-      "Remove one connection in the cycle, or give one of its nodes a capacity limit, such as a rate limit. If the design is a long chain, make the chain shorter.",
+      "Remove one edge in the cycle, or give one of its nodes a capacity limit, such as a rate limit. If the design is a long chain, make the chain shorter.",
     when: ({ flow }) => flow.status === "diverging",
     subjects: listLoopSubjects,
   },

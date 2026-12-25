@@ -32,6 +32,7 @@ import { readTakenNames } from "./taken-names";
 
 import type { ImportSource } from "@/components/designs/detect-import-source";
 import type { ImportedDesign } from "@/components/designs/import-preview";
+import type { ImportFileRead } from "@/components/designs/read-import-file";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { FileSlip } from "kzkt/design/format/slips";
@@ -131,6 +132,15 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       return { ...placed, slips, ...(workload === undefined ? {} : { workload }) };
     },
   },
+};
+
+/** Why a chosen file gave nothing. Text that was read and is empty says so. */
+const formatFileFault = (name: string, kind: ImportFileRead["kind"]): string => {
+  if (kind === "unreadable") return `${name} could not be read. Choose it again.`;
+  if (kind === "damaged-gzip") {
+    return `${name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`;
+  }
+  return `${name} is empty.`;
 };
 
 interface ImportProblemProps {
@@ -257,26 +267,26 @@ export function ImportForm({ home }: ImportFormProps) {
     (file: File): void => {
       clearFaults();
       setGiven({ kind: "file", name: file.name });
-      void readImportFile(file).then(
-        (fileText) => {
-          if (fileText.trim() === "") {
-            setFileFault(`${file.name} is empty.`);
-            setGiven(NOTHING_GIVEN);
-            return;
-          }
-          setGiven({ kind: "file", name: file.name, text: fileText });
-        },
-        () => {
-          setFileFault(
-            `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
-          );
-          setGiven(NOTHING_GIVEN);
-        },
-      );
+      void readImportFile(file).then((outcome) => {
+        if (outcome.kind === "text" && outcome.text.trim() !== "") {
+          setGiven({ kind: "file", name: file.name, text: outcome.text });
+          return;
+        }
+        setFileFault(formatFileFault(file.name, outcome.kind));
+        setGiven(NOTHING_GIVEN);
+      });
     },
     [clearFaults],
   );
-  const isFileOver = useFileOverPage(handleFile);
+  const handleFolder = useCallback(
+    (name: string): void => {
+      clearFaults();
+      setFileFault(`${name} is a folder. Choose the files in it.`);
+      setGiven(NOTHING_GIVEN);
+    },
+    [clearFaults],
+  );
+  const isFileOver = useFileOverPage(handleFile, handleFolder);
 
   const handlePasteText = (): void => {
     clearFaults();

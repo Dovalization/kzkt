@@ -1,9 +1,13 @@
-import { formatCostUnits, formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
+import {
+  formatCostUnits,
+  formatErrorRate,
+  formatLatency,
+  formatRps,
+} from "kzkt/simulation/figure-format";
 
-import type { SettingChange } from "./fix-changes";
 import type { SolveResult } from "kzkt/simulation/output";
 
-/** What the whole design does with a fix: the figures before it and after it. */
+/** What a change does to the whole design: the figures before it and after it. */
 
 type System = SolveResult["system"];
 
@@ -63,11 +67,15 @@ export const formatServedChange = (beforeRps: number, afterRps: number): string 
 
 export type FigureTone = "better" | "worse" | "neutral";
 
-export interface FigureMove extends SettingChange {
+/** One figure that moves, as it is printed. */
+export interface FigureMove {
+  label: string;
+  before: string;
+  after: string;
   tone: FigureTone;
 }
 
-/** The figures that move at the precision that the preview prints. The others are not listed. */
+/** The figures that move at the precision that they print with. The others are not listed. */
 export const listFigureMoves = (before: System, after: System): readonly FigureMove[] => {
   const from = readHeadline(before);
   const to = readHeadline(after);
