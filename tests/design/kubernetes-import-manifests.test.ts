@@ -163,7 +163,7 @@ describe("importManifests", () => {
     }).not.toThrow();
   });
 
-  it("connects the client to a workload an Ingress names, over the in-degree fallback", () => {
+  it("puts the workload an Ingress names behind a load balancer, over the in-degree fallback", () => {
     const ingress = `
 kind: Ingress
 metadata:
@@ -185,10 +185,11 @@ spec:
       [ORDERS_DB, ORDERS_DB_SERVICE, ingress].join("\n---\n"),
     );
 
-    const db = nodeByLabel(design, "orders-db");
+    expect(edgeBetween(design, "checkout-ingress", "orders-db")).toBeDefined();
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
+    const balancer = nodeByLabel(design, "checkout-ingress");
     expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: db?.id } }),
+      expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: balancer?.id } }),
     );
   });
 
@@ -498,7 +499,15 @@ describe("importManifests gives the client one front door (A50)", () => {
   const exposed = (name: string, type: string) =>
     service(name).replace("spec:\n  selector:", `spec:\n  type: ${type}\n  selector:`);
 
-  it("enters at the workload behind an Ingress, with no mark", () => {
+  /** The labels of the nodes that a node with this label calls. */
+  const listCalled = (design: Design, label: string) => {
+    const caller = design.nodes.find((node) => node.label === label);
+    return design.edges
+      .filter((edge) => edge.from.nodeId === caller?.id)
+      .map((edge) => labelOf(design, edge.to.nodeId));
+  };
+
+  it("enters at a load balancer for an Ingress, with no mark on either call", () => {
     const design = imported(
       service("worker"),
       service("api", { WORKER_ADDR: "worker:8080" }),
@@ -508,8 +517,51 @@ describe("importManifests gives the client one front door (A50)", () => {
     const [entry, ...others] = clientEdges(design);
 
     expect(others).toEqual([]);
-    expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("admin");
+    expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("public");
     expect(entry).not.toHaveProperty("provenance");
+    expect(listCalled(design, "public")).toEqual(["admin"]);
+  });
+
+  it("gives the load balancer no settings, and marks what the import chose", () => {
+    const design = imported(service("api"), ingressTo("api"));
+
+    const balancer = design.nodes.find((node) => node.label === "public");
+    expect(balancer).toEqual({
+      id: balancer?.id,
+      componentId: "load-balancer",
+      replicas: 1,
+      label: "public",
+      provenance: { componentId: { source: "assumed" }, replicas: { source: "assumed" } },
+    });
+  });
+
+  it("splits the requests of one Ingress between its workloads, and marks the shares", () => {
+    const twoPaths = `${ingressTo("api")}          - backend:
+              service:
+                name: admin
+`;
+    const design = imported(service("api"), service("admin"), twoPaths);
+
+    const balancer = design.nodes.find((node) => node.label === "public");
+    const behind = design.edges.filter((edge) => edge.from.nodeId === balancer?.id);
+    expect(behind.map((edge) => edge.trafficShare)).toEqual([0.5, 0.5]);
+    expect(behind[0]?.provenance).toEqual({ trafficShare: { source: "assumed" } });
+  });
+
+  it("makes one load balancer for each Ingress, and splits the client between them", () => {
+    const design = imported(
+      service("api"),
+      service("admin"),
+      ingressTo("api"),
+      ingressTo("admin").replace("name: public", "name: internal"),
+    );
+
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId))).toEqual([
+      "public",
+      "internal",
+    ]);
+    expect(clientEdges(design).map((edge) => edge.trafficShare)).toEqual([0.5, 0.5]);
+    expect(listCalled(design, "internal")).toEqual(["admin"]);
   });
 
   describe("an Ingress", () => {
@@ -531,10 +583,8 @@ describe("importManifests gives the client one front door (A50)", () => {
     const withDefault = (ingress: string, name: string) =>
       ingress.replace("spec:\n", `spec:\n  defaultBackend:\n    service:\n      name: ${name}\n`);
     const documents = [service("worker"), service("api", { WORKER_ADDR: "worker:8080" })];
-    const listDoors = (ingress: string) => {
-      const design = imported(...documents, service("admin"), ingress);
-      return clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId));
-    };
+    const listDoors = (ingress: string) =>
+      listCalled(imported(...documents, service("admin"), ingress), "public");
 
     it("enters there where no rule names a Service", () => {
       const [head = ""] = ingressTo("unused").split("  rules:");
@@ -561,7 +611,8 @@ describe("importManifests gives the client one front door (A50)", () => {
   it("prefers an Ingress to a Service of type LoadBalancer", () => {
     const design = imported(service("api"), exposed("edge", "LoadBalancer"), ingressTo("api"));
 
-    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId))).toEqual(["api"]);
+    expect(listCalled(design, "public")).toEqual(["api"]);
+    expect(clientEdges(design)).toHaveLength(1);
   });
 
   it("takes the workload with no caller that reaches the most workloads, and marks the choice", () => {

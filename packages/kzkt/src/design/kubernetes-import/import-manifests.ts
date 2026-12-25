@@ -20,6 +20,7 @@ import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "client";
+const INGRESS_COMPONENT_ID = "load-balancer";
 const PASS_THROUGH_FANOUT = 1;
 const ASSUMED = { source: "assumed" } as const;
 
@@ -88,6 +89,27 @@ const findExposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadRes
     ),
   ];
 };
+
+/** An Ingress, with the workloads on the board that it sends requests to. */
+interface IngressRoute {
+  name: string;
+  workloads: K8sWorkloadResource[];
+}
+
+const findIngressRoutes = (
+  resources: readonly K8sResource[],
+  placed: ReadonlyMap<K8sWorkloadResource, string>,
+): IngressRoute[] =>
+  resources.filter(isIngress).map((ingress) => ({
+    name: ingress.metadata.name,
+    workloads: [
+      ...new Set(
+        listBackendServiceNames(ingress)
+          .flatMap((name) => findWorkloadsFor(name, resources))
+          .filter((workload) => placed.has(workload)),
+      ),
+    ],
+  }));
 
 const collectReachableWorkloads = (
   frontier: readonly K8sWorkloadResource[],
@@ -184,6 +206,53 @@ const buildPassThroughEdge = (
 });
 
 /**
+ * Equal shares for the edges of one node, because a manifest states none. Without a share each edge
+ * takes every request.
+ */
+const splitEvenly = (edges: Edge[]): Edge[] =>
+  edges.length < 2
+    ? edges
+    : edges.map((edge) => ({
+        ...edge,
+        trafficShare: 1 / edges.length,
+        provenance: { ...edge.provenance, trafficShare: ASSUMED },
+      }));
+
+/**
+ * A load balancer for each Ingress, between the client and its workloads. It has no settings, so
+ * its figures are the defaults of the component.
+ */
+const buildIngressNodes = (
+  idFactory: () => string,
+  clientNodeId: string,
+  routes: readonly IngressRoute[],
+  nodeIdByWorkload: ReadonlyMap<K8sWorkloadResource, string>,
+): { nodes: NodeInstance[]; edges: Edge[] } => {
+  const balancers = routes.map(({ name, workloads }) => {
+    const node: NodeInstance = {
+      id: idFactory(),
+      componentId: INGRESS_COMPONENT_ID,
+      replicas: 1,
+      label: name,
+      provenance: { componentId: ASSUMED, replicas: ASSUMED },
+    };
+    const backendEdges = workloads.flatMap((workload) => {
+      const targetNodeId = nodeIdByWorkload.get(workload);
+      return targetNodeId ? [buildPassThroughEdge(idFactory, node.id, targetNodeId)] : [];
+    });
+    return { node, backendEdges: splitEvenly(backendEdges) };
+  });
+  const clientEdges = balancers.map(({ node }) =>
+    buildPassThroughEdge(idFactory, clientNodeId, node.id),
+  );
+
+  return {
+    nodes: balancers.map(({ node }) => node),
+    edges: [...splitEvenly(clientEdges), ...balancers.flatMap(({ backendEdges }) => backendEdges)],
+  };
+};
+
+/**
  * A `Design` built from a Kubernetes manifest set — pure, client-safe, no
  * store, no auth, the shape `new-design.ts`'s seeds already have.
  *
@@ -240,17 +309,12 @@ export function importManifests(
     });
   });
 
-  // An Ingress is on the board as the call of the client. One that names no placed workload is not.
-  const isPlacedService = (name: string): boolean =>
-    findWorkloadsFor(name, resources).some((workload) => nodeIdByWorkload.has(workload));
-  resources
-    .filter(isIngress)
-    .filter((ingress) => !listBackendServiceNames(ingress).some(isPlacedService))
-    .forEach(({ metadata }) => {
-      skipped.push({
-        label: `Ingress/${metadata.name}`,
-        reason: NOT_PLACED.ingressWithoutWorkload,
-      });
+  // An Ingress is on the board as a load balancer. One that names no placed workload is not.
+  const ingressRoutes = findIngressRoutes(resources, nodeIdByWorkload);
+  ingressRoutes
+    .filter((route) => route.workloads.length === 0)
+    .forEach(({ name }) => {
+      skipped.push({ label: `Ingress/${name}`, reason: NOT_PLACED.ingressWithoutWorkload });
     });
 
   const inferredEdges = buildDirectedEdges(
@@ -275,23 +339,36 @@ export function importManifests(
   });
 
   const clientNodeId = idFactory();
-  const entry = findFrontDoor(resources, inferredEdges, [...nodeIdByWorkload.keys()]);
-  const entryEdges: Edge[] = entry.workloads.flatMap((workload) => {
-    const targetNodeId = nodeIdByWorkload.get(workload);
-    if (!targetNodeId) return [];
+  const routed = ingressRoutes.filter((route) => route.workloads.length > 0);
+  // With no Ingress on the board, the client calls a workload directly.
+  const buildDirectEntry = (): { nodes: NodeInstance[]; edges: Edge[] } => {
+    const entry = findFrontDoor(resources, inferredEdges, [...nodeIdByWorkload.keys()]);
+    const edges = entry.workloads.flatMap((workload) => {
+      const targetNodeId = nodeIdByWorkload.get(workload);
+      if (!targetNodeId) return [];
 
-    return [
-      {
-        ...buildPassThroughEdge(idFactory, clientNodeId, targetNodeId),
-        ...(entry.isAssumed ? { provenance: { to: ASSUMED } } : {}),
-      },
-    ];
-  });
+      return [
+        {
+          ...buildPassThroughEdge(idFactory, clientNodeId, targetNodeId),
+          ...(entry.isAssumed ? { provenance: { to: ASSUMED } } : {}),
+        },
+      ];
+    });
+    return { nodes: [], edges };
+  };
+  const entry =
+    routed.length > 0
+      ? buildIngressNodes(idFactory, clientNodeId, routed, nodeIdByWorkload)
+      : buildDirectEntry();
 
   const placed: Design = {
     title: "Imported design",
-    nodes: [{ id: clientNodeId, componentId: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
-    edges: [...workloadEdges, ...entryEdges],
+    nodes: [
+      { id: clientNodeId, componentId: CLIENT_COMPONENT_ID, replicas: 1 },
+      ...entry.nodes,
+      ...nodes,
+    ],
+    edges: [...workloadEdges, ...entry.edges],
   };
 
   // No `layout`, deliberately. A position is a fact about a BOARD — how big a
