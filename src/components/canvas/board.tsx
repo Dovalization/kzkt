@@ -763,6 +763,7 @@ export function Board({
         candidateNodeId: getCandidateNode(gesture),
         heldCard: getHeldComponent(gesture, designStore.getState().design),
         move: undefined,
+        light: interaction.getState().light,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -804,6 +805,7 @@ export function Board({
         });
       }
       if (state.hovered !== previous.hovered) update({ hovered: state.hovered });
+      if (state.light !== previous.light) update({ light: state.light });
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
       if (state.isAnimating !== previous.isAnimating) requestRender();
