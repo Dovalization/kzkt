@@ -100,8 +100,9 @@ That gets the latest release. To keep one version, put `download/v<version>` in 
 `latest/download`.
 
 For a new designs repository, copy the folder `designs-template/`. It holds a workflow that does
-this, an example design and a `kzkt.config.yaml` file. On a pull request, the workflow puts each
-finding on the line of the design that causes it:
+this, an example design and a `kzkt.config.yaml` file. On a pull request, the workflow writes one
+comment that says what the change does to each design, and it puts each finding on the line of the
+design that causes it:
 
 <img src="docs/media/readme/pull-request-annotation.png" alt="The Files changed view of a pull request that adds a payment provider to shop.design.yaml, with a call that retries three times and has no timeout. kzkt's check marks the line of the new call with the error Retries with no timeout.">
 
