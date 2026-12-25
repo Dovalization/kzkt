@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { useSolution } from "@/components/canvas/solution-provider";
 import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
+import { formatErrorRate } from "@/shared/lib/format";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
+import type { SolveResult } from "kzkt/simulation/output";
 
 /** An app server whose threads all wait on a slow third party, so it refuses with room to spare. */
 const fullPool: CanvasScene = {
@@ -50,14 +53,16 @@ const fullPool: CanvasScene = {
   },
 };
 
-const tap: { store?: InteractionStore } = {};
+const tap: { store?: InteractionStore; solution?: SolveResult } = {};
 
 function CaptureInteraction() {
   const store = useInteractionStore();
+  const solution = useSolution();
 
   useEffect(() => {
     tap.store = store;
-  }, [store]);
+    tap.solution = solution;
+  }, [store, solution]);
 
   return null;
 }
@@ -99,6 +104,30 @@ describe("the panel of a full pool's mark", () => {
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
     expect(panelText()).toContain("Pool exhausted");
     expect(panelText()).not.toContain("Thread pool full");
+  });
+
+  it("has the utilisation in its title bar, as the top of the inspector does, and leaves the share refused to Errors", async () => {
+    open();
+    hoverBadgeGroup(1);
+    await screen.findByText(/Every thread waits on a call/);
+    const api = tap.solution?.nodes.api;
+    const utilisationText = `${String(Math.round((api?.utilisation ?? 0) * 100))}%`;
+
+    expect(api?.status).toBe("queueing");
+    expect(screen.getByText(utilisationText)).toBeInTheDocument();
+    expect(panelText()).not.toContain("Utilisation");
+    expect(panelText()).not.toContain(" rps");
+  });
+
+  it("lists in Errors where the errors come from, as the inspector's Errors panel does", async () => {
+    open();
+    hoverBadgeGroup(0);
+    const ownRow = (await screen.findByText("Refused here, pool full")).parentElement;
+    const errorRate = tap.solution?.nodes.api?.errorRate ?? 0;
+
+    expect(ownRow).toHaveTextContent(/^Refused here, pool full\d+(\.\d+)?%$/);
+    expect(panelText()).toMatch(new RegExp(`^Errors${formatErrorRate(errorRate)}`));
+    expect(panelText()).not.toContain("Waits on");
   });
 
   it("stays open as a popover where it is kept, and Escape closes it", async () => {
@@ -186,6 +215,101 @@ describe("the panel of a full pool's mark", () => {
 
     await waitFor(() => {
       expect(tap.store?.getState().kept).toBeUndefined();
+    });
+  });
+});
+
+/** One store with one replica, so the rule that offers a second replica takes its own mark. */
+const oneReplicaStore: CanvasScene = {
+  name: "design",
+  design: {
+    id: "design-id",
+    design: {
+      title: "One store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [
+        { id: "in", from: { nodeId: "client" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+      ],
+      layout: { client: { x: 0, y: 0 }, db: { x: 300, y: 0 } },
+    },
+    workload: {
+      rps: 10,
+      requestClasses: [
+        { id: "read", label: "Read", kind: "read", entryNodeId: "client", traffic: { share: 1 } },
+      ],
+    },
+  },
+};
+
+describe("the kept panel of an issue", () => {
+  it("previews the fix, and stays kept while the preview is open", async () => {
+    render(
+      <CanvasProviders scene={oneReplicaStore}>
+        <CaptureInteraction />
+        <StatusBadgeTooltip hostRef={hostRef} />
+      </CanvasProviders>,
+    );
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "badgeGroup",
+          nodeId: "db",
+          index: 0,
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+        },
+        badge: "One replica holding state",
+        isFromKeyboard: false,
+      });
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
+
+    expect(await screen.findByRole("button", { name: /^Apply/ })).toBeInTheDocument();
+    expect(tap.store?.getState().kept).toBeDefined();
+  });
+
+  it.each([
+    ["the selection's menu", "expanded", "More actions"],
+    ["the control that shows the inspector, where it is closed", "collapsed", "Show the inspector"],
+  ])("gives the focus to %s after Apply", async (_where, state, target) => {
+    render(
+      <CanvasProviders scene={oneReplicaStore}>
+        <CaptureInteraction />
+        <StatusBadgeTooltip hostRef={hostRef} />
+        <div data-state={state}>
+          <button type="button" data-selection-actions="">
+            More actions
+          </button>
+        </div>
+        <button type="button" data-inspector-toggle="">
+          Show the inspector
+        </button>
+      </CanvasProviders>,
+    );
+    act(() => {
+      tap.store?.getState().setKept({
+        mark: {
+          kind: "badgeGroup",
+          nodeId: "db",
+          index: 0,
+          screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+        },
+        badge: "One replica holding state",
+        isFromKeyboard: true,
+      });
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
+
+    await waitFor(() => {
+      expect(tap.store?.getState().kept).toBeUndefined();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: target })).toHaveFocus();
     });
   });
 });

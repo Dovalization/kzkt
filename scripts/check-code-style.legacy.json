@@ -194,9 +194,6 @@
     "src/components/canvas/canvas-header.tsx": {
       "measure": 1
     },
-    "src/components/canvas/commit-log.tsx": {
-      "sinceThen": 1
-    },
     "src/components/canvas/component-palette.tsx": {
       "byCategory": 1,
       "byUse": 1,
@@ -219,9 +216,6 @@
       "initialDocument": 1,
       "namedBriefly": 1
     },
-    "src/components/canvas/edge-panel-overlay.tsx": {
-      "worseTone": 1
-    },
     "src/components/canvas/fix-preview.tsx": {
       "discardOutcomeIfClosed": 1
     },
@@ -229,8 +223,7 @@
       "toneClass": 1
     },
     "src/components/canvas/headroom.tsx": {
-      "recoverySentence": 1,
-      "shownTickLabels": 1
+      "recoverySentence": 1
     },
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
@@ -268,9 +261,7 @@
       "poolSize": 1
     },
     "src/components/designs/import-form.tsx": {
-      "assumedLines": 1,
-      "laidOut": 1,
-      "namesByReason": 1
+      "laidOut": 1
     },
     "src/components/designs/save-as-file.ts": {
       "saveAsFile": 1
@@ -442,9 +433,6 @@
       "getSegmentHandles": 2,
       "isStraightThrough": 1
     },
-    "src/board/edge-declaration.ts": {
-      "buildEdgeDeclarationRows": 1
-    },
     "src/board/edge-preview.ts": {
       "withPendingEnd": 1
     },
@@ -507,8 +495,8 @@
   },
   "PR006": {
     "src/app/designs/[...address]/page.tsx": {
-      "DesignView": 2,
-      "RepositoryView": 2
+      "DesignView": 1,
+      "RepositoryView": 1
     },
     "src/app/designs/page.tsx": {
       "DesignsPage": 2

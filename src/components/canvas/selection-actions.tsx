@@ -21,6 +21,7 @@ import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
 import { ResetRouteIcon } from "@/components/ui/icons";
 import { useKeyNames } from "@/components/ui/use-key-names";
+import { plural } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -34,6 +35,8 @@ export interface SelectionAction {
   Icon: LucideIcon;
   onSelect: () => void;
   isDisabled?: boolean;
+  /** A short fact about what the action changes, at the item's right end: "2 bends". */
+  detail?: string;
   /** The keys the board takes for this action, as a menu draws them. */
   keys?: readonly string[];
   /** The same keys as `aria-keyshortcuts` writes them, for both platforms. */
@@ -146,6 +149,11 @@ export function useSelectionActions(): SelectionActions {
     aimedEdge && state.design.routes?.[aimedEdge] ? aimedEdge : undefined,
   );
 
+  const routeBendCount = useDesign((state) =>
+    routedEdge ? (state.design.routes?.[routedEdge]?.waypoints?.length ?? 0) : 0,
+  );
+  const routeDetail = routeBendCount === 0 ? undefined : plural(routeBendCount, "bend", "bends");
+
   const reverseEdge = () => {
     if (!aimedEdge) return;
     design.getState().dispatch({ op: "reverseEdge", edgeId: aimedEdge }, "reversed the edge");
@@ -159,7 +167,14 @@ export function useSelectionActions(): SelectionActions {
   };
 
   const routeAction: SelectionAction[] = routedEdge
-    ? [{ label: "Reset route", Icon: ResetRouteIcon, onSelect: resetRoute }]
+    ? [
+        {
+          label: "Reset route",
+          Icon: ResetRouteIcon,
+          onSelect: resetRoute,
+          ...(routeDetail === undefined ? {} : { detail: routeDetail }),
+        },
+      ]
     : [];
   const edgeActions: SelectionAction[] = aimedEdge
     ? [{ label: "Reverse direction", Icon: ArrowLeftRight, onSelect: reverseEdge }, ...routeAction]

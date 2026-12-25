@@ -1,3 +1,5 @@
+import "fake-indexeddb/auto";
+
 import { Component, type ReactNode } from "react";
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -7,9 +9,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signOutOfAccount } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
+import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 
+vi.unmock("@/workspace/storage/workspace-key");
 vi.mock("@/app/actions", () => ({ signOutOfAccount: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
+
+const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url");
 
 /** Where a page shows an error, as the error page does. */
 class PageBoundary extends Component<{ children: ReactNode }, { message?: string }> {
@@ -20,10 +27,27 @@ class PageBoundary extends Component<{ children: ReactNode }, { message?: string
   }
 }
 
+/** What the other tabs of this browser hear. A message arrives in a later task. */
+const listenAsOtherTab = () => {
+  const channel = new BroadcastChannel("kzkt-sign-out");
+  const heard = vi.fn();
+  channel.onmessage = heard;
+  const readHeardCount = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    channel.close();
+    return heard.mock.calls.length;
+  };
+  return { readHeardCount };
+};
+
 describe("signing out from the account menu", () => {
   it("does not leave where the server cannot be reached", async () => {
     vi.mocked(signOutOfAccount).mockRejectedValueOnce(new Error("offline"));
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.reject(new TypeError("offline"))),
+    );
     const user = userEvent.setup();
     const { unmount } = render(
       <PageBoundary>
@@ -37,6 +61,42 @@ describe("signing out from the account menu", () => {
     expect(await screen.findByText("offline")).toBeInTheDocument();
     expect(openHomeFresh).not.toHaveBeenCalled();
     unmount();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("leaves a page that stays able to ask for the key again, and to save", async () => {
+    vi.mocked(signOutOfAccount).mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchKey = vi.fn<typeof fetch>((address) =>
+      Promise.resolve(
+        Response.json(
+          address === "/api/workspace-key"
+            ? { workspaceId: "ada", key: KEY }
+            : { user: { name: "Ada" } },
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchKey);
+    await readWorkspaceKey("ada");
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <PageBoundary>
+        <AccountMenu name="Ada" email="ada@example.test" image={null} workspaceId="ada" />
+      </PageBoundary>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    await screen.findByText("offline");
+
+    await initRepository("ada", "local-a");
+    await writeFile("ada", "local-a", "checkout.design.yaml", "title: Checkout\n");
+    expect(await readFile("ada", "local-a", "checkout.design.yaml")).toBe("title: Checkout\n");
+    const keyRequests = fetchKey.mock.calls.filter(([address]) => address === "/api/workspace-key");
+    expect(keyRequests).toHaveLength(2);
+    unmount();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -48,6 +108,7 @@ describe("signing out from the account menu", () => {
   it("loads the start page afresh once the session has ended, as the other tabs do", async () => {
     // A client navigation kept this tab's open store and its index of the account's designs.
     const user = userEvent.setup();
+    const otherTab = listenAsOtherTab();
     render(<AccountMenu name="Ada" email="ada@example.test" image={null} workspaceId="ada" />);
 
     await user.click(screen.getByRole("button", { name: /^Account:/ }));
@@ -59,5 +120,6 @@ describe("signing out from the account menu", () => {
     expect(vi.mocked(signOutOfAccount).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(openHomeFresh).mock.invocationCallOrder[0] ?? 0,
     );
+    expect(await otherTab.readHeardCount()).toBe(1);
   });
 });

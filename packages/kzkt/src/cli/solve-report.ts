@@ -1,3 +1,4 @@
+import { getNodeDisplayName } from "../design/display-name";
 import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -95,7 +96,10 @@ const formatNamedInputs = (counts: ReadonlyMap<InputSource, number>): string =>
 /** One node's row, as the strings it prints. */
 export interface NodeRow {
   id: string;
-  label: string;
+  /** The board's name for the node: its label, or what it is where it has none. */
+  name: string;
+  /** The id, cut where the design minted it, as long as no two rows share one. */
+  shortId: string;
   status: string;
   utilisation: number | undefined;
   served: string;
@@ -137,13 +141,32 @@ const listInFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[
   ];
 };
 
+/** The form of an id that a design mints for a node, and that nobody reads. */
+const MINTED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHORTEST_ID = 7;
+
+/** Each minted id cut to the shortest length, from seven, at which no two are the same. */
+const buildShortIds = (ids: readonly string[]): ReadonlyMap<string, string> => {
+  const minted = ids.filter((id) => MINTED_ID.test(id));
+  const lengths = Array.from({ length: 36 - SHORTEST_ID }, (_, index) => SHORTEST_ID + index);
+  const length =
+    lengths.find((each) => new Set(minted.map((id) => id.slice(0, each))).size === minted.length) ??
+    36;
+  return new Map(ids.map((id) => [id, MINTED_ID.test(id) ? id.slice(0, length) : id]));
+};
+
+interface RowNames {
+  name: string;
+  shortId: string;
+}
+
 const buildNodeRow = (
   node: NodeInstance,
+  { name, shortId }: RowNames,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
   isConverged: boolean,
 ): NodeRow => {
-  const label = node.label ?? "";
   const counts =
     component === undefined ? new Map<InputSource, number>() : countInputs(node, component);
   const inputs = component === undefined ? "an unknown component" : formatNamedInputs(counts);
@@ -151,7 +174,8 @@ const buildNodeRow = (
   if (state === undefined) {
     return {
       id: node.id,
-      label,
+      name,
+      shortId,
       status: "not solved",
       utilisation: undefined,
       served: "",
@@ -167,7 +191,8 @@ const buildNodeRow = (
   const offered = formatRate(state.offeredRps);
   return {
     id: node.id,
-    label,
+    name,
+    shortId,
     // A solve that did not converge says only where the load grows, which is what throughput shows.
     // Its status, utilisation, p99 and errors would read as figures, and they are not.
     status: isConverged ? state.status : "—",
@@ -192,15 +217,21 @@ export interface SolvedDesign {
 export const buildNodeRows = (
   solved: SolvedDesign,
   components: ReadonlyMap<string, ComponentDefinition>,
-): NodeRow[] =>
-  listInFlowOrder(solved.design, solved.workload).map((node) =>
+): NodeRow[] => {
+  const shortIds = buildShortIds(solved.design.nodes.map((node) => node.id));
+  return listInFlowOrder(solved.design, solved.workload).map((node) =>
     buildNodeRow(
       node,
+      {
+        name: getNodeDisplayName(node.id, solved.design, components),
+        shortId: shortIds.get(node.id) ?? node.id,
+      },
       solved.solution.nodes[node.id],
       components.get(node.componentId),
       solved.solution.status === "converged",
     ),
   );
+};
 
 // ── the table ──
 
@@ -228,8 +259,8 @@ const buildUtilisationCell = (row: NodeRow): Cell =>
       };
 
 const COLUMNS: readonly Column[] = [
-  { heading: "Node", isRightAligned: false, cell: (row) => ({ text: row.id }) },
-  { heading: "Label", isRightAligned: false, cell: (row) => ({ text: row.label, tone: "dim" }) },
+  { heading: "Node", isRightAligned: false, cell: (row) => ({ text: row.name }) },
+  { heading: "Id", isRightAligned: false, cell: (row) => ({ text: row.shortId, tone: "dim" }) },
   {
     heading: "Status",
     isRightAligned: false,
@@ -241,10 +272,10 @@ const COLUMNS: readonly Column[] = [
   { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
 ];
 
-const LABEL_COLUMN = COLUMNS.findIndex((column) => column.heading === "Label");
-const SHORTEST_LABEL = 8;
+const NAME_COLUMN = COLUMNS.findIndex((column) => column.heading === "Node");
+const SHORTEST_NAME = 8;
 
-/** A label cut to fit, so that a long one does not push the table past the width. */
+/** A name cut to fit, so that a long one does not push the table past the width. */
 const formatShortened = (text: string, width: number): string =>
   text.length <= width ? text : `${text.slice(0, width - 1)}…`;
 
@@ -255,18 +286,18 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
     Math.max(column.heading.length, ...fullCells.map((row) => row[index]?.text.length ?? 0)),
   );
   const tableWidth = 2 + fullWidths.reduce((sum, width) => sum + width + 2, -2);
-  const labelWidth = Math.max(
-    SHORTEST_LABEL,
-    (fullWidths[LABEL_COLUMN] ?? 0) - Math.max(0, tableWidth - WIDTH),
+  const nameWidth = Math.max(
+    SHORTEST_NAME,
+    (fullWidths[NAME_COLUMN] ?? 0) - Math.max(0, tableWidth - WIDTH),
   );
 
   const cells = fullCells.map((row) =>
     row.map((cell, index) =>
-      index === LABEL_COLUMN ? { ...cell, text: formatShortened(cell.text, labelWidth) } : cell,
+      index === NAME_COLUMN ? { ...cell, text: formatShortened(cell.text, nameWidth) } : cell,
     ),
   );
   const widths = fullWidths.map((width, index) =>
-    index === LABEL_COLUMN ? Math.min(width, labelWidth) : width,
+    index === NAME_COLUMN ? Math.min(width, nameWidth) : width,
   );
 
   const formatRow = (row: readonly Cell[]): string =>
@@ -331,6 +362,16 @@ const formatList = (items: readonly string[]): string =>
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 
+/** A node by its name, and by its short id too where another node has the same name. */
+const formatNodeName = (row: NodeRow, rows: readonly NodeRow[], detail?: string): string => {
+  const isNameShared = rows.some((other) => other.id !== row.id && other.name === row.name);
+  const details = [
+    ...(isNameShared ? [row.shortId] : []),
+    ...(detail === undefined ? [] : [detail]),
+  ];
+  return details.length === 0 ? row.name : `${row.name} (${details.join(", ")})`;
+};
+
 /**
  * What the figures rest on, once per design: the nodes with a setting that is
  * not a registry default, and what a default is worth.
@@ -338,7 +379,7 @@ const formatList = (items: readonly string[]): string =>
 const formatInputsLine = (rows: readonly NodeRow[]): string => {
   const exceptions = rows
     .filter((row) => row.inputs !== "")
-    .map((row) => `${row.id} (${row.inputs})`);
+    .map((row) => formatNodeName(row, rows, row.inputs));
   const hasDefaults = rows.some((row) => row.defaultInputs > 0);
   const advice = "State or measure one before you size with it.";
 
@@ -361,8 +402,7 @@ const formatBusiestNode = (rows: readonly NodeRow[]): string | undefined => {
       undefined,
     );
   if (busiest === undefined) return undefined;
-  const name = busiest.label === "" ? busiest.id : `${busiest.id} (${busiest.label})`;
-  return `${name}, at ${formatPct(busiest.utilisation ?? 0, 0)} of capacity`;
+  return `${formatNodeName(busiest, rows)}, at ${formatPct(busiest.utilisation ?? 0, 0)} of capacity`;
 };
 
 export const formatSolvedDesign = (

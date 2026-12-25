@@ -1,5 +1,6 @@
 import "client-only";
 
+import { AppFailure } from "@/shared/errors/app-failure";
 import { SESSION_READ_PATH } from "@/shared/infra/session-read";
 import {
   type Repository,
@@ -9,6 +10,7 @@ import {
 } from "@/workspace/repository";
 import { toAnswerReadingHttp } from "@/workspace/storage/answer-reading-http";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { listRemoteTrackingBranches, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { SILENCE_LIMIT_MS, toSilenceLimitedHttp } from "@/workspace/storage/silence-limit";
 import { loadGit } from "@/workspace/storage/working-tree";
 
@@ -142,23 +144,76 @@ const toRefusedPush = async (error: unknown): Promise<unknown> => {
   return refusal;
 };
 
+/** Whether the remote has no branch, asked of the remote itself. */
+const isRemoteEmpty = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+  const { getConfig, listServerRefs } = await loadGit();
+  const url = (await getConfig({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    path: "remote.origin.url",
+  })) as string;
+  const refs = await listServerRefs({
+    http: await loadWebHttp(),
+    corsProxy: GIT_PROXY,
+    url,
+    prefix: "refs/heads/",
+    forPush: true,
+    protocolVersion: 1,
+  });
+  return refs.length === 0;
+};
+
+/**
+ * A branch that the remote does not have yet has to start from a commit that it has. For a branch that
+ * it has, git asks this itself. A remote with no commit takes any first branch.
+ */
+const assertSharedHistory = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<void> => {
+  if (await isRemoteEmpty(workspaceId, id)) return;
+
+  // A repository that never had a remote has none of its commits, and a fetch would leave them here.
+  if ((await listRemoteTrackingBranches(workspaceId, id)).length > 0) {
+    // What is here about the remote can be old, or be about another one.
+    await fetchRemote(workspaceId, id);
+    const theirs = await readRemoteReachableOids(workspaceId, id);
+    const { log } = await loadGit();
+    const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+    if ((await log({ ...disk, ref: branch })).some(({ oid }) => theirs.has(oid))) return;
+  }
+  throw new AppFailure("unrelated-history", { branch });
+};
+
+const NO_COMMIT = "0".repeat(40);
+
 export const pushBranch = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
 ): Promise<void> => {
-  const { push } = await loadGit();
+  const { Errors, push } = await loadGit();
+  const send = async (isNewBranchAllowed: boolean) =>
+    await push({
+      fs: getWorkspaceFilesystem(workspaceId),
+      http: await loadWebHttp(),
+      dir: toRepositoryRoot(id),
+      corsProxy: GIT_PROXY,
+      ref: branch,
+      remoteRef: `refs/heads/${branch}`,
+      onPrePush: ({ remoteRef }) => isNewBranchAllowed || remoteRef.oid !== NO_COMMIT,
+    });
 
-  await push({
-    fs: getWorkspaceFilesystem(workspaceId),
-    http: await loadWebHttp(),
-    dir: toRepositoryRoot(id),
-    corsProxy: GIT_PROXY,
-    ref: branch,
-    remoteRef: `refs/heads/${branch}`,
-  }).catch(async (error: unknown) => {
-    throw await toRefusedPush(error);
-  });
+  await send(false)
+    .catch(async (error: unknown) => {
+      if (!(error instanceof Errors.UserCanceledError)) throw error;
+      await assertSharedHistory(workspaceId, id, branch);
+      await send(true);
+    })
+    .catch(async (error: unknown) => {
+      throw await toRefusedPush(error);
+    });
   await flushWorkspace(workspaceId);
 };
 
@@ -191,6 +246,42 @@ export const deleteRemoteBranch = async (
 
 const GIT_PROVIDER_KEY = "kzkt.gitProvider";
 
+const readOriginConfig = async (workspaceId: string, id: RepositoryId) => {
+  const { getConfig } = await loadGit();
+  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+
+  const [url, gitProvider] = await Promise.all([
+    getConfig({ ...repositoryOnDisk, path: "remote.origin.url" }).catch(() => undefined),
+    getConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY }).catch(() => undefined),
+  ]);
+  return { url: url as unknown, gitProvider: gitProvider as unknown };
+};
+
+/**
+ * Whether the folder has the clone of exactly this address. The provider name comes with the first
+ * open of a design, so a clone with none is told by its address alone.
+ */
+export const isCloneOf = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+): Promise<boolean> => {
+  const { url, gitProvider } = await readOriginConfig(workspaceId, id);
+  const isSameProvider = gitProvider === undefined || gitProvider === origin.gitProvider;
+  return url === toRemoteUrl(origin) && isSameProvider;
+};
+
+/** Throws where the folder has a repository with another address. */
+export const assertNoOtherOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: Repository,
+): Promise<void> => {
+  const { url } = await readOriginConfig(workspaceId, id);
+  if (url === undefined || (await isCloneOf(workspaceId, id, origin))) return;
+  throw new Error(`The folder ${id} has another repository than ${toRemoteUrl(origin)}`);
+};
+
 /**
  * Record where this working copy came from.
  *
@@ -199,9 +290,9 @@ const GIT_PROVIDER_KEY = "kzkt.gitProvider";
  * one function establishes both facts, including for a repository that arrived
  * some other way. The provider name is the half git has no place for.
  *
- * Idempotent, and written on every open rather than only on creation: an
- * address is not a moving target, so a copy made before this was recorded gets
- * it the next time it is opened.
+ * Idempotent, and written on every open rather than only on creation: a clone that
+ * no design was opened from has no provider name yet. It never gives a repository
+ * another address than the one it has.
  */
 export const writeOrigin = async (
   workspaceId: string,
@@ -210,6 +301,7 @@ export const writeOrigin = async (
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
   const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  await assertNoOtherOrigin(workspaceId, id, origin);
 
   await setConfig({ ...repositoryOnDisk, path: "remote.origin.url", value: toRemoteUrl(origin) });
   await setConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
@@ -231,20 +323,14 @@ export const removeOrigin = async (workspaceId: string, id: RepositoryId): Promi
  *
  * **`undefined` is a real state**, not a missing value: `git init` with no
  * remote is a repository with zero destinations, which is what `scratch` is.
- * A copy made before this was recorded also answers `undefined` and gains an
- * origin the next time its design is opened.
+ * A clone that no design was opened from also answers `undefined`, and gains its
+ * provider name the first time that one is.
  */
 export const readOrigin = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Repository | undefined> => {
-  const { getConfig } = await import("isomorphic-git");
-  const repositoryOnDisk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
-
-  const [url, gitProvider] = await Promise.all([
-    getConfig({ ...repositoryOnDisk, path: "remote.origin.url" }).catch(() => undefined),
-    getConfig({ ...repositoryOnDisk, path: GIT_PROVIDER_KEY }).catch(() => undefined),
-  ]);
+  const { url, gitProvider } = await readOriginConfig(workspaceId, id);
   if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
 
   // The inverse of `toRemoteUrl`, and deliberately narrow: anything this did not

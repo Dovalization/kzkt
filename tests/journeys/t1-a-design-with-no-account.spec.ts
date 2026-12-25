@@ -32,7 +32,10 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
 
 const openLocationDialog = async (page: Page): Promise<void> => {
   const current = await page.title();
-  await page.locator("header").getByTitle(current.replace(" · KZKT", "")).click();
+  await page
+    .locator("header")
+    .getByRole("button", { name: current.replace(" · KZKT", ""), exact: true })
+    .click();
   await expect(locationDialog(page)).toBeVisible();
 };
 
@@ -68,7 +71,10 @@ test.describe("a visitor", () => {
     context,
   }) => {
     await page.goto("/");
-    await expect(page.getByText("No designs yet. Start one below.")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "How much traffic can your system take?" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
     await page.getByRole("link", { name: /^New design/ }).click();
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);

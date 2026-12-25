@@ -227,6 +227,7 @@ export const renderLabels = (
       shedAbove: renderable.component?.baseline.shedAbove,
       waitedOnLabel: renderable.waitedOn && getNodeLabel(renderable.waitedOn),
       hasFixedReplicas: renderable.component?.fixedReplicas,
+      unsettled: renderable.unsettled,
     });
 
     /*

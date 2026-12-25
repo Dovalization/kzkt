@@ -233,6 +233,23 @@ describe("readManifests", () => {
     expect(unread).toEqual([{ kind: "Deployment", name: "half-written", isOfReadKind: true }]);
   });
 
+  it.each([
+    ["serving.knative.dev/v1", "Service", "Service.serving.knative.dev"],
+    ["example.com/v1", "Deployment", "Deployment.example.com"],
+  ])("names an object of %s, which only shares the kind %s", (apiVersion, kind, expected) => {
+    const text = `apiVersion: ${apiVersion}\nkind: ${kind}\nmetadata:\n  name: search\nspec: {}\n`;
+
+    expect(readManifests(text)).toEqual({
+      resources: [],
+      unread: [{ kind: expected, name: "search", isOfReadKind: false }],
+    });
+  });
+
+  it.each(["apps/v1", "extensions/v1beta1"])("reads a Deployment of %s", (apiVersion) => {
+    const text = DEPLOYMENT.replace("apiVersion: apps/v1", `apiVersion: ${apiVersion}`);
+    expect(readManifests(text)).toMatchObject({ resources: [{ kind: "Deployment" }], unread: [] });
+  });
+
   it("names an object that has no name", () => {
     expect(readManifests("kind: ConfigMap\ndata: {}\n").unread).toEqual([
       { kind: "ConfigMap", name: "", isOfReadKind: false },

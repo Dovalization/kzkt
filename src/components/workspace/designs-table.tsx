@@ -6,9 +6,9 @@ import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { FailureMessage } from "@/components/ui/failure-message";
 import { NodeIcon } from "@/components/ui/icons";
+import { Noted } from "@/components/ui/noted";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { formatEditedAt } from "@/components/workspace/edited-at";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { StoreName } from "@/components/workspace/store-icon";
@@ -16,6 +16,7 @@ import { useStoreDesigns } from "@/components/workspace/use-store-designs";
 import { DesignExport, ForgetRepository } from "@/components/workspace/workspace-list";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError } from "@/shared/errors/to-app-error";
+import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/format";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { removeRepository } from "@/workspace/storage/workspace";
@@ -162,8 +163,14 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
 
 function DesignRow({ store, row, readAtMs, onForget }: DesignRowProps) {
   const href = useDesignHref(row.repository, row.design, store);
+  const editedNote =
+    row.editedAtMs === undefined ? undefined : describeChangedAt(row.editedAtMs, readAtMs);
   const editedAt =
-    row.editedAtMs === undefined ? MISSING_FIGURE : formatEditedAt(row.editedAtMs, readAtMs);
+    row.editedAtMs === undefined ? (
+      MISSING_FIGURE
+    ) : (
+      <Noted note={editedNote}>{formatChangedAt(row.editedAtMs, readAtMs)}</Noted>
+    );
   const nodeCount =
     row.nodeCount === undefined ? (
       MISSING_FIGURE
