@@ -103,8 +103,7 @@ test("a rename takes the design along, and its new address is taken too", async 
   await closeFirstOpenDialog(page);
   const before = new URL(page.url()).pathname;
 
-  const title = await page.title();
-  await page.locator("header").getByTitle(title.replace(" · KZKT", "")).click();
+  await page.locator("header h1 button").click();
   await locationDialog(page).getByRole("textbox", { name: "Title" }).fill("Payments Flow");
   await locationDialog(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/payments-flow$/);
@@ -115,10 +114,10 @@ test("a rename takes the design along, and its new address is taken too", async 
   await expect(openElsewhere(second)).toBeVisible();
   const third = await context.newPage();
   await third.goto(before);
-  await expect(third.getByRole("heading", { name: /This browser has no design/ })).toBeVisible();
+  await expect(third.getByRole("heading", { name: "Design not found" })).toBeVisible();
 
   // The third tab is at the old name, so the design cannot get it back while that tab is there.
-  await page.locator("header").getByTitle("Payments Flow").click();
+  await page.locator("header h1 button").click();
   await locationDialog(page)
     .getByRole("textbox", { name: "Title" })
     .fill(before.split("/").at(-1)?.replace("-", " ") ?? "");

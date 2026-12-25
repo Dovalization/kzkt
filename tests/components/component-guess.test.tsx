@@ -199,7 +199,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     open();
 
     expect(replicasField()).toHaveValue("3");
-    expect(replicasField()).toHaveAccessibleDescription(/Source: Filled in\./);
+    expect(replicasField()).toHaveAccessibleDescription(/Source: Inferred\./);
 
     await chooseStated(user, replicasField(), "Replicas");
 

@@ -1515,12 +1515,16 @@ describe("a cycle", () => {
     expect(divergingFinding?.subjects.length).toBeGreaterThan(0);
     expect(result.divergence?.nodeId).toBeTruthy();
 
-    // Nothing here declares a ceiling, so the only signal is how fast load is
-    // still moving — and the message quotes it rather than stopping at the
-    // category. "Load keeps growing" is true of every runaway; the number is
-    // what tells you which one you have.
+    // Nothing here declares a ceiling, so the finding names the loop and every node on it. A growth
+    // per pass is about the method rather than the design, so it is not quoted.
     expect(result.divergence?.kind).toBe("growth-per-iteration");
-    expect(divergingFinding?.message).toMatch(/still moving \d+% per iteration\.$/);
+    expect(divergingFinding?.subjects.map((subject) => subject.id).sort()).toEqual([
+      "client",
+      "echo",
+    ]);
+    expect(divergingFinding?.message).toMatch(
+      /send load to each other, and neither has a capacity limit, so the load grows with no end\.$/,
+    );
   });
 
   it("quotes the capacity ratio instead when something does have a ceiling", () => {
@@ -1558,7 +1562,7 @@ describe("a cycle", () => {
     expect(
       result.divergence?.kind === "over-capacity" && result.divergence.trafficIntensity,
     ).toBeGreaterThan(1000);
-    expect(finding?.message).toMatch(/past 1000× its own capacity\.$/);
+    expect(finding?.message).toMatch(/ is past 1000× its capacity\.$/);
   });
 });
 
@@ -2972,8 +2976,8 @@ describe("a graph deeper than the iteration budget", () => {
       (each) => each.ruleId === "solve.did-not-converge",
     );
 
-    expect(finding?.message).toContain("deeper than the solve's iteration limit");
-    expect(finding?.message).not.toContain("loop");
+    expect(finding?.message).toContain("The chain of calls is too long to follow to its end");
+    expect(finding?.message).not.toContain("send load to each other");
   });
 
   const neverSettles = (design: Design): string | undefined =>
@@ -2995,8 +2999,16 @@ describe("a graph deeper than the iteration budget", () => {
 
   it.each([1, 2, 1e6])("names an endless cycle of async calls, at a fan-out of %d", (fanout) => {
     expect(neverSettles(longChain(1, endlessLoop(fanout)))).toContain(
-      "nothing in this cycle has a capacity limit",
+      "neither has a capacity limit",
     );
+  });
+
+  it("names every node on the loop, and none of the nodes that call into it", () => {
+    const finding = solve(at(1, longChain(1, endlessLoop(2))), components).findings.find(
+      (each) => each.ruleId === "solve.did-not-converge",
+    );
+
+    expect(finding?.subjects.map((subject) => subject.id).sort()).toEqual(["a", "b"]);
   });
 
   it("says that a cycle with limits has not reached one, where its load still climbs", () => {
@@ -3010,7 +3022,7 @@ describe("a graph deeper than the iteration budget", () => {
     };
 
     expect(neverSettles(longChain(1, climbing))).toContain(
-      "a cycle feeds it back and has not reached a capacity limit yet",
+      "the load grows faster than their capacity limits stop it",
     );
   });
 
@@ -3023,12 +3035,12 @@ describe("a graph deeper than the iteration budget", () => {
     };
 
     expect(neverSettles(longChain(70, waitingLoop))).toContain(
-      "deeper than the solve's iteration limit",
+      "The chain of calls is too long to follow to its end",
     );
   });
 
-  it("leaves out a growth that rounds to nothing", () => {
-    expect(neverSettles(longChain(70, quietLoop))).toMatch(/iteration limit\.$/);
+  it("quotes no growth per pass, which is about the method rather than the design", () => {
+    expect(neverSettles(longChain(70, quietLoop))).toMatch(/does not come to one figure\.$/);
   });
 });
 

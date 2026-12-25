@@ -242,7 +242,9 @@ are the shared fixture that proves agreement.
 and no older build silently re-emits a field it did not understand.
 
 A reader SHOULD report dropped keys where a human will see them (a warning, not a failure),
-because a dropped key is usually either a typo or a file from a newer build (§8).
+because a dropped key is usually either a typo or a file from a newer build (§8). KZKT's readers
+name each one, with the nearest key that exists there. They do the same for an `entryNodeId` that
+names no node: it stays as it is in the file, and a reader MUST NOT put another node in its place.
 
 **`layout` is the exception** (§6). Its entries are open, and unknown keys are carried
 through unchanged.
@@ -343,14 +345,14 @@ because of it.
 | Key            | Type             | Written when                         |
 | -------------- | ---------------- | ------------------------------------ |
 | `title`        | string           | never by KZKT — `title` is top-level |
-| `description`  | string           | when a design starts from a starter  |
+| `description`  | string           | when a person writes it              |
 | `author`       | string           | never by KZKT                        |
 | `license`      | string           | never by KZKT                        |
 | `tags`         | array of strings | never by KZKT                        |
 | `writtenBy`    | string           | on conversion by `kzkt fmt`, §8.4    |
 | `migratedFrom` | string           | on conversion by `kzkt fmt`, §8.4    |
 
-`description` holds the title of the starter that the design began from. It is text for a person, and a
+`description` is text that a person writes. A writer takes the key out for a blank text. It is text for a person, and a
 reader MUST NOT use it to decide anything. A reader that does not know the key drops it (§4.6), and the
 design stays valid, so the key does not change the version.
 

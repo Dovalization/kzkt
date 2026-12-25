@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { CutText } from "@/components/ui/cut-text";
 import { TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -25,6 +26,10 @@ interface CompactHeaderProps {
   status?: ReactNode;
   /** The two readings that stay, at the right of the status. */
   readings: readonly HeaderReading[];
+}
+
+interface HeaderQualifierProps {
+  text: string;
 }
 
 interface CompactFigureProps {
@@ -413,6 +418,17 @@ export function InspectorHeader({ title, canCompact, whole, compact }: Inspector
         </div>
       )}
     </section>
+  );
+}
+
+/** Words that stand beside the name in the header, cut where the name needs the room. */
+export function HeaderQualifier({ text }: HeaderQualifierProps) {
+  return (
+    <CutText
+      text={text}
+      isFocusable
+      className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
+    />
   );
 }
 
