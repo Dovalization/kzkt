@@ -18,6 +18,7 @@ import { renderCardIcons } from "./card-icons";
 import { createEdgeAttachmentCache } from "./edge-attachment-cache";
 import { type EdgeAnnotationView, renderEdgeAnnotations } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
+import { createFlowPhases } from "./flow-dashes";
 import {
   buildRenderableNodes,
   DOT_HOVER_GROWTH,
@@ -172,10 +173,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * The only state in this loop that is INTEGRATED rather than pushed.
    *
    * Everything else drawn here is handed over by `board.tsx`; these two ease per
-   * frame off a wall clock, so they are held beside the loop rather than in it.
+   * frame off a wall clock and the dashes keep their phases, so they are held beside the loop.
    */
   const dotFocusEase = createDotFocus();
   const footerEase = createFooterEase();
+  const flowPhases = createFlowPhases();
   const focusedIcons = new Container();
   const focusedPool = new Map<string, PooledIcon>();
   const labelIcons: { spots: ReadonlyMap<string, EdgeLabelIconSpot> } = { spots: new Map() };
@@ -425,7 +427,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         getPortDrop,
         loop.solvedReplicaCounts,
         loop.solution,
-        loop.elapsedSeconds,
+        (edgeId, periodPx) => flowPhases.advance(edgeId, loop.elapsedSeconds, periodPx),
         attachmentsFor,
       );
     } else edges.clear();
