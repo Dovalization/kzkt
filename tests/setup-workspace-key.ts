@@ -14,5 +14,6 @@ vi.mock("@/workspace/storage/workspace-key", () => {
     readWorkspaceKey: () => testKey,
     holdsWorkspaceKey: () => true,
     clearWorkspaceKeys: () => {},
+    forgetWorkspaceKeysForGood: () => {},
   };
 });

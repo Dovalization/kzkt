@@ -30,6 +30,8 @@ interface FixLinesProps {
   design: Design;
   /** Runs after a click on a node or an edge has selected it. */
   onSelect: () => void;
+  /** What the whole design section says where no figure moves. */
+  noMoveNote: ReactNode;
 }
 
 interface SubjectBlockProps {
@@ -54,7 +56,7 @@ interface ValueProps {
   className: string;
 }
 
-export function FixLines({ changes, moves, design, onSelect }: FixLinesProps) {
+export function FixLines({ changes, moves, design, onSelect, noMoveNote }: FixLinesProps) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto]">
       <SectionHeading>What changes</SectionHeading>
@@ -66,7 +68,7 @@ export function FixLines({ changes, moves, design, onSelect }: FixLinesProps) {
       <div className="col-span-full -mx-4 my-2.5 border-t border-border/70" />
       <SectionHeading>Whole design</SectionHeading>
       {moves.length === 0 && (
-        <p className="col-span-full leading-6 text-muted-foreground">Nothing else changes.</p>
+        <p className="col-span-full leading-6 text-muted-foreground">{noMoveNote}</p>
       )}
       {moves.map((move) => (
         <ChangeLine key={move.label} change={move} tone={move.tone} />

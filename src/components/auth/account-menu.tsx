@@ -7,6 +7,7 @@ import { ChevronDown, FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
+import { askWhetherSignedIn } from "@/components/auth/ask-whether-signed-in";
 import {
   forgetKeysOnceWritten,
   openHomeAfterSignOut,
@@ -21,7 +22,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toInitials } from "@/shared/lib/initials";
-import { announceSignOut } from "@/workspace/storage/sign-out";
+import { announceSignOut, forgetAccountNames } from "@/workspace/storage/sign-out";
+
+/** How long the question about the session waits, so that the tab does not hold its keys for ever. */
+const SESSION_ANSWER_LIMIT_MS = 5_000;
 
 interface AccountMenuProps {
   name: string | null;
@@ -50,16 +54,20 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
 
   const handleSignOut = () => {
     startSignOut(async () => {
-      // Other tabs load the start page when they hear of it, so the cookie goes first. The keys
-      // are forgotten even when the server could not be reached.
+      // Other tabs load the start page when they hear of it, so they hear only of a sign-out that
+      // happened. This tab forgets its keys and names also when the server gave no answer.
       try {
         await signOutOfAccount();
       } catch (error) {
-        await forgetKeysOnceWritten();
-        throw error;
-      } finally {
-        announceSignOut(workspaceId);
+        // The server can have ended the session and lost only its answer, so it is asked once.
+        // Where it says so, the sign-out is done.
+        if (await askWhetherSignedIn(AbortSignal.timeout(SESSION_ANSWER_LIMIT_MS))) {
+          await forgetKeysOnceWritten();
+          forgetAccountNames(workspaceId);
+          throw error;
+        }
       }
+      announceSignOut(workspaceId);
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's
       // open store and its index of the account's local designs in memory.
       await openHomeAfterSignOut();

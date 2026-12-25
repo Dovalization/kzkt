@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { cancelWorker } from "./cancel-worker";
 import { describeWorkerError } from "./describe-worker-error";
 import { type FixAsk, type FixResolution, resolveFixAsk } from "./solve-protocol";
 
@@ -45,7 +46,7 @@ export function useFixResolution(ask: FixAsk | undefined): FixWork {
     worker.postMessage(message);
 
     return () => {
-      worker.terminate();
+      cancelWorker(worker);
     };
   }, [ask]);
 

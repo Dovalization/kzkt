@@ -11,12 +11,12 @@ import { describe, expect, it } from "vitest";
 /**
  * The closed form, checked against a queue that actually ran.
  *
- * `queueingFactor` assumes one server. Every component in the registry implies
- * between 15 and 200 — `replicaCapacityRps × serviceTimeMs.p50`, which is Little's
- * Law in flight at capacity — and at that parallelism the single-server model
- * overstates latency inflation by up to ten times. Before any of that reaches
- * the solver, the replacement has to be shown correct, and "correct" for a
- * queueing formula means it predicts what a queue does.
+ * A single-server factor, `1/(1−ρ)`, assumes one server. Every component in the
+ * registry implies between 15 and 200 — `replicaCapacityRps × serviceTimeMs.p50`,
+ * which is Little's Law in flight at capacity — and at that parallelism the
+ * single-server model overstates latency inflation by up to ten times. So
+ * `getStretchFactor` reads the width of a node, and it has to be shown correct:
+ * "correct" for a queueing formula means it predicts what a queue does.
  *
  * So this file simulates one. A virtual clock rather than real timers, because
  * the first attempt at this used `setTimeout` and could not resolve the
@@ -171,8 +171,8 @@ describe("the closed form against a queue that ran", () => {
   it("would fail if the parallelism were ignored, which is the point", () => {
     /*
      * The mutation this file exists to catch. A 36-server queue at ρ=0.9 runs
-     * at about 1.12× and the current model says 10×, so pointing the check at
-     * `queueingFactor` has to fail — otherwise every assertion above passes for
+     * at about 1.12× and the single-server factor says 10×, so pointing the check
+     * at `1/(1−ρ)` has to fail — otherwise every assertion above passes for
      * reasons unrelated to parallelism.
      */
     const random = seededRandom(99);
