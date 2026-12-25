@@ -33,7 +33,6 @@ import {
   parseDesignAddress,
 } from "@/git-provider/repository";
 import { findConnectionByHost } from "@/git-provider/storage/connections";
-import { toRepositoryId } from "@/workspace/repository";
 
 import type { Unreached } from "@/app/designs/[...address]/reach";
 import type { LocalStore } from "@/workspace/local-store";
@@ -170,7 +169,6 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
   return (
     <RepositoryDesign
       workspaceId={workspaceId}
-      repositoryId={toRepositoryId(repository)}
       origin={{
         gitProvider: repository.gitProvider,
         host: repository.host,
@@ -200,13 +198,12 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
 
   if (unreached.reason === "not-connected") {
     const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
-    const repositoryId = toRepositoryId({ gitProvider, host, projectPath });
     return (
       <AccessStep
         title={`${connectLabel} to open this ${subject}`}
         step={{ kind: "connect", gitProvider, host, label: connectLabel }}
       >
-        <UnpushedCommits workspaceId={workspaceId} repositoryId={repositoryId} />
+        <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
       </AccessStep>
     );
   }
@@ -363,7 +360,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
       */}
       <RepositoryDesigns
         workspaceId={workspaceId}
-        repositoryId={toRepositoryId(repository)}
         origin={{
           gitProvider: repository.gitProvider,
           host: repository.host,
