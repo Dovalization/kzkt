@@ -3,6 +3,7 @@ import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { GroupKind } from "@/board/group-kinds";
 import type { Hovered } from "@/board/hovered";
+import type { BoardLight } from "@/board/light";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
 import type { LinkedSubject, MarkerPlacement } from "@/board/subject-links";
@@ -78,6 +79,8 @@ export interface BoardViewState {
    * the pointer as `BoardShowing.solvedReplicaCounts`.
    */
   solvedReplicaCounts: ReadonlyMap<string, number>;
+  /** Which cards and edges are lit. Absent, everything is. */
+  light?: BoardLight | undefined;
   /**
    * The chain the system's p99 waits on, as edge ids.
    *
@@ -159,6 +162,16 @@ export interface BoardViewState {
   isAnimating: () => boolean;
 }
 
+/** What a board shows beyond the default, for a board that is watched rather than edited. */
+export interface BoardViewOptions {
+  /** No field and no grid: the page behind the canvas draws the ground. */
+  isGroundless?: boolean;
+  /** One figure per card at the tier that shows none. */
+  showsHeadline?: boolean;
+  /** Called once, after the first frame is drawn. */
+  onFirstFrame?: () => void;
+}
+
 export interface BoardView {
   /** Applies a patch and schedules a frame. Absent keys are left alone. */
   applyViewPatch: (patch: Partial<BoardViewState>) => void;
@@ -176,5 +189,7 @@ export interface BoardView {
   /** The graphics driver's name for the renderer, or nothing when the browser hides it. */
   rendererName: string | undefined;
   resize: () => void;
+  /** Draws now rather than at the next animation frame, so a resize paints in the frame it happened. */
+  renderNow: () => void;
   destroy: () => void;
 }

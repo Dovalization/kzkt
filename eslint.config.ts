@@ -252,6 +252,25 @@ export default defineConfig([
     },
   },
   {
+    files: ["tests/journeys/**/*.ts"],
+    ignores: ["tests/journeys/journey-test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message:
+                "Import `test` from `./journey-test`, which fails a journey on an error that the app logs.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     /**
      * The pure side of every bounded context, marked by exclusion.
      *

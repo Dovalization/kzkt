@@ -3,19 +3,19 @@
 import { useMemo, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
+import { formatRps } from "kzkt/simulation/figure-format";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { ChevronRight, Lightbulb } from "lucide-react";
 
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { formatFactor, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
 import { HeadroomLine } from "./headroom-line";
 import { type Headroom } from "./headroom-provider";
 import { failsAtBaseTraffic } from "./headroom-range-words";
-import { formatHeadroomCause } from "./inspector/health-card-words";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -63,8 +63,8 @@ interface BreakingRowProps {
   label: string;
   value: string;
   tone: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
-  /** What gives way, and how busy the node is there. Absent on a node that holds. */
-  reading?: { givesWay: string; reached: string };
+  /** The limit it reaches, and how busy the node is there. Absent on a node that holds. */
+  reading?: { limitReached: string; reached: string };
   /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
   onSelect?: () => void;
 }
@@ -78,11 +78,18 @@ interface BreakingRowProps {
  * already answered.
  */
 
-/** What gives way, in the words of the inspector's line for one node. */
-const describeWhatGivesWay = (status: BreakingPoint["status"]): string => {
+/** The limit that a node reaches, as its row says it. */
+const describeLimitReached = (
+  status: BreakingPoint["status"],
+  shedAbove: number | undefined,
+): string => {
   if (status === "down") return "No replicas running";
-  const cause = formatHeadroomCause(status) ?? "capacity";
-  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)} gives way`;
+  if (status === "queueing") return "Thread pool full";
+  if (status === "limited") return "Rate limit reached";
+  if (status === "shedding" && shedAbove !== undefined) {
+    return `Refuses above ${formatUtilisation(shedAbove)}`;
+  }
+  return "Capacity reached";
 };
 
 /** How far the node is there. A rate limit is the design's own, so it is read against that. */
@@ -97,26 +104,22 @@ const describeHowFar = (
   return `at ${formatUtilisation(point.utilisation, shedAbove)} utilisation`;
 };
 
-/** The limit a node reaches first, as a row's value and as words under the node's name. */
+/** The limit a node reaches first, as words under its name. */
 const describeFirstLimit = (
   point: BreakingPoint,
   shedAbove: number | undefined,
   rateLimitRps: number | undefined,
-): { firstLimit: string; cause: string } => {
+): string => {
   if (point.status === "limited" && rateLimitRps !== undefined) {
-    const rate = `${formatRps(rateLimitRps)} rps`;
-    return { firstLimit: "Rate limit", cause: `refuses above ${rate}` };
+    return `refuses above ${formatRps(rateLimitRps)} rps`;
   }
   if (point.status === "shedding" && shedAbove !== undefined) {
-    const threshold = formatUtilisation(shedAbove);
-    return { firstLimit: `Refuses above ${threshold}`, cause: `refuses above ${threshold}` };
+    return `refuses above ${formatUtilisation(shedAbove)}`;
   }
-  if (point.status === "queueing") {
-    return { firstLimit: "Concurrency limit", cause: "pool exhausted" };
-  }
-  if (point.status === "down") return { firstLimit: "No replicas", cause: "no replicas running" };
+  if (point.status === "queueing") return "thread pool full";
+  if (point.status === "down") return "no replicas running";
 
-  return { firstLimit: "Capacity", cause: "capacity reached" };
+  return "capacity reached";
 };
 
 /**
@@ -157,13 +160,11 @@ export function useSweepPlay(
 
 export interface BreakingPointReading {
   label: string;
-  /** What gives way there, in the words of the row in Details. */
-  givesWay: string;
-  /** How far the node is there, beside what gives way. */
+  /** The limit it reaches there, in the words of the row in Details. */
+  limitReached: string;
+  /** How far the node is there, beside that limit. */
   reached: string;
-  /** The limit it reaches first, as the value of a row. */
-  firstLimit: string;
-  /** The same as words under the node's name, where a run of pins holds more than one. */
+  /** The limit it reaches first, as words under its name on the panel of a pin. */
   cause: string;
   utilisationText: string;
   /** What moves the break, for a store whose writes are the limit. */
@@ -189,9 +190,9 @@ export function useBreakingPointReader(): (point: BreakingPoint) => BreakingPoin
 
     return {
       label: getNodeDisplayName(point.nodeId, design, components),
-      givesWay: describeWhatGivesWay(point.status),
+      limitReached: describeLimitReached(point.status, shedAbove),
       reached: describeHowFar(point, shedAbove, rateLimitRps),
-      ...describeFirstLimit(point, shedAbove, rateLimitRps),
+      cause: describeFirstLimit(point, shedAbove, rateLimitRps),
       utilisationText: formatUtilisation(point.utilisation, shedAbove),
       note: findWriteLimitNote(point.nodeId, design, solution, writeRequestClassIds, components),
     };
@@ -269,7 +270,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
         <p className="text-sm font-semibold text-foreground">If traffic grows</p>
         {headroomLine}
         {points?.map((point) => {
-          const { label, givesWay, reached } = readBreakingPoint(point);
+          const { label, limitReached, reached } = readBreakingPoint(point);
 
           return (
             <BreakingRow
@@ -278,7 +279,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
               label={label}
               value={formatFactor(point.atTrafficFactor)}
               tone={STATUS_COLOUR[point.status]}
-              reading={{ givesWay, reached }}
+              reading={{ limitReached, reached }}
               onSelect={() => {
                 interaction.getState().setTrafficFactor(point.atTrafficFactor);
               }}
@@ -323,7 +324,7 @@ export function HeadroomPanel({ headroom, answeredNote }: HeadroomPanelProps) {
   );
 }
 
-/** One node: its name and the multiple, and under them what gives way there. */
+/** One node: its name and the multiple, and under them the limit it reaches there. */
 function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: BreakingRowProps) {
   const isHolding = reading === undefined;
   const content = (
@@ -342,7 +343,7 @@ function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: Breaking
       {reading !== undefined && (
         // Indented to stand under the name, past the icon before it.
         <div className="flex flex-wrap justify-between gap-x-2 pl-[calc(0.95em+0.25rem)] text-sm text-muted-foreground">
-          <span>{reading.givesWay}</span>
+          <span>{reading.limitReached}</span>
           <span>{reading.reached}</span>
         </div>
       )}
@@ -357,7 +358,7 @@ function BreakingRow({ nodeId, label, value, tone, reading, onSelect }: Breaking
     <div className="relative -mx-1 px-1 py-0.5">
       <button
         type="button"
-        aria-label={`${label} ${reading?.givesWay ?? ""} ${value}`}
+        aria-label={`${label} ${reading?.limitReached ?? ""} ${value}`}
         onClick={onSelect}
         className="absolute inset-0 rounded-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
       />

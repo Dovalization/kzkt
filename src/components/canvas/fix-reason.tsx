@@ -60,7 +60,7 @@ const describeSecondReplica = (
   });
   return hasData
     ? "With a second replica, one can fail and the data is still there."
-    : "With a second replica, one can fail and the other still answers.";
+    : "With a second replica, one can fail and the other still responds.";
 };
 
 /** The nodes as links, with the commas and the "and" of a list in a sentence. */

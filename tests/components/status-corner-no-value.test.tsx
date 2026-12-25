@@ -59,7 +59,7 @@ describe("the corner of a node that answers nothing", () => {
     );
     const corner = container.querySelector<HTMLElement>("[data-slot=status-corner]");
     if (!corner) throw new Error("the status should have a corner");
-    const reason = "It answers no requests, so there is no utilisation to show.";
+    const reason = "No request gets a response, so there is no utilisation to show.";
 
     expect(corner).toHaveTextContent(`—${reason}`);
     await userEvent.hover(within(corner).getByText("—"));

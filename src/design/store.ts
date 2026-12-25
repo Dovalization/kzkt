@@ -168,6 +168,15 @@ export interface DesignStoreOptions {
    * record of how it got there.
    */
   seed?: DesignSeed;
+  /** Called with an edit that could not be undone or redone. It has left the stack by then. */
+  onNotReversed?: (edit: NotReversedEdit) => void;
+}
+
+export interface NotReversedEdit {
+  direction: "undo" | "redo";
+  editLabel: string;
+  /** Whether the same key has another edit to take. */
+  hasNext: boolean;
 }
 
 export interface DesignSeed {
@@ -220,7 +229,7 @@ export function createDesignStore(
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
-  const { components, seed } = options;
+  const { components, seed, onNotReversed } = options;
 
   /** The command to log, or `null` for an edit that turns out to change nothing. */
   const commandToLog = (command: Command, design: Design): Command | null => {
@@ -250,6 +259,24 @@ export function createDesignStore(
      * a set — and means undo after a redo needs no special case.
      */
     const reverseTop = (direction: "undo" | "redo") => {
+      const { undoable, redoable } = get();
+      const target = (direction === "undo" ? undoable : redoable).at(-1);
+      try {
+        applyReversal(direction);
+      } catch (error) {
+        if (!target) throw error;
+
+        // Left on top, it would refuse each later press too, and hide the edits below it.
+        const isKept = (each: ReversalTarget) => each !== target;
+        const kept = { undoable: undoable.filter(isKept), redoable: redoable.filter(isKept) };
+        set({ ...kept, coalesceKey: undefined });
+        console.error(`${direction}: "${target.editLabel}" cannot be reversed —`, error);
+        const hasNext = (direction === "undo" ? kept.undoable : kept.redoable).length > 0;
+        onNotReversed?.({ direction, editLabel: target.editLabel, hasNext });
+      }
+    };
+
+    const applyReversal = (direction: "undo" | "redo") => {
       const state = get();
       const isUndo = direction === "undo";
       const taken = isUndo ? state.undoable : state.redoable;

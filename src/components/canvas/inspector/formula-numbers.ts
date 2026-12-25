@@ -1,4 +1,6 @@
-import { formatLatency, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { formatLatency, formatRps } from "kzkt/simulation/figure-format";
+
+import { formatUtilisation } from "@/shared/lib/format";
 
 import type { Derivation } from "kzkt/simulation/output";
 

@@ -51,7 +51,7 @@ export const SaysWhatShareIsAnsweredInTheNote: Story = {
     await waitFor(
       () =>
         expect(
-          canvas.getByText(/of the \d+(\.\d)?% of the requests that are answered\.$/),
+          canvas.getByText(/of the \d+(\.\d)?% of the requests that get a response\.$/),
         ).toBeInTheDocument(),
       AFTER_THE_SOLVE,
     );
