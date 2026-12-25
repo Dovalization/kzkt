@@ -337,14 +337,12 @@ export const bindRepository = (
     });
   };
 
+  const runInTurn = (step: () => Promise<void>) =>
+    runInRepositoryTurn(workspaceId, repositoryId, step);
   const queue = createWriteQueue((error) => {
     publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
-  });
-  const { enqueue, runInQueue } = queue;
-  const runInTurn = (step: () => Promise<void>): Promise<void> =>
-    runInRepositoryTurn(workspaceId, repositoryId, step);
-  /** A step of git, after the writes of this board. Another tab makes none at the same time. */
-  const runGitStep = (step: () => Promise<void>) => runInQueue(() => runInTurn(step));
+  }, runInTurn);
+  const { enqueue, runInQueue, runGitStep } = queue;
 
   /**
    * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it

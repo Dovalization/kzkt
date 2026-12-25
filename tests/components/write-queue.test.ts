@@ -4,9 +4,12 @@ import { createWriteQueue } from "@/components/canvas/write-queue";
 
 const wait = (forMs: number) => new Promise<void>((resolve) => setTimeout(resolve, forMs));
 
+/** A queue with no other tab beside it. */
+const runAtOnce = (step: () => Promise<void>): Promise<void> => step();
+
 describe("the queue of one binding", () => {
   it("stops after an answer that takes two turns with a gap between them", async () => {
-    const queue = createWriteQueue(() => undefined);
+    const queue = createWriteQueue(() => undefined, runAtOnce);
     const turns: string[] = [];
     const answer = async () => {
       await queue.runInQueue(async () => {
@@ -27,7 +30,7 @@ describe("the queue of one binding", () => {
   });
 
   it("does nothing after it, and tells who asked", async () => {
-    const queue = createWriteQueue(() => undefined);
+    const queue = createWriteQueue(() => undefined, runAtOnce);
     await queue.stop();
     const work = vi.fn(() => Promise.resolve());
 
@@ -38,7 +41,7 @@ describe("the queue of one binding", () => {
 
   it("goes on after work that failed", async () => {
     const onFailure = vi.fn();
-    const queue = createWriteQueue(onFailure);
+    const queue = createWriteQueue(onFailure, runAtOnce);
     const work = vi.fn(() => Promise.resolve());
     await queue.enqueue(() => Promise.reject(new Error("no space")));
     await queue.enqueue(work);

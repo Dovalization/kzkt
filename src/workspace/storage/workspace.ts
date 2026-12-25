@@ -327,7 +327,8 @@ const takeWhatWasFetched = async (workspaceId: string, id: RepositoryId): Promis
     readRemoteReachableOids(workspaceId, id),
   ]);
   if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
-  if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
+  const isAhead = mine !== undefined && !held.has(mine);
+  if (pending.length > 0 || isAhead) return "kept";
 
   await takeRemoteVersion(workspaceId, id, branch);
   return "updated";
