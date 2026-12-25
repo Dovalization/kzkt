@@ -1,5 +1,6 @@
 import type { PendingConnection } from "./graph-layer";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { BoardLight } from "@/board/light";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { GroupKind } from "@/board/group-kinds";
 import type { Hovered } from "@/board/hovered";
@@ -78,6 +79,8 @@ export interface BoardViewState {
    * the pointer as `BoardShowing.solvedReplicaCounts`.
    */
   solvedReplicaCounts: ReadonlyMap<string, number>;
+  /** Which cards and edges are lit. Absent, everything is. */
+  light?: BoardLight | undefined;
   /**
    * The chain the system's p99 waits on, as edge ids.
    *

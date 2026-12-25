@@ -5,6 +5,7 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
+import { getLightLevel, toCardTint } from "@/board/light";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -366,11 +367,17 @@ export const createBoardView = async (
         label: "",
       });
 
-    const footer = footerEase.step({
+    const easedFooter = footerEase.step({
       deltaMs: hoverDeltaMs,
       open: loop.openFooterNodeIds,
       present: renderables.map(({ id }) => id),
     });
+    // A dim card's badges wait for its light, as its figure does.
+    const footer = {
+      ...easedFooter,
+      getOpening: (nodeId: string) =>
+        easedFooter.getOpening(nodeId) * getLightLevel(loop.light, "nodes", nodeId),
+    };
     const getPortDrop = (nodeId: string) => getOpenFooterDrop(loop.openFooterNodeIds, nodeId);
 
     const toCandidates = (nodeId: string) =>
@@ -434,6 +441,7 @@ export const createBoardView = async (
         loop.solvedReplicaCounts,
         loop.solution,
         loop.elapsedSeconds,
+        (edgeId) => getLightLevel(loop.light, "edges", edgeId),
         attachmentsFor,
       );
     } else edges.clear();
@@ -473,7 +481,12 @@ export const createBoardView = async (
       return loop.move?.nodeIds.has(nodeId) ? { isRefused: loop.move.isRefused } : undefined;
     };
 
-    for (const [nodeId, stage] of nodeStages) markHeld(stage.container, getHeldState(nodeId));
+    nodeStages.forEach((stage, nodeId) => {
+      const held = getHeldState(nodeId);
+      markHeld(stage.container, held);
+      if (!held) stage.container.tint = toCardTint(getLightLevel(loop.light, "nodes", nodeId));
+      stage.container.y = -(loop.light?.lift.get(nodeId) ?? 0);
+    });
 
     renderCardIcons(
       getStage,
