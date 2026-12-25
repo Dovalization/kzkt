@@ -8,6 +8,8 @@ export interface WriteQueue {
    * is told where it fails: the queue would swallow that, and the caller say it was done.
    */
   runInQueue: (work: () => Promise<void>) => Promise<void>;
+  /** A step of git: `runInQueue`, at a time when no other tab makes one in this repository. */
+  runGitStep: (step: () => Promise<void>) => Promise<void>;
   /** An answer of the conflict dialog takes more than one turn, and `stop` waits for all of them. */
   addAnswer: <T>(answer: Promise<T>) => Promise<T>;
   /** Ends when the work in it is done. What comes after it changes no file. */
@@ -22,7 +24,10 @@ export interface WriteQueue {
  * the loser would be the file left on disk — a last-write-wins race where "last" is whichever
  * IndexedDB transaction finished second.
  */
-export const createWriteQueue = (onFailure: (error: unknown) => void): WriteQueue => {
+export const createWriteQueue = (
+  onFailure: (error: unknown) => void,
+  runInTurn: (step: () => Promise<void>) => Promise<void>,
+): WriteQueue => {
   const state = { tail: Promise.resolve(), isStopped: false };
   const answers = new Set<Promise<unknown>>();
 
@@ -45,20 +50,23 @@ export const createWriteQueue = (onFailure: (error: unknown) => void): WriteQueu
     state.isStopped = true;
   };
 
+  const runInQueue = async (work: () => Promise<void>): Promise<void> => {
+    if (state.isStopped) throw new AppFailure("change-in-progress");
+    const outcome: { refusal?: Error } = {};
+    await enqueue(async () => {
+      try {
+        await work();
+      } catch (error) {
+        outcome.refusal = error instanceof Error ? error : new Error(String(error));
+      }
+    });
+    if (outcome.refusal !== undefined) throw outcome.refusal;
+  };
+
   return {
     enqueue,
-    runInQueue: async (work) => {
-      if (state.isStopped) throw new AppFailure("change-in-progress");
-      const outcome: { refusal?: Error } = {};
-      await enqueue(async () => {
-        try {
-          await work();
-        } catch (error) {
-          outcome.refusal = error instanceof Error ? error : new Error(String(error));
-        }
-      });
-      if (outcome.refusal !== undefined) throw outcome.refusal;
-    },
+    runInQueue,
+    runGitStep: (step) => runInQueue(() => runInTurn(step)),
     addAnswer: (answer) => {
       answers.add(answer);
       return answer.finally(() => answers.delete(answer));

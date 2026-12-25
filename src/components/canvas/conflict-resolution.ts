@@ -2,7 +2,7 @@ import { toDesignName } from "kzkt/design/format/discover";
 
 import { assertReadableVersion } from "@/components/canvas/design-file";
 import { AppFailure } from "@/shared/errors/app-failure";
-import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
+import { commitInTurn, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   createBranch,
@@ -106,7 +106,10 @@ export interface ConflictContext {
     text: string,
     baseText: string | undefined,
   ) => { replayed: string[]; dropped: string[] } | undefined;
-  /** Work that takes its turn after the writes. It throws what the work threw. */
+  /**
+   * Work that takes its turn after the writes, and that no other tab does at the same time. It throws
+   * what the work threw.
+   */
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
@@ -315,7 +318,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         // By hand, because a page that goes meanwhile does not hear of the replay any more.
         await writeUnwritten();
         const message = replayMessage(outcome.replayed.length);
-        await commit(workspaceId, repositoryId, message, author, designPath);
+        await commitInTurn(workspaceId, repositoryId, message, author, designPath);
         clearDivergence();
         await refresh();
       });

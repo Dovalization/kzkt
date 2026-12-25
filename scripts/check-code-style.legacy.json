@@ -498,9 +498,6 @@
     },
     "src/workspace/storage/working-tree.ts": {
       "map": 1
-    },
-    "src/workspace/storage/workspace.ts": {
-      "pullBranch": 1
     }
   },
   "PR006": {

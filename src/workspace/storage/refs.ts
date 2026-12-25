@@ -3,6 +3,7 @@ import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { LINK, readFileOid, writeFiles } from "@/workspace/storage/file-step";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid } from "@/workspace/storage/history";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { listDelta, readFilesAt, type TreeFiles } from "@/workspace/storage/tree-files";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
@@ -257,6 +258,13 @@ export type BranchArrival = "moved" | "already" | "missing" | "uncommitted";
  * branch that actually is.
  */
 export const ensureOnBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<BranchArrival> =>
+  await runInRepositoryTurn(workspaceId, id, () => arriveOnBranch(workspaceId, id, name));
+
+const arriveOnBranch = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,
