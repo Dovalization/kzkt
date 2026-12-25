@@ -23,7 +23,7 @@ their home did.
 
 | Context          | Home                           | Responsibility                                                                                                                                          |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, load for each request class, derivations, rules and findings                                                  |
+| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, load for each request class, derivations, rules and issues                                                    |
 | **Design**       | `packages/kzkt/src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity, the format                                                                 |
 | **Scenario**     | `packages/kzkt/src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                                                                                |
 | **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                                                                                   |
@@ -51,7 +51,7 @@ cover it.
 
 `BoardViewState` states the contract in its own comments: the registry is _"handed in, never loaded here"_; the renderer _"never calls
 `solve()` itself, so a fixture can draw a saturated board without one"_; it _"must not hold
-a second opinion about which finding matters most — the layer that owns the document
+a second opinion about which issue matters most — the layer that owns the document
 resolves it, the renderer draws what it is handed."_
 
 Swappable by design, with its own doc (`docs/reference/pixi-notes.md`), its own lint rule (BD001) and
@@ -89,7 +89,7 @@ keeping the generic parts thin is the point of naming them.
   `Derivation` per node. Invariant 1 (purity) is what makes run history, design diff and the
   solve cache possible. _"Watch it saturate"_ is the product.
 - **The rule engine.** What turns numbers into claims — the matcher, the corpus, the
-  ranking. A finding says a store is a hot partition, which no amount of utilisation
+  ranking. An issue says a store is a hot partition, which no amount of utilisation
   percentage does.
 
 **Supporting — necessary, ours, not the edge:** Design (the document and its command

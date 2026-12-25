@@ -1,6 +1,6 @@
 import { expect, waitFor, within } from "storybook/test";
 
-import { buildNodeSelection } from "@/board/store";
+import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
 import { Canvas } from "@/components/canvas/canvas";
 
 import { designScene, NODE } from "./harness";
@@ -117,6 +117,33 @@ export const SelectsAllAndGivesTheFocusBack: Story = {
   },
 };
 
+/** The node behind a window stays, whatever key is pressed on a button of the window. */
+export const DeleteInAWindow: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const before = countNodes();
+    selectTheCheckout();
+    const title = canvasElement.querySelector<HTMLElement>("header h1 button");
+    if (!title) throw new Error("the header should show the title");
+    title.focus();
+    await input.userEvent.keyboard("{Enter}");
+    const window = within(await screen.findByRole("dialog", { name: "Title and location" }));
+
+    window.getByRole("button", { name: "Cancel" }).focus();
+    await input.userEvent.keyboard("{Delete}{Backspace}");
+    await expect(countNodes()).toBe(before);
+
+    await input.userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await expect(title).toHaveFocus();
+    await input.userEvent.keyboard("{Delete}");
+    await expectNodes(before - 1);
+  },
+};
+
 export const KeysWithNoMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     const input = await openBoard(canvasElement);
@@ -131,5 +158,108 @@ export const KeysWithNoMenuOpen: Story = {
     await input.userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
     await input.userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
     await expectNodes((before + 1) * 2);
+  },
+};
+
+const selectTheRetriedCall = (): void => {
+  const design = window.designStore?.getState().design;
+  const edge = design?.edges.find((each) => each.retry !== undefined);
+  if (!edge) throw new Error("the design should retry a call");
+  window.interactionStore?.getState().setSelection(buildEdgeSelection(edge.id));
+};
+
+/** The focus stays near what the key took away, so the next Tab does not start at the top. */
+export const FocusAfterADelete: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [link] = await issues.findAllByRole("button", { name: / to / }, { timeout: 10_000 });
+    if (!link) throw new Error("an issue should name an edge");
+    selectTheRetriedCall();
+    await input.userEvent.keyboard("{Tab}");
+    link.focus();
+    await input.userEvent.keyboard("{Delete}");
+    await waitFor(() => {
+      expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
+    await screen.findByText("Deleted");
+    await expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+
+    window.designStore?.getState().undo();
+    selectTheRetriedCall();
+    const menu = await screen.findByRole("button", { name: "More actions" });
+    menu.focus();
+    await input.userEvent.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /^Delete/ });
+    await input.userEvent.keyboard("{End}{Enter}");
+    await waitFor(() => {
+      expect(document.querySelector("[data-inspector-toggle]")).toHaveFocus();
+    });
+  },
+};
+
+const expectTheBoardKeys = async ({ userEvent }: BrowserInput): Promise<void> => {
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  const before = countNodes();
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await waitFor(() => {
+    expect(window.interactionStore?.getState().selection.nodes.size).toBe(before);
+  });
+  await userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
+  await expectNodes(before * 2);
+};
+
+/** With the mouse the page has the focus after a window, so the keys of the board work at once. */
+export const BoardKeysAfterAWindowWithTheMouse: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const { userEvent } = input;
+    const title = canvasElement.querySelector<HTMLElement>("header h1 button");
+    if (!title) throw new Error("the header should show the title");
+    await userEvent.click(title);
+    const dialog = within(await screen.findByRole("dialog", { name: "Title and location" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expectTheBoardKeys(input);
+    window.designStore?.getState().undo();
+
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [wrench] = await issues.findAllByRole(
+      "button",
+      { name: /^Preview fix for/ },
+      { timeout: 10_000 },
+    );
+    if (!wrench) throw new Error("an issue should offer a fix");
+    await userEvent.click(wrench);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Apply / }, { timeout: 10_000 }),
+    );
+    await expectTheBoardKeys(input);
+  },
+};
+
+/** The fix takes its line out of the list, and the next Tab goes on from the list. */
+export const FocusAfterAFix: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [wrench] = await issues.findAllByRole(
+      "button",
+      { name: /^Preview fix for/ },
+      { timeout: 10_000 },
+    );
+    if (!wrench) throw new Error("an issue should offer a fix");
+    wrench.focus();
+    await input.userEvent.keyboard("{Enter}");
+    const apply = await screen.findByRole("button", { name: /^Apply / }, { timeout: 10_000 });
+    apply.focus();
+    await input.userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
   },
 };

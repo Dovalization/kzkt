@@ -26,6 +26,7 @@ import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { useDesignTurn } from "./design-turn-context";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
+import { showNotReversed } from "./undo-toast";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
 import { createUnwrittenEdits } from "./unwritten-edits";
 import { useFileSlips } from "./use-file-slips";
@@ -235,6 +236,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     const seed = scene.name === "design" ? scene.design.history : undefined;
     return createDesignStore(design, workload, {
       components,
+      onNotReversed: showNotReversed,
       ...(seed === undefined ? {} : { seed: { ...seed, history: seed.entries } }),
     });
   });

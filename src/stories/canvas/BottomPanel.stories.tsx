@@ -30,11 +30,11 @@ const listOf = (canvas: HTMLElement): HTMLElement => {
   return list;
 };
 
-/** Nothing to report: the list takes only the room it needs, under its cap. */
+/** No issues: the list takes only the room it needs, under its cap. */
 export const ShortList: Story = {
   decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvasElement, canvas }) => {
-    await canvas.findByText(/nothing to report/i);
+    await canvas.findByText(/no issues at the current traffic/i);
     await expect(listOf(canvasElement).clientHeight).toBeLessThan(112);
   },
 };

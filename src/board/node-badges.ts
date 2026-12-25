@@ -227,7 +227,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   queueing:
     "Every thread is busy or waiting on a call, so it refuses the requests that do not fit. The card names the node its threads wait on.",
   limited: "At its stated rate limit, so it refuses the requests above it at once, with no wait.",
-  shedding: "Past its shed threshold, so it is refusing some requests to protect the rest.",
+  shedding: "Busier than it accepts, so it refuses some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
 };

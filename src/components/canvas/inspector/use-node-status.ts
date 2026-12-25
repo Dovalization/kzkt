@@ -1,19 +1,15 @@
+import { formatErrorRate } from "kzkt/simulation/figure-format";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { findNodeCause } from "@/board/node-cause";
 import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
-import { formatErrorRate } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "../solution-provider";
 import { buildNodeReadings } from "./node-readings";
 import { buildReadingSources } from "./reading-sources";
-import {
-  describeRateLimit,
-  findClassesAboveTheirLimit,
-  formatUtilisationReading,
-  STATUS_LABEL,
-} from "./status";
+import { describeRateLimit, findClassesAboveTheirLimit, formatUtilisationReading } from "./status";
 import { useNoEndValue } from "./use-no-end-value";
 
 import type { NodeInstance } from "kzkt/design/design";

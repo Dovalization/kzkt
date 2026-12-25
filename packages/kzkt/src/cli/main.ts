@@ -62,7 +62,7 @@ const USAGE = `kzkt ${VERSION}
   kzkt check [paths…]      Solve every design found and report what the rules say
   kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
   kzkt solve [paths…]      Solve every design found and print its figures
-  kzkt explain [id]        Say what a finding means; with no id, list them
+  kzkt explain [id]        Say what an issue means; with no id, list them
   kzkt fmt [paths…]        Rewrite designs in canonical form
   kzkt version             Print the engine, registry and rules versions
 
@@ -604,7 +604,7 @@ export function run(
       const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
       if (text === undefined) {
         throw new UsageError(
-          `no rule or finding is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
+          `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
         );
       }
       write(text);

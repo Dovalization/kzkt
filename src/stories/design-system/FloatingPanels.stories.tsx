@@ -79,7 +79,7 @@ const METERS = [
   {
     tone: "status-shedding",
     status: "queueing",
-    title: "Pool exhausted",
+    title: "Thread pool full",
     reading: "3.0k / 12k rps",
     utilisation: 0.25,
   },
@@ -113,7 +113,7 @@ export const Cards: Story = {
               <PanelCardRow label="Holds at">
                 <PanelFigure>2.25×</PanelFigure>
               </PanelCardRow>
-              <PanelCardRow label="What happens">Concurrency limit</PanelCardRow>
+              <PanelCardRow label="What happens">Thread pool full</PanelCardRow>
             </PanelCardRows>
             <PanelCardSection heading="Whole design">
               <PanelCardRows>
@@ -123,7 +123,7 @@ export const Cards: Story = {
               </PanelCardRows>
             </PanelCardSection>
           </PanelCardBody>
-          <PanelCardFooter>The concurrency limit is reached first.</PanelCardFooter>
+          <PanelCardFooter>The thread pool is full first.</PanelCardFooter>
         </PanelCard>
       ))}
       <PanelCard width="narrow" className="self-start">

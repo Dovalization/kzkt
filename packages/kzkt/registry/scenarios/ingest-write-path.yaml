@@ -8,7 +8,7 @@ brief: >-
   told it landed. It has held for a year. The fleet is about to double, and the
   plan is to take that write off the device's clock — make it asynchronous, stop
   making anyone wait for the disk. Nobody is sure whether the wait or the errors
-  give way first, or whether the plan is a repair.
+  reach a limit first, or whether the plan is a repair.
 
 requirements:
   - Keep the acknowledgement fast enough that devices stop retrying

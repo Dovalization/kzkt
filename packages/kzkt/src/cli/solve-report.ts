@@ -1,3 +1,5 @@
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
+
 import { getNodeDisplayName } from "../design/display-name";
 import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
 
@@ -195,7 +197,7 @@ const buildNodeRow = (
     shortId,
     // A solve that did not converge says only where the load grows, which is what throughput shows.
     // Its status, utilisation, p99 and errors would read as figures, and they are not.
-    status: isConverged ? state.status : "—",
+    status: isConverged ? STATUS_LABEL[state.status] : "—",
     utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
@@ -231,6 +233,35 @@ export const buildNodeRows = (
       solved.solution.status === "converged",
     ),
   );
+};
+
+type NamedRow = Pick<NodeRow, "id" | "name" | "shortId">;
+
+/** A node by its name, and by its short id too where another node has the same name. */
+const formatNodeName = (row: NamedRow, rows: readonly NamedRow[], detail?: string): string => {
+  const isNameShared = rows.some((other) => other.id !== row.id && other.name === row.name);
+  const details = [
+    ...(isNameShared ? [row.shortId] : []),
+    ...(detail === undefined ? [] : [detail]),
+  ];
+  return details.length === 0 ? row.name : `${row.name} (${details.join(", ")})`;
+};
+
+/**
+ * Each node by the name that the board gives it, and by its short id too where another node has
+ * the same name.
+ */
+export const buildNodeNames = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): ReadonlyMap<string, string> => {
+  const shortIds = buildShortIds(design.nodes.map((node) => node.id));
+  const rows = design.nodes.map((node) => ({
+    id: node.id,
+    name: getNodeDisplayName(node.id, design, components),
+    shortId: shortIds.get(node.id) ?? node.id,
+  }));
+  return new Map(rows.map((row) => [row.id, formatNodeName(row, rows)]));
 };
 
 // ── the table ──
@@ -361,16 +392,6 @@ const formatList = (items: readonly string[]): string =>
   items.length <= 1
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
-
-/** A node by its name, and by its short id too where another node has the same name. */
-const formatNodeName = (row: NodeRow, rows: readonly NodeRow[], detail?: string): string => {
-  const isNameShared = rows.some((other) => other.id !== row.id && other.name === row.name);
-  const details = [
-    ...(isNameShared ? [row.shortId] : []),
-    ...(detail === undefined ? [] : [detail]),
-  ];
-  return details.length === 0 ? row.name : `${row.name} (${details.join(", ")})`;
-};
 
 /**
  * What the figures rest on, once per design: the nodes with a setting that is
