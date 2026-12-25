@@ -132,13 +132,13 @@ export const ARowMovesTheSlider: Story = {
     const rows = await waitFor(
       () => {
         const found = canvas.getAllByRole("button", { name: /\d×$/ });
-        if (found.length === 0) throw new Error("a node should give way on the starter");
+        if (found.length === 0) throw new Error("a node should reach a limit on the starter");
         return found;
       },
       { timeout: LADDER_TIMEOUT_MS },
     );
     const firstRow = rows[0];
-    if (!firstRow) throw new Error("a node should give way on the starter");
+    if (!firstRow) throw new Error("a node should reach a limit on the starter");
     const factor = /([\d.]+)×$/.exec(firstRow.getAttribute("aria-label") ?? "")?.[1];
 
     await userEvent.click(firstRow);
@@ -317,7 +317,7 @@ export const AWriteBoundStore: Story = {
       { name: /, where / },
       { timeout: LADDER_TIMEOUT_MS },
     );
-    if (!pin) throw new Error("the store should give way");
+    if (!pin) throw new Error("the store should reach a limit");
     await userEvent.click(pin);
     const replicasLine = await screen.findByText(/^spread its reads, not its writes/);
     await expect(replicasLine.closest("li")).toHaveTextContent(
