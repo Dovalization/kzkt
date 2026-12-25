@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A rule yields to another one only where the two are about the same node or edge.** "Retries with
+  no timeout" was not reported anywhere in a design with a "Retry storm". It now shows on each edge
+  that has no storm. A build that ignores `retry.storm` can go red with no change to the design.
 - **`kzkt check` groups its report by issue.** A rule that fires on several nodes or calls gives one
   block: the level, the title and the rule id, then each place, then the message once. The last line
   counts issues and not places. A note

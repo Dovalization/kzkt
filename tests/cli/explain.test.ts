@@ -90,7 +90,7 @@ describe("kzkt explain", () => {
     const { output } = explain("retry.without-timeout");
 
     expect(output).toContain("The board offers a fix: it sets `timeoutMs`");
-    expect(output).toMatch(/where retry\.storm\s+also fires/);
+    expect(output).toMatch(/that retry\.storm\s+is about/);
   });
 
   it("says which field the app takes you to, where only you know the figure", () => {

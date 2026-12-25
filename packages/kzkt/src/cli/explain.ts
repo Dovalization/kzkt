@@ -47,6 +47,22 @@ const FIX_SENTENCES = {
   ask: (field: string) => `The app takes you to this field: \`${field}\`, on the edge.`,
 } satisfies Record<Fix["kind"], (field: string) => string>;
 
+const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
+  const ruleIds = supersededBy.filter((id) => !id.startsWith("solve."));
+  const solverIds = supersededBy.filter((id) => id.startsWith("solve."));
+  const sentences = [
+    ...(ruleIds.length === 0
+      ? []
+      : [
+          `Not reported on a node or an edge that ${ruleIds.join(" or ")} is about, which says more. An issue on an edge is also about the node that it calls.`,
+        ]),
+    ...(solverIds.length === 0
+      ? []
+      : [`Not reported in a design where ${solverIds.join(" or ")} also fires, which says more.`]),
+  ];
+  return sentences.flatMap((sentence) => ["", wrapParagraph(sentence)]);
+};
+
 const formatRuleText = (rule: Rule, paint: Paint): string =>
   [
     ...formatHeading(rule.id, rule.title, rule.severity, "a rule", paint),
@@ -55,14 +71,7 @@ const formatRuleText = (rule: Rule, paint: Paint): string =>
     ...(rule.fix === undefined
       ? []
       : ["", wrapParagraph(FIX_SENTENCES[rule.fix.kind](rule.fix.field))]),
-    ...(rule.supersededBy === undefined || rule.supersededBy.length === 0
-      ? []
-      : [
-          "",
-          wrapParagraph(
-            `Not reported in a design where ${rule.supersededBy.join(" or ")} also fires, which says more.`,
-          ),
-        ]),
+    ...formatSupersession(rule),
     ...(rule.introducedIn === undefined ? [] : ["", `New in kzkt ${rule.introducedIn}.`]),
   ].join("\n");
 
