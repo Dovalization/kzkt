@@ -94,7 +94,7 @@ test.describe("the pages a visitor reaches", () => {
     ]) {
       await page.goto(path);
       // A board starts its solve workers after the load, and Playwright never sees their files end.
-      if (path.startsWith("/scenarios/")) await waitForBoard(page);
+      if (path === "/" || path.startsWith("/scenarios/")) await waitForBoard(page);
       else await page.waitForLoadState("networkidle");
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 
@@ -108,6 +108,13 @@ test.describe("the pages a visitor reaches", () => {
       await page.waitForLoadState("networkidle");
       await expectNoViolations(page, path);
     }
+  });
+
+  test("have no violation on the landing page, with its board at rest", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await waitForBoard(page);
+    await expectNoViolations(page, "the landing page");
   });
 
   for (const group of SCENARIO_GROUPS) {
