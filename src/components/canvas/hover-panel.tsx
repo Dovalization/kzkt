@@ -2,7 +2,7 @@
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { RING_TONE } from "@/shared/lib/colours";
+import { WINDOW_RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import type { ScreenRect } from "@/board/picking";
@@ -14,7 +14,7 @@ import type { ComponentProps, ReactNode, RefObject } from "react";
  * pass to be HTML over the canvas.
  *
  * The tone is the point of the edge. A panel is keyed to the mark that raised it, so the ring is
- * `RING_TONE` rather than the neutral `ring-foreground/10`. The disc and its explanation cannot
+ * `WINDOW_RING_TONE` rather than the neutral `ring-foreground/10`. The disc and its explanation cannot
  * disagree about what red means.
  */
 interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
@@ -23,7 +23,10 @@ interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
   width?: "wide" | "narrow" | "chip" | undefined;
 }
 
-interface MarkTooltipProps extends Pick<HoverPanelProps, "tone" | "width" | "side" | "align"> {
+interface MarkTooltipProps extends Pick<
+  HoverPanelProps,
+  "tone" | "width" | "side" | "align" | "isPassive"
+> {
   /** The board's host element, which the mark's box is measured relative to. */
   hostRef: RefObject<HTMLElement | null>;
   /** The mark's own box in host coordinates, snapshotted when the hover began. */
@@ -41,20 +44,20 @@ export interface KeptPanel {
   onDismiss: () => void;
 }
 
-/** The shell of a panel, hovered or kept. */
+/** The shell of a panel, hovered or kept. It clips a title bar to its round corners. */
 const PANEL_SHELL =
-  "flex max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground whitespace-normal shadow-md ring-1";
+  "flex max-w-none flex-col items-stretch gap-0 overflow-hidden bg-popover p-0 text-sm text-popover-foreground whitespace-normal shadow-md ring-1";
 
 const HOVER_PANEL_WIDTH = {
   wide: "w-72",
   narrow: "w-64",
-  chip: "w-fit px-1.5 py-0.5 font-mono whitespace-nowrap",
+  chip: "w-fit px-1.5 py-0.5 font-mono text-xs whitespace-nowrap",
 } as const;
 
 export function HoverPanel({ tone, width = "wide", className, ...props }: HoverPanelProps) {
   return (
     <TooltipContent
-      className={cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width], RING_TONE[tone], className)}
+      className={cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width], WINDOW_RING_TONE[tone], className)}
       {...props}
     />
   );
@@ -81,6 +84,7 @@ export function MarkTooltip({
   side,
   align,
   kept,
+  isPassive = false,
   children,
 }: MarkTooltipProps) {
   const anchor = {
@@ -97,7 +101,7 @@ export function MarkTooltip({
   };
 
   if (kept) {
-    const shell = cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width ?? "wide"], RING_TONE[tone]);
+    const shell = cn(PANEL_SHELL, HOVER_PANEL_WIDTH[width ?? "wide"], WINDOW_RING_TONE[tone]);
     // A press on the board is the board's to read: it keeps another mark's panel or closes this one.
     const handleOpenChange = (open: boolean, details: { reason: string; event: Event }) => {
       const { target } = details.event;
@@ -135,6 +139,7 @@ export function MarkTooltip({
           align={align}
           tone={tone}
           width={width}
+          isPassive={isPassive}
         >
           {children}
         </HoverPanel>

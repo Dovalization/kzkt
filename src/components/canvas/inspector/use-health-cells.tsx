@@ -19,7 +19,6 @@ import {
   formatFactor,
   formatLatency,
   formatRps,
-  formatUtilisation,
   isVisibleChange,
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -79,6 +78,9 @@ export interface HealthCellsInput {
   blastRadius: BlastRadiusWork;
 }
 
+/** What the status cell alone is made of. */
+export type NowCellInput = Omit<HealthCellsInput, "blastRadius">;
+
 interface StatusDetailInput {
   status: NodeStatus;
   limits: StatusLimits;
@@ -90,9 +92,6 @@ interface StatusDetailInput {
 }
 
 export interface StatusLimits {
-  utilisation: number;
-  /** Where it starts to shed, as a share. Absent when it sheds nothing before it saturates. */
-  shedAbove: number | undefined;
   /** Where a stated rate limit starts to refuse, as a sentence. */
   rateLimitNote: string | undefined;
   classesAboveTheirLimit: readonly ClassAboveItsLimit[];
@@ -163,8 +162,8 @@ const getStatusMeaning = (status: NodeStatus, cause: NodeCause | undefined): str
 };
 
 /**
- * The panel of the status: the utilisation, what the status means, and the cause with its node
- * inline. The bar above it shows where the node sheds, so no row repeats the thresholds.
+ * The panel of the status: what the status means, and the cause with its node inline. Its title
+ * bar has the utilisation, and the bar above shows where the node sheds.
  */
 const buildStatusDetail = ({
   status,
@@ -183,16 +182,10 @@ const buildStatusDetail = ({
     );
   }
 
-  const { utilisation, shedAbove, rateLimitNote, classesAboveTheirLimit } = limits;
-  const utilisationText = formatUtilisation(utilisation, shedAbove);
+  const { rateLimitNote, classesAboveTheirLimit } = limits;
   const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
-  const utilisationTone = getStatusTone(status);
   return (
     <>
-      <PanelRow
-        label="Utilisation"
-        value={<span className={utilisationTone}>{utilisationText}</span>}
-      />
       {failure && <PanelRow label="Errors" value={failure} />}
       <PanelLine>{meaning}</PanelLine>
       {causeSentence}
@@ -204,7 +197,7 @@ const buildStatusDetail = ({
   );
 };
 
-const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
+const buildNowCell = (input: NowCellInput): HealthCellWords => {
   const tone = STATUS_COLOUR[input.status];
   const figureTone = getStatusTone(input.status);
   const figure = input.hasNoAnswers ? (
@@ -228,7 +221,7 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
 /** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
 const withCause = (
   now: HealthCellWords,
-  { failedShare, cause, status, limits }: HealthCellsInput,
+  { failedShare, cause, status, limits }: NowCellInput,
   design: Design,
   explanation: string | undefined,
 ): HealthCellWords => {
@@ -671,16 +664,22 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
   };
 }
 
-/** The words of the three cells of a node's health card. */
-export function useHealthCells(input: HealthCellsInput): HealthCells {
+/** The cell of the status, for the card of a node link, which has no headroom to work out. */
+export function useNowCell(input: NowCellInput): HealthCellWords {
   const { design } = useSolveInput();
   const findings = useFindings();
+  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
+
+  return withCause(buildNowCell(input), input, design, explanation);
+}
+
+/** The words of the three cells of a node's health card. */
+export function useHealthCells(input: HealthCellsInput): HealthCells {
   const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
-  const now = withCause(buildNowCell(input), input, design, explanation);
+  const now = useNowCell(input);
 
   return { cells: [now, headroom, dies] };
 }

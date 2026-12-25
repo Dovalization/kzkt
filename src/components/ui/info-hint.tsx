@@ -1,9 +1,10 @@
 "use client";
 
-import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Info } from "lucide-react";
 
+import { PlainNamesContext } from "@/components/ui/plain-names";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   isAnotherPanelKept,
@@ -150,6 +151,7 @@ export function InfoPopover({
   place,
   children,
 }: InfoPopoverProps) {
+  const isPlain = useContext(PlainNamesContext);
   const [isOpen, setOpen] = useState(false);
   const isPressedByPointer = useRef(false);
   // A control focused in the panel holds it: the pointer that leaves it then does not close it.
@@ -320,6 +322,8 @@ export function InfoPopover({
     : label === undefined
       ? ICON_TRIGGER
       : NAME_TRIGGER;
+
+  if (isPlain) return label === undefined ? null : <span className={className}>{label}</span>;
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>

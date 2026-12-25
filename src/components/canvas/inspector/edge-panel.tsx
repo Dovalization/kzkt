@@ -31,7 +31,7 @@ import {
   toSourceMark,
 } from "./edge-fields";
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
-import { useEdgeReadings } from "./edge-readings";
+import { getCriticalRequestClassLabel, useEdgeReadings } from "./edge-readings";
 import { EdgeStatusSection } from "./edge-status";
 import { CompactHeader, HeaderQualifier, InspectorHeader } from "./inspector-header";
 import { NotesSection } from "./notes-section";
@@ -80,28 +80,6 @@ const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together
 /** `none` stands for an absent fallback, which the model reads the same way. */
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
-
-/**
- * Which request class this edge is critical FOR, when that is not all of them.
- *
- * The sentence above it is true of the edge and vague about the traffic:
- * `setsCallerWait` on the headline is the worst request class's answer, so an edge
- * that sets the wait for writes and not for reads has always said "this is the
- * call it is waiting on" without saying which call. Per request class flags make the
- * qualifier available, and it is added only when it narrows something —
- * naming every request class would be the same sentence with a list stapled on.
- */
-const getCriticalRequestClassLabel = (
-  state: EdgeState,
-  requestClasses: readonly RequestClass[],
-): string | undefined => {
-  const critical = requestClasses.filter(
-    (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
-  );
-  if (critical.length === 0 || critical.length === requestClasses.length) return undefined;
-
-  return ` for ${critical.map((each) => each.label).join(" and ")}`;
-};
 
 /**
  * Edges are first-class here.
