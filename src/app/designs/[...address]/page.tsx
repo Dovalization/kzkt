@@ -13,11 +13,11 @@ import { findReachedRepository, isUnreachable } from "@/app/designs/[...address]
 import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { AccessStep } from "@/components/git-provider/access-step";
+import { AccessWindow } from "@/components/git-provider/access-window";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
-import { Unreachable } from "@/components/git-provider/unreachable";
+import { HostNotAnswering } from "@/components/git-provider/unreachable";
 import { CutText } from "@/components/ui/cut-text";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
@@ -154,7 +154,7 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
       <PageShell account={<AccountPanel />}>
         <UnreachedView
           unreached={reached}
-          subject="design"
+          subject={{ kind: "design", name: design }}
           host={host}
           projectPath={projectPath}
           workspaceId={workspaceId}
@@ -185,8 +185,8 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
 
 interface UnreachedViewProps {
   unreached: Unreached;
-  /** What the address names, for the title. */
-  subject: "design" | "repository";
+  /** What the address names: a design by its name, or the repository. */
+  subject: { kind: "design"; name: string } | { kind: "repository" };
   host: string;
   projectPath: string;
   workspaceId: string;
@@ -195,35 +195,59 @@ interface UnreachedViewProps {
 /** An address that this person cannot open now, and what they can do about it. */
 function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: UnreachedViewProps) {
   const { gitProvider } = unreached;
+  const providerName = GIT_PROVIDER_NAME[gitProvider];
+  const accessSubject =
+    subject.kind === "design"
+      ? { kind: "design" as const, name: subject.name, detail: projectPath }
+      : { kind: "repository" as const, name: projectPath, detail: host };
+
+  if (unreached.reason === "no-answer") {
+    return <HostNotAnswering gitProvider={gitProvider} host={host} />;
+  }
 
   if (unreached.reason === "not-connected") {
-    const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
     return (
-      <AccessStep
-        title={`${connectLabel} to open this ${subject}`}
-        step={{ kind: "connect", gitProvider, host, label: connectLabel }}
+      <AccessWindow
+        title={`Connect ${providerName}`}
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        step={{ kind: "connect", gitProvider, host, label: "Connect" }}
+        note={`${providerName} asks you to allow this. The ${subject.kind} opens here after that.`}
       >
         <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
-      </AccessStep>
+      </AccessWindow>
     );
   }
 
   if (unreached.reason === "not-listed") {
-    const choice = {
-      kind: "choose-repositories",
-      gitProvider,
-      host,
-      label: "Add repositories",
-    } as const;
-    return (
-      <AccessStep
+    const choice = { kind: "choose-repositories", gitProvider, host, label: "Add" } as const;
+    return unreached.canChooseRepositories ? (
+      <AccessWindow
+        title="Add repositories"
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        step={choice}
+        note={`On ${providerName}, you select the repositories to add. If this one is not there, you have no access to it.`}
+      />
+    ) : (
+      <AccessWindow
         title="No access to this repository"
-        step={unreached.canChooseRepositories ? choice : undefined}
+        gitProvider={gitProvider}
+        subject={accessSubject}
+        note="Your connection does not list this repository. You may have no access to it."
       />
     );
   }
 
-  return <Unreachable reason={unreached.reason} gitProvider={gitProvider} host={host} />;
+  return (
+    <AccessWindow
+      title={`Reconnect ${providerName}`}
+      gitProvider={gitProvider}
+      subject={accessSubject}
+      step={{ kind: "connect", gitProvider, host, label: "Reconnect" }}
+      note="The connection has expired. Nothing is lost."
+    />
+  );
 }
 
 /** Every repository KZKT can read on one server. */
@@ -304,7 +328,7 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
     return (
       <UnreachedView
         unreached={reached}
-        subject="repository"
+        subject={{ kind: "repository" }}
         host={host}
         projectPath={projectPath}
         workspaceId={workspaceId}
