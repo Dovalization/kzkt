@@ -445,6 +445,7 @@ export const createBoardView = async (
         (edgeId, periodPx) => flowPhases.advance(edgeId, loop.elapsedSeconds, periodPx),
         (edgeId) => getLightLevel(loop.light, "edges", edgeId),
         attachmentsFor,
+        screen,
       );
     } else edges.clear();
     renderNodes(

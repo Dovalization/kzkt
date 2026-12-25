@@ -1,4 +1,4 @@
-import type { Point } from "@/board/projection";
+import type { Point, ScreenSize } from "@/board/projection";
 import type { Graphics } from "pixi.js";
 
 /**
@@ -159,6 +159,11 @@ export interface DashStyle {
    * periods fits, which leaves no stub at the join.
    */
   isClosed?: boolean;
+  /**
+   * The screen, when known. A dash wholly outside it is not drawn: zoomed in, an edge can run
+   * thousands of pixels past the screen, and every dash on it costs a stroke.
+   */
+  visibleArea?: ScreenSize | undefined;
 }
 
 /**
@@ -237,20 +242,36 @@ const strokeDash = (
   const isDashStartOnVertex = cumulative[startIndex] === dash.from;
   const firstInsideIndex = isDashStartOnVertex ? startIndex + 1 : Math.max(startIndex, 0);
 
-  graphics.moveTo(head.x, head.y);
-  points.slice(firstInsideIndex, endIndex).forEach((point) => {
-    graphics.lineTo(point.x, point.y);
-  });
-
   const tail = getPointOnPath(points, cumulative, endIndex, dash.to);
   if (!tail) return;
 
+  const bends = points.slice(firstInsideIndex, endIndex);
+  const isOffScreen =
+    style.visibleArea !== undefined &&
+    isOutside([head, ...bends, tail], style.visibleArea, style.widthPx);
+  if (isOffScreen) return;
+
+  graphics.moveTo(head.x, head.y);
+  bends.forEach((point) => {
+    graphics.lineTo(point.x, point.y);
+  });
   graphics.lineTo(tail.x, tail.y).stroke({
     color: style.colour,
     width: style.widthPx,
     alpha: style.opacityShare ?? FLOW_DASH_ALPHA,
     cap: style.cap ?? "round",
   });
+};
+
+/** Every point lies past one side of the screen, so the dash cannot cross it. */
+const isOutside = (dashPoints: readonly Point[], area: ScreenSize, widthPx: number): boolean => {
+  const reach = widthPx;
+  return (
+    dashPoints.every((point) => point.x < -reach) ||
+    dashPoints.every((point) => point.x > area.width + reach) ||
+    dashPoints.every((point) => point.y < -reach) ||
+    dashPoints.every((point) => point.y > area.height + reach)
+  );
 };
 
 /** Linear interpolation into the sampled polyline, given the first vertex at or past the distance. */
