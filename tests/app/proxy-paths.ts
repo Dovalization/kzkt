@@ -37,9 +37,10 @@ export const GATED_PATHS = [
   "/Connections/",
   "/nothing-here.txt",
   "/playground/checkout.fan-out",
+  "/storybook",
 ];
 
-/** Addresses that no route of the app answers. A visitor reaches the "not found" page, with no sign-in. */
+/** Addresses that no route of the app answers. A visitor gets the "not found" page, with no sign-in. */
 export const UNKNOWN_PATHS = [
   "/nothing-here",
   "/nothing/here/at-all",
