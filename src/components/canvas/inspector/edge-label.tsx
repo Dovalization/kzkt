@@ -69,7 +69,7 @@ export function EdgeLabel({ edge, editing }: EdgeLabelProps) {
   return (
     <>
       {label !== undefined && (
-        <Quote aria-hidden className="mr-1 size-3.5 shrink-0 text-muted-foreground-subtle" />
+        <Quote aria-hidden className="-mr-px size-3.5 shrink-0 text-muted-foreground-subtle" />
       )}
       <EditInPlace
         editing={editing}

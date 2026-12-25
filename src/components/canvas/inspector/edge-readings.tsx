@@ -31,7 +31,7 @@ import {
   SMALLEST_SHOWN_SHARE,
   SourcePanel,
 } from "./source-panel";
-import { EDGE_STATUS_LABEL } from "./status";
+import { EDGE_STATUS_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
@@ -90,6 +90,19 @@ const buildStatusCell = (
   { edge, state, status, timeoutMs }: EdgeSourcesInput,
   design: Pick<Design, "nodes">,
 ): HealthCellWords => {
+  if (status === "healthy" && state.baseRps === 0) {
+    const label = STATUS_LABEL.idle;
+    return {
+      kind: "now",
+      label,
+      status: "idle",
+      tone: STATUS_COLOUR.idle,
+      figure: undefined,
+      caption: undefined,
+      name: label,
+    };
+  }
+
   const label = EDGE_STATUS_LABEL[status];
   const tone = TRACK_COLOUR[status];
   const base = { kind: "now" as const, label, tone };
@@ -215,7 +228,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   if (!hasCause) return undefined;
 
   const waitText = formatLatency(waitP99Ms);
-  const timeoutText = timeoutMs === undefined ? "none" : formatLatency(timeoutMs);
+  const timeoutText = timeoutMs === undefined ? "None" : formatLatency(timeoutMs);
   const attemptCount = getSharedValue<RetryPolicy>(edge.retry)?.attempts ?? 1;
   const attemptsText = String(attemptCount);
   const networkMs = edge.networkMs ?? 0;
@@ -278,7 +291,7 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
  * solver still gives one, and a number there would say that somebody waits that long.
  */
 const getWaitWords = (edge: Edge, target: NodeState | undefined): string | undefined => {
-  if (edge.mode === "async" && edge.awaited !== true) return "none";
+  if (edge.mode === "async" && edge.awaited !== true) return "None";
   return target !== undefined && hasNoAnswers(target) ? "no response" : undefined;
 };
 

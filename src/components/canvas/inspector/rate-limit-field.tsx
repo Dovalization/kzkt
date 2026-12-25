@@ -163,7 +163,7 @@ function LimitInput({ id, ariaLabel, value, onCommit }: LimitInputProps) {
       type="number"
       className="font-mono"
       min={0}
-      placeholder="none"
+      placeholder="None"
       unit="rps"
       value={text}
       onChange={(event) => {

@@ -175,7 +175,7 @@ export const AsyncSaysNobodyWaits: Story = {
     const section = canvasElement.querySelector<HTMLElement>("[data-slot=status-section]");
     if (!section) throw new Error("the edge should have a status section");
     const status = within(section);
-    await expect(status.getByText("Wait").nextSibling).toHaveTextContent(/^none$/);
+    await expect(status.getByText("Wait").nextSibling).toHaveTextContent(/^None$/);
     await expect(status.queryByText("Wait p99")).toBeNull();
     await expect(status.getByText("Errors")).toBeVisible();
   },
