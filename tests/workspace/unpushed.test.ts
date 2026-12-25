@@ -168,14 +168,13 @@ describe("what any branch of a copy has that its remote does not", () => {
     expect(await hasUnsentCommits(workspace, repo)).toBe(false);
   });
 
-  it("is a branch whose commit is lost, because nobody can say what was on it", async () => {
+  it.each([
+    { state: "is lost", text: `${"a".repeat(40)}\n` },
+    { state: "cannot be read", text: "" },
+  ])("is a branch whose commit $state, because nobody can say what was on it", async ({ text }) => {
     const { workspace, repo } = await cloned();
-    await writeRef({
-      fs: getWorkspaceFilesystem(workspace),
-      dir: `/${repo}`,
-      ref: "refs/heads/broken",
-      value: "a".repeat(40),
-    });
+    const disk = getWorkspaceFilesystem(workspace).promises;
+    await disk.writeFile(`/${repo}/.git/refs/heads/broken`, text);
 
     expect(await hasUnsentCommits(workspace, repo)).toBe(true);
   });
