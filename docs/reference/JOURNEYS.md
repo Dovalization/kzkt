@@ -329,10 +329,9 @@ I am the decision maker, before my first sign-in.
 **D7.1. I start a design with no account, and the board opens at once.**
 
 - From the menu, I start a design or a starter. No form asks for an account.
-- The menu lists my last three designs under "Continue". Before I open a design, it says that I have
-  none.
-- A design from a starter gets a drawn name, as any new design does. It holds the title of the
-  starter as its description.
+- The menu lists my last three designs under "Continue". Before I have a design, there is no
+  "Continue".
+- A design from a starter gets a drawn name, as any new design does. It has no description.
 - A dialog shows the title and the location of the new design one time. Escape keeps them as
   they are.
 - A dice button at the end of the title field draws a new generated title into the field. The title

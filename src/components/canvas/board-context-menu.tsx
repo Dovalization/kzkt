@@ -135,7 +135,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           (ADR-039), this is also the one way to straighten a line whose cards
           have not moved.
         */}
-        {actions.map(({ label, Icon, onSelect, isDisabled, keys, ariaKeys }) => (
+        {actions.map(({ label, Icon, onSelect, isDisabled, detail, keys, ariaKeys }) => (
           <ContextMenuItem
             key={label}
             aria-keyshortcuts={ariaKeys}
@@ -144,6 +144,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           >
             <Icon />
             {label}
+            {detail && <span className="ml-auto pl-5 text-xs text-muted-foreground">{detail}</span>}
             {keys && <MenuKeys keys={keys} />}
           </ContextMenuItem>
         ))}

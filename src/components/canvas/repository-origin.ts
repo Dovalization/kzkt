@@ -7,12 +7,17 @@ import type { RemoteHome } from "@/app/scenes";
 import type { AppError } from "@/shared/errors/app-error";
 import type { AppErrorFacts } from "@/shared/errors/catalogue";
 
+type RemoteAddress = Pick<RemoteHome, "gitProvider" | "host" | "projectPath">;
+
 /** The repository at the Git provider, for the words and the steps of an error. */
-export const readRepository = (remote: RemoteHome | undefined): Repository | undefined =>
+export const readRepository = (remote: RemoteAddress | undefined): Repository | undefined =>
   Repository.safeParse(remote).data;
 
 /** What the words of an error can name. */
-export const readErrorFacts = (remote: RemoteHome | undefined, branch: string): AppErrorFacts => {
+export const readErrorFacts = (
+  remote: RemoteAddress | undefined,
+  branch: string,
+): AppErrorFacts => {
   const repository = readRepository(remote);
   return { gitProviderName: repository && GIT_PROVIDER_NAME[repository.gitProvider], branch };
 };

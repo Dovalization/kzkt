@@ -17,6 +17,7 @@ export type AppErrorAction =
   | "switch-branch"
   | "download"
   | "export-design"
+  | "open-designs"
   | "open-repository"
   | "open-on-git-provider";
 

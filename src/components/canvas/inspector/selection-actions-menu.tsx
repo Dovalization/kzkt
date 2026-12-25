@@ -37,7 +37,7 @@ export function SelectionActionsMenu() {
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        {actions.map(({ label, Icon, onSelect, isDisabled, keys, ariaKeys }) => (
+        {actions.map(({ label, Icon, onSelect, isDisabled, detail, keys, ariaKeys }) => (
           <DropdownMenuItem
             key={label}
             aria-keyshortcuts={ariaKeys}
@@ -46,6 +46,7 @@ export function SelectionActionsMenu() {
           >
             <Icon />
             {label}
+            {detail && <span className="ml-auto pl-5 text-xs text-muted-foreground">{detail}</span>}
             {keys && <MenuKeys keys={keys} />}
           </DropdownMenuItem>
         ))}
