@@ -4,8 +4,8 @@ import { useEffect } from "react";
 
 import {
   claimUnsavedNotice,
-  openHomeAfterSignOut,
-} from "@/components/auth/open-home-after-sign-out";
+  openMenuAfterSignOut,
+} from "@/components/auth/open-menu-after-sign-out";
 import { toast } from "@/components/ui/toast";
 import { subscribeToSignOut } from "@/workspace/storage/sign-out";
 import { holdsWorkspaceKey } from "@/workspace/storage/workspace-key";
@@ -38,7 +38,7 @@ export function SignOutListener() {
     }
 
     return subscribeToSignOut(() => {
-      if (holdsWorkspaceKey()) void openHomeAfterSignOut();
+      if (holdsWorkspaceKey()) void openMenuAfterSignOut();
     });
   }, []);
   return null;

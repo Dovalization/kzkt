@@ -54,7 +54,7 @@ const SUBJECT_LABEL: Record<AccessSubject["kind"], string> = {
 
 /**
  * A window over an empty board, for an address that this person can open after one step.
- * X, Cancel and Escape go to the start page, because there is nothing behind the window to go back to.
+ * X, Cancel and Escape go to the menu, because there is nothing behind the window to go back to.
  */
 export function AccessWindow({
   title,

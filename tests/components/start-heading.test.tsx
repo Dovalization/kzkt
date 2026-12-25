@@ -20,7 +20,7 @@ afterEach(() => {
   document.documentElement.removeAttribute(HAS_DESIGNS_ATTRIBUTE);
 });
 
-describe("the title of the start page", () => {
+describe("the title of the menu", () => {
   it("takes the history of opens before the disk is read, and the disk after", async () => {
     writeRecentDesign("heading-test", "repository", "checkout", 1);
     useRecentDesigns.mockReturnValue({ kind: "reading" });

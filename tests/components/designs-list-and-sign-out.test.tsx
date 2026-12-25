@@ -9,13 +9,13 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/designs",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: () => undefined }));
+vi.mock("@/components/auth/open-menu-fresh", () => ({ openMenuFresh: () => undefined }));
 
 /** A page with one design. A page leaves once, so each test has its own copy of the modules. */
 const openPage = async (workspaceId: string) => {
   vi.resetModules();
   const { DesignsTable } = await import("@/components/workspace/designs-table");
-  const { openHomeAfterSignOut } = await import("@/components/auth/open-home-after-sign-out");
+  const { openMenuAfterSignOut } = await import("@/components/auth/open-menu-after-sign-out");
   const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
   const { initRepository, writeFile } = await import("@/workspace/storage/working-tree");
 
@@ -23,7 +23,7 @@ const openPage = async (workspaceId: string) => {
   await writeFile(workspaceId, "local-a", "checkout.design.yaml", "title: Checkout\n");
   const disk = getWorkspaceFilesystem(workspaceId).promises;
   const table = <DesignsTable stores={[{ workspaceId, addressSegment: "ada" }]} />;
-  return { disk, table, openHomeAfterSignOut };
+  return { disk, table, openMenuAfterSignOut };
 };
 
 /** Holds each read of a `HEAD` file until the test refuses it. */
@@ -65,7 +65,7 @@ describe("the list of designs and a sign-out", () => {
 
   it("drops a read that the sign-out cuts off, with no failed state and no line", async () => {
     const reported = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { disk, table, openHomeAfterSignOut } = await openPage("list-under-way");
+    const { disk, table, openMenuAfterSignOut } = await openPage("list-under-way");
     const headReads = holdHeadReads(disk);
     render(table);
     await vi.waitFor(() => {
@@ -73,7 +73,7 @@ describe("the list of designs and a sign-out", () => {
     });
 
     await act(async () => {
-      await openHomeAfterSignOut();
+      await openMenuAfterSignOut();
       // What the storage answers once the key is gone. The git library reads it as a missing HEAD.
       headReads.refuse(new AppFailure("signed-out"));
       await new Promise((resolve) => setTimeout(resolve, 100));

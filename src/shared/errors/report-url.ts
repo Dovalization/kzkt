@@ -30,6 +30,7 @@ const NAMED_BELOW = [
 const FIXED_PAGES: ReadonlySet<string> = new Set([
   "/",
   "/connections",
+  "/home",
   "/designs/import",
   "/designs/new",
   "/sign-in",

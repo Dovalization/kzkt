@@ -31,7 +31,7 @@ const findElement = (node: ReactNode, type: unknown): ReactNode => {
 };
 
 const readContinueProps = async () => {
-  const { default: MenuPage } = await import("@/app/page");
+  const { default: MenuPage } = await import("@/app/home/page");
   const page = await MenuPage();
   if (!isValidElement<Parameters<typeof StartPage>[0]>(page)) {
     throw new Error("The menu is not the start page.");

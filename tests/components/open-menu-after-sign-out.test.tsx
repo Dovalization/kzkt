@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
 
-const openHomeFresh = vi.fn();
-const openHomeInPlace = vi.fn();
+const openMenuFresh = vi.fn();
+const openMenuInPlace = vi.fn();
 const addToast = vi.fn();
 const keys = { areHeld: true, isClosed: false };
 
-vi.mock("@/components/auth/open-home-fresh", () => ({
-  openHomeFresh: () => openHomeFresh(),
-  openHomeInPlace: () => openHomeInPlace(),
+vi.mock("@/components/auth/open-menu-fresh", () => ({
+  openMenuFresh: () => openMenuFresh(),
+  openMenuInPlace: () => openMenuInPlace(),
 }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: (item: unknown) => addToast(item) } }));
 vi.mock("@/workspace/storage/workspace-key", () => ({
@@ -29,11 +29,11 @@ vi.mock("@/workspace/storage/workspace-key", () => ({
 /** One page load: it leaves once, so it has its own copy of the modules. */
 const openPage = async () => {
   vi.resetModules();
-  const { openHomeAfterSignOut } = await import("@/components/auth/open-home-after-sign-out");
+  const { openMenuAfterSignOut } = await import("@/components/auth/open-menu-after-sign-out");
   const { markWritePending } = await import("@/shared/infra/unload-warning");
   const { startAutosave } = await import("@/scenario/storage/autosave");
   const { SignOutListener } = await import("@/components/auth/sign-out-listener");
-  return { openHomeAfterSignOut, markWritePending, startAutosave, SignOutListener };
+  return { openMenuAfterSignOut, markWritePending, startAutosave, SignOutListener };
 };
 
 /** Whether the browser would ask "Leave site?" now. */
@@ -46,8 +46,8 @@ const wouldBrowserAsk = (): boolean => {
 beforeEach(() => {
   keys.areHeld = true;
   keys.isClosed = false;
-  openHomeFresh.mockClear();
-  openHomeInPlace.mockClear();
+  openMenuFresh.mockClear();
+  openMenuInPlace.mockClear();
   addToast.mockClear();
   window.sessionStorage.clear();
   vi.useFakeTimers();
@@ -62,31 +62,31 @@ afterEach(() => {
 
 describe("a page that leaves after a sign-out", () => {
   it("goes at once where nothing is being written, and forgets the key", async () => {
-    const { openHomeAfterSignOut } = await openPage();
+    const { openMenuAfterSignOut } = await openPage();
 
-    await openHomeAfterSignOut();
+    await openMenuAfterSignOut();
 
-    expect(openHomeFresh).toHaveBeenCalledTimes(1);
+    expect(openMenuFresh).toHaveBeenCalledTimes(1);
     expect(keys.areHeld).toBe(false);
   });
 
   it("lets the write under way land first, with the key still there", async () => {
-    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const { openMenuAfterSignOut, markWritePending } = await openPage();
     const markLanded = markWritePending();
 
-    const leaving = openHomeAfterSignOut();
+    const leaving = openMenuAfterSignOut();
     await vi.advanceTimersByTimeAsync(300);
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openMenuFresh).not.toHaveBeenCalled();
     expect(keys.areHeld).toBe(true);
 
     markLanded();
     await leaving;
-    expect(openHomeFresh).toHaveBeenCalledTimes(1);
+    expect(openMenuFresh).toHaveBeenCalledTimes(1);
     expect(keys.areHeld).toBe(false);
   });
 
   it("counts an edit that waits for the autosave as a write under way", async () => {
-    const { openHomeAfterSignOut, startAutosave } = await openPage();
+    const { openMenuAfterSignOut, startAutosave } = await openPage();
     const design = buildSeedDesign(() => crypto.randomUUID());
     const nodeId = design.nodes[0]?.id ?? "";
     const store = createDesignStore(design, buildDefaultWorkload(nodeId));
@@ -94,28 +94,28 @@ describe("a page that leaves after a sign-out", () => {
     startAutosave(store, save);
     store.getState().dispatch({ op: "setNodeNotes", nodeId, notes: "the last edit" }, "note");
 
-    const leaving = openHomeAfterSignOut();
+    const leaving = openMenuAfterSignOut();
     await vi.advanceTimersByTimeAsync(600);
     await leaving;
 
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.invocationCallOrder[0]).toBeLessThan(
-      openHomeFresh.mock.invocationCallOrder[0] ?? 0,
+      openMenuFresh.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
   it("covers the page at once, and joins a second call to the first", async () => {
-    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const { openMenuAfterSignOut, markWritePending } = await openPage();
     const markLanded = markWritePending();
 
-    const first = openHomeAfterSignOut();
-    const second = openHomeAfterSignOut();
+    const first = openMenuAfterSignOut();
+    const second = openMenuAfterSignOut();
 
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("Signing out…");
     markLanded();
     await Promise.all([first, second]);
-    expect(openHomeFresh).toHaveBeenCalledTimes(1);
+    expect(openMenuFresh).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -125,10 +125,10 @@ const showAgain = (isFromCache: boolean): void => {
 
 describe("the keys of a page that left after a sign-out", () => {
   it("are asked for no more, once each write that was waiting has landed", async () => {
-    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const { openMenuAfterSignOut, markWritePending } = await openPage();
     const markLanded = markWritePending();
 
-    const leaving = openHomeAfterSignOut();
+    const leaving = openMenuAfterSignOut();
     await vi.advanceTimersByTimeAsync(300);
     expect(keys.isClosed).toBe(false);
 
@@ -138,10 +138,10 @@ describe("the keys of a page that left after a sign-out", () => {
   });
 
   it("can still be asked for by a write that is late, until it lands", async () => {
-    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const { openMenuAfterSignOut, markWritePending } = await openPage();
     const markLanded = markWritePending();
 
-    const leaving = openHomeAfterSignOut();
+    const leaving = openMenuAfterSignOut();
     await vi.advanceTimersByTimeAsync(1000);
     await leaving;
     expect(keys.areHeld).toBe(false);
@@ -152,22 +152,22 @@ describe("the keys of a page that left after a sign-out", () => {
     expect(keys.isClosed).toBe(true);
   });
 
-  it("stay closed where the browser shows the page again, and the page goes to the start page", async () => {
-    const { openHomeAfterSignOut } = await openPage();
-    await openHomeAfterSignOut();
+  it("stay closed where the browser shows the page again, and the page goes to the menu", async () => {
+    const { openMenuAfterSignOut } = await openPage();
+    await openMenuAfterSignOut();
 
     showAgain(false);
-    expect(openHomeInPlace).not.toHaveBeenCalled();
+    expect(openMenuInPlace).not.toHaveBeenCalled();
 
     showAgain(true);
-    expect(openHomeInPlace).toHaveBeenCalled();
+    expect(openMenuInPlace).toHaveBeenCalled();
     expect(keys.isClosed).toBe(true);
   });
 });
 
 describe("the edits of a page that leaves after a sign-out", () => {
   it("are complete: what is typed in a field is written, and no key or press comes after it", async () => {
-    const { openHomeAfterSignOut, markWritePending } = await openPage();
+    const { openMenuAfterSignOut, markWritePending } = await openPage();
     const written: string[] = [];
     const handleKey = vi.fn();
     const handlePress = vi.fn();
@@ -186,7 +186,7 @@ describe("the edits of a page that leaves after a sign-out", () => {
     field.value = "half a sentence";
     const markLanded = markWritePending();
 
-    const leaving = openHomeAfterSignOut();
+    const leaving = openMenuAfterSignOut();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
     screen.getByRole("button", { name: "Add a replica" }).click();
 
@@ -203,9 +203,9 @@ describe("a write that takes longer than a second", () => {
   const leaveTooEarly = async () => {
     const page = await openPage();
     page.markWritePending();
-    const leaving = page.openHomeAfterSignOut();
+    const leaving = page.openMenuAfterSignOut();
     await vi.advanceTimersByTimeAsync(999);
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openMenuFresh).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await leaving;
   };
@@ -213,7 +213,7 @@ describe("a write that takes longer than a second", () => {
   it("does not hold the page, and the browser does not ask", async () => {
     await leaveTooEarly();
 
-    expect(openHomeFresh).toHaveBeenCalledTimes(1);
+    expect(openMenuFresh).toHaveBeenCalledTimes(1);
     expect(wouldBrowserAsk()).toBe(false);
   });
 
@@ -234,8 +234,8 @@ describe("a write that takes longer than a second", () => {
   });
 
   it("is not said where every write landed", async () => {
-    const { openHomeAfterSignOut } = await openPage();
-    await openHomeAfterSignOut();
+    const { openMenuAfterSignOut } = await openPage();
+    await openMenuAfterSignOut();
 
     const { SignOutListener } = await openPage();
     render(<SignOutListener />);

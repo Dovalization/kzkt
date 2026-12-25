@@ -73,7 +73,7 @@ test.describe("a visitor", () => {
     page,
     context,
   }) => {
-    await page.goto("/");
+    await page.goto("/home");
     await expect(
       page.getByRole("heading", { level: 1, name: "How much traffic can your system take?" }),
     ).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("a visitor", () => {
     const other = await context.newPage();
     await other.goto(address);
     await expect(openElsewhere(other)).toBeVisible();
-    await page.goto("/");
+    await page.goto("/home");
     await waitForBoard(other);
     expect(await firstNodeReplicas(other)).toBe(replicas);
     await other.close();
@@ -120,13 +120,13 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(/\/designs\/local\/public$/);
     await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", address);
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/home$/);
 
     // Back from a new board leads to the start page, with no window.
     await page.getByRole("button", { name: "New design" }).click();
     await createFromWindow(page);
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/home$/);
     await expect(newDesignDialog(page)).toBeHidden();
   });
 

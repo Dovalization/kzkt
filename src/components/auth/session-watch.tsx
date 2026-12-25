@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 import { askWhetherSignedIn } from "@/components/auth/ask-whether-signed-in";
-import { openHomeAfterSignOut } from "@/components/auth/open-home-after-sign-out";
+import { openMenuAfterSignOut } from "@/components/auth/open-menu-after-sign-out";
 import { announceSignOut, subscribeToSignOut } from "@/workspace/storage/sign-out";
 import { subscribeToUnauthorized } from "@/workspace/storage/unauthorized";
 
@@ -24,7 +24,7 @@ export function SessionWatch({ workspaceId }: SessionWatchProps) {
     const forgetAccountIfSignedOut = async () => {
       if (await askWhetherSignedIn()) return;
       announceSignOut(workspaceId);
-      await openHomeAfterSignOut();
+      await openMenuAfterSignOut();
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") void forgetAccountIfSignedOut();
@@ -36,7 +36,7 @@ export function SessionWatch({ workspaceId }: SessionWatchProps) {
     const unsubscribeFromUnauthorized = subscribeToUnauthorized(
       () => void forgetAccountIfSignedOut(),
     );
-    const unsubscribeFromSignOut = subscribeToSignOut(() => void openHomeAfterSignOut());
+    const unsubscribeFromSignOut = subscribeToSignOut(() => void openMenuAfterSignOut());
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       unsubscribeFromUnauthorized();

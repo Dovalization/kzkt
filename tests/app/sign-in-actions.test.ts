@@ -37,10 +37,10 @@ describe.each(WAYS)("a sign-in with %s", (_name, signInTo) => {
   });
 
   it.each(["https://example.test/", "//example.test", "/\\example.test", "javascript:void 0", ""])(
-    "goes to the start page and not to %s",
+    "goes to the menu and not to %s",
     async (address) => {
       await signInTo(address);
-      expect(signIn.mock.lastCall?.[1]).toMatchObject({ redirectTo: "/" });
+      expect(signIn.mock.lastCall?.[1]).toMatchObject({ redirectTo: "/home" });
     },
   );
 });

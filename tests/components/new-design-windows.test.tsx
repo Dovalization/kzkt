@@ -295,7 +295,7 @@ describe("the window of a new design", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(replace).toHaveBeenCalledWith("/");
+    expect(replace).toHaveBeenCalledWith("/home");
     expect(await readTakenNames("shared")).toEqual(new Set());
   });
 

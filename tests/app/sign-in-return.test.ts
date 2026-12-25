@@ -53,11 +53,11 @@ describe("the sign-in actions", () => {
     });
   });
 
-  it("lands on the start page when the client names another site", async () => {
+  it("lands on the menu when the client names another site", async () => {
     await signInWithGitHub("//evil.example");
     await signInWithSso("https://evil.example");
 
-    expect(signIn).toHaveBeenNthCalledWith(1, "github", { redirectTo: "/" });
-    expect(signIn).toHaveBeenNthCalledWith(2, "sso", { redirectTo: "/" });
+    expect(signIn).toHaveBeenNthCalledWith(1, "github", { redirectTo: "/home" });
+    expect(signIn).toHaveBeenNthCalledWith(2, "sso", { redirectTo: "/home" });
   });
 });

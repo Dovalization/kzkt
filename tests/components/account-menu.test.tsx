@@ -8,13 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signOutOfAccount } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { openMenuFresh } from "@/components/auth/open-menu-fresh";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 
 vi.unmock("@/workspace/storage/workspace-key");
 vi.mock("@/app/actions", () => ({ signOutOfAccount: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
+vi.mock("@/components/auth/open-menu-fresh", () => ({ openMenuFresh: vi.fn() }));
 
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url");
 
@@ -59,7 +59,7 @@ describe("signing out from the account menu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
     expect(await screen.findByText("offline")).toBeInTheDocument();
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openMenuFresh).not.toHaveBeenCalled();
     unmount();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -102,10 +102,10 @@ describe("signing out from the account menu", () => {
 
   beforeEach(() => {
     vi.mocked(signOutOfAccount).mockClear();
-    vi.mocked(openHomeFresh).mockClear();
+    vi.mocked(openMenuFresh).mockClear();
   });
 
-  it("loads the start page afresh once the session has ended, as the other tabs do", async () => {
+  it("loads the menu afresh once the session has ended, as the other tabs do", async () => {
     // A client navigation kept this tab's open store and its index of the account's designs.
     const user = userEvent.setup();
     const otherTab = listenAsOtherTab();
@@ -115,10 +115,10 @@ describe("signing out from the account menu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
     await waitFor(() => {
-      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+      expect(openMenuFresh).toHaveBeenCalledTimes(1);
     });
     expect(vi.mocked(signOutOfAccount).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(openHomeFresh).mock.invocationCallOrder[0] ?? 0,
+      vi.mocked(openMenuFresh).mock.invocationCallOrder[0] ?? 0,
     );
     expect(await otherTab.readHeardCount()).toBe(1);
   });

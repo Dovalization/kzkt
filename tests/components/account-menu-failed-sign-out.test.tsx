@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signOutOfAccount } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
-import { openHomeFresh } from "@/components/auth/open-home-fresh";
+import { openMenuFresh } from "@/components/auth/open-menu-fresh";
 import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 
 vi.mock("@/app/actions", () => ({ signOutOfAccount: vi.fn() }));
-vi.mock("@/components/auth/open-home-fresh", () => ({ openHomeFresh: vi.fn() }));
+vi.mock("@/components/auth/open-menu-fresh", () => ({ openMenuFresh: vi.fn() }));
 
 const SIGNED_IN = { user: { name: "Ada" }, expires: "2027-01-01T00:00:00.000Z" };
 
@@ -57,7 +57,7 @@ const signOutAndFail = async (answer: typeof fetch) => {
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.mocked(openHomeFresh).mockClear();
+  vi.mocked(openMenuFresh).mockClear();
 });
 
 afterEach(() => {
@@ -75,7 +75,7 @@ describe("a sign-out from the account menu whose request fails", () => {
 
     expect(await screen.findByText("The answer was lost")).toBeInTheDocument();
     expect(await otherTab.readHeardCount()).toBe(0);
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openMenuFresh).not.toHaveBeenCalled();
     expect(readRecentDesigns("ada", 1)).toEqual([]);
     expect(askServer).toHaveBeenCalledTimes(1);
   });
@@ -85,7 +85,7 @@ describe("a sign-out from the account menu whose request fails", () => {
 
     expect(await screen.findByText("The answer was lost")).toBeInTheDocument();
     expect(await otherTab.readHeardCount()).toBe(0);
-    expect(openHomeFresh).not.toHaveBeenCalled();
+    expect(openMenuFresh).not.toHaveBeenCalled();
   });
 
   it("does not wait for ever for that answer", async () => {
@@ -107,11 +107,11 @@ describe("a sign-out from the account menu whose request fails", () => {
     expect(await otherTab.readHeardCount()).toBe(0);
   });
 
-  it("is done where the session is gone: it tells the tabs and loads the start page", async () => {
+  it("is done where the session is gone: it tells the tabs and loads the menu", async () => {
     const { otherTab } = await signOutAndFail(() => Promise.resolve(Response.json(null)));
 
     await waitFor(() => {
-      expect(openHomeFresh).toHaveBeenCalledTimes(1);
+      expect(openMenuFresh).toHaveBeenCalledTimes(1);
     });
     expect(await otherTab.readHeardCount()).toBe(1);
     expect(screen.queryByText("The answer was lost")).toBeNull();

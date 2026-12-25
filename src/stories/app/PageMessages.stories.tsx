@@ -124,7 +124,10 @@ export const NothingAtTheAddressForAVisitor: Story = {
     </main>
   ),
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("link", { name: "All designs" })).toHaveAttribute("href", "/");
+    await expect(canvas.getByRole("link", { name: "All designs" })).toHaveAttribute(
+      "href",
+      "/home",
+    );
     await expect(canvas.queryByRole("link", { name: "Home" })).toBeNull();
   },
 };

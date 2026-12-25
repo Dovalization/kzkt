@@ -1,4 +1,4 @@
-import { openHomeFresh, openHomeInPlace } from "@/components/auth/open-home-fresh";
+import { openMenuFresh, openMenuInPlace } from "@/components/auth/open-menu-fresh";
 import { stopPageInput } from "@/shared/infra/page-input";
 import { removeUnloadWarning, waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { clearWorkspaceKeys, forgetWorkspaceKeysForGood } from "@/workspace/storage/workspace-key";
@@ -55,19 +55,19 @@ export const forgetKeysOnceWritten = async (): Promise<boolean> => {
  * from here on, so nothing can be lost after it, and the browser does not ask "Leave site?", which
  * would hold a private design on the screen. A second call joins the first.
  */
-export const openHomeAfterSignOut = (): Promise<void> => {
+export const openMenuAfterSignOut = (): Promise<void> => {
   leaving.begun ??= (async () => {
     stopPageInput("Signing out…");
-    // A browser can keep this page and show it again on Back. It goes to the start page once more.
+    // A browser can keep this page and show it again on Back. It goes to the menu once more.
     window.addEventListener("pageshow", (event) => {
-      if (event.persisted) openHomeInPlace();
+      if (event.persisted) openMenuInPlace();
     });
     const isSaved = await forgetKeysOnceWritten();
     if (!isSaved) markUnsaved();
     // A write that is late can still ask for the key, so the page closes once no write waits.
     void waitForPendingWrites().then(forgetWorkspaceKeysForGood);
     removeUnloadWarning();
-    openHomeFresh();
+    openMenuFresh();
   })();
   return leaving.begun;
 };

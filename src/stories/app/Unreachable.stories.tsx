@@ -23,7 +23,7 @@ export const NotAvailable: Story = {
 
     await expect(canvas.getByRole("heading", { name: "GitHub is not available" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    await expect(canvas.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/home");
     await expect(canvas.queryByRole("link", { name: /reconnect/i })).toBeNull();
   },
 };

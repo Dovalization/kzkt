@@ -158,7 +158,7 @@ const toConnectQuery = (host: string | undefined, returnTo: string | undefined):
 };
 
 export const sceneHref = {
-  menu: () => "/",
+  menu: () => "/home",
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   connections: () => "/connections",

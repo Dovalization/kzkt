@@ -1,5 +1,6 @@
 "use server";
 
+import { sceneHref } from "@/app/scenes";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { SignInReturn } from "@/git-provider/connect-return";
 import { auth, signIn, signOut, unstable_update } from "@/shared/infra/auth";
@@ -8,10 +9,10 @@ import { fail, succeed } from "@/shared/utils/result";
 
 import type { Result } from "@/shared/utils/result";
 
-/** Where the client asked to land, if it is on this site, and otherwise the start page. */
+/** Where the client asked to land, if it is on this site, and otherwise the menu. */
 const toLocalPath = (redirectTo: string): string => {
   const parsed = SignInReturn.safeParse(redirectTo);
-  return parsed.success ? parsed.data : "/";
+  return parsed.success ? parsed.data : sceneHref.menu();
 };
 
 /**
@@ -22,7 +23,7 @@ const toLocalPath = (redirectTo: string): string => {
  * is why they return `void`, or in `signInAsDeveloper`'s case a value that only
  * ever describes a failure.
  */
-export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
+export async function signInWithGitHub(redirectTo = sceneHref.menu()): Promise<void> {
   await signIn("github", { redirectTo: toLocalPath(redirectTo) });
 }
 
@@ -32,12 +33,12 @@ export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
  * Reachable only when one is configured — with no issuer there is no provider
  * and the page renders no button, so this is unreachable rather than refusing.
  */
-export async function signInWithSso(redirectTo = "/"): Promise<void> {
+export async function signInWithSso(redirectTo = sceneHref.menu()): Promise<void> {
   await signIn("sso", { redirectTo: toLocalPath(redirectTo) });
 }
 
 /**
- * End the session, and leave the page where it is. The caller loads `/` itself, as a full load —
+ * End the session, and leave the page where it is. The caller loads the menu itself, as a full load —
  * a redirect from here would be a client navigation, and the tab would keep what it read.
  */
 export async function signOutOfAccount(): Promise<void> {

@@ -5,7 +5,7 @@ import { PageFooter } from "@/components/ui/page-footer";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * The foot of the start page: the method behind the figures, its error table and the source, and
+ * The foot of the menu: the method behind the figures, its error table and the source, and
  * the commit that a deployment runs. Local development has no commit, and shows no version.
  */
 const meta = {
