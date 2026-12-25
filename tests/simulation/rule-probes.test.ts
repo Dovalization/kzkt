@@ -422,14 +422,6 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "2 replicas",
   },
   {
-    ruleId: "sync.without-timeout-into-saturated",
-    // The store is past its rate. Below it, the app's threads fill first: see
-    // "a caller whose threads all wait on a store below its rate".
-    fires: saturatingPair({}, 20_000),
-    nearMiss: saturatingPair({ timeoutMs: 100 }, 20_000),
-    nearMissLabel: "a timeout",
-  },
-  {
     ruleId: "queue.no-consumer",
     fires: {
       design: design(
@@ -592,7 +584,6 @@ describe("probe G: where a developer expects a warning", () => {
     const heldPool = saturatingPair({}, 9000);
 
     expect(firedRuleIds(heldPool)).toContain("service.thread-pool-full");
-    expect(firedRuleIds(heldPool)).not.toContain("sync.without-timeout-into-saturated");
   });
 
   it.each([
@@ -609,12 +600,7 @@ describe("probe G: where a developer expects a warning", () => {
       // full pool, below 70% utilisation and above it.
       const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 
-      expect(
-        fired.filter(
-          (ruleId) =>
-            ruleId.startsWith("service.") || ruleId === "sync.without-timeout-into-saturated",
-        ),
-      ).toEqual([rule]);
+      expect(fired.filter((ruleId) => ruleId.startsWith("service."))).toEqual([rule]);
     },
   );
 

@@ -40,10 +40,13 @@ const ruleFor = (id: string): ChangeRule => {
   return rule;
 };
 
-/** A rule about a saturated target with the fix of `retry.without-timeout`, to test that fix there. */
-const withTimeoutFix = (rule: ChangeRule): ChangeRule => ({
-  ...rule,
-  fix: ruleFor("retry.without-timeout").fix,
+/** A rule about a call into a saturated target, with the fix of `retry.without-timeout`. */
+const buildSaturatedCallRule = (): ChangeRule => ({
+  ...ruleFor("retry.without-timeout"),
+  match: {
+    kind: "edge",
+    where: { edge: { mode: "sync", hasTimeout: false, to: { node: { status: "saturated" } } } },
+  },
 });
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
@@ -435,7 +438,7 @@ describe("resolveFix", () => {
   });
 
   it("a timeout from the caller wait counts the edge's network time once", () => {
-    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
+    const rule = buildSaturatedCallRule();
     const design: Design = {
       title: "Saturated downstream across a hop",
       nodes: [
@@ -474,7 +477,7 @@ describe("resolveFix", () => {
      * "however slow it is while broken", and a margin above it stops a wait with no end and
      * fails no call that the store answers.
      */
-    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
+    const rule = buildSaturatedCallRule();
     const design: Design = {
       title: "Saturated downstream",
       nodes: [
@@ -983,6 +986,46 @@ describe("resolveFixForFinding", () => {
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toMatchObject([
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: expect.any(Number) as number } },
     ]);
+  });
+
+  it("capacity.full: sizes a full sql-store until it refuses nothing", () => {
+    const rule = ruleFor("capacity.full");
+    const design: Design = {
+      title: "One full node",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "target", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-target", "client", "target")],
+    };
+    const { input, solution } = solveDesign(design, 4);
+
+    const [subject] = findingsAt(rule, design, 4)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the node to be full");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
+    expect(findingsAt(rule, applyFix(design, commands), 4)).toEqual([]);
+  });
+
+  it("scale.fixed-fleet-saturated: sizes a full app-server until it refuses nothing", () => {
+    const rule = ruleFor("scale.fixed-fleet-saturated");
+    const design: Design = {
+      title: "One full node",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "target", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [edge("client-target", "client", "target")],
+    };
+    const { input, solution } = solveDesign(design, 8);
+
+    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the node to be full");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
+    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
   });
 
   it("batches distinct commands when a rule fires on more than one real subject", () => {

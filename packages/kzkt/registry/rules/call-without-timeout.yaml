@@ -17,8 +17,8 @@ howToFix: >-
   up to 8 times this traffic. A tighter one gives up sooner, but fails more
   calls.
 
-# With retries, or into a full target, the sharper rule speaks for the same call.
-supersededBy: [retry.without-timeout, sync.without-timeout-into-saturated]
+# With retries the sharper rule speaks for the same call.
+supersededBy: [retry.without-timeout]
 
 # A client has no thread that a wait can hold.
 match:

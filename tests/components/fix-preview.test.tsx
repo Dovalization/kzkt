@@ -31,7 +31,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const components = buildComponentRegistry();
 const rules = buildRuleRegistry().filter(hasChangeFix);
 
-const FULL_TARGET = "sync.without-timeout-into-saturated";
+const FULL_TARGET = "scale.fixed-fleet-saturated";
 const ONE_REPLICA = "spof.single-instance-store";
 
 interface FixOfProps {
@@ -97,7 +97,7 @@ const openStarter = async (starterId: string, fix: FixOfProps, change = asIs) =>
 };
 
 describe("what a fix does to the issue of its window", () => {
-  it("says that the issue moves to the node that is full next, and claims nothing cleared", async () => {
+  it("clears the issue of the node that it makes larger, and names the node that is full next", async () => {
     const dialog = await openStarter(
       "feed.read-path",
       { ruleId: FULL_TARGET, trafficFactor: 4 },
@@ -105,13 +105,13 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Author profiles is full nextIt then refuses 41% of its requests, so this issue moves there.",
+      "Author profiles is full nextIt then refuses 41% of its requests. This adds 1 issue.",
     );
-    expect(dialog).not.toHaveTextContent(/cleared/);
+    expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
-  it("names the node that the issue moves to where another node refuses more", async () => {
+  it("names the full node that refuses the most, where more than one is full next", async () => {
     const dialog = await openStarter(
       "timeline.fan-out",
       { ruleId: FULL_TARGET, trafficFactor: 8 },
@@ -119,7 +119,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      /Materialised timelines is full nextIt then refuses 25% of its requests, so this issue moves there\. 1 other node is full too\./,
+      /Fan-out queue is full nextIt then refuses 69% of its requests\. 1 other node is full too\./,
     );
   });
 
@@ -131,14 +131,13 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests, so this issue moves there. 1 other node is full too. This adds 3 issues.",
+      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests. 1 other node is full too. This adds 3 issues.",
     );
-    expect(dialog).not.toHaveTextContent(/cleared/);
   });
 
   it("says why the new size is enough, at the foot of the window", async () => {
     const dialog = await openStarter("ingest.write-path", {
-      ruleId: FULL_TARGET,
+      ruleId: "capacity.full",
       trafficFactor: 8,
     });
 
@@ -151,7 +150,7 @@ describe("what a fix does to the issue of its window", () => {
       trafficFactor: 4,
     });
 
-    expect(dialog).toHaveTextContent(/2 issues cleared/);
+    expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(dialog).toHaveTextContent(
       "Event store is still fullIt still refuses 7.2% of its requests.",
     );

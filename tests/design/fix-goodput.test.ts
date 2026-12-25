@@ -64,7 +64,7 @@ const declaredTimeouts: Command = {
 
 const findSaturatedWait = (design: Design, solution: SolveResult, workload: WorkloadInput) => {
   const findings = collectFindings(rules, buildRuleContext(design, solution, components, workload));
-  return findings.find((each) => each.ruleId === "sync.without-timeout-into-saturated");
+  return findings.find((each) => each.ruleId === "capacity.full");
 };
 
 describe("a fix that clears its finding and serves less", () => {

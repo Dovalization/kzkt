@@ -14,7 +14,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** A fix that clears its finding and fills the next node says so, and does not call it fixed. */
 
-const RULE_ID = "sync.without-timeout-into-saturated";
+const RULE_ID = "scale.fixed-fleet-saturated";
 
 const inARow = (storeReplicas: number): Design => ({
   title: "In a row",

@@ -44,3 +44,9 @@ supersededBy:
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
+
+# More replicas, or shards, until the node refuses nothing.
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothing }
