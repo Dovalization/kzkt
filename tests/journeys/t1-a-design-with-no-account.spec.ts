@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { test } from "./journey-test";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -119,7 +120,16 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("reads what went wrong when a solve throws", async ({ page }) => {
+  test("reads what went wrong when a solve throws", async ({ page, expectLine }) => {
+    expectLine(
+      /The solve worker failed/,
+      "The solve on the worker throws on the workload that the test breaks.",
+    );
+    expectLine(
+      /TypeError: Cannot read properties of null \(reading 'map'\)/,
+      "The same throw on the main thread, which the error page shows.",
+    );
+
     const consoleErrors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") consoleErrors.push(message.text());

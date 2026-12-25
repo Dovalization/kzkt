@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { watchConsole } from "./journey-test";
+
 import type { Browser, BrowserContextOptions, Page, TestInfo } from "@playwright/test";
 
 /**
@@ -86,6 +88,7 @@ export const openSharedPage = async (browser: Browser, { project }: TestInfo): P
     ...(storageState === undefined ? {} : { storageState }),
   };
   const context = await browser.newContext(options);
+  watchConsole(context);
   const page = await context.newPage();
   await expectEmptyWorkspace(page);
   return page;
