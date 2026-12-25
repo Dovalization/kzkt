@@ -1,12 +1,23 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactElement,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 
 import { FilePlus, Plus } from "lucide-react";
 
 import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
+import { readTakenNames } from "@/components/designs/taken-names";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,14 +33,17 @@ import { FailureMessage } from "@/components/ui/failure-message";
 import { FieldLabel } from "@/components/ui/field-label";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
+import { DiceButton } from "@/components/workspace/dice-button";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { MINE_DESCRIPTION, SHARED_DESCRIPTION } from "@/components/workspace/place-descriptions";
 import { showFailure } from "@/components/workspace/show-failure";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
+import { drawDesignName, titleFromName } from "@/design/design-name";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { toDesignPathFromTitle } from "@/git-provider/design-path";
+import { toDesignPathFromTitle, toFileName } from "@/git-provider/design-path";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
-import { toStoreTitle } from "@/workspace/local-store";
+import { SHARED_STORE, toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { announceIfSignedOut } from "@/workspace/storage/unauthorized";
@@ -79,6 +93,12 @@ interface NewDesignProps {
   storage?: Pick<StorageManager, "persist" | "persisted">;
   /** Injected in stories, which have no server to list repositories. */
   fetchTargets?: typeof fetchPublishTargets;
+  /** What opens the window: a small button on the designs page, the main one on the start page. */
+  trigger?: ReactElement;
+  /** `/designs/new` is this window: open at first, and closing it leaves for the start page. */
+  entry?: "button" | "address";
+  /** The title that the way out to a Git provider brings back. */
+  initialTitle?: string | undefined;
 }
 
 type RepositoryRow =
@@ -101,6 +121,9 @@ const NOTHING_TO_WRITE: Record<GitProvider, { detail: string; action: string }> 
  */
 const THIS_BROWSER = "";
 
+/** The shared store, for a person whose own store is another one. No repository's value is one word. */
+const SHARED_ROW = "shared";
+
 const CREATE_FAILED = "Could not create the design";
 
 /**
@@ -117,14 +140,16 @@ export function NewDesign({
   gitProviders,
   storage,
   fetchTargets = fetchPublishTargets,
+  trigger = <Button size="sm" variant="outline" />,
+  entry = "button",
+  initialTitle,
 }: NewDesignProps) {
-  const { workspaceId } = store;
-  const storeTitle = toStoreTitle(store);
+  const isAccountStore = store.workspaceId !== SHARED_STORE.workspaceId;
   const router = useRouter();
   const persistentStorage = usePersistentStorage(storage);
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [title, setTitle] = useState("");
+  const [isOpen, setIsOpen] = useState(entry === "address");
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [destination, setDestination] = useState<string>(THIS_BROWSER);
   const [targets, setTargets] = useState<PublishTargets | undefined>(undefined);
   /** Why the repositories are not in the list. */
@@ -137,6 +162,8 @@ export function NewDesign({
   /** A fault of the field, which stands under it and not above the buttons. */
   const isNameTaken = failure?.error.code === "name-taken";
   const isHereRef = useRef(true);
+  /** A name that is drawn late must not take the place of what a person wrote or removed. */
+  const hasTypedRef = useRef((initialTitle ?? "") !== "");
   const titleErrorId = useId();
   const titleId = useId();
 
@@ -147,9 +174,19 @@ export function NewDesign({
     };
   }, []);
 
+  const browserStore = destination === SHARED_ROW ? SHARED_STORE : store;
+  const sharedTitle = toStoreTitle(SHARED_STORE);
+  const storeTitle = toStoreTitle(store);
+
+  /** A name that no design has in the chosen place, and that is not the one in the field. */
+  const buildDrawnTitle = async (current: string): Promise<string> => {
+    const taken = await readTakenNames(browserStore.workspaceId);
+    const isTaken = (name: string) => taken.has(name) || name === toFileName(current);
+    return titleFromName(drawDesignName(Math.random, isTaken));
+  };
+
   /** Nothing is kept of a question that failed, so the next opening asks again. */
   const askForTargets = () => {
-    setListingError(undefined);
     void fetchTargets()
       .then((answer) => {
         if (answer.success && answer.data.kind !== "unavailable") {
@@ -167,12 +204,38 @@ export function NewDesign({
       });
   };
 
+  // What an opening asks for, from the button or from the address.
+  const prepare = useEffectEvent(() => {
+    if (targets === undefined) askForTargets();
+    // A list that cannot be read leaves the field empty, and Create then says what is wrong.
+    if (title === "" && !hasTypedRef.current) {
+      void buildDrawnTitle("")
+        .then((drawn) => {
+          if (!hasTypedRef.current) setTitle(drawn);
+        })
+        .catch(() => undefined);
+    }
+  });
+
+  useEffect(() => {
+    if (isOpen) prepare();
+  }, [isOpen]);
+
   /** The window stays for as long as the design is being made. */
   const onOpenChange = (open: boolean) => {
     if (isCreating) return;
     setIsOpen(open);
     if (open) setFailure(undefined);
-    if (open && targets === undefined) askForTargets();
+    if (open) setListingError(undefined);
+    if (!open && entry === "address") router.replace(sceneHref.menu());
+  };
+
+  const handleRegenerate = () => {
+    void buildDrawnTitle(title)
+      .then(setTitle)
+      .catch((error: unknown) => {
+        setFailure({ error: readCaughtError(error) });
+      });
   };
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
@@ -202,7 +265,7 @@ export function NewDesign({
   const repositoryValues = repositoryRows.flatMap((row) =>
     row.kind === "target" ? [row.value] : [],
   );
-  const browserDetail =
+  const browserNote =
     persistentStorage !== "denied"
       ? "No repository behind it. Nothing else has a copy until you publish it."
       : listed.length > 0
@@ -222,23 +285,26 @@ export function NewDesign({
     };
     const started = repository
       ? createDesignInRepository({
-          workspaceId,
+          workspaceId: store.workspaceId,
           origin: repository,
           branch: chosen.defaultBranch,
           designPath: toDesignPathFromTitle(title),
           title,
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
-      : createDesignWithoutRemote(workspaceId, {
+      : createDesignWithoutRemote(browserStore.workspaceId, {
           title,
           author,
           createId: () => crypto.randomUUID(),
-        }).then(({ design }) => sceneHref.localDesign(store.addressSegment, design));
+        }).then(({ design }) => sceneHref.localDesign(browserStore.addressSegment, design));
 
     void started
       .then((href) => {
         // A person who left the page meanwhile is not moved to the design.
-        if (isHereRef.current) router.push(href);
+        if (!isHereRef.current) return;
+        // Back from the board must not open the window again.
+        if (entry === "address") router.replace(href);
+        else router.push(href);
       })
       .catch((error: unknown) => {
         const caught = readCaughtError(error, {
@@ -251,6 +317,16 @@ export function NewDesign({
           showFailure({ title: CREATE_FAILED, error: caught, repository });
         }
       });
+  };
+
+  const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    hasTypedRef.current = true;
+    setTitle(event.target.value);
+  };
+
+  /** A drawn name is replaced by what a person types over it. */
+  const selectTitle = (event: FocusEvent<HTMLInputElement>) => {
+    event.currentTarget.select();
   };
 
   /** Enter names it, the way it does in every other single-field control here. */
@@ -272,7 +348,8 @@ export function NewDesign({
 
     event.preventDefault();
 
-    const values = [THIS_BROWSER, ...repositoryValues];
+    const browserValues = isAccountStore ? [SHARED_ROW, THIS_BROWSER] : [THIS_BROWSER];
+    const values = [...browserValues, ...repositoryValues];
     const destinationIndex = values.indexOf(destination);
     const next = values[(destinationIndex + step + values.length) % values.length];
     if (next === undefined) return;
@@ -283,10 +360,15 @@ export function NewDesign({
       [values.indexOf(next)]?.focus();
   };
 
+  const askAgainForTargets = () => {
+    setListingError(undefined);
+    askForTargets();
+  };
+
   // Somebody with no connection has no repositories to miss.
   const shownListingError = isNothingConnected ? undefined : listingError;
   const askAgain = (
-    <Button variant="outline" size="sm" onClick={askForTargets}>
+    <Button variant="outline" size="sm" onClick={askAgainForTargets}>
       Try again
     </Button>
   );
@@ -297,7 +379,7 @@ export function NewDesign({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+      <DialogTrigger render={trigger}>
         <Plus aria-hidden data-icon="inline-start" />
         New design
       </DialogTrigger>
@@ -309,20 +391,22 @@ export function NewDesign({
 
         <div className="flex flex-col gap-2">
           <FieldLabel htmlFor={titleId}>Title</FieldLabel>
-          <Input
-            id={titleId}
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-            autoFocus
-            readOnly={isCreating}
-            aria-disabled={isCreating}
-            className="aria-disabled:opacity-50"
-            aria-invalid={isNameTaken}
-            aria-describedby={isNameTaken ? titleErrorId : undefined}
-            onKeyDown={onKeyDown}
-          />
+          <div className="relative">
+            <Input
+              id={titleId}
+              value={title}
+              onChange={handleTitleChange}
+              autoFocus
+              onFocus={selectTitle}
+              readOnly={isCreating}
+              aria-disabled={isCreating}
+              className="pr-10 aria-disabled:opacity-50"
+              aria-invalid={isNameTaken}
+              aria-describedby={isNameTaken ? titleErrorId : undefined}
+              onKeyDown={onKeyDown}
+            />
+            {!isCreating && <DiceButton onClick={handleRegenerate} />}
+          </div>
           {failure && isNameTaken && (
             <p id={titleErrorId} role="alert" className="text-sm text-destructive">
               {failure.error.reason} {failure.error.nextStep}
@@ -338,18 +422,31 @@ export function NewDesign({
           >
             <div className="flex flex-col gap-1.5 text-sm">
               <FieldLabel>In this browser</FieldLabel>
-              <div className="overflow-hidden rounded-md border border-border">
+              <div className="flex flex-col divide-y divide-border overflow-hidden rounded-md border border-border">
+                {isAccountStore && (
+                  <PlaceOption
+                    isSelected={destination === SHARED_ROW}
+                    tabIndex={destination === SHARED_ROW ? 0 : -1}
+                    onSelect={() => {
+                      setDestination(SHARED_ROW);
+                    }}
+                    icon={<StoreIcon store={SHARED_STORE} />}
+                    name={sharedTitle}
+                    detail={SHARED_DESCRIPTION}
+                  />
+                )}
                 <PlaceOption
-                  isSelected={chosen === undefined}
-                  tabIndex={chosen === undefined ? 0 : -1}
+                  isSelected={chosen === undefined && destination !== SHARED_ROW}
+                  tabIndex={chosen === undefined && destination !== SHARED_ROW ? 0 : -1}
                   onSelect={() => {
                     setDestination(THIS_BROWSER);
                   }}
                   icon={<StoreIcon store={store} />}
                   name={storeTitle}
-                  detail={browserDetail}
+                  detail={isAccountStore ? MINE_DESCRIPTION : SHARED_DESCRIPTION}
                 />
               </div>
+              <p className="text-xs text-muted-foreground">{browserNote}</p>
             </div>
 
             {repositoryRows.length > 0 && (
@@ -370,7 +467,11 @@ export function NewDesign({
                         action={{
                           label: "Connect",
                           accessibleName: `Connect ${GIT_PROVIDER_NAME[row.gitProvider]}`,
-                          href: sceneHref.connect(row.gitProvider),
+                          href: sceneHref.connect(
+                            row.gitProvider,
+                            undefined,
+                            sceneHref.newDesignTitled(title),
+                          ),
                         }}
                       />
                     ) : row.kind === "nothing-to-write" ? (

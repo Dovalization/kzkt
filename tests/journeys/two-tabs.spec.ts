@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { test } from "./journey-test";
 import {
-  closeFirstOpenDialog,
+  createFromWindow,
   DESIGN_FILES,
   emptyWorkspace,
   expectEmptyWorkspace,
@@ -99,10 +99,7 @@ test("a rename takes the design along, and its new address is taken too", async 
   context,
 }) => {
   await page.goto("/designs/new");
-  await page.waitForURL(/\/designs\/local\//);
-  await waitForBoard(page);
-  await closeFirstOpenDialog(page);
-  const before = new URL(page.url()).pathname;
+  const { address: before } = await createFromWindow(page);
 
   await page.locator("header h1 button").click();
   await locationDialog(page).getByRole("textbox", { name: "Title" }).fill("Payments Flow");

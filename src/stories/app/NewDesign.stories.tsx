@@ -122,7 +122,13 @@ export const Creates: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 
     const owner = within(canvasElement.ownerDocument.body);
-    await userEvent.type(await owner.findByRole("textbox", { name: "Title" }), "Payments fan out");
+    const field = await owner.findByRole("textbox", { name: "Title" });
+    // The window draws a name, which a person writes over.
+    await waitFor(async () => {
+      await expect(field).not.toHaveValue("");
+    });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Payments fan out");
     // `My local designs` is chosen by default, so this creates one without touching
     // the picker — the destination somebody can always reach.
     await userEvent.click(owner.getByRole("button", { name: /^create$/i }));
@@ -176,7 +182,7 @@ export const NothingConnected: Story = {
 
     const owner = within(canvasElement.ownerDocument.body);
     const homes = await owner.findByRole("radiogroup", { name: "Where it goes" });
-    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(2);
     await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -186,7 +192,8 @@ export const NothingConnected: Story = {
     ).toBeVisible();
     await expect(within(homes).getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
       "href",
-      "/connect/github",
+      // The way back brings the window, with its title.
+      expect.stringContaining("/connect/github?returnTo=%2Fdesigns%2Fnew%3Ftitle%3D"),
     );
     await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
   },
@@ -245,7 +252,7 @@ export const GitHubConnected: Story = {
     await expect(
       await within(homes).findByRole("radio", { name: /github\.com\/ada\/designs/ }),
     ).toBeVisible();
-    await expect(within(homes).getAllByRole("radio")).toHaveLength(2);
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(3);
     await expect(within(homes).getByRole("link", { name: "Connect GitLab" })).toBeVisible();
     await expect(within(homes).queryByText(/connect one to keep/i)).toBeNull();
   },
@@ -288,7 +295,7 @@ export const NothingToWrite: Story = {
     await expect(
       within(homes).getByRole("link", { name: "Create a project on GitLab" }),
     ).toHaveAttribute("href", "https://gitlab.com/projects/new");
-    await expect(within(homes).getAllByRole("radio")).toHaveLength(1);
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(2);
   },
 };
 
@@ -310,7 +317,7 @@ export const SeveralHomes: Story = {
     const repository = await within(homes).findByRole("radio", {
       name: /github\.com\/ada\/designs/,
     });
-    await expect(within(homes).getAllByRole("radio")).toHaveLength(3);
+    await expect(within(homes).getAllByRole("radio")).toHaveLength(4);
     await expect(within(homes).queryByRole("link", { name: /^Connect/ })).toBeNull();
     await expect(within(homes).getByRole("radio", { name: /My local designs/ })).toHaveAttribute(
       "aria-checked",

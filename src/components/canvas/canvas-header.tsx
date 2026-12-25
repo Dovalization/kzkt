@@ -8,7 +8,7 @@ import { useIsCut } from "@/components/ui/use-is-cut";
 
 import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
-import { TitleAndLocationDialog, useOpenOnFirstLoad } from "./title-and-location-dialog";
+import { TitleAndLocationDialog } from "./title-and-location-dialog";
 
 import type { ReactNode } from "react";
 
@@ -130,7 +130,6 @@ function DocumentTitle({ title }: { title: string }) {
   const openDialog = useCallback(() => {
     setIsDialogOpen(true);
   }, []);
-  useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
   const [titleRef, isTitleCut] = useIsCut<HTMLSpanElement>(title);
   const { inset, hasRoom } = useClearOfControls(band);

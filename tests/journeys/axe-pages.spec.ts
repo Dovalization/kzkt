@@ -3,12 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { test } from "./journey-test";
-import {
-  closeFirstOpenDialog,
-  emptyWorkspace,
-  expectEmptyWorkspace,
-  waitForBoard,
-} from "./workspace";
+import { createFromWindow, emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
 
@@ -154,8 +149,8 @@ test.describe("the pages a visitor reaches", () => {
 
   test("have no violation on the menu, with a design in Continue", async ({ page }) => {
     await page.goto("/designs/new");
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
+    await expectNoViolations(page, "the window of a new design");
+    await createFromWindow(page);
 
     await page.goto("/");
     await page.waitForLoadState("networkidle");

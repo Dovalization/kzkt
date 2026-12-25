@@ -2,7 +2,7 @@ import { test as setup } from "./journey-test";
 
 /** Each route that a journey opens, in the order the journeys need them. */
 const ROUTES_TO_COMPILE = ["/", "/designs", "/designs/import", "/scenarios"];
-const BOARD_ROUTES_TO_COMPILE = ["/designs/new", "/scenarios/checkout.fan-out"];
+const BOARD_ROUTE_TO_COMPILE = "/scenarios/checkout.fan-out";
 
 /**
  * One sign-in for the whole run, with the developer sign-in of the dev server.
@@ -35,9 +35,13 @@ setup("compile the routes that the journeys open", async ({ page }) => {
   for (const route of ROUTES_TO_COMPILE) {
     await page.goto(route);
   }
-  // `/designs/new` moves on to the address of the new design, a second route to compile.
-  for (const route of BOARD_ROUTES_TO_COMPILE) {
-    await page.goto(route);
-    await page.locator(".board canvas").waitFor({ timeout: 240_000 });
-  }
+  // "Create" in the window of `/designs/new` leads to the address of a design, a route of its own.
+  await page.goto("/designs/new");
+  await page
+    .getByRole("dialog", { name: "New design" })
+    .getByRole("button", { name: "Create" })
+    .click();
+  await page.locator(".board canvas").waitFor({ timeout: 240_000 });
+  await page.goto(BOARD_ROUTE_TO_COMPILE);
+  await page.locator(".board canvas").waitFor({ timeout: 240_000 });
 });

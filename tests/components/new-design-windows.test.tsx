@@ -1,7 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readTakenNames } from "@/components/designs/taken-names";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { NewDesign } from "@/components/workspace/new-design";
 
@@ -11,8 +12,9 @@ import type { Result } from "@/shared/utils/result";
 const createDesignInRepository = vi.hoisted(() => vi.fn());
 vi.mock("@/workspace/storage/new-design", () => ({ createDesignInRepository }));
 const push = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   usePathname: () => "/designs",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -30,6 +32,7 @@ const WINDOWS = {
     draw: () => (
       <NewDesignInRepository workspaceId="w" author={AUTHOR} repository={TARGET} branch="main" />
     ),
+    drawsName: false,
     chooseRepository: async () => {},
   },
   "New design": {
@@ -49,6 +52,7 @@ const WINDOWS = {
         })}
       />
     ),
+    drawsName: true,
     chooseRepository: async (user: UserEvent) => {
       await user.click(await screen.findByRole("radio", { name: /acme/ }));
     },
@@ -73,6 +77,13 @@ const open = async (designWindow: (typeof WINDOWS)[keyof typeof WINDOWS]) => {
   const user = userEvent.setup();
   const rendered = render(designWindow.draw());
   await user.click(screen.getByRole("button", { name: "New design" }));
+  // A window that draws a name draws it first, and a person writes over it.
+  if (designWindow.drawsName) {
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Title" })).not.toHaveValue("");
+    });
+  }
+  await user.clear(screen.getByRole("textbox", { name: "Title" }));
   await user.type(screen.getByRole("textbox", { name: "Title" }), "Checkout");
   await designWindow.chooseRepository(user);
 
@@ -222,5 +233,89 @@ describe("the list of repositories in New design", () => {
 
     expect(await screen.findByRole("radio", { name: /acme/ })).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+/** The window of this browser alone, for a person who has an account or has none. */
+const renderInBrowser = (addressSegment: "public" | "ada", entry: "button" | "address") => {
+  const workspaceId = addressSegment === "public" ? "shared" : "account-ada";
+  replace.mockReset();
+  push.mockReset();
+  render(
+    <NewDesign
+      store={{ workspaceId, addressSegment }}
+      author={AUTHOR}
+      gitProviders={[]}
+      entry={entry}
+      storage={{ persist: async () => true, persisted: async () => true }}
+      fetchTargets={async () => ({
+        success: true as const,
+        data: { kind: "unavailable" as const },
+      })}
+    />,
+  );
+  return userEvent.setup();
+};
+
+const findTitle = async (): Promise<HTMLInputElement> => {
+  const field = await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+  await waitFor(() => {
+    expect(field.value).not.toBe("");
+  });
+  return field;
+};
+
+describe("the window of a new design", () => {
+  it("has a drawn title, and the dice draws another", async () => {
+    const user = renderInBrowser("public", "button");
+    await user.click(screen.getByRole("button", { name: "New design" }));
+    const field = await findTitle();
+    const first = field.value;
+
+    await user.click(screen.getByRole("button", { name: "Regenerate name" }));
+
+    await waitFor(() => {
+      expect(field.value).not.toBe(first);
+    });
+  });
+
+  it("is open at its own address, and Cancel leaves for the start page with nothing made", async () => {
+    const user = renderInBrowser("public", "address");
+    await findTitle();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(replace).toHaveBeenCalledWith("/");
+    expect(await readTakenNames("shared")).toEqual(new Set());
+  });
+
+  it("makes the design under the title on Create, and replaces its own address", async () => {
+    const user = renderInBrowser("public", "address");
+    const field = await findTitle();
+    await user.clear(field);
+    await user.type(field, "Payments Flow");
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/designs/local/public/payments-flow");
+    });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("keeps an account's design in its own store, unless the shared one is chosen", async () => {
+    const user = renderInBrowser("ada", "button");
+    await user.click(screen.getByRole("button", { name: "New design" }));
+    const field = await findTitle();
+    expect(screen.getByRole("radio", { name: /My local designs/ })).toBeChecked();
+    await user.clear(field);
+    await user.type(field, "For everybody");
+
+    await user.click(screen.getByRole("radio", { name: /Shared in this browser/ }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/designs/local/public/for-everybody");
+    });
   });
 });
