@@ -12,6 +12,10 @@ export interface BoardLight {
 /** A dim edge keeps this share of its opacity, so the design stays readable. */
 export const DIM_SHARE = { edge: 0.28 };
 
+/** The opacity of an edge and of everything on it, its label and marks too, at this light level. */
+export const toEdgeOpacityShare = (level: number): number =>
+  DIM_SHARE.edge + (1 - DIM_SHARE.edge) * level;
+
 /**
  * A dim card keeps this share of each colour channel. It stays opaque, so the grid behind it does
  * not show through, and it is a little warmer than grey, so its blue does not carry.

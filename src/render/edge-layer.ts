@@ -13,7 +13,7 @@ import {
   getEdgeBadgeCentre,
 } from "@/board/edge-geometry";
 import { PENDING_EDGE } from "@/board/edge-preview";
-import { DIM_SHARE } from "@/board/light";
+import { toEdgeOpacityShare } from "@/board/light";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
@@ -405,7 +405,7 @@ export const renderEdges = (
     const width = Math.max(1, getWidth(state) * projector.getScaleAt(apexPoint));
     const colour = getColour(isSelected, state);
     const lightLevel = getEdgeLight(edge.id);
-    const light = DIM_SHARE.edge + (1 - DIM_SHARE.edge) * lightLevel;
+    const light = toEdgeOpacityShare(lightLevel);
     const alpha = getAlpha(state) * light;
 
     // Under everything else this edge draws, so its line, flow and arrowhead stay on top.
@@ -540,8 +540,13 @@ export const renderEdges = (
     findingByEdge,
     getFooterDrop,
     solvedReplicaCounts,
-  ).forEach(({ colour, centre }) => {
-    renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
+  ).forEach(({ id, colour, centre }) => {
+    renderEdgeBadge(graphics, {
+      centre: projector.project(centre),
+      colour,
+      scale: projector.getScaleAt(centre),
+      opacityShare: toEdgeOpacityShare(getEdgeLight(id)),
+    });
   });
 
   /*
@@ -656,17 +661,21 @@ const EDGE_BADGE_ALPHA = 0.95;
  */
 export const renderEdgeBadge = (
   graphics: Graphics,
-  centre: Point,
-  colour: number,
-  scale: number,
+  {
+    centre,
+    colour,
+    scale,
+    opacityShare = 1,
+  }: { centre: Point; colour: number; scale: number; opacityShare?: number },
 ): void => {
+  const alpha = EDGE_BADGE_ALPHA * opacityShare;
   graphics
     .circle(centre.x, centre.y, Math.max(3.5, EDGE_BADGE_RADIUS * scale))
-    .fill({ color: colour, alpha: EDGE_BADGE_ALPHA })
+    .fill({ color: colour, alpha })
     // Ringed in the FIELD colour, not the edge's: the ring is what separates the
     // disc from the line running under it, and it is the same trick the status
     // badges use to sit in a row without reading as one blob.
-    .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: EDGE_BADGE_ALPHA });
+    .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha });
 };
 
 /**

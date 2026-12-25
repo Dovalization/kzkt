@@ -47,6 +47,8 @@ export const renderCardIcons = (
   nodeFindings: ReadonlyMap<string, Finding>,
   tier: DetailTier,
   getFooterOpening: (nodeId: string) => number,
+  /** How visible each card's words are, 0 to 1; the icons beside its figures go with them. */
+  getWordsLevel: (nodeId: string) => number = () => 1,
 ): void => {
   /*
    * The type glyph, knocked out of the crest `graph-layer` drew.
@@ -123,7 +125,13 @@ export const renderCardIcons = (
       if (!slot || !icon) return [];
 
       return [
-        { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radiusPx },
+        {
+          opacityShare: getWordsLevel(renderable.id),
+          slot: `row${index.toString()}`,
+          icon,
+          centre: projector.project(slot.glyph),
+          radiusPx,
+        },
       ];
     });
   });

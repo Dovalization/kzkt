@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { type BoardLight, getLightLevel, toCardTint, toWordsLevel } from "@/board/light";
+import {
+  type BoardLight,
+  getLightLevel,
+  toCardTint,
+  toEdgeOpacityShare,
+  toWordsLevel,
+} from "@/board/light";
 
 const LIGHT: BoardLight = {
   nodes: new Map([
@@ -76,5 +82,16 @@ describe("a card's words in the light", () => {
     levels.slice(1).forEach((level, index) => {
       expect(level).toBeGreaterThan(levels[index] ?? 1);
     });
+  });
+});
+
+describe("an edge and what it carries under the light", () => {
+  it("keeps the dim share at no light and all of it at full light", () => {
+    expect(toEdgeOpacityShare(0)).toBeCloseTo(0.28);
+    expect(toEdgeOpacityShare(1)).toBe(1);
+  });
+
+  it("rises in a straight line between the two", () => {
+    expect(toEdgeOpacityShare(0.5)).toBeCloseTo(0.64);
   });
 });

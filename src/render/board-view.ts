@@ -5,7 +5,7 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
-import { getLightLevel, toCardTint, toWordsLevel } from "@/board/light";
+import { getLightLevel, toCardTint, toEdgeOpacityShare, toWordsLevel } from "@/board/light";
 import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -498,6 +498,7 @@ export const createBoardView = async (
       loop.nodeFindings,
       tier,
       footer.getOpening,
+      (nodeId) => toWordsLevel(getLightLevel(loop.light, "nodes", nodeId)),
     );
 
     /*
@@ -526,6 +527,7 @@ export const createBoardView = async (
           coveredBottomPx: loop.coveredBottomPx,
           getFooterDrop: getPortDrop,
           solvedReplicaCounts: loop.solvedReplicaCounts,
+          getEdgeLight: (edgeId) => getLightLevel(loop.light, "edges", edgeId),
           attachmentsFor,
         })
       : new Map();
@@ -538,6 +540,7 @@ export const createBoardView = async (
         {
           slot: "label",
           icon: buildLabelIcon(),
+          opacityShare: toEdgeOpacityShare(getLightLevel(loop.light, "edges", spot.id)),
           centre: projector.project(spot.centre),
           radiusPx: Math.max(
             2.5,
@@ -583,6 +586,7 @@ export const createBoardView = async (
                 ? buildAwaitedIcon()
                 : buildAsyncIcon(),
           centre: projector.project(badge.centre),
+          opacityShare: toEdgeOpacityShare(getLightLevel(loop.light, "edges", badge.id)),
           radiusPx: Math.max(
             2.5,
             EDGE_BADGE_RADIUS * BADGE_ICON_SHARE * projector.getScaleAt(badge.centre),
