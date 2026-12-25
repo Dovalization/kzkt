@@ -9,30 +9,38 @@ export interface WorkloadComponent {
   componentId: string;
   /** What the edges of the workload are (ADR-040). */
   role: "service" | "store" | "broker";
+  /** The input does not say it: no image is the product itself (ADR-040). */
+  isAssumed: boolean;
 }
 
-interface ImageMapping extends WorkloadComponent {
-  /** Case-insensitive substring match against a container's `image`. */
+interface ImageMapping {
+  componentId: string;
+  role: WorkloadComponent["role"];
+  /** The names of the product, as one part of an image name writes them. */
   hints: readonly string[];
 }
 
 const IMAGE_MAPPINGS: readonly ImageMapping[] = [
-  { componentId: "sql-store", role: "store", hints: ["postgres", "mysql", "mariadb"] },
+  {
+    componentId: "sql-store",
+    role: "store",
+    hints: ["postgres", "postgresql", "mysql", "mariadb"],
+  },
   {
     componentId: "nosql-store",
     role: "store",
-    hints: ["mongo", "cassandra", "cockroach", "dynamodb"],
+    hints: ["mongo", "mongodb", "cassandra", "cockroach", "cockroachdb", "dynamodb"],
   },
   { componentId: "search-index", role: "store", hints: ["elasticsearch", "opensearch"] },
   {
     componentId: "vector-store",
     role: "store",
-    hints: ["weaviate", "milvus", "qdrant", "chroma"],
+    hints: ["weaviate", "milvus", "qdrant", "chroma", "chromadb"],
   },
   {
     componentId: "cache",
     role: "store",
-    hints: ["redis", "valkey", "keydb", "dragonfly", "memcached"],
+    hints: ["redis", "valkey", "keydb", "dragonfly", "dragonflydb", "memcached"],
   },
   { componentId: "event-stream", role: "broker", hints: ["kafka", "kinesis", "pulsar"] },
   {
@@ -49,18 +57,46 @@ const IMAGE_MAPPINGS: readonly ImageMapping[] = [
  */
 const DEPLOYMENT_DEFAULT_COMPONENT = "app-server";
 
-const getContainerImages = (workload: K8sWorkloadResource): string[] =>
-  workload.spec.template.spec.containers.flatMap((container) =>
-    container.image ? [container.image.toLowerCase()] : [],
-  );
+interface ImageName {
+  name: string;
+  /** Empty where the image states none. A digest is not one. */
+  tag: string;
+}
 
+/** The host of the registry and the folder say who publishes an image, and not what it is. */
+const parseImageName = (image: string): ImageName => {
+  const [reference = ""] = image.toLowerCase().split("@");
+  const [name = "", tag = ""] = (reference.split("/").at(-1) ?? "").split(":");
+  return { name, tag };
+};
+
+const listParts = (text: string): string[] => text.split(/[-_.]/);
+
+/**
+ * From the strongest sign to the weakest: the name is the product, the name has it as a part, and
+ * the tag has it, as in `demo:3.0.0-kafka`. Only the first one is not a guess, because an exporter
+ * or a consumer has the product in its name too.
+ */
 const matchByImage = (workload: K8sWorkloadResource): WorkloadComponent | undefined => {
-  const images = getContainerImages(workload);
-  const mapping = IMAGE_MAPPINGS.find(({ hints }) =>
-    hints.some((hint) => images.some((image) => image.includes(hint))),
+  const images = workload.spec.template.spec.containers.flatMap(({ image }) =>
+    image ? [parseImageName(image)] : [],
   );
+  const findNamedBy = (parts: readonly string[]): ImageMapping | undefined =>
+    IMAGE_MAPPINGS.find(({ hints }) => hints.some((hint) => parts.includes(hint)));
 
-  return mapping && { componentId: mapping.componentId, role: mapping.role };
+  const named = findNamedBy(images.map(({ name }) => name));
+  const mapping =
+    named ??
+    findNamedBy(images.flatMap(({ name }) => listParts(name))) ??
+    findNamedBy(images.flatMap(({ tag }) => listParts(tag)));
+
+  return (
+    mapping && {
+      componentId: mapping.componentId,
+      role: mapping.role,
+      isAssumed: named === undefined,
+    }
+  );
 };
 
 /**
@@ -79,6 +115,6 @@ export const findWorkloadComponent = (
   if (byImage) return byImage;
 
   return workload.kind === "Deployment"
-    ? { componentId: DEPLOYMENT_DEFAULT_COMPONENT, role: "service" }
+    ? { componentId: DEPLOYMENT_DEFAULT_COMPONENT, role: "service", isAssumed: true }
     : undefined;
 };
