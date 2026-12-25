@@ -131,6 +131,7 @@ export type Command =
    * same way every other edit does.
    */
   | { op: "setTitle"; title: string }
+  | { op: "setDescription"; description: string }
   | { op: "batch"; label: string; commands: Command[] };
 
 /**
@@ -199,6 +200,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("unsetEdgeRoute"), edgeId: z.string() }),
     z.object({ op: z.literal("reverseEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("setTitle"), title: z.string() }),
+    z.object({ op: z.literal("setDescription"), description: z.string() }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),
 );

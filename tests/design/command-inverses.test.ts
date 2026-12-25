@@ -99,6 +99,13 @@ describe("every command's inverse round-trips", () => {
 
   itRoundTrips("setTitle", design(), { op: "setTitle", title: "Payments path" });
 
+  itRoundTrips("setDescription", design(), { op: "setDescription", description: "What for." });
+  itRoundTrips(
+    "setDescription that takes the text out",
+    { ...design(), meta: { description: "What for.", author: "Ada" } },
+    { op: "setDescription", description: "" },
+  );
+
   // The inverse restores the OLD title, so a rename that only changes case or
   // whitespace still has to come back exactly -- `toStrictEqual` on the whole
   // design is what catches a trim leaking into the value being restored.
@@ -649,6 +656,7 @@ describe("coverage", () => {
       unsetEdgeRoute: true,
       reverseEdge: true,
       setTitle: true,
+      setDescription: true,
       batch: true,
     };
 
