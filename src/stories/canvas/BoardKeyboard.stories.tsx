@@ -117,6 +117,32 @@ export const SelectsAllAndGivesTheFocusBack: Story = {
   },
 };
 
+/** The node behind a window stays, whatever key is pressed on a button of the window. */
+export const DeleteInAWindow: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const before = countNodes();
+    selectTheCheckout();
+    const title = canvasElement.querySelector<HTMLElement>("header h1 button");
+    if (!title) throw new Error("the header should show the title");
+    title.focus();
+    await input.userEvent.keyboard("{Enter}");
+    const window = within(await screen.findByRole("dialog", { name: "Title and location" }));
+
+    window.getByRole("button", { name: "Cancel" }).focus();
+    await input.userEvent.keyboard("{Delete}{Backspace}");
+    await expect(countNodes()).toBe(before);
+
+    await input.userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await input.userEvent.keyboard("{Delete}");
+    await expectNodes(before - 1);
+  },
+};
+
 export const KeysWithNoMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     const input = await openBoard(canvasElement);

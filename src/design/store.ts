@@ -470,10 +470,10 @@ export function createDesignStore(
         // A dangling source injects no traffic at all, which reads as a broken
         // solver rather than a broken reference — so re-point rather than
         // refuse, whether the workload came WITH the design or was already here.
-        const incoming = workload ?? get().workload;
-
         set({
-          workload: repointedWorkload(incoming, design),
+          // Traffic that the file states stays as it is, also with an entry that is not there: the
+          // person is told, and chooses.
+          workload: workload ?? repointedWorkload(get().workload, design),
           base: design,
           // A different document, so its log is a different log.
           basePosition: 0,
