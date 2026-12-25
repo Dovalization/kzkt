@@ -179,6 +179,8 @@ describe("an edge that carries nothing", () => {
     );
 
     expect(section).toHaveAttribute("data-compact", "true");
+    expect(section).toHaveTextContent(/^No traffic/);
+    expect(section).not.toHaveTextContent("Healthy");
     expect(wayOut).toHaveTextContent(/^Shoppers\s*sends nothing$/);
     expect(corner).toBeNull();
     expect(measures).toHaveAttribute("inert");

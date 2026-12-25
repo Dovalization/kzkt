@@ -18,7 +18,7 @@ export interface ImpactOutcome {
   status: NodeStatus;
   /** The status it had before, only when that was not healthy. */
   fromStatus: NodeStatus | undefined;
-  /** The error rate it ends at, only when its errors rose: "100% errors". */
+  /** The error rate it ends at, only when its errors rose: "100%". */
   errors: string | undefined;
   /** The full change, for a screen reader. */
   name: string;
@@ -64,7 +64,7 @@ export const describeImpactOutcome = (label: string, impact: NodeImpact): Impact
   return {
     status: impact.after.status,
     fromStatus: from === "healthy" ? undefined : from,
-    errors: hasErrorsRisen ? `${formatErrorRate(impact.after.errorRate)} errors` : undefined,
+    errors: hasErrorsRisen ? formatErrorRate(impact.after.errorRate) : undefined,
     name: formatImpactName(label, impact),
   };
 };

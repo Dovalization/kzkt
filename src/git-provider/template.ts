@@ -1,3 +1,5 @@
+import { PROJECT_URL } from "@/shared/lib/project";
+
 /** A sensible name, which the person is free to change on GitHub's own form. */
 export const SUGGESTED_REPOSITORY_NAME = "kzkt-designs";
 
@@ -5,11 +7,9 @@ export const SUGGESTED_REPOSITORY_NAME = "kzkt-designs";
  * The gate a new designs repository copies in. The app does not write it into the
  * repository: a workflow file needs the GitHub App's permission for workflows.
  */
-export const TEMPLATE_WORKFLOW_URL =
-  "https://github.com/Dovalization/kzkt/blob/main/designs-template/.github/workflows/kzkt.yml";
+export const TEMPLATE_WORKFLOW_URL = `${PROJECT_URL}/blob/main/designs-template/.github/workflows/kzkt.yml`;
 
-export const TEMPLATE_FOLDER_URL =
-  "https://github.com/Dovalization/kzkt/tree/main/designs-template";
+export const TEMPLATE_FOLDER_URL = `${PROJECT_URL}/tree/main/designs-template`;
 
 /**
  * GitHub's plain form for a new repository. Built from the connection's host, so a

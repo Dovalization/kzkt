@@ -7,14 +7,22 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { sceneHref } from "@/app/scenes";
 import { Canvas } from "@/components/canvas/canvas";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { COMMIT_ACTION } from "@/components/canvas/git-panel-request";
-import { UnreadableFile } from "@/components/designs/unreadable-file";
+import { PageLink } from "@/components/ui/page-message";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast, toNamedMessage } from "@/components/ui/toast";
-import { DesignNotice } from "@/components/workspace/design-notice";
+import {
+  DesignMessage,
+  DesignNotOpened,
+  UnreadableDesign,
+} from "@/components/workspace/design-message";
 import { OneTab } from "@/components/workspace/one-tab";
+import { AppFailure } from "@/shared/errors/app-failure";
+import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
+import { SHARED_STORE } from "@/workspace/local-store";
 import { toDesignLockName } from "@/workspace/storage/design-turn";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
@@ -22,6 +30,7 @@ import { readFile } from "@/workspace/storage/working-tree";
 import { findDesignRepository, isReadableRepository } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
+import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
@@ -48,7 +57,7 @@ type Opened =
   | { kind: "opened"; scene: CanvasScene }
   | { kind: "missing" }
   | { kind: "sealed" }
-  | { kind: "failed"; reason: string }
+  | { kind: "failed"; error: AppError }
   | { kind: "unreadable"; text: string; reason: string };
 
 export function LocalDesign(props: LocalDesignProps) {
@@ -77,6 +86,11 @@ function LocalDesignInTurn({
    */
   const wanted = useSearchParams().get("branch");
   const router = useRouter();
+  const [attemptCount, setAttemptCount] = useState(0);
+  const handleRetry = () => {
+    setOpened({ kind: "reading" });
+    setAttemptCount(attemptCount + 1);
+  };
 
   useEffect(() => {
     const mounted = { isCurrent: true };
@@ -104,15 +118,8 @@ function LocalDesignInTurn({
         return;
       }
 
-      const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
-        (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
-      );
+      const arrival = await ensureOnBranch(workspaceId, repositoryId, branch);
       if (!mounted.isCurrent) return;
-
-      if (arrival instanceof Error) {
-        setOpened({ kind: "failed", reason: arrival.message });
-        return;
-      }
 
       /*
        * A branch this repository does not have is a bad address — a link
@@ -127,7 +134,8 @@ function LocalDesignInTurn({
        */
       if (arrival === "missing") {
         if (wanted === null) {
-          setOpened({ kind: "failed", reason: `This repository has no branch ${branch}.` });
+          const error = toAppError(new AppFailure("branch-missing", { branch }));
+          setOpened({ kind: "failed", error });
           return;
         }
         toast.add({
@@ -183,56 +191,70 @@ function LocalDesignInTurn({
       setOpened({ kind: "opened", scene });
     };
 
-    void open().catch(() => {
-      // A repository this browser does not have. There is nothing to draw, and inventing an empty
-      // design would put a canvas in front of somebody that saves over nothing.
-      if (mounted.isCurrent) setOpened({ kind: "missing" });
+    // Not "missing": the design may well be there, and only the read of it failed.
+    void open().catch((error: unknown) => {
+      if (mounted.isCurrent) setOpened({ kind: "failed", error: readCaughtError(error) });
     });
 
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, design, author, wanted, router]);
+  }, [workspaceId, design, author, wanted, router, attemptCount]);
 
   if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 
+  const isShared = workspaceId === SHARED_STORE.workspaceId;
+  const designsHref = isShared
+    ? sceneHref.localStore(SHARED_STORE.addressSegment)
+    : sceneHref.designs();
+  const allDesigns = (
+    <PageLink href={designsHref} isMain>
+      All designs
+    </PageLink>
+  );
+
   if (opened.kind === "missing") {
     return (
-      <DesignNotice title={`This browser has no design called ${design}.`}>
-        A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
-        or opened this link somewhere else, there is nothing here to show.
-      </DesignNotice>
+      <DesignMessage title="Design not found" fault="missing" action={allDesigns}>
+        <p>
+          <b>{design}</b> is not in this browser.
+        </p>
+        <p>It may have a new name, or be in another browser.</p>
+      </DesignMessage>
     );
   }
 
   if (opened.kind === "sealed") {
     return (
-      <DesignNotice title={`${design} is sealed with an earlier key.`}>
-        This browser can&rsquo;t read it. The server&rsquo;s key has changed. If it changes back,
-        this browser can read it again.
-      </DesignNotice>
+      <DesignMessage title="Could not open the design" fault="node" action={allDesigns}>
+        <p>
+          <b>{design}</b> is locked with an earlier key of the server.
+        </p>
+        <p>It opens again if that key comes back.</p>
+      </DesignMessage>
     );
   }
 
   if (opened.kind === "unreadable") {
     const fileName = toDesignPath(design);
     return (
-      <main className="flex h-full items-center justify-center p-8">
-        <UnreadableFile
-          title={`${design} could not be read.`}
-          reason={opened.reason}
-          fileName={fileName}
-          text={opened.text}
-        />
-      </main>
+      <UnreadableDesign
+        name={design}
+        fileName={fileName}
+        text={opened.text}
+        reason={opened.reason}
+      />
     );
   }
 
   if (opened.kind === "failed") {
     return (
-      <DesignNotice title={`Could not open ${design}.`}>
-        {opened.reason} Reload to try again.
-      </DesignNotice>
+      <DesignNotOpened
+        design={design}
+        error={opened.error}
+        designsHref={designsHref}
+        onRetry={handleRetry}
+      />
     );
   }
 

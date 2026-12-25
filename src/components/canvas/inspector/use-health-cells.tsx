@@ -11,15 +11,14 @@ import {
 
 import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { findStatusExplanation } from "@/board/status-explanations";
-import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import {
+  capitaliseLabel,
   formatErrorRate,
   formatFactor,
   formatLatency,
   formatRps,
-  formatUtilisation,
   isVisibleChange,
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -33,7 +32,7 @@ import {
   formatPastCeiling,
 } from "../headroom-range-words";
 import { components } from "../registry";
-import { useSolveInput } from "../solution-provider";
+import { useSolution, useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { findTakenWithIt } from "./blast-radius";
 import { CauseLine, formatCause, NodeCauseSentence, toNodeCauseWords } from "./cause-line";
@@ -50,8 +49,8 @@ import {
   formatTakenName,
   type ImpactOutcome,
 } from "./health-card-words";
-import { PanelFooter, PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
-import { FAILING_LABEL, STATUS_LABEL } from "./status";
+import { PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
+import { FAILING_LABEL, NEVER_SETTLES_LABEL, STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { ClassAboveItsLimit } from "./status";
@@ -76,8 +75,13 @@ export interface HealthCellsInput {
   failedShare: string | undefined;
   /** Why the node has this status, when the figure beside it does not say so. */
   cause: NodeCause | undefined;
+  /** Why the node's figures have no end value, on a loop whose load never settles. */
+  neverSettlesReason?: string | undefined;
   blastRadius: BlastRadiusWork;
 }
+
+/** What the status cell alone is made of. */
+export type NowCellInput = Omit<HealthCellsInput, "blastRadius">;
 
 interface StatusDetailInput {
   status: NodeStatus;
@@ -90,9 +94,6 @@ interface StatusDetailInput {
 }
 
 export interface StatusLimits {
-  utilisation: number;
-  /** Where it starts to shed, as a share. Absent when it sheds nothing before it saturates. */
-  shedAbove: number | undefined;
   /** Where a stated rate limit starts to refuse, as a sentence. */
   rateLimitNote: string | undefined;
   classesAboveTheirLimit: readonly ClassAboveItsLimit[];
@@ -119,6 +120,7 @@ const CEILING_FACTOR = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 const CEILING = formatFactor(CEILING_FACTOR);
 const NO_LIMIT_REACHED = "no limit reached";
 const AT_ITS_LIMIT_NOW = "at its limit now";
+const AT_ITS_LIMIT = "at its limit";
 
 /** "concurrency limit at 2.25×". A node that sheds refuses past its threshold. */
 const formatLimitAnswer = (status: NodeStatus, figure: string): string => {
@@ -162,8 +164,8 @@ const getStatusMeaning = (status: NodeStatus, cause: NodeCause | undefined): str
 };
 
 /**
- * The panel of the status: the utilisation, what the status means, and the cause with its node
- * inline. The bar above it shows where the node sheds, so no row repeats the thresholds.
+ * The panel of the status: what the status means, and the cause with its node inline. Its title
+ * bar has the utilisation, and the bar above shows where the node sheds.
  */
 const buildStatusDetail = ({
   status,
@@ -182,16 +184,10 @@ const buildStatusDetail = ({
     );
   }
 
-  const { utilisation, shedAbove, rateLimitNote, classesAboveTheirLimit } = limits;
-  const utilisationText = formatUtilisation(utilisation, shedAbove);
+  const { rateLimitNote, classesAboveTheirLimit } = limits;
   const meaning = failure ? FAILING_MEANING : (explanation ?? getStatusMeaning(status, cause));
-  const utilisationTone = getStatusTone(status);
   return (
     <>
-      <PanelRow
-        label="Utilisation"
-        value={<span className={utilisationTone}>{utilisationText}</span>}
-      />
       {failure && <PanelRow label="Errors" value={failure} />}
       <PanelLine>{meaning}</PanelLine>
       {causeSentence}
@@ -203,7 +199,7 @@ const buildStatusDetail = ({
   );
 };
 
-const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
+const buildNowCell = (input: NowCellInput): HealthCellWords => {
   const tone = STATUS_COLOUR[input.status];
   const figureTone = getStatusTone(input.status);
   const figure = input.hasNoAnswers ? (
@@ -221,14 +217,13 @@ const buildNowCell = (input: HealthCellsInput): HealthCellWords => {
     figure,
     caption: input.hasNoAnswers ? "utilisation" : input.statusValue.split(" ").slice(1).join(" "),
     name: `${input.statusLabel}, ${value}`,
-    heading: <span className={figureTone}>{input.statusLabel}</span>,
   };
 };
 
 /** The status with its cause under it, and "Failing" in place of a quiet one when requests fail. */
 const withCause = (
   now: HealthCellWords,
-  { failedShare, cause, status, limits }: HealthCellsInput,
+  { failedShare, cause, status, limits, neverSettlesReason }: NowCellInput,
   design: Design,
   explanation: string | undefined,
 ): HealthCellWords => {
@@ -236,7 +231,8 @@ const withCause = (
     <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{failedShare}</span>
   );
   const causeWords = cause && toNodeCauseWords(cause);
-  const name = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
+  const failedName = failedShare ? `${FAILING_LABEL}, ${failedShare} errors` : now.name;
+  const name = neverSettlesReason ? `${NEVER_SETTLES_LABEL}. ${neverSettlesReason}` : failedName;
 
   return {
     ...now,
@@ -246,7 +242,13 @@ const withCause = (
       tone: STATUS_COLOUR.saturated,
       figure: failure,
       caption: "errors",
-      heading: <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{FAILING_LABEL}</span>,
+    }),
+    ...(neverSettlesReason && {
+      label: NEVER_SETTLES_LABEL,
+      isFailing: true,
+      tone: STATUS_COLOUR.saturated,
+      figure: renderMuted("—"),
+      caption: "",
     }),
     name: causeWords ? `${name}, ${formatCause(causeWords, design)}` : name,
     cause: causeWords && <CauseLine {...causeWords} />,
@@ -255,25 +257,39 @@ const withCause = (
 };
 
 interface HeadroomPanelWords {
-  holdsAt: number;
+  trafficNowRps: number | undefined;
+  /** The traffic that the node meets its limit at, or nothing when the ladder found none. */
+  limitRps: number | undefined;
   cause: string | undefined;
-  trafficRps: number | undefined;
-  footer: string | undefined;
+  /** The tone of today's traffic, when the node is past its limit already. */
+  trafficTone: string | undefined;
 }
 
-const buildHeadroomDetail = ({ holdsAt, cause, trafficRps, footer }: HeadroomPanelWords) => {
-  const holdsAtText = formatFactor(holdsAt);
-  const trafficText = trafficRps === undefined ? undefined : `${formatRps(trafficRps)} rps`;
+const formatRpsWithUnit = (rps: number): string => `${formatRps(rps)} rps`;
+
+const buildHeadroomDetail = ({
+  trafficNowRps,
+  limitRps,
+  cause,
+  trafficTone,
+}: HeadroomPanelWords) => {
+  const trafficText = trafficNowRps === undefined ? undefined : formatRpsWithUnit(trafficNowRps);
+  const limitText = limitRps === undefined ? `None up to ${CEILING}` : formatRpsWithUnit(limitRps);
+  const causeText = cause && capitaliseLabel(cause);
   return {
     detail: (
       <>
-        {holdsAt > 0 && <PanelRow label="Holds at" value={holdsAtText} />}
-        {cause && <PanelRow label="What happens" value={cause} isWords />}
-        {trafficText && <PanelRow label="Traffic" value={trafficText} />}
-        {footer && <PanelFooter>{footer}</PanelFooter>}
+        {trafficText && (
+          <PanelRow
+            label="Traffic now"
+            value={<span className={trafficTone}>{trafficText}</span>}
+          />
+        )}
+        <PanelRow label="Its limit" value={limitText} isWords={limitRps === undefined} />
+        {causeText && <PanelRow label="What gives way" value={causeText} isWords />}
       </>
     ),
-    detailKey: [holdsAt, cause, trafficRps, footer].join("|"),
+    detailKey: [trafficNowRps, limitRps, cause, trafficTone].join("|"),
   };
 };
 
@@ -284,7 +300,7 @@ const buildHeadroomDetail = ({ holdsAt, cause, trafficRps, footer }: HeadroomPan
 const buildNoHeadroomCell = (
   status: NodeStatus,
   point: BreakingPoint,
-  range: HeadroomRange,
+  trafficNowRps: number | undefined,
 ): SettledHeadroomCell => {
   const caption = formatHeadroomCause(point.status);
   const { figure, spokenFigure } = formatAtMostBase(BASE_FACTOR);
@@ -296,11 +312,12 @@ const buildNoHeadroomCell = (
   const { detail, detailKey } = isDown
     ? { detail: <PanelLine>{DOWN_HEADROOM_LINE}</PanelLine>, detailKey: DOWN_HEADROOM_LINE }
     : buildHeadroomDetail({
-        holdsAt: range.lowerFactor,
+        trafficNowRps,
+        limitRps: point.offeredRps,
         cause: caption,
-        trafficRps: undefined,
-        footer: formatHeadroomFooter(point),
+        trafficTone: figureTone,
       });
+  const footer = isDown ? undefined : formatHeadroomFooter(point);
   return {
     cell: {
       kind: "headroom",
@@ -309,8 +326,11 @@ const buildNoHeadroomCell = (
       figure: shownFigure,
       caption,
       name: caption ? `${name}, ${caption}` : name,
-      heading: <span className={figureTone}>No headroom</span>,
       detail,
+      panelFigure: AT_ITS_LIMIT,
+      isPanelFigureWords: true,
+      panelTone: tone,
+      ...(footer && { footer }),
       answer: AT_ITS_LIMIT_NOW,
     },
     detailKey,
@@ -327,6 +347,7 @@ interface CellWait {
 function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): HealthCellWords {
   const headroom = useHeadroom();
   const point = headroom.points?.find((candidate) => candidate.nodeId === nodeId);
+  const trafficNowRps = useSolution().nodes[nodeId]?.offeredRps;
   const range = headroom.nodeRanges.get(nodeId) ?? NO_SOLVES_YET;
 
   // The ladder ignores the slider, so a node can already be past the limit that its factor names.
@@ -338,10 +359,10 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
     if (!point) {
       const { figure, spokenFigure } = formatPastCeiling(CEILING_FACTOR);
       const { detail, detailKey } = buildHeadroomDetail({
-        holdsAt: 0,
+        trafficNowRps,
+        limitRps: undefined,
         cause: undefined,
-        trafficRps: headroom.ceilingRung?.nodes[nodeId]?.offeredRps,
-        footer: formatPastCeilingFooter(CEILING_FACTOR),
+        trafficTone: undefined,
       });
       return {
         cell: {
@@ -354,29 +375,27 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
           spokenAnswer: isPastItsLimitNow
             ? `${AT_ITS_LIMIT_NOW}, no limit up to ${CEILING}`
             : undefined,
-          heading: (
-            <>
-              Headroom{" "}
-              <SpokenFigure figure={figure} spokenFigure={spokenFigure} className="font-semibold" />
-            </>
-          ),
           detail,
+          panelFigure: figure,
+          footer: formatPastCeilingFooter(CEILING_FACTOR),
         },
         detailKey,
         failsToday: false,
       };
     }
 
-    if (failsAtBaseTraffic(range)) return buildNoHeadroomCell(status, point, range);
+    if (failsAtBaseTraffic(range)) return buildNoHeadroomCell(status, point, trafficNowRps);
 
     const figure = formatFactor(point.atTrafficFactor);
     const caption = formatHeadroomCause(point.status);
+    const pastLimitTone = isPastItsLimitNow ? STATUS_COLOUR[status] : undefined;
     const { detail, detailKey } = buildHeadroomDetail({
-      holdsAt: range.lowerFactor,
+      trafficNowRps,
+      limitRps: point.offeredRps,
       cause: caption,
-      trafficRps: point.offeredRps,
-      footer: formatHeadroomFooter(point),
+      trafficTone: pastLimitTone && TEXT_TONE[pastLimitTone],
     });
+    const footer = formatHeadroomFooter(point);
 
     return {
       cell: {
@@ -389,13 +408,11 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
         spokenAnswer: isPastItsLimitNow
           ? `${AT_ITS_LIMIT_NOW}, ${formatLimitAnswer(point.status, figure)}`
           : undefined,
-        heading: (
-          <>
-            Headroom{" "}
-            <SpokenFigure figure={figure} spokenFigure={figure} className="font-semibold" />
-          </>
-        ),
         detail,
+        panelFigure: isPastItsLimitNow ? AT_ITS_LIMIT : figure,
+        isPanelFigureWords: isPastItsLimitNow,
+        panelTone: pastLimitTone,
+        ...(footer && { footer }),
       },
       detailKey,
       failsToday: false,
@@ -423,7 +440,6 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       isFigureWide: true,
       caption: undefined,
       name: `Headroom: ${TRYING_WORDS}`,
-      heading: "Headroom",
       announcement: "Updating headroom",
       answer: <WorkingSweep />,
       spokenAnswer: TRYING_WORDS,
@@ -439,7 +455,6 @@ function useHeadroomCell(nodeId: string, status: NodeStatus, wait: CellWait): He
       figure: undefined,
       caption: undefined,
       name: "Headroom",
-      heading: "Headroom",
     };
   }
 
@@ -463,7 +478,9 @@ function OutcomeValue({ outcome }: { outcome: ImpactOutcome }) {
         )}
         {showsStatus && outcome.errors && <span className="text-muted-foreground-subtle"> · </span>}
         {outcome.errors && (
-          <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>{outcome.errors}</span>
+          <span className={TEXT_TONE[STATUS_COLOUR.saturated]}>
+            <span className="font-mono">{outcome.errors}</span> errors
+          </span>
         )}
       </span>
       <span className="sr-only">{outcome.name}</span>
@@ -513,7 +530,6 @@ function useBlastRadiusCell(
       figure: renderMuted("—"),
       caption: undefined,
       name: "If this dies: not checked, it has no capacity of its own",
-      heading: "If this dies",
       detail: <PanelLine>Not checked: it has no capacity of its own.</PanelLine>,
     };
   }
@@ -533,7 +549,6 @@ function useBlastRadiusCell(
       isFigureWide: true,
       caption: undefined,
       name: "If this dies: checking what breaks",
-      heading: "If this dies",
       announcement: wait.isShown ? "Checking what breaks" : undefined,
       answer: wait.isShown && <WorkingSweep />,
       spokenAnswer: "checking what breaks",
@@ -554,8 +569,12 @@ function useBlastRadiusCell(
       isFigureWide: true,
       caption: undefined,
       name,
-      heading: "Nothing else goes down",
-      detail: <WholeDesignChanges comparison={comparison} />,
+      detail: (
+        <>
+          <PanelLine>Nothing else goes down.</PanelLine>
+          <WholeDesignChanges comparison={comparison} />
+        </>
+      ),
       announcement: name,
       answer: "nothing else goes down",
     };
@@ -566,7 +585,7 @@ function useBlastRadiusCell(
   const tone = STATUS_COLOUR.saturated;
   const name = formatTakenName(taken.length);
   const goesDown = taken.length === 1 ? "node goes down" : "nodes go down";
-  const { counted, verb } = formatTakenHeading(taken.length);
+  const { counted } = formatTakenHeading(taken.length);
   const shownOutcomes = taken.slice(0, IMPACT_ROWS_SHOWN).map((impact) => ({
     nodeId: impact.nodeId,
     outcome: describeImpactOutcome(getNodeDisplayName(impact.nodeId, design, components), impact),
@@ -586,15 +605,13 @@ function useBlastRadiusCell(
       </>
     ),
     spokenAnswer: `${count} ${goesDown}`,
-    heading: (
+    panelFigure: (
       <>
-        If this dies,{" "}
-        <span className={TEXT_TONE[tone]}>
-          <span className="font-mono">{count}</span> {counted}
-        </span>{" "}
-        {verb}
+        <span className="font-mono">{count}</span> {counted}
       </>
     ),
+    isPanelFigureWords: true,
+    panelTone: tone,
     detail: (
       <>
         {shownOutcomes.map(({ nodeId, outcome }) => (
@@ -602,6 +619,7 @@ function useBlastRadiusCell(
             key={nodeId}
             label={<SubjectLink subject={{ kind: "node", nodeId }} />}
             value={<OutcomeValue outcome={outcome} />}
+            isWords
           />
         ))}
         {hiddenCount > 0 && (
@@ -656,16 +674,22 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
   };
 }
 
-/** The words of the three cells of a node's health card. */
-export function useHealthCells(input: HealthCellsInput): HealthCells {
+/** The cell of the status, for the card of a node link, which has no headroom to work out. */
+export function useNowCell(input: NowCellInput): HealthCellWords {
   const { design } = useSolveInput();
   const findings = useFindings();
+  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
+
+  return withCause(buildNowCell(input), input, design, explanation);
+}
+
+/** The words of the three cells of a node's health card. */
+export function useHealthCells(input: HealthCellsInput): HealthCells {
   const { headroomWait, diesWait } = useCellWaits(input.blastRadius);
   const headroom = useHeadroomCell(input.nodeId, input.status, headroomWait);
   const dies = useBlastRadiusCell(input.nodeId, input.blastRadius, diesWait);
 
-  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
-  const now = withCause(buildNowCell(input), input, design, explanation);
+  const now = useNowCell(input);
 
   return { cells: [now, headroom, dies] };
 }

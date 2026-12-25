@@ -548,11 +548,16 @@ export function attachViewportControls({
     const [edgeId] = selection.edges;
     const showing = buildCurrentBoardShowing();
     const hasNodeMark = nodeId !== undefined && showing.badgeGroupCounts?.has(nodeId) === true;
-    const hit: Hit | undefined = hasNodeMark
-      ? { kind: "badgeGroup", nodeId, index: 0 }
-      : edgeId === undefined
+    // Enter on an edge with an issue opens the panel of its mark, which has the fix.
+    const hasEdgeIssueMark =
+      edgeId !== undefined && edgeBadges().get(edgeId)?.includes("finding") === true;
+    const edgeHit: Hit | undefined =
+      edgeId === undefined
         ? undefined
-        : { kind: "edge", edgeId };
+        : hasEdgeIssueMark
+          ? { kind: "edgeBadge", edgeId, badge: "finding" }
+          : { kind: "edge", edgeId };
+    const hit: Hit | undefined = hasNodeMark ? { kind: "badgeGroup", nodeId, index: 0 } : edgeHit;
     if (!hit) return;
 
     event.preventDefault();
