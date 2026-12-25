@@ -235,8 +235,6 @@ function CountPopover({ count, noun, title, icon, children }: CountPopoverProps)
         }
         buttonLabel={`${String(count)} ${noun}`}
         popoverLabel={title}
-        side="top"
-        sideOffset={10}
         popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
       >
         <PanelCard>
