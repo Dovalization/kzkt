@@ -498,6 +498,25 @@ describe("importManifests gives the client one front door (A50)", () => {
     expect(entry).not.toHaveProperty("provenance");
   });
 
+  describe("with an Ingress that has a default backend", () => {
+    const withDefault = (ingress: string, name: string) =>
+      ingress.replace("spec:\n", `spec:\n  defaultBackend:\n    service:\n      name: ${name}\n`);
+    const documents = [service("worker"), service("api", { WORKER_ADDR: "worker:8080" })];
+    const listDoors = (ingress: string) => {
+      const design = imported(...documents, service("admin"), ingress);
+      return clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId));
+    };
+
+    it("enters there where no rule names a Service", () => {
+      const [head = ""] = ingressTo("unused").split("  rules:");
+      expect(listDoors(withDefault(head, "admin"))).toEqual(["admin"]);
+    });
+
+    it("enters at the Service of a rule, where one names it", () => {
+      expect(listDoors(withDefault(ingressTo("worker"), "admin"))).toEqual(["worker"]);
+    });
+  });
+
   it.each(["LoadBalancer", "NodePort"])(
     "enters at the workload behind a Service of type %s, with no mark",
     (type) => {

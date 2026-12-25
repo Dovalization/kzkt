@@ -70,10 +70,16 @@ const K8sService = z.object({
   }),
 });
 
+const K8sBackend = z.object({
+  service: z.object({ name: z.string() }).optional(),
+});
+
 const K8sIngress = z.object({
   kind: z.literal("Ingress"),
   metadata: K8sMetadata,
   spec: z.object({
+    /** Where a request goes that no rule takes. */
+    defaultBackend: K8sBackend.optional(),
     rules: z
       .array(
         z.object({
@@ -82,11 +88,7 @@ const K8sIngress = z.object({
             .object({
               paths: z.array(
                 z.object({
-                  backend: z
-                    .object({
-                      service: z.object({ name: z.string() }).optional(),
-                    })
-                    .optional(),
+                  backend: K8sBackend.optional(),
                 }),
               ),
             })
