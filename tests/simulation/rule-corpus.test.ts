@@ -347,7 +347,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "capacity.full",
+    ruleId: "capacity.at-limit",
     repair: "add replicas to the store",
     trips: {
       design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
@@ -1108,11 +1108,11 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
   });
 
-  it("capacity.full: nothing until a node is full", () => {
-    expect(firedOn(chain(6, 1), 1)).not.toContain("capacity.full");
+  it("capacity.at-limit: nothing until a node is full", () => {
+    expect(firedOn(chain(6, 1), 1)).not.toContain("capacity.at-limit");
   });
 
-  it("capacity.full: fires on a saturated store behind a caller whose pool never binds", () => {
+  it("capacity.at-limit: fires on a saturated store behind a caller whose pool never binds", () => {
     // 2,048 threads a replica on the api, so it sends the store all of its
     // traffic and the store saturates.
     const wideCaller = design(
@@ -1120,7 +1120,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(wideCaller, 8)).toContain("capacity.full");
+    expect(firedOn(wideCaller, 8)).toContain("capacity.at-limit");
   });
 
   it("thread-pool-full: fires on a busy service too, one rule for one state", () => {

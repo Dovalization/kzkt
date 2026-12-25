@@ -137,7 +137,7 @@ describe("what a fix does to the issue of its window", () => {
 
   it("says why the new size is enough, at the foot of the window", async () => {
     const dialog = await openStarter("ingest.write-path", {
-      ruleId: "capacity.full",
+      ruleId: "capacity.at-limit",
       trafficFactor: 8,
     });
 

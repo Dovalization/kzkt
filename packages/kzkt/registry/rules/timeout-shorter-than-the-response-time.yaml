@@ -1,7 +1,6 @@
 schema: kzkt/rule@1
 id: timeout.shorter-than-the-response-time
 severity: error
-introducedIn: "0.4.0"
 title: Timeout shorter than the response time
 
 message: >-

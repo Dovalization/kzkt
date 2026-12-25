@@ -1,10 +1,10 @@
 schema: kzkt/rule@1
-id: capacity.full
+id: capacity.at-limit
 severity: error
-title: Full node that refuses requests
+title: Node at its limit
 
 message: >-
-  This node is full, so it refuses a part of its requests.
+  This node is at its limit, so it refuses part of its requests.
 
 meaning: >-
   Each request above what the node can take fails at once.

@@ -62,7 +62,7 @@ type Story = StoryObj<typeof meta>;
 
 const RETRY = "retry.without-timeout";
 const ONE_REPLICA = "spof.single-instance-store";
-const FULL_TARGET = "capacity.full";
+const FULL_TARGET = "capacity.at-limit";
 const FULL_FLEET = "scale.fixed-fleet-saturated";
 const FAN_OUT = "fan-out.into-loaded-dependency";
 const BREAKER = "circuit-breaker.would-be-tripping";

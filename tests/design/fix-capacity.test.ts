@@ -307,8 +307,8 @@ describe("how far a search looks", () => {
   });
 });
 
-describe("a full node that refuses requests", () => {
-  const RULE_ID = "capacity.full";
+describe("a node at its limit", () => {
+  const RULE_ID = "capacity.at-limit";
   const solveAfter = (loaded: Loaded) => {
     const { design } = applyCommand(loaded.design, resolveOn(RULE_ID, loaded));
     return findingOf(RULE_ID, { ...loaded, design });

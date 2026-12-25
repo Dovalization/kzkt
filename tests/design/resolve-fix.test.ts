@@ -988,8 +988,8 @@ describe("resolveFixForFinding", () => {
     ]);
   });
 
-  it("capacity.full: sizes a full sql-store until it refuses nothing", () => {
-    const rule = ruleFor("capacity.full");
+  it("capacity.at-limit: sizes a full sql-store until it refuses nothing", () => {
+    const rule = ruleFor("capacity.at-limit");
     const design: Design = {
       title: "One full node",
       nodes: [

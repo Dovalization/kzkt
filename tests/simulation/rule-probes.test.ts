@@ -404,7 +404,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "a timeout",
   },
   {
-    ruleId: "capacity.full",
+    ruleId: "capacity.at-limit",
     fires: storeBehindApp("sql-store", reads(8000)),
     nearMiss: storeBehindApp("sql-store", reads(8000), 4),
     nearMissLabel: "4 replicas",

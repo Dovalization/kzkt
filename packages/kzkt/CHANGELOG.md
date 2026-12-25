@@ -5,7 +5,7 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
-- **A full node is an error.** A new rule, `capacity.full`, fires on each node of any kind that
+- **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool
   full" and "Store limited by a hot shard" were warnings and are errors. Both new rules block in this
@@ -20,10 +20,10 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The starters and the template give their calls a timeout**, the value that the fix of the board
   suggests, rounded up. The calls of a client and of "The checkout that retries itself down" have none. A call
   that reaches its timeout fails, so error rates under heavy traffic can be higher than before.
-- **Two new rules, which report and do not block in this version.**
-  `timeout.shorter-than-the-response-time` fires where 1 call in 20 or more reaches its timeout and
-  the target is healthy. `scale.little-capacity-left` warns on a healthy node above 80% of its
-  capacity that cannot grow.
+- **Two new rules.** `timeout.shorter-than-the-response-time` is an error where 1 call in 20 or more
+  reaches its timeout and the target is healthy. It blocks in this version, so a build can go red
+  with no change to the design. `scale.little-capacity-left` warns on a healthy node above 80% of
+  its capacity that cannot grow, and does not block in this version.
 - **A full thread pool has one rule, `service.thread-pool-full`.** `service.thread-pool-full-utilisation-low` and
   `service.thread-pool-full-near-capacity` are now part of it, and an `ignore` list that names
   either of them keeps its effect. The rule of 0.3.0 that did not block now blocks with
