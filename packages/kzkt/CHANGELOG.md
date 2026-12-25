@@ -93,6 +93,21 @@ rule fires on says so here, because a build can go red with no change to the des
 - **`kzkt fmt` does not write through a symbolic link that leads out of the folder.** It names the
   file and exits 1 where the file needed a change. It wrote to the file at the other end before. A
   link that stays in the folder works as before, and so do `check` and `fmt --check`.
+- **The order of the nodes in a design file changes no figure.** Where two callers waited for the
+  threads of one full service, the first in the file got them. `kzkt solve` and the rules now give
+  one answer for each order.
+- **A loop of calls with no timeout is named where its calls multiply too.** The latency of such a
+  design was `null` or a very large number, and the only issue was about the load. It is now the
+  wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
+- **"Load never settles" names the store whose copies are full.** It left out the work that a write
+  puts on each copy, so it could name a node that was not busy.
+- **A `timeoutMs` of 0 or less is no timeout everywhere.** The error rate read it so, and the
+  latency read it as a call that takes no time, so a full service could look healthy to its caller.
+  The figures are now those of the same call with no timeout. The rules agree: "Retries with no
+  timeout" fires on a `timeoutMs` of 0, so `kzkt check` can fail where it passed before.
+- **A fleet with a scaler that is declared at 0 replicas is not `down` while it answers.** Its status
+  now comes from the replicas that the scaler runs. A rule that asks for a status can change its
+  answer for such a node.
 
 ## 0.3.0 (2026-12-16)
 

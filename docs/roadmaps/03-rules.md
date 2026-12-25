@@ -280,7 +280,8 @@ is how you get a hot shard.
 
 **`hasTimeout` reads emptiness, not falsiness.** A timeout of `0` is still a timeout, and
 reading it as absent would make the one rule about missing timeouts miss the tightest one
-anybody could set.
+anybody could set. _(Reversed on 2026-12-25: the solver reads 0 or less as a caller that waits
+forever, so the rules do too. MODEL.md §8 item 45.)_
 
 Also, `satisfies(undefined, …)` is always false. That matters most for `utilisation`, which is
 absent for a node the solver did not reach: "no number" has to read as _this rule has nothing

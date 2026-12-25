@@ -872,6 +872,100 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * the p99 of n1 in the plain bench tree at twice its traffic.
  *
  * The product owner signed off on 2026-12-21.
+ *
+ * ── The order of the nodes in the file changes no figure (signed off 2026-12-25) ──
+ *
+ * Where two callers want one thread of a full pool, the solve gives it to the
+ * first. So the order of `design.nodes` decided which of them was served. The
+ * solve now reads the nodes and the edges in the order of their ids. MODEL.md §8
+ * item 43.
+ *
+ * What moved: 143 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic. 453 of the 24,000 depended on the order before, and none does now.
+ * Two callers of a pool of 8 threads, at 400 rps, served 36 and 183 rps in one
+ * order and 183 and 36 rps in the other. They serve 36 and 183 rps in both. The
+ * repair does not make the split even, which it is in truth.
+ *
+ * Of the 143, 4 settled before and do not now, and 5 settle now and did not before.
+ * In each of them the order by id is another path of the rounds.
+ *
+ * Nothing in this file moved. In 23,660 solves of the starters, the one-edit
+ * designs and the bench trees, some figures moved in their last bits only. The
+ * most is 1.1 × 10⁻¹³ relative, on an error rate of 0.1%, which is 10⁻¹⁶. The
+ * nodes, the edges and the names in a finding keep the order of the file.
+ *
+ * The product owner signed off on 2026-12-25.
+ *
+ * ── A cycle whose calls multiply shows the wait of one lap (signed off 2026-12-25) ──
+ *
+ * A cycle with no timeout has no end to its wait. The solve said so only where the
+ * load settled. Where the calls of the cycle multiply, the load does not settle
+ * either, and the wait of 64 rounds went on the board: Infinity, NaN or millions
+ * of years. Such a cycle now gives the wait of one lap, and the finding
+ * "Synchronous cycle with no timeout". MODEL.md §8 item 49.
+ *
+ * What moved: 108 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic. None of them settles, before or after. 10 had a figure that was not
+ * finite, and none has now. In one of them the p99 of the system was Infinity, and
+ * it is 843 ms.
+ *
+ * Nothing in this file moved, and none of 23,660 solves of the starters, the
+ * one-edit designs and the bench trees.
+ *
+ * The product owner signed off on 2026-12-25.
+ *
+ * ── A solve that does not settle names the store whose copies are full (signed off 2026-12-25) ──
+ *
+ * The finding names the node that is the furthest above its rate. The search for
+ * it left out the write charge, the work of a write on each copy of a store. So a
+ * store that its writes filled was passed over, and the finding named a node that
+ * stood still. MODEL.md §8 item 61.
+ *
+ * What moved: the node that the finding names, in 22 of 24,000 solves of 4,000
+ * random designs, at 0.5 to 16 times the traffic. No figure moved, in those, in
+ * this file, or in 23,660 solves of the starters, the one-edit designs and the
+ * bench trees.
+ *
+ * The product owner signed off on 2026-12-25.
+ *
+ * ── A timeout of 0 or less is no timeout (signed off 2026-12-25) ──
+ *
+ * The solver read such a timeout as a caller that waits forever in the error rate,
+ * and as a wait of 0 or less in the latency. So a full service looked healthy to
+ * its caller. Both now read one function, `getTimeoutMs`, and so do the rules, so
+ * `retry.without-timeout` fires on a timeout of 0. MODEL.md §8 item 45.
+ *
+ * What moved: 863 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic, each with such a timeout. 260 had a wait below 0. One design settled
+ * before at each of its six levels of traffic, and it does not settle now. Each design with
+ * a timeout of 0 now gives the figures of the same design with none, to the bit.
+ * An app server that calls one with 2 replicas, with a timeout of 0:
+ *   traffic   caller p50, before / now   status, before / now
+ *   100 rps       12 / 24 ms             healthy / healthy
+ *   1,500 rps     12 / 38 ms             healthy / healthy
+ *   1,700 rps     12 / 1,596 ms          healthy / queueing
+ *
+ * Nothing in this file moved, and none of 23,660 solves of the starters, the
+ * one-edit designs and the bench trees. No shipped design has such a timeout.
+ *
+ * The product owner signed off on 2026-12-25, the rule and the field with it.
+ *
+ * ── A scaled fleet reads its status from the replicas that run (signed off 2026-12-25) ──
+ *
+ * A fleet with a scaler, declared at 0 replicas, read `down` while its scaler ran
+ * replicas and it answered. The status read the replicas of the design. It now
+ * reads the ones that run, as the utilisation does. MODEL.md §8 item 41, its
+ * second half.
+ *
+ * What moved: one word, the status of such a fleet, in 960 of 24,000 solves of
+ * 4,000 random designs, at 0.5 to 16 times the traffic. An app server declared at
+ * 0 with a scaler up to 8 runs 4 replicas at 2,000 rps, and reads `healthy` where
+ * it read `down`. At 9,000 rps it reads `saturated`.
+ *
+ * No figure moved, in those, in this file, or in 23,660 solves of the starters, the
+ * one-edit designs and the bench trees. No shipped design declares 0 replicas.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();

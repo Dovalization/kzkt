@@ -429,6 +429,8 @@ silence.
   `helm template`.
 - Each workload becomes a node of the matching kind. For example, a PostgreSQL `StatefulSet`
   becomes a SQL store, not a service.
+- Each `Ingress` that sends requests to a workload becomes a load balancer between the client and
+  that workload. It takes the figures of the component, and the design says that the import chose it.
 - The replica count comes from the manifest. The range of an autoscaler comes from its
   `HorizontalPodAutoscaler`.
 

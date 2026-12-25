@@ -6,7 +6,7 @@ import {
   sumRpsAt,
 } from "./by-request-class";
 import { type ServedIteration, serveIteration } from "./ceiling";
-import { getCapacityAt, sumConformingRpsAt } from "./design-index";
+import { getCapacityAt, getChargedRpsAt, sumConformingRpsAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
 import {
@@ -451,11 +451,17 @@ export const getDivergence = (
 
     // At the load it is actually carrying, so a node whose policy grew it is
     // not reported as the one that diverged when it was the only one keeping up.
-    const offeredHere = sumRpsAt(nodeId, offered);
-    const capacity = getCapacityAt(entry, sumConformingRpsAt(entry, nodeId, offered));
+    const conformingRps = sumConformingRpsAt(entry, nodeId, offered);
+    const capacity = getCapacityAt(entry, conformingRps);
     if (capacity.effectiveRps <= 0) return 0;
 
-    const utilisation = offeredHere / capacity.effectiveRps;
+    const chargedRps = getChargedRpsAt(
+      entry,
+      getRatesAt(nodeId, offered),
+      designIndex.writeRequestClassIds,
+      conformingRps,
+    );
+    const utilisation = chargedRps / capacity.effectiveRps;
     return utilisation >= 1 ? utilisation : 0;
   });
 
@@ -832,6 +838,19 @@ const STORM_FACTOR = 20;
  */
 export type SolveStart = "calm" | "storm";
 
+/**
+ * Whether each lap multiplies the wait of a cycle, so that nothing limits it. A lap in each round adds
+ * at most one lap to the wait, and a wait past that many laps grew faster.
+ */
+const hasEndlessWait = (last: IterationFacts, oneLap: IterationFacts): boolean =>
+  last.cycleNodeIds.some((nodeId) => {
+    const oneLapMs = getRatesAt(nodeId, oneLap.latencyByNodeRequestClass);
+    return [...getRatesAt(nodeId, last.latencyByNodeRequestClass)].some(
+      ([requestClassId, latencyMs]) =>
+        !(latencyMs <= MAX_ITERATIONS * (oneLapMs.get(requestClassId) ?? 0)),
+    );
+  });
+
 export function propagate(
   declaredIndex: DesignIndex,
   entries: Map<string, RequestClassRates>,
@@ -863,7 +882,27 @@ export function propagate(
     ceilingSearchRoots,
     lastServed,
   } = settleInPasses(declaredIndex, entries, requestClassIds, start);
-  const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
+  const serveFrom = (previous: typeof seeds) =>
+    serveIteration(
+      designIndex,
+      result.offered,
+      entries,
+      requestClassIds,
+      previous,
+      ceilingSearchRoots,
+    );
+  // The settled seeds, so a re-entry in this last walk reads what the
+  // iteration converged on rather than the zero it started from — UNLESS it
+  // never converged, in which case the seeds are a multiple of the iteration
+  // cap rather than an answer, and one trip round the loop is the honest
+  // floor to report beside a finding that says the wait is unbounded.
+  const lastSeeds = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
+  const lastServe = lastServed ?? serveFrom(lastSeeds);
+  const { cycleNodeIds: lastCycleNodeIds } = lastServe.facts;
+  const canBeEndless = result.status !== "converged" && lastCycleNodeIds.length > 0;
+  const oneLapServe = canBeEndless && lastSeeds ? serveFrom(undefined) : undefined;
+  const isEndless = oneLapServe !== undefined && hasEndlessWait(lastServe.facts, oneLapServe.facts);
+  const previous = isEndless ? undefined : lastSeeds;
   const {
     served,
     ceilings,
@@ -878,25 +917,13 @@ export function propagate(
       cycleNodeIds,
       fullPoolNodeIds,
     },
-    // The settled seeds, so a re-entry in this last walk reads what the
-    // iteration converged on rather than the zero it started from — UNLESS it
-    // never converged, in which case the seeds are a multiple of the iteration
-    // cap rather than an answer, and one trip iteration the loop is the honest
-    // floor to report beside a finding that says the wait is unbounded.
-  } = lastServed ??
-  serveIteration(
-    designIndex,
-    result.offered,
-    entries,
-    requestClassIds,
-    previous,
-    ceilingSearchRoots,
-  );
+  } = isEndless ? oneLapServe : lastServe;
 
   const settledState = { offered: result.offered, served, ceilings, previous, stepWaits };
 
   return {
     ...result,
+    ...(isEndless && { unsettledCycleNodeIds: lastCycleNodeIds }),
     served,
     ceilings,
     ceilingTerms: new Map([
