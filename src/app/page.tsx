@@ -2,16 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
+import { DovalLogo } from "@/components/landing/doval-logo";
 import { buildLandingExample, EXAMPLE_ID } from "@/components/landing/landing-example";
 import { LandingScroll } from "@/components/landing/landing-scroll";
 import { buttonVariants } from "@/components/ui/button";
-import { PageFooter } from "@/components/ui/page-footer";
-import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 const REPOSITORY_URL = "https://github.com/Dovalization/kzkt";
 const KNOWN_ERRORS_URL = `${REPOSITORY_URL}/blob/main/docs/reference/MODEL.md`;
 const AUTHOR_URL = "https://doval.dev";
+const AUTHOR_GITHUB_URL = "https://github.com/Dovalization";
 const LARGE_BUTTON = cn(buttonVariants({ size: "lg" }), "h-10 px-5 text-base");
 const LARGE_OUTLINE_BUTTON = cn(
   buttonVariants({ variant: "outline", size: "lg" }),
@@ -23,7 +23,6 @@ export default function LandingPage() {
   const example = buildLandingExample();
   const startHref = sceneHref.newDesign();
   const exampleHref = sceneHref.newDesign(EXAMPLE_ID);
-  const commitSha = env.VERCEL_GIT_COMMIT_SHA;
 
   const hero = (
     <div className="flex flex-col items-center gap-4 px-5 pt-24 pb-6 text-center [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:pt-16">
@@ -59,7 +58,8 @@ export default function LandingPage() {
           What breaks first in yours?
         </h2>
         <p className="mx-auto mt-4 text-xl text-muted-foreground">
-          Draw it, or bring your Kubernetes manifests or a trace. No account needed.
+          Draw it, or bring your Kubernetes manifests or a trace.
+          <br className="hidden min-[760px]:inline" /> No account needed.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link href={startHref} className={LARGE_BUTTON}>
@@ -69,7 +69,7 @@ export default function LandingPage() {
             Open this example
           </Link>
         </div>
-        <div className="mt-16 grid gap-9 border-t border-border pt-7 text-left min-[760px]:grid-cols-3">
+        <div className="mt-16 grid gap-9 text-left min-[760px]:grid-cols-3">
           <div>
             <h3 className="text-xl font-semibold">How accurate is it?</h3>
             <p className="mt-2 text-muted-foreground">
@@ -92,16 +92,16 @@ export default function LandingPage() {
           </div>
           <div>
             <h3 className="text-xl font-semibold">Who built it?</h3>
-            <p className="mt-2 text-muted-foreground">
-              <a href={AUTHOR_URL} className={QUESTION_LINK}>
-                doval.dev
+            <div className="mt-3 flex items-center gap-5 text-sm text-muted-foreground">
+              <a href={AUTHOR_URL} aria-label="doval.dev" className="text-foreground">
+                <DovalLogo className="block h-auto w-[190px]" />
               </a>
-            </p>
+              <a href={AUTHOR_GITHUB_URL} className={QUESTION_LINK}>
+                GitHub
+              </a>
+            </div>
           </div>
         </div>
-      </div>
-      <div className="mx-auto w-[min(1080px,calc(100%-48px))] pb-6">
-        <PageFooter commitSha={commitSha} />
       </div>
     </>
   );
