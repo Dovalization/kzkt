@@ -35,6 +35,7 @@ import type { ImportedDesign } from "@/components/designs/import-preview";
 import type { ImportFileRead } from "@/components/designs/read-import-file";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { ImportResult } from "kzkt/design/import-result";
 
 interface SourceConfig {
@@ -120,7 +121,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
         import("kzkt/design/format/text"),
         import("kzkt/design/format/document"),
       ]);
-      const { document } = parseDesignText(designText);
+      const { document, slips } = parseDesignText(designText);
       const design = fromDesignDocument(document);
       const workload = toWorkload(document);
       const imported: ImportResult = { design, skipped: [], serviceTimes: [], untimed: [] };
@@ -128,7 +129,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // laid out the way an import is, rather than opening as one row.
       const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
 
-      return workload === undefined ? placed : { ...placed, workload };
+      return { ...placed, slips, ...(workload === undefined ? {} : { workload }) };
     },
   },
 };
@@ -304,6 +305,15 @@ export function ImportForm({ home }: ImportFormProps) {
     anotherFileRef.current?.click();
   };
 
+  /** Writes the repair into the text itself, so the preview and the design come from one file. */
+  const handleSlipRepair = (slip: FileSlip, written: string): void => {
+    void import("kzkt/design/format/slips").then(({ withNearestName }) => {
+      const repaired = withNearestName(text, { ...slip, nearestName: written });
+      if (given.kind === "file") setGiven({ ...given, text: repaired });
+      if (given.kind === "paste") handlePastedText(repaired);
+    });
+  };
+
   /** Only ever the read that matches what was given last. */
   const current = text.trim() !== "" && read?.text === text ? read : null;
   const preview = current?.result ?? null;
@@ -382,7 +392,7 @@ export function ImportForm({ home }: ImportFormProps) {
             Choose another
           </Button>
         </header>
-        <ImportPreview preview={preview} />
+        <ImportPreview preview={preview} onSlipRepair={handleSlipRepair} />
         {createError && (
           <div className="border-t border-border p-3">
             <FailureMessage

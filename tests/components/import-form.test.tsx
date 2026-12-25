@@ -425,6 +425,20 @@ describe("ImportForm", () => {
     const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) =>
       (await pasteText(text, home)).user;
 
+    it("names a line that has no effect, and reads it under the name that is offered", async () => {
+      const user = await pasteDesignFile(
+        checkoutText.replace("mode: sync", "mode: sync\n    timeout: 200"),
+      );
+      expect(await screen.findByText("These lines have no effect.")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Use timeoutMs" }));
+
+      await waitFor(() => {
+        expect(screen.queryByText("These lines have no effect.")).toBeNull();
+      });
+      expect(await findOpenButton()).toBeEnabled();
+    });
+
     describe("for a visitor", () => {
       it("is kept in the shared store under its own title", async () => {
         const user = await pasteDesignFile(checkoutText, VISITOR_HOME);
