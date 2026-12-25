@@ -3,6 +3,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import { GRID_MAJOR_EVERY, GRID_STEP } from "@/board/grid";
+import { buildProjector } from "@/board/projection";
 import { cn } from "@/shared/utils/cn";
 
 import {
@@ -64,6 +66,14 @@ const END_DARK_FROM = 0.66;
 const END_DRIFT_RATIO = 0.025;
 /** A board coming back from the dark ending takes this share of its move to light up. */
 const BOARD_RETURN_SHARE = 0.5;
+/** The ground darkens to its end, and the grid fades with it; the ending's dark is the larger part. */
+const GROUND_FROM = { red: 12, green: 14, blue: 26 };
+const GROUND_TO = { red: 3, green: 4, blue: 9 };
+const DARK_SHARE = { boardGone: 0.3, scroll: 0.7 };
+const GRID_FADE = { boardGone: 0.5, scroll: 0.72 };
+/** The same grid as the board's, at the board's own alpha; minor lines go when they crowd. */
+const GRID_ALPHA = { major: 20, minor: 24 };
+const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
 /** When, as a share of the camera's move, the old shadow goes, the new one comes, and the text comes. */
 interface Cue {
@@ -137,6 +147,24 @@ const getStopDesign = (
 const toShare = (value: number) => Math.min(1, Math.max(0, value));
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
+const toGridImage = (minorShare: number) => {
+  const minor = Math.round(GRID_ALPHA.minor * minorShare);
+  const buildLine = (colour: string, alpha: number, angle: string) =>
+    `linear-gradient(${angle}, color-mix(in srgb, var(${colour}) ${alpha.toString()}%, transparent) 1px, transparent 1px)`;
+  return [
+    buildLine("--canvas-grid-major", GRID_ALPHA.major, "180deg"),
+    buildLine("--canvas-grid-major", GRID_ALPHA.major, "90deg"),
+    buildLine("--canvas-grid-minor", minor, "180deg"),
+    buildLine("--canvas-grid-minor", minor, "90deg"),
+  ].join(",");
+};
+
+/** With no script, the grid stands still at the board's resting size. */
+const STILL_GRID_STYLE = {
+  backgroundImage: toGridImage(1),
+  backgroundSize: `${(GRID_STEP * GRID_MAJOR_EVERY * 0.5).toString()}px ${(GRID_STEP * GRID_MAJOR_EVERY * 0.5).toString()}px`,
+};
+
 /** On the way out the board stands at full light, then goes dark. */
 const toWayOutOpacity = (elapsed: number) =>
   1 - toEased((elapsed - END_DARK_FROM) / (1 - END_DARK_FROM));
@@ -176,6 +204,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const shadeRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
@@ -232,6 +261,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     boardOpacity: 1,
     barOffset: 0,
     isBack: false,
+    ground: "",
     size: "",
     subjects: undefined as StopSubjects | undefined,
     shown: 0,
@@ -347,6 +377,37 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       });
     };
 
+    const setGroundStyles = (camera: Camera, input: FrameInput) => {
+      const grid = gridRef.current;
+      const endSection = sectionRefs.current[END_STOP_INDEX];
+      if (!grid || !endSection) return;
+      const height = input.screen.height;
+      const scrolled = toShare((window.scrollY - (endSection.offsetTop - height)) / height);
+      const boardGone = 1 - state.boardOpacity;
+      const dark = boardGone * DARK_SHARE.boardGone + scrolled * DARK_SHARE.scroll;
+      const projector = buildProjector(camera, input.screen);
+      const scale = projector.getScaleAt({ x: camera.focusX, y: camera.focusY });
+      const origin = projector.project({ x: 0, y: 0 });
+      const minor = GRID_STEP * scale;
+      const major = minor * GRID_MAJOR_EVERY;
+      const minorShare = toShare(
+        (minor - MINOR_SPACING_PX.hidden) / (MINOR_SPACING_PX.full - MINOR_SPACING_PX.hidden),
+      );
+      const majorSize = `${major.toFixed(2)}px ${major.toFixed(2)}px`;
+      const minorSize = `${minor.toFixed(2)}px ${minor.toFixed(2)}px`;
+      const position = `${(origin.x % major).toFixed(2)}px ${(origin.y % major).toFixed(2)}px`;
+      const colour = `rgb(${mix(GROUND_FROM.red, GROUND_TO.red, dark).toFixed(1)} ${mix(GROUND_FROM.green, GROUND_TO.green, dark).toFixed(1)} ${mix(GROUND_FROM.blue, GROUND_TO.blue, dark).toFixed(1)})`;
+      const opacity = (1 - boardGone * GRID_FADE.boardGone) * (1 - scrolled * GRID_FADE.scroll);
+      const ground = `${majorSize}|${minorSize}|${position}|${colour}|${opacity.toFixed(3)}|${minorShare.toFixed(1)}`;
+      if (ground === state.ground) return;
+      state.ground = ground;
+      grid.style.backgroundImage = toGridImage(Number(minorShare.toFixed(1)));
+      grid.style.backgroundSize = [majorSize, majorSize, minorSize, minorSize].join(",");
+      grid.style.backgroundPosition = Array(4).fill(position).join(",");
+      grid.style.opacity = opacity.toFixed(3);
+      document.documentElement.style.setProperty("--landing-ground", colour);
+    };
+
     const handleFrame = (now: number) => {
       loop.frame = requestAnimationFrame(handleFrame);
       const input = readFrameInput();
@@ -420,6 +481,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       }
       const board = boardRef.current;
       if (board) board.style.opacity = state.boardOpacity.toFixed(3);
+      setGroundStyles(camera, input);
       const header = document.querySelector<HTMLElement>('[data-landing="header"]');
       if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
@@ -490,6 +552,12 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
 
   return (
     <div ref={rootRef} data-story={mode} className="group/story relative">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 bg-[var(--landing-ground,var(--canvas-field))]"
+      >
+        <div ref={gridRef} style={STILL_GRID_STYLE} className="absolute inset-0" />
+      </div>
       <div ref={stageRef} aria-hidden className="sticky top-0 h-svh overflow-hidden">
         <div ref={boardRef} className="absolute inset-0">
           {isBoardMounted && (

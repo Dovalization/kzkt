@@ -110,7 +110,7 @@ export default function LandingPage() {
     <div className="relative min-h-dvh overflow-x-clip bg-(--canvas-field)">
       <header
         data-landing="header"
-        className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-(--canvas-field) px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
+        className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[var(--landing-ground,var(--canvas-field))] px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
       >
         <Link href="/" aria-label="KZKT">
           <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="" width={86} height={20} />
