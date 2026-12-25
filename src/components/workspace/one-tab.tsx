@@ -51,16 +51,22 @@ export function OneTab({ lockName, thing, label, children }: OneTabProps) {
     [turn],
   );
 
-  if (status === "asking") return <BoardSkeleton label={label} />;
-  if (status === "waiting") {
+  if (status !== "open") {
+    // One region for both, because a screen reader says what changes in one that it knows already.
     return (
-      <DesignMessage
-        title={`This ${thing} is already open in another tab.`}
-        fault="edge"
-        action={null}
-      >
-        Close it there, and it opens here.
-      </DesignMessage>
+      <div role="status" className="contents">
+        {status === "asking" ? (
+          <BoardSkeleton label={label} />
+        ) : (
+          <DesignMessage
+            title={`This ${thing} is already open in another tab.`}
+            fault="edge"
+            action={null}
+          >
+            Close it there, and it opens here.
+          </DesignMessage>
+        )}
+      </div>
     );
   }
   return <DesignTurnProvider turn={turn}>{children}</DesignTurnProvider>;

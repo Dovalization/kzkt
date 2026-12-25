@@ -31,6 +31,7 @@ import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
 import type { ImportSource } from "@/components/designs/detect-import-source";
+import type { ImportWay } from "@/components/designs/import-drop-area";
 import type { ImportedDesign } from "@/components/designs/import-preview";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
@@ -181,6 +182,11 @@ export interface ImportHome {
  */
 const PREVIEW_DEBOUNCE_MS = 300;
 
+/** The control that had the focus went with the step before, and the next Tab goes on from here. */
+const takeLostFocus = (heading: HTMLElement | null): void => {
+  if (document.activeElement === document.body) heading?.focus({ preventScroll: true });
+};
+
 export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
   const [given, setGiven] = useState<Given>(NOTHING_GIVEN);
@@ -198,6 +204,7 @@ export function ImportForm({ home }: ImportFormProps) {
     result: ImportedDesign | null;
     error?: AppError;
   } | null>(null);
+  const [focusedWay, setFocusedWay] = useState<ImportWay>();
   const [fileFault, setFileFault] = useState<string>();
   const [createError, setCreateError] = useState<AppError>();
   const [isPending, startTransition] = useTransition();
@@ -284,9 +291,16 @@ export function ImportForm({ home }: ImportFormProps) {
   const handlePastedText = (pasted: string): void => {
     setGiven({ kind: "paste", text: pasted });
   };
-  const handleReset = (): void => {
+  const handleReset = (nextFocusedWay: ImportWay): void => {
     clearFaults();
+    setFocusedWay(nextFocusedWay);
     setGiven(NOTHING_GIVEN);
+  };
+  const handleBack = (): void => {
+    handleReset("paste");
+  };
+  const handleCancel = (): void => {
+    handleReset("file");
   };
 
   const anotherFileRef = useRef<HTMLInputElement>(null);
@@ -364,7 +378,13 @@ export function ImportForm({ home }: ImportFormProps) {
         <header className="flex items-center gap-3 border-b border-border px-4 py-3">
           <KindIcon aria-hidden className="size-5 shrink-0" />
           <span className="flex min-w-0 flex-col">
-            <h2 className="truncate text-base font-semibold">{fileName}</h2>
+            <h2
+              ref={takeLostFocus}
+              tabIndex={-1}
+              className="truncate text-base font-semibold outline-none"
+            >
+              {fileName}
+            </h2>
             <span className="text-xs text-muted-foreground-subtle">{name}</span>
           </span>
           <FileInput inputRef={anotherFileRef} onFileChosen={handleFile} />
@@ -384,7 +404,7 @@ export function ImportForm({ home }: ImportFormProps) {
         )}
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
           <ImportCounts preview={preview} />
-          <Button variant="outline" onClick={handleReset}>
+          <Button variant="outline" onClick={handleCancel}>
             Cancel
           </Button>
           <Button isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
@@ -410,7 +430,7 @@ export function ImportForm({ home }: ImportFormProps) {
         <PasteArea
           text={given.text}
           onTextChange={handlePastedText}
-          onBack={handleReset}
+          onBack={handleBack}
           problem={problem}
         />
       )}
@@ -420,6 +440,7 @@ export function ImportForm({ home }: ImportFormProps) {
           onFileChosen={handleFile}
           onPasteText={handlePasteText}
           problem={problem}
+          focusedWay={focusedWay}
         />
       )}
       <ImportKindCards isFaded={isFileOver} readingKind={readingKind} />

@@ -132,6 +132,7 @@ function DocumentTitle({ title }: { title: string }) {
   }, []);
   useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
   const [titleRef, isTitleCut] = useIsCut<HTMLSpanElement>(title);
   const { inset, hasRoom } = useClearOfControls(band);
 
@@ -163,6 +164,7 @@ function DocumentTitle({ title }: { title: string }) {
           <TooltipTrigger
             render={
               <button
+                ref={titleButtonRef}
                 type="button"
                 onClick={openDialog}
                 className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold text-foreground transition-colors hover:bg-accent focus-ring"
@@ -182,7 +184,12 @@ function DocumentTitle({ title }: { title: string }) {
           </TooltipContent>
         </Tooltip>
       </h1>
-      <TitleAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
+      <TitleAndLocationDialog
+        title={title}
+        isOpen={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        openerRef={titleButtonRef}
+      />
     </div>
   );
 }

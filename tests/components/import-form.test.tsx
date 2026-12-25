@@ -136,6 +136,33 @@ const dragEvent = (type: string, files: File[]) => {
   return event;
 };
 
+const settledFocus = (element: HTMLElement) =>
+  waitFor(() => {
+    expect(element).toHaveFocus();
+  });
+
+describe("the focus of a person with a keyboard", () => {
+  it("goes to the name of the file, and back to the way that they took", async () => {
+    render(<ImportForm home={WORKSPACE_HOME} />);
+    await userEvent.click(screen.getByRole("button", { name: "Paste text" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await settledFocus(screen.getByRole("button", { name: "Paste text" }));
+
+    const chooser = screen.getByLabelText("Choose a file");
+    chooser.focus();
+    await userEvent.upload(chooser, new File([GUESSED_MANIFESTS], "shop.yaml"));
+    await settledFocus(await screen.findByRole("heading", { name: "shop.yaml" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await settledFocus(screen.getByLabelText("Choose a file"));
+  });
+
+  it("stays on the page when it opens", () => {
+    render(<ImportForm home={WORKSPACE_HOME} />);
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("ImportForm", () => {
   it("says what each kind of file gives, and offers no choice of kind", () => {
     render(<ImportForm home={WORKSPACE_HOME} />);

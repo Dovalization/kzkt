@@ -1,6 +1,6 @@
 import { expect, waitFor, within } from "storybook/test";
 
-import { buildNodeSelection } from "@/board/store";
+import { buildEdgeSelection, buildNodeSelection } from "@/board/store";
 import { Canvas } from "@/components/canvas/canvas";
 
 import { designScene, NODE } from "./harness";
@@ -138,6 +138,7 @@ export const DeleteInAWindow: Story = {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+    await expect(title).toHaveFocus();
     await input.userEvent.keyboard("{Delete}");
     await expectNodes(before - 1);
   },
@@ -157,5 +158,64 @@ export const KeysWithNoMenuOpen: Story = {
     await input.userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
     await input.userEvent.keyboard("{ControlOrMeta>}d{/ControlOrMeta}");
     await expectNodes((before + 1) * 2);
+  },
+};
+
+const selectTheRetriedCall = (): void => {
+  const design = window.designStore?.getState().design;
+  const edge = design?.edges.find((each) => each.retry !== undefined);
+  if (!edge) throw new Error("the design should retry a call");
+  window.interactionStore?.getState().setSelection(buildEdgeSelection(edge.id));
+};
+
+/** The focus stays near what the key took away, so the next Tab does not start at the top. */
+export const FocusAfterADelete: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [link] = await issues.findAllByRole("button", { name: / to / }, { timeout: 10_000 });
+    if (!link) throw new Error("an issue should name an edge");
+    selectTheRetriedCall();
+    await input.userEvent.keyboard("{Tab}");
+    link.focus();
+    await input.userEvent.keyboard("{Delete}");
+    await waitFor(() => {
+      expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
+
+    window.designStore?.getState().undo();
+    selectTheRetriedCall();
+    const menu = await screen.findByRole("button", { name: "More actions" });
+    menu.focus();
+    await input.userEvent.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /^Delete/ });
+    await input.userEvent.keyboard("{End}{Enter}");
+    await waitFor(() => {
+      expect(document.querySelector("[data-inspector-toggle]")).toHaveFocus();
+    });
+  },
+};
+
+/** The fix takes its line out of the list, and the next Tab goes on from the list. */
+export const FocusAfterAFix: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openBoard(canvasElement);
+    if (!input) return;
+    const issues = within(screen.getByRole("region", { name: "Issues and history" }));
+    const [wrench] = await issues.findAllByRole(
+      "button",
+      { name: /^Preview fix for/ },
+      { timeout: 10_000 },
+    );
+    if (!wrench) throw new Error("an issue should offer a fix");
+    wrench.focus();
+    await input.userEvent.keyboard("{Enter}");
+    const apply = await screen.findByRole("button", { name: /^Apply / }, { timeout: 10_000 });
+    apply.focus();
+    await input.userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(issues.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
   },
 };

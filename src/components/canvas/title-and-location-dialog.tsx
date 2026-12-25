@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Dices, Pencil } from "lucide-react";
@@ -106,6 +106,8 @@ interface TitleAndLocationDialogProps {
   title: string;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  /** The control that opened it, which has the focus again when it closes. */
+  openerRef?: RefObject<HTMLElement | null>;
 }
 
 interface TitleAndLocationFormProps {
@@ -129,6 +131,7 @@ export function TitleAndLocationDialog({
   title,
   isOpen,
   onOpenChange,
+  openerRef,
 }: TitleAndLocationDialogProps) {
   const [isSaving, setIsSaving] = useState(false);
 
@@ -139,7 +142,11 @@ export function TitleAndLocationDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex flex-col gap-4" isCloseDisabled={isSaving}>
+      <DialogContent
+        className="flex flex-col gap-4"
+        isCloseDisabled={isSaving}
+        {...(openerRef && { finalFocus: openerRef })}
+      >
         <DialogHeader icon={<Pencil aria-hidden />}>
           <DialogTitle>Title and location</DialogTitle>
         </DialogHeader>

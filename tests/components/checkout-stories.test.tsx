@@ -387,6 +387,60 @@ describe("a finding on the starter of a scenario", () => {
   });
 });
 
+describe("the focus of a line of Issues that goes away", () => {
+  const openIssues = async () => {
+    const starter = buildScenarioRegistry().get("checkout.fan-out");
+    if (!starter) throw new Error("the corpus should have checkout.fan-out");
+    const frame = openFrame({
+      name: "design",
+      design: { id: "starter", design: buildStarterDesign(starter), workload: starter.workload },
+    });
+    const fix = await screen.findByRole("button", {
+      name: /^Preview fix for retries with no timeout/i,
+    });
+    return { frame, fix };
+  };
+  const expectIssuesTab = () =>
+    waitFor(() => {
+      expect(screen.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
+
+  it("goes to the tab after its fix", async () => {
+    const { frame, fix } = await openIssues();
+    act(() => {
+      fix.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    const apply = await screen.findByRole("button", { name: /^Apply / });
+    act(() => {
+      apply.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    await expectIssuesTab();
+  });
+
+  it("goes to the tab after its edges are deleted", async () => {
+    const { frame, fix } = await openIssues();
+    // After a click of another test, jsdom says of each focus that it does not show.
+    const { matches } = Element.prototype;
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector) {
+      return selector === ":focus-visible" || matches.call(this, selector);
+    });
+    act(() => {
+      fix.focus();
+    });
+    const { design, dispatch } = frame.design.getState();
+    const commands = design.edges
+      .filter((edge) => edge.retry !== undefined)
+      .map((edge) => ({ op: "removeEdge", edgeId: edge.id }) as const);
+    act(() => {
+      dispatch({ op: "batch", label: "deleted edges", commands }, "deleted edges");
+    });
+    await expectIssuesTab();
+    vi.restoreAllMocks();
+  });
+});
+
 describe("the focus after an action", () => {
   it("goes to the ⋯ menu after a change of component, and not to the issue that had it before", async () => {
     const frame = openFrame();
