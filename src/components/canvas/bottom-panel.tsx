@@ -10,9 +10,11 @@ import { cn } from "@/shared/utils/cn";
 
 import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
+import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
 import { useFindings } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
+import { useKeptFocus } from "./use-kept-focus";
 
 import type { ComponentProps, ReactNode } from "react";
 
@@ -105,6 +107,8 @@ interface TabDefinition {
  * the badge changes and nothing else (ADR-033). Session-only, and not persisted.
  */
 export function BottomPanel() {
+  // Here and not in the inspector, which mounts again with each selection.
+  useKeptFocus();
   const findings = useFindings();
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);
@@ -147,6 +151,7 @@ export function BottomPanel() {
       ref={panelRef}
       className="bottom-panel flex flex-col border-t border-border bg-card"
       aria-label="Issues and history"
+      {...{ [BOTTOM_PANEL_ATTRIBUTE]: "" }}
     >
       {/*
         The tab strip and the tablist are not the same element.

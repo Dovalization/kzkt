@@ -137,7 +137,7 @@ describe("what a screen reader has of a card", () => {
 
     const words = readAloud(await screen.findByTestId("node-card"));
 
-    expect(words).toMatch(/Pool exhausted/);
+    expect(words).toMatch(/Thread pool full/);
     expect(words).toMatch(/waits on\s*Payments/);
     expect(words).toMatch(/Utilisation/);
     expect(words).toMatch(/\d\S* rps/);

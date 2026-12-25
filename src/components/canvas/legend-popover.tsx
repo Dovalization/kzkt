@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import {
   Activity,
   ChevronDown,
@@ -28,7 +29,6 @@ import {
 } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { STATUS_LABEL } from "./inspector/status";
 import { StatusIcon } from "./status-icon";
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -261,7 +261,7 @@ export function LegendPopover() {
 /**
  * The ramp: the six colours `STATUS_COLOUR` declares, in the order it declares them.
  *
- * The words are `STATUS_LABEL`'s, which is the app's. The legend is the one place whose whole job is
+ * The words are `STATUS_LABEL`'s, the ones the app says. The legend is the one place whose whole job is
  * decoding the rest of the interface, so it is the one place that cannot use its own vocabulary.
  *
  * A node's words, not an edge's. "retrying" names an attempt count that only exists on a track, and

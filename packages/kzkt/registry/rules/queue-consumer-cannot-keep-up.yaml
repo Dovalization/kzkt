@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: queue.consumer-cannot-keep-up
 severity: error
-title: Consumer cannot keep up
+title: Consumer slower than its queue
 
 message: >-
   Work arrives faster than the consumer behind this queue can do it. The

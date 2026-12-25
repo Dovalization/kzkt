@@ -62,7 +62,7 @@ export const WithAFix: Story = {
 export const WarningWithNoFix: Story = {
   args: {
     severity: "warn",
-    title: "Thread pool full, utilisation low",
+    title: "Thread pool full",
     message: "Every thread waits on a call, so it refuses requests while it still has capacity.",
     place: <span className="underline decoration-dotted underline-offset-4">Checkout API</span>,
     meaning: "Its utilisation looks low, so it does not look like the node to fix.",

@@ -111,7 +111,7 @@ stop moving. MODEL.md has each equation. Three results come from this shape:
 The solver stops after 64 iterations (`simulation/solver/graph.ts`). A solve that reaches the cap
 has a status other than `converged`.
 
-A rule that reads a solved figure lists the findings of an unsettled solve in `supersededBy`, because
+A rule that reads a solved figure lists the issues of an unsettled solve in `supersededBy`, because
 an unsettled solve stops at figures that prove nothing.
 
 ## Decisions on the shape
@@ -204,8 +204,8 @@ capacity the drain plateau, not the congestion curve, sets the latency of the no
 node, so an empty design cannot carry a workload.
 
 **A scenario attempt and a design read the same `Design`.** An attempt takes its workload and its
-SLOs from the scenario, and it holds the findings until the user submits it
-(`scenario/findings-gate.ts`). A design shows its findings at once. The difference is in the
+SLOs from the scenario, and it holds the issues until the user submits it
+(`scenario/findings-gate.ts`). A design shows its issues at once. The difference is in the
 session, and not in the document.
 
 Every objective of a scenario design that sends no request class out of an entry node grades as not
@@ -248,7 +248,7 @@ schema has no place for one.
 
 The loader checks that each starter edge names a starter node and each starter node names a
 component, because the schema has no registry. Each `supersededBy` entry must name a rule or a solver
-finding, because an unknown name suppresses nothing and hides the typo.
+issue, because an unknown name suppresses nothing and hides the typo.
 
 ## Open questions
 

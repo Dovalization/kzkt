@@ -176,9 +176,6 @@
       "aimedAt": 1,
       "aimingState": 1,
       "flowThroughAt": 1,
-      "heldComponent": 1,
-      "heldEdgeId": 1,
-      "marqueeRect": 1,
       "showing": 1,
       "update": 1
     },
@@ -262,7 +259,6 @@
       "saveAsFile": 1
     },
     "src/components/designs/starting-design.ts": {
-      "newId": 1,
       "startingDesign": 1
     },
     "src/components/ui/dialog.tsx": {
@@ -302,9 +298,6 @@
     },
     "src/shared/lib/format.ts": {
       "plural": 1,
-      "roundedErrorPercent": 1,
-      "roundedLatencyMs": 1,
-      "scaledLatency": 1,
       "sharePercent": 1,
       "signed": 1,
       "signedFixed": 1
@@ -435,7 +428,7 @@
       "buildHoverTarget": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
-      "onKeyDown": 4,
+      "onKeyDown": 3,
       "planRemoveSelection": 1
     },
     "src/board/interaction/move-command.ts": {

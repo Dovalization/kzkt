@@ -332,7 +332,7 @@ export const Rule = SchemaFileBase.extend({
   schema: z.literal("kzkt/rule@1"),
   /** `solve.` marks a finding of the solver, so a rule that wore it would be listed as one. */
   id: z.string().refine((id) => !id.startsWith("solve."), {
-    message: "a rule id may not start with `solve.`, which marks the solver's own findings",
+    message: "a rule id may not start with `solve.`, which marks the solver's own issues",
   }),
   severity: Severity,
   title: z.string(),

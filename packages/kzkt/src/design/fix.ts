@@ -250,7 +250,7 @@ interface FixContext {
 const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
   const edge = getEdge(design, edgeId);
   if (!edge) {
-    throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
+    throw new Error(`resolveFix: edge "${edgeId}" named by the issue is not in this design`);
   }
   return edge;
 };
@@ -331,7 +331,7 @@ const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInsta
   }
   const node = getNode(design, subject.id);
   if (!node) {
-    throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
+    throw new Error(`resolveFix: node "${subject.id}" named by the issue is not in this design`);
   }
   return node;
 };
@@ -449,13 +449,13 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
 
   if (rule.match.kind === "node") {
     if (subject.kind !== "node") {
-      throw new Error(`resolveFix: "${rule.id}" is node-kind but its finding named an edge`);
+      throw new Error(`resolveFix: "${rule.id}" is node-kind but its issue named an edge`);
     }
     return { kind: "node", nodeId: subject.id };
   }
 
   if (subject.kind !== "edge") {
-    throw new Error(`resolveFix: "${rule.id}" is edge-kind but its finding named a node`);
+    throw new Error(`resolveFix: "${rule.id}" is edge-kind but its issue named a node`);
   }
   if (!endpoint) return { kind: "edge", edgeId: subject.id };
 
@@ -673,6 +673,6 @@ export const resolveFixForFinding = (
   const commands = isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
 
   const [only, ...rest] = commands;
-  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s finding named no subjects`);
+  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
   return rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
 };
