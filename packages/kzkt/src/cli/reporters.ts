@@ -144,7 +144,7 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
   const counted =
     report.annotations.length === 0 && report.rejected.length === 0
       ? "Nothing to report."
-      : `${report.annotations.length} finding${report.annotations.length === 1 ? "" : "s"}` +
+      : `${report.annotations.length} issue${report.annotations.length === 1 ? "" : "s"}` +
         (report.rejected.length === 0
           ? ""
           : `, ${report.rejected.length} file${report.rejected.length === 1 ? "" : "s"} not checked`);

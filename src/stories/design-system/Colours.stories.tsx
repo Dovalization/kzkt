@@ -169,7 +169,7 @@ export const Tokens: Story = {
 
       <Section
         title="Severity, and it is a subset"
-        hint="A finding's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber finding are one colour. The glyph separates them, not the hue."
+        hint="An issue's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber finding are one colour. The glyph separates them, not the hue."
       >
         {SEVERITIES.map((severity) => (
           <ToneSwatch key={severity} tone={SEVERITY_COLOUR[severity]} name={severity} />

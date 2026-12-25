@@ -23,7 +23,7 @@ That gets the latest release. To keep one version, put `download/v<version>` in 
 In a clone of the KZKT repository, the command is `pnpm kzkt <command>`, and it needs no build.
 Give `check` a path there: `pnpm kzkt check designs-template` checks the example design in
 `designs-template/`, and CI also checks the one in `kzkt/`. With no path, it
-also reads the test fixtures and the testbeds, and it reports their findings.
+also reads the test fixtures and the testbeds, and it reports their issues.
 
 The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in its place.
 
@@ -34,7 +34,7 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 | `kzkt check [paths…]`       | Solve each design that it finds, and report what the rules say    |
 | `kzkt diff <base> [paths…]` | Say what changed, against the same paths under `<base>`           |
 | `kzkt solve [paths…]`       | Solve each design that it finds, and print its figures            |
-| `kzkt explain [id]`         | Say what a finding means. With no id, list the findings           |
+| `kzkt explain [id]`         | Say what an issue means. With no id, list the issues              |
 | `kzkt fmt [paths…]`         | Write each design in its canonical form. `--check` writes nothing |
 | `kzkt version`              | Print the versions of the engine, the registry and the rules      |
 
@@ -64,8 +64,8 @@ to standard output before the result.
 
 The exit codes are the interface:
 
-- **0**: no finding at or above the threshold.
-- **1**: findings, or a design that does not parse.
+- **0**: no issue at or above the threshold.
+- **1**: issues, or a design that does not parse.
 - **2**: the tool did not do its job, for example because of a bad flag or a file from a newer kzkt.
 
 `kzkt.config.yaml`, at the root of the repository, says what fails a build:

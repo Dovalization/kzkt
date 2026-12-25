@@ -28,7 +28,7 @@ type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
  * it starts to refuse, which is its component's.
  */
 const HEADROOM_CAUSE: Record<Exclude<GivingWayStatus, "shedding">, string> = {
-  queueing: "thread pool full",
+  queueing: STATUS_LABEL.queueing.toLowerCase(),
   limited: "rate limit",
   saturated: "capacity",
   down: "no replicas running",

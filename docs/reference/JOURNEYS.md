@@ -360,8 +360,8 @@ I am the decision maker, before my first sign-in.
 - I open a scenario from the menu. A reload keeps my attempt, and another tab opens it.
 - A scenario with no starter has one button, "Open the scenario". It has no "Open as a design".
 - Each row shows the nodes of its starter as discs, in the order of the starter, and the number of nodes. A scenario with no starter shows the client alone, and says that I build the rest.
-- I submit the attempt, and the findings show.
-- I open the starter of a scenario as a new design, with its findings and with no objectives. It has a
+- I submit the attempt, and the issues show.
+- I open the starter of a scenario as a new design, with its issues and with no objectives. It has a
   drawn name, and the title of the scenario is its description.
 - Tests: `tests/journeys/t2-a-scenario-with-no-account.spec.ts`, "opens a scenario from the menu,
   submits it, and then sees the issues" and "keeps an attempt across a reload once it is written, and
