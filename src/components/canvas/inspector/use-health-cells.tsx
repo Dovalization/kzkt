@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import {
   type BreakingPoint,
   type HeadroomRange,
@@ -13,14 +15,7 @@ import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
 import { findStatusExplanation } from "@/board/status-explanations";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  formatErrorRate,
-  formatFactor,
-  formatLatency,
-  formatRps,
-  isVisibleChange,
-} from "@/shared/lib/format";
+import { capitaliseLabel, formatFactor, isVisibleChange } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "../findings-provider";
@@ -50,7 +45,7 @@ import {
   type ImpactOutcome,
 } from "./health-card-words";
 import { PanelGroupHeading, PanelLine, PanelRow } from "./health-panel";
-import { FAILING_LABEL, NEVER_SETTLES_LABEL, STATUS_LABEL } from "./status";
+import { FAILING_LABEL, NEVER_SETTLES_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { ClassAboveItsLimit } from "./status";

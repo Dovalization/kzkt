@@ -1,5 +1,6 @@
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+
 import { toLinkedSubject } from "@/board/subject-links";
-import { formatErrorRate } from "@/shared/lib/format";
 import { findWorstLimit } from "@/simulation/moved-limits";
 
 import { isTimeoutOnly } from "./fix-reason";

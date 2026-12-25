@@ -1,16 +1,15 @@
+import {
+  formatCostUnits,
+  formatErrorRate,
+  formatLatency,
+  getRoundedErrorPercent,
+} from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { DollarSign, Gauge, X } from "lucide-react";
 
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { PanelCardBody, PanelCardFooter, PanelCardSection } from "@/components/ui/panel";
-import {
-  ERROR_FLOOR,
-  formatCostUnits,
-  formatErrorRate,
-  formatLatency,
-  plural,
-  roundedErrorPercent,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, plural } from "@/shared/lib/format";
 
 import { buildFormulaCaveat, FormulaBlock } from "./formula";
 import { PanelLine, PanelRow } from "./health-panel";
@@ -163,7 +162,8 @@ export const describeErrorsOverlap = (input: ErrorsInput): string | undefined =>
   const { limitedShare, ownShare, calls } = findErrorShares(input);
   const shares = [limitedShare, ownShare, ...calls.map((call) => call.errorRate)];
   const sum = shares.reduce((total, share) => total + share, 0);
-  const isMoreThanTheFigure = roundedErrorPercent(sum) > roundedErrorPercent(input.state.errorRate);
+  const isMoreThanTheFigure =
+    getRoundedErrorPercent(sum) > getRoundedErrorPercent(input.state.errorRate);
   return isMoreThanTheFigure
     ? "One request can fail in more than one place, so these add up to more."
     : undefined;

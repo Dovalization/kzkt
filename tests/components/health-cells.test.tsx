@@ -2,12 +2,12 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
+import { formatRps } from "kzkt/simulation/figure-format";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { components, registryVersion } from "@/components/canvas/registry";
-import { formatRps } from "@/shared/lib/format";
 
 import {
   cellOf,

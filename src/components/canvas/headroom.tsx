@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
+import { formatRps } from "kzkt/simulation/figure-format";
 import { type BreakingPoint, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { ChevronRight, Lightbulb } from "lucide-react";
 
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatFactor, formatRps, formatUtilisation } from "@/shared/lib/format";
+import { formatFactor, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 

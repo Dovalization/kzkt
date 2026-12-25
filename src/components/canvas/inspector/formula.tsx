@@ -1,7 +1,8 @@
 "use client";
 
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { PanelCardBody, PanelCardSection } from "@/components/ui/panel";
-import { formatRps } from "@/shared/lib/format";
 
 import { useSolution, useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";

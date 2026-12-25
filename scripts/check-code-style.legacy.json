@@ -302,9 +302,6 @@
     },
     "src/shared/lib/format.ts": {
       "plural": 1,
-      "roundedErrorPercent": 1,
-      "roundedLatencyMs": 1,
-      "scaledLatency": 1,
       "sharePercent": 1,
       "signed": 1,
       "signedFixed": 1

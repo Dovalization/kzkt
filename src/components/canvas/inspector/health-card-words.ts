@@ -1,12 +1,7 @@
-import {
-  formatErrorRate,
-  formatFactor,
-  formatUtilisation,
-  isVisibleChange,
-  signedFixed,
-} from "@/shared/lib/format";
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
-import { STATUS_LABEL } from "./status";
+import { formatFactor, formatUtilisation, isVisibleChange, signedFixed } from "@/shared/lib/format";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact } from "kzkt/simulation/solve-diff";

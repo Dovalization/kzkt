@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import { formatRps } from "kzkt/simulation/figure-format";
 import { withShare } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
 
@@ -18,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatRps, sharePercent } from "@/shared/lib/format";
+import { sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";

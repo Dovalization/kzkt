@@ -1,14 +1,8 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { capitaliseLabel, ERROR_FLOOR, formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";

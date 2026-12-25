@@ -9,6 +9,7 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +17,6 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
-import { listFigureMoves } from "@/components/canvas/fix-figures";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
