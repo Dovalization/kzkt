@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 import { selectNode } from "./board";
+import { test } from "./journey-test";
 import { emptyWorkspace, openSharedPage, suiteState, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
