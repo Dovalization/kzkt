@@ -4,12 +4,12 @@ severity: warn
 title: Thread pool full
 
 message: >-
-  Every thread waits on a call, so it refuses requests while it still has
-  capacity.
+  Every thread is taken by work or by calls that wait. The node refuses the
+  requests that do not fit.
 
 meaning: >-
   A thread is taken until the response to its call arrives. So the limit of
-  this node is the time that it waits, and not the work that it does.
+  this node can be the time that it waits, and not the work that it does.
 
 howToFix: >-
   If the node that it waits on is full, give that node room first, because
@@ -25,7 +25,6 @@ match:
     node:
       archetype: [service, proxy]
       status: queueing
-      utilisation: { lt: 0.7 }
       waitsOnCall: true
 
 supersededBy:

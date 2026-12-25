@@ -286,27 +286,28 @@ The interviews of 2026-12-11 added the last eight rows. A renamed rule id stays 
 id changed. An issue of the solver is not a rule, so `ignore` cannot name it. The rule id
 `spof.single-instance-store` keeps its name.
 
-| Today                            | Becomes                               | Where                     |
-| -------------------------------- | ------------------------------------- | ------------------------- |
-| `segments`                       | `requestClasses`                      | The workload and profiles |
-| `rpsPerReplica`                  | `replicaCapacityRps`                  | A node's params           |
-| `queueDepth`                     | `queueCapacity`                       | A node's params           |
-| `budget`                         | `budgetShare`                         | The retry of an edge      |
-| `openFraction`                   | `openShare`                           | A circuit breaker         |
-| `shardCount`                     | `shards`                              | A node's params           |
-| `datastore.hot-partition`        | `datastore.hot-shard`                 | A rule id                 |
-| `breaker.` and each id after it  | `circuit-breaker.` and the same id    | Rule ids                  |
-| `rate:`                          | `traffic:`                            | A request class           |
-| `sync.no-timeout-into-saturated` | `sync.without-timeout-into-saturated` | A rule id                 |
-| `fanout.into-loaded-dependency`  | `fan-out.into-loaded-dependency`      | A rule id                 |
-| `scale.autoscaler-at-ceiling`    | `scale.autoscaler-at-max-replicas`    | A rule id                 |
-| `atAutoscaleCeiling`             | `atMaxReplicas`                       | The node clause of a rule |
-| `solve.still-settling`           | `solve.still-converging`              | An issue of the solver    |
-| `via`                            | `waypoints`                           | The route of an edge      |
-| "node"                           | `nodeId`                              | An end of an edge         |
-| "share"                          | `trafficShare`                        | An edge                   |
-| `errorThreshold`                 | `errorRateThreshold`                  | A circuit breaker         |
-| "source"                         | `entryNodeId`                         | A request class           |
+| Today                                    | Becomes                                    | Where                     |
+| ---------------------------------------- | ------------------------------------------ | ------------------------- |
+| `segments`                               | `requestClasses`                           | The workload and profiles |
+| `rpsPerReplica`                          | `replicaCapacityRps`                       | A node's params           |
+| `queueDepth`                             | `queueCapacity`                            | A node's params           |
+| `budget`                                 | `budgetShare`                              | The retry of an edge      |
+| `openFraction`                           | `openShare`                                | A circuit breaker         |
+| `shardCount`                             | `shards`                                   | A node's params           |
+| `datastore.hot-partition`                | `datastore.hot-shard`                      | A rule id                 |
+| `breaker.` and each id after it          | `circuit-breaker.` and the same id         | Rule ids                  |
+| `rate:`                                  | `traffic:`                                 | A request class           |
+| `sync.no-timeout-into-saturated`         | `sync.without-timeout-into-saturated`      | A rule id                 |
+| `fanout.into-loaded-dependency`          | `fan-out.into-loaded-dependency`           | A rule id                 |
+| `scale.autoscaler-at-ceiling`            | `scale.autoscaler-at-max-replicas`         | A rule id                 |
+| `service.thread-pool-full-near-capacity` | `service.thread-pool-full-utilisation-low` | A rule id                 |
+| `atAutoscaleCeiling`                     | `atMaxReplicas`                            | The node clause of a rule |
+| `solve.still-settling`                   | `solve.still-converging`                   | An issue of the solver    |
+| `via`                                    | `waypoints`                                | The route of an edge      |
+| "node"                                   | `nodeId`                                   | An end of an edge         |
+| "share"                                  | `trafficShare`                             | An edge                   |
+| `errorThreshold`                         | `errorRateThreshold`                       | A circuit breaker         |
+| "source"                                 | `entryNodeId`                              | A request class           |
 
 These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hitRate`, `keySkew`,
 `partitions`, `fanout`, `attempts`, `halfOpenProbes`, `timeoutMs`, `networkMs`, `serviceTimeP50Ms`,

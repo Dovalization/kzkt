@@ -375,20 +375,6 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "1,024 threads",
   },
   {
-    ruleId: "service.thread-pool-full-near-capacity",
-    fires: appAcrossHop(80, 2700),
-    nearMiss: withParams(appAcrossHop(80, 2700), "app", { replicas: 3 }),
-    nearMissLabel: "three replicas",
-  },
-  {
-    ruleId: "spof.replicas-share-deployment",
-    fires: withGroups(storeBehindApp("sql-store", reads(100), 3), [
-      { id: "az-a", label: "zone a", tags: ["deployment"], childIds: ["store"] },
-    ]),
-    nearMiss: storeBehindApp("sql-store", reads(100), 3),
-    nearMissLabel: "no group",
-  },
-  {
     ruleId: "spof.single-instance-store",
     fires: storeBehindApp("sql-store", reads(100)),
     nearMiss: storeBehindApp("sql-store", reads(100), 2),
@@ -571,15 +557,15 @@ describe("probe G: where a developer expects a warning", () => {
   it.each([
     { networkMs: 80, rps: 1500, rule: "service.thread-pool-full-utilisation-low" },
     { networkMs: 80, rps: 2000, rule: "service.thread-pool-full-utilisation-low" },
-    { networkMs: 40, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
-    { networkMs: 40, rps: 2700, rule: "service.thread-pool-full-near-capacity" },
-    { networkMs: 80, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
-    { networkMs: 80, rps: 2700, rule: "service.thread-pool-full-near-capacity" },
+    { networkMs: 40, rps: 2400, rule: "service.thread-pool-full-utilisation-low" },
+    { networkMs: 40, rps: 2700, rule: "service.thread-pool-full-utilisation-low" },
+    { networkMs: 80, rps: 2400, rule: "service.thread-pool-full-utilisation-low" },
+    { networkMs: 80, rps: 2700, rule: "service.thread-pool-full-utilisation-low" },
   ])(
     "a full thread pool across a $networkMs ms hop at $rps rps is $rule, and only that",
     ({ networkMs, rps, rule }) => {
-      // The store has room, so the call into it is not the finding. Below 70% the caller
-      // has low utilisation. From 70% it is near its capacity as well.
+      // The store has room, so the call into it is not the finding. One rule speaks for the
+      // full pool, below 70% utilisation and above it.
       const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 
       expect(
@@ -592,27 +578,22 @@ describe("probe G: where a developer expects a warning", () => {
   );
 
   it("names no call for a small pool that its own work fills", () => {
-    // Both rules say that each thread waits on a call. This node calls nothing.
+    // The rule says that threads wait on a call. This node calls nothing.
     for (const rps of [1500, 2400, 2850]) {
       const fired = firedRuleIds(smallPoolNoCall(rps));
 
       expect(fired).not.toContain("service.thread-pool-full-utilisation-low");
-      expect(fired).not.toContain("service.thread-pool-full-near-capacity");
     }
   });
 
-  it("never names one node with both rules of a full thread pool", () => {
-    for (const networkMs of [0, 20, 40, 80]) {
-      for (const rps of [1000, 1500, 2000, 2400, 2700]) {
-        const fired = firedRuleIds(appAcrossHop(networkMs, rps));
-
-        expect(
-          fired.includes("service.thread-pool-full-utilisation-low") &&
-            fired.includes("service.thread-pool-full-near-capacity"),
-        ).toBe(false);
-      }
-    }
-  });
+  it.each(["object-store", "cold-storage"])(
+    "does not count one replica of %s as one copy of the data",
+    (componentId) => {
+      expect(firedRuleIds(storeBehindApp(componentId, reads(100)))).not.toContain(
+        "spof.single-instance-store",
+      );
+    },
+  );
 
   it("A20: an autoscaler at its ceiling that still saturates", () => {
     const pinnedAutoscaler = withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {

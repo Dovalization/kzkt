@@ -16,12 +16,21 @@ howToFix: >-
   Add a replica that holds a copy of the data. If your provider already keeps
   copies, set Replicas to the number that it keeps.
 
+# A provider runs an object store and cold storage, so one replica there is not one copy.
 match:
-  kind: node
-  where:
-    node:
-      archetype: [datastore, queue, stream]
-      replicas: { eq: 1 }
+  kind: all
+  of:
+    - kind: node
+      where:
+        node:
+          archetype: [datastore, queue, stream]
+          replicas: { eq: 1 }
+    - kind: none
+      of:
+        kind: node
+        where:
+          node:
+            component: [object-store, cold-storage]
 
 fix:
   kind: change

@@ -12,4 +12,11 @@ export const RENAMED_RULE_IDS: Readonly<Record<string, string>> = {
   "sync.no-timeout-into-saturated": "sync.without-timeout-into-saturated",
   "fanout.into-loaded-dependency": "fan-out.into-loaded-dependency",
   "scale.autoscaler-at-ceiling": "scale.autoscaler-at-max-replicas",
+  "service.thread-pool-full-near-capacity": "service.thread-pool-full-utilisation-low",
 };
+
+/**
+ * The rule ids that no rule replaced. An `ignore` entry that names one is accepted, and the command
+ * says that the rule is gone.
+ */
+export const RETIRED_RULE_IDS: ReadonlySet<string> = new Set(["spof.replicas-share-deployment"]);

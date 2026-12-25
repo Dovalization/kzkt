@@ -4,7 +4,7 @@ import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/fo
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
-import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import {
   existsSync,
@@ -22,7 +22,7 @@ import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
-import { formatRenameNotice, resolveIgnoredRules } from "./ignored-rules";
+import { formatRenameNotice, formatRetiredNotice, resolveIgnoredRules } from "./ignored-rules";
 import {
   withoutWorkflowCommands,
   withVisibleControls,
@@ -307,11 +307,12 @@ const runCheck = (
   const {
     ruleIds: ignored,
     unknownIds,
-    renameNotices,
+    notices,
   } = resolveIgnoredRules(
     config.ignore ?? [],
     new Set(RULES.map((rule) => rule.id)),
     RENAMED_RULE_IDS,
+    RETIRED_RULE_IDS,
   );
   if (unknownIds.length > 0) {
     throw new UsageError(
@@ -319,7 +320,7 @@ const runCheck = (
     );
   }
   // On stderr, so stdout stays a report that a program can parse in every format.
-  for (const notice of renameNotices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
+  for (const notice of notices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
 
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
@@ -596,6 +597,10 @@ export function run(
     if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
     if (args.command === "explain") {
       const [askedId] = args.paths;
+      if (askedId !== undefined && RETIRED_RULE_IDS.has(askedId)) {
+        write(`${formatRetiredNotice(askedId)}\n`);
+        return OK;
+      }
       const renamedTo = askedId === undefined ? undefined : RENAMED_RULE_IDS[askedId];
       if (askedId !== undefined && renamedTo !== undefined) {
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);

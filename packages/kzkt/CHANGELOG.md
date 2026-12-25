@@ -5,6 +5,15 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A full thread pool has one rule.** `service.thread-pool-full-near-capacity` is now part of
+  `service.thread-pool-full-utilisation-low`, and an `ignore` list that names the old id keeps its
+  effect. The rule of 0.3.0 that did not block now blocks with `--fail-on=warn`.
+- **`spof.replicas-share-deployment` is gone.** A node cannot say where each replica runs, so the
+  rule stayed after its own repair. An `ignore` list that names it is accepted, and the command says
+  that the rule is gone.
+- **"Data on one replica" is not reported for an object store or for cold storage.** A provider runs
+  them, and one replica there is not one copy.
+- **The issue of a wait cycle names the nodes of the cycle**, and not each node that waits on it.
 - **A rule yields to another one only where the two are about the same node or edge.** "Retries with
   no timeout" was not reported anywhere in a design with a "Retry storm". It now shows on each edge
   that has no storm. A build that ignores `retry.storm` can go red with no change to the design.

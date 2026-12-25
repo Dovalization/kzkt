@@ -1243,10 +1243,9 @@ forms.
     such call is a candidate, so a full pool with a call always names one. Take one App Server with
     16 threads and a call across a 1 ms hop to a store with room. Its own work is 12 ms at the
     median and the call wait is 7 ms. With no call, the pool is full at the same rates. With the
-    call, the card's "Waits on" row names the store, and `service.thread-pool-full-utilisation-low` or
-    `service.thread-pool-full-near-capacity` fires and blames the call. The row and the two rules
-    read one definition, so they agree. Both rules give the repairs that add threads first, and
-    those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
+    call, the card's "Waits on" row names the store, and `service.thread-pool-full-utilisation-low` fires and
+    blames the call. The row and the rule read one definition, so they agree. The rule gives the
+    repairs that add threads first, and those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
     a known limit. Open.
 38. A fan-out into a rate limit misreads the load and the refusals — §1.8. The board reads a
     fan-out as N parallel calls. Each call is load on the target, and the refusals of the calls
