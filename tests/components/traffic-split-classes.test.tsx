@@ -44,7 +44,7 @@ describe("the split slider of the traffic bar", () => {
 
     expect(frame.readWorkload()).toEqual(workload);
     expect(frame.readDesign()).toEqual(design);
-    expect(await firstPin()).toBe("2.5×, where Checkout API exhausts its thread pool");
+    expect(await firstPin()).toBe("2.5×, where Checkout API fills its thread pool");
   });
 
   it("changes where the requests enter and nothing else, there and back", async () => {

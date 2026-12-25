@@ -102,8 +102,8 @@ describe("the panel of a full pool's mark", () => {
 
     expect(await screen.findByText(/Every thread waits on a call/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument();
-    expect(panelText()).toContain("Pool exhausted");
-    expect(panelText()).not.toContain("Thread pool full");
+    expect(panelText()).toContain("Thread pool full");
+    expect(panelText()).not.toContain("Thread pool full,");
   });
 
   it("has the utilisation in its title bar, as the top of the inspector does, and leaves the share refused to Errors", async () => {
@@ -122,10 +122,10 @@ describe("the panel of a full pool's mark", () => {
   it("lists in Errors where the errors come from, as the inspector's Errors panel does", async () => {
     open();
     hoverBadgeGroup(0);
-    const ownRow = (await screen.findByText("Refused here, pool full")).parentElement;
+    const ownRow = (await screen.findByText("Refused here, thread pool full")).parentElement;
     const errorRate = tap.solution?.nodes.api?.errorRate ?? 0;
 
-    expect(ownRow).toHaveTextContent(/^Refused here, pool full\d+(\.\d+)?%$/);
+    expect(ownRow).toHaveTextContent(/^Refused here, thread pool full\d+(\.\d+)?%$/);
     expect(panelText()).toMatch(new RegExp(`^Errors${formatErrorRate(errorRate)}`));
     expect(panelText()).not.toContain("Waits on");
   });

@@ -68,8 +68,8 @@ describe("the three cells", () => {
     selectNode("orders");
 
     expect(statusWord()).toHaveAccessibleName("Healthy, 10% utilisation");
-    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: concurrency limit at 4.25×");
-    expect(cellOf("dies")).toHaveAccessibleName(/^If this dies: \d+ nodes? go(es)? down$/);
+    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: thread pool full at 4.25×");
+    expect(cellOf("dies")).toHaveAccessibleName(/^If it goes down: \d+ nodes? go(es)? down$/);
   });
 
   it("keep three live regions in the node panel, under every form of its header", () => {
@@ -127,7 +127,7 @@ describe("the panels past the ends of the ladder", () => {
     expect(await findPanel()).toHaveTextContent(/^If traffic grows\s*≥16×/);
     expect(readRow(panel, "Traffic now")).toHaveTextContent(/^[\d.]+k? rps$/);
     expect(readRow(panel, "Its limit")).toHaveTextContent("None up to 16×");
-    expect(panel.queryByText("What gives way")).not.toBeInTheDocument();
+    expect(panel.queryByText("Bottleneck")).not.toBeInTheDocument();
     expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeInTheDocument();
   });
 
@@ -143,7 +143,7 @@ describe("the panels past the ends of the ladder", () => {
 
     expect(dialog).toHaveTextContent(/^Down/);
     expect(
-      panel.getByText("It answers no requests, so there is no utilisation to show."),
+      panel.getByText("No request gets a response, so there is no utilisation to show."),
     ).toBeInTheDocument();
     expect(panel.queryByText("Utilisation")).not.toBeInTheDocument();
   });
@@ -185,11 +185,11 @@ describe("what breaks if this dies", () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("dies"));
 
-    expect(cellOf("dies")).toHaveTextContent(/^If this dies7 nodes go down$/);
+    expect(cellOf("dies")).toHaveTextContent(/^If it goes down7 nodes go down$/);
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
     // Seven go down. The worst five are named, and the rest are counted.
-    expect(await findPanel()).toHaveTextContent(/^If this dies\s*7 nodes/);
+    expect(await findPanel()).toHaveTextContent(/^If it goes down\s*7 nodes/);
     expect(panel.getByText("and 2 more")).toBeInTheDocument();
     expect(panel.queryByText("Receipt mailer")).not.toBeInTheDocument();
     expect(panel.getByText("Whole design")).toBeInTheDocument();
@@ -208,8 +208,8 @@ describe("what breaks if this dies", () => {
   it("says nothing else goes down in words, and never shows a 0", () => {
     selectNode("mailer");
 
-    expect(cellOf("dies")).toHaveTextContent(/^If this diesnothing else goes down$/);
-    expect(cellOf("dies")).toHaveAccessibleName("If this dies: nothing else goes down");
+    expect(cellOf("dies")).toHaveTextContent(/^If it goes downnothing else goes down$/);
+    expect(cellOf("dies")).toHaveAccessibleName("If it goes down: nothing else goes down");
     expect(cellOf("dies").textContent).not.toMatch(/\b0\b/);
   });
 
@@ -244,7 +244,7 @@ describe("the panels of the rows", () => {
 
     const panel = await findPanel();
     expect(panel).toHaveTextContent(/^If traffic grows\s*4\.25×/);
-    expect(within(panel).getByText("Concurrency limit")).toBeInTheDocument();
+    expect(within(panel).getByText("Thread pool full")).toBeInTheDocument();
   });
 
   it("open on a click and stay open when the pointer leaves, since they hold links", async () => {
@@ -254,8 +254,8 @@ describe("the panels of the rows", () => {
     await user.click(cellOf("dies"));
     await user.unhover(cellOf("dies"));
 
-    expect(await screen.findByRole("dialog", { name: "If this dies" })).toBeInTheDocument();
-    expect(await findPanel()).toHaveTextContent(/^If this dies/);
+    expect(await screen.findByRole("dialog", { name: "If it goes down" })).toBeInTheDocument();
+    expect(await findPanel()).toHaveTextContent(/^If it goes down/);
   });
 
   it("say in the Now panel what the status means, with no rows of utilisation or thresholds", async () => {
@@ -276,11 +276,11 @@ describe("the panels of the rows", () => {
 
     expect(readRow(panel, "Traffic now")).toHaveTextContent(/ rps$/);
     expect(readRow(panel, "Its limit")).toHaveTextContent(/ rps$/);
-    expect(readRow(panel, "What gives way")).toHaveTextContent(/^Concurrency limit$/);
+    expect(readRow(panel, "Bottleneck")).toHaveTextContent(/^Thread pool full$/);
     expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
     expect(panel.queryByText("Headroom")).not.toBeInTheDocument();
     expect(
-      panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
+      panel.getByText(/^The thread pool is full first, at \d+% utilisation\.$/),
     ).toBeInTheDocument();
   });
 

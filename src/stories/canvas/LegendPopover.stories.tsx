@@ -49,7 +49,7 @@ export const StatusExplained: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Help" }));
 
-    const poolExhausted = await screen.findByRole("button", { name: /pool exhausted/i });
+    const poolExhausted = await screen.findByRole("button", { name: /thread pool full/i });
     await userEvent.click(poolExhausted);
 
     await expect(poolExhausted).toHaveAttribute("aria-expanded", "true");

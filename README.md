@@ -12,7 +12,7 @@
 Assemble a system from ready-made components, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
-![Animation of the board running the scenario "Every event, written twice" as the traffic rises to sixteen times its own: the event store gives way first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
+![Animation of the board running the scenario "Every event, written twice" as the traffic rises to sixteen times its own: the event store breaks first, and the nodes in front of it fail with it.](./docs/media/traffic-sweep.gif)
 
 ## Try it
 
@@ -23,11 +23,11 @@ the traffic up. You do not need an account.
 
 - **Build a system from components.** Place app servers, caches, databases, queues, proxies and
   more from a palette, and connect them.
-- **Turn traffic up and watch it give way.** Each card shows its load against its capacity, its
+- **Turn traffic up and watch what breaks.** Each card shows its load against its capacity, its
   status in words, and the figures behind them, as the load changes. A caller shows what it waits
   on, and a failure moves up the call path.
 
-  <img src="docs/media/readme/what-breaks-first.jpg" width="587" alt="The &quot;What breaks first?&quot; panel for the Black Friday case study, beside the board where checkout calls the payment provider: the payment provider gives way first, at 6.75 times the traffic, then the cart store, the load balancer and the storefront API.">
+  <img src="docs/media/readme/what-breaks-first.jpg" width="587" alt="The Traffic details panel for the Black Friday case study, beside the board where checkout calls the payment provider. The payment provider reaches its rate limit first, at 6.75 times the traffic. The cart store, the load balancer and the storefront API follow.">
 
 - **Read the findings, and apply a fix.** A rule names a problem in the design, for example a retry
   with no timeout. Where the rule can prove a fix, you see the figures before and after, and one
@@ -134,7 +134,7 @@ to standard output before the result.
 - [`docs/reference/FORMAT.md`](./docs/reference/FORMAT.md): the design file format, normatively.
 - [`docs/adr/`](./docs/adr/): each decision, with the options that lost and why.
 - [`docs/case-study/black-friday.md`](./docs/case-study/black-friday.md): a shop sized for its Black Friday
-  peak, with the figures sourced, and what gives way first.
+  peak, with the figures sourced, and what breaks first.
 - [`docs/how-it-was-built.md`](./docs/how-it-was-built.md): how the project was built with AI coding
   sessions: the workflow, the gates and what they caught.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): how to install, test and propose a change.

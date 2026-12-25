@@ -151,8 +151,8 @@ const buildStatusCell = (
  */
 const describeLateAnswers = (timeoutMs: number | undefined): string =>
   timeoutMs === undefined
-    ? "Answers after the timeout"
-    : `Answers later than ${formatLatency(timeoutMs)}`;
+    ? "Responses after the timeout"
+    : `Responses later than ${formatLatency(timeoutMs)}`;
 
 const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;
@@ -230,8 +230,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const networkMs = edge.networkMs ?? 0;
   return (
     <SourcePanel
-      reading="Caller wait p99"
-      label="Wait p99"
+      reading="Wait p99"
       value={waitText}
       icon={<Gauge aria-hidden />}
       footer={

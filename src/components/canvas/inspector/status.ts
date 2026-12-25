@@ -31,7 +31,7 @@ export const EDGE_STATUS_LABEL: Record<EdgeStatus, string> = {
 export const STATUS_VERB: Record<NodeStatus, string> = {
   idle: "goes idle",
   healthy: "stays healthy",
-  queueing: "exhausts its thread pool",
+  queueing: "fills its thread pool",
   limited: "reaches its rate limit",
   saturated: "saturates",
   shedding: "starts shedding",
