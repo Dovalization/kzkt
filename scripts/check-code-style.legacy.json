@@ -176,9 +176,6 @@
       "aimedAt": 1,
       "aimingState": 1,
       "flowThroughAt": 1,
-      "heldComponent": 1,
-      "heldEdgeId": 1,
-      "marqueeRect": 1,
       "showing": 1,
       "update": 1
     },
