@@ -5,6 +5,27 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The command line says "issue" where it said "finding".** `kzkt check` ends with "4 issues", and
+  `kzkt explain` says what an issue means. The exit codes, the rule ids and the SARIF output do not
+  change. A script that reads the last line of `kzkt check` must read the new word.
+- **`kzkt solve` names a status as the board does.** It prints "Thread pool full", "Rate limited" and
+  "No traffic" for `queueing`, `limited` and `idle`, and each status with a capital letter.
+- **Nine rules have new titles.** The ids do not change, so an `ignore` list keeps its effect, and
+  no rule fires on other designs than before.
+  - "Fire-and-forget into a full target" is "Messages lost with no error".
+  - "Saturated, with no autoscaling" is "Full, with no autoscaling".
+  - "One replica holding state" is "Data on one replica".
+  - "Consumer cannot keep up" is "Consumer slower than its queue".
+  - "Hot shard caps the store" is "Store limited by a hot shard".
+  - "Fan-out into a loaded dependency" is "Many calls into a nearly full node".
+  - "Autoscaler maxed out, still saturated" is "Autoscaler at its maximum".
+  - "Breaker would be open" is "Too many timeouts for a breaker".
+  - "Thread pool full, near capacity" and "Thread pool full, utilisation low" are "Thread pool full".
+- **The comment of `kzkt diff --format markdown` is a table for each design.** It gives p99,
+  errors, served requests and cost before and after, then each node whose status changes, in the
+  words and the formats of the board. A bold value got worse. It names a node by its name, not by
+  its id. It gives no figure where the solver does not settle, and it shows a cost that changed
+  where nothing else did. It was one sentence of differences. `--format human` does not change.
 - **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
   It gives the line, and the nearest name where there is one. It does the same for a request class
   that enters at a node which is not in the design. It is a note, so no build fails for it.
@@ -71,7 +92,7 @@ rule fires on says so here, because a build can go red with no change to the des
   threads of one full service, the first in the file got them. `kzkt solve` and the rules now give
   one answer for each order.
 - **A loop of calls with no timeout is named where its calls multiply too.** The latency of such a
-  design was `null` or a very large number, and the only finding was about the load. It is now the
+  design was `null` or a very large number, and the only issue was about the load. It is now the
   wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
 - **"Load never settles" names the store whose copies are full.** It left out the work that a write
   puts on each copy, so it could name a node that was not busy.

@@ -1,4 +1,6 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
 import { getRequestClassValueOr, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
@@ -9,14 +11,7 @@ import {
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
 import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-} from "@/shared/lib/format";
+import { capitaliseLabel, ERROR_FLOOR, formatCount } from "@/shared/lib/format";
 
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -31,7 +26,7 @@ import {
   SMALLEST_SHOWN_SHARE,
   SourcePanel,
 } from "./source-panel";
-import { EDGE_STATUS_LABEL, STATUS_LABEL } from "./status";
+import { EDGE_STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
@@ -156,8 +151,8 @@ const buildStatusCell = (
  */
 const describeLateAnswers = (timeoutMs: number | undefined): string =>
   timeoutMs === undefined
-    ? "Answers after the timeout"
-    : `Answers later than ${formatLatency(timeoutMs)}`;
+    ? "Responses after the timeout"
+    : `Responses later than ${formatLatency(timeoutMs)}`;
 
 const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;
@@ -235,8 +230,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const networkMs = edge.networkMs ?? 0;
   return (
     <SourcePanel
-      reading="Caller wait p99"
-      label="Wait p99"
+      reading="Wait p99"
       value={waitText}
       icon={<Gauge aria-hidden />}
       footer={

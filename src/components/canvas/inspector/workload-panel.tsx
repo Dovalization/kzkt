@@ -237,7 +237,7 @@ export function WorkloadPanel() {
       </div>
       {copiedFromLabel !== undefined && (
         <PanelCardFooter>
-          A new request starts with the settings of {copiedFromLabel} on every connection.
+          A new request starts with the settings of {copiedFromLabel} on every edge.
         </PanelCardFooter>
       )}
     </div>

@@ -69,6 +69,10 @@ jobs:
       - name: Build the registry
         id: registry
         run: pnpm build:registry
+      # The compiled registry is committed. No test sees a stale one, because `pretest` builds it first.
+      - name: The compiled registry is current
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' }}
+        run: git diff --exit-code packages/kzkt/src/registry/generated.ts
       - name: Format (Prettier)
         if: ${{ !cancelled() && steps.registry.outcome == 'success' }}
         run: pnpm format:check

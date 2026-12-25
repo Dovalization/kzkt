@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: scale.fixed-fleet-saturated
 severity: warn
-title: Saturated, with no autoscaling
+title: Full, with no autoscaling
 
 message: >-
   This fleet is out of capacity and does not autoscale, so the traffic above its
@@ -9,7 +9,7 @@ message: >-
 
 meaning: >-
   The nodes behind this one never see the traffic that it refuses, so they
-  look healthy. The design does not show which of them gives way next.
+  look healthy. The design does not show which of them is the next bottleneck.
 
 howToFix: >-
   If your platform does not scale this fleet, add replicas. If it does, turn

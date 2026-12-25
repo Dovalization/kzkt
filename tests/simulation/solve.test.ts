@@ -3127,3 +3127,88 @@ describe("what the solver never reads", () => {
     );
   });
 });
+
+describe("the lists of a result, where the ids sort another way than the file", () => {
+  const LOOP = ["s1", "s2", "s10"];
+  const design: Design = {
+    title: "A loop",
+    nodes: [
+      { id: "zed", componentId: "client", replicas: 1 },
+      ...LOOP.map((id) => ({ id, componentId: "app-server", replicas: 40 })),
+    ],
+    edges: [
+      edge("z-in", "zed", "s1"),
+      edge("b", "s1", "s2"),
+      edge("c", "s2", "s10"),
+      edge("a-back", "s10", "s1"),
+    ],
+  };
+  const solveLoop = (back: Partial<Edge>) =>
+    solve(
+      {
+        design: {
+          ...design,
+          edges: design.edges.map((each) => (each.id === "a-back" ? { ...each, ...back } : each)),
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 2000 },
+        registryVersion: "test",
+      },
+      components,
+    );
+
+  it("have the nodes and the edges in the order of the file", () => {
+    const { nodes, edges } = solveLoop({ timeoutMs: 500, trafficShare: 0.1 });
+    expect(Object.keys(nodes)).toEqual(["zed", ...LOOP]);
+    expect(Object.keys(edges)).toEqual(["z-in", "b", "c", "a-back"]);
+  });
+
+  it("name the nodes of a loop with no timeout in the order of the file", () => {
+    const { findings } = solveLoop({ trafficShare: 0.1 });
+    const loop = findings.find(({ ruleId }) => ruleId === "solve.sync-cycle-latency-unbounded");
+    const ids = loop?.subjects.flatMap((subject) => (subject.kind === "node" ? [subject.id] : []));
+    expect(ids?.filter((id) => id !== "zed")).toEqual(LOOP);
+  });
+
+  it("name the nodes of a loop that grows in the order of the file, in its sentence too", () => {
+    // A client has no capacity limit, so what these send each other only grows.
+    const ids = ["s2", "s10"];
+    const { findings } = solve(
+      {
+        design: {
+          title: "A loop that grows",
+          nodes: ["zed", ...ids].map((id) => ({ id, componentId: "client", replicas: 1 })),
+          edges: [edge("in", "zed", "s2", 2), edge("b", "s2", "s10", 2), edge("a", "s10", "s2", 2)],
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 1 },
+        registryVersion: "test",
+      },
+      components,
+    );
+    const growing = findings.find(({ message }) => message.includes("send load to each other"));
+    expect(growing?.subjects.map((subject) => ("id" in subject ? subject.id : ""))).toEqual(ids);
+  });
+
+  it("list callers that send the same load in the order of the file", () => {
+    const callers = ["y", "x"];
+    const { nodes } = solve(
+      {
+        design: {
+          title: "Two callers",
+          nodes: [
+            { id: "zed", componentId: "client", replicas: 1 },
+            ...[...callers, "shared"].map((id) => ({ id, componentId: "app-server", replicas: 4 })),
+          ],
+          edges: [
+            ...callers.map((id) => edge(`in-${id}`, "zed", id)),
+            ...callers.map((id) => edge(`out-${id}`, id, "shared")),
+          ],
+        },
+        workload: { ...buildDefaultWorkload("zed"), rps: 100 },
+        registryVersion: "test",
+      },
+      components,
+    );
+    const lists = [nodes.shared?.derivation?.contributors?.map(({ edgeId }) => edgeId)];
+    expect(lists).toEqual([["out-y", "out-x"]]);
+  });
+});

@@ -30,13 +30,13 @@ registry lookup of its own (invariant 1). In order:
    fraction is held between 0 and 1. A param that sets threads is held at or below the widest
    concurrency slider of any component, 500,000 today. The pool model takes one step for each
    thread, so the bound is for the time of a solve. A wider value is not wrong, and a measured one
-   above the bound gets the finding. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the
+   above the bound gets the issue. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the
    inspector also clamps to.
-   Each value that the solve reads differently gives the finding `solve.value-out-of-range`, with
+   Each value that the solve reads differently gives the issue `solve.value-out-of-range`, with
    the value given and the value used. A design with no such value is not changed.
    `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
-   or a finding that names the value.
+   or an issue that names the value.
 1. **Index the design** — `design-index.ts`. Read the nodes and the edges in the order of their
    ids (`id-order.ts`, _2026-12-25_), so the order in the file changes no figure. Resolve every
    node's capacity against the registry and its own sparse params; index edges by source; mark which edges a caller waits
@@ -50,7 +50,7 @@ registry lookup of its own (invariant 1). In order:
 4. **Settle every node** — `solve.ts`, `node-state.ts`. Utilisation, status, occupancy,
    queue depth, latency, failure and a derivation per node.
 5. **The headline** — throughput, three latency quantiles, error rate, availability, cost.
-6. **Findings the solve itself can make** — did it converge, is a cycle's latency bounded.
+6. **Issues the solve itself can make** — did it converge, is a cycle's latency bounded.
 
 Rules run afterwards, against the design and this output, and are not part of the model.
 
@@ -194,12 +194,12 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 | Status      | Condition                                          | Word on the legend |
 | ----------- | -------------------------------------------------- | ------------------ |
 | `down`      | has a ceiling and zero replicas                    | Down               |
-| `idle`      | offered nothing                                    | Idle               |
+| `idle`      | offered nothing                                    | No traffic         |
 | `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
 | `saturated` | ρ ≥ 1                                              | Saturated          |
 | `shedding`  | ρ > `shedAbove`                                    | Shedding           |
 | `limited`   | its stated rate limit refuses load (§1.8)          | Rate limited       |
-| `queueing`  | the thread pool is at its limit (§1.7)             | Pool exhausted     |
+| `queueing`  | the thread pool is at its limit (§1.7)             | Thread pool full   |
 
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
@@ -224,7 +224,7 @@ Spare capacity is a fullness fact, and the gauge already draws it positionally w
 component's own `shedAbove` ticked on the track. The badge's own copy had never described the
 branch either; it says "throughput still has room", which is the opposite of what it fired on.
 
-Measured before it went: four node-rungs in the corpus changed, no rule finding moved, and two
+Measured before it went: four node-rungs in the corpus changed, no rule issue moved, and two
 breaking points disappeared naming nodes that never shed at any rung on the ladder.
 
 **What it costs, stated rather than buried.** Between 70% and its own shed threshold a node reads
@@ -664,7 +664,7 @@ declined — a shade faster when the mixture is unimodal, and in a storm it land
 lobes, the same failure the estimator recorded when it tried one log-normal for the lot.
 Two consequences are deliberate rather than defects: sibling edges whose waits differ by less than
 the tolerance can tie or untie, and a tie marks both as setting the caller's wait; and a solve that
-never settles reports a last pass that any change to the trajectory rewrites, which the finding
+never settles reports a last pass that any change to the trajectory rewrites, which the issue
 beside it already says. `docs/evidence/scope-solver-performance.md`
 
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `trafficShare`
@@ -743,7 +743,7 @@ its own terms, to rounding, and `tests/simulation/derivation-arithmetic.test.ts`
 | Choice                                                                                                                  | Reason                                                                                                                                                                                                                                   | Where                                     |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | The iterated state is offered load alone; everything else is derived per round                                          | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                               | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                           | `graph.ts`                                |
+| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is an issue, not an error                                                                                                                                            | `graph.ts`                                |
 | `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                    | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                                  | `design-index.ts` `getThroughputShare`    |
 | `queueCapacity` is absent from loss                                                                                     | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                                  | `design-index.ts`                         |
 | Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125 | the map is not monotone (the text below this table), so a request class can flip between rounds; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
@@ -1416,8 +1416,8 @@ probes and the prototypes are kept outside the repository.
     nodes and the edges in the order of their ids, as the solve key does. So each order of the file
     gives one answer, and the cache agrees with `solve()`. A change of an id can still change which
     caller pays. In 24,000 solves of 4,000 random designs, 453 depended on the order of the nodes,
-    and none does now. The repair moved 143 of them. No figure of a starter moved, except in its
-    last bits.
+    and none does now. The repair moved 143 of them: 4 of those stopped settling, and 5 started. No
+    figure of a starter moved, except in its last bits.
 
 44. ~~A full pool can serve up to 5.3% more than its limit.~~ **Fixed** — §1.7, on 2026-12-21.
     An App Server at a rate of 800, with a service time of 10 ms and 12 threads, called a service
@@ -1433,8 +1433,9 @@ probes and the prototypes are kept outside the repository.
     was the smaller of the wait and the timeout, so the call was free. Take an app server that calls
     one with 2 replicas, which serve 1,600 rps, with a timeout of 0. At 1,700 rps the p50 of the
     caller read 12 ms and its status was `healthy`. It now reads 1,596 ms and `queueing`, the
-    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 869 change. 284 of
-    them had a wait below 0, and none has now.
+    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 863 change. 260 of
+    them had a wait below 0, and none has now. One design stopped settling, at each of its six
+    levels of traffic.
 
     The rules read such a timeout as a timeout until the same day. They now agree with the solver, so
     `retry.without-timeout` fires on it. The Timeout field of the inspector starts at 1, and an empty
@@ -1474,13 +1475,13 @@ probes and the prototypes are kept outside the repository.
     timeout. The system figures of that design now read 10.998 ms and 60.997 ms at 10⁸ and
     10⁹ ms. Before, they read 1.0 ms, the front end's own time. No starter figure moved.
 
-49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong finding.~~ **Fixed** — §4,
+49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong issue.~~ **Fixed** — §4,
     on 2026-12-25. Where the calls of a cycle multiply, each round multiplies its wait too. After 64
-    rounds the system p99 was not finite, or it was millions of years. The only finding was about
+    rounds the system p99 was not finite, or it was millions of years. The only issue was about
     the load, because the solve looked for an endless wait only where the load settled. Now a cycle
     whose load did not settle gets a test of its own. A lap in each round adds at most one lap to the
     wait. So a wait above 64 laps grew faster, and nothing limits it. The solve then gives the wait
-    of one lap and the finding "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
+    of one lap and the issue "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
     designs, 108 change, and none of them settles before or after. 10 had a figure that was not
     finite, and none has now.
 
@@ -1588,11 +1589,11 @@ probes and the prototypes are kept outside the repository.
     the replicas (`node-state.ts`). The figure is for display only. Found on 2026-12-21, with a
     probe by hand. Open.
 
-61. ~~The finding for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
+61. ~~The issue for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
     2026-12-25. It named the client, whose load moved 0% in each round, where the store behind it was
     at 358% of its rate. `getDivergence` (`graph.ts`) looks for the node that is the furthest above
     its rate, and it left out the write charge of §1.4. It now reads the utilisation that the node
-    shows, so the finding names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
+    shows, so the issue names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
     random designs, 22 name another node. No figure moves.
 
 62. The log-normal shape reads the timeouts of a narrow target low, and the floor on `Cs²` hides it

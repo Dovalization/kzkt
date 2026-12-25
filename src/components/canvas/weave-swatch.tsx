@@ -25,8 +25,8 @@ const DASHES = 3;
 const LENGTH = PERIOD * (DASHES - 1) + FLOW_DASH.length + DASH_WIDTH;
 
 /**
- * A piece of an edge as the board draws one with traffic on it: its line, and the dashes over it,
- * from the board's own numbers, so that the two cannot part.
+ * A piece of an edge of the plain width with traffic on it: its line, and the dashes over it, from
+ * the numbers that the board draws that width with. A wider edge draws the same weave, grown.
  */
 export function WeaveSwatch({ tone }: WeaveSwatchProps) {
   const middle = DASH_WIDTH / 2;

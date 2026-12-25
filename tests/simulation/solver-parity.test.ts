@@ -886,9 +886,13 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * order and 183 and 36 rps in the other. They serve 36 and 183 rps in both. The
  * repair does not make the split even, which it is in truth.
  *
+ * Of the 143, 4 settled before and do not now, and 5 settle now and did not before.
+ * In each of them the order by id is another path of the rounds.
+ *
  * Nothing in this file moved. In 23,660 solves of the starters, the one-edit
- * designs and the bench trees, some figures moved in their last bits only, at
- * most 2 × 10⁻¹⁵ relative.
+ * designs and the bench trees, some figures moved in their last bits only. The
+ * most is 1.1 × 10⁻¹³ relative, on an error rate of 0.1%, which is 10⁻¹⁶. The
+ * nodes, the edges and the names in a finding keep the order of the file.
  *
  * The product owner signed off on 2026-12-25.
  *
@@ -931,8 +935,9 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * its caller. Both now read one function, `getTimeoutMs`, and so do the rules, so
  * `retry.without-timeout` fires on a timeout of 0. MODEL.md §8 item 45.
  *
- * What moved: 869 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
- * the traffic, each with such a timeout. 284 had a wait below 0. Each design with
+ * What moved: 863 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic, each with such a timeout. 260 had a wait below 0. One design settled
+ * before at each of its six levels of traffic, and it does not settle now. Each design with
  * a timeout of 0 now gives the figures of the same design with none, to the bit.
  * An app server that calls one with 2 replicas, with a timeout of 0:
  *   traffic   caller p50, before / now   status, before / now

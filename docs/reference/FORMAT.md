@@ -886,7 +886,7 @@ exception when the format had no users outside this project.
 ### 8.4 A migrated document loses its source positions, and says so
 
 A reader SHOULD retain a source position — line and column — for every value it parses, so
-that a finding can point at `write-path.design.yaml:47` rather than at the file.
+that an issue can point at `write-path.design.yaml:47` rather than at the file.
 
 A **migration rewrites values, so the positions no longer describe the file**. A reader
 MUST drop them rather than carry them approximately, and MUST annotate a report on a

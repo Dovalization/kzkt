@@ -84,7 +84,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 const FREQUENTLY_USED = "Frequently used";
 
 const CHANGE_NOTE =
-  "Keeps its name and connections. Settings that the new component doesn't have are dropped; undo brings them back.";
+  "Keeps its name and edges. Settings that the new component doesn't have are dropped; undo brings them back.";
 
 /** The node the palette changes, and what it is called, or nothing when the palette places. */
 const useChangingNode = () => {
