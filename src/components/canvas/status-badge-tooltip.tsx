@@ -6,39 +6,44 @@ import { findErrorSources } from "kzkt/simulation/figure-sources";
 
 import { buildStatusBadgeGroups, STATUS_MEANING, type StatusBadge } from "@/board/node-badges";
 import { findNodeCause, type NodeCause } from "@/board/node-cause";
-import { getMeterReading } from "@/board/node-figures";
 import { buildNodeMarks, findStatusExplanation } from "@/board/status-explanations";
-import { LoadBar } from "@/components/ui/load-bar";
 import {
   PanelCardBody,
   PanelCardFigure,
+  PanelCardFooter,
   PanelCardHeader,
-  PanelCardRow,
-  PanelCardRows,
   PanelCardTitle,
 } from "@/components/ui/panel";
 import { buildRenderableNodes } from "@/render/graph-layer";
 import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
+import { findFocusForSelection } from "./find-selection-actions";
 import { useFindings } from "./findings-provider";
+import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
+import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { components } from "./registry";
+import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
 
+import type { ErrorSources } from "kzkt/simulation/figure-sources";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
   state: NodeState;
   /** The finding that the status mark stands for too. */
   explanation: Finding | undefined;
+  /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
+  pressable: Finding | undefined;
   cause: NodeCause | undefined;
-  nominalRps: number;
+  errorSources: ErrorSources;
   shedAbove: number;
+  /** A component that states neither a rate nor a pool has no utilisation to show. */
+  hasCeiling: boolean;
 }
 
 interface BadgeSectionProps {
@@ -47,7 +52,7 @@ interface BadgeSectionProps {
   context: BadgeContext;
 }
 
-interface PoolReadingProps {
+interface BoardErrorsRowsProps {
   context: BadgeContext;
 }
 
@@ -108,14 +113,25 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const node = buildRenderableNodes(design, components, solution).find(
     (candidate) => candidate.id === hovered.nodeId,
   );
-  const shedAbove = node?.component?.baseline.shedAbove ?? 1;
-  const mainErrorSource = findErrorSources(hovered.nodeId, { design, workload }, solution).main;
+  const baseline = node?.component?.baseline;
+  const shedAbove = baseline?.shedAbove ?? 1;
+  const hasCeiling =
+    node?.component?.archetype !== "client" &&
+    (baseline?.replicaCapacityRps !== undefined || baseline?.concurrency !== undefined);
+  const errorSources = findErrorSources(hovered.nodeId, { design, workload }, solution);
   const context: BadgeContext = {
     state,
     explanation: findStatusExplanation(findings, hovered.nodeId, state.status),
-    cause: findNodeCause({ state, edges: design.edges, shedAbove, mainErrorSource }),
-    nominalRps: node?.nominalRps ?? 0,
+    pressable: kept ? finding : undefined,
+    cause: findNodeCause({
+      state,
+      edges: design.edges,
+      shedAbove,
+      mainErrorSource: errorSources.main,
+    }),
+    errorSources,
     shedAbove,
+    hasCeiling,
   };
 
   // ONE colour for the panel, from the group's level — the same value the run of
@@ -173,36 +189,68 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
     />
   );
   const title = capitaliseLabel(badge.label);
+  const figure = findBadgeFigure(badge, context);
   const body = describeBadge(badge, context);
+  const footer = badge.label === "errors" ? describeErrorsOverlap(context) : undefined;
+  const isFindingBadge = badge.severity !== undefined;
+  const { pressable } = context;
+  const rule = pressable && rules.find((each) => each.id === pressable.ruleId);
+  const isFixOffered = pressable !== undefined && getFixLabel(rule, pressable) !== undefined;
+  const hasFix = isFindingBadge && isFixOffered;
 
   return (
     <div className="flex flex-col">
       <PanelCardHeader tone={tone} icon={icon}>
         <PanelCardTitle>{title}</PanelCardTitle>
-        {badge.value !== undefined && <PanelCardFigure>{badge.value}</PanelCardFigure>}
+        {figure !== undefined && <PanelCardFigure>{figure}</PanelCardFigure>}
       </PanelCardHeader>
-      <PanelCardBody>{body}</PanelCardBody>
+      <PanelCardBody>
+        {body}
+        {pressable && hasFix && (
+          <div className="flex justify-end">
+            <FixAction
+              finding={pressable}
+              rule={rule}
+              findFocusAfterApply={findFocusForSelection}
+            />
+          </div>
+        )}
+      </PanelCardBody>
+      {footer && <PanelCardFooter>{footer}</PanelCardFooter>}
     </div>
   );
 }
 
+/**
+ * The figure in a badge's title bar. A status has the figure at the top of the inspector, its
+ * utilisation, and what a full pool refuses stands in Errors.
+ */
+const findBadgeFigure = (badge: StatusBadge, context: BadgeContext): string | undefined => {
+  const isStatusBadge = badge.status !== undefined && badge.severity === undefined;
+  if (!isStatusBadge) return badge.value;
+
+  const { state, shedAbove, hasCeiling } = context;
+  if (state.status === "down") return state.offeredRps > 0 ? "100%" : undefined;
+  if (!hasCeiling) return undefined;
+  return formatUtilisation(state.utilisation, shedAbove < 1 ? shedAbove : undefined);
+};
+
 /** What stands under a badge's title: the reading that explains it, then where it comes from. */
 const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => {
-  const { cause } = context;
+  const { state, cause, explanation } = context;
   const meaning = <p className="text-muted-foreground">{badge.description}</p>;
   if (badge.severity !== undefined) return meaning;
+  if (badge.label === "errors") return <BoardErrorsRows context={context} />;
 
-  const isPoolWait = cause?.kind === "waits-on";
-  if (badge.label === "errors") {
+  if (cause?.kind === "waits-on") {
+    const poolMeaning = explanation?.message ?? STATUS_MEANING[state.status];
     return (
       <>
-        {isPoolWait ? <p className="text-muted-foreground">Refused here, pool full</p> : meaning}
+        <p className="text-muted-foreground">{poolMeaning}</p>
         <CauseSentence cause={cause} />
       </>
     );
   }
-
-  if (isPoolWait) return <PoolReading context={context} />;
   // A failing node's own limits are not the story: where its errors come from is.
   if (cause?.kind === "errors") return <CauseSentence cause={cause} />;
 
@@ -214,28 +262,16 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
   );
 };
 
-/** A full thread pool: the meter that stays low, why, and the node that the threads wait on. */
-function PoolReading({ context }: PoolReadingProps) {
-  const { state, cause, explanation, nominalRps, shedAbove } = context;
-  const meaning = explanation?.message ?? STATUS_MEANING[state.status];
-  const reading = getMeterReading(state, nominalRps);
-  const utilisation = formatUtilisation(state.utilisation, shedAbove);
-
+/** The rows of the inspector's Errors panel. A node named in one leads away, so the kept panel closes. */
+function BoardErrorsRows({ context }: BoardErrorsRowsProps) {
+  const interaction = useInteractionStore();
+  const handleSelect = () => {
+    interaction.getState().setKept(undefined);
+  };
   return (
-    <>
-      <LoadBar
-        reading={reading}
-        utilisation={state.utilisation}
-        status={state.status}
-        shedAbove={shedAbove}
-        className="-mx-3"
-      />
-      <PanelCardRows>
-        <PanelCardRow label="Utilisation">{utilisation}</PanelCardRow>
-      </PanelCardRows>
-      <p className="text-muted-foreground">{meaning}</p>
-      <CauseSentence cause={cause} />
-    </>
+    <div className="flex flex-col">
+      <ErrorsRows input={context} onSelect={handleSelect} />
+    </div>
   );
 }
 

@@ -32,7 +32,10 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
 
 const openLocationDialog = async (page: Page): Promise<void> => {
   const current = await page.title();
-  await page.locator("header").getByTitle(current.replace(" · KZKT", "")).click();
+  await page
+    .locator("header")
+    .getByRole("button", { name: current.replace(" · KZKT", ""), exact: true })
+    .click();
   await expect(locationDialog(page)).toBeVisible();
 };
 
@@ -68,7 +71,10 @@ test.describe("a visitor", () => {
     context,
   }) => {
     await page.goto("/");
-    await expect(page.getByText("No designs yet. Start one below.")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "How much traffic can your system take?" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
     await page.getByRole("link", { name: /^New design/ }).click();
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
@@ -134,7 +140,7 @@ test.describe("a visitor", () => {
     });
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
-    await expect(page.locator("pre").filter({ hasText: /TypeError/ })).toBeVisible();
+    await expect(page.getByText("TypeError", { exact: true })).toBeVisible();
     await expect(page.getByText(/Your edits are saved as you make them/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
     await expect
@@ -177,7 +183,7 @@ test.describe("a signed-in user", () => {
     await expect(page.getByText("Moved to My local designs")).toBeVisible();
     expect(await isPageMarked(page)).toBe(true);
     await page.goto(`/designs/local/public/${name}`);
-    await expect(page.getByText(`This browser has no design called ${name}.`)).toBeVisible();
+    await expect(page.getByText(`${name} is not in this browser.`)).toBeVisible();
   });
 
   test("renames a design in My local designs, and its address follows with no reload", async ({

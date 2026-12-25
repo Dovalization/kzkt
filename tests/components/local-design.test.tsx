@@ -31,6 +31,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { buildDesignFile } from "@/components/canvas/design-file";
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { LocalDesign } from "@/components/workspace/local-design";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
@@ -113,7 +114,8 @@ describe("a local design", () => {
     );
 
     const heading = await screen.findByRole("heading", { level: 1 });
-    expect(heading).toHaveTextContent("This browser has no design called checkout.");
+    expect(heading).toHaveTextContent("Design not found");
+    expect(screen.getByRole("main")).toHaveTextContent("checkout is not in this browser.");
     expect(screen.getByRole("main")).toContainElement(heading);
   });
 
@@ -134,11 +136,45 @@ describe("a local design", () => {
       />,
     );
 
-    expect(await screen.findByText("checkout could not be read.")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Could not read the design" })).toBeVisible();
     expect(screen.getByText(/from before kzkt\/design@1/)).toBeVisible();
-    expect(screen.queryByText("This browser has no design called checkout.")).toBeNull();
+    expect(screen.queryByText("Design not found")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Download the file" }));
     expect(saveAsFile).toHaveBeenCalledWith(unreadableText, "checkout.design.yaml");
+  });
+
+  it("says that the read failed, not that the design is not there, and tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const workspaceId = "local-design-refused";
+    const design = buildSeedDesign(() => crypto.randomUUID());
+    await initRepository(workspaceId, "local-home");
+    await writeFile(
+      workspaceId,
+      "local-home",
+      "checkout.design.yaml",
+      buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
+    );
+    await commit(workspaceId, "local-home", "Add checkout", AUTHOR);
+    const disk = getWorkspaceFilesystem(workspaceId).promises;
+    const refusal = vi
+      .spyOn(disk, "readFile")
+      .mockRejectedValue(new Error("The disk does not answer."));
+
+    render(
+      <LocalDesign
+        workspaceId={workspaceId}
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+        accountStore={undefined}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Could not open the design" })).toBeVisible();
+    expect(screen.queryByText("Design not found")).toBeNull();
+
+    refusal.mockRestore();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
   });
 });

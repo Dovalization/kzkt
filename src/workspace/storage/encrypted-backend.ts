@@ -1,11 +1,10 @@
-import IdbBackend from "@isomorphic-git/lightning-fs/src/IdbBackend.js";
-
 import {
   fromEncryptedFile,
   isEncryptedFile,
   toEncryptedFile,
   WrongKeyError,
 } from "@/workspace/encrypted-file";
+import { createFileStore, type FileStore } from "@/workspace/storage/file-store";
 
 import type FS from "@isomorphic-git/lightning-fs";
 
@@ -15,9 +14,19 @@ const SEAL_RECORD = "!kzkt-sealed";
 /** What the seal records: whether a copy was downloaded before the store was encrypted. */
 export type SealBackup = "downloaded" | "nothing-to-copy";
 
-export type StoredKind = "encrypted" | "plain";
+/** `missing` for content that a write replaced, or a delete took, after its inode was read. */
+export type StoredKind = "encrypted" | "plain" | "missing";
 
-export interface EncryptedBackend extends FS.IDB, Pick<IdbBackend, "unlink"> {
+/** The index names a file whose content never arrived, or is gone. */
+export class MissingContentError extends Error {
+  override name = "MissingContentError";
+
+  constructor(inode: number) {
+    super(`File ${inode} has no content in this browser.`);
+  }
+}
+
+export interface EncryptedBackend extends FS.IDB, Pick<FileStore, "writeIndex" | "unlink"> {
   /** What a file's bytes are on disk, read past the decryption. */
   readStoredKind: (inode: number) => Promise<StoredKind>;
   /**
@@ -77,10 +86,13 @@ const writeIfUnchanged = (
         database.close();
         resolve(outcome.isReplaced);
       };
-      transaction.onerror = () => {
+      const fail = () => {
         database.close();
         reject(new Error(`Could not encrypt a file in ${storeName}.`));
       };
+      transaction.onerror = fail;
+      // A browser with no space left takes the write and then aborts.
+      transaction.onabort = fail;
     };
   });
 
@@ -94,7 +106,7 @@ export const createEncryptedBackend = (
   storeName: string,
   readKey: () => Promise<CryptoKey>,
 ): EncryptedBackend => {
-  const inner = new IdbBackend(storeName, `${storeName}_files`);
+  const inner = createFileStore(storeName);
   const seal = { isKnown: false, isSealed: false };
 
   const isSealed = async (): Promise<boolean> => {
@@ -107,12 +119,13 @@ export const createEncryptedBackend = (
 
   const readStored = async (inode: number): Promise<Uint8Array<ArrayBuffer>> => {
     const stored = await inner.readFile(inode);
-    if (stored === undefined) throw new Error(`File ${inode} has no content in this browser.`);
+    if (stored === undefined) throw new MissingContentError(inode);
     return stored;
   };
 
   return {
     saveSuperblock: (superblock) => inner.saveSuperblock(superblock),
+    writeIndex: (index, unusedInodes) => inner.writeIndex(index, unusedInodes),
     loadSuperblock: () => inner.loadSuperblock(),
     readFile: async (inode) => {
       const stored = await readStored(inode);
@@ -128,8 +141,11 @@ export const createEncryptedBackend = (
     unlink: (inode: number) => inner.unlink(inode),
     wipe: () => inner.wipe(),
     close: () => inner.close(),
-    readStoredKind: async (inode) =>
-      isEncryptedFile(await readStored(inode)) ? "encrypted" : "plain",
+    readStoredKind: async (inode) => {
+      const stored = await inner.readFile(inode);
+      if (stored === undefined) return "missing";
+      return isEncryptedFile(stored) ? "encrypted" : "plain";
+    },
     writeEncryptedInPlace: async (inode) => {
       const stored = await inner.readFile(inode);
       if (stored === undefined || isEncryptedFile(stored)) return true;

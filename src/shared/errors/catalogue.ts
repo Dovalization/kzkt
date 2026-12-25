@@ -51,6 +51,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Check your connection, then try again.",
     actions: ["retry"],
   },
+  /** A page from before a deployment asked for a part of the app that the deployment removed. */
+  "app-updated": {
+    writeReason: () => "A new version is available.",
+    writeNextStep: () => "Reload the page to use it.",
+    actions: ["reload"],
+  },
   "too-many-requests": {
     writeReason: () => "There were too many requests in a short time.",
     writeNextStep: () => "Wait a minute, then try again.",
@@ -113,11 +119,23 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose an empty repository.",
     actions: ["choose-repository"],
   },
+  /** A new branch that starts from no commit of the repository. */
+  "unrelated-history": {
+    writeReason: ({ branch }) => `${branch} has no commit in common with the repository.`,
+    writeNextStep: () => "Export the design file to keep it, then open the repository again.",
+    actions: ["export-design", "open-repository"],
+  },
   /** The branch moved while this browser had work of its own on it. */
   "versions-differ": {
     writeReason: () => "The repository has a version that this browser does not.",
     writeNextStep: () => "Choose which one to keep.",
     actions: ["choose-version"],
+  },
+  /** The file of a version is there, and this build cannot read it. */
+  "version-unreadable": {
+    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeNextStep: () => "Repair the file in the repository, then try again.",
+    actions: ["open-on-git-provider", "retry"],
   },
   /** The Git provider took the push and refused the change, as a rule of the branch does. */
   "change-refused": {
@@ -150,6 +168,23 @@ export const CATALOGUE = {
     writeReason: () => "Another change to where this design is kept is not finished.",
     writeNextStep: WAIT,
     actions: ["retry"],
+  },
+  /** An object of git is lost, as a browser that refused a write could leave it (ADR-057). */
+  "history-incomplete": {
+    writeReason: () => "A part of the history is missing in this browser.",
+    writeNextStep: () => "Export the design file to keep what is on the board.",
+    actions: ["export-design"],
+  },
+  /** A design file of another version, or one that somebody changed by hand. */
+  "file-unreadable": {
+    writeReason: () => "This version of the app cannot read the file.",
+    writeNextStep: () => "Download it to keep what is in it.",
+    actions: ["download"],
+  },
+  "branch-missing": {
+    writeReason: ({ branch }) => `This repository has no branch called ${branch}.`,
+    writeNextStep: () => "Open the design from the list of designs.",
+    actions: ["open-designs"],
   },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",

@@ -11,3 +11,7 @@ export const buildVersionMetadata = (
   const version = formatShortSha(commitSha);
   return version === undefined ? {} : { other: { version } };
 };
+
+/** The version that `buildVersionMetadata` put in the page that is open. */
+export const readPageVersion = (): string | undefined =>
+  document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;

@@ -19,56 +19,69 @@ interface FailureActionProps extends FailurePlace {
   controls?: Partial<Record<AppErrorAction, ReactNode>>;
   /** Called when a person leaves the app for a step at the Git provider. */
   onLeave?: (() => void) | undefined;
+  /** The step is the main button of a page, and not a small one beside a message. */
+  isMainAction?: boolean;
 }
 
 interface FailureStepLinkProps extends FailureLink {
   onLeave: (() => void) | undefined;
+  look: StepLook;
 }
 
-const LINK_CLASS = cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0");
+const SMALL = { variant: "outline", size: "sm" } as const;
+const MAIN = { variant: "default", size: "default" } as const;
+type StepLook = typeof SMALL | typeof MAIN;
 
 const handleReload = () => {
   window.location.reload();
 };
-
-const RELOAD = (
-  <Button variant="outline" size="sm" onClick={handleReload}>
-    Reload
-  </Button>
-);
 
 /**
  * The control for the step that an error offers, beside its message. The first step that this place
  * can take is the one. "Try again" is not among them unless the place gives it: the button of the
  * window does it.
  */
-export function FailureAction({ controls = {}, onLeave, ...place }: FailureActionProps) {
+export function FailureAction({
+  controls = {},
+  onLeave,
+  isMainAction = false,
+  ...place
+}: FailureActionProps) {
+  const look = isMainAction ? MAIN : SMALL;
   const links = listFailureLinks(place, useReturnAddress());
   const { actions } = place.error;
   // The window's own button is the way out, so nothing stands in the message.
   if (actions[0] === "retry" && controls.retry === undefined) return null;
 
-  const allControls: Partial<Record<AppErrorAction, ReactNode>> = { reload: RELOAD, ...controls };
+  const reload = (
+    <Button {...look} onClick={handleReload}>
+      Reload
+    </Button>
+  );
+  const allControls: Partial<Record<AppErrorAction, ReactNode>> = { reload, ...controls };
   const action = actions.find(
     (each) => allControls[each] !== undefined || links[each] !== undefined,
   );
   if (action === undefined) return null;
 
   const link = links[action];
-  return allControls[action] ?? (link && <FailureStepLink {...link} onLeave={onLeave} />);
+  return (
+    allControls[action] ?? (link && <FailureStepLink {...link} look={look} onLeave={onLeave} />)
+  );
 }
 
-function FailureStepLink({ label, href, opens, onLeave }: FailureStepLinkProps) {
+function FailureStepLink({ label, href, opens, look, onLeave }: FailureStepLinkProps) {
+  const className = cn(buttonVariants(look), "shrink-0");
   if (opens === "app") {
     return (
-      <Link href={href} className={LINK_CLASS}>
+      <Link href={href} className={className}>
         {label}
       </Link>
     );
   }
   const newTab = opens === "tab" ? { target: "_blank", rel: "noreferrer" } : { onClick: onLeave };
   return (
-    <a href={href} className={LINK_CLASS} {...newTab}>
+    <a href={href} className={className} {...newTab}>
       {label}
     </a>
   );

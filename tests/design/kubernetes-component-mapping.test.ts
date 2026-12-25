@@ -66,8 +66,70 @@ describe("workloadComponent", () => {
     expect(componentId(workload("StatefulSet", "chromadb/chroma:0.4.0"))).toBe("vector-store");
   });
 
-  it("matches an image hint case-insensitively and as a substring", () => {
+  it("matches an image hint case-insensitively and as a part of the name", () => {
     expect(componentId(workload("Deployment", "MyRegistry/POSTGRES-custom:1.0"))).toBe("sql-store");
+  });
+
+  it.each([
+    ["postgres:16", "sql-store"],
+    ["docker.io/bitnami/postgresql:16.2.0-debian-12", "sql-store"],
+    ["bitnami/mongodb", "nosql-store"],
+    ["cockroachdb/cockroach:v24.1.0", "nosql-store"],
+    ["localhost:5000/redis:7", "cache"],
+    ["redis@sha256:0123456789abcdef", "cache"],
+    ["quay.io/strimzi/kafka:0.39.0-kafka-3.6.1", "event-stream"],
+    ["nats:2.10-alpine", "queue"],
+  ])("takes %s as the product itself, which is no guess", (image, expected) => {
+    expect(findWorkloadComponent(workload("StatefulSet", image))).toMatchObject({
+      componentId: expected,
+      isAssumed: false,
+    });
+  });
+
+  it.each([
+    ["confluentinc/cp-kafka:7.5.0", "event-stream"],
+    ["registry.example.com/shop/orders-kafka-consumer:1.4.2", "event-stream"],
+    ["quay.io/prometheuscommunity/postgres-exporter:v0.15.0", "sql-store"],
+    ["oliver006/redis_exporter", "cache"],
+    ["opensearchproject/opensearch-dashboards:2.11.0", "search-index"],
+    ["ghcr.io/open-telemetry/demo:3.0.0-kafka", "event-stream"],
+  ])("marks %s as a guess, because the product is only a part of it", (image, expected) => {
+    expect(findWorkloadComponent(workload("Deployment", image))).toMatchObject({
+      componentId: expected,
+      isAssumed: true,
+    });
+  });
+
+  it.each([
+    "redis.example.com/platform/admin-tools:3",
+    "rabbitmqoperator/cluster-operator:2.9.0",
+    "example/donatsu-shop:1.0",
+    "example/checkout-api@sha256:0123456789abcdef",
+  ])("reads no product in %s", (image) => {
+    expect(componentId(workload("Deployment", image))).toBe("app-server");
+    expect(componentId(workload("StatefulSet", image))).toBeUndefined();
+  });
+
+  it("takes the container that is a product before one that has a product in its name", () => {
+    const [resource] = readManifests(`
+kind: StatefulSet
+metadata:
+  name: subject
+spec:
+  template:
+    spec:
+      containers:
+        - name: metrics
+          image: example/postgres-exporter:1
+        - name: subject
+          image: redis:7
+`).resources;
+    if (!resource || !isK8sWorkload(resource)) throw new Error("expected a workload");
+
+    expect(findWorkloadComponent(resource)).toMatchObject({
+      componentId: "cache",
+      isAssumed: false,
+    });
   });
 
   it("defaults an unrecognized Deployment image to app-server", () => {
@@ -108,6 +170,7 @@ describe("workloadComponent", () => {
     expect(findWorkloadComponent(workload("Deployment", "example/checkout-api:1.2.3"))).toEqual({
       componentId: "app-server",
       role: "service",
+      isAssumed: true,
     });
   });
 });
