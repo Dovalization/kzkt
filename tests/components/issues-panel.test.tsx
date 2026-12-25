@@ -82,7 +82,7 @@ describe("the issues panel", () => {
     // meanings, and the panel has to keep telling them apart.
     mount(asDraftScene({ edges: [] }));
 
-    expect(screen.getByText(/nothing to report/i)).toBeInTheDocument();
+    expect(screen.getByText(/no issues at this traffic/i)).toBeInTheDocument();
     expect(screen.queryByText(/issues are hidden/i)).not.toBeInTheDocument();
   });
 

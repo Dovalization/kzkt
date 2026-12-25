@@ -309,7 +309,7 @@ describe("supersededBy", () => {
         SOLVER_FINDING_IDS,
         "registry/rules",
       ),
-    ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor a finding/);
+    ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor an issue/);
   });
 
   it("resolves every deferral in the shipped corpus", () => {
