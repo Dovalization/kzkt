@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { toDesignName } from "kzkt/design/format/discover";
 import { buildScenarioStarterDesign, buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
@@ -20,7 +21,9 @@ import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { env } from "@/shared/infra/env";
 import { plural } from "@/shared/lib/format";
+import { toDesignLockName } from "@/workspace/storage/design-turn";
 
+import { useDesignTurn } from "./design-turn-context";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
@@ -62,16 +65,21 @@ export interface BoundRepository extends RepositoryActions {
   /**
    * Move the design to another home, such as a new path for a rename, and keep the board.
    *
-   * It holds the store, drains the binding, runs `moveFiles`, and binds the home that it gives.
+   * It holds the store, takes the new name from the other tabs, drains the binding, runs `moveFiles`,
+   * and binds the home that `findTarget` gives.
    * The store wins over the disk at that bind, so an edit made while `moveFiles` ran is kept. When
    * `moveFiles` throws, the old home is bound again, the same way. The hold lasts until that bind
    * has bound, after the outcome is given.
    */
-  moveToStore: (holder: string, moveFiles: HomeMove) => Promise<StoreMoveResult>;
+  moveToStore: (holder: string, move: HomeMove) => Promise<StoreMoveResult>;
 }
 
-/** Moves the files of a drained design, and gives the home they are in now. */
-export type HomeMove = (from: RepositoryHome) => Promise<RepositoryHome>;
+export interface HomeMove {
+  /** Where the design goes. A copy leaves the board where it is, and gives `from`. */
+  findTarget: (from: RepositoryHome) => RepositoryHome;
+  /** Moves the files of a drained design. */
+  moveFiles: (from: RepositoryHome, to: RepositoryHome) => Promise<void>;
+}
 
 export type StoreMoveResult =
   | { kind: "moved"; home: RepositoryHome }
@@ -169,6 +177,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
+  const turn = useDesignTurn();
 
   /*
    * Where a repository-backed design stands with its repository, and the
@@ -386,6 +395,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
         binding.current = null;
         // It stops listening at once, and the next binding of this store waits for its writes.
         lastWrites.current = running.drain();
+        // Another tab gets the design after them, a sync that still runs included.
+        turn?.keepUntil(lastWrites.current);
         finishMove();
       };
     }
@@ -412,7 +423,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     }
 
     return undefined;
-  }, [store, unwritten, scene, home, boundHome, router]);
+  }, [store, unwritten, scene, home, boundHome, router, turn]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;
@@ -427,7 +438,10 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  const moveToStore = async (holder: string, moveFiles: HomeMove): Promise<StoreMoveResult> => {
+  const moveToStore = async (
+    holder: string,
+    { findTarget, moveFiles }: HomeMove,
+  ): Promise<StoreMoveResult> => {
     const from = bindingHome.current;
     if (from === undefined) {
       const noHome = new Error("This design is not in a repository.");
@@ -436,18 +450,38 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     const { takeHold, hold } = store.getState();
     if (!takeHold(holder)) return { kind: "held", holder: hold ?? holder };
 
+    const to = findTarget(from);
+    const next = await turn?.takeNext(toDesignLockName(to));
+    if (next === "taken") {
+      store.getState().clearHold();
+      const designName = toDesignName(to.designPath);
+      const isOpenElsewhere = new AppFailure("open-in-another-tab", { designName });
+      return { kind: "failed", error: toAppError(isOpenElsewhere) };
+    }
+    const progress = { finish: () => {} };
+    // A page that goes in the middle keeps the design until its files are in one place.
+    turn?.keepUntil(
+      new Promise<void>((resolve) => {
+        progress.finish = resolve;
+      }),
+    );
+
     // With no binding, every repository action answers that nothing landed while the files move.
     // The hold lasts until the next bind has bound, which clears it.
     const running = binding.current;
     binding.current = null;
     try {
       await running?.drain();
-      const to = await moveFiles(from);
+      await moveFiles(from, to);
+      next?.keep();
       setBoundHome({ home: to, isAfterMove: true });
       return { kind: "moved", home: to };
     } catch (error) {
+      next?.release();
       setBoundHome({ home: from, isAfterMove: true });
       return { kind: "failed", error: readCaughtError(error) };
+    } finally {
+      progress.finish();
     }
   };
 

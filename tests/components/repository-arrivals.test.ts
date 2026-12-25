@@ -538,6 +538,7 @@ describe("the cost of an edit", () => {
     };
     calls.behind = 0;
     await binding.sync();
+    expect(seen.at(-1)).toMatchObject({ incoming: 1 });
     setLabel("typed after it");
     await expectOnDisk("typed after it");
 
@@ -696,6 +697,63 @@ describe("a switch that fails after the files changed", () => {
     await expectOnDisk("the next edit");
     expect(await readDisk()).toContain("title: On the other branch");
     binding.stop();
+  });
+});
+
+describe("a page that goes while the remote answers", () => {
+  it("changes no file after it has let go of the design", async () => {
+    const { binding, design, toText, pushTheirs, home, readDisk } = await mount();
+    const before = await readDisk();
+    fetching.during = async () => {
+      await gates.pass("fetch");
+      await pushTheirs(toText({ ...design, title: "Theirs" }));
+    };
+    gates.hold("fetch");
+    const syncing = binding.sync();
+    await vi.waitFor(() => expect(gates.reached).toContain("fetch"));
+    await binding.drain();
+
+    gates.release("fetch");
+    expect(await syncing).toBe("stopped");
+    expect(await readDisk()).toBe(before);
+
+    // The next page has the old text, and takes their version by its own sync, on its board too.
+    fetching.during = async () => {};
+    const store = createDesignStore(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+    const next = bindRepository(store, home, () => undefined, {
+      unwritten: createUnwrittenEdits(store),
+    });
+    await next.ready;
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(await readDisk()).toContain("title: Theirs");
+    next.stop();
+  });
+
+  it("refuses what is asked for after it, and finishes an answer that it has begun", async () => {
+    const { binding, store, design, toText, pushTheirs, home, setLabel, expectOnDisk } =
+      await mount();
+    setLabel("mine");
+    await expectOnDisk("mine");
+    await binding.commit("Mine");
+    await pushTheirs(toText({ ...design, title: "Theirs" }));
+    expect(await binding.sync()).toBe("diverged");
+
+    gates.hold("reset");
+    const replaying = binding.replayOntoTheirs();
+    await vi.waitFor(() => expect(gates.reached).toContain("reset"));
+    const draining = binding.drain();
+    gates.release("reset");
+    await draining;
+    await replaying;
+
+    expect(store.getState().design.title).toBe("Theirs");
+    const { readFileAt } = await import("@/workspace/storage/working-tree");
+    const { readHeadOid } = await import("@/workspace/storage/history");
+    const head = (await readHeadOid(home.workspaceId, home.repositoryId)) ?? "";
+    expect(await readFileAt(home.workspaceId, home.repositoryId, head, DESIGN)).toContain("mine");
+    await expect(binding.startBranch("later")).rejects.toMatchObject({
+      code: "change-in-progress",
+    });
   });
 });
 

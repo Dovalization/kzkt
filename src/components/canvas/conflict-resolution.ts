@@ -80,6 +80,8 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
+  /** Puts the edits that are only on the board into the file, in the turn that asks for it. */
+  writeUnwritten: () => Promise<void>;
   /** A step of git that writes over the files, and the board that follows it, in one turn. */
   runFileChange: (step: () => Promise<unknown>) => Promise<void>;
   /**
@@ -133,6 +135,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     branch,
     diverged,
     assertNothingToLose,
+    writeUnwritten,
     reloadFromDisk,
     runFileChange,
     replayOnto,
@@ -249,6 +252,8 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
        * reached yet.
        */
       await enqueue(async () => {
+        // By hand, because a page that goes meanwhile does not hear of the replay any more.
+        await writeUnwritten();
         await commit(workspaceId, repositoryId, replayMessage(outcome.replayed.length), author);
         clearDivergence();
         await refresh();
