@@ -21,6 +21,11 @@ visitor who signs in keeps the work.
 
 The dialog is never a step before the board runs. The board solves under it.
 
+_Changed by the product owner on 2026-12-25, for a new design only: "New design" opens its own
+window over the start page, and nothing exists before "Create". This dialog stays for a design
+that exists. An example opens at once, so only an empty board stood behind the dialog. "Cancel"
+then left a design with a drawn name, and the first commit showed a file that nobody made._
+
 ## The encryption of "My local designs" (step 4b)
 
 ADR-047 decides that AES-GCM encrypts the files of an account's store, with a key that only a

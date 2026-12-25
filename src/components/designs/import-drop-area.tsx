@@ -18,8 +18,12 @@ const AREA =
 /** Every file ending that an importer reads. */
 const ACCEPTED = ".yaml,.yml,.json,.jsonl,.gz";
 
+/** A way to give the page a file, which takes the focus when somebody comes back to the two. */
+export type ImportWay = "file" | "paste";
+
 interface FileInputProps {
   onFileChosen: (file: File) => void;
+  isFocused?: boolean;
   inputRef?: Ref<HTMLInputElement>;
   id?: string;
 }
@@ -30,6 +34,7 @@ interface ImportDropAreaProps {
   onPasteText: () => void;
   /** What went wrong with the last file, under the buttons. */
   problem: ReactNode;
+  focusedWay: ImportWay | undefined;
 }
 
 interface PasteAreaProps {
@@ -46,7 +51,7 @@ interface ReadingAreaProps {
 }
 
 /** The browser's own file picker, not drawn: a label or a button stands for it. */
-export function FileInput({ onFileChosen, inputRef, id }: FileInputProps) {
+export function FileInput({ onFileChosen, inputRef, id, isFocused = false }: FileInputProps) {
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     // The same file can be chosen again, after it was changed on disk.
@@ -59,6 +64,7 @@ export function FileInput({ onFileChosen, inputRef, id }: FileInputProps) {
       ref={inputRef}
       id={id}
       type="file"
+      autoFocus={isFocused}
       accept={ACCEPTED}
       // Without an id there is no label: the button that opens it takes the focus.
       tabIndex={id === undefined ? -1 : undefined}
@@ -75,6 +81,7 @@ export function ImportDropArea({
   onFileChosen,
   onPasteText,
   problem,
+  focusedWay,
 }: ImportDropAreaProps) {
   const inputId = useId();
 
@@ -93,7 +100,7 @@ export function ImportDropArea({
       <Upload aria-hidden className="size-5 text-primary" />
       <p className="text-base font-semibold">Drop a file here, or</p>
       <div className="flex flex-wrap justify-center gap-3">
-        <FileInput id={inputId} onFileChosen={onFileChosen} />
+        <FileInput id={inputId} onFileChosen={onFileChosen} isFocused={focusedWay === "file"} />
         <label
           htmlFor={inputId}
           className={cn(
@@ -103,7 +110,7 @@ export function ImportDropArea({
         >
           Choose a file
         </label>
-        <Button variant="outline" onClick={onPasteText}>
+        <Button variant="outline" autoFocus={focusedWay === "paste"} onClick={onPasteText}>
           Paste text
         </Button>
       </div>

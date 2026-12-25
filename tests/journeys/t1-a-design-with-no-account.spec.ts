@@ -2,10 +2,11 @@ import { expect } from "@playwright/test";
 
 import { test } from "./journey-test";
 import {
-  closeFirstOpenDialog,
+  createFromWindow,
   emptyWorkspace,
   expectEmptyWorkspace,
   locationDialog,
+  newDesignDialog,
   openElsewhere,
   waitForBoard,
 } from "./workspace";
@@ -77,17 +78,23 @@ test.describe("a visitor", () => {
       page.getByRole("heading", { level: 1, name: "How much traffic can your system take?" }),
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
-    await page.getByRole("link", { name: /^New design/ }).click();
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
-    const address = new URL(page.url()).pathname;
+    // Cancel makes nothing: the start page stays, with nothing to continue.
+    await page.getByRole("button", { name: "New design" }).click();
+    await newDesignDialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(newDesignDialog(page)).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
 
-    await expect(locationDialog(page).getByText(/Kept in this browser/)).toBeVisible();
-    await expect(locationDialog(page).getByRole("link", { name: "Sign in" })).toBeVisible();
-    await closeFirstOpenDialog(page);
-    expect(new URL(page.url()).pathname).toBe(address);
+    await page.getByRole("button", { name: "New design" }).click();
+    const { address } = await createFromWindow(page);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     const title = await page.evaluate(() => window.designStore?.getState().design.title ?? "");
     expect(title).not.toBe("");
+
+    await openLocationDialog(page);
+    await expect(locationDialog(page).getByText(/Kept in this browser/)).toBeVisible();
+    await expect(locationDialog(page).getByRole("link", { name: "Sign in" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(locationDialog(page)).toBeHidden();
 
     const replicas = ((await firstNodeReplicas(page)) ?? 0) + 2;
     await addReplicas(page, 2);
@@ -115,11 +122,12 @@ test.describe("a visitor", () => {
     await page.getByRole("main").getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);
 
-    await page.getByRole("link", { name: /^New design/ }).click();
-    await expect(page).toHaveURL(SHARED_ADDRESS);
-    await waitForBoard(page);
+    // Back from a new board leads to the start page, with no window.
+    await page.getByRole("button", { name: "New design" }).click();
+    await createFromWindow(page);
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
+    await expect(newDesignDialog(page)).toBeHidden();
   });
 
   test("reads what went wrong when a solve throws", async ({ page, expectLine }) => {
@@ -176,9 +184,9 @@ test.describe("a signed-in user", () => {
   }) => {
     await context.clearCookies();
     await page.goto("/designs/new");
+    const { name } = await createFromWindow(page);
     await expect(page).toHaveURL(SHARED_ADDRESS);
-    const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
-    await waitForBoard(page);
+    await openLocationDialog(page);
     await locationDialog(page).getByRole("link", { name: "Sign in" }).click();
     await page.getByLabel("Sign in as this email address").fill("journeys@example.test");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -202,9 +210,8 @@ test.describe("a signed-in user", () => {
     page,
   }) => {
     await page.goto("/designs/new");
+    await createFromWindow(page);
     await expect(page).toHaveURL(/\/designs\/local\/[^/]+\/[a-z]+-[a-z]+$/);
-    await waitForBoard(page);
-    await closeFirstOpenDialog(page);
     await markThePage(page);
 
     await openLocationDialog(page);

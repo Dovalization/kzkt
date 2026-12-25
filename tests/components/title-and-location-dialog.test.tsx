@@ -1,3 +1,5 @@
+import { createRef } from "react";
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,6 +94,38 @@ beforeEach(() => {
 });
 
 describe("the title and location dialog", () => {
+  it("gives the focus back to the control that opened it", async () => {
+    const design = buildSeedDesign(() => crypto.randomUUID());
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
+    const openerRef = createRef<HTMLButtonElement>();
+    const draw = (isOpen: boolean) => (
+      <DesignLocationProvider accountStore={undefined}>
+        <CanvasProviders scene={{ name: "design", design: { id: "focus", design, workload } }}>
+          <button type="button">Why is this so slow?</button>
+          <button type="button" ref={openerRef}>
+            The title
+          </button>
+          <TitleAndLocationDialog
+            title="The title"
+            isOpen={isOpen}
+            onOpenChange={() => undefined}
+            openerRef={openerRef}
+          />
+        </CanvasProviders>
+      </DesignLocationProvider>
+    );
+    const view = render(draw(false));
+    // The last control that had the focus, which is not the one that opened it.
+    screen.getByRole("button", { name: "Why is this so slow?" }).focus();
+    view.rerender(draw(true));
+    await screen.findByRole("dialog", { name: "Title and location" });
+    view.rerender(draw(false));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "The title" })).toHaveFocus();
+    });
+  });
+
   it("tells a visitor where the design is kept, with a sign-in link and no choice", async () => {
     await openDialog("visited", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
 

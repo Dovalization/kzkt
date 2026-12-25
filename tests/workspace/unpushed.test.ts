@@ -5,7 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
-import { countCommitsAhead, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
+import {
+  countCommitsAhead,
+  createBranch,
+  ensureOnBranch,
+  hasUnsentCommits,
+  readRemoteReachableOids,
+} from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
 import { asCloned } from "./as-cloned";
@@ -132,5 +138,44 @@ describe("what the remote is known to hold", () => {
 
     expect((await readRemoteReachableOids(workspace, repo)).size).toBe(2);
     expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(0);
+  });
+});
+
+describe("what any branch of a copy has that its remote does not", () => {
+  it("is nothing in a new clone, and nothing on a new branch with no commit", async () => {
+    const { workspace, repo } = await cloned();
+    await createBranch(workspace, repo, "sale-prep");
+
+    expect(await hasUnsentCommits(workspace, repo)).toBe(false);
+  });
+
+  it("is a commit on a branch that is not the current one, until the remote has it", async () => {
+    const { workspace, repo } = await cloned();
+    await createBranch(workspace, repo, "sale-prep");
+    await editAndCommit(workspace, repo, 4, "scale to 4");
+    const tip = await readHeadOid(workspace, repo);
+    await ensureOnBranch(workspace, repo, BRANCH);
+
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(0);
+    expect(await hasUnsentCommits(workspace, repo)).toBe(true);
+
+    await writeRef({
+      fs: getWorkspaceFilesystem(workspace),
+      dir: `/${repo}`,
+      ref: "refs/remotes/origin/sale-prep",
+      value: tip ?? "",
+    });
+    expect(await hasUnsentCommits(workspace, repo)).toBe(false);
+  });
+
+  it.each([
+    { state: "is lost", text: `${"a".repeat(40)}\n` },
+    { state: "cannot be read", text: "" },
+  ])("is a branch whose commit $state, because nobody can say what was on it", async ({ text }) => {
+    const { workspace, repo } = await cloned();
+    const disk = getWorkspaceFilesystem(workspace).promises;
+    await disk.writeFile(`/${repo}/.git/refs/heads/broken`, text);
+
+    expect(await hasUnsentCommits(workspace, repo)).toBe(true);
   });
 });

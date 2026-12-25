@@ -24,6 +24,7 @@ import { findLargeSizes } from "@/simulation/large-sizes";
 import { findMovedLimits } from "@/simulation/moved-limits";
 
 import { useDesignStore } from "./design-provider";
+import { findShownFocus } from "./find-shown-focus";
 import { useFindings } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
 import { FixLines } from "./fix-lines";
@@ -67,7 +68,8 @@ interface FixPreviewProps {
   trigger?: ReactElement<{ onClick?: () => void }>;
   /**
    * Where the focus goes after Apply, for a trigger that the fix takes off the screen. Without it,
-   * the trigger.
+   * the trigger. After a press on the trigger with the pointer it goes nowhere, and the board has
+   * its keys at once.
    */
   findFocusAfterApply?: (() => HTMLElement | null) | undefined;
 }
@@ -114,6 +116,8 @@ interface PendingFix {
   ruleId: string;
   ask: FixAsk;
   currentFindings: Finding[];
+  /** The trigger was pressed with the keyboard. */
+  isFocusShown: boolean;
 }
 
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
@@ -157,6 +161,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
 
 export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
   const isAppliedRef = useRef(false);
+  const isFocusShownRef = useRef(false);
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
@@ -177,11 +182,12 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
       ruleId: rule.id,
       ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
       currentFindings,
+      isFocusShown: findShownFocus() !== null,
     });
   };
 
   const apply = () => {
-    if (outcome?.kind !== "preview") return;
+    if (!pending || outcome?.kind !== "preview") return;
     const { command, changes, effects } = outcome.preview;
     const description = describeFixMoves(effects);
     const message = {
@@ -189,6 +195,7 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
       ...(description === undefined ? {} : { description }),
     };
     isAppliedRef.current = true;
+    isFocusShownRef.current = pending.isFocusShown;
     runWithUndoToast(
       designStore,
       () => {
@@ -205,8 +212,9 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
 
   /** `true` is the dialog's own answer, which is the trigger. */
   const findFocusAfterClose = (): HTMLElement | boolean => {
-    const target = isAppliedRef.current ? findFocusAfterApply?.() : null;
-    return target ?? true;
+    if (!isAppliedRef.current) return true;
+    if (!isFocusShownRef.current) return false;
+    return findFocusAfterApply?.() ?? true;
   };
 
   // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards

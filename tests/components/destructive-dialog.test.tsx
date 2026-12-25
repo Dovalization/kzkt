@@ -43,6 +43,31 @@ describe("a confirm dialog", () => {
     });
   });
 
+  it("says why it cannot be done now, and does nothing on Enter with the name typed", async () => {
+    const onConfirm = vi.fn();
+    render(
+      <DestructiveDialog
+        trigger={<button type="button">Remove</button>}
+        title="Remove this?"
+        warning="It is the only copy."
+        blocker="It is open."
+        consequences="It goes."
+        confirmPhrase="checkout"
+        confirmLabel="Remove it"
+        pendingLabel="Removing…"
+        onConfirm={onConfirm}
+      />,
+    );
+    const user = await openByKeyboard();
+    await user.type(screen.getByRole("textbox"), "checkout{Enter}");
+
+    expect(screen.getByText("It is open.")).toBeVisible();
+    expect(screen.queryByText("It is the only copy.")).toBeNull();
+    expect(screen.getByRole("textbox")).not.toBeInvalid();
+    expect(screen.getByRole("button", { name: "Remove it" })).toBeDisabled();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it("starts in the field where a name must be typed", async () => {
     renderDialog(vi.fn(), "checkout");
     await openByKeyboard();

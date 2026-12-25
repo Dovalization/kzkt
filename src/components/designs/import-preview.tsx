@@ -4,7 +4,9 @@ import { useId } from "react";
 
 import { summariseAssumed } from "kzkt/design/import-result";
 import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
+import { SlipRow } from "@/components/canvas/file-slips-dialog";
 import { buildInferredRows, buildSkippedGroups } from "@/components/designs/import-counts";
 import { EdgeIcon, InferredIcon, NodeIcon, SkippedIcon } from "@/components/ui/icons";
 import { InfoPopover } from "@/components/ui/info-hint";
@@ -22,6 +24,7 @@ import { DesignMiniature } from "@/components/workspace/design-miniature";
 import { plural } from "@/shared/lib/format";
 
 import type { ImportRow } from "@/components/designs/import-counts";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { ImportResult, Skipped } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { ReactElement, ReactNode } from "react";
@@ -32,10 +35,14 @@ import type { ReactElement, ReactNode } from "react";
  */
 export interface ImportedDesign extends ImportResult {
   workload?: WorkloadInput;
+  /** What the file of a design says and nothing reads. */
+  slips?: readonly FileSlip[];
 }
 
 interface ImportPreviewProps {
   preview: ImportedDesign;
+  /** Writes `written` in the place of what a slip says. */
+  onSlipRepair: (slip: FileSlip, written: string) => void;
 }
 
 interface ImportCountsProps {
@@ -60,20 +67,61 @@ interface CountRowsProps {
 }
 
 /** The whole design as it will stand on the board, and what a trace measured below it. */
-export function ImportPreview({ preview }: ImportPreviewProps) {
+export function ImportPreview({ preview, onSlipRepair }: ImportPreviewProps) {
   return (
     <>
       {/* The drawing stops at a width where its marks are still marks; its ground goes on. */}
       <div className="flex h-[max(16rem,calc(100dvh-31rem))] justify-center overflow-hidden bg-(--canvas-field)">
         <DesignMiniature design={preview.design} variant="preview" className="max-w-2xl" isFramed />
       </div>
+      <PreviewSlips preview={preview} onSlipRepair={onSlipRepair} />
       <TraceReadings preview={preview} />
     </>
   );
 }
 
+/** The lines of a design file that the import drops, each with what puts it right. */
+function PreviewSlips({ preview, onSlipRepair }: ImportPreviewProps) {
+  const { design, slips = [] } = preview;
+  if (slips.length === 0) return null;
+
+  const entryNodeId = design.nodes[0]?.id ?? "";
+  const board = { design, workload: preview.workload ?? buildDefaultWorkload(entryNodeId) };
+  const rows = slips.map((slip) => ({ key: slip.keyPath.join("/"), slip }));
+  const hasUnreadKey = slips.some(({ kind }) => kind === "unread-key");
+  const handleRepair = (slip: FileSlip) => {
+    onSlipRepair(slip, slip.nearestName ?? slip.written);
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="Check the design file"
+      tabIndex={0}
+      className="focus-ring flex max-h-48 flex-col gap-3 overflow-y-auto border-t border-border p-4"
+    >
+      <p className="text-sm text-muted-foreground">
+        {hasUnreadKey
+          ? "These lines have no effect."
+          : "Requests enter at a node that is not in the design."}
+      </p>
+      <ul className="flex flex-col gap-4">
+        {rows.map(({ key, slip }) => (
+          <SlipRow
+            key={key}
+            slip={slip}
+            board={board}
+            onRepair={handleRepair}
+            onEntryChange={onSlipRepair}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** What a trace states that the board does not show: its rate, its times and the spans it lacks. */
-function TraceReadings({ preview }: ImportPreviewProps) {
+function TraceReadings({ preview }: Pick<ImportPreviewProps, "preview">) {
   const rate = preview.measuredRate;
   const hasReadings =
     rate !== undefined || preview.serviceTimes.length > 0 || preview.untimed.length > 0;

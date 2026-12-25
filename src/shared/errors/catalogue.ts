@@ -219,6 +219,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Close it there, then try again.",
     actions: ["retry"],
   },
+  /** This tab has left the page of the design, and its last write has not landed. */
+  "still-saving": {
+    writeReason: ({ designName }) => `The last edits of ${designName} are still being saved.`,
+    writeNextStep: () => "Wait a moment, or reload the page, then try again.",
+    actions: ["retry", "reload"],
+  },
   "storage-full": {
     writeReason: () => "This browser has no space left.",
     writeNextStep: () => "Free some space on this device, then try again.",
