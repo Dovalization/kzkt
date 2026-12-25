@@ -8,7 +8,6 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { AppFailure } from "@/shared/errors/app-failure";
 import { waitForPendingWrites } from "@/shared/infra/unload-warning";
-import { type Repository, type RepositoryId, toRepositoryId } from "@/workspace/repository";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import {
   countCommitsBehind,
@@ -17,8 +16,11 @@ import {
   readCurrentBranch,
 } from "@/workspace/storage/refs";
 import { pushBranch } from "@/workspace/storage/remote";
-import { readFile, removeFile, writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
+import { isPathTaken, removeFile, writeFile } from "@/workspace/storage/working-tree";
+import { ensureClone, findCloneId, pullBranch } from "@/workspace/storage/workspace";
+
+import type { Repository, RepositoryId } from "@/workspace/repository";
 
 /**
  * Puts a copy that this browser had already on `branch`, with what the remote holds now.
@@ -72,12 +74,12 @@ export const createDesignInRepository = async ({
   title: string;
   author: { name: string; email: string };
 }): Promise<{ design: string }> => {
-  const repositoryId = toRepositoryId(origin);
+  const repositoryId = await findCloneId(workspaceId, origin);
 
   const { isCloned } = await ensureClone(workspaceId, repositoryId, origin, branch);
   if (!isCloned) await bringUpToDate(workspaceId, repositoryId, branch);
 
-  if ((await readFile(workspaceId, repositoryId, designPath)) !== undefined) {
+  if (await isPathTaken(workspaceId, repositoryId, designPath)) {
     throw new AppFailure("name-taken", { designName: toDesignName(designPath) });
   }
 
@@ -93,15 +95,18 @@ export const createDesignInRepository = async ({
   // An authored message rather than `wip:`, because this one IS an event
   // somebody will meet in a log: the design started here.
   const startedFrom = await readHeadOid(workspaceId, repositoryId);
-  await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
+  const added = await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
   try {
     await pushBranch(workspaceId, repositoryId, branch);
   } catch (error) {
     // The person is told that there is no design, so there is none, and its name is free again.
-    if (startedFrom !== undefined) {
+    await runInRepositoryTurn(workspaceId, repositoryId, async () => {
+      // A commit that another tab made on top of it would go with it.
+      const isLast = (await readHeadOid(workspaceId, repositoryId)) === added;
+      if (startedFrom === undefined || !isLast) return;
       await moveBranchTo(workspaceId, repositoryId, branch, startedFrom);
       await removeFile(workspaceId, repositoryId, designPath);
-    }
+    });
     throw error;
   }
 

@@ -17,6 +17,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
 
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
 import { pullBranch } from "@/workspace/storage/workspace";
 
@@ -72,6 +73,31 @@ describe("updating a clone from its remote", () => {
 
     expect(await readHeadOid(workspace, "acme-platform")).toBe(theirs);
     expect(await readFile(workspace, "acme-platform", DESIGN)).toBe(AFTER);
+  });
+
+  it("waits for the step of another tab, and then takes what is there", async () => {
+    const workspace = freshWorkspace();
+    await asCloned(workspace, "acme-platform", "main", [{ path: DESIGN, text: BEFORE }]);
+    const mine = await readHeadOid(workspace, "acme-platform");
+    const theirs = await remoteMovesTo(workspace, "acme-platform", AFTER);
+    const otherTab = { finish: () => {} };
+    const theirStep = runInRepositoryTurn(
+      workspace,
+      "acme-platform",
+      () =>
+        new Promise<void>((resolve) => {
+          otherTab.finish = resolve;
+        }),
+    );
+
+    const pull = pullBranch(workspace, "acme-platform");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await readHeadOid(workspace, "acme-platform")).toBe(mine);
+
+    otherTab.finish();
+    await theirStep;
+    expect(await pull).toBe("updated");
+    expect(await readHeadOid(workspace, "acme-platform")).toBe(theirs);
   });
 
   it("says so when there is nothing newer", async () => {

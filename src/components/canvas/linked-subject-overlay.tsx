@@ -2,9 +2,9 @@
 
 import { type RefObject, useEffect, useState } from "react";
 
-import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
+import { getNodeDisplayName } from "kzkt/design/display-name";
+import { getEdge, getNode } from "kzkt/design/lookup";
 
-import { buildBodyRows, formatStatusWord, getMeterReading } from "@/board/node-figures";
 import {
   getMarkerPlacement,
   getSubjectAnchor,
@@ -12,19 +12,19 @@ import {
   type LinkedSubject,
   type MarkerPlacement,
 } from "@/board/subject-links";
-import { TextWithArrows } from "@/components/ui/arrow-to";
+import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
 import { useSidebarIfProvided } from "@/components/ui/sidebar";
-import { buildRenderableNodes } from "@/render/graph-layer";
-import { STATUS_COLOUR, type Tone } from "@/shared/lib/colours";
+import { STATUS_COLOUR } from "@/shared/lib/colours";
 
 import { useBottomPanel } from "./bottom-panel";
-import { useEdgePanelContent } from "./edge-panel-overlay";
+import { EdgeCardBody } from "./edge-card";
 import { MarkTooltip } from "./hover-panel";
-import { PanelHeading, PanelRow } from "./inspector/health-panel";
+import { PanelHeading } from "./inspector/health-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { NodeCardBody } from "./node-card";
 import { getCoveredTopPx, readInspectorCoverPx } from "./read-board-cover";
 import { components } from "./registry";
-import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
+import { useSolution, useSolvedDesign } from "./solution-provider";
 
 import type { BoardView } from "@/render/board-view-state";
 import type { Design } from "kzkt/design/design";
@@ -145,62 +145,40 @@ export function LinkedSubjectOverlay({ hostRef, viewRef }: LinkedSubjectOverlayP
   );
 }
 
-/** What the face of a node shows, from the same functions that draw the face. */
+/** The top of the node's inspector, one size down. */
 function NodeMiniCard({ nodeId, design, hostRef, screen, side }: NodeMiniCardProps) {
   const solution = useSolution();
-  const renderable = buildRenderableNodes(design, components, solution).find(
-    (candidate) => candidate.id === nodeId,
-  );
+  const node = getNode(design, nodeId);
+  const component = node && components.get(node.componentId);
+  const state = solution.nodes[nodeId];
   const title = getNodeDisplayName(nodeId, design, components);
-  const state = renderable?.state;
-  const statusWord = state && formatStatusWord(state);
-  const tone: Tone =
-    state === undefined
-      ? STATUS_COLOUR.idle
-      : statusWord === "failing"
-        ? "status-saturated"
-        : STATUS_COLOUR[state.status];
-  const meterReading = state && renderable && getMeterReading(state, renderable.nominalRps);
-  const rows = buildBodyRows(state, renderable?.component?.archetype, {
-    shedAbove: renderable?.component?.baseline.shedAbove,
-    hasFixedReplicas: renderable?.component?.fixedReplicas,
-  });
+  const hasFigures = node !== undefined && component !== undefined && state !== undefined;
+  const card = hasFigures ? (
+    <NodeCardBody node={node} component={component} state={state} title={title} />
+  ) : (
+    <PanelCardHeader>
+      <PanelCardTitle>{title}</PanelCardTitle>
+    </PanelCardHeader>
+  );
 
   return (
-    <MarkTooltip hostRef={hostRef} screen={screen} tone={tone} width="narrow" side={side}>
-      <div aria-hidden data-slot="linked-node-card" className="flex flex-col gap-2 p-3">
-        <PanelHeading>{title}</PanelHeading>
-        <div className="flex flex-col">
-          {statusWord !== undefined && <PanelRow label="status" value={statusWord} isWords />}
-          {meterReading !== undefined && <PanelRow label="load" value={meterReading} />}
-          {rows
-            .filter((row) => row.value !== undefined)
-            .map((row) => (
-              <PanelRow key={row.label} label={row.label} value={row.value} />
-            ))}
-        </div>
+    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side} isPassive>
+      <div aria-hidden data-slot="linked-node-card" className="flex flex-col">
+        {card}
       </div>
     </MarkTooltip>
   );
 }
 
-/** The body of the board's own panel for the edge, under the edge's display name. */
+/** The card that the board shows for the line of the edge. */
 function EdgeMiniCard({ edgeId, design, hostRef, screen, side }: EdgeMiniCardProps) {
-  const isSelected = useInteraction((state) => state.selection.edges.has(edgeId));
-  const content = useEdgePanelContent(edgeId, { isSelected });
-  const { workload } = useSolveInput();
-  const title = getEdgeDisplayName(edgeId, design, components, workload.requestClasses);
-  const tone = content?.tone ?? STATUS_COLOUR.idle;
+  const edge = getEdge(design, edgeId);
+  if (!edge) return null;
 
   return (
-    <MarkTooltip hostRef={hostRef} screen={screen} tone={tone} width="narrow" side={side}>
+    <MarkTooltip hostRef={hostRef} screen={screen} tone="status-idle" side={side} isPassive>
       <div aria-hidden data-slot="linked-edge-card" className="flex flex-col">
-        <div className="p-3 pb-0">
-          <PanelHeading>
-            <TextWithArrows text={title} />
-          </PanelHeading>
-        </div>
-        {content?.body}
+        <EdgeCardBody edge={edge} />
       </div>
     </MarkTooltip>
   );
@@ -219,6 +197,7 @@ function GroupMiniCard({ groupId, design, hostRef, screen, side }: GroupMiniCard
       tone={STATUS_COLOUR.idle}
       width="narrow"
       side={side}
+      isPassive
     >
       <div aria-hidden data-slot="linked-group-card" className="flex flex-col gap-1 p-3">
         <PanelHeading>{group?.label ?? groupId.slice(0, 8)}</PanelHeading>

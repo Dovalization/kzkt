@@ -92,6 +92,7 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
 import { toRepositoryId } from "@/workspace/repository";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -1043,6 +1044,37 @@ describe("when the remote has moved", () => {
   });
 });
 
+describe("sending another branch", () => {
+  it("keeps the change that an edit made while everything was read again", async () => {
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    const { store, binding, seen, nodeId } = await bound();
+    await binding.startBranch("plan");
+    await binding.switchTo("main");
+
+    const reading = { goOn: () => {} };
+    const isReached = new Promise<void>((resolve) => {
+      held.reached = resolve;
+    });
+    held.gate = new Promise((resolve) => {
+      reading.goOn = resolve;
+    });
+    const sent = binding.sendBranch("plan");
+    await isReached;
+    held.gate = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    reading.goOn();
+    await sent;
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    binding.stop();
+  });
+});
+
 describe("a branch that cannot be deleted", () => {
   it("refuses the branch that the board is on, and names it", async () => {
     const { binding } = await bound();
@@ -1062,6 +1094,57 @@ describe("a switch of branch that fails", () => {
     await expect(binding.switchTo("not-a-branch")).rejects.toThrow();
 
     expect(seen.at(-1)?.failure).toBeUndefined();
+    binding.stop();
+  });
+});
+
+describe("a step of git while another tab is in the middle of one", () => {
+  type Bound = Awaited<ReturnType<typeof bound>>;
+  const steps: { name: string; run: (binding: Bound["binding"]) => Promise<unknown> }[] = [
+    { name: "a commit", run: (binding) => binding.commit("Rename the client") },
+    { name: "a switch", run: (binding) => binding.switchTo("plan") },
+    { name: "a new branch", run: (binding) => binding.startBranch("another") },
+    { name: "a deleted branch", run: (binding) => binding.dropBranch("plan") },
+    { name: "a sync", run: (binding) => binding.sync() },
+    { name: "mine, kept on a branch", run: (binding) => binding.keepMine() },
+  ];
+
+  it.each(steps)("waits for it: $name", async ({ run }) => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    await binding.startBranch("plan");
+    await binding.switchTo("main");
+    store.getState().dispatch({ op: "setNodeLabel", nodeId, label: "Named" }, "named");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    const readState = async () => ({
+      head: await readHeadOid(home.workspaceId, home.repositoryId),
+      branch: await readCurrentBranch(home.workspaceId, home.repositoryId),
+      branches: await listBranches(home.workspaceId, home.repositoryId),
+    });
+    const before = await readState();
+
+    const otherTab = { finish: () => {} };
+    const theirStep = runInRepositoryTurn(
+      home.workspaceId,
+      home.repositoryId,
+      () =>
+        new Promise<void>((resolve) => {
+          otherTab.finish = resolve;
+        }),
+    );
+    const mine = { isDone: false };
+    // A switch over the edit is refused, and that too only after the other step.
+    const step = run(binding)
+      .catch(() => undefined)
+      .finally(() => {
+        mine.isDone = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mine.isDone).toBe(false);
+    expect(await readState()).toEqual(before);
+
+    otherTab.finish();
+    await Promise.all([theirStep, step]);
+    expect(mine.isDone).toBe(true);
     binding.stop();
   });
 });

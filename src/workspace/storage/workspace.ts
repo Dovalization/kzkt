@@ -9,6 +9,8 @@ import {
   type LocalRepository,
   type Repository,
   type RepositoryId,
+  toOldRepositoryId,
+  toRepositoryId,
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
@@ -18,23 +20,26 @@ import {
   orWhenMissing,
 } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
+import { takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   countCommitsAhead,
   listBranches,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
   startOnBranch,
 } from "@/workspace/storage/refs";
 import {
+  assertNoOtherOrigin,
   cloneRepository,
   fetchRemote,
+  isCloneOf,
   pushBranch,
   readOrigin,
   removeOrigin,
   writeOrigin,
 } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { listWorkingPaths, loadGit, readChanges } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
@@ -226,9 +231,14 @@ export const removeRepository = async (workspaceId: string, id: RepositoryId): P
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
-  const names = await fs.readdir(path).catch(() => undefined);
+  // A listing of a link is the listing of the folder that it names, and nothing there is ours.
+  const isFolder = await fs.lstat(path).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+  const names = isFolder ? await fs.readdir(path).catch(() => undefined) : undefined;
 
-  // Not a directory, so it is a file and `unlink` is the whole of it.
+  // Not a directory, so it is a file or a link and `unlink` is the whole of it.
   if (names === undefined) {
     await fs.unlink(path).catch(() => undefined);
     return;
@@ -242,6 +252,19 @@ const removeTree = async (workspaceId: string, path: string): Promise<void> => {
   await fs.rmdir(path).catch(() => undefined);
 };
 
+/**
+ * The folder of the clone of this address: the one it has, or the one that a new clone gets. An older
+ * folder counts only where the repository in it says that it is this one, and it stays where it is,
+ * because it can hold commits that were never sent.
+ */
+export const findCloneId = async (
+  workspaceId: string,
+  origin: Repository,
+): Promise<RepositoryId> => {
+  const oldId = toOldRepositoryId(origin);
+  return (await isCloneOf(workspaceId, oldId, origin)) ? oldId : toRepositoryId(origin);
+};
+
 export interface OpenedWorkingCopy {
   /** Whether this call cloned the repository, or found one already there. */
   isCloned: boolean;
@@ -251,7 +274,7 @@ export interface OpenedWorkingCopy {
  * Open the working copy, cloning it the first time. Idempotent, which protects uncommitted work: a
  * repository that already has a commit is left as it is, because `clone` into a directory that already
  * holds a repository is an error. Two callers at once take turns, so the second finds the clone of the
- * first, or makes its own where the first one failed.
+ * first, or makes its own where the first one failed. It refuses a folder with another repository.
  *
  * A remote with no commit is not an error: the copy then stands on `branch`, ready for a first commit.
  */
@@ -262,6 +285,7 @@ export const ensureClone = async (
   branch: string,
 ): Promise<OpenedWorkingCopy> =>
   await runInCloneTurn(workspaceId, id, async () => {
+    await assertNoOtherOrigin(workspaceId, id, origin);
     const isHere = (await readLog(workspaceId, id, 1)).length > 0;
     if (!isHere) await cloneRepository(workspaceId, id, origin, branch);
 
@@ -289,7 +313,10 @@ export type PullResult = "updated" | "current" | "kept";
  */
 export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise<PullResult> => {
   await fetchRemote(workspaceId, id);
+  return await runInRepositoryTurn(workspaceId, id, () => takeWhatWasFetched(workspaceId, id));
+};
 
+const takeWhatWasFetched = async (workspaceId: string, id: RepositoryId): Promise<PullResult> => {
   const branch = await readCurrentBranch(workspaceId, id);
   if (branch === undefined) return "current";
 
@@ -300,9 +327,10 @@ export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise
     readRemoteReachableOids(workspaceId, id),
   ]);
   if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
-  if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
+  const isAhead = mine !== undefined && !held.has(mine);
+  if (pending.length > 0 || isAhead) return "kept";
 
-  await resetToRemoteBranch(workspaceId, id, branch);
+  await takeRemoteVersion(workspaceId, id, branch);
   return "updated";
 };
 
@@ -358,14 +386,16 @@ export const publishTo = async (
   const keptBranches = await findBranchesBeyond(workspaceId, id, branch);
 
   // The origin first, because `push` reads `remote.origin.url` to know where
-  // it is going — recording the address IS the configuration step.
+  // it is going — recording the address IS the configuration step. A publish that
+  // stopped halfway can have left the address of its own choice.
+  await removeOrigin(workspaceId, id);
   await writeOrigin(workspaceId, id, origin);
   try {
     await pushBranch(workspaceId, id, branch);
   } catch (error) {
     await removeOrigin(workspaceId, id);
     // The histories have no commit in common, so a second try is refused in the same way.
-    const isInUse = toAppError(error).code === "newer-commits";
+    const isInUse = ["newer-commits", "unrelated-history"].includes(toAppError(error).code);
     throw isInUse ? new AppFailure("repository-in-use", { branch }) : error;
   }
 

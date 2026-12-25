@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { toDesignName } from "kzkt/design/format/discover";
 import { Cloud, GitBranch, HardDrive, Trash } from "lucide-react";
 
 import { ActionRow } from "@/components/canvas/action-row";
@@ -22,6 +23,8 @@ interface BranchListProps {
   /** The branches the remote has. Anything absent from it is local-only. */
   onRemote: string[];
   changes: FileChange[];
+  /** Changes to the other designs of this copy, which a switch would write over as well. */
+  otherChanges: FileChange[];
   onSwitch: (name: string) => void;
   onDelete: (name: string) => void;
 }
@@ -63,13 +66,16 @@ export function BranchList({
   branch,
   branches,
   changes,
+  otherChanges,
   fallback,
   remote,
   onRemote,
   onSwitch,
   onDelete,
 }: BranchListProps) {
-  const isDirty = changes.length > 0;
+  const isDirty = changes.length + otherChanges.length > 0;
+  const otherNames = otherChanges.map(({ path }) => toDesignName(path)).join(", ");
+  const what = changes.length > 0 ? "your changes" : `your changes to ${otherNames}`;
   const reasonId = useId();
   const isHeldBack = isDirty && branches.length > 1;
 
@@ -78,6 +84,9 @@ export function BranchList({
       <ul className="flex flex-col">
         {branches.map((each) => {
           const isCurrent = each === branch;
+          const handleSwitch = (): void => {
+            if (!isCurrent) onSwitch(each);
+          };
 
           return (
             <li key={each} className="flex items-center gap-1">
@@ -90,22 +99,26 @@ export function BranchList({
               "you are here" the way a selected row does everywhere else, so
               nothing has to be learned.
             */}
-              <button
-                type="button"
-                disabled={isCurrent || isDirty}
-                onClick={() => {
-                  onSwitch(each);
-                }}
-                aria-describedby={isDirty && !isCurrent ? reasonId : undefined}
-                title={isCurrent ? "Already on this branch" : undefined}
-                className={cn(
-                  "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-visible:ring-inset disabled:cursor-default",
-                  isCurrent
-                    ? "bg-accent text-foreground disabled:hover:bg-accent"
-                    : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
-                )}
-              >
-                {/*
+              <Tooltip disabled={!isCurrent}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      // The branch of the board stays reachable, so that its note opens with the focus.
+                      aria-disabled={isCurrent || undefined}
+                      disabled={!isCurrent && isDirty}
+                      onClick={handleSwitch}
+                      aria-describedby={isDirty && !isCurrent ? reasonId : undefined}
+                      className={cn(
+                        "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-ring focus-visible:ring-inset disabled:cursor-default aria-disabled:cursor-default",
+                        isCurrent
+                          ? "bg-accent text-foreground"
+                          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
+                      )}
+                    />
+                  }
+                >
+                  {/*
                 Where the branch lives, as a mark rather than a word, and
                 BEFORE the name.
 
@@ -124,31 +137,33 @@ export function BranchList({
                 branch is local, and a column repeating it says nothing the
                 header has not.
               */}
-                {remote !== undefined && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span
-                          aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
-                          className="flex shrink-0 items-center text-muted-foreground-subtle"
-                        />
-                      }
-                    >
-                      {onRemote.includes(each) ? (
-                        <Cloud aria-hidden className="size-3" />
-                      ) : (
-                        <HardDrive aria-hidden className="size-3" />
-                      )}
-                    </TooltipTrigger>
-                    <TooltipContent variant="note">
-                      {onRemote.includes(each)
-                        ? `${each} is on ${remote}.`
-                        : `${each} is in this browser only. Pushing it puts it on ${remote}.`}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-                <span className="truncate">{each}</span>
-              </button>
+                  {remote !== undefined && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span
+                            aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
+                            className="flex shrink-0 items-center text-muted-foreground-subtle"
+                          />
+                        }
+                      >
+                        {onRemote.includes(each) ? (
+                          <Cloud aria-hidden className="size-3" />
+                        ) : (
+                          <HardDrive aria-hidden className="size-3" />
+                        )}
+                      </TooltipTrigger>
+                      <TooltipContent variant="note">
+                        {onRemote.includes(each)
+                          ? `${each} is on ${remote}.`
+                          : `${each} is in this browser only. Pushing it puts it on ${remote}.`}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                  <span className="truncate">{each}</span>
+                </TooltipTrigger>
+                <TooltipContent>Already on this branch</TooltipContent>
+              </Tooltip>
 
               {/*
               Every row keeps its trash, and two of them cannot use it.
@@ -167,7 +182,7 @@ export function BranchList({
       </ul>
       {isHeldBack && (
         <p id={reasonId} className="text-xs text-muted-foreground">
-          Commit your changes to switch to another branch.
+          Commit {what} to switch to another branch.
         </p>
       )}
     </div>

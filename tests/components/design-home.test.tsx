@@ -26,13 +26,16 @@ import {
   useDesignStore,
   useRepositoryBinding,
 } from "@/components/canvas/design-provider";
+import { DesignTurnProvider } from "@/components/canvas/design-turn-context";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { initRepository, moveFile, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
+import type { DesignTurn } from "@/workspace/storage/design-turn";
 
 const RENAMED_PATH = "renamed.design.yaml";
+const toRenamed = (from: RepositoryHome): RepositoryHome => ({ ...from, designPath: RENAMED_PATH });
 
 /** What the board's components would hold: the store and the bound repository. */
 const held: { store: DesignStore | null; repository: BoundRepository | null } = {
@@ -50,7 +53,14 @@ function Probe() {
   return null;
 }
 
-const mountInRepository = async () => {
+const FREE: DesignTurn = {
+  take: () => Promise.resolve(true),
+  takeNext: () => Promise.resolve({ keep: () => undefined, release: () => undefined }),
+  keepUntil: () => undefined,
+  release: () => undefined,
+};
+
+const mountInRepository = async (turn = FREE) => {
   const design = buildSeedDesign(() => crypto.randomUUID());
   const nodeId = design.nodes[0]?.id ?? "";
   const workload = buildDefaultWorkload(nodeId);
@@ -74,9 +84,11 @@ const mountInRepository = async () => {
     design: { id: "local-home", design, workload, repository: home },
   };
   const page = (shown: typeof scene) => (
-    <CanvasProviders scene={shown}>
-      <Probe />
-    </CanvasProviders>
+    <DesignTurnProvider turn={turn}>
+      <CanvasProviders scene={shown}>
+        <Probe />
+      </CanvasProviders>
+    </DesignTurnProvider>
   );
   const { rerender } = render(page(scene));
   // A refresh hands the page a new scene, which seeds the home again and binds it.
@@ -100,14 +112,16 @@ const mountInRepository = async () => {
   };
   const storeText = () => buildDesignFile(store.getState().design, store.getState().workload);
 
-  const renameTo = (path: string) => async (from: RepositoryHome) => {
-    await moveFile(from.workspaceId, from.repositoryId, {
-      from: from.designPath,
-      to: path,
-      text: storeText(),
-    });
-    return { ...from, designPath: path };
-  };
+  const renameTo = (path: string) => ({
+    findTarget: (from: RepositoryHome) => ({ ...from, designPath: path }),
+    moveFiles: async (from: RepositoryHome) => {
+      await moveFile(from.workspaceId, from.repositoryId, {
+        from: from.designPath,
+        to: path,
+        text: storeText(),
+      });
+    },
+  });
 
   return { store, repository, home, fileAt, scaleTo, storeText, renameTo, bindAgainAt };
 };
@@ -123,15 +137,17 @@ describe("a move of home", () => {
     scaleTo(4);
 
     const outcome = await act(() =>
-      repository.moveToStore("rename", async (from) => {
-        const drained = storeText();
-        scaleTo(6);
-        await moveFile(from.workspaceId, from.repositoryId, {
-          from: from.designPath,
-          to: RENAMED_PATH,
-          text: drained,
-        });
-        return { ...from, designPath: RENAMED_PATH };
+      repository.moveToStore("rename", {
+        findTarget: toRenamed,
+        moveFiles: async (from) => {
+          const drained = storeText();
+          scaleTo(6);
+          await moveFile(from.workspaceId, from.repositoryId, {
+            from: from.designPath,
+            to: RENAMED_PATH,
+            text: drained,
+          });
+        },
       }),
     );
 
@@ -151,13 +167,15 @@ describe("a move of home", () => {
     const { repository, fileAt, scaleTo, storeText } = await mountInRepository();
 
     await act(() =>
-      repository.moveToStore("rename", async (from) => {
-        await moveFile(from.workspaceId, from.repositoryId, {
-          from: from.designPath,
-          to: RENAMED_PATH,
-          text: storeText(),
-        });
-        return { ...from, designPath: RENAMED_PATH };
+      repository.moveToStore("rename", {
+        findTarget: toRenamed,
+        moveFiles: async (from) => {
+          await moveFile(from.workspaceId, from.repositoryId, {
+            from: from.designPath,
+            to: RENAMED_PATH,
+            text: storeText(),
+          });
+        },
       }),
     );
     await waitFor(() => {
@@ -175,9 +193,12 @@ describe("a move of home", () => {
     const { store, repository, fileAt, scaleTo } = await mountInRepository();
 
     const outcome = await act(() =>
-      repository.moveToStore("rename", () => {
-        scaleTo(5);
-        return Promise.reject(new Error("The disk is full."));
+      repository.moveToStore("rename", {
+        findTarget: toRenamed,
+        moveFiles: () => {
+          scaleTo(5);
+          return Promise.reject(new Error("The disk is full."));
+        },
       }),
     );
 
@@ -192,10 +213,12 @@ describe("a move of home", () => {
 
   it("refuses to start while another change holds the design", async () => {
     const { store, repository } = await mountInRepository();
-    const moveFiles = vi.fn<(from: RepositoryHome) => Promise<RepositoryHome>>();
+    const moveFiles = vi.fn<(from: RepositoryHome) => Promise<void>>();
     store.getState().takeHold("move");
 
-    const outcome = await act(() => repository.moveToStore("rename", moveFiles));
+    const outcome = await act(() =>
+      repository.moveToStore("rename", { findTarget: toRenamed, moveFiles }),
+    );
 
     expect(outcome).toEqual({ kind: "held", holder: "move" });
     expect(moveFiles).not.toHaveBeenCalled();
@@ -204,17 +227,49 @@ describe("a move of home", () => {
 
   it("holds the design until the new home has bound, so a second move in that gap is refused", async () => {
     const { repository, renameTo } = await mountInRepository();
-    const secondMove = vi.fn<(from: RepositoryHome) => Promise<RepositoryHome>>();
+    const secondMove = vi.fn<(from: RepositoryHome) => Promise<void>>();
 
     // Outside `act`, so the effect that binds the new home has not run when the second move starts.
     const first = await repository.moveToStore("rename", renameTo(RENAMED_PATH));
-    const second = await repository.moveToStore("rename", secondMove);
+    const second = await repository.moveToStore("rename", {
+      findTarget: toRenamed,
+      moveFiles: secondMove,
+    });
 
     expect(first).toMatchObject({ kind: "moved" });
     expect(second).toEqual({ kind: "held", holder: "rename" });
     expect(secondMove).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(held.store?.getState().hold).toBeNull();
+    });
+  });
+
+  it("does not move the files where another tab has a design of the new name", async () => {
+    const taken: DesignTurn = {
+      take: () => Promise.resolve(true),
+      takeNext: () => Promise.resolve("taken"),
+      keepUntil: () => undefined,
+      release: () => undefined,
+    };
+    const { store, repository, fileAt, scaleTo } = await mountInRepository(taken);
+    const moveFiles = vi.fn<(from: RepositoryHome) => Promise<void>>();
+
+    const outcome = await act(() =>
+      repository.moveToStore("rename", { findTarget: toRenamed, moveFiles }),
+    );
+
+    expect(outcome).toMatchObject({
+      kind: "failed",
+      error: {
+        code: "open-in-another-tab",
+        reason: "A design called renamed is open in another tab.",
+      },
+    });
+    expect(moveFiles).not.toHaveBeenCalled();
+    expect(store.getState().hold).toBeNull();
+    scaleTo(8);
+    await waitFor(async () => {
+      expect(await fileAt("checkout.design.yaml")).toContain("replicas: 8");
     });
   });
 
@@ -302,9 +357,10 @@ describe("a move of home", () => {
 
     // A home with no file yet, so the bind has to write the store's text there, and cannot.
     const outcome = await act(() =>
-      repository.moveToStore("rename", (from) =>
-        Promise.resolve({ ...from, designPath: RENAMED_PATH }),
-      ),
+      repository.moveToStore("rename", {
+        findTarget: toRenamed,
+        moveFiles: () => Promise.resolve(),
+      }),
     );
 
     expect(outcome).toMatchObject({ kind: "moved" });

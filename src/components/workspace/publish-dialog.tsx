@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { CloudUpload, Upload } from "lucide-react";
@@ -15,10 +15,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogNote,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FailureMessage } from "@/components/ui/failure-message";
+import { FieldLabel } from "@/components/ui/field-label";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { FailureAction } from "@/components/workspace/failure-action";
@@ -55,6 +57,7 @@ interface PublishDialogProps {
 }
 
 interface TargetListProps {
+  labelId: string;
   targets: readonly PublishTarget[];
   publishing: string | undefined;
   onPublish: (target: PublishTarget) => void;
@@ -92,6 +95,7 @@ export function PublishDialog({
     kind: isInitiallyOpen ? "loading" : "unopened",
   });
   const [publishing, setPublishing] = useState<string | undefined>(undefined);
+  const repositoryLabelId = useId();
   const [failure, setFailure] = useState<{ error: AppError; repository: Repository }>();
 
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
@@ -179,6 +183,7 @@ export function PublishDialog({
   const isWaiting = targets.kind === "loading" || targets.kind === "unopened";
   const obstacle = toPublishObstacle(targets);
   const listingError = findListingError(targets);
+  const isAnswered = !isWaiting && !listingError;
   const listed =
     targets.kind === "loaded" && targets.listing.kind === "listed" ? targets.listing.targets : [];
   const onLeave = () => {
@@ -206,7 +211,7 @@ export function PublishDialog({
         </DialogTrigger>
       )}
 
-      <DialogContent className="flex max-h-[70vh] flex-col gap-4">
+      <DialogContent className="flex max-h-[70vh] flex-col gap-4 sm:max-w-md">
         <DialogHeader icon={<CloudUpload aria-hidden />}>
           <DialogTitle>Publish this design</DialogTitle>
         </DialogHeader>
@@ -228,9 +233,7 @@ export function PublishDialog({
             }
           />
         )}
-        {!isWaiting && !listingError && (
-          <DialogDescription>{obstacle?.sentence ?? LISTED_DESCRIPTION}</DialogDescription>
-        )}
+        {isAnswered && obstacle && <DialogDescription>{obstacle.sentence}</DialogDescription>}
 
         {obstacle && obstacle.steps.length > 0 && (
           <PublishSteps steps={obstacle.steps} onLeave={onLeave} />
@@ -245,7 +248,22 @@ export function PublishDialog({
           />
         )}
         {listed.length > 0 && (
-          <TargetList targets={listed} publishing={publishing} onPublish={publish} />
+          <div className="flex min-h-0 flex-col gap-1.5">
+            <FieldLabel id={repositoryLabelId}>Repository</FieldLabel>
+            <TargetList
+              labelId={repositoryLabelId}
+              targets={listed}
+              publishing={publishing}
+              onPublish={publish}
+            />
+          </div>
+        )}
+        {isAnswered && !obstacle && (
+          <DialogNote>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {LISTED_DESCRIPTION}
+            </DialogDescription>
+          </DialogNote>
         )}
       </DialogContent>
     </Dialog>
@@ -282,13 +300,16 @@ function PublishSteps({ steps, onLeave }: PublishStepsProps) {
   );
 }
 
-function TargetList({ targets, publishing, onPublish }: TargetListProps) {
+function TargetList({ labelId, targets, publishing, onPublish }: TargetListProps) {
   return (
-    <ul className="flex flex-col overflow-y-auto">
+    <ul
+      aria-labelledby={labelId}
+      className="flex flex-col divide-y divide-border overflow-y-auto rounded-md border border-border"
+    >
       {targets.map((target) => (
         <li
           key={`${target.host}/${target.projectPath}`}
-          className="flex items-center justify-between gap-4 border-b border-border py-2 last:border-b-0"
+          className="flex items-center justify-between gap-4 px-3 py-2"
         >
           <span className="flex flex-col">
             <span className="font-mono text-sm">{target.projectPath}</span>

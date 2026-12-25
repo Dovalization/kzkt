@@ -1,30 +1,35 @@
-import { toCanonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
-import { diffDesigns } from "kzkt/design/diff";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
-import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
-import { mergeBeside, TRAFFIC_CHANGE } from "@/design/merge-beside";
+import {
+  conflictAnswers,
+  readMergeBase,
+  toOtherDesignFailure,
+  toUncommittedFailure,
+} from "@/components/canvas/conflict-resolution";
+import { mergeBeside } from "@/design/merge-beside";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { readCaughtError, toAppError } from "@/shared/errors/to-app-error";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
+import { toChanges } from "@/workspace/status";
 import { buildBundle } from "@/workspace/storage/bundle";
 import { runInCloneTurn } from "@/workspace/storage/clone-turn";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
+import { applyRebase, planRebase, takeRemoteVersion } from "@/workspace/storage/rebase";
 import {
   checkoutBranch,
   createBranch,
   deleteBranch,
   listBranches,
   listRemoteTrackingBranches,
+  listWorkUnderSwitch,
   readBranchTip,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
-  resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import {
   cloneRepository,
@@ -34,32 +39,33 @@ import {
   pushBranch,
   writeOrigin,
 } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import {
   findBranchesHolding,
   initRepository,
   readChanges,
   readFile,
   readFileAt,
-  writeFile,
+  toBlobOid,
 } from "@/workspace/storage/working-tree";
-import { ensureClone } from "@/workspace/storage/workspace";
-import { removeRepository } from "@/workspace/storage/workspace";
+import { ensureClone, removeRepository } from "@/workspace/storage/workspace";
 
+import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
 import { createBranchCounter } from "./branch-counts";
-import { describeChanges } from "./describe-changes";
 import {
   assertReadableVersion,
   buildDesignFile,
-  type DesignFile,
   isSidecarOnlyDifference,
   parseDesignFile,
   withSidecars,
 } from "./design-file";
+import { createHeadVersion } from "./head-version";
 import { buildVersionsDiffer, toPushFailure, toQueueFailure } from "./push-failure";
 import { components } from "./registry";
 import { readErrorFacts } from "./repository-origin";
-import { initialSnapshot } from "./repository-snapshot";
+import { initialSnapshot, splitChanges } from "./repository-snapshot";
+import { createWriteQueue } from "./write-queue";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryProblem } from "./repository-snapshot";
@@ -140,9 +146,15 @@ const waitAtMost = async (work: Promise<void> | undefined, limitMs: number): Pro
 };
 
 /** `reconcile` has said it in the panel, and it is no reason to stop what comes after. */
-const handleUnreadableVersion = (error: unknown): void => {
-  if (!(error instanceof AppFailure && error.code === "version-unreadable")) throw error;
+const handleSaidFailure = (error: unknown): void => {
+  const isSaid =
+    error instanceof AppFailure &&
+    (error.code === "version-unreadable" || error.code === "other-design-differs");
+  if (!isSaid) throw error;
 };
+
+/** The two versions agree, or one was chosen. */
+const SETTLED = { diverged: undefined, lastPush: undefined, failure: undefined };
 
 export const bindRepository = (
   store: DesignStore,
@@ -151,9 +163,9 @@ export const bindRepository = (
   { unwritten, keepsStore = false, after, onSlips = () => undefined }: BindOptions,
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
-  // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
-  // HEAD is actually on within the first tick.
+  // `main` for a repository with no remote, until the first `refresh` reads where HEAD is.
   const openedAt = remote?.branch ?? "main";
+  const ownPath = remote === undefined ? undefined : designPath;
 
   /*
    * The mutable state, in a const-owned object rather than bindings that
@@ -170,7 +182,6 @@ export const bindRepository = (
   };
 
   const readFacts = () => readErrorFacts(remote, pushState.branch);
-
   /** The refusal of a push that waits for a choice, held while the remote cannot be reached. */
   const heldRefusal = { failure: undefined as RepositoryProblem | undefined };
 
@@ -179,47 +190,7 @@ export const bindRepository = (
     return buildDesignFile(design, workload);
   };
 
-  /*
-   * The design at HEAD, parsed once per commit rather than once per refresh:
-   * a refresh follows every edit, and HEAD moves only when somebody commits or
-   * switches. It is what a draft commit message diffs against (A35).
-   */
-  const parsedHead: { oid: string | undefined; file: DesignFile } = {
-    oid: undefined,
-    file: undefined,
-  };
-
-  const rememberHead = async (oid: string | undefined) => {
-    if (oid === parsedHead.oid) return;
-    parsedHead.file =
-      oid === undefined
-        ? undefined
-        : parseDesignFile(await readFileAt(workspaceId, repositoryId, oid, designPath));
-    parsedHead.oid = oid;
-  };
-
-  /**
-   * What the next commit changes, in the commit log's own words.
-   *
-   * The workload is in the file and not in the design (invariant 4), so the
-   * diff cannot see it, and one line says when it moved.
-   */
-  const draftLines = (): string[] => {
-    const before = parsedHead.file;
-    if (before === undefined) return [];
-
-    const { design, workload } = store.getState();
-    return [
-      ...describeChanges(
-        diffDesigns(before.design, design),
-        before.design,
-        design,
-        components,
-        workload.requestClasses,
-      ),
-      ...(toCanonicalJson(before.workload) === toCanonicalJson(workload) ? [] : [TRAFFIC_CHANGE]),
-    ];
-  };
+  const headVersion = createHeadVersion(store, home);
 
   const publish = (over: Partial<typeof pushState> = {}) => {
     Object.assign(pushState, over);
@@ -233,6 +204,8 @@ export const bindRepository = (
         isDesignAbsent: pushState.isDesignAbsent,
       }),
       changes: pushState.changes,
+      otherChanges: pushState.otherChanges,
+      uncommittedText: pushState.uncommittedText,
       branches: pushState.branches,
       remoteBranches: pushState.remoteBranches,
       unknownBranch: pushState.unknownBranch,
@@ -258,9 +231,8 @@ export const bindRepository = (
    * branch: what the remote has of this one, and whether the tip is past it.
    * Asking them concurrently would answer about wherever HEAD used to be.
    *
-   * Deliberately cheap — this runs on every edit. It compares two oids to know
-   * whether anything is unpushed. HOW MANY commits is a walk of the history, and
-   * `createBranchCounter` makes it only after one of the commits moved.
+   * It reads every file, so an edit has `refreshAfterEdit`. HOW MANY commits is a walk of the history,
+   * and `createBranchCounter` makes it only after one of the commits moved.
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
@@ -276,7 +248,7 @@ export const bindRepository = (
         readFile(workspaceId, repositoryId, designPath),
       ]);
 
-    await rememberHead(localHead);
+    await headVersion.loadCommit(localHead);
     const { aheadCount, behindCount } = await branchCounter.count(
       current,
       localHead,
@@ -296,7 +268,8 @@ export const bindRepository = (
     const isDesignAbsent = onDisk === undefined && localHead !== undefined;
 
     publish({
-      changes: pending,
+      ...splitChanges(pending, ownPath),
+      uncommittedText: pending.some(({ path }) => path === designPath) ? onDisk : undefined,
       /*
        * **The union, which is what a clone made possible.** `listBranches` is
        * the branches this copy has been on; a clone also brings every ref the
@@ -326,50 +299,39 @@ export const bindRepository = (
     });
   };
 
-  /*
-   * Writes are chained rather than fired. Two edits in flight at once could land
-   * in either order, and the loser would be the file left on disk — a
-   * last-write-wins race where "last" is whichever IndexedDB transaction
-   * finished second.
+  /**
+   * An edit changes one file, so only that one is compared with the last commit. What is known of the
+   * other designs stays, until something that reads them all. Where another tab moved the branch or its
+   * commits, everything is asked again.
    */
-  const queue = { tail: Promise.resolve() };
-  const enqueue = (work: () => Promise<void>): Promise<void> => {
-    queue.tail = queue.tail.then(work).catch((error: unknown) => {
-      /*
-       * Swallowed on purpose: throwing here breaks the chain for every LATER
-       * write, and the previous file is still intact either way.
-       *
-       * **The reason travels with it.** It said only "could not write to this
-       * browser's storage", which is the same sentence for a quota, a revoked
-       * database and a bug in this code — and the one time it fired, that
-       * sentence was all anybody had to go on.
-       */
-      publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
-    });
-    return queue.tail;
+  const refreshAfterEdit = async () => {
+    const { branch, head, remoteSha, isDesignAbsent } = pushState;
+    const [current, localHead, remoteOid, onDisk] = await Promise.all([
+      readCurrentBranch(workspaceId, repositoryId),
+      readHeadOid(workspaceId, repositoryId),
+      readRemoteTrackingOid(workspaceId, repositoryId, branch),
+      readFile(workspaceId, repositoryId, designPath),
+    ]);
+    const isSameRemote = remoteOid === undefined || remoteOid === remoteSha;
+    const isMoved = current !== branch || localHead !== head || !isSameRemote;
+    const mustReadAll = ownPath === undefined || isMoved || isDesignAbsent;
+    if (mustReadAll || onDisk === undefined) {
+      await refresh();
+      return;
+    }
+
+    const committed = headVersion.readBlobOid();
+    const changes = toChanges([{ path: designPath, committed, working: await toBlobOid(onDisk) }]);
+    publish({ changes, uncommittedText: changes.length > 0 ? onDisk : undefined });
   };
 
-  /**
-   * Work in the queue that somebody asked for and waits for. It takes its turn as any write does, and
-   * its caller is told where it fails: the queue would swallow that, and the caller say it was done.
-   */
-  const runInQueue = async (work: () => Promise<void>): Promise<void> => {
-    const outcome: { refusal?: Error } = {};
-    await enqueue(async () => {
-      try {
-        await work();
-      } catch (error) {
-        outcome.refusal = error instanceof Error ? error : new Error(String(error));
-      }
-    });
-    if (outcome.refusal !== undefined) throw outcome.refusal;
-  };
+  const runInTurn = (step: () => Promise<void>) =>
+    runInRepositoryTurn(workspaceId, repositoryId, step);
+  const queue = createWriteQueue((error) => {
+    publish({ lastPush: "unreachable", failure: toQueueFailure(error, readFacts()) });
+  }, runInTurn);
+  const { enqueue, runInQueue, runGitStep } = queue;
 
-  /**
-   * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it
-   * differs. The bytes of the remote only ever seed a tree that does not exist yet, which is what
-   * `ensureClone` does.
-   */
   /**
    * Where this working copy came from, when it came from anywhere.
    *
@@ -382,13 +344,11 @@ export const bindRepository = (
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
-  const writeStore = async (): Promise<void> => {
-    const { text, markWritten } = unwritten.buildWrite();
-    await writeFile(workspaceId, repositoryId, designPath, text);
-    markWritten();
-    // A slow write ends after the board went on, and the disk then has the older text.
-    if (unwritten.hasAny()) await writeStore();
-  };
+  const boardFile = createBoardFile(store, home, {
+    unwritten,
+    readBranch: () => pushState.branch,
+    onSlips,
+  });
 
   const ready = enqueue(async () => {
     await waitAtMost(after, OLD_BINDING_WAIT_MS);
@@ -438,11 +398,8 @@ export const bindRepository = (
         });
         if (notice !== undefined) publish(notice);
         // The panel says that their version cannot be read, and the design here still opens.
-        await reconcile().catch(handleUnreadableVersion);
+        await runInTurn(reconcile).catch(handleSaidFailure);
       }
-
-      // Not awaited: the panel is usable without it, and a slow provider should
-      // not hold the board. It publishes when it lands.
 
       /*
        * The parent for the next push comes off the REPOSITORY, not off the page.
@@ -456,7 +413,7 @@ export const bindRepository = (
       pushState.basedOn = (await readRemoteTrackingOid(workspaceId, repositoryId, openedAt)) ?? "";
     }
 
-    const onDisk = await readFile(workspaceId, repositoryId, designPath);
+    const onDisk = await boardFile.read();
     const adopted = parseDesignFile(onDisk);
     onSlips(adopted?.slips ?? []);
     if (onDisk === designText()) {
@@ -465,7 +422,7 @@ export const bindRepository = (
     }
 
     if (keepsStore) {
-      await writeStore();
+      await boardFile.write();
       await refresh();
       return;
     }
@@ -486,11 +443,11 @@ export const bindRepository = (
       // that was only put on the board is on disk as it is.
       if (!unwritten.hasAny()) return;
       try {
-        await writeStore();
+        await boardFile.write();
       } finally {
         markWriteLanded();
       }
-      await refresh();
+      await refreshAfterEdit();
     }).finally(markWriteLanded);
   });
 
@@ -563,6 +520,8 @@ export const bindRepository = (
      * everything below is unnecessary.
      */
     if (mine.some((entry) => entry.oid === remoteTrackingOid)) {
+      // Another tab with another design of this repository can have brought it.
+      await boardFile.loadNewer();
       publish({ basedOn: remoteTrackingOid, failure: undefined });
       await refresh();
       return;
@@ -603,12 +562,39 @@ export const bindRepository = (
        * read out of the clone now rather than fetched, because the fetch that
        * moved the tracking ref brought the objects with it.
        */
+      const outlook = await planRebase(workspaceId, repositoryId, openedAt);
+      if (outlook.kind === "clean") {
+        // Nobody else changed what this copy did, so there is nothing to ask.
+        const textBefore = await readFile(workspaceId, repositoryId, designPath);
+        await runFileChange(
+          () => applyRebase(workspaceId, repositoryId, outlook),
+          async () => {
+            const onDisk = await readFile(workspaceId, repositoryId, designPath);
+            // Not the text of the board: a load for an edit made meanwhile takes undo steps away.
+            if (onDisk !== textBefore) await boardFile.load();
+          },
+        );
+        publish({ ...SETTLED, basedOn: remoteTrackingOid });
+        await refresh();
+        return;
+      }
+      const others = outlook.kind === "conflict" ? outlook.comparablePaths : [];
+      // A file that they do not have cannot be compared anywhere, so the window opens here.
+      if (others.length > 0 && !others.includes(designPath)) {
+        const failure = toOtherDesignFailure(others);
+        await refresh();
+        publish({ failure: { step: "sync", error: toAppError(failure, readFacts()) } });
+        throw failure;
+      }
+
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
         localHead,
         remoteTrackingOid,
       );
 
+      // The counts too: one that was made while the fetch ran is wrong.
+      await refresh();
       publish({
         lastPush: "rejected",
         basedOn: remoteTrackingOid,
@@ -626,24 +612,20 @@ export const bindRepository = (
       return;
     }
 
-    // Behind, with nothing to lose. This is what `git pull` does on a clean
-    // tree, and it is now the same operation rather than a snapshot commit
-    // wearing its name.
+    // Behind, with nothing to lose. This is what `git pull` does on a clean tree.
     const sidecars = store.getState().design;
     await runFileChange(
-      () => resetToRemoteBranch(workspaceId, repositoryId, openedAt),
+      () => takeRemoteVersion(workspaceId, repositoryId, openedAt),
       async () => {
-        const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-        if (adopted === undefined) return;
-        onSlips(adopted.slips);
-        const design = isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design;
-        unwritten.load({ design, workload: adopted.workload });
+        await boardFile.load((file) =>
+          isSidecarOnly ? { ...file, design: withSidecars(file.design, sidecars) } : file,
+        );
         // The file has their cards and paths, and the board has the ones of this copy.
-        if (isSidecarOnly) await writeStore();
+        if (isSidecarOnly) await boardFile.write();
       },
     );
 
-    publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
+    publish({ ...SETTLED, basedOn: remoteTrackingOid });
     await refresh();
   };
 
@@ -684,20 +666,33 @@ export const bindRepository = (
   const name: NodeLabelLookup = (nodeId, design) => getNodeDisplayName(nodeId, design, components);
 
   /**
-   * For work that writes over the files, in its own turn. The snapshot can be old: another tab
-   * writes to the same files, and an edit made a moment ago waits behind this turn.
+   * For work that writes over the files, in its own turn. The snapshot can be old: another tab writes
+   * to the same files, and an edit made a moment ago waits behind this turn.
    */
-  const assertNothingToLose = async (): Promise<void> => {
-    const hasChanges = async () => (await readChanges(workspaceId, repositoryId)).length > 0;
+  const assertNothingToLose = async (onlyPath?: string, theirText?: string): Promise<void> => {
+    if (theirText !== undefined && !unwritten.hasAny()) {
+      if ((await readFile(workspaceId, repositoryId, designPath)) === theirText) return;
+    }
+    const hasChanges = async () =>
+      (await readChanges(workspaceId, repositoryId)).some(
+        ({ path }) => onlyPath === undefined || path === onlyPath,
+      );
     if (!(await hasChanges())) {
       if (!unwritten.hasAny()) return;
       // Into the files first, so that there is something to commit, also after a write that failed.
-      await writeStore();
+      await boardFile.write();
       if (!(await hasChanges())) return;
     }
 
     await refresh();
-    throw new AppFailure("uncommitted-changes", { branch: pushState.branch });
+    throw toUncommittedFailure(pushState);
+  };
+
+  const assertNothingUnderSwitch = async (name: string): Promise<void> => {
+    await boardFile.writeUnwritten();
+    if ((await listWorkUnderSwitch(workspaceId, repositoryId, name)).length === 0) return;
+    await refresh();
+    throw toUncommittedFailure(pushState);
   };
 
   const assertReadableBranch = async (name: string): Promise<void> => {
@@ -708,19 +703,14 @@ export const bindRepository = (
     assertReadableVersion(await readFileAt(workspaceId, repositoryId, tip, designPath), name);
   };
 
-  /** Puts the file on the board after work that wrote over it, in the same turn. */
-  const loadFile = async (): Promise<void> => {
-    const file = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
-    if (file === undefined) return;
-    onSlips(file.slips);
-    unwritten.load(file);
-  };
-
   /**
    * A step of git that writes over the files, and then the board follows, in the same turn: a write of
    * the old board cannot come between. A step can also fail after the files changed.
    */
-  const runFileChange = async (step: () => Promise<unknown>, load = loadFile): Promise<void> => {
+  const runFileChange = async (
+    step: () => Promise<unknown>,
+    load = () => boardFile.load(),
+  ): Promise<void> => {
     try {
       await step();
     } catch (error) {
@@ -762,7 +752,9 @@ export const bindRepository = (
     assertNothingToLose,
     hasReplayable: hasReplayableWork,
     runFileChange,
-    reloadFromDisk: loadFile,
+    writeUnwritten: boardFile.writeUnwritten,
+    reloadFromDisk: () => boardFile.load(),
+    readFileAgain: boardFile.read,
     /*
      * The traffic, the cards and the paths are beside the design (invariants 4 and 5), so the
      * changeset holds none of them and `mergeBeside` settles each against the base.
@@ -782,7 +774,13 @@ export const bindRepository = (
             .replay(
               beside.design,
               beside.workload,
-              toChangeset(base.design, mine.design, name, mine.workload.requestClasses),
+              toChangeset(
+                base.design,
+                mine.design,
+                name,
+                mine.workload.requestClasses,
+                beside.design,
+              ),
             )
         : store.getState().rebase(beside.design, beside.workload);
 
@@ -791,9 +789,9 @@ export const bindRepository = (
         dropped: [...beside.dropped, ...dropped],
       };
     },
-    enqueue: runInQueue,
+    enqueue: runGitStep,
     clearDivergence: () => {
-      publish({ diverged: undefined, lastPush: undefined, failure: undefined });
+      publish(SETTLED);
     },
     refresh,
   });
@@ -807,12 +805,7 @@ export const bindRepository = (
 
     drain: async () => {
       unsubscribe();
-      const settle = async (): Promise<void> => {
-        const tail = queue.tail;
-        await tail;
-        if (queue.tail !== tail) await settle();
-      };
-      await settle();
+      await queue.stop();
     },
 
     async commit(message: string) {
@@ -824,8 +817,8 @@ export const bindRepository = (
       // In its turn, so the edits that were made before it are in the files.
       await runInQueue(async () => {
         // An edit whose write failed has had its turn. If the disk refuses it again, there is no commit.
-        if (unwritten.hasAny()) await writeStore();
-        made.oid = await commit(workspaceId, repositoryId, message, author);
+        await boardFile.writeUnwritten();
+        made.oid = await commit(workspaceId, repositoryId, message, author, ownPath);
       }).finally(markCommitLanded);
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.
@@ -843,13 +836,14 @@ export const bindRepository = (
     async sendBranch(name: string) {
       await ready;
       await pushBranch(workspaceId, repositoryId, name);
-      await refresh();
+      // In its turn, or it would put its list of before an edit over the one of after it.
+      await enqueue(refresh);
     },
 
     hasReplayable: hasReplayableWork,
-    takeTheirs: answers.takeTheirs,
-    keepMine: answers.keepMine,
-    replayOntoTheirs: answers.replayOntoTheirs,
+    takeTheirs: () => queue.addAnswer(answers.takeTheirs()),
+    keepMine: () => queue.addAnswer(answers.keepMine()),
+    replayOntoTheirs: () => queue.addAnswer(answers.replayOntoTheirs()),
 
     async sync() {
       await ready;
@@ -873,7 +867,9 @@ export const bindRepository = (
 
       const before = pushState.basedOn;
       const failed = pushState.failure;
-      await runInQueue(reconcile);
+      // The page has gone while the fetch ran, and the next one opened the files as they are.
+      if (queue.isStopped()) return "stopped";
+      await runGitStep(reconcile);
 
       // By state, not by a change of state: a second check of the same
       // divergence used to answer "current" while the dialog reopened.
@@ -887,19 +883,11 @@ export const bindRepository = (
       return await buildBundle(workspaceId, repositoryId);
     },
 
-    /**
-     * Move to a branch, and put on screen whatever it holds.
-     *
-     * The checkout rewrites the working tree — `git checkout`'s own behaviour,
-     * which `refs.ts` records rather than softens — so the store has to
-     * adopt what landed. Without that the board would keep showing the branch
-     * you left while the disk held the one you moved to, which is the
-     * disagreement this phase exists to not have.
-     */
+    /** Move to a branch, and put on the board whatever it holds: the switch writes the files anew. */
     switchTo: async (name: string) => {
       await ready;
-      await runInQueue(async () => {
-        await assertNothingToLose();
+      await runGitStep(async () => {
+        await assertNothingUnderSwitch(name);
         await assertReadableBranch(name);
         await runFileChange(() => checkoutBranch(workspaceId, repositoryId, name));
         await refresh();
@@ -908,14 +896,9 @@ export const bindRepository = (
 
     startBranch: async (name: string, from?: string) => {
       await ready;
-      await runInQueue(async () => {
-        // Branching from where you stand carries the working tree with it,
-        // uncommitted work included — which is what somebody means by "not on
-        // main after all". From anywhere else it is a checkout, and
-        // `createBranch` records why the two cannot be the same call.
-        //
-        // The refresh comes after a refusal too: a branch that was made and not switched to is in
-        // the list.
+      await runGitStep(async () => {
+        // From where you stand, a branch carries uncommitted work along. From anywhere else it is a
+        // switch, see `createBranch`. The refresh comes after a refusal too: the branch can be made.
         const createNamed = () => createBranch(workspaceId, repositoryId, name, from);
         // The branch on disk, because another tab can have moved it since the panel looked.
         const isFromHead =
@@ -924,7 +907,7 @@ export const bindRepository = (
           await createNamed().finally(refresh);
           return;
         }
-        await assertNothingToLose();
+        await assertNothingUnderSwitch(from);
         await assertReadableBranch(from);
         await runFileChange(createNamed);
         await refresh();
@@ -962,7 +945,7 @@ export const bindRepository = (
         await deleteRemoteBranch(workspaceId, repositoryId, name);
       }
 
-      await runInQueue(async () => {
+      await runGitStep(async () => {
         // `deleteBranch` answers a refusal instead of throwing it, so the caller has to be told.
         if (!(await deleteBranch(workspaceId, repositoryId, name))) {
           throw new AppFailure("storage-failed");
@@ -971,9 +954,17 @@ export const bindRepository = (
       });
     },
 
-    draftMessage: () => buildDraftCommitMessage(draftLines()),
+    draftMessage: () => buildDraftCommitMessage(headVersion.listDraftLines()),
 
     basedOn: () => pushState.basedOn,
+
+    readAgain: async () => {
+      await ready;
+      await enqueue(async () => {
+        await boardFile.loadNewer();
+        await refresh();
+      });
+    },
 
     // The page's reading carries the sha the branch was at when the server rendered it, so a head this copy
     // has not seen is worth a fetch and an unchanged one is worth nothing. Without that test this would
@@ -988,7 +979,7 @@ export const bindRepository = (
         return;
       }
       await enqueue(async () => {
-        await reconcile().catch(handleUnreadableVersion);
+        await runInTurn(reconcile).catch(handleSaidFailure);
       });
     },
   };

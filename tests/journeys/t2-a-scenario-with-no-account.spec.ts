@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
+import {
+  emptyWorkspace,
+  expectEmptyWorkspace,
+  isWritePending,
+  openElsewhere,
+  waitForBoard,
+} from "./workspace";
 
 import type { Page } from "@playwright/test";
 
@@ -25,14 +31,6 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
       .getState()
       .dispatch({ op: "setReplicas", nodeId: node.id, replicas: node.replicas + extra }, "scale");
   }, count);
-
-/** Whether the page would ask before it goes, which it does while a write is pending. */
-const isWritePending = (page: Page): Promise<boolean> =>
-  page.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  });
 
 test.describe("a visitor", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -61,7 +59,11 @@ test.describe("a visitor", () => {
     await page
       .getByRole("button", { name: new RegExp(`^${SCENARIO_TITLE}`), expanded: false })
       .click();
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    const submit = page.getByRole("button", { name: "Submit", exact: true });
+    // The panel opens over some frames. A click before the end scrolls the clipped panel to the
+    // button, which then slides from under the press.
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await submit.click();
 
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
   });
@@ -83,6 +85,8 @@ test.describe("a visitor", () => {
 
     const other = await context.newPage();
     await other.goto(SCENARIO);
+    await expect(openElsewhere(other)).toBeVisible();
+    await page.goto("/scenarios");
     await waitForBoard(other);
     await expect.poll(() => firstNodeReplicas(other)).toBe(before + 2);
     await other.close();

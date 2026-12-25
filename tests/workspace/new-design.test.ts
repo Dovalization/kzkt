@@ -1,9 +1,9 @@
 import "fake-indexeddb/auto";
 
-import { writeRef } from "isomorphic-git";
+import { checkout, writeRef } from "isomorphic-git";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { toRepositoryId } from "@/workspace/repository";
+import { toOldRepositoryId, toRepositoryId } from "@/workspace/repository";
 import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
@@ -58,7 +58,7 @@ const remoteGets = async (workspace: string, path: string, text: string): Promis
   await writeFile(workspace, ID, path, text);
   const theirs = await commit(workspace, ID, `Their ${path}`, AUTHOR);
   await writeRef({ ...git, ref: "refs/heads/main", value: before ?? "", force: true });
-  await checkoutBranch(workspace, ID, "main");
+  await checkout({ ...git, ref: "main", force: true });
   fetchRemote.mockImplementation(async () => {
     await writeRef({ ...git, ref: "refs/remotes/origin/main", value: theirs ?? "", force: true });
   });
@@ -70,6 +70,28 @@ beforeEach(() => {
 });
 
 describe("a new design in a repository", () => {
+  it("does not take the name of a link", async () => {
+    const workspace = await seed();
+    const fs = getWorkspaceFilesystem(workspace).promises;
+    await fs.symlink(TAKEN, `/${ID}/linked.design.yaml`);
+
+    await expect(create(workspace, "linked.design.yaml")).rejects.toMatchObject({
+      code: "name-taken",
+    });
+    expect(await readFile(workspace, ID, TAKEN)).toBe("title: Ours\n");
+  });
+
+  it("goes into the clone that is here, also where its folder is an older one", async () => {
+    const workspace = freshWorkspace();
+    const oldId = toOldRepositoryId(ORIGIN);
+    await asCloned(workspace, oldId, "main", [{ path: TAKEN, text: "title: Ours\n" }]);
+
+    await create(workspace, "new.design.yaml");
+
+    expect(await readFile(workspace, oldId, "new.design.yaml")).toContain("title: New one");
+    expect(pushBranch).toHaveBeenCalledWith(workspace, oldId, "main");
+  });
+
   it("is committed and pushed on the branch it is asked for", async () => {
     const workspace = await seed();
 
@@ -159,5 +181,20 @@ describe("a new design in a repository", () => {
     expect(await readHeadOid(workspace, ID)).toBe(before);
     expect((await readChanges(workspace, ID)).map(({ path }) => path)).toEqual([OTHER]);
     expect(await create(workspace, "new-one.design.yaml")).toEqual({ design: "new-one" });
+  });
+
+  it("keeps a commit that another tab made on top while the push failed", async () => {
+    const workspace = await seed();
+    pushBranch.mockImplementationOnce(async () => {
+      await writeFile(workspace, ID, OTHER, "title: Edited\n");
+      await commit(workspace, ID, "Of the other tab", AUTHOR);
+      throw new Error("network");
+    });
+
+    await expect(create(workspace, "new-one.design.yaml")).rejects.toThrow("network");
+
+    const [last] = await readLog(workspace, ID);
+    expect(last?.message).toBe("Of the other tab");
+    expect(await readChanges(workspace, ID)).toEqual([]);
   });
 });

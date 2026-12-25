@@ -51,6 +51,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Check your connection, then try again.",
     actions: ["retry"],
   },
+  /** A page from before a deployment asked for a part of the app that the deployment removed. */
+  "app-updated": {
+    writeReason: () => "A new version is available.",
+    writeNextStep: () => "Reload the page to use it.",
+    actions: ["reload"],
+  },
   "too-many-requests": {
     writeReason: () => "There were too many requests in a short time.",
     writeNextStep: () => "Wait a minute, then try again.",
@@ -113,6 +119,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose an empty repository.",
     actions: ["choose-repository"],
   },
+  /** A new branch that starts from no commit of the repository. */
+  "unrelated-history": {
+    writeReason: ({ branch }) => `${branch} has no commit in common with the repository.`,
+    writeNextStep: () => "Export the design file to keep it, then open the repository again.",
+    actions: ["export-design", "open-repository"],
+  },
   /** The branch moved while this browser had work of its own on it. */
   "versions-differ": {
     writeReason: () => "The repository has a version that this browser does not.",
@@ -157,6 +169,23 @@ export const CATALOGUE = {
     writeNextStep: WAIT,
     actions: ["retry"],
   },
+  /** An object of git is lost, as a browser that refused a write could leave it (ADR-057). */
+  "history-incomplete": {
+    writeReason: () => "A part of the history is missing in this browser.",
+    writeNextStep: () => "Export the design file to keep what is on the board.",
+    actions: ["export-design"],
+  },
+  /** A design file of another version, or one that somebody changed by hand. */
+  "file-unreadable": {
+    writeReason: () => "This version of the app cannot read the file.",
+    writeNextStep: () => "Download it to keep what is in it.",
+    actions: ["download"],
+  },
+  "branch-missing": {
+    writeReason: ({ branch }) => `This repository has no branch called ${branch}.`,
+    writeNextStep: () => "Open the design from the list of designs.",
+    actions: ["open-designs"],
+  },
   "file-missing": {
     writeReason: () => "The file of this design is not in this browser.",
     writeNextStep: () => "Reload the page to see what is there now.",
@@ -170,6 +199,23 @@ export const CATALOGUE = {
   "name-taken": {
     writeReason: ({ designName }) => `There is a design called ${designName} already.`,
     writeNextStep: () => "Give this one another name.",
+    actions: ["retry"],
+  },
+  /** The files of a copy are shared by its designs, and a switch of branch writes over all of them. */
+  "other-design-uncommitted": {
+    writeReason: ({ designName }) => `Your changes to ${designName} are not committed.`,
+    writeNextStep: () => "Open that design and commit them, then try again.",
+    actions: ["commit", "retry"],
+  },
+  /** Both sides changed a design that is not the one on the board. */
+  "other-design-differs": {
+    writeReason: ({ designName }) => `Both sides changed another design, ${designName}.`,
+    writeNextStep: () => "Open that design and choose a version, then sync again.",
+    actions: ["retry"],
+  },
+  "open-in-another-tab": {
+    writeReason: ({ designName }) => `A design called ${designName} is open in another tab.`,
+    writeNextStep: () => "Close it there, then try again.",
     actions: ["retry"],
   },
   "storage-full": {

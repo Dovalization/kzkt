@@ -319,6 +319,13 @@ export const SeveralHomes: Story = {
 
     await userEvent.click(repository);
     await expect(repository).toHaveAttribute("aria-checked", "true");
+    // The check stands at the chosen row only.
+    const checks = within(homes)
+      .getAllByRole("radio")
+      .map((radio) => radio.querySelector(":scope > svg"));
+    await expect(
+      checks.filter((check) => check?.checkVisibility({ visibilityProperty: true })),
+    ).toEqual([repository.querySelector(":scope > svg")]);
 
     await userEvent.keyboard("{ArrowDown}");
     await expect(

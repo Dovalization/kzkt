@@ -31,11 +31,42 @@ export const initRepository = async (workspaceId: string, id: RepositoryId): Pro
 };
 
 /**
+ * The first part of a path that is a link. A link can name a place outside its repository, and the
+ * filesystem follows one, so each step that takes a path from a repository asks here first.
+ */
+export const findLinkOn = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<string | undefined> => {
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
+  const names = path.replace(/^\/+/, "").split("/");
+  for (const index of names.keys()) {
+    const part = names.slice(0, index + 1).join("/");
+    const stats = await fs.lstat(toWorkspacePath(id, part)).catch(orWhenMissing(undefined));
+    if (stats === undefined) return undefined;
+    if (stats.isSymbolicLink()) return part;
+  }
+  return undefined;
+};
+
+export const assertNoLinkOn = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<void> => {
+  const link = await findLinkOn(workspaceId, id, path);
+  if (link !== undefined) throw new Error(`A link is not followed: ${link}`);
+};
+
+/**
  * Write a file into the working tree. This is what "save" means now.
  *
  * Creates the directories above it, because a design path has directories in it
  * — `systems/checkout.design.yaml` — and a caller that had to `mkdir -p` first
  * would grow its own copy of this loop.
+ *
+ * It refuses a path with a link on it, also where the link is the file.
  */
 export const writeFile = async (
   workspaceId: string,
@@ -43,6 +74,7 @@ export const writeFile = async (
   path: string,
   text: string,
 ): Promise<void> => {
+  await assertNoLinkOn(workspaceId, id, path);
   const fs = getWorkspaceFilesystem(workspaceId).promises;
   const full = toWorkspacePath(id, path);
 
@@ -66,13 +98,14 @@ export const writeFile = async (
  *
  * The unlink is what `readChanges` sees, because it compares HEAD with the disk.
  * The `remove` stages the deletion, so the index agrees with the disk before a
- * commit. A file that is already gone from the disk is not an error.
+ * commit. A file that is already gone from the disk is not an error, and a path with a link on it is.
  */
 export const removeFile = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
 ): Promise<void> => {
+  await assertNoLinkOn(workspaceId, id, path);
   const { remove } = await loadGit();
   const fs = getWorkspaceFilesystem(workspaceId);
 
@@ -108,7 +141,7 @@ export const moveFile = async (
   { from, to, text }: FileMove,
 ): Promise<void> => {
   if (from === to) throw new Error(`moveFile: ${from} is already where it is`);
-  if ((await readFile(workspaceId, id, to)) !== undefined) {
+  if (await isPathTaken(workspaceId, id, to)) {
     throw new Error(`moveFile: ${to} exists already`);
   }
 
@@ -116,12 +149,16 @@ export const moveFile = async (
   await removeFile(workspaceId, id, from);
 };
 
-/** The text of a file, or `undefined` where there is none. It throws where the read failed. */
+/**
+ * The text of a file, or `undefined` where there is none. It throws where the read failed. A link is
+ * no file of the repository, and neither is anything behind one.
+ */
 export const readFile = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
 ): Promise<string | undefined> => {
+  if ((await findLinkOn(workspaceId, id, path)) !== undefined) return undefined;
   const contents = await getWorkspaceFilesystem(workspaceId)
     .promises.readFile(toWorkspacePath(id, path), "utf8")
     .catch(orWhenMissing(undefined));
@@ -131,6 +168,15 @@ export const readFile = async (
   // string, and the declaration is wide enough to cover both.
   return typeof contents === "string" ? contents : new TextDecoder().decode(contents);
 };
+
+/** Whether a new file cannot go there: a file has the path, or a link is on it. */
+export const isPathTaken = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<boolean> =>
+  (await findLinkOn(workspaceId, id, path)) !== undefined ||
+  (await readFile(workspaceId, id, path)) !== undefined;
 
 /**
  * Which branches hold this path, for offering somewhere to go.
@@ -151,6 +197,34 @@ export const findBranchesHolding = async (
     ),
   );
   return found.filter((branch) => branch !== undefined);
+};
+
+/** What git calls a file with this text. */
+export const toBlobOid = async (text: string): Promise<string> => {
+  const { hashBlob } = await loadGit();
+  return (await hashBlob({ object: new TextEncoder().encode(text) })).oid;
+};
+
+/** A file at a commit, with the name that git gives its content. `undefined` where the commit has none. */
+export const readBlobAt = async (
+  workspaceId: string,
+  id: RepositoryId,
+  commitOid: string,
+  path: string,
+): Promise<{ oid: string; text: string } | undefined> => {
+  const { Errors, readBlob } = await loadGit();
+  const found = await readBlob({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    oid: commitOid,
+    filepath: path,
+  }).catch((error: unknown) => {
+    if (error instanceof Errors.NotFoundError) return undefined;
+    throw error;
+  });
+  return found === undefined
+    ? undefined
+    : { oid: found.oid, text: new TextDecoder().decode(found.blob) };
 };
 
 /**
@@ -176,8 +250,13 @@ export const readFileAt = async (
   return found === undefined ? undefined : new TextDecoder().decode(found.blob);
 };
 
+interface CommittedBlob {
+  oid: string;
+  isLink: boolean;
+}
+
 /**
- * What a commit holds: path to blob oid. Walked with `TREE` alone: a union walk over `TREE` and
+ * What a commit holds: path to blob. Walked with `TREE` alone: a union walk over `TREE` and
  * `WORKDIR` descends into `.git`, and the TREE walker then rejects it as an unsafe path. Empty for a ref
  * that resolves to nothing, which is not an error.
  */
@@ -185,7 +264,7 @@ const readBlobsAt = async (
   workspaceId: string,
   id: RepositoryId,
   ref: string,
-): Promise<Map<string, string>> => {
+): Promise<Map<string, CommittedBlob>> => {
   const { TREE, walk } = await loadGit();
 
   const entries = (await walk({
@@ -195,15 +274,48 @@ const readBlobsAt = async (
     map: async (path, nodes) => {
       const [entry = null] = nodes ?? [];
       if (path === "." || entry === null || (await entry.type()) !== "blob") return undefined;
-      return [path, await entry.oid()] as const;
+      const isLink = ((await entry.mode()) & 0o170000) === 0o120000;
+      return [path, { oid: await entry.oid(), isLink }] as const;
     },
-  }).catch(() => [])) as (readonly [string, string] | undefined)[];
+  }).catch(() => [])) as (readonly [string, CommittedBlob] | undefined)[];
 
   return new Map(entries.filter((entry) => entry !== undefined));
 };
 
+interface WorkingEntry {
+  path: string;
+  isLink: boolean;
+}
+
+/** Every file and every link in the working tree. A link is an entry, whatever it points to. */
+const listWorkingEntries = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<WorkingEntry[]> => {
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
+
+  const listEntriesUnder = async (prefix: string): Promise<WorkingEntry[]> => {
+    const names = await fs.readdir(
+      prefix === "" ? toRepositoryRoot(id) : toWorkspacePath(id, prefix),
+    );
+    const nested = await Promise.all(
+      names.map(async (name) => {
+        const path = prefix === "" ? name : `${prefix}/${name}`;
+        // The repository's own storage is not part of its working tree.
+        if (path === ".git") return [];
+        const stats = await fs.lstat(toWorkspacePath(id, path));
+        if (stats.isDirectory()) return await listEntriesUnder(path);
+        return [{ path, isLink: stats.isSymbolicLink() }];
+      }),
+    );
+    return nested.flat();
+  };
+
+  return await listEntriesUnder("").catch(orWhenMissing<WorkingEntry[]>([]));
+};
+
 /**
- * Every file in the working tree, by path, relative to the repository root.
+ * Every file in the working tree, by path, relative to the repository root. A link is none.
  *
  * Walked rather than read off the index, which is the same reason `readChanges`
  * hashes both sides: the index is not consulted anywhere in this context, and a
@@ -216,30 +328,17 @@ const readBlobsAt = async (
  * `[]` for a repository that is not there, which is what a caller enumerating
  * a filesystem needs rather than a throw.
  */
-export const listWorkingPaths = async (
-  workspaceId: string,
-  id: RepositoryId,
-): Promise<string[]> => {
-  const fs = getWorkspaceFilesystem(workspaceId).promises;
+export const listWorkingPaths = async (workspaceId: string, id: RepositoryId): Promise<string[]> =>
+  (await listWorkingEntries(workspaceId, id))
+    .filter(({ isLink }) => !isLink)
+    .map(({ path }) => path);
 
-  const listFilesUnder = async (prefix: string): Promise<string[]> => {
-    const names = await fs.readdir(
-      prefix === "" ? toRepositoryRoot(id) : toWorkspacePath(id, prefix),
-    );
-    const nested = await Promise.all(
-      names.map(async (name) => {
-        const relative = prefix === "" ? name : `${prefix}/${name}`;
-        // The repository's own storage is not part of its working tree.
-        if (relative === ".git") return [];
-        const stats = await fs.stat(toWorkspacePath(id, relative));
-        return stats.isDirectory() ? await listFilesUnder(relative) : [relative];
-      }),
-    );
-    return nested.flat();
-  };
-
-  return await listFilesUnder("").catch(orWhenMissing<string[]>([]));
-};
+/**
+ * In place of the hash of a link. LightningFS writes a target in another form (`a` as `./a`), so its
+ * text on disk says nothing. No screen changes a link, so one that is there is as the commit has it,
+ * where the commit has a link.
+ */
+const LINK = "link";
 
 /** Every file actually on disk, hashed as git would hash it. */
 const readWorkingBlobs = async (
@@ -249,15 +348,34 @@ const readWorkingBlobs = async (
   const { hashBlob } = await loadGit();
   const fs = getWorkspaceFilesystem(workspaceId).promises;
 
-  const paths = await listWorkingPaths(workspaceId, id);
+  const entries = await listWorkingEntries(workspaceId, id);
   const hashed = await Promise.all(
-    paths.map(async (path) => {
+    entries.map(async ({ path, isLink }) => {
+      if (isLink) return [path, LINK] as const;
       const contents = await fs.readFile(toWorkspacePath(id, path));
       return [path, (await hashBlob({ object: contents })).oid] as const;
     }),
   );
 
   return new Map(hashed);
+};
+
+/** Whether one file differs from the last commit, with no look at any other. A link never does. */
+export const readChangesOf = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+): Promise<FileChange[]> => {
+  if ((await findLinkOn(workspaceId, id, path)) !== undefined) return [];
+  const { resolveRef } = await loadGit();
+  const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const head = await resolveRef({ ...disk, ref: "HEAD" }).catch(() => undefined);
+  const [blob, text] = await Promise.all([
+    head === undefined ? undefined : readBlobAt(workspaceId, id, head, path),
+    readFile(workspaceId, id, path),
+  ]);
+  const working = text === undefined ? undefined : await toBlobOid(text);
+  return toChanges([{ path, committed: blob?.oid, working }]);
 };
 
 export const readChanges = async (workspaceId: string, id: RepositoryId): Promise<FileChange[]> => {
@@ -267,11 +385,12 @@ export const readChanges = async (workspaceId: string, id: RepositoryId): Promis
   ]);
 
   const paths = [...new Set([...committed.keys(), ...working.keys()])];
-  const versions = paths.map((path): FileVersions => ({
-    path,
-    committed: committed.get(path),
-    working: working.get(path),
-  }));
+  const versions = paths.map((path): FileVersions => {
+    const blob = committed.get(path);
+    const onDisk = working.get(path);
+    const isSameLink = onDisk === LINK && blob?.isLink === true;
+    return { path, committed: blob?.oid, working: isSameLink ? blob.oid : onDisk };
+  });
 
   return toChanges(versions);
 };

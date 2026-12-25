@@ -303,15 +303,15 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 
 **A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
 
-| Where                           | Verbs or names that pass                                              | Owner               |
-| ------------------------------- | --------------------------------------------------------------------- | ------------------- |
-| `filesystem.ts`                 | Each POSIX name                                                       | POSIX               |
-| `lightning-fs-idb-backend.d.ts` | Each name of the backend: `saveSuperblock`, `unlink`, `wipe`, `close` | LightningFS         |
-| `src/workspace/storage/`        | `delete`, `clone`                                                     | `isomorphic-git`    |
-| `src/render/`                   | `destroy`                                                             | Pixi                |
-| `packages/kzkt/src/cli/`        | `check`                                                               | The `check` command |
-| `src/app/`                      | `generateMetadata`, `generateStaticParams`, `generateViewport`        | Next.js             |
-| `cli/terminal.ts`               | `plain`, `ansi`: values of the type `Paint`, not actions              | The terminal output |
+| Where                                       | Verbs or names that pass                                              | Owner               |
+| ------------------------------------------- | --------------------------------------------------------------------- | ------------------- |
+| `filesystem.ts`                             | Each POSIX name                                                       | POSIX               |
+| `lightning-fs-*.d.ts`, `durable-backend.ts` | Each name of the backend: `saveSuperblock`, `unlink`, `wipe`, `close` | LightningFS         |
+| `src/workspace/storage/`                    | `delete`, `clone`                                                     | `isomorphic-git`    |
+| `src/render/`                               | `destroy`                                                             | Pixi                |
+| `packages/kzkt/src/cli/`                    | `check`                                                               | The `check` command |
+| `src/app/`                                  | `generateMetadata`, `generateStaticParams`, `generateViewport`        | Next.js             |
+| `cli/terminal.ts`                           | `plain`, `ansi`: values of the type `Paint`, not actions              | The terminal output |
 
 **Two starts are not verbs, and are correct.** A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsAttention` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
 
@@ -1569,6 +1569,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Static JSON Zod parsing                     | Test/script-enforced | `ZD002`                            |
 | No broad or double assertions               | Test/script-enforced | `CS001`, `CS002`                   |
 | Result pattern                              | Test/script-enforced | `CS004`                            |
+| No raw error message on a screen            | Test/script-enforced | `CS022`                            |
 | Exported helper signatures                  | Test/script-enforced | `CS006`, `CS007`                   |
 | File size budget                            | Test/script-enforced | `CS011`                            |
 | Function length                             | Reported at `info`   | `CS012`                            |

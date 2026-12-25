@@ -5,16 +5,24 @@ import { useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 
 import { SOFT_FIGURE_ICON, TYPE_ICON } from "@/components/ui/icons";
-import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import {
+  PanelCardBody,
+  PanelCardFooter,
+  PanelCardHeader,
+  PanelCardSection,
+  PanelCardTitle,
+} from "@/components/ui/panel";
 import { Separator } from "@/components/ui/separator";
 import { typeIconName } from "@/shared/lib/component-icons";
 import { formatCostUnits, formatRps, splitLatency } from "@/shared/lib/format";
 import { splitFirstSentence } from "@/shared/lib/sentences";
+import { cn } from "@/shared/utils/cn";
 
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 import { SettingGroup, toMarkedLabel } from "./setting-line";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { ReactNode } from "react";
 
 /**
  * In the palette an overlay covers the inspector, so nothing in the panel can be hovered or pressed:
@@ -31,6 +39,13 @@ interface ComponentPanelProps {
 interface DefaultsProps {
   component: ComponentDefinition;
   place: ComponentPanelPlace;
+}
+
+interface SectionProps {
+  heading: string;
+  subtitle?: string | undefined;
+  isPanel: boolean;
+  children: ReactNode;
 }
 
 interface DefaultCell {
@@ -54,6 +69,14 @@ export function ComponentPanel({ component, place }: ComponentPanelProps) {
   const hasMore = rest !== "" && !isSummaryOpen;
   const caveats = component.caveats ?? [];
   const productList = component.products?.join(", ");
+  const isPanel = place === "header";
+  const caveatList = (
+    <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm leading-snug text-muted-foreground marker:text-muted-foreground-subtle">
+      {caveats.map((caveat) => (
+        <li key={caveat}>{caveat}</li>
+      ))}
+    </ul>
+  );
 
   const openSummary = (): void => {
     isOpenedByPressRef.current = true;
@@ -86,7 +109,7 @@ export function ComponentPanel({ component, place }: ComponentPanelProps) {
         </header>
       )}
 
-      <div className="flex flex-col gap-2 p-4 text-sm leading-relaxed">
+      <div className={cn("flex flex-col gap-2 text-sm leading-relaxed", isPanel ? "p-3" : "p-4")}>
         <p>
           {first}
           {hasMore && (
@@ -116,22 +139,21 @@ export function ComponentPanel({ component, place }: ComponentPanelProps) {
       {caveats.length > 0 && (
         <>
           <Separator />
-          <SettingGroup heading="Caveats">
-            <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm leading-snug text-muted-foreground marker:text-muted-foreground-subtle">
-              {caveats.map((caveat) => (
-                <li key={caveat}>{caveat}</li>
-              ))}
-            </ul>
-          </SettingGroup>
+          <Section heading="Caveats" isPanel={isPanel}>
+            {caveatList}
+          </Section>
         </>
       )}
 
-      {productList !== undefined && (
-        <>
-          <Separator />
-          <p className="p-4 text-xs text-muted-foreground-subtle">For example {productList}</p>
-        </>
-      )}
+      {productList !== undefined &&
+        (isPanel ? (
+          <PanelCardFooter>For example {productList}.</PanelCardFooter>
+        ) : (
+          <>
+            <Separator />
+            <p className="p-4 text-xs text-muted-foreground-subtle">For example {productList}.</p>
+          </>
+        ))}
     </div>
   );
 }
@@ -145,11 +167,11 @@ function Defaults({ component, place }: DefaultsProps) {
     (cell) => cell.field !== undefined && toTermSoftTier(component, cell.field) !== undefined,
   );
 
+  const isPanel = place === "header";
+  const subtitle = component.fixedReplicas === true ? undefined : "per replica";
+
   return (
-    <SettingGroup
-      heading="Defaults"
-      {...(component.fixedReplicas !== true && { subtitle: "per replica" })}
-    >
+    <Section heading="Defaults" subtitle={subtitle} isPanel={isPanel}>
       <dl className="grid grid-cols-4 gap-x-3">
         {cells.map((cell) => {
           const tier = cell.field === undefined ? undefined : toTermSoftTier(component, cell.field);
@@ -174,7 +196,35 @@ function Defaults({ component, place }: DefaultsProps) {
           marks a rule of thumb or an estimate, not a measurement.
         </p>
       )}
-    </SettingGroup>
+    </Section>
+  );
+}
+
+/**
+ * A section of the summary. Beside the inspector it is a section of a panel; in the palette it stands
+ * in the inspector itself, as the inspector's own sections do.
+ */
+function Section({ heading, subtitle, isPanel, children }: SectionProps) {
+  if (!isPanel) {
+    return (
+      <SettingGroup heading={heading} subtitle={subtitle}>
+        {children}
+      </SettingGroup>
+    );
+  }
+
+  const panelHeading = (
+    <>
+      {heading}
+      {subtitle !== undefined && (
+        <span className="ml-1.5 font-normal text-muted-foreground">{subtitle}</span>
+      )}
+    </>
+  );
+  return (
+    <PanelCardBody>
+      <PanelCardSection heading={panelHeading}>{children}</PanelCardSection>
+    </PanelCardBody>
   );
 }
 

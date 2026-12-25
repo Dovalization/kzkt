@@ -8,6 +8,8 @@ import {
   mergeByRequestClass,
 } from "kzkt/simulation/solver/by-request-class";
 
+import { CutText } from "@/components/ui/cut-text";
+
 import { useDesign, useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { LineInput, SettingLine } from "./setting-line";
@@ -126,12 +128,11 @@ export function RateLimitField({ node, columnClassName }: RateLimitFieldProps) {
       <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2">
         {classLimits.map(({ requestClass, value }) => (
           <div key={requestClass.id} className="flex min-w-0 flex-col gap-1">
-            <span
-              title={requestClass.label}
+            <CutText
+              text={requestClass.label}
+              isFocusable
               className="truncate text-xs text-muted-foreground-subtle"
-            >
-              {requestClass.label}
-            </span>
+            />
             <LimitInput
               ariaLabel={`Rate limit, ${requestClass.label}`}
               value={value}
@@ -158,11 +159,12 @@ function LimitInput({ id, ariaLabel, value, onCommit }: LimitInputProps) {
   return (
     <LineInput
       id={id}
+      data-node-field="rateLimitRps"
       aria-label={ariaLabel}
       type="number"
       className="font-mono"
       min={0}
-      placeholder="none"
+      placeholder="None"
       unit="rps"
       value={text}
       onChange={(event) => {
