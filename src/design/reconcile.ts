@@ -135,7 +135,13 @@ export const rebasedPatch = (
   design: Design,
   workload: WorkloadInput,
   seed?: DesignSeed,
-): RebaseOutcome => replayedPatch(state, design, workload, pendingHistory(state), seed);
+): RebaseOutcome => {
+  const edits = removeCancelledEntries(pendingHistory(state)).map((entry) => ({
+    ...entry,
+    reversal: findReversalPlace(state, entry.logPosition),
+  }));
+  return replayedPatch(state, design, workload, edits, seed);
+};
 
 /**
  * The same replay, over edits the caller supplies instead of the ones this session happens to be
@@ -167,7 +173,9 @@ export const replayedPatch = (
     replayed: string[];
     dropped: string[];
   }>(
-    (current, { reversal = { stack: "undo" }, ...entry }) => {
+    // The rest of an entry, a snapshot and what it undid, is about the log that it leaves.
+    (current, { reversal = { stack: "undo" }, createdAt, command, label }) => {
+      const entry = { createdAt, command, label };
       try {
         const applied = applyCommand(current.design, entry.command);
         const logPosition = seededThrough + current.replayed.length + 1;

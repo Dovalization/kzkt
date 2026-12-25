@@ -467,7 +467,7 @@ const FALLBACK_OPTIONS = [
 ] as const;
 
 const FALLBACK_HELP =
-  "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
+  "Stale cache and default value count a failed call as one with a response. The model does not judge how good that response is. Fail fast changes the wait, not the errors.";
 
 export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
   const store = useDesignStore();

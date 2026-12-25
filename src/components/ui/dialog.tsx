@@ -198,6 +198,10 @@ interface DestructiveDialogProps {
   subject?: { icon?: ReactNode; name: string; meta?: ReactNode };
   /** One line, in a callout. Omit it for an action that does not warrant one. */
   warning?: string;
+  /** Why it cannot be done now, in place of the warning. The action is not there meanwhile. */
+  blocker?: string | undefined;
+  /** False until it is known what is lost. The action is not there before. */
+  isReady?: boolean;
   /** What is lost. Spelled out, not summarised — this is the part being read. */
   consequences: ReactNode;
   /**
@@ -217,6 +221,7 @@ interface DestructiveDialogProps {
   pendingLabel: string;
   isPending?: boolean | undefined;
   onConfirm: () => void;
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 function DestructiveDialog({
@@ -225,23 +230,28 @@ function DestructiveDialog({
   icon = <Trash aria-hidden />,
   subject,
   warning,
+  blocker,
+  isReady = true,
   consequences,
   confirmPhrase,
   confirmLabel,
   pendingLabel,
   isPending = false,
   onConfirm,
+  onOpenChange,
 }: DestructiveDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  const isArmed = confirmPhrase === undefined || typed === confirmPhrase;
+  const isConfirmed = confirmPhrase === undefined || typed === confirmPhrase;
+  const isArmed = isReady && isConfirmed && blocker === undefined;
+  const callout = blocker ?? warning;
   // Marked wrong only once there is something to be wrong ABOUT. An empty
   // field the user has not reached yet has not failed at anything, and
   // colouring it red on open spends the warning colour before it means
   // something.
-  const isMistyped = typed !== "" && !isArmed;
+  const isMistyped = typed !== "" && !isConfirmed;
 
   // Reopening starts clean, cleared as the dialog closes rather than from an
   // effect watching `isOpen` — a dialog dismissed with the phrase already typed
@@ -249,6 +259,7 @@ function DestructiveDialog({
   const setOpen = (open: boolean) => {
     setIsOpen(open);
     if (!open) setTyped("");
+    onOpenChange?.(open);
   };
 
   const confirm = () => {
@@ -293,10 +304,10 @@ function DestructiveDialog({
           </div>
         )}
 
-        {warning && (
+        {callout && (
           <p className="flex items-start gap-2.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground">
             <TriangleExclamationPoint aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-            {warning}
+            {callout}
           </p>
         )}
 

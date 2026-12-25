@@ -7,12 +7,11 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { servesLess } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
-
-import { servesLess } from "@/components/canvas/fix-figures";
 
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";

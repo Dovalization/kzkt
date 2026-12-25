@@ -155,10 +155,12 @@ vi.mock("@/workspace/storage/refs", async (importActual) => {
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { hasWorkUnderTheirs } from "@/components/canvas/repository-snapshot";
 import { createUnwrittenEdits } from "@/components/canvas/unwritten-edits";
+import { waitForPendingWrites } from "@/shared/infra/unload-warning";
 import { toRepositoryId } from "@/workspace/repository";
 import { commit, readLog } from "@/workspace/storage/history";
 import { readListedDesigns } from "@/workspace/storage/listed-designs";
 import { checkoutBranch, readCurrentBranch } from "@/workspace/storage/refs";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { readChanges, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -279,6 +281,102 @@ afterEach(() => {
   refused.clear();
   fetching.during = async () => {};
   countFaults.isHistoryMissing = false;
+});
+
+describe("a write of the design while another tab is in the middle of a step", () => {
+  const holdTurn = (workspaceId: string, repositoryId: string) => {
+    const step = { finish: () => {} };
+    const done = runInRepositoryTurn(
+      workspaceId,
+      repositoryId,
+      () =>
+        new Promise<void>((resolve) => {
+          step.finish = resolve;
+        }),
+    );
+    return {
+      finish: async () => {
+        step.finish();
+        await done;
+      },
+    };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+  it("waits, for an edit", async () => {
+    const { binding, home, setLabel, readDisk, expectOnDisk } = await mount();
+    const other = holdTurn(home.workspaceId, home.repositoryId);
+    setLabel("after theirs");
+    await settle();
+    expect(await readDisk()).not.toContain("after theirs");
+
+    await other.finish();
+    await expectOnDisk("after theirs");
+    binding.stop();
+  });
+
+  it("waits, for a commit that takes an edit whose write failed", async () => {
+    const { binding, seen, home, setLabel, readDisk } = await mount();
+    refused.add("write");
+    setLabel("after theirs");
+    await vi.waitFor(() => expect(seen.at(-1)?.failure).toBeDefined());
+    refused.clear();
+
+    const other = holdTurn(home.workspaceId, home.repositoryId);
+    const committing = binding.commit("Name it");
+    await settle();
+    expect(await readDisk()).not.toContain("after theirs");
+
+    await other.finish();
+    await committing;
+    expect(await readDisk()).toContain("after theirs");
+    expect(seen.at(-1)?.changes).toEqual([]);
+    binding.stop();
+  });
+
+  it("gives the turn back where the disk hangs, and is still on its way", async () => {
+    const { binding, home, setLabel, expectOnDisk } = await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    gates.hold("write", true);
+    setLabel("slow");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+    const seen = { isLanded: false };
+    const landing = waitForPendingWrites().then(() => {
+      seen.isLanded = true;
+    });
+    const theirs = runInRepositoryTurn(home.workspaceId, home.repositoryId, () =>
+      Promise.resolve("done"),
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    expect(await theirs).toBe("done");
+    await settle();
+    expect(seen.isLanded).toBe(false);
+
+    gates.release("write");
+    await landing;
+    await expectOnDisk("slow");
+    binding.stop();
+  });
+
+  it("waits, for a board that goes over its file", async () => {
+    const { store, binding, home, setLabel, readDisk } = await mount();
+    await binding.drain();
+    setLabel("after theirs");
+    const { remote: _, ...localHome } = home;
+    const other = holdTurn(home.workspaceId, home.repositoryId);
+    const next = bindRepository(store, localHome, () => undefined, {
+      unwritten: createUnwrittenEdits(store),
+      keepsStore: true,
+    });
+    await settle();
+    expect(await readDisk()).not.toContain("after theirs");
+
+    await other.finish();
+    await next.ready;
+    expect(await readDisk()).toContain("after theirs");
+    next.stop();
+  });
 });
 
 describe("two people who work on two designs of one repository", () => {
@@ -760,6 +858,27 @@ describe("two people who work on two designs of one repository", () => {
     });
     expect(await board.readOther()).toContain("title: Orders by Bea");
     expect(other.store.getState().design.title).toBe("Orders by Bea");
+    board.binding.stop();
+    other.binding.stop();
+  });
+
+  it("does not undo theirs with an edit that was on its way to the file as it came", async () => {
+    const board = await mountBeside();
+    const other = await openOther(board);
+    await board.pushBoth(board.toText(board.design), board.others("Orders by Bea"));
+
+    gates.hold("write", true);
+    other.setLabel("mine too");
+    await vi.waitFor(() => expect(gates.reached).toContain("write"));
+    const syncing = board.binding.sync().catch(() => "refused");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    gates.release("write");
+    await syncing;
+
+    // The sync found the edit, and left the choice to the person.
+    expect(await board.readOther()).toContain("mine too");
+    await other.binding.readAgain();
+    expect(other.seen.at(-1)).toMatchObject({ incoming: 1 });
     board.binding.stop();
     other.binding.stop();
   });
