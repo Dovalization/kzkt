@@ -2100,8 +2100,9 @@ The two tests of item 24 were expected failures until the repair. They pass now.
 
 ### 10.4 What the claim of a single-digit error rests on
 
-`CLAUDE.md` says that with measured figures the arithmetic runs at a single-digit error in
-percent. The table above shows where that holds today, and where it does not.
+`CLAUDE.md` says that with measured figures the error is a single-digit percent for some figures,
+and much larger for others. The table above shows where the single digit holds today, and where it
+does not.
 
 - **It holds** for the served rate at a full thread pool that makes no parallel calls. It also
   holds for the congestion of one node with 64 servers, up to ρ = 0.9.
