@@ -1,5 +1,6 @@
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { showNotReversed } from "@/components/canvas/undo-toast";
 import { Button } from "@/components/ui/button";
 import { toast, Toaster, toNamedMessage } from "@/components/ui/toast";
 
@@ -45,10 +46,16 @@ type ToastOptions = Parameters<typeof toast.add>[0];
 /** Fires the messages and waits for the newest to finish its entrance, so that axe reads it. */
 const show = async (...messages: ToastOptions[]) => {
   messages.forEach((message) => toast.add({ timeout: 0, ...message }));
+  await waitForNewest();
+};
+
+/** The newest message, once its entrance is over. A red one is in its alert too. */
+const waitForNewest = async (): Promise<Element | undefined> => {
   await waitFor(() => {
     const [newest] = document.querySelectorAll("[data-slot=toast]");
     void expect(newest && getComputedStyle(newest).opacity).toBe("1");
   });
+  return document.querySelectorAll("[data-slot=toast]")[0];
 };
 
 const COPIED: ToastOptions = {
@@ -131,6 +138,31 @@ export const LongText: Story = {
 export const LongName: Story = {
   render: () => <span />,
   play: () => show(LONG_NAME),
+};
+
+/** An undo that changed nothing names the edit, and says which press goes on. */
+export const UndoRefused: Story = {
+  render: () => <span />,
+  play: async () => {
+    showNotReversed({ direction: "undo", editLabel: "added Redis", hasNext: true });
+    const newest = await waitForNewest();
+    await expect(newest).toHaveTextContent('Could not undo "added Redis"');
+    await expect(newest).toHaveTextContent("Press undo again to undo the edit before it.");
+  },
+};
+
+export const RedoRefusedWithALongLabel: Story = {
+  render: () => <span />,
+  play: async () => {
+    showNotReversed({
+      direction: "redo",
+      editLabel: "set the replicas of the payment service",
+      hasNext: false,
+    });
+    const newest = await waitForNewest();
+    await expect(newest).toHaveTextContent("Could not redo the edit");
+    await expect(newest).toHaveTextContent("payment service");
+  },
 };
 
 /**
