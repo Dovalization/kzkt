@@ -242,7 +242,9 @@ are the shared fixture that proves agreement.
 and no older build silently re-emits a field it did not understand.
 
 A reader SHOULD report dropped keys where a human will see them (a warning, not a failure),
-because a dropped key is usually either a typo or a file from a newer build (§8).
+because a dropped key is usually either a typo or a file from a newer build (§8). KZKT's readers
+name each one, with the nearest key that exists there. They do the same for an `entryNodeId` that
+names no node: it stays as it is in the file, and a reader MUST NOT put another node in its place.
 
 **`layout` is the exception** (§6). Its entries are open, and unknown keys are carried
 through unchanged.
