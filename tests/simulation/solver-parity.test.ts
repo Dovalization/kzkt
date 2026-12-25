@@ -891,6 +891,24 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * most 2 × 10⁻¹⁵ relative.
  *
  * The product owner signed off on 2026-12-25.
+ *
+ * ── A cycle whose calls multiply shows the wait of one lap (signed off 2026-12-25) ──
+ *
+ * A cycle with no timeout has no end to its wait. The solve said so only where the
+ * load settled. Where the calls of the cycle multiply, the load does not settle
+ * either, and the wait of 64 rounds went on the board: Infinity, NaN or millions
+ * of years. Such a cycle now gives the wait of one lap, and the finding
+ * "Synchronous cycle with no timeout". MODEL.md §8 item 49.
+ *
+ * What moved: 108 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic. None of them settles, before or after. 10 had a figure that was not
+ * finite, and none has now. In one of them the p99 of the system was Infinity, and
+ * it is 843 ms.
+ *
+ * Nothing in this file moved, and none of 23,660 solves of the starters, the
+ * one-edit designs and the bench trees.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();

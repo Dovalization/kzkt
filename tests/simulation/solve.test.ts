@@ -1412,6 +1412,57 @@ describe("a cycle", () => {
     expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "client", "db"]);
   });
 
+  it("reports the wait as unbounded where each lap multiplies it past the largest number", () => {
+    // The fan-outs multiply the load and the wait in each round, so the load does not settle
+    // either. The figures are the one-trip floor, as in the test above, and not Infinity.
+    const multiplyingLoop: Design = {
+      title: "A loop that multiplies its wait",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 1 },
+        { id: "vectors", componentId: "vector-store", replicas: 4 },
+        { id: "balancer", componentId: "load-balancer", replicas: 1 },
+        { id: "topic", componentId: "pubsub-topic", replicas: 1 },
+      ],
+      edges: [
+        { ...edge("client-cache", "client", "cache"), carries: ["reads"] },
+        edge("cache-vectors", "cache", "vectors"),
+        edge("balancer-topic", "balancer", "topic"),
+        edge("vectors-topic", "vectors", "topic"),
+        edge("cache-client", "cache", "client", 33.75),
+        edge("topic-cache", "topic", "cache", 12.7),
+      ],
+    };
+    const workload: WorkloadInput = {
+      rps: 147,
+      requestClasses: [
+        {
+          id: "writes",
+          label: "Writes",
+          entryNodeId: "balancer",
+          traffic: { share: 0.739 },
+          kind: "write",
+        },
+        { id: "reads", label: "Reads", entryNodeId: "client", traffic: { share: 0.541 } },
+      ],
+    };
+    const result = solve(
+      { design: multiplyingLoop, workload, registryVersion: "test" },
+      components,
+    );
+    const waits = Object.values(result.nodes).flatMap((node) => [
+      node.latencyP99Ms,
+      node.latencyP99BreakdownMs?.queueingMs,
+    ]);
+
+    expect(waits.filter((wait) => !Number.isFinite(wait))).toEqual([]);
+    expect(Number.isFinite(result.system.p99)).toBe(true);
+    expect(isConverged(result)).toBe(false);
+    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+      "solve.sync-cycle-latency-unbounded",
+    );
+  });
+
   it("converges the same loop the moment one leg declares a timeout", () => {
     // The repair the finding names, and the evidence it is a real one rather
     // than advice: 120ms on ONE edge of the loop bounds the whole wait, the

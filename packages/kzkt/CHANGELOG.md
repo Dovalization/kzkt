@@ -70,6 +70,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The order of the nodes in a design file changes no figure.** Where two callers waited for the
   threads of one full service, the first in the file got them. `kzkt solve` and the rules now give
   one answer for each order.
+- **A loop of calls with no timeout is named where its calls multiply too.** The latency of such a
+  design was `null` or a very large number, and the only finding was about the load. It is now the
+  wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
 
 ## 0.3.0 (2026-12-16)
 
