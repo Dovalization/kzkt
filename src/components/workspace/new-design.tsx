@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import { FilePlus, Plus } from "lucide-react";
@@ -164,6 +165,7 @@ export function NewDesign({
   const isHereRef = useRef(true);
   /** A name that is drawn late must not take the place of what a person wrote or removed. */
   const hasTypedRef = useRef((initialTitle ?? "") !== "");
+  const titleRef = useRef<HTMLInputElement>(null);
   const titleErrorId = useId();
   const titleId = useId();
 
@@ -204,6 +206,14 @@ export function NewDesign({
       });
   };
 
+  /** Selected in the field that has the focus, so that typing takes its place. */
+  const showDrawnTitle = (drawn: string) => {
+    flushSync(() => {
+      setTitle(drawn);
+    });
+    if (document.activeElement === titleRef.current) titleRef.current?.select();
+  };
+
   // What an opening asks for, from the button or from the address.
   const prepare = useEffectEvent(() => {
     if (targets === undefined) askForTargets();
@@ -211,7 +221,7 @@ export function NewDesign({
     if (title === "" && !hasTypedRef.current) {
       void buildDrawnTitle("")
         .then((drawn) => {
-          if (!hasTypedRef.current) setTitle(drawn);
+          if (!hasTypedRef.current) showDrawnTitle(drawn);
         })
         .catch(() => undefined);
     }
@@ -394,6 +404,7 @@ export function NewDesign({
           <div className="relative">
             <Input
               id={titleId}
+              ref={titleRef}
               value={title}
               onChange={handleTitleChange}
               autoFocus

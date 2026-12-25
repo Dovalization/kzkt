@@ -396,7 +396,11 @@ export const TheHostIsNotAvailable: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 
     const owner = within(canvasElement.ownerDocument.body);
-    await userEvent.type(await owner.findByRole("textbox", { name: "Title" }), "Snowy windmill");
+    const field = await owner.findByRole("textbox", { name: "Title" });
+    await waitFor(async () => {
+      await expect(field).not.toHaveValue("");
+    });
+    await userEvent.keyboard("Snowy windmill");
     await userEvent.click(await owner.findByRole("radio", { name: /ada\/designs/ }));
     await userEvent.click(owner.getByRole("button", { name: "Create" }));
 

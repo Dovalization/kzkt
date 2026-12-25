@@ -279,6 +279,16 @@ describe("the window of a new design", () => {
     });
   });
 
+  it("takes what a person types in the place of the drawn title", async () => {
+    const user = renderInBrowser("public", "button");
+    await user.click(screen.getByRole("button", { name: "New design" }));
+    const field = await findTitle();
+
+    await user.keyboard("Checkout");
+
+    expect(field.value).toBe("Checkout");
+  });
+
   it("is open at its own address, and Cancel leaves for the start page with nothing made", async () => {
     const user = renderInBrowser("public", "address");
     await findTitle();
