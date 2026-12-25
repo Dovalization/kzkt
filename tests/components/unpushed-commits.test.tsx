@@ -90,7 +90,8 @@ describe("work that only this browser has, on the page of a repository", () => {
     await commitAll();
     query.text = "branch=main";
     const { container } = show();
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(container).toBeEmptyDOMElement();
     query.text = "branch=feat%2Fx";
     show();
     expect(await screen.findByText("1 commit not pushed yet.")).toBeVisible();
