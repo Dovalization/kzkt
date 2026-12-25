@@ -229,6 +229,8 @@ export type Gesture =
 
 export type MoveGesture = Extract<Gesture, { kind: "move" }>;
 
+export type DeletionKind = "deleted" | "ungrouped";
+
 /**
  * What is selected, split by kind rather than a bare id set.
  */
@@ -315,8 +317,11 @@ export interface InteractionState {
    * `board.tsx` is what can answer it.
    */
   framingRequest: number;
-  /** How many times somebody deleted a node or an edge, for the words that a screen reader says. */
-  deletionCount: number;
+  /**
+   * The last deletion, for the word that a screen reader says. The count makes two in a row two.
+   * `ungrouped` is one of groups alone, whose nodes stay.
+   */
+  deletion: { kind: DeletionKind; count: number } | undefined;
   /**
    * The node whose name field takes focus when the inspector shows it. A placement sets it. The
    * field clears it when it mounts, and a selection without that node clears it, so a later
@@ -446,7 +451,7 @@ export interface InteractionState {
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
-  recordDeletion: () => void;
+  recordDeletion: (kind: DeletionKind) => void;
   /** Ask the inspector to focus this node's name field. See `nameFocusNodeId`. */
   requestNameFocus: (nodeId: string) => void;
   clearNameFocus: () => void;
@@ -572,7 +577,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     return {
       camera,
       framingRequest: 0,
-      deletionCount: 0,
+      deletion: undefined,
       nameFocusNodeId: undefined,
       zoomRequest: { factor: 1, count: 0 },
       linked: undefined,
@@ -604,7 +609,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // A kept panel stands at a point of the screen, so a move of the camera closes it.
       setCamera: (next) => set({ camera: next, kept: undefined }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
-      recordDeletion: () => set({ deletionCount: get().deletionCount + 1 }),
+      recordDeletion: (kind) =>
+        set({ deletion: { kind, count: (get().deletion?.count ?? 0) + 1 } }),
       requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
       clearNameFocus: () => set({ nameFocusNodeId: undefined }),
       requestZoom: (factor) => set({ zoomRequest: { factor, count: get().zoomRequest.count + 1 } }),

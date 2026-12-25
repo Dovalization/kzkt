@@ -296,8 +296,8 @@ export const removeSelection = ({
   // Nothing it named exists any more, and a selection of ghosts makes the
   // inspector render a panel for a node that is gone.
   setSelection(EMPTY_SELECTION);
-  // A group alone is dissolved, and the nodes in it stay.
-  if (commands.some(({ op }) => op !== "removeGroup")) recordDeletion();
+  const isOnlyGroups = commands.every(({ op }) => op === "removeGroup");
+  recordDeletion(isOnlyGroups ? "ungrouped" : "deleted");
 };
 
 export function attachKeyboardControls({
@@ -477,7 +477,7 @@ export function attachKeyboardControls({
             { op: "batch", label, commands: [{ op: "removeEdge", edgeId: gesture.edgeId }] },
             label,
           );
-        interaction.getState().recordDeletion();
+        interaction.getState().recordDeletion("deleted");
         return;
       }
     }

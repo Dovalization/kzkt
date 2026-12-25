@@ -84,7 +84,7 @@ describe("what a screen reader hears of a deletion", () => {
     expect(region).toBeEmptyDOMElement();
   });
 
-  it("is nothing for a group, whose nodes stay", () => {
+  it("is another word for a group alone, whose nodes stay", () => {
     const { designStore, remove } = openBoard();
     const { design, dispatch } = designStore.getState();
     const nodes = design.nodes.map(({ id }) => id);
@@ -95,8 +95,9 @@ describe("what a screen reader hears of a deletion", () => {
     });
     remove(buildGroupSelection("zone"));
     expect(designStore.getState().design.groups ?? []).toEqual([]);
+    expect(designStore.getState().design.nodes).toHaveLength(nodes.length);
     pass(300);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Ungrouped$/);
   });
 
   it("is nothing where nothing was selected", () => {
