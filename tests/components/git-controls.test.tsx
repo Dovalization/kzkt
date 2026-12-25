@@ -81,7 +81,7 @@ describe("the git item, where other designs of the repository have changes", () 
     const gone = { path: "old.design.yaml", kind: "deleted" } as const;
     await openPanelOn({ otherChanges: [ORDERS, gone] });
 
-    const list = screen.getByRole("list", { name: "Not committed in other designs" });
+    const list = screen.getByRole("list", { name: "Other designs with changes" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     const link = within(list).getByRole("link", { name: ORDERS.path });
     expect(link).toHaveAttribute("href", "/designs/github.com/acme/designs/-/systems/orders");
