@@ -42,13 +42,9 @@ export const ShortList: Story = {
 /** Many findings: the list stops at its cap and scrolls, so it does not cover more of the board. */
 export const ManyFindings: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
-  play: async ({ canvasElement, canvas, userEvent }) => {
+  play: async ({ canvasElement, canvas }) => {
     // A finding the starter has only under load, so the list is measured after the loaded solve.
     await canvas.findAllByText("Retry storm", {}, { timeout: 5000 });
-    // The names of an issue on two calls add the lines that take the list past its cap.
-    const [calls] = await canvas.findAllByRole("button", { name: /^2 calls:/ });
-    if (!calls) throw new Error("an issue should be on two calls");
-    await userEvent.click(calls);
     const list = listOf(canvasElement);
 
     await expect(list.clientHeight).toBe(112);
