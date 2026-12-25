@@ -25,13 +25,17 @@ const AUTHOR = { name: "Ada", email: "ada@example.com" };
 // jsdom has no Web Locks, so what the other tab does is said here.
 const open = vi.hoisted(() => ({
   design: undefined as string | undefined,
+  /** What the first look of the window waits for. */
+  gate: Promise.resolve(),
   removeClosedRepository: vi.fn(),
 }));
 const buildBlocker = (designName: string) => new AppFailure("open-in-another-tab", { designName });
 vi.mock("@/workspace/storage/workspace", async (importActual) => ({
   ...(await importActual<typeof WorkspaceModule>()),
-  findRemovalBlocker: () =>
-    Promise.resolve(open.design === undefined ? undefined : buildBlocker(open.design)),
+  findRemovalBlocker: async () => {
+    await open.gate;
+    return open.design === undefined ? undefined : buildBlocker(open.design);
+  },
   removeClosedRepository: open.removeClosedRepository,
 }));
 afterEach(() => {
@@ -91,8 +95,13 @@ describe("a repository in the list of a connection", () => {
     const workspaceId = "remote-rows-refusal";
     const id = toRepositoryId(ORIGIN);
     await asCloned(workspaceId, id, "main", [{ path: DESIGN, text: "title: Checkout\n" }]);
+    const look = { finish: () => {} };
+    open.gate = new Promise((resolve) => {
+      look.finish = resolve;
+    });
     await openTheWindow(workspaceId);
     expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+    look.finish();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Remove" })).toBeEnabled();
     });
