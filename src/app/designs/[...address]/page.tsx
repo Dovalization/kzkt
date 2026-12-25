@@ -194,6 +194,10 @@ interface UnreachedViewProps {
 /** An address that this person cannot open now, and what they can do about it. */
 function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: UnreachedViewProps) {
   const { gitProvider } = unreached;
+  // Work that was never pushed is still in this browser, whatever the Git provider lets the person see.
+  const unpushedCommits = (
+    <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
+  );
 
   if (unreached.reason === "not-connected") {
     const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
@@ -202,7 +206,7 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
         title={`${connectLabel} to open this ${subject}`}
         step={{ kind: "connect", gitProvider, host, label: connectLabel }}
       >
-        <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
+        {unpushedCommits}
       </AccessStep>
     );
   }
@@ -218,7 +222,9 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
       <AccessStep
         title="No access to this repository"
         step={unreached.canChooseRepositories ? choice : undefined}
-      />
+      >
+        {unpushedCommits}
+      </AccessStep>
     );
   }
 
