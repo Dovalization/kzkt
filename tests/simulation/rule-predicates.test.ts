@@ -198,7 +198,7 @@ describe("matchesNode", () => {
     // the only thing that distinguishes blocked from idle.
     // Concurrency tight enough that the workers genuinely run out while
     // utilisation stays low. Occupancy runs on the mean wait now, so a
-    // thread-pool-full-utilisation-low node has to actually be blocked — the registry default
+    // thread-pool-full node has to actually be blocked — the registry default
     // of 128 slots per replica rides out this store's latency. The store
     // refuses nothing: a call that a full store refuses returns at once and
     // holds no thread.

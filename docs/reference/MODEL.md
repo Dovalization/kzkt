@@ -1243,7 +1243,7 @@ forms.
     such call is a candidate, so a full pool with a call always names one. Take one App Server with
     16 threads and a call across a 1 ms hop to a store with room. Its own work is 12 ms at the
     median and the call wait is 7 ms. With no call, the pool is full at the same rates. With the
-    call, the card's "Waits on" row names the store, and `service.thread-pool-full-utilisation-low` fires and
+    call, the card's "Waits on" row names the store, and `service.thread-pool-full` fires and
     blames the call. The row and the rule read one definition, so they agree. The rule gives the
     repairs that add threads first, and those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
     a known limit. Open.

@@ -1,11 +1,10 @@
 schema: kzkt/rule@1
-id: service.thread-pool-full-utilisation-low
+id: service.thread-pool-full
 severity: warn
 title: Thread pool full
 
 message: >-
-  Every thread is taken by work or by calls that wait. The node refuses the
-  requests that do not fit.
+  Every thread is busy or waits on a call, so the node refuses new requests.
 
 meaning: >-
   A thread is taken until the response to its call arrives. So the limit of

@@ -63,8 +63,7 @@ export const WarningWithNoFix: Story = {
   args: {
     severity: "warn",
     title: "Thread pool full",
-    message:
-      "Every thread is taken by work or by calls that wait. The node refuses the requests that do not fit.",
+    message: "Every thread is busy or waits on a call, so the node refuses new requests.",
     place: <span className="underline decoration-dotted underline-offset-4">Checkout API</span>,
     meaning: "Its utilisation looks low, so it does not look like the node to fix.",
     howToFix: "Read the node it waits on. Give that node room first, then add threads here.",

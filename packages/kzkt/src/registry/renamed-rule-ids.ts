@@ -12,7 +12,8 @@ export const RENAMED_RULE_IDS: Readonly<Record<string, string>> = {
   "sync.no-timeout-into-saturated": "sync.without-timeout-into-saturated",
   "fanout.into-loaded-dependency": "fan-out.into-loaded-dependency",
   "scale.autoscaler-at-ceiling": "scale.autoscaler-at-max-replicas",
-  "service.thread-pool-full-near-capacity": "service.thread-pool-full-utilisation-low",
+  "service.thread-pool-full-near-capacity": "service.thread-pool-full",
+  "service.thread-pool-full-utilisation-low": "service.thread-pool-full",
 };
 
 /**

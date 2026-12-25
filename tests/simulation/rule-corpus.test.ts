@@ -346,7 +346,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "service.thread-pool-full-utilisation-low",
+    ruleId: "service.thread-pool-full",
     // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
     // blocked. The store has room, so the rule's own advice applies: more
@@ -1075,17 +1075,17 @@ describe("what the rules deliberately do not say", () => {
     );
   });
 
-  it("thread-pool-full-utilisation-low: fires on a busy service too, one rule for one state", () => {
+  it("thread-pool-full: fires on a busy service too, one rule for one state", () => {
     // Six replicas at 8x is 89%, working and blocked on the slow store as well.
     const busy = solvedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8).nodes["api"];
     expect(busy?.status).toBe("queueing");
     expect(busy?.utilisation).toBeGreaterThanOrEqual(0.7);
     expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).toContain(
-      "service.thread-pool-full-utilisation-low",
+      "service.thread-pool-full",
     );
   });
 
-  it("thread-pool-full-utilisation-low: fires on a proxy holding synchronous calls open too, not just a service", () => {
+  it("thread-pool-full: fires on a proxy holding synchronous calls open too, not just a service", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
     // `load-balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
@@ -1099,7 +1099,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full-utilisation-low");
+    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full");
   });
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {
