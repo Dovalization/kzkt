@@ -1059,3 +1059,96 @@ describe("declaredOutboundShare", () => {
     expect(shareOfApi(branched(0.8, 0.8, false), { gte: 0 })).toBe(false);
   });
 });
+
+describe("a clause that must not match more than it says", () => {
+  const matchDb = (subject: Design, where: NodePredicate, workload?: WorkloadInput) =>
+    matchesNode(nodeIn(subject, "db"), where, contextFor(subject, 1, workload));
+
+  it("asks for each param that it names, not for one of them", () => {
+    expect(matchDb(CHAIN, { node: { params: { keySkew: { lt: 0.3 } } } })).toBe(true);
+    expect(
+      matchDb(CHAIN, {
+        node: { params: { keySkew: { lt: 0.3 }, replicaCapacityRps: { lt: 0 } } },
+      }),
+    ).toBe(false);
+  });
+
+  it("tells a fleet that autoscales from a fixed one", () => {
+    const growing = design(
+      CHAIN.nodes.map((node) =>
+        node.id === "db" ? { ...node, autoscale: { maxReplicas: 8 } } : node,
+      ),
+      CHAIN.edges,
+    );
+
+    expect(matchDb(growing, { node: { autoscales: false } })).toBe(false);
+    expect(matchDb(growing, { node: { autoscales: true } })).toBe(true);
+    expect(matchDb(CHAIN, { node: { autoscales: false } })).toBe(true);
+  });
+
+  it("counts a call as one across owners where only the caller has an owner", () => {
+    const owned = (ownersOfDb: string[]) =>
+      design(
+        CHAIN.nodes.map((node) => {
+          if (node.id === "api") return { ...node, owners: ["payments"] };
+          return node.id === "db" ? { ...node, owners: ownersOfDb } : node;
+        }),
+        CHAIN.edges,
+      );
+    const crosses = (subject: Design) =>
+      matchesEdge(
+        edgeIn(subject, "api-db"),
+        { edge: { crossesOwnership: true } },
+        contextFor(subject),
+      );
+
+    expect(crosses(owned([]))).toBe(true);
+    expect(crosses(owned(["payments"]))).toBe(false);
+  });
+
+  const TWO_CLASSES: WorkloadInput = {
+    rps: 100,
+    requestClasses: [
+      { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+      {
+        id: "writes",
+        label: "Writes",
+        entryNodeId: "client",
+        kind: "write",
+        traffic: { share: 1 },
+      },
+    ],
+  };
+
+  it("sums the shares of each request class apart, and takes the largest", () => {
+    const shares = { trafficShare: { byRequestClass: { reads: 0.9, writes: 0.2 } } };
+    const split = design(
+      [...CHAIN.nodes, { id: "log", componentId: "nosql-store", replicas: 1 }],
+      [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", shares),
+        edge("api-log", "api", "log", shares),
+      ],
+    );
+    const api = matchesNode(
+      nodeIn(split, "api"),
+      { node: { declaredOutboundShare: { gt: 1.0001 } } },
+      contextFor(split, 1, TWO_CLASSES),
+    );
+
+    expect(api).toBe(true);
+  });
+
+  it("does not take a request class with no traffic as one that arrives", () => {
+    const parked: WorkloadInput = {
+      ...TWO_CLASSES,
+      requestClasses: TWO_CLASSES.requestClasses.map((each) =>
+        each.id === "writes" ? { ...each, traffic: { share: 0 } } : each,
+      ),
+    };
+    const context = contextFor(CHAIN, 1, parked);
+
+    expect([...(context.requestClassesReaching.get("api-db") ?? [])]).toEqual(["reads"]);
+    expect([...(context.requestClassesArriving.get("db") ?? [])]).toEqual(["reads"]);
+  });
+});

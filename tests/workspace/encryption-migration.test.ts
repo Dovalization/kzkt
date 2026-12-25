@@ -117,13 +117,15 @@ describe("a workspace kept before its files were encrypted", () => {
     const fs = getWorkspaceFilesystem("stopped").promises;
     if (first === undefined) throw new Error("The workspace has no files");
     await fs.writeFile(first.path, await fs.readFile(first.path));
+    await fs.flush();
     expect(await readEncryptionState("stopped")).toEqual({
       kind: "plain-files",
       count: files.length - 1,
     });
 
     await migrateToEncryption("stopped", "downloaded");
-    expect(new Set(await readStoredKinds("stopped", files))).toEqual(new Set(["encrypted"]));
+    const migrated = await listFiles("stopped");
+    expect(new Set(await readStoredKinds("stopped", migrated))).toEqual(new Set(["encrypted"]));
   });
 
   it("refuses a plain file once it is sealed", async () => {
@@ -137,6 +139,39 @@ describe("a workspace kept before its files were encrypted", () => {
     await expect(
       getWorkspaceFilesystem("sealed").promises.readFile(`/${REPOSITORY}/${DESIGN}`),
     ).rejects.toThrow(/not encrypted/);
+  });
+
+  it("leaves no plain content of a file that is written while the store is encrypted", async () => {
+    const files = await createPlainWorkspace("rewritten");
+    const design = files.find(({ path }) => path.endsWith(DESIGN));
+    if (design === undefined) throw new Error("The workspace has no design");
+    const migrating = migrateToEncryption("rewritten", "downloaded");
+    await getWorkspaceFilesystem("rewritten").promises.writeFile(design.path, COMMITTED, "utf8");
+    await migrating;
+
+    expect(await openStoredFiles("rewritten").readFile(design.inode)).toBeUndefined();
+    expect(await readFile("rewritten", REPOSITORY, DESIGN)).toBe(COMMITTED);
+  });
+
+  it("says that it failed where the browser takes a write and then aborts it", async () => {
+    await createPlainWorkspace("aborted");
+    const put = IDBObjectStore.prototype.put;
+    const filesStore = `${getWorkspaceDatabaseName("aborted")}_files`;
+    const aborting = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+      this: IDBObjectStore,
+      ...args
+    ) {
+      const request = put.apply(this, args);
+      if (this.name === filesStore) {
+        request.addEventListener("success", () => {
+          this.transaction.abort();
+        });
+      }
+      return request;
+    });
+
+    await expect(migrateToEncryption("aborted", "downloaded")).rejects.toThrow("Could not encrypt");
+    aborting.mockRestore();
   });
 
   it("keeps a write from another tab that lands while a file is encrypted", async () => {
@@ -160,5 +195,33 @@ describe("a workspace kept before its files were encrypted", () => {
 
     expect(otherTab.hasWritten).toBe(true);
     expect(await fs.readFile("/note.txt", "utf8")).toBe("after");
+  });
+});
+
+describe("a file that changes each time it is encrypted", () => {
+  it("fails the migration, keeps the last content and does not seal the store", async () => {
+    const fs = getWorkspaceFilesystem("restless").promises;
+    await fs.writeFile("/note.txt", "content 0", "utf8");
+    const { ino } = await fs.stat("/note.txt");
+    const stored = openStoredFiles("restless");
+    const writePlain = (text: string) =>
+      stored.writeFile(Number(ino), new TextEncoder().encode(text));
+    await writePlain("content 0");
+
+    // The same length each time, so only a look at each byte sees the change.
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    const otherWriter = { writes: 0 };
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockImplementation(async (...args) => {
+      otherWriter.writes += 1;
+      await writePlain(`content ${otherWriter.writes.toString()}`);
+      return await encrypt(...args);
+    });
+
+    await expect(migrateToEncryption("restless", "downloaded")).rejects.toThrow("kept changing");
+    spy.mockRestore();
+
+    expect(otherWriter.writes).toBe(3);
+    expect(await fs.readFile("/note.txt", "utf8")).toBe("content 3");
+    expect(await readEncryptionState("restless")).toEqual({ kind: "plain-files", count: 1 });
   });
 });

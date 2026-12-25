@@ -1,4 +1,5 @@
 import { CopyDetails } from "@/components/ui/copy-details";
+import { CutText } from "@/components/ui/cut-text";
 import { buildErrorDetails, describeErrorDetail } from "@/shared/errors/error-details";
 import { cn } from "@/shared/utils/cn";
 
@@ -28,9 +29,7 @@ export function FailureDetail({ title, error, className }: FailureDetailProps) {
       data-slot="failure-detail"
       className={cn("flex items-center gap-3 text-xs leading-4 text-muted-foreground", className)}
     >
-      <span title={detail} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
-        {detail}
-      </span>
+      <CutText text={detail} isFocusable className="line-clamp-2 min-w-0 flex-1 wrap-anywhere" />
       <CopyDetails buildText={buildText} />
     </div>
   );

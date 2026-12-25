@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import { StrictMode, useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 import { StandInWorker } from "./stand-in-worker";
+
+import type { RenderOptions } from "@testing-library/react";
 
 /**
  * The protocol between the provider and its worker, with the worker played by
@@ -48,11 +50,12 @@ function SolvedProbe() {
   );
 }
 
-const mount = () => {
+const mount = (options?: RenderOptions) => {
   render(
     <CanvasProviders scene={FIXTURE_SCENARIO}>
       <SolvedProbe />
     </CanvasProviders>,
+    options,
   );
   // The headroom pool is created first, because a child's effects run before its parent's.
   const worker = StandInWorker.created.at(-1);
@@ -147,6 +150,23 @@ describe("the solve worker protocol", () => {
     });
 
     expect(solved()).toBe("3x 3600");
+  });
+
+  // The dev server mounts each effect two times, so the first workers are dropped while they load.
+  it("stays on its worker when a dropped one fails after that", () => {
+    const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+    const worker = mount({ wrapper: StrictMode });
+    const dropped = StandInWorker.created.filter((each) => each.isTerminated);
+    expect(dropped.length).toBeGreaterThan(0);
+
+    act(() => {
+      dropped.forEach((each) => each.fail());
+    });
+    setTraffic(2);
+
+    expect(reported).not.toHaveBeenCalled();
+    expect(askedFactors(worker)).toEqual([2]);
+    expect(solved()).toBe("1x 1200");
   });
 
   it("hands the solve back to the main thread when the worker fails, and says so", () => {

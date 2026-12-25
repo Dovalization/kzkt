@@ -5,7 +5,7 @@ import { FailureDetail } from "@/components/ui/failure-detail";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { needsAttention } from "@/workspace/local-repository-state";
 
-import { useRepositoryBinding } from "./design-provider";
+import { useDesignStore, useRepositoryBinding } from "./design-provider";
 import { downloadBackup } from "./download-backup";
 import { buildVersionsDiffer } from "./push-failure";
 import { readRepository } from "./repository-origin";
@@ -52,6 +52,7 @@ export function RepositoryFailure() {
 }
 
 function Problem({ repository, problem: { step, error } }: ProblemProps) {
+  const designStore = useDesignStore();
   const handleChoose = (): void => {
     // The conflict window opens on the answer. Where there is none, this panel says why.
     void repository.sync().catch(() => undefined);
@@ -60,7 +61,7 @@ function Problem({ repository, problem: { step, error } }: ProblemProps) {
     void syncAndSend(repository);
   };
   const handleBackup = (): void => {
-    downloadBackup(repository);
+    downloadBackup(repository, designStore);
   };
 
   const origin = readRepository(repository.home.remote);

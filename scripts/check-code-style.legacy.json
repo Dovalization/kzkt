@@ -226,8 +226,7 @@
       "toneClass": 1
     },
     "src/components/canvas/headroom.tsx": {
-      "recoverySentence": 1,
-      "shownTickLabels": 1
+      "recoverySentence": 1
     },
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
@@ -501,8 +500,8 @@
   },
   "PR006": {
     "src/app/designs/[...address]/page.tsx": {
-      "DesignView": 2,
-      "RepositoryView": 2
+      "DesignView": 1,
+      "RepositoryView": 1
     },
     "src/app/designs/page.tsx": {
       "DesignsPage": 2
