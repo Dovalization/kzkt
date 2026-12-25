@@ -79,7 +79,7 @@ export const WithAUnit: Story = {
       <Input
         aria-label="Timeout"
         type="number"
-        placeholder="none"
+        placeholder="None"
         unit="ms"
         className="font-mono"
       />

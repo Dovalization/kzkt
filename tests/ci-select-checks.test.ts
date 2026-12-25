@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { findDiskReaders, parseNameStatus, selectChecks } from "../scripts/ci/select-checks";
@@ -125,6 +126,34 @@ describe("findDiskReaders", () => {
 
     expect(selection).toMatchObject({ isProseOnly: true, unit: "related", stories: "none" });
     expect(selection.unitRelatedFiles).toContain("tests/event-simulation/error-table.ts");
+  });
+});
+
+describe("a data file that only named readers read", () => {
+  const LEGACY_LIST = "scripts/check-code-style.legacy.json";
+
+  it("runs its readers, and no story, journey or build", () => {
+    const testSources = new Map([
+      ["scripts/check-code-style.test.ts", `const LEGACY_LIST = "${LEGACY_LIST}";`],
+      ["tests/shared/format.test.ts", 'import { formatRate } from "@/shared/lib/format";'],
+    ]);
+
+    expect(selectChecks(modified(LEGACY_LIST), testSources)).toEqual({
+      isProseOnly: false,
+      unit: "related",
+      stories: "none",
+      journeys: "none",
+      build: false,
+      relatedFiles: [],
+      unitRelatedFiles: ["scripts/check-code-style.test.ts"],
+    });
+  });
+
+  it("is named by the check that reads it and by that check's test", () => {
+    const readers = ["scripts/check-code-style.ts", "scripts/check-code-style.test.ts"];
+    const testSources = new Map(readers.map((path) => [path, readFileSync(path, "utf8")]));
+
+    expect(findDiskReaders([LEGACY_LIST], testSources)).toEqual(readers);
   });
 });
 

@@ -116,6 +116,7 @@ export const renderCardIcons = (
       shedAbove: renderable.component?.baseline.shedAbove,
       waitedOnLabel: renderable.waitedOn && getNodeLabel(renderable.waitedOn),
       hasFixedReplicas: renderable.component?.fixedReplicas,
+      unsettled: renderable.unsettled,
     }).flatMap((row, index) => {
       const slot = layout.rows[index];
       const icon = getRowIcon(row);
