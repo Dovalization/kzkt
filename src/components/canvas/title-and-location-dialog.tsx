@@ -1,9 +1,9 @@
 "use client";
 
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Dices, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
@@ -24,9 +24,10 @@ import { FailureMessage } from "@/components/ui/failure-message";
 import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DescriptionField } from "@/components/workspace/description-field";
+import { DiceButton } from "@/components/workspace/dice-button";
 import { FailureAction } from "@/components/workspace/failure-action";
+import { MINE_DESCRIPTION, SHARED_DESCRIPTION } from "@/components/workspace/place-descriptions";
 import { PlaceOption } from "@/components/workspace/place-row";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
@@ -43,19 +44,12 @@ import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
 import type { FormEvent, KeyboardEvent } from "react";
 
-/** `sessionStorage` key: the address of a new design, so the dialog opens once on its first open. */
-export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.title-and-location.first-open";
-
-const SHARED_DESCRIPTION = "Anybody who uses this browser profile can open it.";
-const MINE_DESCRIPTION = "Encrypted, and opens only when you are signed in.";
 const PLACE_KEYS: ReadonlySet<string> = new Set([
   "ArrowDown",
   "ArrowUp",
   "ArrowLeft",
   "ArrowRight",
 ]);
-
-const REGENERATE_LABEL = "Regenerate name";
 
 type Place = "shared" | "mine";
 
@@ -91,16 +85,6 @@ const waitForHoldRelease = (store: DesignStore): Promise<void> =>
       resolve();
     });
   });
-
-/** Opens the dialog once, when `/designs/new` has just sent the browser to this design. */
-export const useOpenOnFirstLoad = (open: () => void): void => {
-  useEffect(() => {
-    const address = sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY);
-    if (address !== window.location.pathname) return;
-    sessionStorage.removeItem(OPEN_ON_FIRST_LOAD_KEY);
-    open();
-  }, [open]);
-};
 
 interface TitleAndLocationDialogProps {
   title: string;
@@ -355,25 +339,7 @@ function TitleAndLocationForm({
               setDraft(event.target.value);
             }}
           />
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    aria-label={REGENERATE_LABEL}
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute inset-y-0 right-1 my-auto"
-                    onClick={handleRegenerate}
-                  />
-                }
-              >
-                <Dices ref={diceRef} aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>{REGENERATE_LABEL}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <DiceButton iconRef={diceRef} onClick={handleRegenerate} />
         </div>
         {isTitleWrong && (
           <p id={titleErrorId} role="alert" className="text-destructive">

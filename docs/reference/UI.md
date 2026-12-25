@@ -1927,6 +1927,10 @@ Each surface has one filled primary button. A secondary button has an outline. A
 is a ghost. The frame uses no native control, and it uses one tab component. On the menu, the
 primary button is "New design".
 
+"New design" opens a window over the start page, and nothing exists before "Create". The window
+has the title, with a drawn name and the dice, and the places where the design can be kept.
+`/designs/new` is the start page with this window open.
+
 ### 8.10 One name for each thing
 
 The "On screen" column of `GLOSSARY.md` wins over each other name. A thing that the frame shows
