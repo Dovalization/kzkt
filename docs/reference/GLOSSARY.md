@@ -855,7 +855,7 @@ the key of a Pixi option.
 | colour            | Same          | A colour as Pixi takes it, as a number, or a theme token as a string                | `colour`, `PALETTE`, `getThemeColour`, `TRACK_COLOUR`                                                                                                 | —         | —         |
 | frames per second | Same          | The frames in one second that the limit on the dash speed must permit               | `FRAMES_PER_SECOND`                                                                                                                                   | —         | count     |
 | arrowhead spread  | —             | The angle between the shaft of an arrowhead and each of its two sides               | `ARROWHEAD_SPREAD_RADIANS`                                                                                                                            | —         | radians   |
-| dash offset       | Same (SVG)    | How far the dashes of a flow moved along the path                                   | `dashOffsetPx`                                                                                                                                        | —         | px        |
+| dash phase        | Same (PDF)    | How far the pattern of a flow moved along the path, as a share of its period        | `phaseShare`                                                                                                                                          | —         | share     |
 
 ### Dots, figures and edges
 
