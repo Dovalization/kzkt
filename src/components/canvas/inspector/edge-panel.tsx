@@ -8,17 +8,12 @@ import {
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
-import {
-  getRequestClassValue,
-  getRequestClassValueOr,
-  toModelLimits,
-} from "kzkt/simulation/solver";
+import { getRequestClassValue, getRequestClassValueOr } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { plural, toPercent } from "@/shared/lib/format";
 
@@ -37,7 +32,6 @@ import {
 } from "./edge-fields";
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
 import { useEdgeReadings } from "./edge-readings";
-import { EdgeRouteRow } from "./edge-route-row";
 import { EdgeStatusSection } from "./edge-status";
 import { CompactHeader, HeaderQualifier, InspectorHeader } from "./inspector-header";
 import { NotesSection } from "./notes-section";
@@ -328,7 +322,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     );
   };
 
-  const modelLimits = toModelLimits(edge);
   const isRequestClassNamed = requestClasses.length > 1;
   const isCarried = (requestClassId: string): boolean =>
     edge.carries === undefined || edge.carries.includes(requestClassId);
@@ -451,7 +444,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Attempts",
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
-      hint: "1 is no retry. Bounds how far a failure can amplify load.",
+      hint: "How often a call is tried in all, the first time included. 1 is no retry.",
+      notCounted: "Not counted: backoff and jitter. They make retries arrive later, not fewer.",
       read: (requestClassId) =>
         getRequestClassValueOr<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }).attempts,
       onValueChange: (requestClassId, raw) => {
@@ -610,28 +604,19 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         compact={compactHeader}
       />
 
-      <Separator />
-      <SettingGroup>
-        <SettingGrid columns={6}>
-          <EdgeNetworkField edge={edge} columnClassName="col-span-2" />
-          {directionSource && (
-            <SettingLine
-              label={directionLabel}
-              about={directionAbout}
-              labelPlacement="above"
-              columnClassName="col-span-4"
-            >
-              <div>
-                <Button variant="outline" size="sm" onClick={reverse}>
-                  <ArrowLeftRight />
-                  Reverse
-                </Button>
-              </div>
+      {directionSource && (
+        <>
+          <Separator />
+          <SettingGroup>
+            <SettingLine label={directionLabel} about={directionAbout}>
+              <Button variant="outline" size="sm" onClick={reverse}>
+                <ArrowLeftRight />
+                Reverse
+              </Button>
             </SettingLine>
-          )}
-          <EdgeRouteRow edgeId={edge.id} />
-        </SettingGrid>
-      </SettingGroup>
+          </SettingGroup>
+        </>
+      )}
 
       <Separator />
       {isRequestClassNamed ? (
@@ -675,8 +660,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       )}
 
       <Separator />
-      <SettingGroup heading="When it fails">
+      <SettingGroup heading="Every call">
         <SettingGrid>
+          <EdgeNetworkField edge={edge} columnClassName="col-span-1" />
           <EdgeBreakerField edge={edge} />
           <EdgeFallbackField edge={edge} />
         </SettingGrid>
@@ -684,20 +670,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <EdgeNotesField edge={edge} />
-
-      {modelLimits.length > 0 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-1 p-4">
-            <SectionHeading>Caveats</SectionHeading>
-            {modelLimits.map((limit) => (
-              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground">
-                {limit.caption}
-              </p>
-            ))}
-          </section>
-        </>
-      )}
     </div>
   );
 }

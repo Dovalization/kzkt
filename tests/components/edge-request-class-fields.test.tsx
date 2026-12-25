@@ -87,9 +87,10 @@ const open = (edgeId: string) =>
     </CanvasProviders>,
   );
 
-/** Selects a class in the list, and gives back the settings under its name. */
+/** Opens a class in the list, and gives back the box that holds its settings. */
 const selectClass = (requestClass: string) => {
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${requestClass}\\b`) }));
+  const row = screen.getByRole("button", { name: new RegExp(`^${requestClass}\\b`) });
+  if (row.getAttribute("aria-expanded") !== "true") fireEvent.click(row);
   return screen.getByRole("region", { name: requestClass });
 };
 
@@ -112,8 +113,8 @@ describe("the per-class fields of an edge", () => {
     open("client-cache");
 
     expect(queryField("Fan-out", "Reads")).toBeInTheDocument();
-    expect(queryField("Fan-out", "Writes")).not.toBeInTheDocument();
-    expect(selectClass("Writes")).toHaveTextContent("This edge does not carry Writes.");
+    expect(screen.getByRole("checkbox", { name: "Carries Writes" })).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: /^Writes\b/ })).toBeNull();
   });
 
   it("give each field its help as the field's description", () => {
@@ -282,12 +283,13 @@ describe("a value that the request classes share", () => {
 });
 
 describe("what the model does not cover about an edge", () => {
-  it("is listed under Limits, as a node's caveats are", () => {
-    open("unwired-cache");
+  it("stands at the setting that raises it, and in no section of its own", () => {
+    open("unwired-store");
 
-    const limits = screen.getByRole("heading", { name: "Caveats" }).parentElement;
-    expect(limits).toHaveTextContent(/Async, so the caller does not wait on this/);
-    const header = screen.getByRole("button", { name: /^Call: / }).closest("header");
-    expect(header).not.toHaveTextContent(/Async, so the caller does not wait on this/);
+    expect(screen.queryByRole("heading", { name: "Caveats" })).toBeNull();
+    const attempts = within(selectClass("Writes")).getByRole("spinbutton", { name: "Attempts" });
+    expect(attempts).toHaveAccessibleDescription(
+      expect.stringContaining("Not counted: backoff and jitter."),
+    );
   });
 });

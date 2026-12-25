@@ -47,6 +47,8 @@ interface RequestClassField {
    *  whole number, so this is a real input constraint, not a display nicety. */
   step?: number;
   hint: string;
+  /** What the model does not count for this setting, at the foot of its help. */
+  notCounted?: string;
   placeholder?: string;
   read: (requestClassId: string) => number | "";
   onValueChange: (requestClassId: string, raw: string) => void;
@@ -117,6 +119,7 @@ export const toFieldAbout = (
     name: field.label,
     figure,
     help: field.hint,
+    note: field.notCounted,
     source: {
       source: toFigureSource(
         isStated ? true : undefined,
@@ -267,7 +270,8 @@ const OFFERED_FOR_DEFAULT: readonly ChosenSource[] = ["measured", "default"];
  */
 const BREAKER_LABEL = "Breaker open";
 const BREAKER_HELP =
-  "Your estimate of how often it is open, as a percent of the time. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+  "The share of the time that the breaker is open. Those calls fail at once and never reach the far end.";
+const BREAKER_NOT_COUNTED = "Not counted: when it opens, and when it closes again.";
 
 export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
   const store = useDesignStore();
@@ -319,6 +323,7 @@ export function EdgeBreakerField({ edge }: EdgeBreakerFieldProps) {
       name: BREAKER_LABEL,
       figure: shownPercent === "" ? "None" : `${shownPercent}%`,
       help: BREAKER_HELP,
+      note: BREAKER_NOT_COUNTED,
       source: { source, offered, defaultText: "None", onChoose: changeSource },
     },
   ];
@@ -446,11 +451,13 @@ const FALLBACK_OPTIONS = [
     value: "stale-cache",
     label: "Stale cache",
     help: "A failure becomes a response with old data.",
+    caveat: "Not counted: how old the data is.",
   },
   {
     value: "default-value",
     label: "Default value",
     help: "A failure becomes a response with a default.",
+    caveat: "Not counted: what a wrong default costs.",
   },
   {
     value: "fail",
