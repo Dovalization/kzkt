@@ -139,7 +139,9 @@ export const findContributorsTo = (
   nodeId: string,
   designIndex: DesignIndex,
   flow: Flow,
+  edgePositions: ReadonlyMap<string, number>,
 ): NonNullable<Derivation["contributors"]> => {
+  const getPosition = ({ edgeId }: { edgeId: string }) => edgePositions.get(edgeId) ?? 0;
   const contributions = (designIndex.incomingEdges.get(nodeId) ?? [])
     .flatMap((edge) => {
       const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
@@ -159,7 +161,7 @@ export const findContributorsTo = (
           ),
         }));
     })
-    .sort((left, right) => right.rps - left.rps);
+    .sort((left, right) => right.rps - left.rps || getPosition(left) - getPosition(right));
 
   const total = contributions.reduce((sum, each) => sum + each.rps, 0);
   return contributions.map((contribution) => ({

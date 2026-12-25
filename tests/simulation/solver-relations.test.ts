@@ -623,7 +623,7 @@ const solveSharedNarrowPool = (nodeIdsInOrder: readonly string[]): SolveResult =
 };
 
 describe("two identical callers of a full shared pool", () => {
-  it.fails("give the same figures in either order of the nodes (MODEL.md §8 item 43)", () => {
+  it("give the same figures in either order of the nodes (MODEL.md §8 item 43)", () => {
     const aFirst = solveSharedNarrowPool(["client", "a", "b", "c", "d"]);
     const bFirst = solveSharedNarrowPool(["client", "b", "a", "c", "d"]);
 

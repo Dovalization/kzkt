@@ -16,6 +16,7 @@ import {
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
+import { toFileOrder, toFilePositions, toIdOrder, toRecordInFileOrder } from "./id-order";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
@@ -44,7 +45,11 @@ export function solve(
   declaredInput: SolveInput,
   { components, from = "calm", work }: SolveOptions,
 ): SolveResult {
-  const { input, boundedValues } = clampSolveInput(declaredInput, components);
+  const { input: boundedInput, boundedValues } = clampSolveInput(declaredInput, components);
+  // Solved by id, so the order of the file changes no figure. Each list goes out in that order again.
+  const input = { ...boundedInput, design: toIdOrder(boundedInput.design) };
+  const nodePositions = toFilePositions(boundedInput.design.nodes);
+  const edgePositions = toFilePositions(boundedInput.design.edges);
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
@@ -53,7 +58,7 @@ export function solve(
   );
   const entries = getEntryRates(input, declaredIndex);
   const unreached = findUnreachedRequestClassIds(input, declaredIndex);
-  const unknownRequestClassValues = findUnknownRequestClassValues(input, components);
+  const unknownRequestClassValues = findUnknownRequestClassValues(boundedInput, components);
   const requestClassIds = toRequestClassIds(input);
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
@@ -182,7 +187,7 @@ export function solve(
           flow.errorBreakdownByNodeRequestClass.get(nodeId) ?? new Map(),
         latencyByRequestClass: getRatesAt(nodeId, latencyByNodeRequestClass),
         latencyP50ByRequestClass: getRatesAt(nodeId, latencyP50ByNodeRequestClass),
-        contributors: findContributorsTo(nodeId, designIndex, flow),
+        contributors: findContributorsTo(nodeId, designIndex, flow, edgePositions),
         canCeilingBind: canCeilingBind(designIndex, nodeId),
         isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
         ...getPoolCeiling(nodeId),
@@ -194,8 +199,8 @@ export function solve(
     status: flow.status,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
-    nodes,
-    edges,
+    nodes: toRecordInFileOrder(nodes, nodePositions),
+    edges: toRecordInFileOrder(edges, edgePositions),
     system: buildSystemMetrics(
       nodes,
       entries,
@@ -204,7 +209,16 @@ export function solve(
       flow.errorRateByNodeRequestClass,
     ),
     findings: solveFindings({
-      flow,
+      flow: {
+        ...flow,
+        unsettledCycleNodeIds: toFileOrder(flow.unsettledCycleNodeIds, nodePositions),
+        ...(flow.divergingCycle && {
+          divergingCycle: {
+            ...flow.divergingCycle,
+            nodeIds: toFileOrder(flow.divergingCycle.nodeIds, nodePositions),
+          },
+        }),
+      },
       unreachedRequestClassIds: unreached,
       unknownRequestClassValues,
       boundedValues,

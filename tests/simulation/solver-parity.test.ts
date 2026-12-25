@@ -872,6 +872,29 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * the p99 of n1 in the plain bench tree at twice its traffic.
  *
  * The product owner signed off on 2026-12-21.
+ *
+ * ── The order of the nodes in the file changes no figure (signed off 2026-12-25) ──
+ *
+ * Where two callers want one thread of a full pool, the solve gives it to the
+ * first. So the order of `design.nodes` decided which of them was served. The
+ * solve now reads the nodes and the edges in the order of their ids. MODEL.md §8
+ * item 43.
+ *
+ * What moved: 143 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic. 453 of the 24,000 depended on the order before, and none does now.
+ * Two callers of a pool of 8 threads, at 400 rps, served 36 and 183 rps in one
+ * order and 183 and 36 rps in the other. They serve 36 and 183 rps in both. The
+ * repair does not make the split even, which it is in truth.
+ *
+ * Of the 143, 4 settled before and do not now, and 5 settle now and did not before.
+ * In each of them the order by id is another path of the rounds.
+ *
+ * Nothing in this file moved. In 23,660 solves of the starters, the one-edit
+ * designs and the bench trees, some figures moved in their last bits only. The
+ * most is 1.1 × 10⁻¹³ relative, on an error rate of 0.1%, which is 10⁻¹⁶. The
+ * nodes, the edges and the names in a finding keep the order of the file.
+ *
+ * The product owner signed off on 2026-12-25.
  */
 
 const REGISTRY = buildComponentRegistry();
