@@ -229,8 +229,7 @@
       "toneClass": 1
     },
     "src/components/canvas/headroom.tsx": {
-      "recoverySentence": 1,
-      "shownTickLabels": 1
+      "recoverySentence": 1
     },
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
