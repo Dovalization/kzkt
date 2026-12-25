@@ -1,9 +1,9 @@
 /**
  * The public surface, which is expected to GROW.
  *
- * `/home` is the menu: it names the product, counts what is in the registry and
- * lists the ways in — a shop window, and the one page worth showing somebody
- * who has not signed in. `/` sends a visitor there.
+ * `/` is the start page: it runs an example and shows what breaks first — a
+ * shop window, and the one page worth showing somebody who has not signed in.
+ * `/home` is the menu, which lists the ways in and what is in this browser.
  *
  * The next one is already decided and unbuilt: a share link has to work for a
  * recipient with no account — viewing is public and FORKING is the action that
@@ -65,7 +65,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.
  *
- * `/`, the menu at `/home`, the picture a link preview shows, the header's wordmark, `/sign-in` so the gate's own
+ * The start page at `/`, the menu at `/home`, the picture a link preview shows, the header's wordmark, `/sign-in` so the gate's own
  * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/import`), the
  * shared store in this browser (`/designs/local/public` and one name below it, ADR-047), the old
  * `/designs/unsaved` addresses that redirect to it, and the scenarios, `/scenarios` and one id

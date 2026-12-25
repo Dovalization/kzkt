@@ -1,7 +1,127 @@
-import { redirect } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
+import { buildLandingExample, EXAMPLE_ID } from "@/components/landing/landing-example";
+import { LandingScroll } from "@/components/landing/landing-scroll";
+import { buttonVariants } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/page-footer";
+import { env } from "@/shared/infra/env";
+import { cn } from "@/shared/utils/cn";
 
-export default function RootPage(): never {
-  redirect(sceneHref.menu());
+const REPOSITORY_URL = "https://github.com/Dovalization/kzkt";
+const KNOWN_ERRORS_URL = `${REPOSITORY_URL}/blob/main/docs/reference/MODEL.md`;
+const AUTHOR_URL = "https://doval.dev";
+const LARGE_BUTTON = cn(buttonVariants({ size: "lg" }), "h-10 px-5 text-base");
+const LARGE_OUTLINE_BUTTON = cn(
+  buttonVariants({ variant: "outline", size: "lg" }),
+  "h-10 px-5 text-base",
+);
+const QUESTION_LINK = "text-foreground underline underline-offset-4 decoration-muted-foreground/50";
+
+export default function LandingPage() {
+  const example = buildLandingExample();
+  const startHref = sceneHref.newDesign();
+  const exampleHref = sceneHref.newDesign(EXAMPLE_ID);
+  const commitSha = env.VERCEL_GIT_COMMIT_SHA;
+
+  const hero = (
+    <div className="flex flex-col items-center gap-4 px-5 pt-24 pb-6 text-center [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:pt-16">
+      <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="KZKT" width={172} height={40} priority />
+      <h1 className="mt-4 text-5xl font-semibold tracking-tight min-[760px]:text-6xl">
+        What breaks first?
+      </h1>
+      <p className="max-w-[33em] text-lg text-balance text-muted-foreground min-[760px]:text-xl">
+        Design your system&apos;s architecture and run it, right in your browser. Turn up the
+        traffic and see what fails, why, and how to fix it.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Link href={startHref} className={LARGE_BUTTON}>
+          Start a design
+        </Link>
+        <Link href={exampleHref} className={LARGE_OUTLINE_BUTTON}>
+          Open this example
+        </Link>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        No account needed <span aria-hidden>·</span>{" "}
+        <a href={REPOSITORY_URL} className="underline decoration-dotted underline-offset-4">
+          Open source
+        </a>
+      </p>
+    </div>
+  );
+
+  const ending = (
+    <>
+      <div className="mx-auto flex w-[min(1080px,calc(100%-48px))] flex-1 flex-col justify-center py-24 text-center">
+        <h2 className="text-4xl font-semibold tracking-tight text-balance min-[760px]:text-5xl">
+          What breaks first in yours?
+        </h2>
+        <p className="mx-auto mt-4 text-xl text-muted-foreground">
+          Draw it, or bring your Kubernetes manifests or a trace. No account needed.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link href={startHref} className={LARGE_BUTTON}>
+            Start a design
+          </Link>
+          <Link href={exampleHref} className={LARGE_OUTLINE_BUTTON}>
+            Open this example
+          </Link>
+        </div>
+        <div className="mt-16 grid gap-9 border-t border-border pt-7 text-left min-[760px]:grid-cols-3">
+          <div>
+            <h3 className="text-xl font-semibold">How accurate is it?</h3>
+            <p className="mt-2 text-muted-foreground">
+              The known errors are{" "}
+              <a href={KNOWN_ERRORS_URL} className={QUESTION_LINK}>
+                on one page
+              </a>
+              , with how far off each one is.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-xl font-semibold">How was it built?</h3>
+            <p className="mt-2 text-muted-foreground">
+              The decisions, the measurements and the dead ends are{" "}
+              <a href={REPOSITORY_URL} className={QUESTION_LINK}>
+                in the repository
+              </a>
+              .
+            </p>
+          </div>
+          <div>
+            <h3 className="text-xl font-semibold">Who built it?</h3>
+            <p className="mt-2 text-muted-foreground">
+              <a href={AUTHOR_URL} className={QUESTION_LINK}>
+                doval.dev
+              </a>
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto w-[min(1080px,calc(100%-48px))] pb-6">
+        <PageFooter commitSha={commitSha} />
+      </div>
+    </>
+  );
+
+  return (
+    <div className="relative min-h-dvh overflow-x-clip bg-(--canvas-field)">
+      <header
+        data-landing="header"
+        className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-(--canvas-field) px-[max(24px,calc((100vw-1280px)/2))] transition-opacity duration-300"
+      >
+        <Link href="/" aria-label="KZKT">
+          <Image src="/brand/kzkt-wordmark-on-dark.svg" alt="" width={86} height={20} />
+        </Link>
+        <Link href={startHref} className={cn(buttonVariants({ size: "sm" }))}>
+          Start a design
+        </Link>
+      </header>
+      <main>
+        <LandingScroll example={example} hero={hero} ending={ending} />
+      </main>
+    </div>
+  );
 }
