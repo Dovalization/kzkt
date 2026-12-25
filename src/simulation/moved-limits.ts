@@ -21,6 +21,19 @@ const LIMIT_STATUSES: ReadonlySet<NodeStatus> = new Set([
 const SMALLEST_SHOWN_SHARE = 0.0005;
 
 /**
+ * Of the nodes that refuse requests, the one most past its capacity. A node that waits on a full
+ * one refuses requests too, and is less full than the node it waits on.
+ */
+export const findWorstLimit = (result: SolveResult): string | undefined => {
+  const refusing = Object.entries(result.nodes).flatMap(([nodeId, node]) => {
+    const isRefusing =
+      LIMIT_STATUSES.has(node.status) && getShedShare(node) >= SMALLEST_SHOWN_SHARE;
+    return isRefusing ? [{ nodeId, utilisation: node.utilisation }] : [];
+  });
+  return refusing.sort((first, second) => second.utilisation - first.utilisation)[0]?.nodeId;
+};
+
+/**
  * The nodes that refuse requests after a change and did not before it, and the changed nodes that
  * still do. More capacity in one place lets more load through to the next, so a change can clear
  * what a rule reports and only move the limit.
