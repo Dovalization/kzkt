@@ -36,7 +36,10 @@ match:
       status: [saturated, shedding]
       autoscales: false
 
+# The first two say what the full fleet does to the requests that a queue or a sender gives it.
 supersededBy:
+  - queue.consumer-cannot-keep-up
+  - async.silent-loss
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging

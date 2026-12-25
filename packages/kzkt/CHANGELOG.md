@@ -8,6 +8,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A rule yields to another one only where the two are about the same node or edge.** "Retries with
   no timeout" was not reported anywhere in a design with a "Retry storm". It now shows on each edge
   that has no storm. A build that ignores `retry.storm` can go red with no change to the design.
+- **"Full, with no autoscaling" is not reported on a node that "Consumer slower than its queue" or
+  "Messages lost with no error" is about.** Those two say the same fact with more in it. The number
+  of issues can go down. No build changes its colour, because the two are errors.
 - **`kzkt check` groups its report by issue.** A rule that fires on several nodes or calls gives one
   block: the level, the title and the rule id, then each place, then the message once. The last line
   counts issues and not places. A note
