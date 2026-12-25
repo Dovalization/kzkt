@@ -116,12 +116,29 @@ describe("the title and location dialog", () => {
     await openDialog("shared", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
 
-    await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
     await userEvent.clear(screen.getByRole("textbox", { name: "Title" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Payments Flow");
 
     expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save a copy" })).toBeVisible();
+  });
+
+  it("lists both places as rows, each with what it means, and the arrows choose between them", async () => {
+    await openDialog("rows", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
+    const shared = screen.getByRole("radio", { name: /^Shared in this browser/ });
+    const mine = screen.getByRole("radio", { name: /^My local designs/ });
+
+    expect(shared).toHaveAccessibleName(/Anybody who uses this browser profile can open it/);
+    expect(mine).toHaveAccessibleName(/Encrypted, and opens only when you are signed in/);
+    expect(shared).toBeChecked();
+
+    shared.focus();
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(mine).toBeChecked();
+    expect(mine).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
   });
 
   it("changes nothing on Keep", async () => {
@@ -225,7 +242,7 @@ describe("the title and location dialog", () => {
     await writeFile(MINE.workspaceId, "local-other", "twice.design.yaml", "title: twice\n");
     await openDialog("twice", { workspaceId: SHARED_WORKSPACE_ID, accountStore: MINE });
 
-    await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
     await userEvent.click(screen.getByRole("button", { name: "Move" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -297,7 +314,7 @@ describe("the title and location dialog", () => {
 
       await userEvent.clear(field);
       await userEvent.type(field, "Something else");
-      await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
+      await userEvent.click(screen.getByRole("radio", { name: /^My local designs/ }));
       await userEvent.click(button);
       await waitFor(() => {
         expect(field).toHaveValue(titleFromName(`${mineName}-2`));

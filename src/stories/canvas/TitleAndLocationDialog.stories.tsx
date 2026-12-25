@@ -108,7 +108,7 @@ export const SharedSignedIn: Story = {
   loaders: [async () => await seedLocalDesign(SHARED_WORKSPACE_ID, "local-story-shared")],
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("radio", { name: "My local designs" }));
+    await userEvent.click(await page.findByRole("radio", { name: /^My local designs/ }));
     await expect(page.getByRole("button", { name: "Move" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save a copy" })).toBeVisible();
   },

@@ -54,7 +54,8 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
 
     void start()
       .then((href) => {
-        sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
+        const isBlank = starterId === undefined;
+        if (isBlank) sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
         router.replace(href);
       })
       .catch((error: unknown) => {
