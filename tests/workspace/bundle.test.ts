@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { toAppError } from "@/shared/errors/to-app-error";
 import { buildBundle } from "@/workspace/storage/bundle";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
 import { createBranch } from "@/workspace/storage/refs";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -118,5 +120,22 @@ describe("a bundle somebody can clone", () => {
     // `git` refuses an empty bundle rather than writing a useless one, so this
     // says so first instead of producing bytes that cannot be cloned.
     expect(await buildBundle(workspace, "designs")).toBeUndefined();
+  });
+
+  it("refuses a history with a hole in it, which would look like a backup and be none", async () => {
+    const workspace = "bundle-with-a-hole";
+    await initRepository(workspace, "designs");
+    await writeFile(workspace, "designs", "checkout.design.yaml", "replicas: 2\n");
+    const first = (await commit(workspace, "designs", "first", AUTHOR)) ?? "";
+    await writeFile(workspace, "designs", "checkout.design.yaml", "replicas: 9\n");
+    await commit(workspace, "designs", "second", AUTHOR);
+    const object = `/designs/.git/objects/${first.slice(0, 2)}/${first.slice(2)}`;
+    await getWorkspaceFilesystem(workspace).promises.unlink(object);
+
+    const refusal: unknown = await buildBundle(workspace, "designs").catch(
+      (error: unknown) => error,
+    );
+
+    expect(toAppError(refusal).code).toBe("history-incomplete");
   });
 });

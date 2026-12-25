@@ -8,9 +8,11 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { toRepositoryId } from "@/workspace/repository";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readLog } from "@/workspace/storage/history";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import {
+  createBranch,
   listBranches,
   listRemoteTrackingBranches,
   readCurrentBranch,
@@ -280,6 +282,67 @@ describe("a repository with more than one branch", () => {
     await ensureClone("ws-opened-again", id, remote.origin, "sale");
 
     expect(await listBranches("ws-opened-again", id)).toEqual(["main"]);
+  });
+});
+
+describe("a branch that the remote does not have yet", () => {
+  const setOrigin = async (workspaceId: string, id: string, projectPath: string) => {
+    const { setConfig } = await import("isomorphic-git");
+    const disk = { fs: getWorkspaceFilesystem(workspaceId), dir: `/${id}` };
+    const value = `https://github.com/${projectPath}.git`;
+    await setConfig({ ...disk, path: "remote.origin.url", value });
+  };
+
+  it.each([
+    ["is at that commit still", false],
+    ["has gone on", true],
+  ])("is sent where it starts from a commit of a remote that %s", async (_name, hasMoved) => {
+    const name = `starts-${String(hasMoved)}`;
+    const { remote, id } = await withTwoBranches(name);
+    await ensureClone(name, id, remote.origin, "main");
+    if (hasMoved) for (const branch of ["main", "sale"]) remote.move(branch);
+    await createBranch(name, id, "work");
+    await writeFile(name, id, "work.design.yaml", "title: Work\n");
+    await commit(name, id, "Work", AUTHOR);
+
+    await pushBranch(name, id, "work");
+    expect(remote.branches()).toContain("work");
+    expect(remote.files("work")).toContain("work.design.yaml");
+  });
+
+  it.each(["main", "trunk"])(
+    "is not sent to a remote that has none of its commits, on %s",
+    async (theirBranch) => {
+      const { remote, id } = await withTwoBranches(`one-${theirBranch}`);
+      const other = emptyRemote(`other-${theirBranch}`, theirBranch);
+      await create(`other-${theirBranch}`, other.origin, theirBranch, "Ledger");
+      const workspaceId = `has-one-${theirBranch}`;
+      await ensureClone(workspaceId, id, remote.origin, "main");
+      await createBranch(workspaceId, id, "work");
+      await setOrigin(workspaceId, id, other.origin.projectPath);
+
+      const branch = theirBranch === "main" ? "work" : "main";
+      await expect(pushBranch(workspaceId, id, branch)).rejects.toMatchObject({
+        code: "unrelated-history",
+        facts: { branch },
+      });
+      expect(other.branches()).toEqual([theirBranch]);
+    },
+  );
+
+  it("is no way to publish into a repository that has commits on another branch", async () => {
+    const remote = emptyRemote("published-into", "trunk");
+    await create("ws-published-into", remote.origin, "trunk", "Ledger");
+    await initRepository("ws-publisher", "local-1");
+    await writeFile("ws-publisher", "local-1", "checkout.design.yaml", "title: Checkout\n");
+    await commit("ws-publisher", "local-1", "Add checkout", AUTHOR);
+
+    await expect(publishTo("ws-publisher", "local-1", remote.origin, "main")).rejects.toMatchObject(
+      { code: "repository-in-use" },
+    );
+    expect(remote.branches()).toEqual(["trunk"]);
+    expect(await listRemoteTrackingBranches("ws-publisher", "local-1")).toEqual([]);
+    expect(await readFile("ws-publisher", "local-1", "checkout.design.yaml")).toContain("Checkout");
   });
 });
 

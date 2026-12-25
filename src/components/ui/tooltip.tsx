@@ -57,6 +57,7 @@ function TooltipContent({
   variant = "tag",
   collisionAvoidance,
   disableAnchorTracking,
+  isPassive = false,
   children,
   ...props
 }: TooltipPrimitive.Popup.Props &
@@ -72,6 +73,8 @@ function TooltipContent({
   > & {
     /** A tag is the name of a control, on one line. A note is an explanation, and wraps. */
     variant?: "tag" | "note";
+    /** Content with nothing to press, which the pointer passes through to what lies under it. */
+    isPassive?: boolean | undefined;
   }) {
   return (
     <TooltipPrimitive.Portal>
@@ -83,7 +86,7 @@ function TooltipContent({
         disableAnchorTracking={disableAnchorTracking}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-50"
+        className={cn("isolate z-50", isPassive && "pointer-events-none")}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

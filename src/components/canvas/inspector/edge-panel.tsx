@@ -8,17 +8,12 @@ import {
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
-import {
-  getRequestClassValue,
-  getRequestClassValueOr,
-  toModelLimits,
-} from "kzkt/simulation/solver";
+import { getRequestClassValue, getRequestClassValueOr } from "kzkt/simulation/solver";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { Separator } from "@/components/ui/separator";
 import { plural, toPercent } from "@/shared/lib/format";
 
@@ -36,10 +31,9 @@ import {
   toSourceMark,
 } from "./edge-fields";
 import { EdgeLabel, useEdgeLabelEditing } from "./edge-label";
-import { useEdgeReadings } from "./edge-readings";
-import { EdgeRouteRow } from "./edge-route-row";
+import { getCriticalRequestClassLabel, useEdgeReadings } from "./edge-readings";
 import { EdgeStatusSection } from "./edge-status";
-import { CompactHeader, InspectorHeader } from "./inspector-header";
+import { CompactHeader, HeaderQualifier, InspectorHeader } from "./inspector-header";
 import { NotesSection } from "./notes-section";
 import { ClassLines, RequestClassSection } from "./request-class-section";
 import { SecondEdgeOffer } from "./second-edge-offer";
@@ -86,28 +80,6 @@ const RETRY_EVERY_CLASS_NOTE = "Marks the attempts and the retry budget together
 /** `none` stands for an absent fallback, which the model reads the same way. */
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
-
-/**
- * Which request class this edge is critical FOR, when that is not all of them.
- *
- * The sentence above it is true of the edge and vague about the traffic:
- * `setsCallerWait` on the headline is the worst request class's answer, so an edge
- * that sets the wait for writes and not for reads has always said "this is the
- * call it is waiting on" without saying which call. Per request class flags make the
- * qualifier available, and it is added only when it narrows something —
- * naming every request class would be the same sentence with a list stapled on.
- */
-const getCriticalRequestClassLabel = (
-  state: EdgeState,
-  requestClasses: readonly RequestClass[],
-): string | undefined => {
-  const critical = requestClasses.filter(
-    (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
-  );
-  if (critical.length === 0 || critical.length === requestClasses.length) return undefined;
-
-  return ` for ${critical.map((each) => each.label).join(" and ")}`;
-};
 
 /**
  * Edges are first-class here.
@@ -328,7 +300,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     );
   };
 
-  const modelLimits = toModelLimits(edge);
   const isRequestClassNamed = requestClasses.length > 1;
   const isCarried = (requestClassId: string): boolean =>
     edge.carries === undefined || edge.carries.includes(requestClassId);
@@ -432,14 +403,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Timeout",
       unit: "ms",
       min: 0,
-      placeholder: "none",
+      placeholder: "None",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
       read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
       onValueChange: (requestClassId, raw) => {
         setTimeoutMs(requestClassId, parseTimeoutMs(raw));
       },
       sourceKey: "timeoutMs",
-      defaultText: "none",
+      defaultText: "None",
       isStated: (requestClassId) =>
         getRequestClassValue<number>(edge.timeoutMs, requestClassId) !== undefined,
       clear: (requestClassId) => {
@@ -451,7 +422,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Attempts",
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
-      hint: "1 is no retry. Bounds how far a failure can amplify load.",
+      hint: "How often a call is tried in all, the first time included. 1 is no retry.",
+      notCounted: "Not counted: backoff and jitter. They make retries arrive later, not fewer.",
       read: (requestClassId) =>
         getRequestClassValueOr<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }).attempts,
       onValueChange: (requestClassId, raw) => {
@@ -480,7 +452,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       unit: "%",
       min: 0,
       step: 1,
-      placeholder: "none",
+      placeholder: "None",
       hint: "The most extra load retries may add, as a percent of the base load. 10 means this edge never carries more than 1.1× what it would with none.",
       read: (requestClassId) => {
         const budget = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare;
@@ -490,7 +462,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         setRetryBudget(requestClassId, raw === "" ? undefined : Number(raw));
       },
       sourceKey: "retry",
-      defaultText: "none",
+      defaultText: "None",
       isStated: (requestClassId) =>
         getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare !== undefined,
       clear: (requestClassId) => {
@@ -581,14 +553,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             source={modeSource}
             onConfirm={confirmMode}
           />
-          {headerQualifier !== undefined && (
-            <span
-              title={headerQualifier}
-              className="max-w-1/3 min-w-0 shrink-0 truncate text-sm text-muted-foreground"
-            >
-              {headerQualifier}
-            </span>
-          )}
+          {headerQualifier !== undefined && <HeaderQualifier text={headerQualifier} />}
           <EdgeLabel edge={edge} editing={labelEditing} />
         </div>
         <SecondEdgeOffer edgeId={edge.id} />
@@ -617,28 +582,19 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         compact={compactHeader}
       />
 
-      <Separator />
-      <SettingGroup>
-        <SettingGrid columns={6}>
-          <EdgeNetworkField edge={edge} columnClassName="col-span-2" />
-          {directionSource && (
-            <SettingLine
-              label={directionLabel}
-              about={directionAbout}
-              labelPlacement="above"
-              columnClassName="col-span-4"
-            >
-              <div>
-                <Button variant="outline" size="sm" onClick={reverse}>
-                  <ArrowLeftRight />
-                  Reverse
-                </Button>
-              </div>
+      {directionSource && (
+        <>
+          <Separator />
+          <SettingGroup>
+            <SettingLine label={directionLabel} about={directionAbout}>
+              <Button variant="outline" size="sm" onClick={reverse}>
+                <ArrowLeftRight />
+                Reverse
+              </Button>
             </SettingLine>
-          )}
-          <EdgeRouteRow edgeId={edge.id} />
-        </SettingGrid>
-      </SettingGroup>
+          </SettingGroup>
+        </>
+      )}
 
       <Separator />
       {isRequestClassNamed ? (
@@ -682,8 +638,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       )}
 
       <Separator />
-      <SettingGroup heading="When it fails">
+      <SettingGroup heading="Every call">
         <SettingGrid>
+          <EdgeNetworkField edge={edge} columnClassName="col-span-1" />
           <EdgeBreakerField edge={edge} />
           <EdgeFallbackField edge={edge} />
         </SettingGrid>
@@ -691,20 +648,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <EdgeNotesField edge={edge} />
-
-      {modelLimits.length > 0 && (
-        <>
-          <Separator />
-          <section className="flex flex-col gap-1 p-4">
-            <SectionHeading>Caveats</SectionHeading>
-            {modelLimits.map((limit) => (
-              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground">
-                {limit.caption}
-              </p>
-            ))}
-          </section>
-        </>
-      )}
     </div>
   );
 }

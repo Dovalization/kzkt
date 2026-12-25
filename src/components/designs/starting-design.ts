@@ -22,29 +22,6 @@ interface StartingDesignInput {
   newId: () => string;
 }
 
-/**
- * What `/designs/new` makes. Every new design gets a drawn name and the title of that name, a blank
- * one and one from a starter alike. A design from a starter has no description and no `scenarioId`,
- * so its findings show.
- */
-export const startingDesign = ({
-  starter,
-  isTaken,
-  drawRandom,
-  newId,
-}: StartingDesignInput): StartingDesign => {
-  const name = drawDesignName(drawRandom, isTaken);
-  const title = titleFromName(name);
-
-  if (starter === undefined) {
-    const design = buildSeedDesign(newId, title);
-    return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
-  }
-
-  const design = { ...buildStarterDesign(starter), title };
-  return { name, design, workload: starter.workload };
-};
-
 /** The slug of a title, numbered on a clash, and the title numbered the same way. */
 const buildNameFromTitle = (
   title: string,
@@ -54,6 +31,28 @@ const buildNameFromTitle = (
   const name = freeName(slug, isTaken);
   const number = name.slice(slug.length + 1);
   return { name, title: number === "" ? title : `${title} ${number}` };
+};
+
+/**
+ * What `/designs/new` makes. A blank design gets a drawn name and the title of that name. A design
+ * from a starter is named after the starter, numbered on a clash, and has no description. It has no
+ * `scenarioId`, so its findings show.
+ */
+export const startingDesign = ({
+  starter,
+  isTaken,
+  drawRandom,
+  newId,
+}: StartingDesignInput): StartingDesign => {
+  if (starter === undefined) {
+    const name = drawDesignName(drawRandom, isTaken);
+    const design = buildSeedDesign(newId, titleFromName(name));
+    return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
+  }
+
+  const { name, title } = buildNameFromTitle(starter.title, isTaken);
+  const design = { ...buildStarterDesign(starter), title };
+  return { name, design, workload: starter.workload };
 };
 
 interface ImportedDesignInput {

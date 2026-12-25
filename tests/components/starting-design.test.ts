@@ -47,33 +47,15 @@ describe("a design from a starter", () => {
   const start = (isTaken: (name: string) => boolean = () => false, drawRandom = () => 0) =>
     startingDesign({ starter, isTaken, drawRandom, newId: ids() });
 
-  it("is named and titled by a drawn name, like a blank design, and never by the starter's title", () => {
+  it("is named and titled after its starter", () => {
     const started = start();
 
-    expect(started.name).toMatch(/^[a-z]+-[a-z]+$/);
-    expect(started.name).not.toBe(toFileName(starter.title));
-    expect(started.design.title).not.toBe(starter.title);
-    expect(toFileName(started.design.title)).toBe(started.name);
+    expect(started.design.title).toBe(starter.title);
+    expect(started.name).toBe(toFileName(starter.title));
   });
 
-  it("draws the same name for a starter as for a blank design from the same dice", () => {
-    const blank = startingDesign({
-      starter: undefined,
-      isTaken: () => false,
-      drawRandom: () => 0.3,
-      newId: ids(),
-    });
-
-    expect(
-      start(
-        () => false,
-        () => 0.3,
-      ).name,
-    ).toBe(blank.name);
-  });
-
-  it("has no description, which a person writes", () => {
-    expect(start().design).not.toHaveProperty("meta");
+  it("has no description", () => {
+    expect(start().design.meta).toBeUndefined();
   });
 
   it("keeps the starter's workload and nodes, and has no scenario", () => {
@@ -84,12 +66,12 @@ describe("a design from a starter", () => {
     expect(started.design.scenarioId).toBeUndefined();
   });
 
-  it("draws past a taken name, as a blank design does", () => {
+  it("numbers its name and title when the starter's name is taken", () => {
     const first = start().name;
-    const second = start((name) => name === first).name;
+    const second = start((name) => name === first);
 
-    expect(second).not.toBe(first);
-    expect(second.startsWith(first)).toBe(true);
+    expect(second.name).toBe(`${first}-2`);
+    expect(second.design.title).toBe(`${starter.title} 2`);
   });
 });
 
