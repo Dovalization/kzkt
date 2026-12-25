@@ -282,28 +282,29 @@ export const NUDGE: Record<string, { x: number; y: number } | undefined> = {
   ArrowDown: { x: 0, y: -1 },
 };
 
+/** Everything selected, removed as ONE history entry. */
+export const removeSelection = ({
+  interaction,
+  design,
+}: Pick<KeyboardControlsOptions, "interaction" | "design">): void => {
+  const { selection, setSelection, recordDeletion } = interaction.getState();
+  const deletion = planRemoveSelection(design.getState().design, selection);
+  if (!deletion) return;
+
+  const { commands, label } = deletion;
+  design.getState().dispatch({ op: "batch", label, commands }, label);
+  // Nothing it named exists any more, and a selection of ghosts makes the
+  // inspector render a panel for a node that is gone.
+  setSelection(EMPTY_SELECTION);
+  // A group alone is dissolved, and the nodes in it stay.
+  if (commands.some(({ op }) => op !== "removeGroup")) recordDeletion();
+};
+
 export function attachKeyboardControls({
   interaction,
   design,
   components,
 }: KeyboardControlsOptions): () => void {
-  /** Everything selected, removed as ONE history entry. */
-  const onDeleteKey = () => {
-    const { selection, setSelection } = interaction.getState();
-    const deletion = planRemoveSelection(design.getState().design, selection);
-    if (!deletion) return;
-
-    design
-      .getState()
-      .dispatch(
-        { op: "batch", label: deletion.label, commands: deletion.commands },
-        deletion.label,
-      );
-    // Nothing it named exists any more, and a selection of ghosts makes the
-    // inspector render a panel for a node that is gone.
-    setSelection(EMPTY_SELECTION);
-  };
-
   /** The selected nodes, boxed into a freshly minted group and selected. */
   const onGroupKey = () => {
     const { selection, setSelection } = interaction.getState();
@@ -476,6 +477,7 @@ export function attachKeyboardControls({
             { op: "batch", label, commands: [{ op: "removeEdge", edgeId: gesture.edgeId }] },
             label,
           );
+        interaction.getState().recordDeletion();
         return;
       }
     }
@@ -599,7 +601,7 @@ export function attachKeyboardControls({
 
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
-      onDeleteKey();
+      removeSelection({ interaction, design });
       return;
     }
 
