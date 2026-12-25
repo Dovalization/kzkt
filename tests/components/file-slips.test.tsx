@@ -121,6 +121,22 @@ describe("one line that nothing reads", () => {
     expect(edgeTimeouts(store)).toEqual([]);
   });
 
+  it("says why a press does nothing, where the design has the value by now", async () => {
+    const user = userEvent.setup();
+    const { store } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+    const use = await screen.findByRole("button", { name: "Use timeoutMs" });
+    const edgeId =
+      store.getState().design.edges.find((edge) => edge.to.nodeId === "edge")?.id ?? "";
+    store
+      .getState()
+      .dispatch({ op: "patchEdge", edgeId, patch: { timeoutMs: 50 } }, "set the timeout");
+
+    await user.click(use);
+
+    expect(await screen.findByText("This design changed")).toBeInTheDocument();
+    expect(edgeTimeouts(store)).toEqual([50]);
+  });
+
   it("is said once, also when the page binds the design again", async () => {
     const { openAgain } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
     await screen.findByText("“timeout” has no effect");

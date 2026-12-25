@@ -62,9 +62,10 @@ export const buildSlipRepair = (slip: FileSlip, board: Board): SlipRepair | unde
   return isWhole ? { commands, workload } : undefined;
 };
 
-export const setNearestNameOn = (store: DesignStore, slip: FileSlip): void => {
+/** False where the design changed since the slip was found, and the value fits it no more. */
+export const setNearestNameOn = (store: DesignStore, slip: FileSlip): boolean => {
   const repair = buildSlipRepair(slip, store.getState());
-  if (repair === undefined) return;
+  if (repair === undefined) return false;
 
   const label = `read ${slip.written} as ${slip.nearestName ?? ""}`;
   if (repair.commands.length > 0) {
@@ -73,6 +74,7 @@ export const setNearestNameOn = (store: DesignStore, slip: FileSlip): void => {
   if (toCanonicalJson(repair.workload) !== toCanonicalJson(store.getState().workload)) {
     store.getState().setWorkload(repair.workload);
   }
+  return true;
 };
 
 /** Makes a request class enter at a node of the design. */

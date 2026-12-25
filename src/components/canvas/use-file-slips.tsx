@@ -13,6 +13,13 @@ import type { ReactNode } from "react";
 
 const getSlipKey = ({ keyPath, written }: FileSlip): string => JSON.stringify([keyPath, written]);
 
+/** The message waits to be read, and the design can change meanwhile. */
+const NO_LONGER_FITS = {
+  title: "This design changed",
+  description: "The line from the file does not fit it any more.",
+  type: "info" as const,
+};
+
 /**
  * Says once what a design file has that nothing reads, and offers what puts it right. The rows stay
  * while they are open, also after a change took their lines out of the file.
@@ -44,7 +51,7 @@ export const useFileSlips = (
             ? {
                 children: repairLabel,
                 onClick: () => {
-                  setNearestNameOn(store, slip);
+                  if (!setNearestNameOn(store, slip)) toast.add(NO_LONGER_FITS);
                 },
               }
             : {
