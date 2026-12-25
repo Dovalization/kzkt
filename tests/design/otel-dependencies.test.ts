@@ -245,6 +245,52 @@ describe("inferDependencies gives a message its direction (A57)", () => {
     ]);
   });
 
+  describe("with the host of the broker beside the destination", () => {
+    const at = (system: string, destination?: string) => ({
+      "messaging.system": system,
+      "server.address": "broker.prod.internal",
+      ...(destination !== undefined && { "messaging.destination.name": destination }),
+    });
+    const listEdges = (spans: OtelSpan[]) =>
+      inferDependencies(spans).edges.map(({ from, to }) => `${from} → ${to}`);
+
+    it("keeps two topics of one broker apart", () => {
+      const spans = [
+        span("a", "orders", undefined, at("kafka", "orders"), "producer"),
+        span("b", "billing", "a", at("kafka", "orders"), "consumer"),
+        span("c", "audit", undefined, at("kafka", "refunds"), "producer"),
+        span("d", "mailer", "c", at("kafka", "refunds"), "consumer"),
+      ];
+
+      expect(listEdges(spans)).toEqual([
+        "orders → kafka:orders",
+        "kafka:orders → billing",
+        "audit → kafka:refunds",
+        "kafka:refunds → mailer",
+      ]);
+      expect(inferDependencies(spans).dependencies.map(({ targetName }) => targetName)).toEqual([
+        "orders",
+        "refunds",
+      ]);
+    });
+
+    it("names the broker where a span gives no destination", () => {
+      const spans = [span("a", "orders", undefined, at("kafka"), "producer")];
+      expect(listEdges(spans)).toEqual(["orders → kafka:broker.prod.internal"]);
+    });
+
+    it("keeps the way through RabbitMQ, where the two sides name it differently", () => {
+      const spans = [
+        span("a", "orders", undefined, at("rabbitmq", "shop:paid"), "producer"),
+        span("b", "billing", "a", at("rabbitmq", "shop:paid:billing"), "consumer"),
+      ];
+      expect(listEdges(spans)).toEqual([
+        "orders → rabbitmq:broker.prod.internal",
+        "rabbitmq:broker.prod.internal → billing",
+      ]);
+    });
+  });
+
   it("makes two edges for a service that publishes to a destination and consumes from it", () => {
     const spans = [
       span("root", "relay"),

@@ -103,7 +103,7 @@ export function WorkloadPanel() {
   if (scenario) {
     const scenarioSplit = toSimpleWorkload(scenario.workload);
     return (
-      <div className="flex w-96 flex-col gap-4 p-4">
+      <div className="flex w-96 flex-col gap-4 px-3 py-4">
         {scenarioSplit && (
           <ReadWriteSlider
             writeShare={scenarioSplit.writeShare}
@@ -136,7 +136,7 @@ export function WorkloadPanel() {
   if (simple && !isSplitFurther) {
     return (
       <div className="flex w-96 flex-col">
-        <div className="p-4">
+        <div className="px-3 py-4">
           <ReadWriteSlider
             writeShare={simple.writeShare}
             disabled={false}
@@ -189,7 +189,7 @@ export function WorkloadPanel() {
   return (
     <div className="flex w-[30rem] flex-col">
       {pairSplit && (
-        <div className="border-b border-border p-4">
+        <div className="border-b border-border px-3 py-4">
           <ReadWriteSlider
             writeShare={pairSplit.writeShare}
             disabled={false}
@@ -198,7 +198,7 @@ export function WorkloadPanel() {
         </div>
       )}
       {workload.requestClasses.length === 0 ? (
-        <p className="p-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="px-3 py-4 text-sm leading-relaxed text-muted-foreground">
           No requests, so nothing enters the graph and every node reads idle. Add one to put traffic
           back on the board.
         </p>

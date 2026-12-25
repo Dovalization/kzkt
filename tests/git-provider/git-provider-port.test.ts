@@ -195,6 +195,7 @@ describe("what is left of the rate-limit budget", () => {
     // when they should wait ninety seconds.
     expect(isRateLimited(403, headers({ "retry-after": "60" }), NOW_MS)).toBe(true);
     expect(isRateLimited(403, headers({}), NOW_MS)).toBe(false);
+    expect(isRateLimited(429, headers({ "retry-after": "60" }), NOW_MS)).toBe(true);
     expect(isRateLimited(404, headers({ "retry-after": "60" }), NOW_MS)).toBe(false);
   });
 });

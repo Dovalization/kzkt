@@ -238,6 +238,42 @@ describe("a move of home", () => {
     expect(await fileAt(RENAMED_PATH)).toContain("replicas: 7");
   });
 
+  it("keeps an edit whose write still waits when the same design is bound again", async () => {
+    const { store, fileAt, scaleTo, bindAgainAt } = await mountInRepository();
+
+    // The first write has begun with its text when the second edit comes, and then the page is new.
+    scaleTo(12);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    scaleTo(120);
+    bindAgainAt("checkout.design.yaml");
+
+    await waitFor(async () => {
+      expect(await fileAt("checkout.design.yaml")).toContain("replicas: 120");
+    });
+    expect(store.getState().design.nodes[0]?.replicas).toBe(120);
+  });
+
+  it("keeps the last key press in a field while the same design is bound again", async () => {
+    const { store, fileAt, home, bindAgainAt } = await mountInRepository();
+    const nodeId = store.getState().design.nodes[0]?.id ?? "";
+    const typeReplicas = (replicas: number) => {
+      const command = { op: "setReplicas", nodeId, replicas } as const;
+      store.getState().dispatch(command, "scaled it", { coalesceKey: "replicas" });
+    };
+    typeReplicas(12);
+    await waitFor(async () => {
+      expect(await fileAt(home.designPath)).toContain("replicas: 12");
+    });
+
+    bindAgainAt(home.designPath);
+    typeReplicas(120);
+
+    await waitFor(async () => {
+      expect(await fileAt(home.designPath)).toContain("replicas: 120");
+    });
+    expect(store.getState().design.nodes[0]?.replicas).toBe(120);
+  });
+
   it("clears the hold when the bind after a move fails", async () => {
     const { store, repository, home } = await mountInRepository();
     const disk = getWorkspaceFilesystem(home.workspaceId).promises;

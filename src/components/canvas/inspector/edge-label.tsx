@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 
 import { Quote } from "lucide-react";
 
+import { CutText } from "@/components/ui/cut-text";
+
 import { useDesignStore } from "../design-provider";
 import { EditInPlace } from "./edit-in-place";
 
@@ -79,9 +81,7 @@ export function EdgeLabel({ edge, editing }: EdgeLabelProps) {
         {label === undefined ? (
           <span className="text-muted-foreground-subtle">Add a label</span>
         ) : (
-          <span title={label} className="min-w-0 truncate text-muted-foreground">
-            {label}
-          </span>
+          <CutText text={label} className="min-w-0 truncate text-muted-foreground" />
         )}
       </EditInPlace>
     </>

@@ -23,7 +23,6 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { requestClassLatencies } from "./request-class-latency";
 import { useSolution, useSolveInput } from "./solution-provider";
-import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
 
 import type { ReactNode } from "react";
@@ -63,15 +62,19 @@ const NOTHING_MEASURED = "—";
  * that goes is still read aloud: `sr-only` leaves it in the accessibility tree, and `hidden` would take
  * it out. Its slot shrinks with it.
  */
-const DROP_SLOWEST_CLASS_BESIDE_SHARE = "@max-[1466px]:sr-only";
-const DROP_SLOWEST_CLASS = "@max-[1352px]:sr-only";
-const DROP_ANSWERED_WORDS = "@max-[1243px]:sr-only";
-const SHRINK_LATENCY_SLOT = "@max-[1243px]:min-w-[7ch]!";
-const DROP_P50 = "@max-[1129px]:sr-only";
-const DROP_ERRORS_WORD = "@max-[914px]:sr-only";
-const SHRINK_ERRORS_SLOT = "@max-[914px]:min-w-[4ch]!";
-const CLOSE_GAP_COLUMN = "@max-[845px]:gap-x-2";
-const CLOSE_GAP_READINGS = "@max-[845px]:gap-2";
+const DROP_SLOWEST_CLASS = "@max-[1096px]:sr-only";
+const AFTER_THE_NAME = "ml-3.5 @max-[1096px]:ml-0";
+const DROP_P50 = "@max-[905px]:sr-only";
+const DROP_ERRORS_WORD = "@max-[818px]:sr-only";
+const CLOSE_GAP_COLUMN = "@max-[777px]:gap-x-2";
+const CLOSE_GAP_READINGS = "@max-[777px]:gap-2";
+
+/** A longer request name is cut with a mark, and the note on the readings gives it whole. */
+const SLOWEST_NAME_MAX_LENGTH = 16;
+
+const formatSlowestName = (name: string): string =>
+  name.length > SLOWEST_NAME_MAX_LENGTH ? `${name.slice(0, SLOWEST_NAME_MAX_LENGTH - 1)}…` : name;
+
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
 const ERRORS_TITLE =
   "The share of requests that fail. It includes the base error rate of each component, which a healthy system has too.";
@@ -89,12 +92,18 @@ export function TrafficBar() {
   const latencies = requestClassLatencies(solution.system, workload);
   const slowest = latencies[0];
   const slowestName = isMeasurable && latencies.length > 1 ? slowest?.label : undefined;
+  // Room for the longest name of the design, so that another slowest request moves nothing.
+  const longestNameLength = Math.min(
+    SLOWEST_NAME_MAX_LENGTH,
+    Math.max(0, ...workload.requestClasses.map((requestClass) => requestClass.label.length)),
+  );
+  const slowestSlot = { width: `${String(longestNameLength)}ch` };
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
   const errorsTitle = isMeasurable ? ERRORS_TITLE : undefined;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
-  const slowestClassDrop = hasVisibleErrors ? DROP_SLOWEST_CLASS_BESIDE_SHARE : DROP_SLOWEST_CLASS;
+  const errorsText = isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED;
   const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
     hasVisibleErrors &&
@@ -142,11 +151,6 @@ export function TrafficBar() {
           <TrafficControl />
         </div>
 
-        {/* Nothing at rest. While a sweep runs it takes the width the readings
-          below give up, because a progress bar three centimetres wide is a
-          decoration rather than a position. */}
-        <SweepTransport />
-
         {/*
         Both figures go to a dash when nothing carries the traffic, which is the
         same answer `gradeDesign` already gives and for the same reason: every
@@ -174,29 +178,31 @@ export function TrafficBar() {
             <Timer aria-hidden className="size-3.5" />
             {slowestName && (
               <span
-                className={cn("text-muted-foreground", slowestClassDrop)}
+                className={cn("flex items-center gap-1 text-muted-foreground", DROP_SLOWEST_CLASS)}
                 data-reading="slowest-class"
               >
-                Slowest: <span className="text-foreground">{slowestName}</span>
+                <span>Slowest: </span>
+                <span
+                  data-figure="slowest"
+                  style={slowestSlot}
+                  className="inline-block truncate text-foreground"
+                >
+                  {formatSlowestName(slowestName)}
+                </span>
               </span>
             )}
-            <span className={DROP_P50}>
-              p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+            {/* Apart from the name, as three readings. A name that the bar gives up leaves no room. */}
+            <span className={cn(slowestName && AFTER_THE_NAME, DROP_P50)} data-figure="p50">
+              p50{" "}
+              <LiveFigure width={6} align="right">
+                {p50Text}
+              </LiveFigure>
             </span>
-            <span>
+            <span className="ml-3.5" data-figure="p99">
               p99{" "}
-              {hasVisibleErrors ? (
-                // One phrase in one slot of 29 characters: the latency 7, " of the " 8, the share 5 and " answered" 9.
-                <LiveFigure width={29} className={SHRINK_LATENCY_SLOT}>
-                  {p99Text}{" "}
-                  <span className={DROP_ANSWERED_WORDS} data-reading="answered">
-                    <span className="font-sans">of the</span> {answeredText}{" "}
-                    <span className="font-sans">answered</span>
-                  </span>
-                </LiveFigure>
-              ) : (
-                <LiveFigure width={7}>{p99Text}</LiveFigure>
-              )}
+              <LiveFigure width={6} align="right">
+                {p99Text}
+              </LiveFigure>
             </span>
           </Noted>
           {/* Entry failure, not shed fraction — the headline changed meaning
@@ -210,10 +216,12 @@ export function TrafficBar() {
             className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
           >
             <X aria-hidden className="size-3.5" />
-            <LiveFigure width={11} className={SHRINK_ERRORS_SLOT}>
-              {isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED}
+            <span data-figure="errors">
+              <LiveFigure width={5} align="right">
+                {errorsText}
+              </LiveFigure>
               <span className={cn("font-sans", DROP_ERRORS_WORD)}> errors</span>
-            </LiveFigure>
+            </span>
           </Noted>
         </div>
       </div>

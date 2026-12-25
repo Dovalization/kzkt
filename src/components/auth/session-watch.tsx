@@ -2,27 +2,10 @@
 
 import { useEffect } from "react";
 
-import { z } from "zod";
-
+import { askWhetherSignedIn } from "@/components/auth/ask-whether-signed-in";
 import { openHomeAfterSignOut } from "@/components/auth/open-home-after-sign-out";
-import { SESSION_READ_PATH } from "@/shared/infra/session-read";
 import { announceSignOut, subscribeToSignOut } from "@/workspace/storage/sign-out";
 import { subscribeToUnauthorized } from "@/workspace/storage/unauthorized";
-
-/** Auth.js answers `null` when there is no session. */
-const SessionAnswer = z.object({ user: z.object({}) }).nullable();
-
-/** `true` unless the server says there is no session: a failed request is not a sign-out. */
-const askWhetherSignedIn = async (): Promise<boolean> => {
-  try {
-    const response = await fetch(SESSION_READ_PATH, { cache: "no-store" });
-    if (!response.ok) return true;
-    const answer = SessionAnswer.safeParse(await response.json());
-    return !answer.success || answer.data !== null;
-  } catch {
-    return true;
-  }
-};
 
 interface SessionWatchProps {
   /** The account's "My local designs", or `null` for an account with none. */
