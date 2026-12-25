@@ -36,7 +36,7 @@ const buildCheckoutRequest = (): LoadCheckRequest => {
   return { current, candidate: { ...current, design: applyCommand(design, fix).design } };
 };
 
-function Check({ request }: { request: LoadCheckRequest }) {
+function Check({ request }: { request: LoadCheckRequest | undefined }) {
   const check = useHigherLoadCheck(request);
   const written = JSON.stringify(check);
   return <output aria-label="check">{written}</output>;
@@ -66,6 +66,7 @@ const replyToAll = (): void => {
 
 afterEach(() => {
   StandInWorker.created.splice(0);
+  vi.restoreAllMocks();
 });
 
 describe("the higher-load check on workers", () => {
@@ -90,6 +91,18 @@ describe("the higher-load check on workers", () => {
     expect(first.every((worker) => worker.isTerminated)).toBe(true);
     replyToAll();
     expect(readCheck().kind).toBe("checked");
+  });
+
+  it("does nothing when a worker that it dropped fails after that", () => {
+    const reported = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rerender } = render(<Check request={buildCheckoutRequest()} />);
+    const [dropped] = StandInWorker.created;
+
+    rerender(<Check request={undefined} />);
+    const event = dropped?.fail();
+
+    expect(reported).not.toHaveBeenCalled();
+    expect(event?.defaultPrevented).toBe(true);
   });
 
   it("checks on the main thread when a worker fails", () => {
