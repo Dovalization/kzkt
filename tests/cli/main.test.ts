@@ -89,12 +89,12 @@ describe("kzkt check", () => {
 
     expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
     expect(written().replaceAll(/\n */g, " ")).toMatch(
-      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ Nothing reads `replica` here\. Did you mean `replicas`\? \(file\.unread-key\)/,
+      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\? \(file\.unread-key\)/,
     );
 
     output.length = 0;
     expect(run(["check", "--format=github"], write)).toBe(OK);
-    expect(written()).toMatch(/::notice file=.*,line=\d+,title=A key that nothing reads::Nothing/);
+    expect(written()).toMatch(/::notice file=.*,line=\d+,title=A key that has no effect::`/);
   });
 
   it("names the node that a request class enters at and that is not there", () => {

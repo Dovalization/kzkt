@@ -85,7 +85,7 @@ export const annotations = (
 };
 
 const SLIP_TITLE: Record<FileSlip["kind"], string> = {
-  "unread-key": "A key that nothing reads",
+  "unread-key": "A key that has no effect",
   "unknown-entry": "An entry that is not in the design",
 };
 

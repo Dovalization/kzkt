@@ -154,7 +154,7 @@ export const findUnknownEntries = ({ nodes, workload }: WithEntries): FileSlip[]
 export const describeSlip = ({ kind, written, nearestName }: FileSlip): string => {
   const problem =
     kind === "unread-key"
-      ? `Nothing reads \`${written}\` here.`
+      ? `\`${written}\` has no effect.`
       : `This request class enters at \`${written}\`, which is not in the design.`;
   return nearestName === undefined ? problem : `${problem} Did you mean \`${nearestName}\`?`;
 };

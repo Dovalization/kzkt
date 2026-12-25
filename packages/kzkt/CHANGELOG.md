@@ -5,7 +5,7 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
-- **`kzkt check` names a key that nothing reads**, such as `timeout` where the key is `timeoutMs`.
+- **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
   It gives the line, and the nearest name where there is one. It does the same for a request class
   that enters at a node which is not in the design. It is a note, so no build fails for it.
   `kzkt diff` names them too, for the files that the change touched.

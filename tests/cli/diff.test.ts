@@ -68,7 +68,7 @@ describe("a key that nothing reads, in a file that the change touched", () => {
   const withSlip = (text: string) =>
     text.replace("    mode: sync\n", "    mode: sync\n    timeout: 200\n");
   const SENTENCE =
-    /kzkt\/checkout\.design\.yaml:\d+ — Nothing reads `timeout` here\. Did you mean `timeoutMs`\?/;
+    /kzkt\/checkout\.design\.yaml:\d+ — `timeout` has no effect\. Did you mean `timeoutMs`\?/;
 
   it("is named under the comparison, which cannot see it", () => {
     plant("base");
@@ -88,7 +88,7 @@ describe("a key that nothing reads, in a file that the change touched", () => {
     plant("head", withSlip);
 
     expect(diff("--format", "markdown")).toBe(OK);
-    expect(written()).not.toContain("Nothing reads");
+    expect(written()).not.toContain("has no effect");
   });
 });
 

@@ -194,8 +194,8 @@ describe("the sentence", () => {
   it("names the word, and the nearest name where there is one", () => {
     const text = swap(EDGE, `${EDGE}    timeout: 200\n    colour: red\n`);
     expect(findSlips(text).map(describeSlip)).toEqual([
-      "Nothing reads `timeout` here. Did you mean `timeoutMs`?",
-      "Nothing reads `colour` here.",
+      "`timeout` has no effect. Did you mean `timeoutMs`?",
+      "`colour` has no effect.",
     ]);
   });
 });
