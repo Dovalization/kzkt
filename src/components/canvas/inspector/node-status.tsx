@@ -14,6 +14,7 @@ import { formatCount, formatRps, formatUtilisation, plural } from "@/shared/lib/
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
 import { useSolvedDesign } from "../solution-provider";
+import { placeBesideTheInspector } from "./beside-the-inspector";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
 import { DOWN_LINE } from "./health-card-words";
@@ -81,16 +82,13 @@ const FIGURE_LABELS: readonly string[] = [
 ];
 
 const PANEL_PLACE = {
-  side: "left",
-  sideOffset: 12,
-  anchorSelector: "[data-slot=sidebar-container]",
+  place: placeBesideTheInspector,
   popoverClassName: "w-96 max-w-[90vw] p-3 text-sm text-popover-foreground",
 } as const;
 
 /** The status panel is a card of its own, so the popover around it draws no surface. */
 const STATUS_PANEL_PLACE = {
   ...PANEL_PLACE,
-  align: "start",
   popoverClassName: "w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0",
 } as const;
 

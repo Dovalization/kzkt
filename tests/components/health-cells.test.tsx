@@ -44,8 +44,8 @@ const selectNode = (nodeId: string) => {
 
 const findPanel = () =>
   waitFor(() => {
-    const panel = document.querySelector<HTMLElement>("[data-slot=tooltip-content]");
-    if (!panel) throw new Error("no hover panel is open");
+    const panel = document.querySelector<HTMLElement>("[data-slot=health-panel]");
+    if (!panel) throw new Error("no panel of a row is open");
     return panel;
   });
 
@@ -55,9 +55,13 @@ const openStatusPanel = async () => {
 };
 
 const openPanel = async (cell: HTMLElement) => {
-  await userEvent.hover(cell);
+  await userEvent.click(cell);
   return within(await findPanel());
 };
+
+/** The value of a row of a panel, which stands after its label. */
+const readRow = (panel: ReturnType<typeof within>, label: string) =>
+  panel.getByText(label).nextSibling;
 
 describe("the three cells", () => {
   it("name each cell with its full words, with no click (O3.3)", () => {
@@ -120,9 +124,10 @@ describe("the panels past the ends of the ladder", () => {
     selectNode("records");
     const panel = await openPanel(cellOf("headroom"));
 
-    expect(await findPanel()).toHaveTextContent(/^Headroom ≥16×/);
-    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/^[\d.]+k? rps$/);
-    expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
+    expect(await findPanel()).toHaveTextContent(/^If traffic grows\s*≥16×/);
+    expect(readRow(panel, "Traffic now")).toHaveTextContent(/^[\d.]+k? rps$/);
+    expect(readRow(panel, "Its limit")).toHaveTextContent("None up to 16×");
+    expect(panel.queryByText("What gives way")).not.toBeInTheDocument();
     expect(panel.getByText("Tested up to 16× and it reached no limit.")).toBeInTheDocument();
   });
 
@@ -184,7 +189,7 @@ describe("what breaks if this dies", () => {
     expect(panel.getByText("Shoppers")).toBeInTheDocument();
     expect(panel.getByText("Load balancer")).toBeInTheDocument();
     // Seven go down. The worst five are named, and the rest are counted.
-    expect(await findPanel()).toHaveTextContent(/^If this dies, 7 nodes go down/);
+    expect(await findPanel()).toHaveTextContent(/^If this dies\s*7 nodes/);
     expect(panel.getByText("and 2 more")).toBeInTheDocument();
     expect(panel.queryByText("Receipt mailer")).not.toBeInTheDocument();
     expect(panel.getByText("Whole design")).toBeInTheDocument();
@@ -230,26 +235,27 @@ describe("what breaks if this dies", () => {
   });
 });
 
-describe("the hover panels", () => {
-  it("open on a keyboard focus as on a hover", async () => {
+describe("the panels of the rows", () => {
+  it("open on a keyboard focus, titled with the row's own name", async () => {
     selectNode("orders");
     const user = userEvent.setup();
 
     while (document.activeElement !== cellOf("headroom")) await user.tab();
 
     const panel = await findPanel();
-    expect(panel).toHaveTextContent(/^Headroom 4\.25×/);
-    expect(within(panel).getByText("concurrency limit")).toBeInTheDocument();
+    expect(panel).toHaveTextContent(/^If traffic grows\s*4\.25×/);
+    expect(within(panel).getByText("Concurrency limit")).toBeInTheDocument();
   });
 
-  it("are each cell's description, so a focus reads the name and then the detail", () => {
+  it("open on a click and stay open when the pointer leaves, since they hold links", async () => {
     selectNode("orders");
+    const user = userEvent.setup();
 
-    expect(cellOf("headroom")).toHaveAccessibleName("If traffic grows: concurrency limit at 4.25×");
-    expect(cellOf("headroom")).toHaveAccessibleDescription(
-      /Holds at\s*4×\s*What happens\s*concurrency limit/,
-    );
-    expect(cellOf("dies")).toHaveAccessibleDescription(/Shoppers.*Whole design/);
+    await user.click(cellOf("dies"));
+    await user.unhover(cellOf("dies"));
+
+    expect(await screen.findByRole("dialog", { name: "If this dies" })).toBeInTheDocument();
+    expect(await findPanel()).toHaveTextContent(/^If this dies/);
   });
 
   it("say in the Now panel the utilisation and what the status means, with no rows of thresholds", async () => {
@@ -264,13 +270,15 @@ describe("the hover panels", () => {
     expect(panel.queryByText("Saturates at")).not.toBeInTheDocument();
   });
 
-  it("say what the finished rungs prove and the traffic that reaches the limit", async () => {
+  it("say today's traffic, the traffic of the limit and what gives way", async () => {
     selectNode("orders");
     const panel = await openPanel(cellOf("headroom"));
 
-    expect(panel.getByText("Holds at").nextSibling).toHaveTextContent("4×");
-    expect(panel.getByText("What happens").nextSibling).toHaveTextContent("concurrency limit");
-    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(/ rps$/);
+    expect(readRow(panel, "Traffic now")).toHaveTextContent(/ rps$/);
+    expect(readRow(panel, "Its limit")).toHaveTextContent(/ rps$/);
+    expect(readRow(panel, "What gives way")).toHaveTextContent(/^Concurrency limit$/);
+    expect(panel.queryByText("Holds at")).not.toBeInTheDocument();
+    expect(panel.queryByText("Headroom")).not.toBeInTheDocument();
     expect(
       panel.getByText(/^The concurrency limit is reached first, at \d+% utilisation\.$/),
     ).toBeInTheDocument();
@@ -288,6 +296,6 @@ describe("the hover panels", () => {
     selectNode("ledger");
     const panel = await openPanel(cellOf("headroom"));
 
-    expect(panel.getByText("Traffic").nextSibling).toHaveTextContent(`${reaching} rps`);
+    expect(readRow(panel, "Its limit")).toHaveTextContent(`${reaching} rps`);
   });
 });

@@ -1,10 +1,19 @@
 import { InfoPopover } from "@/components/ui/info-hint";
+import {
+  PanelCard,
+  PanelCardBody,
+  PanelCardFigure,
+  PanelCardFooter,
+  PanelCardHeader,
+  PanelCardTitle,
+} from "@/components/ui/panel";
 import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
 
 import { SubjectLink } from "../subject-link";
-import { PanelHeading, PanelRow } from "./health-panel";
+import { placeBesideTheInspector } from "./beside-the-inspector";
+import { PanelRow } from "./health-panel";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 /** A smaller share would show as "0.00%", so a panel leaves it out. */
 export const SMALLEST_SHOWN_SHARE = 0.00005;
@@ -18,6 +27,10 @@ interface SourcePanelProps {
   value: string;
   /** A shorter name for the trigger, where its row has less room: "Wait p99". */
   label?: string | undefined;
+  /** The mark that the board gives the figure, at the left of the title bar. */
+  icon?: ReactElement | undefined;
+  /** Why the figure is what it is, in the strip at the foot of the panel. */
+  footer?: ReactNode;
   /** A function gets `close`, for content that closes the panel when it is used. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -44,29 +57,34 @@ interface CallLabelProps {
 }
 
 /** The dotted name of a figure that has a cause, and the panel that it opens. */
-export function SourcePanel({ reading, value, label = reading, children }: SourcePanelProps) {
+export function SourcePanel({
+  reading,
+  value,
+  label = reading,
+  icon,
+  footer,
+  children,
+}: SourcePanelProps) {
   return (
     <span className="self-center">
       <InfoPopover
         label={label}
         buttonLabel={`Why ${label} is ${value}`}
         popoverLabel={reading}
-        side="left"
-        sideOffset={12}
-        anchorSelector="[data-slot=sidebar-container]"
-        popoverClassName="w-96 max-w-[90vw] p-3 text-sm text-popover-foreground"
+        place={placeBesideTheInspector}
+        popoverClassName="w-auto max-w-[90vw] gap-0 bg-transparent p-0 shadow-none ring-0"
       >
         {(close) => (
-          <div data-slot="reading-sources" className="flex flex-col gap-2">
-            <PanelHeading>
-              <span>
-                {reading} <span className="font-mono">{value}</span>
-              </span>
-            </PanelHeading>
-            <div className="flex flex-col">
+          <PanelCard data-slot="reading-sources">
+            <PanelCardHeader {...(icon && { icon })}>
+              <PanelCardTitle>{reading}</PanelCardTitle>
+              <PanelCardFigure>{value}</PanelCardFigure>
+            </PanelCardHeader>
+            <PanelCardBody className="gap-0">
               {typeof children === "function" ? children(close) : children}
-            </div>
-          </div>
+            </PanelCardBody>
+            {footer && <PanelCardFooter>{footer}</PanelCardFooter>}
+          </PanelCard>
         )}
       </InfoPopover>
     </span>

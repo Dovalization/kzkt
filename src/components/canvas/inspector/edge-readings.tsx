@@ -1,5 +1,5 @@
 import { getRequestClassValueOr } from "kzkt/simulation/solver/by-request-class";
-import { RotateCw } from "lucide-react";
+import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
   type CallFailure,
@@ -21,7 +21,7 @@ import {
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
 import { CauseLine, type CauseWords, formatCause } from "./cause-line";
-import { PanelFooter, PanelLine, PanelRow } from "./health-panel";
+import { PanelLine, PanelRow } from "./health-panel";
 import { getSharedValue } from "./shared-class-value";
 import {
   CallLabel,
@@ -99,7 +99,6 @@ const buildStatusCell = (
       figure: undefined,
       caption: undefined,
       name: label,
-      heading: label,
     };
   }
 
@@ -120,7 +119,6 @@ const buildStatusCell = (
     caption,
     cause: <CauseLine {...cause} />,
     name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
-    heading: <span className={TEXT_TONE[tone]}>{label}</span>,
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />
@@ -222,7 +220,20 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const attemptsText = String(attemptCount);
   const networkMs = edge.networkMs ?? 0;
   return (
-    <SourcePanel reading="Caller wait p99" label="Wait p99" value={waitText}>
+    <SourcePanel
+      reading="Caller wait p99"
+      label="Wait p99"
+      value={waitText}
+      icon={<Gauge aria-hidden />}
+      footer={
+        isWaitedOnLongest && (
+          <>
+            <SubjectLink subject={{ kind: "node", nodeId: edge.from.nodeId }} /> waits longest on
+            this call{waitedOnForClasses}.
+          </>
+        )
+      }
+    >
       {target && (
         <LatencyRow
           label={<CallLabel verb="p99 of" nodeId={edge.to.nodeId} />}
@@ -233,14 +244,6 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
       {networkMs > 0 && <LatencyRow label="Network" ms={networkMs} />}
       {attemptCount > 1 && <PanelRow label="Attempts, at most" value={attemptsText} />}
       <PanelRow label="Timeout" value={timeoutText} />
-      {isWaitedOnLongest && (
-        <div className="mt-2">
-          <PanelFooter>
-            <SubjectLink subject={{ kind: "node", nodeId: edge.from.nodeId }} /> waits longest on
-            this call{waitedOnForClasses}.
-          </PanelFooter>
-        </div>
-      )}
     </SourcePanel>
   );
 };
@@ -253,7 +256,7 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
   const timeoutsText =
     timeoutMs === undefined ? "Timed out" : `Timed out at ${formatLatency(timeoutMs)}`;
   return (
-    <SourcePanel reading="Errors" value={errorsText}>
+    <SourcePanel reading="Errors" value={errorsText} icon={<X aria-hidden />}>
       {targetFailedRate >= SMALLEST_SHOWN_SHARE && (
         <ShareRow
           label={<CallLabel verb="Fails at" nodeId={edge.to.nodeId} />}

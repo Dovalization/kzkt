@@ -168,7 +168,7 @@ export function PanelCardSection({
       className={cn("flex flex-col gap-2 not-first:pt-1", className)}
       {...props}
     >
-      <p className="leading-5 font-semibold text-foreground">{heading}</p>
+      <h3 className="leading-5 font-semibold text-foreground">{heading}</h3>
       {children}
     </div>
   );

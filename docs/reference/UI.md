@@ -488,6 +488,31 @@ Each setting of a node that is a figure has one ⋯ beside its label, also when 
 
 One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
 
+### A panel beside the inspector
+
+These rules hold for every panel that opens from the inspector. The list is the type, the status,
+Utilisation, p99, Errors, Cost, the rows of Resilience, the help of each field and the owners. The
+call and the figures of an edge are in it too. The rules replace the press that held a panel open, which the product owner removed
+on 2026-12-24.
+
+- **A hover opens it.** The panel opens when the pointer rests for 300 ms on the name, or on the
+  field and its label. A press does not keep the panel open and does not close it.
+- **It stays while the pointer is on its way.** The panel stays open while the pointer is on the
+  name, on the panel, or on the way between them. It closes 300 ms after the pointer leaves them
+  all. While the pointer moves toward an open panel, no other name opens its panel.
+- **The controls in it work.** Links, the source choices and "More" work as usual. A press on the
+  link of a node closes the panel. A control that has the focus keeps the panel open.
+- **The keyboard opens it.** A keyboard focus opens the panel, and Escape closes it. Tab moves on
+  from the name. A field that the keyboard focused keeps its panel open while the user types. A
+  field that a press focused lets the panel close when the pointer leaves.
+- **A name that only explains has no dotted line.** Utilisation, Cost, p99, Errors, the status and
+  the type explain only, so their names have no dotted line and no hand cursor. A name that leads
+  to a node, an edge or a group keeps its dotted line.
+- **One place.** The panel stands 8 px left of the inspector. Its title bar is level with the middle
+  of the row that opened it. It moves only to stay on the board, and never covers the upper bar,
+  the traffic strip or the bottom panel. `placeBesideTheInspector` in `beside-the-inspector.ts` is
+  the rule, and every panel uses it.
+
 ### A destructive action has one step
 
 A dialog for an action that cannot be undone has one step. The subject, the warning and the consequences sit above the field. A second step would make the reading auditable, but nothing here is recoverable by an administrator, so the step would buy nothing.
@@ -1505,9 +1530,10 @@ The inspector shows three groups, in this order:
      the panel ends with the issues of the node, as "2 issues", which opens them. When the way out
      gives the issues, the panel does not give them again.
    - Each row of Resilience is 32 px high. The label is at the left, quiet. The answer is at the
-     right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
-     limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
-     or a focus on the row opens its panel.
+     right, in words: "concurrency limit at 2.25×", "no limit up to 16×", "at its limit now", "4
+     nodes go down" or "nothing else goes down". The count of nodes is red. The whole row is the
+     target, and it has no chevron, because a press does not open the panel. A hover or a focus on
+     the row opens its panel.
    - The accessible name of a row starts with the words that it shows: "If traffic grows: at its
      limit now, concurrency limit at 4.25×". A user who says the visible words aloud finds the row.
    - A screen reader hears when a run starts and when it ends: "Updating headroom", then the answer.
@@ -1542,10 +1568,8 @@ The inspector shows three groups, in this order:
      status. A healthy node has no badge, so it keeps the Activity icon. The other icons and all
      labels are neutral.
    - Each row is a button. Its name for a screen reader gives the full words. A hover or a
-     keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
-     the side of the board, level with the top of the card. Each row opens it there. A move from
-     one row to the next changes the panel at once. No panel covers a row. With no room on the side
-     of the board, the panel stays there and goes past the edge of the window.
+     keyboard focus opens its panel, and Escape closes it. The panel stands where every panel beside
+     the inspector stands (see "A panel beside the inspector" below).
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
      - The panel of the status is a card. Its title bar has the status icon and word, in the
@@ -1633,8 +1657,8 @@ The inspector shows three groups, in this order:
      keyboard its place. When the focus leaves, the header takes the form of the scroll.
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
-   - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
-     the name opens its panel. A healthy node has no dotted names on its readings.
+   - A figure with a cause opens its panel from its name, as every panel beside the inspector opens.
+     Its name has no dotted line under it. A healthy node opens no panel from its readings.
      - Utilisation: its formula, then what the node was offered, what it served, what its rate
        limit refused and what the node refused. Then each edge that brought the load, with its share.
    - A formula has two lines. The first line is the formula in words: "threads / (mean own work +

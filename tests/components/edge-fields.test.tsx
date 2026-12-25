@@ -121,7 +121,7 @@ describe("an edge's numeric field says what its figure rests on", () => {
     open({ timeoutMs: 300 });
 
     const panel = await openPanel(field("Timeout"), "Timeout");
-    expect(panel).toHaveTextContent("Default: none");
+    expect(panel).toHaveTextContent("Defaultnone");
     choose(panel, "Default");
 
     expect(readEdge().timeoutMs).toBeUndefined();
