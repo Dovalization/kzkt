@@ -49,7 +49,7 @@ export function LandingTrafficBar({ points }: LandingTrafficBarProps) {
       style={BAR_STYLE}
       className="absolute left-1/2 z-10 grid w-[min(740px,calc(100%-32px))] -translate-x-1/2 grid-cols-[88px_minmax(0,1fr)] items-center gap-4 rounded-lg border border-border bg-card/95 px-4 font-mono text-sm opacity-0 sm:grid-cols-[96px_minmax(0,1fr)_150px]"
     >
-      <div className="leading-tight">
+      <div className="pb-4 leading-tight sm:pb-0">
         <span className="block text-base text-foreground">{formatFactor(trafficFactor)}</span>
         <span className="hidden text-xs text-muted-foreground sm:block">
           {formatRps(solution.system.totalRps)} rps

@@ -5,6 +5,22 @@ import { formatFactor } from "@/shared/lib/format";
 import { isHelped, type LandingStory, STORY_SETTINGS, type StoryBreak } from "./landing-story";
 
 /** What one stop of the board demo says. Every figure in it comes from the story's solves. */
+const COUNT_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+];
+/** A small count in words, as a sentence says it; a larger one stays a numeral. */
+const toCountWord = (count: number) => COUNT_WORDS[count] ?? count.toString();
+const toSentenceStart = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 export interface StopWords {
   headline: string;
   sentences: string[];
@@ -66,12 +82,12 @@ export const buildStopWords = (story: LandingStory): StopWords[] => {
     stops.push({
       headline: hasHelped ? "More replicas help" : "More replicas won't help",
       sentences: hasHelped
-        ? [`${STORY_SETTINGS.replicas.toString()} replicas share the load.`]
+        ? [`${toSentenceStart(toCountWord(STORY_SETTINGS.replicas))} replicas share the load.`]
         : ["Every replica has to do every write.", "Another one fills up just as fast."],
       ...failWords(replicas.errorRate),
       figureCaption: hasHelped
-        ? `fail with ${STORY_SETTINGS.replicas.toString()} replicas`
-        : `still fail with ${STORY_SETTINGS.replicas.toString()} replicas`,
+        ? `fail with ${toCountWord(STORY_SETTINGS.replicas)} replicas`
+        : `still fail with ${toCountWord(STORY_SETTINGS.replicas)} replicas`,
     });
   }
 

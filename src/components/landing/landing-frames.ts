@@ -15,6 +15,12 @@ const NARROW_PX = 760;
 const HEADER_PX = 56;
 const BAR_TOP_PX = HEADER_PX + 16;
 const BAR_HEIGHT_PX = 56;
+/** Under the hero, the bar stands this far below its text, over the board. */
+const HERO_BAR_GAP_PX = 16;
+/** How far the bar moves down from its place at the top to stand under the hero's text. */
+export const toHeroBarOffset = (heroBottomPosition: number): number =>
+  heroBottomPosition + HERO_BAR_GAP_PX - BAR_TOP_PX;
+
 /** Where the traffic bar sits, as a style: the frames below are measured from it. */
 export const BAR_STYLE = { top: BAR_TOP_PX, height: BAR_HEIGHT_PX };
 /** The opening starts below the fixed header. */
@@ -25,6 +31,8 @@ const BOARD_BOTTOM_PX = 36;
 const FADED_BOTTOM_PX = 110;
 /** On a narrow screen, the share of the height the text takes above the board. */
 const NARROW_TEXT_SHARE = 0.42;
+/** The fix's text is the tallest on a phone: its board starts lower, clear of the figure. */
+const NARROW_FIX_TEXT_SHARE = 0.55;
 
 /** Which side of the board a stop's text sits on. The close view puts it at the right. */
 export type TextSide = "left" | "right";
@@ -73,12 +81,20 @@ export const toBoardArea = ({
   const { width, height } = screen;
   const column = toColumn(width, height);
   if (stop === 0)
-    return { left: 24, top: heroBottomPosition + 24, right: width - 24, bottom: height - 24 };
+    return {
+      left: 24,
+      top: heroBottomPosition + HERO_BAR_GAP_PX + BAR_HEIGHT_PX + 24,
+      right: width - 24,
+      bottom: height - 24,
+    };
   if (stop === END_STOP_INDEX) return { left: 24, top: 24, right: width - 24, bottom: height - 24 };
   if (column.isNarrow) {
     return {
       left: column.left,
-      top: Math.max(BOARD_TOP_PX, height * NARROW_TEXT_SHARE),
+      top: Math.max(
+        BOARD_TOP_PX,
+        height * (stop === 3 ? NARROW_FIX_TEXT_SHARE : NARROW_TEXT_SHARE),
+      ),
       right: column.right,
       bottom: height - 16,
     };
@@ -318,7 +334,8 @@ export const buildStopShade = (
     radiusX: reach,
     radiusY: reach * shape.round,
     stops: stop === 2 ? CLOSE_STOPS : SOFT_STOPS,
-    fadesEdges: stop !== 2,
+    // On a phone the subject reaches the foot of the screen, where a fade would dim it.
+    fadesEdges: stop !== 2 && !column.isNarrow,
   };
 };
 

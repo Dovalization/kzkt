@@ -3,6 +3,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import { GRID_MAJOR_EVERY, GRID_STEP } from "@/board/grid";
+import { buildProjector } from "@/board/projection";
 import { cn } from "@/shared/utils/cn";
 
 import {
@@ -18,6 +20,7 @@ import {
   mixLight,
   type StopSubjects,
   TEXT_SIDE,
+  toHeroBarOffset,
   toShadeBackground,
   toStopSubject,
 } from "./landing-frames";
@@ -54,8 +57,23 @@ const LINE_PX = 16;
 /** A new flick waits until the scroll reaches its stop, or this long past the lock. */
 const SETTLE_MS = 900;
 const SETTLED_PX = 2;
-/** Behind the ending, the whole board stays, this faint. */
-const END_BOARD_OPACITY = 0.13;
+/**
+ * The way out, as shares of its move: the camera pulls back to the whole board at full light,
+ * the board stands with a slow drift, then it goes dark, and only then the ending's text comes.
+ */
+const END_PULL_SHARE = 0.53;
+const END_DARK_FROM = 0.66;
+const END_DRIFT_RATIO = 0.025;
+/** A board coming back from the dark ending takes this share of its move to light up. */
+const BOARD_RETURN_SHARE = 0.5;
+/** The ground darkens to its end, and the grid fades with it; the ending's dark is the larger part. */
+const GROUND_FROM = { red: 12, green: 14, blue: 26 };
+const GROUND_TO = { red: 3, green: 4, blue: 9 };
+const DARK_SHARE = { boardGone: 0.3, scroll: 0.7 };
+const GRID_FADE = { boardGone: 0.5, scroll: 0.72 };
+/** The same grid as the board's, at the board's own alpha; minor lines go when they crowd. */
+const GRID_ALPHA = { major: 20, minor: 24 };
+const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
 /** When, as a share of the camera's move, the old shadow goes, the new one comes, and the text comes. */
 interface Cue {
@@ -64,6 +82,8 @@ interface Cue {
   text: number;
 }
 const CUE: Cue = { shadeOut: 0, shadeIn: 0.3, text: 0.54 };
+/** The ending's text waits until its board is dark. */
+const END_CUE: Cue = { shadeOut: 0, shadeIn: 0.3, text: 1 };
 /** The third stop starts its camera later, so its shadow and its text wait too. */
 const LATE_CUE: Cue = { shadeOut: 0.28, shadeIn: 0.5, text: 0.74 };
 const SHADE_FADE = 0.42;
@@ -89,6 +109,9 @@ interface Move {
   toLight: BoardLight;
   fromTraffic: number;
   toTraffic: number;
+  fromBoardOpacity: number;
+  fromBarOffset: number;
+  toBarOffset: number;
   cue: Cue;
 }
 
@@ -121,6 +144,35 @@ const getStopDesign = (
   (stop === 2 ? story?.replicas?.design : stop === 3 ? story?.capacity?.design : undefined) ??
   example.design;
 
+const toShare = (value: number) => Math.min(1, Math.max(0, value));
+const mix = (from: number, to: number, share: number) => from + (to - from) * share;
+
+const toGridImage = (minorShare: number) => {
+  const minor = Math.round(GRID_ALPHA.minor * minorShare);
+  const buildLine = (colour: string, alpha: number, angle: string) =>
+    `linear-gradient(${angle}, color-mix(in srgb, var(${colour}) ${alpha.toString()}%, transparent) 1px, transparent 1px)`;
+  return [
+    buildLine("--canvas-grid-major", GRID_ALPHA.major, "180deg"),
+    buildLine("--canvas-grid-major", GRID_ALPHA.major, "90deg"),
+    buildLine("--canvas-grid-minor", minor, "180deg"),
+    buildLine("--canvas-grid-minor", minor, "90deg"),
+  ].join(",");
+};
+
+/** With no script, the grid stands still at the board's resting size. */
+const STILL_GRID_STYLE = {
+  backgroundImage: toGridImage(1),
+  backgroundSize: `${(GRID_STEP * GRID_MAJOR_EVERY * 0.5).toString()}px ${(GRID_STEP * GRID_MAJOR_EVERY * 0.5).toString()}px`,
+};
+
+/** On the way out the board stands at full light, then goes dark. */
+const toWayOutOpacity = (elapsed: number) =>
+  1 - toEased((elapsed - END_DARK_FROM) / (1 - END_DARK_FROM));
+
+/** Any other move lights the board again, from wherever it was. */
+const toLitOpacity = (fromOpacity: number, elapsed: number) =>
+  mix(fromOpacity, 1, toEased(elapsed / BOARD_RETURN_SHARE));
+
 const findSubjects = (
   example: LandingExample,
   story: LandingStory | undefined,
@@ -152,6 +204,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const fadeRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const shadeRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
@@ -205,6 +259,10 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     camera: undefined as Camera | undefined,
     light: undefined as BoardLight | undefined,
     traffic: CALM_TRAFFIC,
+    boardOpacity: 1,
+    barOffset: 0,
+    isBack: false,
+    ground: "",
     size: "",
     subjects: undefined as StopSubjects | undefined,
     shown: 0,
@@ -285,6 +343,9 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         toLight: lightFor(stop, input),
         fromTraffic: state.traffic,
         toTraffic: stop === 0 ? CALM_TRAFFIC : STORM_TRAFFIC,
+        fromBoardOpacity: state.boardOpacity,
+        fromBarOffset: state.barOffset,
+        toBarOffset: stop === 0 ? toHeroBarOffset(input.heroBottomPosition) : 0,
         cue,
       };
       const back = state.layers[state.front];
@@ -317,6 +378,37 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       });
     };
 
+    const setGroundStyles = (camera: Camera, input: FrameInput) => {
+      const grid = gridRef.current;
+      const endSection = sectionRefs.current[END_STOP_INDEX];
+      if (!grid || !endSection) return;
+      const height = input.screen.height;
+      const scrolled = toShare((window.scrollY - (endSection.offsetTop - height)) / height);
+      const boardGone = 1 - state.boardOpacity;
+      const dark = boardGone * DARK_SHARE.boardGone + scrolled * DARK_SHARE.scroll;
+      const projector = buildProjector(camera, input.screen);
+      const scale = projector.getScaleAt({ x: camera.focusX, y: camera.focusY });
+      const origin = projector.project({ x: 0, y: 0 });
+      const minor = GRID_STEP * scale;
+      const major = minor * GRID_MAJOR_EVERY;
+      const minorShare = toShare(
+        (minor - MINOR_SPACING_PX.hidden) / (MINOR_SPACING_PX.full - MINOR_SPACING_PX.hidden),
+      );
+      const majorSize = `${major.toFixed(2)}px ${major.toFixed(2)}px`;
+      const minorSize = `${minor.toFixed(2)}px ${minor.toFixed(2)}px`;
+      const position = `${(origin.x % major).toFixed(2)}px ${(origin.y % major).toFixed(2)}px`;
+      const colour = `rgb(${mix(GROUND_FROM.red, GROUND_TO.red, dark).toFixed(1)} ${mix(GROUND_FROM.green, GROUND_TO.green, dark).toFixed(1)} ${mix(GROUND_FROM.blue, GROUND_TO.blue, dark).toFixed(1)})`;
+      const opacity = (1 - boardGone * GRID_FADE.boardGone) * (1 - scrolled * GRID_FADE.scroll);
+      const ground = `${majorSize}|${minorSize}|${position}|${colour}|${opacity.toFixed(3)}|${minorShare.toFixed(1)}`;
+      if (ground === state.ground) return;
+      state.ground = ground;
+      grid.style.backgroundImage = toGridImage(Number(minorShare.toFixed(1)));
+      grid.style.backgroundSize = [majorSize, majorSize, minorSize, minorSize].join(",");
+      grid.style.backgroundPosition = Array(4).fill(position).join(",");
+      grid.style.opacity = opacity.toFixed(3);
+      document.documentElement.style.setProperty("--landing-ground", colour);
+    };
+
     const handleFrame = (now: number) => {
       loop.frame = requestAnimationFrame(handleFrame);
       const input = readFrameInput();
@@ -327,7 +419,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       if (!state.move || stop !== state.move.stop) {
         const isBack = state.move !== undefined && stop < state.move.stop;
         const durationMs = isBack ? BACK_MS : (MOVE_MS[stop] ?? 1000);
-        const cue = stop === 3 && !isBack ? LATE_CUE : CUE;
+        const cue = isBack ? CUE : stop === 3 ? LATE_CUE : stop === END_STOP_INDEX ? END_CUE : CUE;
+        state.isBack = isBack;
         startMove({ stop, now, input, durationMs, cue });
       } else if (size !== state.size || isNewStory) {
         // A resize or the story's answer moves the frame, not the stop: land on it again at once.
@@ -349,7 +442,17 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       if (!move) return;
       const elapsed = move.durationMs === 0 ? 1 : (now - move.startedAt) / move.durationMs;
       const share = toEased(elapsed);
-      const camera = mixCamera(move.fromCamera, move.toCamera, share);
+      const isWayOut = move.stop === END_STOP_INDEX && !state.isBack;
+      const cameraShare = isWayOut ? toEased(elapsed / END_PULL_SHARE) : share;
+      const pulled = mixCamera(move.fromCamera, move.toCamera, cameraShare);
+      const drift = isWayOut
+        ? 1 - END_DRIFT_RATIO * toShare((elapsed - END_PULL_SHARE) / (1 - END_PULL_SHARE))
+        : 1;
+      const camera = { ...pulled, zoom: pulled.zoom * drift };
+      state.boardOpacity = isWayOut
+        ? toWayOutOpacity(toShare(elapsed))
+        : toLitOpacity(move.fromBoardOpacity, toShare(elapsed));
+      state.barOffset = mix(move.fromBarOffset, move.toBarOffset, share);
       const light = mixLight(move.fromLight, move.toLight, share);
       const rawTraffic = move.fromTraffic + (move.toTraffic - move.fromTraffic) * share;
       const traffic = Math.round(rawTraffic / TRAFFIC_STEP) * TRAFFIC_STEP;
@@ -378,12 +481,17 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         setShown(move.stop);
       }
       const board = boardRef.current;
-      if (board)
-        board.style.opacity = move.stop === END_STOP_INDEX ? END_BOARD_OPACITY.toString() : "1";
+      if (board) board.style.opacity = state.boardOpacity.toFixed(3);
+      setGroundStyles(camera, input);
+      const fade = fadeRef.current;
+      if (fade) fade.style.opacity = DEMO_STOPS.some((each) => each === move.stop) ? "1" : "0";
       const header = document.querySelector<HTMLElement>('[data-landing="header"]');
       if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
-      if (bar) bar.style.opacity = DEMO_STOPS.some((each) => each === move.stop) ? "1" : "0";
+      if (bar) {
+        bar.style.opacity = move.stop === END_STOP_INDEX ? "0" : "1";
+        bar.style.transform = `translateY(${state.barOffset.toFixed(1)}px)`;
+      }
     };
 
     loop.frame = requestAnimationFrame(handleFrame);
@@ -447,8 +555,14 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
 
   return (
     <div ref={rootRef} data-story={mode} className="group/story relative">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 bg-[var(--landing-ground,var(--canvas-field))]"
+      >
+        <div ref={gridRef} style={STILL_GRID_STYLE} className="absolute inset-0" />
+      </div>
       <div ref={stageRef} aria-hidden className="sticky top-0 h-svh overflow-hidden">
-        <div ref={boardRef} className="absolute inset-0 transition-opacity duration-700">
+        <div ref={boardRef} className="absolute inset-0">
           {isBoardMounted && (
             <LandingStage
               example={example}
@@ -467,6 +581,13 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
             className="pointer-events-none absolute inset-0 opacity-0"
           />
         ))}
+        <div
+          ref={fadeRef}
+          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500"
+        >
+          <div className="absolute inset-x-0 top-0 h-[200px] bg-linear-to-b from-[var(--landing-ground,var(--canvas-field))] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 hidden h-[190px] bg-linear-to-t min-[760px]:block from-[var(--landing-ground,var(--canvas-field))] to-transparent" />
+        </div>
       </div>
 
       <div className="relative -mt-[100svh]">
