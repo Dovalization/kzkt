@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { formatLatency } from "kzkt/simulation/figure-format";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
@@ -27,7 +28,6 @@ vi.mock("@/components/canvas/solution-provider", () => ({
 import { CommitLog } from "@/components/canvas/commit-log";
 import { buildDesignFile } from "@/components/canvas/design-file";
 import { components, registryVersion } from "@/components/canvas/registry";
-import { formatLatency } from "@/shared/lib/format";
 import { commit } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 

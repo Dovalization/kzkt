@@ -414,6 +414,18 @@ const unsetRateLimit = (
 };
 
 /**
+ * A file can hold an empty name, note or list of owners, and the commands that write one refuse it.
+ * The inverse of an edit therefore clears the field, which says the same.
+ */
+const isStated = <T extends string | string[]>(previous: T | undefined): previous is T =>
+  previous !== undefined && [previous].flat().some((each) => each.trim().length > 0);
+
+const toLabelInverse = (nodeId: string, previous: string | undefined): Command =>
+  isStated(previous)
+    ? { op: "setNodeLabel", nodeId, label: previous }
+    : { op: "unsetNodeLabel", nodeId };
+
+/**
  * A node's own name, in force over the component's.
  *
  * Blank is refused rather than treated as a clear: a node labelled `""` draws
@@ -432,10 +444,7 @@ const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): C
   }
 
   return {
-    inverse:
-      previous === undefined
-        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
-        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    inverse: toLabelInverse(command.nodeId, previous),
     design: mapNode(design, command.nodeId, (node) => ({ ...node, label })),
     dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
@@ -457,10 +466,7 @@ const unsetNodeLabel = (
   const previous = requireNode(design, "unsetNodeLabel", command.nodeId).label;
 
   return {
-    inverse:
-      previous === undefined
-        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
-        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    inverse: toLabelInverse(command.nodeId, previous),
     design: mapNode(design, command.nodeId, (node) => {
       if (node.label === undefined) return node;
 
@@ -472,9 +478,9 @@ const unsetNodeLabel = (
 };
 
 const toNotesInverse = (nodeId: string, previous: string | undefined): Command =>
-  previous === undefined
-    ? { op: "unsetNodeNotes", nodeId }
-    : { op: "setNodeNotes", nodeId, notes: previous };
+  isStated(previous)
+    ? { op: "setNodeNotes", nodeId, notes: previous }
+    : { op: "unsetNodeNotes", nodeId };
 
 /**
  * A node's notes, trimmed at both ends for `setNodeLabel`'s reason. Blank is refused, because
@@ -515,9 +521,9 @@ const unsetNodeNotes = (
 };
 
 const toOwnersInverse = (nodeId: string, previous: string[] | undefined): Command =>
-  previous === undefined
-    ? { op: "unsetNodeOwners", nodeId }
-    : { op: "setNodeOwners", nodeId, owners: previous };
+  isStated(previous)
+    ? { op: "setNodeOwners", nodeId, owners: previous }
+    : { op: "unsetNodeOwners", nodeId };
 
 /**
  * Names the owners of a node, which then no longer takes the owners of a group (ADR-048).

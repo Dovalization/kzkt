@@ -90,7 +90,7 @@ const ROWS: readonly Row[] = [
     name: "A full pool, behind a finding and its errors: the widest row.",
     state: state({ status: "queueing", utilisation: 1, errorRate: 0.4, throughputRps: 1200 }),
     finding: errorFinding,
-    statusRow: "pool exhausted",
+    statusRow: "thread pool full",
   },
   {
     name: "Saturated. The status takes the usage row.",

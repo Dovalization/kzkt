@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
+import { test } from "./journey-test";
 import {
   closeFirstOpenDialog,
   emptyWorkspace,
@@ -130,7 +131,19 @@ test.describe("the pages a visitor reaches", () => {
     });
   }
 
-  test("have no violation where the address has nothing behind it", async ({ page }) => {
+  test("have no violation where the address has nothing behind it", async ({
+    page,
+    expectLine,
+  }) => {
+    expectLine(
+      /404 \(Not Found\).*\/scenarios\/does-not-exist/,
+      "The server answers 404 for the scenario that does not exist.",
+    );
+    expectLine(
+      /Encountered a script tag while rendering React component/,
+      "The 404 of a scenario is drawn in the browser, so React meets the script in the head of the root layout. The development build says that it does not run it there.",
+    );
+
     await page.goto("/scenarios/does-not-exist");
     await expectNoViolations(page, "a scenario that does not exist");
 

@@ -1,18 +1,13 @@
-import {
-  formatErrorRate,
-  formatFactor,
-  formatUtilisation,
-  isVisibleChange,
-  signedFixed,
-} from "@/shared/lib/format";
+import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
-import { STATUS_LABEL } from "./status";
+import { formatFactor, formatUtilisation, isVisibleChange, signedFixed } from "@/shared/lib/format";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact } from "kzkt/simulation/solve-diff";
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
-/** What one row of the If this dies panel says about a node that a stop takes with it. */
+/** What one row of the If it goes down panel says about a node that a stop takes with it. */
 export interface ImpactOutcome {
   /** The status the node ends in. */
   status: NodeStatus;
@@ -29,24 +24,27 @@ type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
 
 /**
  * The limit that a node reaches where it gives way, cause first. The phrase is the same whether the
- * node reaches it at a higher traffic or reaches it already.
+ * node reaches it at a higher traffic or reaches it already. A node that sheds names the load where
+ * it starts to refuse, which is its component's.
  */
-const HEADROOM_CAUSE: Record<GivingWayStatus, string> = {
-  queueing: "concurrency limit",
+const HEADROOM_CAUSE: Record<Exclude<GivingWayStatus, "shedding">, string> = {
+  queueing: "thread pool full",
   limited: "rate limit",
   saturated: "capacity",
-  shedding: "shed threshold",
   down: "no replicas running",
 };
 
-export const formatHeadroomCause = (status: NodeStatus): string | undefined =>
-  status === "idle" || status === "healthy" ? undefined : HEADROOM_CAUSE[status];
+export const formatHeadroomCause = (status: NodeStatus, shedAbove?: number): string | undefined => {
+  if (status === "idle" || status === "healthy") return undefined;
+  if (status === "shedding") return `refuses above ${formatUtilisation(shedAbove ?? 1)}`;
+  return HEADROOM_CAUSE[status];
+};
 
 export const formatTakenCaption = (count: number): string =>
   count === 1 ? "node goes down with it" : "nodes go down with it";
 
 export const formatTakenName = (count: number): string =>
-  `If this dies, ${String(count)} ${formatTakenCaption(count)}`;
+  `If it goes down, ${String(count)} ${formatTakenCaption(count)}`;
 
 /** The full change of a node, as a screen reader says it: "Orders: Healthy to Down, +100.0% errors". */
 const formatImpactName = (label: string, impact: NodeImpact): string => {
@@ -70,25 +68,23 @@ export const describeImpactOutcome = (label: string, impact: NodeImpact): Impact
 };
 
 const FIRST_LIMIT: Partial<Record<NodeStatus, string>> = {
-  queueing: "The concurrency limit",
-  limited: "The rate limit",
+  queueing: "The thread pool is full",
+  limited: "The rate limit is reached",
 };
 
 /** Why the node gives way where it does, when the limit is not its utilisation. */
 export const formatHeadroomFooter = (point: BreakingPoint): string | undefined => {
   const limit = FIRST_LIMIT[point.status];
-  return (
-    limit && `${limit} is reached first, at ${formatUtilisation(point.utilisation)} utilisation.`
-  );
+  return limit && `${limit} first, at ${formatUtilisation(point.utilisation)} utilisation.`;
 };
 
 export const formatPastCeilingFooter = (ceilingFactor: number): string =>
   `Tested up to ${formatFactor(ceilingFactor)} and it reached no limit.`;
 
-export const DOWN_LINE = "It answers no requests, so there is no utilisation to show.";
-export const DOWN_HEADROOM_LINE = "It answers no requests, so there is no headroom to measure.";
+export const DOWN_LINE = "No request gets a response, so there is no utilisation to show.";
+export const DOWN_HEADROOM_LINE = "No request gets a response, so there is no headroom to measure.";
 
-/** The count of the If this dies heading, with its noun, and the verb after it. */
+/** The count of the If it goes down heading, with its noun, and the verb after it. */
 export const formatTakenHeading = (count: number): { counted: string; verb: string } => ({
   counted: count === 1 ? "node" : "nodes",
   verb: count === 1 ? "goes down" : "go down",

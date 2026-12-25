@@ -510,7 +510,7 @@ holds it.**
 
 **O3.3. I select a service, and the inspector says what breaks if it stops, with no click.**
 
-- The status block has a row "If this dies". The row says what the other services lose when this
+- The status block has a row "If it goes down". The row says what the other services lose when this
   one stops. It shows it without a click, so a figure on the screen is always the answer for the
   design on the screen.
 - When other services break, the row says how many, and names the worst three with their errors.
