@@ -71,8 +71,9 @@ export function PageHeading({ back, title, lede, actions, isAddress = false }: P
           */}
           <h1
             className={cn(
-              "flex min-w-0 items-center gap-2 text-2xl font-semibold",
-              isAddress && "font-mono",
+              "flex min-w-0 items-center gap-2 font-semibold",
+              // An address is long and is read letter by letter, so it stands a step down.
+              isAddress ? "font-mono text-2xl" : "text-3xl",
             )}
           >
             {title}

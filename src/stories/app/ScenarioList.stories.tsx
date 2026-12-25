@@ -35,7 +35,7 @@ export const Registry: Story = {
     if (checkoutRow === null) throw new Error("The checkout scenario has no row.");
     const checkout = within(checkoutRow);
     const brief = scenarios[0]?.brief ?? "";
-    await expect(checkout.getByTitle(brief)).toHaveTextContent(brief);
+    await expect(checkout.getByText(brief)).toBeVisible();
     await expect(checkout.getByRole("link", { name: "Open as a design" })).toHaveAttribute(
       "href",
       "/designs/new?starter=checkout.fan-out",

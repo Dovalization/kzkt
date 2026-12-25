@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
-
 import { FolderOpen } from "lucide-react";
 
 import { CARD_HEIGHT, ContinueCard } from "@/components/menu/continue-card";
 import { MenuPanel } from "@/components/menu/menu-panel";
+import { PanelLink } from "@/components/menu/panel-link";
 import { useContinueCards } from "@/components/menu/use-continue-cards";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toOpenedKey, useRecentDesigns } from "@/components/workspace/use-recent-designs";
@@ -36,14 +35,7 @@ export function ContinuePanel({ stores, allDesignsHref }: ContinuePanelProps) {
   const listing = useRecentDesigns(stores, SHOWN_COUNT);
   const cards = useContinueCards(listing.kind === "read" ? listing.designs : NO_DESIGNS);
 
-  const allDesigns = (
-    <Link
-      href={allDesignsHref}
-      className="rounded-md text-sm text-primary underline-offset-4 hover:underline focus-ring"
-    >
-      All designs
-    </Link>
-  );
+  const allDesigns = <PanelLink href={allDesignsHref} label="All designs" />;
 
   return (
     <MenuPanel

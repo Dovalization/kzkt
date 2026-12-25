@@ -31,6 +31,8 @@ type Story = StoryObj<typeof meta>;
 
 const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 const OPENED_AT_MS = 1_700_000_000_000;
+const LONG_TITLE =
+  "Checkout, payment through a queue with a second consumer and a dead letter queue";
 
 /** A design file that parses, with this title. */
 const fileTitled = (title: string): string => {
@@ -173,5 +175,26 @@ export const DescriptionWithTheFocus: Story = {
         "My local designs",
       ),
     );
+  },
+};
+
+/** A title that its card cuts is read whole while the card has the focus. */
+export const ALongTitleWithTheFocus: Story = {
+  args: {
+    stores: [toAccountStore({ accountId: "story-continue-long", login: "ada" })],
+    allDesignsHref: "/designs",
+  },
+  beforeEach: async ({ args }) => {
+    const [store] = args.stores;
+    if (store === undefined) return;
+    await seedOpened(store, "long", 0, fileTitled(LONG_TITLE));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const title = await canvas.findByText(LONG_TITLE);
+    await expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+
+    await userEvent.tab();
+    await userEvent.tab();
+    await waitFor(() => expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth));
   },
 };
