@@ -1,11 +1,24 @@
 import { toast } from "@/components/ui/toast";
 
-import type { DesignStore } from "@/design/store";
+import type { DesignStore, NotReversedEdit } from "@/design/store";
 
 interface UndoToastMessage {
   title: string;
   description?: string;
 }
+
+/** Says which edit stays on the board, because the key that was pressed changed nothing. */
+export const showNotReversed = ({ direction, editLabel, hasNext }: NotReversedEdit): void => {
+  const [verb, participle, next] =
+    direction === "undo" ? ["undo", "undone", "before"] : ["redo", "redone", "after"];
+  const verbAsSentence = direction === "undo" ? "Undo" : "Redo";
+  const wayOn = hasNext ? ` ${verbAsSentence} again for the edit ${next} it.` : "";
+  toast.add({
+    title: `Could not ${verb} an edit`,
+    description: `Not ${participle}: "${editLabel}".${wayOn}`,
+    type: "error",
+  });
+};
 
 /**
  * Runs an edit, then offers to undo it in a toast. Undo reverses every entry the edit added.

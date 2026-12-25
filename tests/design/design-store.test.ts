@@ -460,6 +460,74 @@ describe("a seeded window", () => {
     expect(designAt(state, 700)).toEqual(state.base);
   });
 
+  describe("an edit that cannot be undone", () => {
+    /** The log says that `api` got two replicas, and the node is not on the board any more. */
+    const openWithLostNode = (edits: number) => {
+      const onNotReversed = vi.fn();
+      const design = createDesignStore(chain(), buildDefaultWorkload("client"), { onNotReversed });
+      design.getState().dispatch(scaleClient(5), "scaled the client");
+      design.getState().dispatch(scale(2), "scaled the api");
+      const [first, ...rest] = design.getState().undoable;
+      const isAlone = edits === 1;
+      design.setState((state) => ({
+        design: applyCommands(state.design, [{ op: "removeNode", nodeId: "api" }]).design,
+        undoable: isAlone || !first ? rest : [first, ...rest],
+      }));
+      return { design, onNotReversed };
+    };
+
+    it("leaves the stack, says so, and the one below it can be undone", () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { design, onNotReversed } = openWithLostNode(2);
+      const before = design.getState().design;
+
+      design.getState().undo();
+      expect(design.getState().design).toBe(before);
+      expect(onNotReversed).toHaveBeenCalledExactlyOnceWith({
+        direction: "undo",
+        editLabel: "scaled the api",
+        hasNext: true,
+      });
+      expect(canRedo(design.getState())).toBe(false);
+
+      design.getState().undo();
+      expect(design.getState().design.nodes.find(({ id }) => id === "client")?.replicas).toBe(1);
+      expect(onNotReversed).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalledOnce();
+      log.mockRestore();
+    });
+
+    it("says when nothing is below it", () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { design, onNotReversed } = openWithLostNode(1);
+      design.getState().undo();
+
+      expect(onNotReversed).toHaveBeenCalledWith(expect.objectContaining({ hasNext: false }));
+      expect(canUndo(design.getState())).toBe(false);
+      log.mockRestore();
+    });
+
+    it("is the same for a redo", () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const onNotReversed = vi.fn();
+      const design = createDesignStore(chain(), buildDefaultWorkload("client"), { onNotReversed });
+      design.getState().dispatch(scale(2), "scaled the api");
+      design.getState().undo();
+      design.setState((state) => ({
+        design: applyCommands(state.design, [{ op: "removeNode", nodeId: "api" }]).design,
+      }));
+      design.getState().redo();
+
+      expect(onNotReversed).toHaveBeenCalledWith({
+        direction: "redo",
+        editLabel: "scaled the api",
+        hasNext: false,
+      });
+      expect(canRedo(design.getState())).toBe(false);
+      log.mockRestore();
+    });
+  });
+
   /**
    * The recovery of last resort: a resume gap wider than the replay buffer, or
    * a save refused as stale. It is `createDesignStore`'s seeding, re-run on a

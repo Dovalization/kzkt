@@ -1,7 +1,7 @@
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { runWithUndoToast } from "@/components/canvas/undo-toast";
+import { runWithUndoToast, showNotReversed } from "@/components/canvas/undo-toast";
 import { toast } from "@/components/ui/toast";
 import { createDesignStore } from "@/design/store";
 
@@ -41,6 +41,34 @@ const spyOnToasts = () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("a toast for an edit that cannot be reversed", () => {
+  it.each([
+    [
+      { direction: "undo", editLabel: "named Orders", hasNext: true },
+      "Could not undo an edit",
+      'Not undone: "named Orders". Undo again for the edit before it.',
+    ],
+    [
+      { direction: "redo", editLabel: "named Orders", hasNext: true },
+      "Could not redo an edit",
+      'Not redone: "named Orders". Redo again for the edit after it.',
+    ],
+    [
+      { direction: "undo", editLabel: "named Orders", hasNext: false },
+      "Could not undo an edit",
+      'Not undone: "named Orders".',
+    ],
+  ] as const)(
+    "names the edit, and the way on where there is one: %o",
+    (edit, title, description) => {
+      const { add } = spyOnToasts();
+      showNotReversed(edit);
+
+      expect(add).toHaveBeenCalledWith({ title, description, type: "error" });
+    },
+  );
 });
 
 describe("a toast that offers to undo an edit", () => {
