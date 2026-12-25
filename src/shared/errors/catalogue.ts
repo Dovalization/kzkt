@@ -113,6 +113,12 @@ export const CATALOGUE = {
     writeNextStep: () => "Choose an empty repository.",
     actions: ["choose-repository"],
   },
+  /** A new branch that starts from no commit of the repository. */
+  "unrelated-history": {
+    writeReason: ({ branch }) => `${branch} has no commit in common with the repository.`,
+    writeNextStep: () => "Export the design file to keep it, then open the repository again.",
+    actions: ["export-design", "open-repository"],
+  },
   /** The branch moved while this browser had work of its own on it. */
   "versions-differ": {
     writeReason: () => "The repository has a version that this browser does not.",
