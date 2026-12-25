@@ -5,6 +5,7 @@ import {
   emptyWorkspace,
   expectEmptyWorkspace,
   locationDialog,
+  openElsewhere,
   waitForBoard,
 } from "./workspace";
 
@@ -97,11 +98,12 @@ test.describe("a visitor", () => {
 
     const other = await context.newPage();
     await other.goto(address);
+    await expect(openElsewhere(other)).toBeVisible();
+    await page.goto("/");
     await waitForBoard(other);
     expect(await firstNodeReplicas(other)).toBe(replicas);
     await other.close();
 
-    await page.goto("/");
     const continuePanel = page.locator("section").filter({
       has: page.getByRole("heading", { name: "Continue" }),
     });

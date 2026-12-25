@@ -121,6 +121,14 @@ describe("a link in a repository", () => {
     expect(await readChanges(workspace, OURS)).toEqual([]);
   });
 
+  it("is not in a commit of its own path either", async () => {
+    const { workspace, listHead } = await mount();
+    for (const path of ["linked.design.yaml", "borrowed/plan.design.yaml"]) {
+      expect(await commit(workspace, OURS, "One", AUTHOR, path)).toBeUndefined();
+    }
+    expect(await listHead()).toEqual(COMMITTED);
+  });
+
   it.each(["linked.design.yaml", "borrowed/plan.design.yaml", "borrowed/new.design.yaml"])(
     "takes no write, no move and no removal: %s",
     async (path) => {
@@ -134,6 +142,45 @@ describe("a link in a repository", () => {
       expect(await listWorkingPaths(workspace, NEXT)).toEqual([PLAN]);
       expect(await readFile(workspace, NEXT, PLAN)).toBe("title: Plan\n");
       expect(await readFile(workspace, OURS, "shop.design.yaml")).toBe("title: Shop\n");
+    },
+  );
+
+  it.each(["/", "..", "../..", "."])(
+    "in a folder, and up to %s, ends each step",
+    async (target) => {
+      const { workspace, disk } = await mount();
+      const toBlob = async (path: string, text: string, mode: string) => {
+        const oid = await git.writeBlob({ ...disk, blob: new TextEncoder().encode(text) });
+        return { path, oid, mode, type: "blob" as const };
+      };
+      const inside = [
+        await toBlob("in.design.yaml", "title: In\n", "100644"),
+        await toBlob("up", target, "120000"),
+      ];
+      const folder = await git.writeTree({ ...disk, tree: inside });
+      const top = await toBlob("shop.design.yaml", "title: Shop\n", "100644");
+      const tree = await git.writeTree({
+        ...disk,
+        tree: [top, { path: "folder", oid: folder, mode: "040000", type: "tree" }],
+      });
+      await git.commit({ ...disk, message: "Move", author: AUTHOR, tree });
+      await git.checkout({ ...disk, ref: "main", force: true });
+      const up = await disk.fs.promises.lstat(`/${OURS}/folder/up`);
+      expect(up.isSymbolicLink()).toBe(true);
+
+      const files = ["folder/in.design.yaml", "shop.design.yaml"];
+      expect((await listWorkingPaths(workspace, OURS)).sort()).toEqual(files);
+      expect(await readChanges(workspace, OURS)).toEqual([]);
+      await writeFile(workspace, OURS, "shop.design.yaml", "title: Two\n");
+      const ref = (await commit(workspace, OURS, "Change", AUTHOR)) ?? "";
+      expect((await git.listFiles({ ...disk, ref })).sort()).toEqual([
+        "folder/in.design.yaml",
+        "folder/up",
+        "shop.design.yaml",
+      ]);
+      expect(await removeRepository(workspace, OURS)).toBe(true);
+      expect(await readFile(workspace, NEXT, PLAN)).toBe("title: Plan\n");
+      expect(await readChanges(workspace, NEXT)).toEqual([]);
     },
   );
 

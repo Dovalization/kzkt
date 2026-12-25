@@ -19,10 +19,12 @@ import { readRemoteReachableOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./describe-changes";
-import { type DesignFile, parseDesignFile } from "./design-file";
+import { parseDesignFile } from "./design-file";
 import { useRepositoryBinding } from "./design-provider";
 import { components, registryVersion } from "./registry";
 import { useSolveInput } from "./solution-provider";
+
+import type { DesignFileContent } from "@/design/merge-beside";
 
 /**
  * What this design's repository holds, and what each commit did to the numbers.
@@ -44,7 +46,7 @@ import { useSolveInput } from "./solution-provider";
  * sat on "Reading it…" for ever. And a commit this version cannot parse is a
  * different fact from one that holds nothing.
  */
-type CommittedDesign = NonNullable<DesignFile>;
+type CommittedDesign = DesignFileContent;
 
 type Reading =
   | { kind: "read"; after: CommittedDesign; before: CommittedDesign | undefined }

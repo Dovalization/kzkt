@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 
 import { CommitLog } from "./commit-log";
 import { useRepositoryBinding } from "./design-provider";
+import { hasWorkUnderSwitch } from "./repository-snapshot";
 
 /**
  * What this design's repository holds, and nothing else: the commits, newest first. The controls are on
@@ -19,7 +20,8 @@ export function HistoryPanel() {
   const repository = useRepositoryBinding();
   if (!repository) return null;
 
-  const { state, branch, designOn, changes } = repository.snapshot;
+  const { state, branch, designOn } = repository.snapshot;
+  const isHeldBack = hasWorkUnderSwitch(repository.snapshot);
 
   if (state === "absent") {
     return (
@@ -45,14 +47,14 @@ export function HistoryPanel() {
                 key={each}
                 variant="outline"
                 size="sm"
-                disabled={changes.length > 0}
+                disabled={isHeldBack}
                 onClick={() => void repository.switchTo(each)}
               >
                 <GitBranch aria-hidden data-icon="inline-start" />
                 {each}
               </Button>
             ))}
-            {changes.length > 0 && (
+            {isHeldBack && (
               <p className="text-xs leading-snug text-muted-foreground">
                 Commit first — moving branches rewrites these files, the way{" "}
                 <span className="font-mono">git checkout</span> does.
