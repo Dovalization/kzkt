@@ -194,9 +194,6 @@
     "src/components/canvas/canvas-header.tsx": {
       "measure": 1
     },
-    "src/components/canvas/commit-log.tsx": {
-      "sinceThen": 1
-    },
     "src/components/canvas/component-palette.tsx": {
       "byCategory": 1,
       "byUse": 1,
