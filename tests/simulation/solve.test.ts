@@ -352,6 +352,20 @@ describe("saturation", () => {
     expect(result.nodes.api?.status).toBe("down");
   });
 
+  it("does not read a fleet as down while its scaler runs a replica", () => {
+    const declaredAtZero = chain({ api: 0, db: 1 });
+    const design: Design = {
+      ...declaredAtZero,
+      nodes: declaredAtZero.nodes.map((node) =>
+        node.id === "api" ? { ...node, autoscale: { maxReplicas: 8 } } : node,
+      ),
+    };
+    const api = solve(at(1, design), components).nodes.api;
+
+    expect(api?.throughputRps).toBeGreaterThan(0);
+    expect(api?.status).toBe("healthy");
+  });
+
   it("caps a saturated node's latency at its own queue's drain time", () => {
     // A bounded queue cannot hold more wait than it takes to drain: 18ms of
     // service plus 1,024 declared slots at 12,000 rps, plus the wait for one of

@@ -193,7 +193,7 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 
 | Status      | Condition                                          | Word on the legend |
 | ----------- | -------------------------------------------------- | ------------------ |
-| `down`      | has a ceiling and zero replicas                    | Down               |
+| `down`      | has a ceiling and runs zero replicas               | Down               |
 | `idle`      | offered nothing                                    | No traffic         |
 | `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
 | `saturated` | ρ ≥ 1                                              | Saturated          |
@@ -979,7 +979,7 @@ in `docs/evidence/scope-simulation-audit.md`, which also holds the options and t
 for each one that moves a solver number. The standing rule is that a solver number move is
 signed off before it lands. Of the 64 items, 28 have a repair, and the repair of item 12 was
 declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
-sized items 16, 21, 26 and 33 again. Items 26, 33 and 43 each have a repair for one of their
+sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
 forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
@@ -1354,7 +1354,7 @@ forms.
     consequence of assumption 5. The next step, after the opening, is a shed threshold in the
     event simulation, so that these rows test the board against its own declaration. Open.
 
-41. Two figures of a node at zero replicas do not agree with what it does — §1.5.
+41. A node that answers nothing still gives a p99 and a queue time — §1.5.
 
     A fixed fleet at zero replicas answers no requests, but it still gives a p99 and a queue time.
     The walk reads the wait of the requests that the node answers. There are none, so the figures
@@ -1365,11 +1365,12 @@ forms.
     The UI shows a muted "—" for these figures (UI.md §8.12). A repair stops the solver output of
     them. That moves a solver number, so it needs a sign-off and a parity record.
 
-    A fleet with a scaler at zero replicas reads `down`, but it answers. The scaler runs 1
-    replica, and the status reads the replicas of the design. At zero replicas, `orders` in
-    `checkout.fan-out` runs 1 replica and answers all of its 1,200 rps at 40% utilisation, but it
-    reads `down`. With 1 replica, the same figures read `healthy`. Found on 2026-12-21, in a
-    look at the health card. Open.
+    ~~A fleet with a scaler, declared at zero replicas, reads `down` while it answers.~~ **Fixed**,
+    on 2026-12-25. The status read the replicas of the design, and the scaler runs others. At zero
+    replicas, `orders` in `checkout.fan-out` runs 1 replica and answers all of its 1,200 rps at 40%
+    utilisation. It read `down`, and it now reads `healthy`, as with 1 replica. A fleet of zero with
+    no scaler still reads `down`. Found on 2026-12-21, in a look at the health card. The first half
+    is open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from

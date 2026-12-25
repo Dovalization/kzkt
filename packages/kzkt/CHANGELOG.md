@@ -100,6 +100,9 @@ rule fires on says so here, because a build can go red with no change to the des
   latency read it as a call that takes no time, so a full service could look healthy to its caller.
   The figures are now those of the same call with no timeout. The rules agree: "Retries with no
   timeout" fires on a `timeoutMs` of 0, so `kzkt check` can fail where it passed before.
+- **A fleet with a scaler that is declared at 0 replicas is not `down` while it answers.** Its status
+  now comes from the replicas that the scaler runs. A rule that asks for a status can change its
+  answer for such a node.
 
 ## 0.3.0 (2026-12-16)
 

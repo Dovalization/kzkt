@@ -117,8 +117,7 @@ export interface LastIterationNode {
 }
 
 export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): NodeState["status"] => {
-  const { offeredRps, utilisation, resolved } = settled;
-  const { replicas } = settled.node;
+  const { offeredRps, utilisation, resolved, replicas } = settled;
 
   const hasCapacity = resolved.replicaCapacityRps > 0;
 
