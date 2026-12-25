@@ -18,6 +18,7 @@ import {
   mixLight,
   type StopSubjects,
   TEXT_SIDE,
+  toHeroBarOffset,
   toShadeBackground,
   toStopSubject,
 } from "./landing-frames";
@@ -89,6 +90,8 @@ interface Move {
   toLight: BoardLight;
   fromTraffic: number;
   toTraffic: number;
+  fromBarOffset: number;
+  toBarOffset: number;
   cue: Cue;
 }
 
@@ -120,6 +123,8 @@ const getStopDesign = (
 ): Design =>
   (stop === 2 ? story?.replicas?.design : stop === 3 ? story?.capacity?.design : undefined) ??
   example.design;
+
+const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 const findSubjects = (
   example: LandingExample,
@@ -205,6 +210,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
     camera: undefined as Camera | undefined,
     light: undefined as BoardLight | undefined,
     traffic: CALM_TRAFFIC,
+    barOffset: 0,
     size: "",
     subjects: undefined as StopSubjects | undefined,
     shown: 0,
@@ -285,6 +291,8 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
         toLight: lightFor(stop, input),
         fromTraffic: state.traffic,
         toTraffic: stop === 0 ? CALM_TRAFFIC : STORM_TRAFFIC,
+        fromBarOffset: state.barOffset,
+        toBarOffset: stop === 0 ? toHeroBarOffset(input.heroBottomPosition) : 0,
         cue,
       };
       const back = state.layers[state.front];
@@ -350,6 +358,7 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       const elapsed = move.durationMs === 0 ? 1 : (now - move.startedAt) / move.durationMs;
       const share = toEased(elapsed);
       const camera = mixCamera(move.fromCamera, move.toCamera, share);
+      state.barOffset = mix(move.fromBarOffset, move.toBarOffset, share);
       const light = mixLight(move.fromLight, move.toLight, share);
       const rawTraffic = move.fromTraffic + (move.toTraffic - move.fromTraffic) * share;
       const traffic = Math.round(rawTraffic / TRAFFIC_STEP) * TRAFFIC_STEP;
@@ -383,7 +392,10 @@ export function LandingScroll({ example, hero, ending }: LandingScrollProps) {
       const header = document.querySelector<HTMLElement>('[data-landing="header"]');
       if (header) header.style.opacity = window.scrollY > input.screen.height * 0.4 ? "1" : "0";
       const bar = stageRef.current?.querySelector<HTMLElement>('[data-landing="bar"]');
-      if (bar) bar.style.opacity = DEMO_STOPS.some((each) => each === move.stop) ? "1" : "0";
+      if (bar) {
+        bar.style.opacity = move.stop === END_STOP_INDEX ? "0" : "1";
+        bar.style.transform = `translateY(${state.barOffset.toFixed(1)}px)`;
+      }
     };
 
     loop.frame = requestAnimationFrame(handleFrame);

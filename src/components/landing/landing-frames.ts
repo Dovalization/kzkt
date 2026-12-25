@@ -15,6 +15,12 @@ const NARROW_PX = 760;
 const HEADER_PX = 56;
 const BAR_TOP_PX = HEADER_PX + 16;
 const BAR_HEIGHT_PX = 56;
+/** Under the hero, the bar stands this far below its text, over the board. */
+const HERO_BAR_GAP_PX = 16;
+/** How far the bar moves down from its place at the top to stand under the hero's text. */
+export const toHeroBarOffset = (heroBottomPosition: number): number =>
+  heroBottomPosition + HERO_BAR_GAP_PX - BAR_TOP_PX;
+
 /** Where the traffic bar sits, as a style: the frames below are measured from it. */
 export const BAR_STYLE = { top: BAR_TOP_PX, height: BAR_HEIGHT_PX };
 /** The opening starts below the fixed header. */
@@ -75,7 +81,12 @@ export const toBoardArea = ({
   const { width, height } = screen;
   const column = toColumn(width, height);
   if (stop === 0)
-    return { left: 24, top: heroBottomPosition + 24, right: width - 24, bottom: height - 24 };
+    return {
+      left: 24,
+      top: heroBottomPosition + HERO_BAR_GAP_PX + BAR_HEIGHT_PX + 24,
+      right: width - 24,
+      bottom: height - 24,
+    };
   if (stop === END_STOP_INDEX) return { left: 24, top: 24, right: width - 24, bottom: height - 24 };
   if (column.isNarrow) {
     return {
