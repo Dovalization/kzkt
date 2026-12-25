@@ -45,7 +45,13 @@ export class StandInWorker {
     return this.requests.filter((each) => !this.replied.has(each.id));
   }
 
-  fail(): void {
-    this.onerror?.(new ErrorEvent("error", { message: "stand-in failure" }));
+  /**
+   * It reports the error also after `terminate`, as Chromium does for a worker that ends while it
+   * still loads.
+   */
+  fail(): ErrorEvent {
+    const event = new ErrorEvent("error", { message: "stand-in failure", cancelable: true });
+    this.onerror?.(event);
+    return event;
   }
 }

@@ -218,3 +218,31 @@ describe("the traffic the gate runs at", () => {
     ).toThrow(/`black-friday`.*does not declare/);
   });
 });
+
+describe("a profile that states its own mix", () => {
+  const outcomeOf = (designText: string) => {
+    const outcome = checkDesign(
+      { ...sourceFor("checkout.fan-out"), designText },
+      { components: COMPONENT_REGISTRY, rules: RULES, gateProfiles: ["peak"] },
+    );
+    if (outcome.kind !== "checked") throw new Error(outcome.reason);
+    return outcome.profiles[0]?.findings;
+  };
+
+  const PROFILES =
+    "workload:\n  profiles:\n    idle:\n      label: Idle\n      rps: 1\n    peak:\n      label: Peak\n      rps: 12000\n";
+  const OWN_MIX =
+    "      requestClasses:\n        browse:\n          traffic:\n            share: 0\n        orders:\n          traffic:\n            share: 1\n";
+
+  it("is run with that mix, and not with the declared one", () => {
+    const text = sourceFor("checkout.fan-out").designText;
+    const declared = text.replace(/^workload:\n/m, PROFILES);
+    const overridden = text.replace(/^workload:\n/m, `${PROFILES}${OWN_MIX}`);
+    const statedInTheWorkload = declared
+      .replace("share: 0.65", "share: 0")
+      .replace("share: 0.35", "share: 1");
+
+    expect(outcomeOf(overridden)).toEqual(outcomeOf(statedInTheWorkload));
+    expect(outcomeOf(overridden)).not.toEqual(outcomeOf(declared));
+  });
+});

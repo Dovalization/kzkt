@@ -14,6 +14,7 @@ import {
   REFRESH_WINDOW_MS,
   shouldRefresh,
   toCredential,
+  toKeptConnections,
   withConnection,
   withCredential,
   withoutConnection,
@@ -262,6 +263,16 @@ describe("the connection a sign-in establishes", () => {
 
   it("is nothing when the gitProvider issued no token", () => {
     expect(buildSignInConnection("github", {}, "github.com")).toBeUndefined();
+  });
+});
+
+describe("what a new sign-in keeps of the session before it", () => {
+  it("is what the person added, and not the connection of the last sign-in", () => {
+    const added = connection({ source: "connect", gitProvider: "gitlab", host: "gitlab.com" });
+
+    expect(
+      toKeptConnections({ "github:github.com": connection({ source: "sign-in" }), added }),
+    ).toEqual({ added });
   });
 });
 

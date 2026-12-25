@@ -119,6 +119,13 @@ describe("two edges that make the same call", () => {
     expect(inShares(0.8)).toEqual(["one", "two"]);
   });
 
+  it("fires where the shares add up to more than one call for one class only", () => {
+    const trafficShare = { byRequestClass: { reads: 0.8, writes: 0.3 } };
+    const calls = withCalls(call("one", { trafficShare }), call("two", { trafficShare }));
+
+    expect(evaluate(calls).edgeIds).toEqual(["one", "two"]);
+  });
+
   it("clears with one edge at a fan-out of 2, which puts the same load on the target", () => {
     const drawnTwice = evaluate(withCalls(call("one"), call("two"))).solution;
     const fannedOut = evaluate(withCalls(call("one", { fanout: 2 })));

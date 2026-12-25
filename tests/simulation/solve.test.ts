@@ -2222,7 +2222,7 @@ describe("param overrides", () => {
     const baselineOwn = (baseline.nodes.api?.latencyP99Ms ?? 0) - baselineDb;
     const doubledOwn = (doubled.nodes.api?.latencyP99Ms ?? 0) - doubledDb;
     // p99 scales by the same 2× the param moved p50, and utilisation — and so
-    // queueingFactor — is unchanged, so api's own latency exactly doubles.
+    // the stretch factor — is unchanged, so api's own latency exactly doubles.
     expect(doubledOwn).toBeCloseTo(baselineOwn * 2, 6);
 
     expect(doubled.nodes.api?.utilisation).toBeCloseTo(baseline.nodes.api?.utilisation ?? -1, 6);
