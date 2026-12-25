@@ -151,9 +151,6 @@
       "callbackUrl": 1,
       "connectionsWith": 1
     },
-    "src/app/error.tsx": {
-      "whatAReloadDoes": 1
-    },
     "src/board/arrange.ts": {
       "landedAt": 1
     },
@@ -500,12 +497,6 @@
     },
     "src/app/designs/page.tsx": {
       "DesignsPage": 2
-    },
-    "src/app/error.tsx": {
-      "ErrorPage": 1
-    },
-    "src/app/not-found.tsx": {
-      "NotFound": 2
     },
     "src/app/sign-in/page.tsx": {
       "SignInPage": 2

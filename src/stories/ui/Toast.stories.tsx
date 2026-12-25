@@ -2,6 +2,8 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/ui/button";
 import { toast, Toaster, toNamedMessage } from "@/components/ui/toast";
+import { showFailure } from "@/components/workspace/show-failure";
+import { toAppError } from "@/shared/errors/to-app-error";
 
 import { type BrowserInput, importBrowserInput, waitUntilStill } from "../canvas/real-pointer";
 
@@ -110,6 +112,25 @@ export const Failure: Story = {
 export const TitleOnly: Story = {
   render: () => <span />,
   play: () => show({ title: "Could not commit", type: "error" }),
+};
+
+/** A tab from before a deployment asks for a part of the app that is gone, at its first sync. */
+export const ANewVersionAtTheFirstSync: Story = {
+  render: () => <span />,
+  play: async () => {
+    const missingPart = Object.assign(new Error("Loading chunk 412 failed."), {
+      name: "ChunkLoadError",
+    });
+    showFailure({ title: "Could not sync", error: toAppError(missingPart) });
+    await waitFor(() => {
+      const [newest] = document.querySelectorAll<HTMLElement>("[data-slot=toast]");
+      void expect(newest && getComputedStyle(newest).opacity).toBe("1");
+    });
+    const [newest] = document.querySelectorAll<HTMLElement>("[data-slot=toast]");
+    const card = within(newest as HTMLElement);
+    await expect(card.getByText("A new version is available.")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Reload" })).toBeVisible();
+  },
 };
 
 export const LongButton: Story = {

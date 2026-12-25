@@ -50,6 +50,38 @@ describe("an error that this app did not throw", () => {
       "storage-full",
       undefined,
     ],
+    [
+      "a part of the app that Turbopack cannot load",
+      new Error(
+        "Failed to load chunk /_next/static/chunks/0dcb8fbb7c502475.js from module 85536: ChunkLoadError",
+      ),
+      "app-updated",
+      undefined,
+    ],
+    [
+      "a part of the app that webpack cannot load",
+      Object.assign(new Error("Loading chunk 412 failed."), { name: "ChunkLoadError" }),
+      "app-updated",
+      undefined,
+    ],
+    [
+      "a module that Chrome cannot import",
+      new TypeError("Failed to fetch dynamically imported module: https://example.test/_next/a.js"),
+      "app-updated",
+      undefined,
+    ],
+    [
+      "a module that Firefox cannot import",
+      new TypeError("error loading dynamically imported module: https://example.test/_next/a.js"),
+      "app-updated",
+      undefined,
+    ],
+    [
+      "a module that Safari cannot import",
+      new TypeError("Importing a module script failed."),
+      "app-updated",
+      undefined,
+    ],
     ["a file system error", fileSystemError("EIO"), "storage-failed", "EIO: /designs"],
     [
       "a closed database",
