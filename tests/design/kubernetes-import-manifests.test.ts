@@ -368,6 +368,20 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
     });
   });
 
+  it("marks the component where the image has a product only in its name, and not where it is one", () => {
+    const read = (image: string) =>
+      importManifests(
+        createIdFactory(),
+        ORDERS_DB.replace("image: postgres:16", `image: ${image}`),
+      ).design.nodes.find(({ componentId }) => componentId === "sql-store")?.provenance;
+
+    expect(read("postgres:16")).toEqual({ replicas: { source: "derived" } });
+    expect(read("example/postgres-exporter:1")).toEqual({
+      componentId: { source: "assumed" },
+      replicas: { source: "derived" },
+    });
+  });
+
   it("makes a call between two services synchronous, and marks the mode as assumed", () => {
     const design = imported(service("frontend", { CART_ADDR: "cart:8080" }), service("cart"));
 

@@ -227,8 +227,7 @@ export function importManifests(
       replicas: workload.spec.replicas ?? 1,
       label: workload.metadata.name,
       provenance: {
-        // The default of a Deployment is a guess. A component that an image names is not.
-        ...(component.role === "service" ? { componentId: ASSUMED } : {}),
+        ...(component.isAssumed ? { componentId: ASSUMED } : {}),
         replicas: { source: "derived" },
       },
     });
