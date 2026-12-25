@@ -1,6 +1,10 @@
 import { toCanonicalJson } from "kzkt/design/canonical-form";
 
-import { getRequestClassValue, getRequestClassValueOr } from "../solver/by-request-class";
+import {
+  getRequestClassValue,
+  getRequestClassValueOr,
+  getTimeoutMs,
+} from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -23,7 +27,7 @@ const toCallKey = (edge: Edge, requestClassIds: readonly string[]): string =>
       id: requestClassId,
       fanout: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
       trafficShare: getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1),
-      timeoutMs: getRequestClassValue(edge.timeoutMs, requestClassId),
+      timeoutMs: getTimeoutMs(edge.timeoutMs, requestClassId),
       retry: getRequestClassValue(edge.retry, requestClassId),
     })),
     networkMs: edge.networkMs ?? 0,

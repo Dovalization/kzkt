@@ -57,6 +57,11 @@ const withCalls = (...calls: Edge[]): Design => ({
 });
 
 describe("two edges that make the same call", () => {
+  it("fires where one of them has a timeout of 0, which is no timeout", () => {
+    const { edgeIds } = evaluate(withCalls(call("first", { timeoutMs: 0 }), call("second")));
+    expect(edgeIds).toEqual(["first", "second"]);
+  });
+
   it("fires on a copied edge of a starter, whose target gets the call twice", () => {
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should hold checkout.fan-out");

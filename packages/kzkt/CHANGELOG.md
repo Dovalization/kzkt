@@ -96,6 +96,10 @@ rule fires on says so here, because a build can go red with no change to the des
   wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
 - **"Load never settles" names the store whose copies are full.** It left out the work that a write
   puts on each copy, so it could name a node that was not busy.
+- **A `timeoutMs` of 0 or less is no timeout everywhere.** The error rate read it so, and the
+  latency read it as a call that takes no time, so a full service could look healthy to its caller.
+  The figures are now those of the same call with no timeout. The rules agree: "Retries with no
+  timeout" fires on a `timeoutMs` of 0, so `kzkt check` can fail where it passed before.
 
 ## 0.3.0 (2026-12-16)
 
