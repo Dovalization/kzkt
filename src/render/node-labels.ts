@@ -1,6 +1,7 @@
 import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
+import { ZOOM_RANGE } from "@/board/camera";
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { buildBodyRows, getMeterReading, ROWS } from "@/board/node-figures";
 import { getLabelPoint, LABEL_WIDTH, NAME_LINE_HEIGHT } from "@/board/node-geometry";
@@ -202,6 +203,14 @@ export const renderLabels = (
     });
 
     const { position } = renderable;
+    // Smaller than the board lets anyone zoom, which only a watched board draws, the floored text
+    // would be wider than its card: the card keeps its shape and its icon and says nothing.
+    if (projector.getScaleAt(position) < ZOOM_RANGE.min) {
+      getTexts(labels).forEach((text) => {
+        text.visible = false;
+      });
+      return;
+    }
     // Floored, so text on a node at the far end of a zoomed-out board stays legible
     // rather than collapsing into a smear.
     const scale = Math.max(0.35, projector.getScaleAt(position));

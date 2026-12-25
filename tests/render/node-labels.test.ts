@@ -194,3 +194,35 @@ describe("a card's words under the light", () => {
     texts.forEach((text) => expect(text.alpha).toBeCloseTo(0.4));
   });
 });
+
+describe("a card drawn smaller than the board can zoom to", () => {
+  const renderAt = (zoom: number) => {
+    const pool = new Map<string, NodeLabels>();
+    const node: RenderableNode = {
+      id: "api",
+      position: { x: 0, y: 0 },
+      label: undefined,
+      component: COMPONENT_REGISTRY.get("app-server"),
+      replicas: 2,
+      nominalRps: 6000,
+      autoscales: false,
+      state: buildState({}),
+    };
+    const projector = buildProjector({ ...DEFAULT_CAMERA, zoom }, { width: 1600, height: 1000 });
+    renderLabels(() => new Container(), pool, projector, [node], "shape", true);
+    const labels = pool.get("api");
+    return labels ? [labels.label, labels.headline, labels.headlineCaption] : [];
+  };
+
+  it("says nothing, so its name and figure do not spill over its shape", () => {
+    const texts = renderAt(0.2);
+    expect(texts.length).toBe(3);
+    texts.forEach((text) => expect(text.visible).toBe(false));
+  });
+
+  it("keeps its name and figure at the smallest zoom the board allows", () => {
+    const texts = renderAt(0.3);
+    expect(texts.length).toBe(3);
+    texts.forEach((text) => expect(text.visible).toBe(true));
+  });
+});
