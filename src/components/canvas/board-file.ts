@@ -6,6 +6,7 @@ import type { DesignFile } from "./design-file";
 import type { UnwrittenEdits } from "./unwritten-edits";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
+import type { FileSlip } from "kzkt/design/format/slips";
 
 export interface BoardFile {
   /** Reads the file, which counts as the one that the board has from here on. */
@@ -19,12 +20,18 @@ export interface BoardFile {
   writeUnwritten: () => Promise<void>;
 }
 
+interface BoardFileOptions {
+  unwritten: UnwrittenEdits;
+  readBranch: () => string;
+  /** Called with the lines that nothing reads, of each file that goes on the board. */
+  onSlips: (slips: readonly FileSlip[]) => void;
+}
+
 /** The file of the design on the board, as one binding reads and writes it. */
 export const createBoardFile = (
   store: DesignStore,
   { workspaceId, repositoryId, designPath }: RepositoryHome,
-  unwritten: UnwrittenEdits,
-  readBranch: () => string,
+  { unwritten, readBranch, onSlips }: BoardFileOptions,
 ): BoardFile => {
   /** The text as this binding last read or wrote it. */
   const known = { text: undefined as string | undefined };
@@ -36,7 +43,9 @@ export const createBoardFile = (
 
   const load: BoardFile["load"] = async (toBoard = (file) => file) => {
     const file = parseDesignFile(await read());
-    if (file !== undefined) unwritten.load(toBoard(file));
+    if (file === undefined) return;
+    onSlips(file.slips);
+    unwritten.load(toBoard(file));
   };
 
   /**
@@ -50,7 +59,9 @@ export const createBoardFile = (
     known.text = text;
     const { design, workload } = store.getState();
     const file = parseDesignFile(text);
-    if (file !== undefined && text !== buildDesignFile(design, workload)) unwritten.load(file);
+    if (file === undefined || text === buildDesignFile(design, workload)) return;
+    onSlips(file.slips);
+    unwritten.load(file);
   };
 
   const write = async (): Promise<void> => {
