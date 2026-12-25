@@ -1,4 +1,8 @@
-import { getDependencyMapping, getMessagingOperation } from "./component-mapping";
+import {
+  type DependencyMapping,
+  getDependencyMapping,
+  getMessagingOperation,
+} from "./component-mapping";
 import { buildInvocationsByService } from "./edges";
 
 import type { OtelSpan } from "./trace";
@@ -43,17 +47,30 @@ export interface InferDependenciesResult {
   skipped: string[];
 }
 
-const DB_TARGET_NAME_ATTRIBUTES = ["server.address", "net.peer.name"];
-const MESSAGING_TARGET_NAME_ATTRIBUTE = "messaging.destination.name";
+const HOST_ATTRIBUTES = ["server.address", "net.peer.name"];
+const DESTINATION_ATTRIBUTE = "messaging.destination.name";
 
 /**
- * Which instance a dependency call names — a hostname, or a topic for
- * messaging. Absent is common rather than a parse failure: the dependency
- * still gets a node, keyed on `system` alone.
+ * RabbitMQ has two names for one way: a producer writes `{exchange}:{routing key}`, and a consumer
+ * adds `:{queue}`. Two nodes would then have no edge between them, so its broker stays one node.
+ * https://opentelemetry.io/docs/specs/semconv/messaging/rabbitmq/
  */
-const getSpanTargetName = (attributes: Readonly<Record<string, string>>): string | undefined =>
-  DB_TARGET_NAME_ATTRIBUTES.map((key) => attributes[key]).find((value) => value !== undefined) ??
-  attributes[MESSAGING_TARGET_NAME_ATTRIBUTE];
+const SYSTEM_WITH_TWO_NAMES = "rabbitmq";
+
+/**
+ * Which instance a dependency call names: the host of a store, or the topic of a message, because a
+ * broker holds more than one topic and a consumer reads only its own. Absent is common rather than
+ * a parse failure: the dependency still gets a node, keyed on `system` alone.
+ */
+const getSpanTargetName = (
+  { kind, system }: DependencyMapping,
+  attributes: Readonly<Record<string, string>>,
+): string | undefined => {
+  const host = HOST_ATTRIBUTES.map((key) => attributes[key]).find((value) => value !== undefined);
+  const destination = attributes[DESTINATION_ATTRIBUTE];
+  const isNamedByDestination = kind === "messaging" && system !== SYSTEM_WITH_TWO_NAMES;
+  return isNamedByDestination ? (destination ?? host) : (host ?? destination);
+};
 
 const buildDependencyKey = (system: string, targetName: string | undefined): string =>
   targetName ? `${system}:${targetName}` : system;
@@ -90,7 +107,7 @@ export const buildSpanDependencyKey = (span: OtelSpan): string | undefined => {
   const mapping = getDependencyMapping(span.attributes);
   return mapping?.componentId === undefined
     ? undefined
-    : buildDependencyKey(mapping.system, getSpanTargetName(span.attributes));
+    : buildDependencyKey(mapping.system, getSpanTargetName(mapping, span.attributes));
 };
 
 /** What the spans of one service say about one dependency. */
@@ -132,7 +149,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
       return;
     }
 
-    const targetName = getSpanTargetName(span.attributes);
+    const targetName = getSpanTargetName(mapping, span.attributes);
     const key = buildDependencyKey(mapping.system, targetName);
 
     if (!dependenciesByKey.has(key)) {

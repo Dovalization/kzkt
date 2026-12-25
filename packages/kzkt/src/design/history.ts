@@ -39,7 +39,7 @@ export type Command =
   | { op: "removeNode"; nodeId: string }
   /**
    * A different component for the same node. It removes no setting: the reducer
-   * never reads the registry, so `toComponentChange` does that.
+   * never reads the registry, so `toComponentChange` does that, and takes the names of lost ports away.
    */
   | { op: "setComponent"; nodeId: string; component: string }
   | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
@@ -107,8 +107,8 @@ export type Command =
   | { op: "setEdgeRoute"; edgeId: string; route: EdgeRoute }
   | { op: "unsetEdgeRoute"; edgeId: string }
   /**
-   * Swap an edge's ends. **Its own inverse**, which is the cheapest entry the
-   * inverse table can have.
+   * Swap an edge's ends. **Its own inverse** where the ends name no port and rest
+   * on nothing. Otherwise the inverse puts those back too.
    *
    * The port keys are dropped rather than swapped: they named a port chosen for
    * one direction, both are optional, and a reversed edge pointing at a port

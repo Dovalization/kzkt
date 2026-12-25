@@ -211,7 +211,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *    latency saturates, loss grows.
  *
  * **Congestion stopped assuming one server (2026-09-01), and this is the
- * largest move this file has ever taken.** `queueingFactor` was `1/(1−ρ)` —
+ * largest move this file has ever taken.** The factor was `1/(1−ρ)` —
  * the M/M/1 wait, which is the wait for a queue with ONE server. Every
  * component in the registry holds 15 to 200 requests at once by its own
  * arithmetic (`replicaCapacityRps × p50`, Little's Law at capacity), and at that

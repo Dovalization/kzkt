@@ -11,6 +11,7 @@ import { FixAction, getFixLabel } from "@/components/canvas/fix-action";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import type { Design } from "kzkt/design/design";
+import type { Finding } from "kzkt/simulation/output";
 
 /** What the board offers for a finding: a fix to preview, a figure to give, or nothing. */
 
@@ -65,6 +66,51 @@ function Crossing() {
   );
 }
 
+const loop: Design = {
+  title: "A loop with no end",
+  nodes: [
+    { id: "client", componentId: "client", label: "Shoppers", replicas: 1 },
+    { id: "billing", componentId: "external-api", label: "Billing", replicas: 1 },
+    { id: "webhooks", componentId: "external-api", label: "Webhooks", replicas: 1 },
+  ],
+  edges: [
+    {
+      id: "client-billing",
+      from: { nodeId: "client" },
+      to: { nodeId: "billing" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "billing-webhooks",
+      from: { nodeId: "billing" },
+      to: { nodeId: "webhooks" },
+      mode: "async",
+      fanout: 2,
+    },
+    {
+      id: "webhooks-billing",
+      from: { nodeId: "webhooks" },
+      to: { nodeId: "billing" },
+      mode: "async",
+      fanout: 1,
+    },
+  ],
+};
+
+function NeverSettles() {
+  const finding = useFindings().find((each) => each.ruleId === "solve.did-not-converge");
+  const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
+  const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
+  return (
+    <>
+      <output aria-label="selected">{selected}</output>
+      <output aria-label="nodes">{nodes}</output>
+      {finding && <FixAction finding={finding} rule={undefined} />}
+    </>
+  );
+}
+
 describe("the board's help with a finding", () => {
   it("leads to the first edge with no network time, and changes nothing", async () => {
     render(
@@ -90,10 +136,44 @@ describe("the board's help with a finding", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("leads to the rate limit of the busiest node of a loop that never settles, and changes nothing", async () => {
+    render(
+      <CanvasProviders
+        scene={{
+          name: "design",
+          design: { id: "design-id", design: loop, workload: buildDefaultWorkload("client") },
+        }}
+      >
+        <NeverSettles />
+      </CanvasProviders>,
+    );
+    const nodesBefore = screen.getByLabelText("nodes").textContent;
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Set a rate limit on (Billing|Webhooks)$/ }),
+    );
+
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^(billing|webhooks)$/);
+    expect(screen.getByLabelText("nodes").textContent).toBe(nodesBefore);
+  });
+
   it("has words for each rule with help, and none for a rule or a solver finding without", () => {
-    expect(getFixLabel(ruleFor(CROSSING))).toBe("Set network time");
-    expect(getFixLabel(ruleFor("retry.storm"))).toBe("Preview fix");
-    expect(getFixLabel(ruleFor("queue.no-consumer"))).toBeUndefined();
-    expect(getFixLabel(undefined)).toBeUndefined();
+    const findingOf = (ruleId: string): Finding => ({
+      ruleId,
+      severity: "error",
+      subjects: [],
+      title: "",
+      message: "",
+      meaning: "",
+      howToFix: "",
+    });
+
+    expect(getFixLabel(ruleFor(CROSSING), findingOf(CROSSING))).toBe("Set network time");
+    expect(getFixLabel(ruleFor("retry.storm"), findingOf("retry.storm"))).toBe("Preview fix");
+    expect(
+      getFixLabel(ruleFor("queue.no-consumer"), findingOf("queue.no-consumer")),
+    ).toBeUndefined();
+    expect(getFixLabel(undefined, findingOf("solve.oscillates"))).toBeUndefined();
+    expect(getFixLabel(undefined, findingOf("solve.did-not-converge"))).toBe("Set a rate limit");
   });
 });

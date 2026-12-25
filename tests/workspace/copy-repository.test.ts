@@ -60,6 +60,16 @@ describe("a copy of a repository between the stores of this browser", () => {
     ).rejects.toThrow();
   });
 
+  it("refuses a repository that the other store holds, and keeps what is there", async () => {
+    await createSharedDesign("local-held", "held");
+    await initRepository(ACCOUNT, "local-held");
+    await writeFile(ACCOUNT, "local-held", "kept.design.yaml", "title: kept\n");
+
+    await expect(copyToAccount("local-held")).rejects.toThrow("in that store already");
+
+    expect(await readFile(ACCOUNT, "local-held", "kept.design.yaml")).toBe("title: kept\n");
+  });
+
   it("refuses a repository with a remote", async () => {
     const origin = { gitProvider: "github", host: "github.com", projectPath: "ada/designs" };
     const cloneId = toRepositoryId(origin);
