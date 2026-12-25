@@ -16,6 +16,7 @@ import {
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
+import { toIdOrder } from "./id-order";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
@@ -44,7 +45,8 @@ export function solve(
   declaredInput: SolveInput,
   { components, from = "calm", work }: SolveOptions,
 ): SolveResult {
-  const { input, boundedValues } = clampSolveInput(declaredInput, components);
+  const { input: boundedInput, boundedValues } = clampSolveInput(declaredInput, components);
+  const input = { ...boundedInput, design: toIdOrder(boundedInput.design) };
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
@@ -53,7 +55,7 @@ export function solve(
   );
   const entries = getEntryRates(input, declaredIndex);
   const unreached = findUnreachedRequestClassIds(input, declaredIndex);
-  const unknownRequestClassValues = findUnknownRequestClassValues(input, components);
+  const unknownRequestClassValues = findUnknownRequestClassValues(boundedInput, components);
   const requestClassIds = toRequestClassIds(input);
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);

@@ -37,8 +37,9 @@ registry lookup of its own (invariant 1). In order:
    `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
    or a finding that names the value.
-1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
-   registry and its own sparse params; index edges by source; mark which edges a caller waits
+1. **Index the design** — `design-index.ts`. Read the nodes and the edges in the order of their
+   ids (`id-order.ts`, _2026-12-25_), so the order in the file changes no figure. Resolve every
+   node's capacity against the registry and its own sparse params; index edges by source; mark which edges a caller waits
    on (`sync`, or `async` with `awaited`); collect the write request classes.
 2. **Entry rates** — where each workload request class enters and at what rate, scaled by the
    traffic factor. `workload.ts`.
@@ -978,7 +979,8 @@ in `docs/evidence/scope-simulation-audit.md`, which also holds the options and t
 for each one that moves a solver number. The standing rule is that a solver number move is
 signed off before it lands. Of the 64 items, 25 have a repair, and the repair of item 12 was
 declined. The other 38 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
-sized items 16, 21, 26 and 33 again. Items 26 and 33 each have a repair for one of their forms.
+sized items 16, 21, 26 and 33 again. Items 26, 33 and 43 each have a repair for one of their
+forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1400,23 +1402,22 @@ probes and the prototypes are kept outside the repository.
     event simulation. With 2 attempts the chain recovers in both. A design with a wait cycle keeps
     the start at 20 times, because the one sweep needs an order of the callers. Item 65 is open.
 
-43. The order of the nodes in the file decides which of two callers gets the room in a full shared
-    pool — §1.7. A client sends half of its traffic to `a` and half to `b`, with 16 threads each. Both
-    call `c`, with 8 threads. At 400 rps, `a` serves 36 rps at a p50 of 14.5 s, and `b` serves 183
-    rps at a p50 of 2.9 s. Swap `a` and `b` in `design.nodes`, and the figures swap. In truth the
-    split is even. The shared wait runs only where the step is the queue of a callee
-    (`ceiling.ts`). It does not run where the step is the pool of a callee.
+43. Two callers that share a full pool do not get an even share of it — §1.7. A client sends half of
+    its traffic to `a` and half to `b`, with 16 threads each. Both call `c`, with 8 threads. At 400
+    rps, `a` serves 36 rps at a p50 of 14.5 s, and `b` serves 183 rps at a p50 of 2.9 s. In truth
+    the split is even. The search gives the room to one caller first. The shared wait runs only where
+    the step is the queue of a callee (`ceiling.ts`), and not where the step is the pool of a callee.
+    A load balancer that sends traffic to two identical chains of a queue, two gateways and cold
+    storage is the same family. One chain read healthy with a p50 of 17.9 ms, and its twin read
+    `queueing` with a p50 of 15,327,353 ms. Found on 2026-12-21, with a probe by hand. Open.
 
-    Random designs find the same family with no pool made by hand. A load balancer sends traffic
-    to two identical chains of a queue, two gateways and cold storage. One chain reads healthy
-    with a p50 of 17.9 ms, and its twin reads `queueing` with a p50 of 15,327,353 ms. Reverse the
-    arrays and the two swap. A change of 10⁻⁹ in one service time changes which twin pays. Of
-    2,000 random designs with two identical halves, 21 break this way, and 19 of them settle.
-
-    This breaks the relation of §10.3 that the order of the nodes changes no figure. The solve key
-    sorts the nodes (`solve-key.ts`), so the two orders share one cache entry, while `solve()`
-    gives two answers. No starter has the shape: 38,208 solves of the corpus in the reversed order
-    give no difference. Found on 2026-12-21, with a probe by hand. Open.
+    ~~The order of the nodes in the file decides which of the two gets the room.~~ **Fixed** — §0, on
+    2026-12-25. A swap of `a` and `b` in `design.nodes` swapped the figures. The solve now reads the
+    nodes and the edges in the order of their ids, as the solve key does. So each order of the file
+    gives one answer, and the cache agrees with `solve()`. A change of an id can still change which
+    caller pays. In 24,000 solves of 4,000 random designs, 453 depended on the order of the nodes,
+    and none does now. The repair moved 143 of them. No figure of a starter moved, except in its
+    last bits.
 
 44. ~~A full pool can serve up to 5.3% more than its limit.~~ **Fixed** — §1.7, on 2026-12-21.
     An App Server at a rate of 800, with a service time of 10 ms and 12 threads, called a service
