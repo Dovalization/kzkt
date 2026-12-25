@@ -16,7 +16,11 @@ import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
-import { forgetRepository, isRepository, removeRepository } from "@/workspace/storage/workspace";
+import {
+  isRepository,
+  removeClosedRepository,
+  removeRepository,
+} from "@/workspace/storage/workspace";
 
 const AUTHOR = { name: "Ada", email: "ada@example.com" };
 const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
@@ -97,14 +101,14 @@ describe("a repository that somebody removes", () => {
     const workspaceId = await seed(LOCAL_ID);
     const tab = await openInTab(toDesignLockName({ workspaceId, designPath: DESIGN }));
 
-    await expect(forgetRepository(workspaceId, LOCAL_ID)).rejects.toMatchObject({
+    await expect(removeClosedRepository(workspaceId, LOCAL_ID)).rejects.toMatchObject({
       code: "open-in-another-tab",
       facts: { designName: "systems/checkout" },
     });
     expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
 
     await tab.close();
-    await forgetRepository(workspaceId, LOCAL_ID);
+    await removeClosedRepository(workspaceId, LOCAL_ID);
     expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
   });
 
@@ -120,7 +124,7 @@ describe("a repository that somebody removes", () => {
     };
     const tab = await openInTab(toDesignLockName(place));
 
-    await expect(forgetRepository(workspaceId, id)).rejects.toMatchObject({
+    await expect(removeClosedRepository(workspaceId, id)).rejects.toMatchObject({
       facts: { designName: "new" },
     });
     await tab.close();
@@ -131,7 +135,7 @@ describe("a repository that somebody removes", () => {
     const other = { workspaceId, designPath: "orders.design.yaml" };
     const tab = await openInTab(toDesignLockName(other));
 
-    await forgetRepository(workspaceId, LOCAL_ID);
+    await removeClosedRepository(workspaceId, LOCAL_ID);
     expect(await isRepository(workspaceId, LOCAL_ID)).toBe(false);
     await tab.close();
   });
@@ -142,7 +146,7 @@ describe("a repository that somebody removes", () => {
     const markLanded = markWritePending();
     const closing = tab.close();
 
-    const removal = forgetRepository(workspaceId, LOCAL_ID);
+    const removal = removeClosedRepository(workspaceId, LOCAL_ID);
     await settle();
     expect(await isRepository(workspaceId, LOCAL_ID)).toBe(true);
     markLanded();
@@ -163,7 +167,7 @@ describe("a repository that somebody removes", () => {
       return await readActual(...args);
     }) as typeof readActual);
 
-    await forgetRepository(workspaceId, id);
+    await removeClosedRepository(workspaceId, id);
     reading.mockRestore();
     expect(await isRepository(workspaceId, id)).toBe(false);
   });

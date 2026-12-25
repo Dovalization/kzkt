@@ -28,7 +28,7 @@ export const useOpenDesign = ({
     if (!isAsked) return;
 
     const mounted = { isCurrent: true };
-    const look = () => {
+    const readOpenDesign = () => {
       void findOpenDesign(workspaceId, repositoryId)
         // The removal looks again, and says what is wrong.
         .catch(() => undefined)
@@ -36,8 +36,8 @@ export const useOpenDesign = ({
           if (mounted.isCurrent) setOpenDesign(found);
         });
     };
-    look();
-    const timer = setInterval(look, LOOK_AGAIN_MS);
+    readOpenDesign();
+    const timer = setInterval(readOpenDesign, LOOK_AGAIN_MS);
     return () => {
       mounted.isCurrent = false;
       clearInterval(timer);

@@ -46,7 +46,7 @@ import {
   readFileAt,
   toBlobOid,
 } from "@/workspace/storage/working-tree";
-import { ensureClone, replaceOldCopy } from "@/workspace/storage/workspace";
+import { ensureClone, ensureNoOldCopy } from "@/workspace/storage/workspace";
 
 import { createBoardFile } from "./board-file";
 import { arriveAtBranch } from "./branch-arrival";
@@ -650,7 +650,7 @@ export const bindRepository = (
   const migrate = async (from: Repository) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
-    await replaceOldCopy(workspaceId, repositoryId, from, openedAt);
+    await ensureNoOldCopy(workspaceId, repositoryId, from, openedAt);
 
     if (!isDirty) return;
 

@@ -10,7 +10,7 @@ import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { isPreMigration, readOrigin, writeOrigin } from "@/workspace/storage/remote";
 import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone, replaceOldCopy } from "@/workspace/storage/workspace";
+import { ensureClone, ensureNoOldCopy } from "@/workspace/storage/workspace";
 
 import { asCloned, ORIGIN } from "./as-cloned";
 
@@ -184,10 +184,10 @@ describe("a working copy from before the clone", () => {
       await asCloned(workspaceId, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
     });
 
-    const first = replaceOldCopy(workspace, "designs", ORIGIN, BRANCH).then(async () => {
+    const first = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH).then(async () => {
       await writeFile(workspace, "designs", DESIGN, `${TEXT}# edited\n`);
     });
-    const second = replaceOldCopy(workspace, "designs", ORIGIN, BRANCH);
+    const second = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH);
     await Promise.all([first, second]);
 
     expect(cloneRepository).toHaveBeenCalledTimes(1);
@@ -211,7 +211,7 @@ describe("a working copy from before the clone", () => {
         }),
     );
 
-    const replacing = replaceOldCopy(workspace, "designs", ORIGIN, BRANCH);
+    const replacing = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await readFile(workspace, "designs", "old.yaml")).toBe("old");
     step.finish();

@@ -258,7 +258,10 @@ export const findOpenDesign = async (
  * Takes a repository out of this browser because somebody asked for it. It refuses one with a design
  * that a tab has open: the next edit there would write the file again, into a folder with no history.
  */
-export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
+export const removeClosedRepository = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<void> => {
   const designName = await findOpenDesign(workspaceId, id);
   if (designName !== undefined) throw new AppFailure("open-in-another-tab", { designName });
 
@@ -335,7 +338,7 @@ export const ensureClone = async (
  * Replaces a working copy that this browser made up, from before a copy was a clone, with a clone.
  * Two tabs can both find the old one, and the second must not remove the clone of the first.
  */
-export const replaceOldCopy = async (
+export const ensureNoOldCopy = async (
   workspaceId: string,
   id: RepositoryId,
   origin: Repository,

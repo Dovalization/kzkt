@@ -17,7 +17,7 @@ import { DesignExport, ForgetRepository } from "@/components/workspace/workspace
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/format";
-import { forgetRepository } from "@/workspace/storage/workspace";
+import { removeClosedRepository } from "@/workspace/storage/workspace";
 import { announceWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { StoreDesignRow } from "@/components/workspace/use-store-designs";
@@ -99,7 +99,7 @@ function StoreRows({ store, showsStoreHeading }: StoreRowsProps) {
       });
     };
 
-    void forgetRepository(store.workspaceId, id)
+    void removeClosedRepository(store.workspaceId, id)
       .then(announceWorkspaceChanged)
       .catch(handleFailure);
   };
