@@ -162,7 +162,7 @@ describe("the edge inspector's readings", () => {
 
     const readings = readingsOf("Checkout API → Receipts");
     expect(labelsIn(readings)).toEqual(["Carries", "Errors"]);
-    expect(readings.getByText("Wait").nextSibling).toHaveTextContent(/^none$/);
+    expect(readings.getByText("Wait").nextSibling).toHaveTextContent(/^None$/);
   });
 
   it("say on a healthy edge too which caller waits longest on it", async () => {

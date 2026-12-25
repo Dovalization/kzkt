@@ -205,6 +205,11 @@ export const reverseEdge = (
     to: { nodeId: edge.from.nodeId },
   };
   const isLosingAnEntry = provenance?.from !== undefined || provenance?.to !== undefined;
+  const isLosingAPort = edge.from.port !== undefined || edge.to.port !== undefined;
+  const lost: EdgePatch = {
+    ...(isLosingAPort && { from: edge.from, to: edge.to }),
+    ...(provenance && { provenance }),
+  };
   const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
 
   return {
@@ -217,12 +222,13 @@ export const reverseEdge = (
       edges: new Set([command.edgeId]),
       nodes: new Set([edge.from.nodeId, edge.to.nodeId]),
     }),
-    inverse: isLosingAnEntry
-      ? {
-          op: "batch",
-          label: `restored ${command.edgeId}`,
-          commands: [swapBack, { op: "patchEdge", edgeId: command.edgeId, patch: { provenance } }],
-        }
-      : swapBack,
+    inverse:
+      isLosingAnEntry || isLosingAPort
+        ? {
+            op: "batch",
+            label: `restored ${command.edgeId}`,
+            commands: [swapBack, { op: "patchEdge", edgeId: command.edgeId, patch: lost }],
+          }
+        : swapBack,
   };
 };

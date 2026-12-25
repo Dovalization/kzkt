@@ -83,20 +83,22 @@ and `InspectorSheetButton`. `src/stories/canvas/PageWidths.stories.tsx` checks t
 390 px.
 
 **The traffic bar gives up words as it narrows, and stays on one row** _(decided 2026-12-13)_.
-The bar is a container, and its own width decides. Below 1,352 px it drops "Slowest" and the
-class name. Below 1,129 px it drops "of the N% answered". Below 914 px it drops the word "errors"
-and keeps the red share. Below 845 px the gap between the pieces goes from 16 px to 8 px.
+The bar is a container, and its own width decides. Below 1,096 px it drops "Slowest" and the
+request name. Below 905 px it drops the p50. Below 818 px it drops the word "errors" and keeps
+the red share. Below 777 px the gap between the pieces goes from 16 px to 8 px.
 
-The bar holds one row down to 769 px. A wider bar loses nothing. The title of the readings keeps
-the class name and the share answered, so no figure loses its meaning. A screen reader still reads
+Each figure has a place of a fixed width, so a run of the traffic moves nothing. A request name
+longer than 16 characters is cut with a mark. The note on the readings keeps the whole name and
+the share of the requests that are answered, so no figure loses its meaning. A screen reader still reads
 each word that the bar gives up. Each width is the narrowest
 one-row width of the bar in the state before it, plus 4 px. The corpus scenarios at ×16 and
 checkout at ×6 gave the measurements.
 
-The sweep controls sit in the traffic bar. A panel over the board would hide what the sweep shows.
+The controls of a sweep sit in the traffic strip, left of the slider: Play, which is Stop while a
+run goes, and Loop. The slider is the progress of the run. A run stops when the strip closes.
 
 **The traffic strip is a panel over the top of the board** _(decided 2026-12-19)_. The chip in the
-traffic bar opens it. It holds the slider, the base rate, the request classes, the entry point
+traffic bar opens it. It holds the controls of a sweep, the factor with the rate under it, the slider, the base rate, the request classes, the entry point
 and Details. It is as wide as the board's cell. It has one row when the strip is 90 rem wide or
 more, and two rows when it is narrower. The strip decides this from its own width, not from the
 window. It reports its height as `--traffic-strip-height`. The inspector and the scenario panel
@@ -485,6 +487,31 @@ Each setting of a node that is a figure has one ⋯ beside its label, also when 
 **ⓘ: information only, opens on hover, focus or tap. ⋯: holds a choice, opens on a press.** A field with no source keeps a plain ⓘ. A reading that has a cause has no ⓘ. Its name has a dotted line under it, and the name opens the panel in the same way as an ⓘ.
 
 One more mark shows a figure that rests on judgement. It is the wave glyph, for "about equal". The tiers `rule-of-thumb` and `estimate` share it, because a reader asks only whether to trust the number. The tooltip names the tier. The tiers `benchmarked` and `vendor-claim` have no mark. This way a mark always carries information.
+
+### A panel beside the inspector
+
+These rules hold for every panel that opens from the inspector. The list is the type, the status,
+Utilisation, p99, Errors, Cost, the rows of Resilience, the help of each field and the owners. The
+call and the figures of an edge are in it too. The rules replace the press that held a panel open, which the product owner removed
+on 2026-12-24.
+
+- **A hover opens it.** The panel opens when the pointer rests for 300 ms on the name, or on the
+  field and its label. A press does not keep the panel open and does not close it.
+- **It stays while the pointer is on its way.** The panel stays open while the pointer is on the
+  name, on the panel, or on the way between them. It closes 300 ms after the pointer leaves them
+  all. While the pointer moves toward an open panel, no other name opens its panel.
+- **The controls in it work.** Links, the source choices and "More" work as usual. A press on the
+  link of a node closes the panel. A control that has the focus keeps the panel open.
+- **The keyboard opens it.** A keyboard focus opens the panel, and Escape closes it. Tab moves on
+  from the name. A field that the keyboard focused keeps its panel open while the user types. A
+  field that a press focused lets the panel close when the pointer leaves.
+- **A name that only explains has no dotted line.** Utilisation, Cost, p99, Errors, the status and
+  the type explain only, so their names have no dotted line and no hand cursor. A name that leads
+  to a node, an edge or a group keeps its dotted line.
+- **One place.** The panel stands 8 px left of the inspector. Its title bar is level with the middle
+  of the row that opened it. It moves only to stay on the board, and never covers the upper bar,
+  the traffic strip or the bottom panel. `placeBesideTheInspector` in `beside-the-inspector.ts` is
+  the rule, and every panel uses it.
 
 ### A destructive action has one step
 
@@ -1503,9 +1530,10 @@ The inspector shows three groups, in this order:
      the panel ends with the issues of the node, as "2 issues", which opens them. When the way out
      gives the issues, the panel does not give them again.
    - Each row of Resilience is 32 px high. The label is at the left, quiet. The answer is at the
-     right, in words, with a chevron: "concurrency limit at 2.25×", "no limit up to 16×", "at its
-     limit now", "4 nodes go down" or "nothing else goes down". The count of nodes is red. A hover
-     or a focus on the row opens its panel.
+     right, in words: "concurrency limit at 2.25×", "no limit up to 16×", "at its limit now", "4
+     nodes go down" or "nothing else goes down". The count of nodes is red. The whole row is the
+     target, and it has no chevron, because a press does not open the panel. A hover or a focus on
+     the row opens its panel.
    - The accessible name of a row starts with the words that it shows: "If traffic grows: at its
      limit now, concurrency limit at 4.25×". A user who says the visible words aloud finds the row.
    - A screen reader hears when a run starts and when it ends: "Updating headroom", then the answer.
@@ -1540,10 +1568,8 @@ The inspector shows three groups, in this order:
      status. A healthy node has no badge, so it keeps the Activity icon. The other icons and all
      labels are neutral.
    - Each row is a button. Its name for a screen reader gives the full words. A hover or a
-     keyboard focus opens its panel, and Escape closes it. Every panel opens beside the card, on
-     the side of the board, level with the top of the card. Each row opens it there. A move from
-     one row to the next changes the panel at once. No panel covers a row. With no room on the side
-     of the board, the panel stays there and goes past the edge of the window.
+     keyboard focus opens its panel, and Escape closes it. The panel stands where every panel beside
+     the inspector stands (see "A panel beside the inspector" below).
    - Every panel is 384 px wide. Its heading is the answer, after the icon of the row. Under the
      heading, each row has a label on the left and a figure on the right, in the mono face.
      - The panel of the status is a card. Its title bar has the status icon and word, in the
@@ -1631,8 +1657,8 @@ The inspector shows three groups, in this order:
      keyboard its place. When the focus leaves, the header takes the form of the scroll.
    - "Errors" includes what the node refuses, so no row gives the shed share as well. Two figures of
      one failure read as two problems.
-   - A figure with a cause has a dotted line under its name. A hover, a press or a keyboard focus on
-     the name opens its panel. A healthy node has no dotted names on its readings.
+   - A figure with a cause opens its panel from its name, as every panel beside the inspector opens.
+     Its name has no dotted line under it. A healthy node opens no panel from its readings.
      - Utilisation: its formula, then what the node was offered, what it served, what its rate
        limit refused and what the node refused. Then each edge that brought the load, with its share.
    - A formula has two lines. The first line is the formula in words: "threads / (mean own work +

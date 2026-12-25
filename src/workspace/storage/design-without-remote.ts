@@ -4,6 +4,7 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
+import { withDescription } from "@/design/with-description";
 import { AppFailure } from "@/shared/errors/app-failure";
 import { buildLocalRepositoryId, type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
@@ -16,6 +17,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /** What a design without a remote needs to exist: a name, and somebody to author it. */
 export interface DesignWithoutRemote {
   title: string;
+  /** Left out of the file when blank. */
+  description?: string;
   author: CommitAuthor;
   /** Distinct per design, so two of them are two repositories. */
   createId: () => string;
@@ -63,7 +66,10 @@ export const createDesignWithoutRemote = async (
   designRequest: DesignWithoutRemote,
 ): Promise<CreatedDesign> => {
   const title = designRequest.title.trim() || "Untitled design";
-  const design = buildSeedDesign(designRequest.createId, title);
+  const design = withDescription(
+    buildSeedDesign(designRequest.createId, title),
+    designRequest.description,
+  );
 
   return await createDesignWithoutRemoteFrom(workspaceId, {
     design,

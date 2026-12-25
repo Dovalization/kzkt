@@ -49,6 +49,28 @@ const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined)
 const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
   labelsOf(node, archetype).slice(1);
 
+describe("a card whose load never settles", () => {
+  it("leads with never settles, in red, and shows its answers as a muted dash", () => {
+    const rows = buildBodyRows(state(), "service", { unsettled: "loop" });
+
+    expect(rows[0]).toEqual({ label: "never settles", isFailing: true });
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+
+  it("shows a muted dash on a node that waits on the loop, and keeps its replicas", () => {
+    const rows = buildBodyRows(state(), "service", { unsettled: "waits" });
+
+    expect(rows[0]).toEqual({ label: "replicas" });
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+
+  it("shows a muted dash for the wait of a client that calls into the loop", () => {
+    const rows = buildBodyRows(state(), "client", { hasFixedReplicas: true, unsettled: "waits" });
+
+    expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
+  });
+});
+
 describe("a card whose replicas nobody sets", () => {
   const fixed = { hasFixedReplicas: true };
 
@@ -396,10 +418,7 @@ describe("what a card says when something is wrong", () => {
     expect(badge?.isFailing).toBe(true);
   });
 
-  it("carries the shed fraction on the shedding badge itself", () => {
-    // `shed` came out as a mark of its own — it was already folded into `errorRate`
-    // via `combineErrorRates`, so a separate badge was the whole and a piece of the
-    // whole side by side. The number survives, just on the word that names it.
+  it("gives a shedding badge no figure of its own, because its panel has the utilisation", () => {
     const shedding = state({
       status: "shedding",
       utilisation: 0.92,
@@ -409,12 +428,10 @@ describe("what a card says when something is wrong", () => {
     const [badge] = buildStatusBadges(shedding);
 
     expect(badge?.label).toBe("shedding");
-    expect(badge?.value).toBeDefined();
+    expect(badge?.value).toBeUndefined();
   });
 
-  it("carries the share refused on a full pool's badge, as shedding does", () => {
-    // A full pool refuses what does not fit, so its figure is the loss and its
-    // level is shedding's. The backlog it holds stays in the inspector.
+  it("gives a full pool's badge the level of shedding, and leaves the share refused to Errors", () => {
     const full = state({
       status: "queueing",
       utilisation: 0.64,
@@ -426,7 +443,7 @@ describe("what a card says when something is wrong", () => {
     const [badge] = buildStatusBadges(full);
 
     expect(badge?.label).toBe("pool exhausted");
-    expect(badge?.value).toBe("25%");
+    expect(badge?.value).toBeUndefined();
     expect(groups[0]?.level).toBe("refused");
   });
 

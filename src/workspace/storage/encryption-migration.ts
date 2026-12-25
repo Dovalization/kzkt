@@ -1,4 +1,8 @@
-import { findEncryptedBackend, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import {
+  findEncryptedBackend,
+  flushWorkspace,
+  getWorkspaceFilesystem,
+} from "@/workspace/storage/filesystem";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 import { toTarArchive } from "@/workspace/tar-archive";
@@ -96,6 +100,8 @@ export const migrateToEncryption = async (
     (previous, file) => previous.then(() => writeEncryptedUntilDone(store, file.inode)),
     Promise.resolve(),
   );
+  // A file that was written meanwhile left its plain content, which goes with a save of the index.
+  await flushWorkspace(workspaceId);
   await store.writeSeal(backup);
 };
 

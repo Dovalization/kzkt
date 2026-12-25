@@ -107,7 +107,7 @@ const renderLinkedRing = (
 export const renderCard = (
   graphics: Graphics,
   projector: Projector,
-  { position, component, state, nominalRps }: RenderableNode,
+  { position, component, state, nominalRps, unsettled }: RenderableNode,
   { selected, isLinked, isStepperShown, finding, tier, footerDrop, footerOpening }: CardContext,
 ): void => {
   graphics.clear();
@@ -174,6 +174,7 @@ export const renderCard = (
     ? buildBodyRows(state, component?.archetype, {
         shedAbove: component?.baseline.shedAbove,
         hasFixedReplicas: component?.fixedReplicas,
+        unsettled,
       })
     : [];
   const statusColour = getCardStatusColour(bodyRows);

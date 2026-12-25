@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Dices, Pencil } from "lucide-react";
@@ -25,11 +25,13 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DescriptionField } from "@/components/workspace/description-field";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { StoreIcon } from "@/components/workspace/store-icon";
 import { drawDesignName, titleFromName } from "@/design/design-name";
 import { toFileName } from "@/git-provider/design-path";
 import { readCaughtError } from "@/shared/errors/to-app-error";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import { SHARED_STORE } from "@/workspace/local-store";
 import { findDesignRepository } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
@@ -162,9 +164,13 @@ function TitleAndLocationForm({
   const changeDesignStore = useChangeDesignStore();
   const router = useRouter();
   const [draft, setDraft] = useState(title);
+  const [savedDescription] = useState(() => store.getState().design.meta?.description ?? "");
+  const [description, setDescription] = useState(savedDescription);
   const [place, setPlace] = useState<Place>("shared");
   const [failure, setFailure] = useState<SaveFailure>();
   const titleId = useId();
+  const titleFieldRef = useRef<HTMLInputElement>(null);
+  const diceRef = useRef<SVGSVGElement>(null);
   const titleErrorId = useId();
 
   const home = repository?.home;
@@ -211,6 +217,12 @@ function TitleAndLocationForm({
       if (renamed.kind === "failed") {
         return { kind: "change", title: "Could not rename the design", error: renamed.error };
       }
+    }
+    // As the title, outside the undo of the board: a person who writes it wrong writes it again.
+    if (description.trim() !== savedDescription) {
+      store.getState().dispatch({ op: "setDescription", description }, "changed the description", {
+        skipUndo: true,
+      });
     }
     if (target === undefined || change === undefined) return undefined;
 
@@ -272,9 +284,19 @@ function TitleAndLocationForm({
     event.preventDefault();
     void submitChange(target === undefined ? undefined : "move");
   };
+  const showNewName = () => {
+    if (prefersReducedMotion()) return;
+    const timing = { duration: 300, easing: "ease-out" };
+    diceRef.current?.animate({ rotate: ["0deg", "360deg"] }, timing);
+    const field = titleFieldRef.current;
+    field?.animate({ color: ["transparent", getComputedStyle(field).color] }, timing);
+  };
   const handleRegenerate = () => {
     void buildNewTitle()
-      .then(setDraft)
+      .then((title) => {
+        setDraft(title);
+        showNewName();
+      })
       .catch((error: unknown) => {
         const title = "Could not draw a new name";
         setFailure({ kind: "change", title, error: readCaughtError(error) });
@@ -288,7 +310,7 @@ function TitleAndLocationForm({
   };
   const isTitleWrong = failure?.kind === "title";
   const signInHref = `/sign-in?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
-  const description = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
+  const placeNote = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -296,6 +318,7 @@ function TitleAndLocationForm({
         <label htmlFor={titleId}>Title</label>
         <div className="relative">
           <Input
+            ref={titleFieldRef}
             id={titleId}
             autoFocus
             className="pr-10"
@@ -318,12 +341,12 @@ function TitleAndLocationForm({
                     aria-label={REGENERATE_LABEL}
                     variant="ghost"
                     size="icon-sm"
-                    className="absolute top-1/2 right-1 -translate-y-1/2"
+                    className="absolute inset-y-0 right-1 my-auto"
                     onClick={handleRegenerate}
                   />
                 }
               >
-                <Dices aria-hidden />
+                <Dices ref={diceRef} aria-hidden />
               </TooltipTrigger>
               <TooltipContent>{REGENERATE_LABEL}</TooltipContent>
             </Tooltip>
@@ -335,6 +358,8 @@ function TitleAndLocationForm({
           </p>
         )}
       </div>
+
+      <DescriptionField value={description} onValueChange={setDescription} />
 
       {choice.kind === "visitor" && (
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -367,7 +392,7 @@ function TitleAndLocationForm({
               My local designs
             </SegmentedControlItem>
           </SegmentedControl>
-          <p className="text-muted-foreground">{description}</p>
+          <p className="text-muted-foreground">{placeNote}</p>
         </div>
       )}
 

@@ -9,7 +9,8 @@ const LONG_TEXT =
 
 /**
  * The way in to the rest of a help text that shows only its first sentence. It opens on hover,
- * on keyboard focus and on a press or tap, and it is a button named for what it explains.
+ * on keyboard focus and on a press, and it is a button named for what it explains. A press does
+ * not keep it open and does not close it.
  */
 const meta = {
   title: "UI/InfoHint",
@@ -179,8 +180,8 @@ const settle = () =>
     setTimeout(resolve, SETTLE_MS);
   });
 
-/** Enter on the button after a focus opened its panel keeps the panel, and a second Enter closes it. */
-export const EnterKeepsWhatAFocusOpened: Story = {
+/** Enter on the button after a focus opened its panel changes nothing, and Escape closes it. */
+export const EnterLeavesWhatAFocusOpened: Story = {
   render: (args) => (
     <div className="p-16 text-sm">
       <button type="button">Before</button>
@@ -193,16 +194,17 @@ export const EnterKeepsWhatAFocusOpened: Story = {
     await expect(await screen.findByText(PANEL_WORDS)).toBeVisible();
 
     await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Enter}");
     await settle();
     await expect(screen.getByText(PANEL_WORDS)).toBeVisible();
 
-    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByText(PANEL_WORDS)).toBeNull());
   },
 };
 
-/** A press after a hover opened the panel keeps it, so the pointer can leave without closing it. */
-export const APressKeepsWhatAHoverOpened: Story = {
+/** A press after a hover opened the panel neither closes it nor keeps it when the pointer leaves. */
+export const APressNeitherKeepsNorClosesWhatAHoverOpened: Story = {
   render: (args) => (
     <div className="flex flex-col items-start gap-24 p-16 text-sm">
       <InfoHint {...args} />
@@ -215,11 +217,10 @@ export const APressKeepsWhatAHoverOpened: Story = {
     await expect(await screen.findByText(PANEL_WORDS)).toBeVisible();
 
     await userEvent.click(button);
-    await userEvent.hover(canvas.getByText("Elsewhere"));
     await settle();
     await expect(screen.getByText(PANEL_WORDS)).toBeVisible();
 
-    await userEvent.click(button);
+    await userEvent.hover(canvas.getByText("Elsewhere"));
     await waitFor(() => expect(screen.queryByText(PANEL_WORDS)).toBeNull());
   },
 };

@@ -8,9 +8,15 @@ import {
 
 import { pendingHistory } from "./store";
 
-import type { DesignSeed, DesignStoreState, PersistedRow, ReversalTarget } from "./store";
+import type {
+  DesignSeed,
+  DesignStoreState,
+  PersistedRow,
+  RequestClassStep,
+  ReversalTarget,
+} from "./store";
 import type { Design } from "kzkt/design/design";
-import type { HistoryEntry } from "kzkt/design/history";
+import type { HistoryEntry, LabelledCommand } from "kzkt/design/history";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -73,6 +79,34 @@ export const reseededPatch = (
   };
 };
 
+/** Where an edit stands in undo and redo. */
+export interface ReversalPlace {
+  /** `none` for an edit that undo passes over, such as a new title. */
+  stack: "undo" | "redo" | "none";
+  requestClasses?: RequestClassStep | undefined;
+  /** What undo and redo call it: the undo of an edit is an entry too, with a label of its own. */
+  editLabel?: string;
+}
+
+/** An edit to make again. One that names no place is the next one to undo. */
+export interface ReplayedEdit extends LabelledCommand {
+  reversal?: ReversalPlace;
+}
+
+const toPlace = ({ editLabel, requestClasses }: ReversalTarget) => ({ editLabel, requestClasses });
+
+export const findReversalPlace = (
+  { undoable, redoable }: Pick<DesignStoreState, "undoable" | "redoable">,
+  logPosition: number,
+): ReversalPlace => {
+  const isEntry = (target: ReversalTarget) => target.logPosition === logPosition;
+  const toUndo = undoable.find(isEntry);
+  if (toUndo !== undefined) return { ...toPlace(toUndo), stack: "undo" };
+  const toRedo = redoable.find(isEntry);
+  if (toRedo !== undefined) return { ...toPlace(toRedo), stack: "redo" };
+  return { stack: "none" };
+};
+
 /** What a rebase kept, and what the newer document had no room for. */
 export interface RebaseOutcome {
   patch: Partial<DesignStoreState>;
@@ -112,7 +146,7 @@ export const replayedPatch = (
   state: DesignStoreState,
   design: Design,
   workload: WorkloadInput,
-  edits: readonly HistoryEntry[],
+  edits: readonly (HistoryEntry & Pick<ReplayedEdit, "reversal">)[],
   seed?: DesignSeed,
 ): RebaseOutcome => {
   const reseeded = reseededPatch(state, design, workload, seed);
@@ -129,19 +163,27 @@ export const replayedPatch = (
     dirty: DirtySet;
     history: HistoryEntry[];
     undoable: ReversalTarget[];
+    redoable: ReversalTarget[];
     replayed: string[];
     dropped: string[];
   }>(
-    (current, entry) => {
+    (current, { reversal = { stack: "undo" }, ...entry }) => {
       try {
         const applied = applyCommand(current.design, entry.command);
         const logPosition = seededThrough + current.replayed.length + 1;
+        const { stack, requestClasses, editLabel = entry.label } = reversal;
+        const target: ReversalTarget = {
+          logPosition,
+          editLabel,
+          ...(requestClasses && { requestClasses }),
+        };
 
         return {
           design: applied.design,
           dirty: mergeDirty(current.dirty, applied.dirty),
           history: [...current.history, { ...entry, logPosition }],
-          undoable: [...current.undoable, { logPosition, editLabel: entry.label }],
+          undoable: stack === "undo" ? [...current.undoable, target] : current.undoable,
+          redoable: stack === "redo" ? [...current.redoable, target] : current.redoable,
           replayed: [...current.replayed, entry.label],
           dropped: current.dropped,
         };
@@ -155,6 +197,7 @@ export const replayedPatch = (
       dirty: seededDirty,
       history: [],
       undoable: [],
+      redoable: [],
       replayed: [],
       dropped: [],
     },
@@ -166,9 +209,10 @@ export const replayedPatch = (
       design: replay.design,
       dirty: replay.dirty,
       history: [...seededHistory, ...replay.history],
-      // Replayed work is this client's own, so it stays undoable. Redo does
-      // not survive: it pointed at positions this log never had.
+      // Replayed work is this client's own, so it stays undoable. An older redo does not survive: it
+      // pointed at positions this log never had.
       undoable: replay.undoable,
+      redoable: replay.redoable,
     },
     replayed: replay.replayed,
     dropped: replay.dropped,
