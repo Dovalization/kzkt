@@ -44,6 +44,13 @@ describe("a design that is open in another tab", () => {
 
     turn.open();
     expect(await screen.findByText("The board")).toBeVisible();
-    expect(region).not.toBeInTheDocument();
+    expect(region).toHaveTextContent(/^The design is open$/);
+    expect(region).not.toContainElement(screen.getByText("The board"));
+  });
+
+  it("says nothing of a design that opened at once", async () => {
+    turn.open();
+    expect(await screen.findByText("The board")).toBeVisible();
+    expect(screen.queryByText("The design is open")).toBeNull();
   });
 });
