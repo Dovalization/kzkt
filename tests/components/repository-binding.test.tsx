@@ -877,6 +877,29 @@ describe("when the remote has moved", () => {
     await expect(binding.sendBranch(backup)).rejects.toThrow("network");
   });
 
+  it("has nothing that is only here, when another page fetched what is newer", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    await remoteMovesTo(home.workspaceId, home.repositoryId, home.designPath, theirs(store));
+
+    // An edit and its undo, so the board looks at the repository again.
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    store.getState().undo();
+    await vi.waitFor(() => expect(seen.at(-1)?.state).not.toBe("uncommitted"));
+
+    expect(seen.at(-1)).toMatchObject({ state: "saved", commitsAhead: 0, incoming: 1 });
+    binding.stop();
+  });
+
+  it("says that a new branch is only here, before it has a commit of its own", async () => {
+    const { binding, seen } = await bound();
+
+    await binding.startBranch("plan");
+
+    expect(seen.at(-1)).toMatchObject({ state: "ahead", branch: "plan", commitsAhead: 0 });
+    binding.stop();
+  });
+
   it("leaves the tree alone when a commit has not been pushed", async () => {
     pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
 

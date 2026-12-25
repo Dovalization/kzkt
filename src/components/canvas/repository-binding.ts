@@ -274,9 +274,13 @@ export const bindRepository = (
 
     await rememberHead(localHead);
 
-    // Undefined on either side means there is nothing to compare — a
-    // repository with no commits has nothing unpushed.
-    const hasCommitsAhead = localHead !== undefined && localHead !== remoteTrackingOid;
+    // Counted only where the two commits are not the same: the count is a log walk, and this runs
+    // on every edit. A repository with no commits has nothing unpushed.
+    const isApart = localHead !== undefined && localHead !== remoteTrackingOid;
+    const commitsAhead = isApart ? await countCommitsAhead(workspaceId, repositoryId, current) : 0;
+    // A copy that is only behind has no work of its own. A branch that the remote does not have is
+    // only here, also with no commit of its own.
+    const hasCommitsAhead = isApart && (remoteTrackingOid === undefined || commitsAhead > 0);
 
     /*
      * A repository with no commits at all has no design anywhere yet, and that
@@ -312,12 +316,7 @@ export const bindRepository = (
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
       remoteSha: remoteTrackingOid ?? pushState.remoteSha,
-      // Counted only when there is something to count. The comparison above is
-      // two oids; the count is a log walk, and paying for it on every edit to
-      // learn "zero" would be the expensive way to say nothing.
-      commitsAhead: hasCommitsAhead
-        ? await countCommitsAhead(workspaceId, repositoryId, current)
-        : 0,
+      commitsAhead,
       // Cheap in the same way and for the same reason: both walk refs that are
       // already on disk, and neither reaches the network to do it.
       incoming: await countCommitsBehind(workspaceId, repositoryId, current),
