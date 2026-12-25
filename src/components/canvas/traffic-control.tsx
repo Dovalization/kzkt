@@ -61,7 +61,7 @@ export function TrafficControl() {
   const triggerName = [
     `Traffic, ${formatFactor(trafficFactor)}`,
     ...(simple ? [split] : []),
-    ...(isRateAssumed ? ["rate filled in"] : []),
+    ...(isRateAssumed ? ["rate inferred"] : []),
   ].join(", ");
 
   return (
@@ -84,7 +84,7 @@ export function TrafficControl() {
         {isRateAssumed && (
           <span className="flex items-center gap-1 text-xs">
             <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
-            filled in
+            inferred
           </span>
         )}
       </span>

@@ -230,7 +230,7 @@ export const AnAssumedRate: Story = {
   decorators: [canvasHarness({ scene: importedScene() })],
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("button", { name: /^traffic,/i });
-    await expect(trigger).toHaveTextContent("filled in");
+    await expect(trigger).toHaveTextContent("inferred");
 
     await userEvent.click(trigger);
   },
