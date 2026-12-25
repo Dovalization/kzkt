@@ -18,6 +18,7 @@ import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
 import { Unreachable } from "@/components/git-provider/unreachable";
+import { CutText } from "@/components/ui/cut-text";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
@@ -32,7 +33,6 @@ import {
   parseDesignAddress,
 } from "@/git-provider/repository";
 import { findConnectionByHost } from "@/git-provider/storage/connections";
-import { toRepositoryId } from "@/workspace/repository";
 
 import type { Unreached } from "@/app/designs/[...address]/reach";
 import type { LocalStore } from "@/workspace/local-store";
@@ -169,7 +169,6 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
   return (
     <RepositoryDesign
       workspaceId={workspaceId}
-      repositoryId={toRepositoryId(repository)}
       origin={{
         gitProvider: repository.gitProvider,
         host: repository.host,
@@ -199,13 +198,12 @@ function UnreachedView({ unreached, subject, host, projectPath, workspaceId }: U
 
   if (unreached.reason === "not-connected") {
     const connectLabel = `Connect ${GIT_PROVIDER_NAME[gitProvider]}`;
-    const repositoryId = toRepositoryId({ gitProvider, host, projectPath });
     return (
       <AccessStep
         title={`${connectLabel} to open this ${subject}`}
         step={{ kind: "connect", gitProvider, host, label: connectLabel }}
       >
-        <UnpushedCommits workspaceId={workspaceId} repositoryId={repositoryId} />
+        <UnpushedCommits workspaceId={workspaceId} origin={{ gitProvider, host, projectPath }} />
       </AccessStep>
     );
   }
@@ -252,9 +250,7 @@ async function HostView({ host, store }: HostViewProps) {
               gitProvider={connection.gitProvider}
               className="size-6 shrink-0 text-muted-foreground"
             />
-            <span title={connection.host} className="truncate">
-              {connection.host}
-            </span>
+            <CutText text={connection.host} isFocusable className="truncate" />
           </>
         }
         lede={`${gitProviderName} — designs that live in a repository, read from it and committed back to it.`}
@@ -364,7 +360,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
       */}
       <RepositoryDesigns
         workspaceId={workspaceId}
-        repositoryId={toRepositoryId(repository)}
         origin={{
           gitProvider: repository.gitProvider,
           host: repository.host,

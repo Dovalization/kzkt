@@ -88,7 +88,7 @@ describe("a row of the If this dies panel", () => {
     expect(describeImpactOutcome("Orders", goesDown)).toEqual({
       status: "down",
       fromStatus: undefined,
-      errors: "100% errors",
+      errors: "100%",
       name: "Orders: Healthy to Down, +100.0% errors",
     });
   });
@@ -109,7 +109,7 @@ describe("a row of the If this dies panel", () => {
     expect(describeImpactOutcome("Checkout API", caller)).toEqual({
       status: "healthy",
       fromStatus: undefined,
-      errors: "97% errors",
+      errors: "97%",
       name: "Checkout API: +95.0% errors",
     });
   });

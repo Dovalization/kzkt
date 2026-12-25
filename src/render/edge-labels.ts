@@ -25,6 +25,7 @@ import { MODE_COLOUR } from "@/shared/lib/colours";
 import { renderEdgeBadge } from "./edge-layer";
 import { getThemeColour, getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 
+import type { AttachmentsFor } from "./edge-attachment-cache";
 import type { RenderableNode } from "./graph-layer";
 import type { Design } from "kzkt/design/design";
 import type { Container } from "pixi.js";
@@ -197,6 +198,8 @@ export const buildEdgeAnnotationObstacles = ({
 };
 
 export interface EdgeAnnotationsRequest {
+  /** Where each edge meets its cards; resolved here when not given. */
+  attachmentsFor?: AttachmentsFor;
   /** The plates and words that sit beside their lines. Above the cards, so a plate can spill onto one. */
   container: Container;
   /** A label shown from under a card, above everything. */
@@ -282,6 +285,7 @@ export const renderEdgeAnnotations = ({
   coveredBottomPx,
   getFooterDrop,
   solvedReplicaCounts,
+  attachmentsFor = (current) => resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 }: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
   const drawn = new Map<string, { key: string; edgeId: string }>(
     design.edges.flatMap((edge) =>
@@ -308,11 +312,9 @@ export const renderEdgeAnnotations = ({
     return new Map();
   }
 
-  const getEndpoint = (nodeId: string) => byId.get(nodeId);
-
   const attachments = toDrawnAttachments(
     design,
-    resolveEdgeAttachments(design, getEndpoint),
+    attachmentsFor(design),
     getFooterDrop,
     solvedReplicaCounts,
   );

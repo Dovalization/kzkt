@@ -511,6 +511,29 @@ describe("every command's inverse round-trips", () => {
   // Its own inverse, which is what makes applying it twice a no-op.
   itRoundTrips("reverseEdge", design(), { op: "reverseEdge", edgeId: "api-db" });
 
+  const withPorts = (from: string | undefined, to: string | undefined): Design => {
+    const start = design();
+    const edges = start.edges.map((each) =>
+      each.id === "api-db"
+        ? {
+            ...each,
+            from: { ...each.from, ...(from !== undefined && { port: from }) },
+            to: { ...each.to, ...(to !== undefined && { port: to }) },
+          }
+        : each,
+    );
+    return { ...start, edges };
+  };
+  // The swap drops the names of the ports, so the inverse has to bring them back.
+  itRoundTrips("reverseEdge with two ports", withPorts("requests", "queries"), {
+    op: "reverseEdge",
+    edgeId: "api-db",
+  });
+  itRoundTrips("reverseEdge with a port at one end", withPorts(undefined, "queries"), {
+    op: "reverseEdge",
+    edgeId: "api-db",
+  });
+
   // The route swaps ends with the edge, and swapping twice is the identity too.
   itRoundTrips(
     "reverseEdge with a route",

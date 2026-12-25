@@ -289,6 +289,20 @@ export const moveBranchTo = async (
   await flushWorkspace(workspaceId);
 };
 
+/** The commit of a branch in this browser, or `undefined` where it has none of that name. */
+export const readBranchTip = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({
+    fs: getWorkspaceFilesystem(workspaceId),
+    dir: toRepositoryRoot(id),
+    ref: `refs/heads/${branch}`,
+  }).catch(() => undefined);
+};
+
 export const readRemoteTrackingOid = async (
   workspaceId: string,
   id: RepositoryId,

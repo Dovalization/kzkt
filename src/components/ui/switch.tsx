@@ -4,7 +4,14 @@ import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 
 import { cn } from "@/shared/utils/cn";
 
-function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
+import type { LucideIcon } from "lucide-react";
+
+interface SwitchProps extends SwitchPrimitive.Root.Props {
+  /** A mark inside the thumb, which moves with it: what the switch turns on. */
+  icon?: LucideIcon;
+}
+
+function Switch({ className, icon: Icon, ...props }: SwitchProps) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
@@ -16,8 +23,16 @@ function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-4 rounded-full bg-background shadow-sm ring-0 transition-transform data-checked:translate-x-[14px] data-unchecked:translate-x-0 dark:bg-foreground dark:data-checked:bg-primary-foreground"
-      />
+        className="group/thumb pointer-events-none flex size-4 items-center justify-center rounded-full bg-background shadow-sm ring-0 transition-transform data-checked:translate-x-[14px] data-unchecked:translate-x-0 dark:bg-foreground dark:data-checked:bg-primary-foreground"
+      >
+        {Icon && (
+          <Icon
+            aria-hidden
+            strokeWidth={2.6}
+            className="size-[11px] text-background group-data-checked/thumb:text-primary"
+          />
+        )}
+      </SwitchPrimitive.Thumb>
     </SwitchPrimitive.Root>
   );
 }
