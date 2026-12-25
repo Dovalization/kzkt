@@ -826,7 +826,8 @@ export const bindRepository = (
     async sendBranch(name: string) {
       await ready;
       await pushBranch(workspaceId, repositoryId, name);
-      await refresh();
+      // In its turn, or it would put its list of before an edit over the one of after it.
+      await enqueue(refresh);
     },
 
     hasReplayable: hasReplayableWork,
