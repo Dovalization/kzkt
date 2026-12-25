@@ -212,3 +212,44 @@ describe("a design whose file name holds a character that a URL escapes", () => 
     expect(readsAs(segments)).toMatchObject({ designName: "payments v2" });
   });
 });
+
+describe("each part of a name in an address names something", () => {
+  const PROJECT = ["github.com", "acme", "designs"];
+
+  it("refuses a design name with a part that is empty, `.` or `..`, after decoding", () => {
+    [["..", "x"], ["a", ".", "b"], ["..%2Fx"], ["a%2F%2Fb"], ["%2E%2E%2Fx"]].forEach((design) => {
+      expect(readsAs([...PROJECT, "-", ...design])).toBeUndefined();
+    });
+  });
+
+  it("refuses a design name with a backslash or a control character", () => {
+    expect(readsAs([...PROJECT, "-", "a%5Cb"])).toBeUndefined();
+    expect(readsAs([...PROJECT, "-", "a%00b"])).toBeUndefined();
+    expect(readsAs([...PROJECT, "-", "a%0Ab"])).toBeUndefined();
+  });
+
+  it("refuses a project path with a part that is `.` or `..`", () => {
+    expect(readsAs(["github.com", "..", ".."])).toBeUndefined();
+    expect(readsAs(["github.com", "acme", ".", "-", "plan"])).toBeUndefined();
+    expect(readsAs(["github.com", "acme", "a%5Cb"])).toBeUndefined();
+  });
+
+  it("reads the names that designs have: spaces, inner dots, accents, folders and a percent", () => {
+    const names = {
+      "Black%20Friday": "Black Friday",
+      "v1.2%20plan": "v1.2 plan",
+      "Caf%C3%A9%20orders": "Café orders",
+      "50%25%20off": "50% off",
+      "...draft": "...draft",
+    };
+    Object.entries(names).forEach(([segment, designName]) => {
+      expect(readsAs([...PROJECT, "-", segment])).toMatchObject({ designName });
+    });
+    expect(readsAs([...PROJECT, "-", "team", "checkout"])).toMatchObject({
+      designName: "team/checkout",
+    });
+    expect(readsAs([...PROJECT, "-", "team%2Fcheckout"])).toMatchObject({
+      designName: "team/checkout",
+    });
+  });
+});

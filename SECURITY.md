@@ -39,9 +39,14 @@ The encryption protects the private store from a reader of the profile who has n
 It does not protect it from a person who has the signed-in session, a browser extension, or
 malware on the machine.
 
-The encryption does not cover two lists in `localStorage`: the recent designs, and the branch that
-each design opens on. These lists hold the names of repositories and designs, not their contents.
-A sign-out deletes the lists of the account, so a reader with no session cannot see the names.
+The encryption covers the text of each file in the private store, a design included. It does not
+cover the number of the account, or the names of repositories, designs and branches. It also does
+not cover the number of files, their sizes, or the time of each last write. A reader of the profile
+with no session can read all of these in the database. A person who already has the exact text of a
+file can confirm that the store holds it.
+
+Two lists in `localStorage` hold names too: the recent designs, and the branch that each design
+opens on. A sign-out deletes the lists of the account, and not the database.
 
 A sign-out also leaves a mark with its time, in a cookie of its own. The server refuses each
 session that began before the mark. So an answer that was on its way during the sign-out cannot

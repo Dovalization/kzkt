@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
 import { toSignInReturn } from "@/git-provider/connect-return";
-import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
+import { isApiRoute, isExemptRoute, isKnownRoute } from "@/proxy-exemptions";
 import authConfig from "@/shared/infra/auth.config";
 import { readSignOutMark, withSignOutMark } from "@/shared/infra/sign-out-mark";
 
@@ -11,6 +11,9 @@ import type { NextAuthConfig, NextAuthRequest } from "next-auth";
 
 /** With the event, Auth.js reads this as a middleware and not as a route. */
 type Gate = (request: NextAuthRequest, event: NextFetchEvent) => NextResponse;
+
+/** The address of `not-found.tsx` in Next. The browser keeps the address that it asked for. */
+const NOT_FOUND_PATH = "/_not-found";
 
 /**
  * Next 16's name for middleware.
@@ -48,6 +51,11 @@ const requireSession: Gate = (request) => {
    */
   if (isApiRoute(pathname)) {
     return new NextResponse("Unauthorized", { status: 401 });
+  }
+
+  // Never `next()`: a page that is missing from the list is then not found, and not open.
+  if (!isKnownRoute(pathname)) {
+    return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   }
 
   const signInUrl = new URL("/sign-in", request.url);
