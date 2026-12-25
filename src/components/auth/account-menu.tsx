@@ -7,6 +7,7 @@ import { ChevronDown, FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
+import { askWhetherSignedIn } from "@/components/auth/ask-whether-signed-in";
 import {
   forgetKeysOnceWritten,
   openHomeAfterSignOut,
@@ -22,6 +23,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toInitials } from "@/shared/lib/initials";
 import { announceSignOut, forgetAccountNames } from "@/workspace/storage/sign-out";
+
+/** How long the question about the session waits, so that the tab does not hold its keys for ever. */
+const SESSION_ANSWER_LIMIT_MS = 5_000;
 
 interface AccountMenuProps {
   name: string | null;
@@ -55,9 +59,13 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
       try {
         await signOutOfAccount();
       } catch (error) {
-        await forgetKeysOnceWritten();
-        forgetAccountNames(workspaceId);
-        throw error;
+        // The server can have ended the session and lost only its answer, so it is asked once.
+        // Where it says so, the sign-out is done.
+        if (await askWhetherSignedIn(AbortSignal.timeout(SESSION_ANSWER_LIMIT_MS))) {
+          await forgetKeysOnceWritten();
+          forgetAccountNames(workspaceId);
+          throw error;
+        }
       }
       announceSignOut(workspaceId);
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's

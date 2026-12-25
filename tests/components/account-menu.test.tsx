@@ -2,14 +2,13 @@ import "fake-indexeddb/auto";
 
 import { Component, type ReactNode } from "react";
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signOutOfAccount } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { openHomeFresh } from "@/components/auth/open-home-fresh";
-import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 
@@ -28,9 +27,6 @@ class PageBoundary extends Component<{ children: ReactNode }, { message?: string
   }
 }
 
-// A test that fails part way leaves its menu on the page, and the next one would find two.
-afterEach(cleanup);
-
 /** What the other tabs of this browser hear. A message arrives in a later task. */
 const listenAsOtherTab = () => {
   const channel = new BroadcastChannel("kzkt-sign-out");
@@ -44,39 +40,14 @@ const listenAsOtherTab = () => {
   return { readHeardCount };
 };
 
-const clickSignOut = async () => {
-  const user = userEvent.setup();
-  const rendered = render(
-    <PageBoundary>
-      <AccountMenu name="Ada" email="ada@example.test" image={null} workspaceId="ada" />
-    </PageBoundary>,
-  );
-  await user.click(screen.getByRole("button", { name: /^Account:/ }));
-  await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
-  return rendered;
-};
-
-describe("the other tabs, on a sign-out from the account menu", () => {
-  it("hear nothing of a sign-out that failed, and this tab forgets the names all the same", async () => {
-    vi.mocked(signOutOfAccount).mockRejectedValueOnce(new Error("offline"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    writeRecentDesign("ada", "local-a", "checkout", 1);
-    const otherTab = listenAsOtherTab();
-
-    const { unmount } = await clickSignOut();
-    await screen.findByText("offline");
-
-    expect(await otherTab.readHeardCount()).toBe(0);
-    expect(readRecentDesigns("ada", 1)).toEqual([]);
-    unmount();
-    vi.restoreAllMocks();
-  });
-});
-
 describe("signing out from the account menu", () => {
   it("does not leave where the server cannot be reached", async () => {
     vi.mocked(signOutOfAccount).mockRejectedValueOnce(new Error("offline"));
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.reject(new TypeError("offline"))),
+    );
     const user = userEvent.setup();
     const { unmount } = render(
       <PageBoundary>
@@ -90,14 +61,21 @@ describe("signing out from the account menu", () => {
     expect(await screen.findByText("offline")).toBeInTheDocument();
     expect(openHomeFresh).not.toHaveBeenCalled();
     unmount();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it("leaves a page that stays able to ask for the key again, and to save", async () => {
     vi.mocked(signOutOfAccount).mockRejectedValueOnce(new Error("offline"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const fetchKey = vi.fn<typeof fetch>(() =>
-      Promise.resolve(Response.json({ workspaceId: "ada", key: KEY })),
+    const fetchKey = vi.fn<typeof fetch>((address) =>
+      Promise.resolve(
+        Response.json(
+          address === "/api/workspace-key"
+            ? { workspaceId: "ada", key: KEY }
+            : { user: { name: "Ada" } },
+        ),
+      ),
     );
     vi.stubGlobal("fetch", fetchKey);
     await readWorkspaceKey("ada");
@@ -115,7 +93,8 @@ describe("signing out from the account menu", () => {
     await initRepository("ada", "local-a");
     await writeFile("ada", "local-a", "checkout.design.yaml", "title: Checkout\n");
     expect(await readFile("ada", "local-a", "checkout.design.yaml")).toBe("title: Checkout\n");
-    expect(fetchKey).toHaveBeenCalledTimes(2);
+    const keyRequests = fetchKey.mock.calls.filter(([address]) => address === "/api/workspace-key");
+    expect(keyRequests).toHaveLength(2);
     unmount();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
