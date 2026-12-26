@@ -30,6 +30,7 @@ import {
 } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { EDGE_STATUS_LABEL } from "./inspector/status";
 import { StatusIcon } from "./status-icon";
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -58,6 +59,10 @@ interface Shortcut {
 
 const MOVING_MEANING =
   "Traffic flows on this edge. It turns amber or red when retries or failures show.";
+const STORM_RISK_MEANING =
+  "A burst of traffic can start a retry storm on this edge, and it can last after the burst. It has the amber of Retrying. Its hover panel names it and gives the share of calls that fail in a storm.";
+const STORM_MEANING =
+  "Retries pile load onto a full target, so it refuses more calls and draws more retries. It has the red of Failing. Its hover panel names it and gives the share of calls that fail.";
 const ERROR_MEANING = "A rule found a serious problem.";
 const WARNING_MEANING = "A rule found a risk or a limit worth a look.";
 const NOTE_MEANING = "Worth knowing. It may need no change.";
@@ -171,8 +176,18 @@ export function LegendPopover() {
                     <WeaveSwatch tone={TRACK_COLOUR.retrying} />
                   </EdgeMarker>
                 }
-                label="Retrying"
+                label={EDGE_STATUS_LABEL.retrying}
                 meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
+              />
+              <ExplainedRow
+                markerColumn={EDGE_COLUMN}
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR["storm-can-start"]} />
+                  </EdgeMarker>
+                }
+                label={EDGE_STATUS_LABEL["storm-can-start"]}
+                meaning={STORM_RISK_MEANING}
               />
               <ExplainedRow
                 markerColumn={EDGE_COLUMN}
@@ -181,8 +196,18 @@ export function LegendPopover() {
                     <WeaveSwatch tone={TRACK_COLOUR.failing} />
                   </EdgeMarker>
                 }
-                label="Failing"
+                label={EDGE_STATUS_LABEL.failing}
                 meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
+              />
+              <ExplainedRow
+                markerColumn={EDGE_COLUMN}
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR["retry-storm"]} />
+                  </EdgeMarker>
+                }
+                label={EDGE_STATUS_LABEL["retry-storm"]}
+                meaning={STORM_MEANING}
               />
               <ExplainedRow
                 markerColumn={EDGE_COLUMN}
