@@ -4,13 +4,12 @@ severity: warn
 title: Fails in a burst
 
 message: >-
-  A short burst of traffic can start a retry storm on this call, and the
-  design does not come out of it by itself.
+  A burst of traffic can start a retry storm here, and it can last after the
+  burst is over.
 
 meaning: >-
-  The figures are for normal traffic, and they hold while it stays normal. A
-  burst fills the target for a moment, and the retries of the calls that time
-  out keep it full.
+  The calm figures hold only until then. A storm can also start without a
+  burst.
 
 howToFix: >-
   Add replicas to the target, so that a burst does not fill it. Or set a Retry

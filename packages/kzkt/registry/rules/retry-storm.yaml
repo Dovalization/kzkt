@@ -9,9 +9,7 @@ message: >-
 
 meaning: >-
   The usual changes in traffic are enough to start this, and the design does
-  not come out of it by itself, so the figures show that state. In about 1 in
-  12 such designs, the real system fails only at times: most where the timeout
-  is close to the time that the target needs to empty its queue.
+  not come out of it by itself, so the figures show that state.
 
 howToFix: >-
   Add replicas to the target, so that it stops refusing calls. Set a Retry
