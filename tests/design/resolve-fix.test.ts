@@ -1014,17 +1014,21 @@ describe("a fix for a retry storm", () => {
   });
 
   /**
-   * A budget of 20% ends this storm at the traffic of the design, and at 1.3 times that traffic
-   * each request fails with it. A simulation of the events fails 12% with that budget already at
-   * the traffic of the design, so the budget is refused and the store gets more replicas.
+   * A budget of 20% ends the first storm at the traffic of the design, and at 1.3 times that
+   * traffic each request fails with it. A simulation of the events fails 12% with that budget
+   * already at the traffic of the design, so the budget is refused and the store gets more
+   * replicas. At 1.3 times the traffic each request of the design fails before the fix too.
    */
-  it("retry.storm: adds replicas where no budget holds with more traffic", () => {
+  it.each([
+    { trafficFactor: 1, state: "retry-storm" },
+    { trafficFactor: 1.3, state: "calm" },
+  ])("retry.storm: adds replicas where no budget holds, at $trafficFactor times", (row) => {
     const rule = ruleFor("retry.storm");
-    const solved = retriedStore(3000, 16);
-    expect(solved.solution.retryStorm?.state).toBe("retry-storm");
+    const base = retriedStore(3000, 16);
+    const input = { ...base.input, trafficFactor: row.trafficFactor };
+    const solved = solveShown(base.design, { ...base, input });
+    expect(solved.solution.retryStorm?.state).toBe(row.state);
     expect(findingsOn(rule, solved)).toHaveLength(1);
-    const budgeted = solveShown(applyFix(solved.design, [budgetOn("api-db")]), solved);
-    expect(budgeted.solution.retryStorm?.state).toBe("calm");
 
     const { commands, repaired } = resolveAndApply(rule, solved);
 

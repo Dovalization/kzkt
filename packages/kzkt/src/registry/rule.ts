@@ -363,7 +363,7 @@ export const ChangeFix = z.object({
     .optional(),
   /**
    * The fix offers a retry budget on the calls first, and changes `field` only where no budget
-   * holds: with no retry storm now, and few more failed requests with more traffic.
+   * holds: with no retry storm now, and few failed requests with more traffic.
    */
   retryBudgetFirst: z.boolean().optional(),
 });

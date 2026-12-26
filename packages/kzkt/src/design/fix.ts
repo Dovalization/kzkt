@@ -402,27 +402,24 @@ const isRetriedCall = (edge: Edge): boolean =>
 /** A budget must also hold with this much more traffic: the formulas are too hopeful near a storm. */
 const SPARE_TRAFFIC = 1.3;
 
-/** The most that a budget may add, with that traffic, to the failed share of the calm design now. */
-const ADDED_FAILED_SHARE = 0.01;
+/**
+ * The most requests that may fail with a budget and that traffic. It is a share of its own, not a
+ * step above what the design fails now, which lets each budget through where the design fails all.
+ */
+const MOST_FAILED_SHARE = 0.01;
 
 /**
  * The retry budget with which the design can start no retry storm, by ordinary variation or in a
- * burst, and fails about as few requests with more traffic as it does now: on the calls that the
- * issue names, or else on each call that retries, because a storm can move to another call. Nothing
- * where no budget does both, so that the fix of the rule is offered instead.
+ * burst, and fails few requests with more traffic: on the calls that the issue names, or else on
+ * each call that retries, because a storm can move to another call. Nothing where no budget does
+ * both, so that the fix of the rule is offered instead.
  */
 const planRetryBudget = (
-  { design, components, solution, input }: FixContext,
+  { design, components, input }: FixContext,
   namedIds: ReadonlySet<string>,
 ): readonly Command[] | undefined => {
   const retried = design.edges.filter(isRetriedCall);
   const named = retried.filter((edge) => namedIds.has(edge.id));
-  const { retryStorm } = solution;
-  const calmShare =
-    retryStorm?.state === "retry-storm" && retryStorm.otherState !== undefined
-      ? retryStorm.otherState.errorRate
-      : solution.system.errorRate;
-
   const holds = (commands: readonly Command[]): boolean => {
     const { design: candidate } = applyCommands(design, commands);
     const now = solveWithRetryStorm({ ...input, design: candidate }, { components });
@@ -433,9 +430,7 @@ const planRetryBudget = (
       { ...input, design: candidate, trafficFactor: (input.trafficFactor ?? 1) * SPARE_TRAFFIC },
       { components, shouldCheckBurst: false },
     );
-    return (
-      busier.status === "converged" && busier.system.errorRate <= calmShare + ADDED_FAILED_SHARE
-    );
+    return busier.status === "converged" && busier.system.errorRate <= MOST_FAILED_SHARE;
   };
 
   for (const calls of [named, retried]) {
