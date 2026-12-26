@@ -275,6 +275,7 @@ const STATUS_KEY: NodeStatus[] = [
   "limited",
   "shedding",
   "saturated",
+  "retry-storm",
   "down",
   "idle",
   "failing",
