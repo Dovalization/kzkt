@@ -1,4 +1,4 @@
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import type { Design } from "kzkt/design/design";
 import type { LoadStatus } from "kzkt/primitives";
@@ -42,7 +42,9 @@ export const findRefusingWithoutCaches = (
 ): ReadonlySet<string> =>
   new Set(
     buildColdCacheDesigns(input.design, components).flatMap((design) =>
-      Object.entries(solve({ ...input, design }, { components }).nodes)
+      Object.entries(
+        solveWithRetryStorm({ ...input, design }, { components, shouldCheckBurst: false }).nodes,
+      )
         .filter(([, state]) => REFUSING_STATUSES.has(state.loadStatus))
         .map(([nodeId]) => nodeId),
     ),

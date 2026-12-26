@@ -53,10 +53,11 @@ export type LoadStatus = z.infer<typeof LoadStatus>;
 
 /**
  * What a node does now, as one word: its load status, or `failing` when errors come from what it
- * calls, or `unconverged` on a cycle whose load has no end value. The board, the inspector, the
- * pins and the command line all show this one.
+ * calls, or `unconverged` on a cycle whose load has no end value, or `retry-storm` on the target of
+ * a call that the solve finds in a retry storm. The board, the inspector, the pins and the command
+ * line all show this one.
  */
-export const NodeStatus = z.enum([...LoadStatus.options, "failing", "unconverged"]);
+export const NodeStatus = z.enum([...LoadStatus.options, "failing", "unconverged", "retry-storm"]);
 export type NodeStatus = z.infer<typeof NodeStatus>;
 
 /**

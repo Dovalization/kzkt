@@ -39,6 +39,7 @@ export const STATUS_TONE: Record<NodeStatus, Tone> = {
   down: "violet",
   failing: "red",
   unconverged: "red",
+  "retry-storm": "red",
 };
 
 /** What a report calls a level. A rule file says `info`; a person reads "note". */

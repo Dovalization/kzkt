@@ -69,6 +69,7 @@ describe("a solve with what the retries can do", () => {
 
     expect(shown.nodes).toEqual(solve(input, components).nodes);
     expect(shown.nodes.db?.status).toBe("healthy");
+    expect(shown.edges["api-db"]?.retryStorm).toBe("burst");
     expect(shown.retryStorm).toEqual({
       state: "fails-in-a-burst",
       edgeId: "api-db",
@@ -83,9 +84,13 @@ describe("a solve with what the retries can do", () => {
 
     const shown = solveWithRetryStorm(input, components);
 
+    const storm = solve(input, { ...components, from: "storm" });
     expect(calm.nodes.db?.status).toBe("healthy");
-    expect(shown.nodes).toEqual(solve(input, { ...components, from: "storm" }).nodes);
-    expect(shown.nodes.db?.status).toBe("saturated");
+    expect(shown.nodes.api).toEqual(storm.nodes.api);
+    expect(shown.nodes.db).toEqual({ ...storm.nodes.db, status: "retry-storm" });
+    expect(shown.nodes.db?.loadStatus).toBe("saturated");
+    expect(shown.edges["api-db"]?.retryStorm).toBe("storm");
+    expect(shown.system.isPastBreak).toBe(true);
     expect(shown.retryStorm).toEqual({
       state: "retry-storm",
       edgeId: "api-db",

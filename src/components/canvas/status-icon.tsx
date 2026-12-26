@@ -6,6 +6,7 @@ import {
   Funnel,
   Layers,
   PowerOff,
+  RefreshCcw,
   TriangleExclamationPoint,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const ICON_BY_KEY: Record<string, typeof X> = {
   shedding: Ban,
   saturated: ArrowBigDownDash,
   down: PowerOff,
+  "retry-storm": RefreshCcw,
   errors: X,
   backlog: Layers,
 };

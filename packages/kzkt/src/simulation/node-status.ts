@@ -19,6 +19,7 @@ export const isFailing = (state: { errorRate: number }): boolean =>
 export const NODE_STATUS_ORDER: readonly NodeStatus[] = [
   "down",
   "unconverged",
+  "retry-storm",
   "saturated",
   "shedding",
   "limited",

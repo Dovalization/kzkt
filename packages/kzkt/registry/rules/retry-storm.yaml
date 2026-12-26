@@ -8,8 +8,8 @@ message: >-
   draws more retries.
 
 meaning: >-
-  The usual changes in traffic are enough to start this, and the design does
-  not come out of it by itself, so the figures show that state.
+  The usual changes in traffic are enough to start this, and it can last, so
+  the figures show that state.
 
 howToFix: >-
   Add replicas to the target, so that it stops refusing calls. Set a Retry

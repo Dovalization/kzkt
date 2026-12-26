@@ -251,6 +251,42 @@ const findLikeliestOnset = (
 };
 
 /**
+ * Marks the call that can start a storm, or each retried call where none is named. In a storm, its
+ * target shows the storm as its status, and the figures of the whole design are past the break.
+ */
+const markStorm = (
+  design: Design,
+  result: SolveResult,
+  retryStorm: RetryStorm & { state: "retry-storm" | "fails-in-a-burst" },
+): ShownSolveResult => {
+  const isStorm = retryStorm.state === "retry-storm";
+  const markedEdges = design.edges.filter((edge) =>
+    retryStorm.edgeId === undefined ? getMostAttempts(edge) >= 2 : edge.id === retryStorm.edgeId,
+  );
+  const targetIds = new Set(markedEdges.map((edge) => edge.to.nodeId));
+  const edges = Object.fromEntries(
+    Object.entries(result.edges).map(([edgeId, state]) =>
+      markedEdges.some((edge) => edge.id === edgeId)
+        ? [edgeId, { ...state, retryStorm: isStorm ? "storm" : "burst" }]
+        : [edgeId, state],
+    ),
+  );
+  const nodes = isStorm
+    ? Object.fromEntries(
+        Object.entries(result.nodes).map(([nodeId, state]) => {
+          const isStormTarget =
+            targetIds.has(nodeId) && state.status !== "down" && state.status !== "unconverged";
+          return isStormTarget
+            ? [nodeId, { ...state, status: "retry-storm" as const }]
+            : [nodeId, state];
+        }),
+      )
+    : result.nodes;
+  const system = isStorm ? { ...result.system, isPastBreak: true as const } : result.system;
+  return { ...result, nodes, edges, system, retryStorm };
+};
+
+/**
  * The figures that the board shows for a design, with what its retries can do to it.
  *
  * A design with a retried call can have two states: a calm one, and a storm that its own retries hold.
@@ -278,20 +314,14 @@ export function solveWithRetryStorm(
 
   const edgeId = onset === undefined ? {} : { edgeId: onset.edgeId };
   return canTip
-    ? {
-        ...storm,
-        retryStorm: {
-          state: "retry-storm",
-          ...edgeId,
-          otherState: { errorRate: calm.system.errorRate },
-        },
-      }
-    : {
-        ...calm,
-        retryStorm: {
-          state: "fails-in-a-burst",
-          ...edgeId,
-          otherState: { errorRate: storm.system.errorRate },
-        },
-      };
+    ? markStorm(input.design, storm, {
+        state: "retry-storm",
+        ...edgeId,
+        otherState: { errorRate: calm.system.errorRate },
+      })
+    : markStorm(input.design, calm, {
+        state: "fails-in-a-burst",
+        ...edgeId,
+        otherState: { errorRate: storm.system.errorRate },
+      });
 }

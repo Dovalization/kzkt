@@ -388,6 +388,11 @@ export interface EdgeState {
    * node the caller waits on.
    */
   holdsCallerPool: boolean;
+  /**
+   * The state that the retries of this call can hold, where `solveWithRetryStorm` names it: `storm`
+   * where the figures are the storm, `burst` where it takes a burst to start one. Absent elsewhere.
+   */
+  retryStorm?: "storm" | "burst";
   /** Its latency and errors are past the break: a surface rounds them and marks them with ≈. Absent means exact. */
   isPastBreak?: true;
   /** Its requests per second are past the break, because retries or refusals feed them. Absent means exact. */

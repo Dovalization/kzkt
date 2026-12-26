@@ -16,7 +16,7 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,7 @@ const withRateLimit = (design: Design, nodeId: string, rateLimitRps: number): De
 });
 
 const solveAt = (design: Design, workload: WorkloadInput, trafficFactor: number): SolveResult => {
-  const result = solve(
+  const result = solveWithRetryStorm(
     { design, workload, registryVersion: REGISTRY_VERSION, trafficFactor },
     { components: COMPONENT_REGISTRY },
   );

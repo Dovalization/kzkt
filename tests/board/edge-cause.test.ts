@@ -45,6 +45,17 @@ describe("the status of an edge", () => {
   it("is failing when calls are lost and retried", () => {
     expect(getEdgeStatus(edgeWith({ errorRate: 0.02, amplification: 1.4 }))).toBe("failing");
   });
+
+  it("is a retry storm before it is failing, because the storm says why", () => {
+    expect(getEdgeStatus(edgeWith({ errorRate: 1, retryStorm: "storm" }))).toBe("retry-storm");
+  });
+
+  it("warns that a storm can start, below failing and above retrying", () => {
+    const burst = { retryStorm: "burst" as const };
+
+    expect(getEdgeStatus(edgeWith({ ...burst, errorRate: 0.02 }))).toBe("failing");
+    expect(getEdgeStatus(edgeWith({ ...burst, amplification: 2 }))).toBe("storm-can-start");
+  });
 });
 
 describe("why the calls of an edge fail", () => {

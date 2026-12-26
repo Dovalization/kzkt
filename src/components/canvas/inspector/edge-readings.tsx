@@ -2,6 +2,7 @@ import {
   formatErrorRateOf,
   formatLatency,
   formatLatencyOf,
+  formatPastBreakErrorRate,
   formatRpsOf,
 } from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
@@ -62,6 +63,8 @@ interface EdgeSourcesInput extends EdgeReadingsInput {
   status: EdgeStatus;
   target: NodeState | undefined;
   timeoutMs: number | undefined;
+  /** The share of requests that fail in the storm that a burst can start. */
+  stormErrorRate: number | undefined;
 }
 
 const formatAmplification = (state: EdgeState): string => `${state.amplification.toFixed(2)}×`;
@@ -87,11 +90,54 @@ const toFailureWords = (
   return { words: "from", nodeId: edge.to.nodeId };
 };
 
+/** The figure, its caption and the cause of a call with something wrong. */
+const describeCallTrouble = ({
+  edge,
+  state,
+  status,
+  timeoutMs,
+  stormErrorRate,
+}: Pick<EdgeSourcesInput, "edge" | "state" | "status" | "timeoutMs" | "stormErrorRate">): {
+  figureText: string;
+  caption: string;
+  cause: CauseWords;
+} => {
+  const targetId = edge.to.nodeId;
+  switch (status) {
+    case "retry-storm":
+      return {
+        figureText: formatErrorRateOf(state, state.errorRate),
+        caption: "errors",
+        cause: { words: "retries pile onto", nodeId: targetId },
+      };
+    case "failing":
+      return {
+        figureText: formatErrorRateOf(state, state.errorRate),
+        caption: "errors",
+        cause: toFailureWords(findCallFailure(state), edge, timeoutMs),
+      };
+    case "storm-can-start":
+      return {
+        figureText: formatPastBreakErrorRate(stormErrorRate ?? 0),
+        caption: "errors in a storm",
+        cause: { words: "a burst can fill", nodeId: targetId },
+      };
+    case "retrying":
+    case "healthy":
+      return {
+        figureText: formatAmplification(state),
+        caption: "amplification",
+        cause: { words: `${formatAmplification(state)} calls to`, nodeId: targetId },
+      };
+  }
+};
+
 /** The status of an edge, as its status section gives it: the word, and the cause under it. */
 const buildStatusCell = (
-  { edge, state, status, timeoutMs }: EdgeSourcesInput,
+  input: EdgeSourcesInput,
   design: Pick<Design, "nodes">,
 ): HealthCellWords => {
+  const { state, status } = input;
   if (status === "healthy" && state.baseRps === 0) {
     const label = STATUS_LABEL.idle;
     return {
@@ -117,15 +163,9 @@ const buildStatusCell = (
     };
   }
 
-  const isFailing = status === "failing";
-  const figureText = isFailing
-    ? formatErrorRateOf(state, state.errorRate)
-    : formatAmplification(state);
-  const caption = isFailing ? "errors" : "amplification";
+  const isFailing = status === "failing" || status === "retry-storm";
+  const { figureText, caption, cause } = describeCallTrouble(input);
   const captionLabel = capitaliseLabel(caption);
-  const cause: CauseWords = isFailing
-    ? toFailureWords(findCallFailure(state), edge, timeoutMs)
-    : { words: `${formatAmplification(state)} calls to`, nodeId: edge.to.nodeId };
   const figure = <span className={TEXT_TONE[tone]}>{figureText}</span>;
   const spokenFigureText = toSpokenFigure(figureText);
 
@@ -332,12 +372,14 @@ export const useEdgeReadings = ({
   waitedOnForClasses,
 }: EdgeReadingsInput): EdgeReadings | undefined => {
   const design = useSolvedDesign();
-  const target = useSolution().nodes[edge.to.nodeId];
+  const solution = useSolution();
+  const target = solution.nodes[edge.to.nodeId];
   if (!state) return undefined;
 
   const timeoutMs = toTimeoutMs(getSharedValue<number>(edge.timeoutMs));
   const status = getEdgeStatus(state);
-  const input = { edge, state, status, target, timeoutMs, waitedOnForClasses };
+  const stormErrorRate = solution.retryStorm?.otherState?.errorRate;
+  const input = { edge, state, status, target, timeoutMs, waitedOnForClasses, stormErrorRate };
   const { callerWaitMs } = state;
   const carries = {
     label: "Carries",

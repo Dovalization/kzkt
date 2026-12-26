@@ -5,7 +5,7 @@ import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
 
@@ -162,7 +162,8 @@ const solveAt = (
   design: Design,
   workload: WorkloadInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): SolveResult => solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
+): SolveResult =>
+  solveWithRetryStorm({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
 
 const getFindings = (
   design: Design,
