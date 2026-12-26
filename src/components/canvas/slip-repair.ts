@@ -125,7 +125,11 @@ const toShortId = (id: string): string => (id.length > 24 ? `${id.slice(0, 8)}�
 const LINE_GOES = "Your next change removes it from the file.";
 const LINE_WENT = "A change to the design removed it from the file.";
 
-const buildOneSlipMessage = (slip: FileSlip, board: Board, isAsRead = true): SlipMessage => {
+/** The nearest name, as the question that a message asks. */
+const askAbout = (nearestName: string | undefined): string =>
+  nearestName === undefined ? "" : ` Did you mean ${nearestName}?`;
+
+const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
   const { kind, written, nearestName } = slip;
   const place = getSlipPlace(slip, board);
   const canRepair = buildSlipRepair(slip, board) !== undefined;
@@ -142,18 +146,22 @@ const buildOneSlipMessage = (slip: FileSlip, board: Board, isAsRead = true): Sli
       repairLabel: canRepair && nodeName !== undefined ? `Use ${nodeName}` : undefined,
     };
   }
-  const question = nearestName === undefined ? "" : ` Did you mean ${nearestName}?`;
   return {
     title: `“${written}” has no effect`,
-    description: isAsRead
-      ? `It is in the file, at ${place}.${question} ${LINE_GOES}`
-      : `It was in the file, at ${place}.${question} ${LINE_WENT}`,
+    description: `It is in the file, at ${place}.${askAbout(nearestName)} ${LINE_GOES}`,
     repairLabel: canRepair ? `Use ${nearestName ?? ""}` : undefined,
   };
 };
 
 /** One slip in the words of its message, for its row in Issues. */
 export const buildSlipRow = buildOneSlipMessage;
+
+/** The row of a key that a change of the design took out of the file, where the board can take it. */
+export const buildRemovedKeyRow = (slip: FileSlip, board: Board): SlipMessage => {
+  const where = `It was in the file, at ${getSlipPlace(slip, board)}.`;
+  const description = `${where}${askAbout(slip.nearestName)} ${LINE_WENT}`;
+  return { ...buildOneSlipMessage(slip, board), description };
+};
 
 export const buildSlipMessage = (slips: readonly FileSlip[], board: Board): SlipMessage => {
   const [first, ...others] = slips;

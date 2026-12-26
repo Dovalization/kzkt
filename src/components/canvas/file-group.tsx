@@ -16,7 +16,7 @@ import { EntrySelect } from "./file-slips-dialog";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
-import { buildSlipRow, formatSlipLine, getSlipPlace } from "./slip-repair";
+import { buildRemovedKeyRow, buildSlipRow, formatSlipLine, getSlipPlace } from "./slip-repair";
 import { buildSubjectSelection, SubjectLink } from "./subject-link";
 
 import type { FileLines } from "./use-file-slips";
@@ -54,7 +54,9 @@ function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProp
   const interaction = useInteractionStore();
   const subject = useSlipSubject(slip);
   const wrenchRef = useRef<HTMLButtonElement>(null);
-  const { title, description, repairLabel } = buildSlipRow(slip, board, isAsRead);
+  const isKeyRemoved = slip.kind === "unread-key" && !isAsRead;
+  const buildRow = isKeyRemoved ? buildRemovedKeyRow : buildSlipRow;
+  const { title, description, repairLabel } = buildRow(slip, board);
   const place = getSlipPlace(slip, board);
   const tone = SEVERITY_COLOUR.info;
   const texts = SLIP_TEXTS[slip.kind];
@@ -63,7 +65,7 @@ function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProp
     if (subject) interaction.getState().setSelection(buildSubjectSelection(subject));
   };
   // The row goes with the repair, so the focus goes to the tab that the row was in.
-  const repair = () => {
+  const applyRepair = () => {
     onRepair(slip);
     findBottomPanelTab()?.focus();
   };
@@ -85,7 +87,7 @@ function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProp
               ref={wrenchRef}
               type="button"
               aria-label={`${repairLabel} for ${title.toLowerCase()}`}
-              onClick={repair}
+              onClick={applyRepair}
               className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
             >
               <Wrench aria-hidden viewBox="2.17 1.08 20.75 20.75" className="size-3.5" />
@@ -113,7 +115,7 @@ function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProp
         {(close) => {
           const handleRepair = () => {
             close();
-            repair();
+            applyRepair();
           };
           const link = subject && <SubjectLink subject={subject} onSelect={close} />;
           const fix =

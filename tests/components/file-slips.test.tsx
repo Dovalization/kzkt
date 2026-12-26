@@ -224,7 +224,10 @@ describe("the group File in Issues", () => {
         name: "Why “timeout” has no effect",
       }),
     );
-    const explanation = await screen.findByRole("dialog");
+    // The message at open is a dialog too, so this one is found by its heading.
+    const heading = await screen.findByRole("heading", { name: "What it means" });
+    const explanation = heading.closest<HTMLElement>("[role=dialog]");
+    if (!explanation) throw new Error("The explanation is not in a dialog.");
     expect(explanation).toHaveTextContent("Did you mean timeoutMs?");
     expect(explanation).toHaveTextContent("timeout: 200");
     expect(explanation).toHaveTextContent(SLIP_TEXTS["unread-key"].howToFix);
