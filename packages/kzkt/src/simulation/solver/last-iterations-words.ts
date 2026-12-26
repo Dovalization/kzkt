@@ -1,9 +1,4 @@
-import type {
-  LastRoundsCause,
-  LastRoundsReading,
-  MostMovingNode,
-  MovingFigure,
-} from "./last-rounds";
+import type { Movement, MovingFigure, StallCause, StallReading } from "./last-iterations";
 
 const formatNameList = (names: readonly string[]): string => {
   const rest = [...names];
@@ -48,37 +43,42 @@ const formatSharePair = (lowest: number, highest: number): [string, string] =>
   formatDistinctPair((share, decimals) => (share * 100).toFixed(decimals), [lowest, highest], 0);
 
 const describeMovingFigure = (
-  { nodeId, figure, lowest, highest }: MostMovingNode,
-  isTwoValues: boolean,
+  movement: Movement,
   getNodeName: (nodeId: string) => string,
 ): string => {
-  const name = getNodeName(nodeId);
-  if (figure === "errors") {
-    const [low, high] = formatSharePair(lowest, highest);
-    return `${name} still failed between ${low}% and ${high}% of its requests at the end.`;
+  const name = getNodeName(movement.nodeId);
+  switch (movement.kind) {
+    case "load-jumps": {
+      const [low, high] = formatPair(movement.lowestRps, movement.highestRps);
+      return `${name} jumps between ${low} and ${high} requests per second.`;
+    }
+    case "load-moves": {
+      const [low, high] = formatPair(movement.lowestRps, movement.highestRps);
+      return `${name} still moved between ${low} and ${high} requests per second at the end.`;
+    }
+    case "latency": {
+      const [low, high] = formatPair(movement.lowestMs, movement.highestMs);
+      return `The ${movement.quantile} latency of ${name} still moved between ${low} ms and ${high} ms at the end.`;
+    }
+    case "errors": {
+      const [low, high] = formatSharePair(movement.lowestErrorShare, movement.highestErrorShare);
+      return `${name} still failed between ${low}% and ${high}% of its requests at the end.`;
+    }
   }
-
-  const [low, high] = formatPair(lowest, highest);
-  if (figure !== "load") {
-    return `The ${figure} latency of ${name} still moved between ${low} ms and ${high} ms at the end.`;
-  }
-  return isTwoValues
-    ? `${name} jumps between ${low} and ${high} requests per second.`
-    : `${name} still moved between ${low} and ${high} requests per second at the end.`;
 };
 
-/** What moved in the last rounds, and the share of requests served where that moved too. */
+/** What moved in the last iterations, and the share of requests served where that moved too. */
 export const describeMovement = (
-  lastRounds: LastRoundsReading | undefined,
+  lastIterations: StallReading | undefined,
   getNodeName: (nodeId: string) => string,
 ): string => {
-  const moved = lastRounds?.mostMoving
-    ? describeMovingFigure(lastRounds.mostMoving, lastRounds.isTwoValues, getNodeName)
+  const moved = lastIterations?.movement
+    ? describeMovingFigure(lastIterations.movement, getNodeName)
     : "The figures still moved at the end.";
-  const answered = lastRounds?.answeredShare;
+  const answered = lastIterations?.answeredShare;
   if (!answered) return moved;
 
-  const [low, high] = formatSharePair(answered.lowest, answered.highest);
+  const [low, high] = formatSharePair(answered.lowestShare, answered.highestShare);
   return `${moved} Between ${low}% and ${high}% of requests are served.`;
 };
 
@@ -91,7 +91,7 @@ const WHAT_MOVES_THE_MOST: Record<MovingFigure, string> = {
 
 /** The fix for what keeps the figures moving, with the names of the design. */
 export const describeFix = (
-  cause: LastRoundsCause | undefined,
+  cause: StallCause | undefined,
   getNodeName: (nodeId: string) => string,
 ): string | undefined => {
   if (cause === undefined) return undefined;

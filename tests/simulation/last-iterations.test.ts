@@ -1,12 +1,12 @@
-import { readLastRounds } from "kzkt/simulation/solver/last-rounds";
-import { describeFix, describeMovement } from "kzkt/simulation/solver/last-rounds-words";
+import { readLastIterations } from "kzkt/simulation/solver/last-iterations";
+import { describeFix, describeMovement } from "kzkt/simulation/solver/last-iterations-words";
 import { describe, expect, it } from "vitest";
 
 import type { Edge } from "kzkt/design/design";
-import type { SettleRound } from "kzkt/simulation/solver/graph";
-import type { LastRoundsDesign, LastRoundsReading } from "kzkt/simulation/solver/last-rounds";
+import type { IterationRecord } from "kzkt/simulation/solver/graph";
+import type { StallDesign, StallReading } from "kzkt/simulation/solver/last-iterations";
 
-interface NodeRound {
+interface NodeIteration {
   rps: number;
   askedRps?: number;
   p50Ms?: number;
@@ -15,7 +15,7 @@ interface NodeRound {
   replicas?: number;
 }
 
-const ROUND_COUNT = 16;
+const ITERATION_COUNT = 16;
 const NAMES: Record<string, string> = {
   edge: "Edge",
   api: "Orders",
@@ -26,8 +26,8 @@ const NAMES: Record<string, string> = {
 const nameOf = (nodeId: string): string => NAMES[nodeId] ?? nodeId;
 
 const byNode = (
-  nodes: Record<string, NodeRound>,
-  read: (node: NodeRound) => number | undefined,
+  nodes: Record<string, NodeIteration>,
+  read: (node: NodeIteration) => number | undefined,
 ): Map<string, Map<string, number>> =>
   new Map(
     Object.entries(nodes).flatMap(([nodeId, node]) => {
@@ -36,7 +36,7 @@ const byNode = (
     }),
   );
 
-const toRound = (nodes: Record<string, NodeRound>): SettleRound => ({
+const toIteration = (nodes: Record<string, NodeIteration>): IterationRecord => ({
   offered: byNode(nodes, (node) => node.rps),
   undamped: byNode(nodes, (node) => node.askedRps ?? node.rps),
   facts: {
@@ -56,8 +56,10 @@ const toRound = (nodes: Record<string, NodeRound>): SettleRound => ({
   ),
 });
 
-const roundsOf = (atRound: (index: number) => Record<string, NodeRound>): SettleRound[] =>
-  Array.from({ length: ROUND_COUNT }, (_, index) => toRound(atRound(index)));
+const iterationsOf = (
+  atRound: (index: number) => Record<string, NodeIteration>,
+): IterationRecord[] =>
+  Array.from({ length: ITERATION_COUNT }, (_, index) => toIteration(atRound(index)));
 
 const edgeOf = (id: string, from: string, to: string, isRetried = false): Edge => ({
   id,
@@ -68,7 +70,7 @@ const edgeOf = (id: string, from: string, to: string, isRetried = false): Edge =
   ...(isRetried && { retry: { attempts: 3 } }),
 });
 
-const designOf = (nodeIds: readonly string[], edges: readonly Edge[] = []): LastRoundsDesign => ({
+const designOf = (nodeIds: readonly string[], edges: readonly Edge[] = []): StallDesign => ({
   nodeIds,
   edges,
   clientNodeIds: new Set(["edge"]),
@@ -77,71 +79,79 @@ const designOf = (nodeIds: readonly string[], edges: readonly Edge[] = []): Last
 const alternate = (index: number, low: number, high: number): number =>
   index % 2 === 0 ? low : high;
 
-describe("the last rounds of a solve that stops at the iteration cap", () => {
-  it("are close where every figure moves by 1% or less and the next round asks for no more", () => {
-    const reading = readLastRounds(
-      roundsOf((index) => ({ edge: { rps: 1000 + index * 0.5 }, api: { rps: 500 } })),
+describe("the last iterations of a solve that stops at the iteration cap", () => {
+  it("are close where every figure moves by 1% or less and the next iteration asks for no more", () => {
+    const reading = readLastIterations(
+      iterationsOf((index) => ({ edge: { rps: 1000 + index * 0.5 }, api: { rps: 500 } })),
       designOf(["edge", "api"]),
     );
 
     expect(reading.isClose).toBe(true);
   });
 
-  it("are not close where the next round asks for 2% more, even with every load still", () => {
-    const reading = readLastRounds(
-      roundsOf(() => ({ edge: { rps: 1000, askedRps: 1020 } })),
+  it("are not close where the next iteration asks for 2% more, even with every load still", () => {
+    const reading = readLastIterations(
+      iterationsOf(() => ({ edge: { rps: 1000, askedRps: 1020 } })),
       designOf(["edge"]),
     );
 
     expect(reading.isClose).toBe(false);
   });
 
-  it("name two values where each round repeats the one two before it", () => {
-    const reading = readLastRounds(
-      roundsOf((index) => ({ edge: { rps: alternate(index, 900, 1400) } })),
+  it("name two values where each iteration repeats the one two before it", () => {
+    const reading = readLastIterations(
+      iterationsOf((index) => ({ edge: { rps: alternate(index, 900, 1400) } })),
       designOf(["edge"]),
     );
 
     expect(reading).toMatchObject({
       isClose: false,
-      isTwoValues: true,
-      mostMoving: { nodeId: "edge", figure: "load", lowest: 900, highest: 1400 },
+      movement: { kind: "load-jumps", nodeId: "edge", lowestRps: 900, highestRps: 1400 },
     });
   });
 
   it("name the latency where no load moves by 1% and a latency does", () => {
-    const reading = readLastRounds(
-      roundsOf((index) => ({ edge: { rps: 1000, p50Ms: alternate(index, 12, 14) } })),
+    const reading = readLastIterations(
+      iterationsOf((index) => ({ edge: { rps: 1000, p50Ms: alternate(index, 12, 14) } })),
       designOf(["edge"]),
     );
 
-    expect(reading.mostMoving).toMatchObject({ figure: "p50", lowest: 12, highest: 14 });
+    expect(reading.movement).toMatchObject({
+      kind: "latency",
+      quantile: "p50",
+      lowestMs: 12,
+      highestMs: 14,
+    });
     expect(reading.cause).toEqual({ kind: "most-moving", nodeId: "edge", figure: "p50" });
   });
 
   it("name the errors where neither a load nor a latency moves by 1%", () => {
-    const reading = readLastRounds(
-      roundsOf((index) => ({ edge: { rps: 1000, errorRate: alternate(index, 0.02, 0.04) } })),
+    const reading = readLastIterations(
+      iterationsOf((index) => ({ edge: { rps: 1000, errorRate: alternate(index, 0.02, 0.04) } })),
       designOf(["edge"]),
     );
 
-    expect(reading.mostMoving).toMatchObject({ figure: "errors", lowest: 0.02, highest: 0.04 });
+    expect(reading.movement).toMatchObject({
+      kind: "errors",
+      lowestErrorShare: 0.02,
+      highestErrorShare: 0.04,
+    });
   });
 
   it("give the answered share of the clients only where it moves by 1 point or more", () => {
-    const moving = readLastRounds(
-      roundsOf((index) => ({
+    const moving = readLastIterations(
+      iterationsOf((index) => ({
         edge: { rps: alternate(index, 900, 1400), errorRate: alternate(index, 0.28, 0.53) },
       })),
       designOf(["edge"]),
     );
-    const still = readLastRounds(
-      roundsOf((index) => ({ edge: { rps: alternate(index, 900, 1400), errorRate: 0.1 } })),
+    const still = readLastIterations(
+      iterationsOf((index) => ({ edge: { rps: alternate(index, 900, 1400), errorRate: 0.1 } })),
       designOf(["edge"]),
     );
 
-    expect(moving.answeredShare?.lowest).toBeCloseTo(0.47, 9);
-    expect(moving.answeredShare?.highest).toBeCloseTo(0.72, 9);
+    expect(moving.answeredShare?.lowestShare).toBeCloseTo(0.47, 9);
+    expect(moving.answeredShare?.highestShare).toBeCloseTo(0.72, 9);
     expect(still.answeredShare).toBeUndefined();
   });
 
@@ -160,13 +170,16 @@ describe("the last rounds of a solve that stops at the iteration cap", () => {
       store: { rps: 600, errorRate: 0.3 },
     });
 
-    const withScaler = readLastRounds(roundsOf(scaling), designOf(["edge", "cart", "stock"], loop));
-    const withRetry = readLastRounds(
-      roundsOf(refusing),
+    const withScaler = readLastIterations(
+      iterationsOf(scaling),
+      designOf(["edge", "cart", "stock"], loop),
+    );
+    const withRetry = readLastIterations(
+      iterationsOf(refusing),
       designOf(["edge", "cart", "stock", "api", "store"], [...loop, retried]),
     );
-    const withLoop = readLastRounds(
-      roundsOf((index) => ({ ...scaling(index), cart: { rps: alternate(index, 900, 1400) } })),
+    const withLoop = readLastIterations(
+      iterationsOf((index) => ({ ...scaling(index), cart: { rps: alternate(index, 900, 1400) } })),
       designOf(["edge", "cart", "stock"], loop),
     );
 
@@ -180,11 +193,10 @@ describe("the last rounds of a solve that stops at the iteration cap", () => {
   });
 });
 
-const readingOf = (over: Partial<LastRoundsReading>): LastRoundsReading => ({
+const readingOf = (over: Partial<StallReading>): StallReading => ({
   isClose: false,
-  isTwoValues: false,
-  mostMoving: { nodeId: "edge", figure: "load", lowest: 900, highest: 1400 },
-  answeredShare: { lowest: 0.47, highest: 0.72 },
+  movement: { kind: "load-moves", nodeId: "edge", lowestRps: 900, highestRps: 1400 },
+  answeredShare: { lowestShare: 0.47, highestShare: 0.72 },
   cause: undefined,
   ...over,
 });
@@ -198,8 +210,7 @@ describe("the words of figures that keep moving", () => {
 
   it("say that the load jumps between two values", () => {
     const reading = readingOf({
-      isTwoValues: true,
-      mostMoving: { nodeId: "edge", figure: "load", lowest: 25_387, highest: 26_031 },
+      movement: { kind: "load-jumps", nodeId: "edge", lowestRps: 25_387, highestRps: 26_031 },
       answeredShare: undefined,
     });
 
@@ -210,11 +221,11 @@ describe("the words of figures that keep moving", () => {
 
   it("name the latency or the errors where that is what moved", () => {
     const latency = readingOf({
-      mostMoving: { nodeId: "edge", figure: "p50", lowest: 12, highest: 14 },
+      movement: { kind: "latency", nodeId: "edge", quantile: "p50", lowestMs: 12, highestMs: 14 },
       answeredShare: undefined,
     });
     const errors = readingOf({
-      mostMoving: { nodeId: "edge", figure: "errors", lowest: 0.02, highest: 0.04 },
+      movement: { kind: "errors", nodeId: "edge", lowestErrorShare: 0.02, highestErrorShare: 0.04 },
       answeredShare: undefined,
     });
 
@@ -228,8 +239,8 @@ describe("the words of figures that keep moving", () => {
 
   it("print one more digit where two figures would print as the same number", () => {
     const reading = readingOf({
-      mostMoving: { nodeId: "edge", figure: "load", lowest: 25_387.2, highest: 25_387.4 },
-      answeredShare: { lowest: 0.4712, highest: 0.4748 },
+      movement: { kind: "load-moves", nodeId: "edge", lowestRps: 25_387.2, highestRps: 25_387.4 },
+      answeredShare: { lowestShare: 0.4712, highestShare: 0.4748 },
     });
 
     expect(describeMovement(reading, nameOf)).toBe(

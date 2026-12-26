@@ -1,4 +1,4 @@
-import type { SettleRound } from "./graph";
+import type { IterationRecord } from "./graph";
 import type { Edge } from "kzkt/design/design";
 
 /** Past this share of its own size, a figure still moved. */
@@ -9,40 +9,42 @@ const LOAD_FLOOR_RPS = 1e-6;
 const LATENCY_FLOOR_MS = 0.05;
 /** A load at or below this counts as this, so that a share of almost nothing is not a large share. */
 const SMALLEST_LOAD_RPS = 1e-3;
-/** Two rounds are the same where each load is within this share of the other. */
-const SAME_ROUND_SHARE = 1e-3;
+/** Two iterations are the same where each load is within this share of the other. */
+const SAME_ITERATION_SHARE = 1e-3;
 /** The longest repeat that is looked for. */
 const LONGEST_PERIOD = 8;
 
 export type MovingFigure = "load" | "p50" | "p99" | "errors";
 
-/** The node whose figure moved the most in the last rounds, with the lowest and highest value. */
-export interface MostMovingNode {
-  nodeId: string;
-  figure: MovingFigure;
-  lowest: number;
-  highest: number;
-}
+/** The figure that moved the most in the last iterations, at its node, with its lowest and highest value. */
+export type Movement =
+  | { kind: "load-jumps" | "load-moves"; nodeId: string; lowestRps: number; highestRps: number }
+  | {
+      kind: "latency";
+      nodeId: string;
+      quantile: "p50" | "p99";
+      lowestMs: number;
+      highestMs: number;
+    }
+  | { kind: "errors"; nodeId: string; lowestErrorShare: number; highestErrorShare: number };
 
-export type LastRoundsCause =
+export type StallCause =
   | { kind: "scaler"; nodeId: string }
   | { kind: "retried-into-refusing"; callerId: string; targetId: string }
   | { kind: "loop"; nodeIds: readonly string[] }
   | { kind: "most-moving"; nodeId: string; figure: MovingFigure };
 
-/** What the last rounds of a solve that stopped at the iteration cap did. */
-export interface LastRoundsReading {
-  /** Every load, latency and error share stayed within 1%, and the next round asked for no more. */
+/** What the last iterations of a solve that stopped at the iteration cap did. */
+export interface StallReading {
+  /** Every load, latency and error share stayed within 1%, and the next iteration asked for no more. */
   isClose: boolean;
-  /** Each round repeats the one two before it. */
-  isTwoValues: boolean;
-  mostMoving: MostMovingNode | undefined;
+  movement: Movement | undefined;
   /** The share of the requests of the clients that is answered, where it moved by 1 point or more. */
-  answeredShare: { lowest: number; highest: number } | undefined;
-  cause: LastRoundsCause | undefined;
+  answeredShare: { lowestShare: number; highestShare: number } | undefined;
+  cause: StallCause | undefined;
 }
 
-export interface LastRoundsDesign {
+export interface StallDesign {
   /** In file order, which breaks a tie. */
   nodeIds: readonly string[];
   /** In file order, which breaks a tie. */
@@ -79,13 +81,16 @@ const toAbsoluteSpread = (values: readonly number[]): Spread => {
   return { lowest, highest, share: highest - lowest };
 };
 
-const findAskedShare = (rounds: readonly SettleRound[], nodeIds: readonly string[]): number =>
+const findAskedShare = (
+  iterations: readonly IterationRecord[],
+  nodeIds: readonly string[],
+): number =>
   Math.max(
     0,
-    ...rounds.flatMap((round) =>
+    ...iterations.flatMap((iteration) =>
       nodeIds.map((nodeId) => {
-        const offeredRps = sumRates(round.offered.get(nodeId));
-        const askedRps = sumRates(round.undamped.get(nodeId));
+        const offeredRps = sumRates(iteration.offered.get(nodeId));
+        const askedRps = sumRates(iteration.undamped.get(nodeId));
         const differenceRps = Math.abs(offeredRps - askedRps);
         return differenceRps < LOAD_FLOOR_RPS
           ? 0
@@ -96,7 +101,7 @@ const findAskedShare = (rounds: readonly SettleRound[], nodeIds: readonly string
 
 const isSameShare = (left: number, right: number): boolean =>
   Math.abs(left - right) <=
-  SAME_ROUND_SHARE * Math.max(SMALLEST_LOAD_RPS, Math.abs(left), Math.abs(right));
+  SAME_ITERATION_SHARE * Math.max(SMALLEST_LOAD_RPS, Math.abs(left), Math.abs(right));
 
 const PERIODS = Array.from({ length: LONGEST_PERIOD }, (_, index) => index + 1);
 
@@ -104,8 +109,10 @@ const findPeriod = (loads: readonly (readonly number[])[]): number | undefined =
   PERIODS.find((period) =>
     loads
       .slice(period)
-      .every((round, index) =>
-        round.every((load, position) => isSameShare(load, loads[index]?.[position] ?? Number.NaN)),
+      .every((iteration, index) =>
+        iteration.every((load, position) =>
+          isSameShare(load, loads[index]?.[position] ?? Number.NaN),
+        ),
       ),
   );
 
@@ -119,15 +126,15 @@ const findWidest = (
   }, undefined);
 
 const findAnsweredShares = (
-  rounds: readonly SettleRound[],
+  iterations: readonly IterationRecord[],
   clientNodeIds: ReadonlySet<string>,
 ): number[] =>
-  rounds.flatMap((round) => {
+  iterations.flatMap((iteration) => {
     const totals = [...clientNodeIds].reduce(
       (sums, nodeId) =>
-        [...(round.facts.errorRateByNodeRequestClass.get(nodeId) ?? [])].reduce(
+        [...(iteration.facts.errorRateByNodeRequestClass.get(nodeId) ?? [])].reduce(
           (inner, [requestClassId, errorRate]) => {
-            const rps = round.offered.get(nodeId)?.get(requestClassId) ?? 0;
+            const rps = iteration.offered.get(nodeId)?.get(requestClassId) ?? 0;
             return {
               offeredRps: inner.offeredRps + rps,
               answeredRps: inner.answeredRps + rps * (1 - errorRate),
@@ -153,90 +160,119 @@ const canReachItself = (nodeId: string, edges: readonly Edge[]): boolean => {
   return visit([nodeId], new Set());
 };
 
+const toMovement = (
+  nodeId: string,
+  figure: MovingFigure,
+  { lowest, highest }: Spread,
+  loadKind: "load-jumps" | "load-moves",
+): Movement => {
+  switch (figure) {
+    case "load":
+      return { kind: loadKind, nodeId, lowestRps: lowest, highestRps: highest };
+    case "p50":
+    case "p99":
+      return { kind: "latency", nodeId, quantile: figure, lowestMs: lowest, highestMs: highest };
+    case "errors":
+      return { kind: "errors", nodeId, lowestErrorShare: lowest, highestErrorShare: highest };
+  }
+};
+
 /**
- * Reads the last rounds of a solve that stopped at the iteration cap: whether its figures are close
+ * Reads the last iterations of a solve that stopped at the iteration cap: whether its figures are close
  * to an end value, how they move, and what in the design makes them move.
  */
-export const readLastRounds = (
-  rounds: readonly SettleRound[],
-  { nodeIds, edges, clientNodeIds }: LastRoundsDesign,
-): LastRoundsReading => {
-  const spreadsOf = (
-    read: (round: SettleRound, nodeId: string) => number,
+export const readLastIterations = (
+  iterations: readonly IterationRecord[],
+  { nodeIds, edges, clientNodeIds }: StallDesign,
+): StallReading => {
+  const buildSpreads = (
+    read: (iteration: IterationRecord, nodeId: string) => number,
     toNodeSpread: (values: readonly number[]) => Spread,
   ): ReadonlyMap<string, Spread> =>
     new Map(
-      nodeIds.map((nodeId) => [nodeId, toNodeSpread(rounds.map((round) => read(round, nodeId)))]),
+      nodeIds.map((nodeId) => [
+        nodeId,
+        toNodeSpread(iterations.map((iteration) => read(iteration, nodeId))),
+      ]),
     );
   const toLoadSpread = (values: readonly number[]) =>
     toSpread(values, LOAD_FLOOR_RPS, SMALLEST_LOAD_RPS);
   const toLatencySpread = (values: readonly number[]) =>
     toSpread(values, LATENCY_FLOOR_MS, LATENCY_FLOOR_MS);
   const spreads: Record<MovingFigure, ReadonlyMap<string, Spread>> = {
-    load: spreadsOf((round, nodeId) => sumRates(round.offered.get(nodeId)), toLoadSpread),
-    p50: spreadsOf(
-      (round, nodeId) => getHighestRate(round.facts.latencyP50ByNodeRequestClass.get(nodeId)),
+    load: buildSpreads(
+      (iteration, nodeId) => sumRates(iteration.offered.get(nodeId)),
+      toLoadSpread,
+    ),
+    p50: buildSpreads(
+      (iteration, nodeId) =>
+        getHighestRate(iteration.facts.latencyP50ByNodeRequestClass.get(nodeId)),
       toLatencySpread,
     ),
-    p99: spreadsOf(
-      (round, nodeId) => getHighestRate(round.facts.latencyByNodeRequestClass.get(nodeId)),
+    p99: buildSpreads(
+      (iteration, nodeId) => getHighestRate(iteration.facts.latencyByNodeRequestClass.get(nodeId)),
       toLatencySpread,
     ),
-    errors: spreadsOf(
-      (round, nodeId) => getHighestRate(round.facts.errorRateByNodeRequestClass.get(nodeId)),
+    errors: buildSpreads(
+      (iteration, nodeId) =>
+        getHighestRate(iteration.facts.errorRateByNodeRequestClass.get(nodeId)),
       toAbsoluteSpread,
     ),
   };
-  const widestShare = (figure: MovingFigure): number =>
+  const findWidestShare = (figure: MovingFigure): number =>
     Math.max(0, ...[...spreads[figure].values()].map((spread) => spread.share));
 
   const isClose =
     (["load", "p50", "p99", "errors"] as const).every(
-      (figure) => widestShare(figure) <= MOVED_SHARE,
-    ) && findAskedShare(rounds, nodeIds) <= MOVED_SHARE;
+      (figure) => findWidestShare(figure) <= MOVED_SHARE,
+    ) && findAskedShare(iterations, nodeIds) <= MOVED_SHARE;
 
   const movedFigure =
-    widestShare("load") > MOVED_SHARE
+    findWidestShare("load") > MOVED_SHARE
       ? "load"
-      : (["p50", "p99", "errors"] as const).find((figure) => widestShare(figure) > MOVED_SHARE);
+      : (["p50", "p99", "errors"] as const).find((figure) => findWidestShare(figure) > MOVED_SHARE);
   const shownFigure: MovingFigure = movedFigure ?? "load";
   const mostMovingId = findWidest(nodeIds, spreads[shownFigure]);
   const mostMovingSpread =
     mostMovingId === undefined ? undefined : spreads[shownFigure].get(mostMovingId);
-  const mostMoving =
+  const loadKind =
+    findPeriod(
+      iterations.map((iteration) =>
+        nodeIds.map((nodeId) => sumRates(iteration.offered.get(nodeId))),
+      ),
+    ) === 2
+      ? "load-jumps"
+      : "load-moves";
+  const movement =
     mostMovingId === undefined || mostMovingSpread === undefined
       ? undefined
-      : {
-          nodeId: mostMovingId,
-          figure: shownFigure,
-          lowest: mostMovingSpread.lowest,
-          highest: mostMovingSpread.highest,
-        };
+      : toMovement(mostMovingId, shownFigure, mostMovingSpread, loadKind);
 
-  const answered = toAbsoluteSpread(findAnsweredShares(rounds, clientNodeIds));
+  const answered = toAbsoluteSpread(findAnsweredShares(iterations, clientNodeIds));
   const answeredShare =
     Number.isFinite(answered.share) && answered.share >= MOVED_SHARE
-      ? { lowest: answered.lowest, highest: answered.highest }
+      ? { lowestShare: answered.lowest, highestShare: answered.highest }
       : undefined;
 
   const loadSpreads = spreads.load;
   const isMoving = (nodeId: string) => (loadSpreads.get(nodeId)?.share ?? 0) > MOVED_SHARE;
   const scaledIds = nodeIds.filter(
-    (nodeId) => new Set(rounds.map((round) => round.replicas.get(nodeId))).size > 1,
+    (nodeId) => new Set(iterations.map((iteration) => iteration.replicas.get(nodeId))).size > 1,
   );
   const scaler = findWidest(scaledIds, loadSpreads) ?? scaledIds[0];
   const retried = edges.find(
     (edge) =>
       edge.retry !== undefined &&
       (isMoving(edge.from.nodeId) || isMoving(edge.to.nodeId)) &&
-      rounds.some(
-        (round) =>
-          getHighestRate(round.facts.errorRateByNodeRequestClass.get(edge.to.nodeId)) > MOVED_SHARE,
+      iterations.some(
+        (iteration) =>
+          getHighestRate(iteration.facts.errorRateByNodeRequestClass.get(edge.to.nodeId)) >
+          MOVED_SHARE,
       ),
   );
   const loopIds = nodeIds.filter((nodeId) => isMoving(nodeId) && canReachItself(nodeId, edges));
 
-  const cause: LastRoundsCause | undefined =
+  const cause: StallCause | undefined =
     scaler !== undefined
       ? { kind: "scaler", nodeId: scaler }
       : retried !== undefined
@@ -247,20 +283,9 @@ export const readLastRounds = (
           }
         : loopIds.length > 0
           ? { kind: "loop", nodeIds: loopIds }
-          : mostMoving && {
-              kind: "most-moving",
-              nodeId: mostMoving.nodeId,
-              figure: mostMoving.figure,
-            };
+          : mostMovingId === undefined
+            ? undefined
+            : { kind: "most-moving", nodeId: mostMovingId, figure: shownFigure };
 
-  return {
-    isClose,
-    isTwoValues:
-      findPeriod(
-        rounds.map((round) => nodeIds.map((nodeId) => sumRates(round.offered.get(nodeId)))),
-      ) === 2,
-    mostMoving,
-    answeredShare,
-    cause,
-  };
+  return { isClose, movement, answeredShare, cause };
 };

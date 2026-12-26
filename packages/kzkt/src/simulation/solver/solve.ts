@@ -20,13 +20,13 @@ import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { toFileOrder, toFilePositions, toIdOrder, toRecordInFileOrder } from "./id-order";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
-import { readLastRounds } from "./last-rounds";
-import { describeFix, describeMovement } from "./last-rounds-words";
+import { readLastIterations } from "./last-iterations";
+import { describeFix, describeMovement } from "./last-iterations-words";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
 import { findContributorsTo, type LastIterationNode, toNodeState } from "./node-state";
 
-import type { LastRoundsReading } from "./last-rounds";
+import type { StallReading } from "./last-iterations";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type {
@@ -66,9 +66,10 @@ export function solve(
   const unknownRequestClassValues = findUnknownRequestClassValues(boundedInput, components);
   const requestClassIds = toRequestClassIds(input);
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
-  const lastRounds =
-    flow.lastRounds && (flow.status === "oscillating" || flow.status === "unfinished")
-      ? readLastRounds(flow.lastRounds, {
+  const isStoppedAtCap = flow.status === "oscillating" || flow.status === "unfinished";
+  const lastIterations =
+    flow.lastIterations && isStoppedAtCap
+      ? readLastIterations(flow.lastIterations, {
           nodeIds: toFileOrder([...declaredIndex.nodes.keys()], nodePositions),
           edges: boundedInput.design.edges,
           clientNodeIds: new Set(
@@ -226,7 +227,7 @@ export function solve(
     unreachedRequestClassIds: unreached,
     unknownRequestClassValues,
     boundedValues,
-    lastRounds,
+    lastIterations,
     getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
   });
 
@@ -443,8 +444,8 @@ interface SolveFacts {
   unknownRequestClassValues: readonly UnknownRequestClassValue[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];
-  /** What the last rounds did, for a solve that stopped at the iteration cap and did not grow. */
-  lastRounds: LastRoundsReading | undefined;
+  /** What the last iterations did, for a solve that stopped at the iteration cap and did not grow. */
+  lastIterations: StallReading | undefined;
   getNodeName: (nodeId: string) => string;
 }
 
@@ -463,7 +464,7 @@ interface SolveFinding {
   meaning: string;
   howToFix: string;
   /** The fix for this design, with its names, where one can be found. `kzkt explain` shows `howToFix`. */
-  howToFixHere?: (facts: SolveFacts) => string | undefined;
+  describeFixInDesign?: (facts: SolveFacts) => string | undefined;
   /** Whether this applies at all. The firing test, and the only one. */
   when: (facts: SolveFacts) => boolean;
   /**
@@ -532,8 +533,8 @@ const describeGrowth = ({ flow, getNodeName }: SolveFacts): string => {
 };
 
 /** The nodes that the text of "Figures keep moving" names. */
-const listMovingSubjects = ({ lastRounds }: SolveFacts): FindingSubject[] => {
-  const cause = lastRounds?.cause;
+const listMovingSubjects = ({ lastIterations }: SolveFacts): FindingSubject[] => {
+  const cause = lastIterations?.cause;
   const causeIds =
     cause === undefined
       ? []
@@ -542,7 +543,7 @@ const listMovingSubjects = ({ lastRounds }: SolveFacts): FindingSubject[] => {
         : cause.kind === "loop"
           ? cause.nodeIds
           : [cause.nodeId];
-  const mostMovingIds = lastRounds?.mostMoving ? [lastRounds.mostMoving.nodeId] : [];
+  const mostMovingIds = lastIterations?.movement ? [lastIterations.movement.nodeId] : [];
   return toNodeSubjects([...new Set([...mostMovingIds, ...causeIds])]);
 };
 
@@ -598,15 +599,16 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     ruleId: "solve.oscillates",
     severity: "error",
     title: "Figures keep moving",
-    message: ({ lastRounds, getNodeName }) => describeMovement(lastRounds, getNodeName),
+    message: ({ lastIterations, getNodeName }) => describeMovement(lastIterations, getNodeName),
     meaning: "No final value was found, so do not rely on these figures.",
     howToFix:
       "Find what keeps the figures moving: a node that adds and removes replicas, a call that is tried again while its target refuses calls, or nodes that call each other. Change it, and see if the figures settle.",
-    howToFixHere: ({ lastRounds, getNodeName }) => describeFix(lastRounds?.cause, getNodeName),
+    describeFixInDesign: ({ lastIterations, getNodeName }) =>
+      describeFix(lastIterations?.cause, getNodeName),
     // Both stand down for `solve.sync-cycle-latency-unbounded`, which reaches the cap the same way
     // and says why. `supersededBy` is the registry's spelling of this; the solver's own findings
     // are a fixed list, so it is spelled in `when`.
-    when: (facts) => isStalled(facts) && facts.lastRounds?.isClose !== true,
+    when: (facts) => isStalled(facts) && facts.lastIterations?.isClose !== true,
     subjects: listMovingSubjects,
   },
   {
@@ -616,7 +618,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     message: () => "The figures still moved by 1% or less at the end.",
     meaning: "You can use them. They are close to the final value, but not exact.",
     howToFix: "You do not need to change anything.",
-    when: (facts) => isStalled(facts) && facts.lastRounds?.isClose === true,
+    when: (facts) => isStalled(facts) && facts.lastIterations?.isClose === true,
     subjects: listDivergentSubjects,
   },
   {
@@ -699,13 +701,13 @@ export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
 
 const solveFindings = (facts: SolveFacts): Finding[] =>
   SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
-    ({ ruleId, severity, title, message, meaning, howToFix, howToFixHere, subjects }) => ({
+    ({ ruleId, severity, title, message, meaning, howToFix, describeFixInDesign, subjects }) => ({
       ruleId,
       severity,
       title,
       message: message(facts),
       meaning,
-      howToFix: howToFixHere?.(facts) ?? howToFix,
+      howToFix: describeFixInDesign?.(facts) ?? howToFix,
       subjects: subjects(facts),
     }),
   );

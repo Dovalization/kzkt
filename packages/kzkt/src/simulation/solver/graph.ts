@@ -144,20 +144,20 @@ interface SettleState {
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
   readonly hasCallerHeldAtFullNode: boolean;
-  /** References to the last rounds, not copies, so a solve that settles pays only for the array. */
-  readonly lastRounds: readonly SettleRound[];
+  /** References to the last iterations, not copies, so a solve that settles pays only for the array. */
+  readonly lastIterations: readonly IterationRecord[];
 }
 
-/** One round of a solve: what it was offered, what it asked for next, and what it found. */
-export interface SettleRound {
+/** One iteration of a solve: what it was offered, what it asked for next, and what it found. */
+export interface IterationRecord {
   offered: ReadonlyMap<string, RequestClassRates>;
   undamped: ReadonlyMap<string, RequestClassRates>;
   facts: IterationFacts;
   replicas: ReadonlyMap<string, number>;
 }
 
-/** How many rounds a solve that stops at the iteration cap reports on. */
-export const LAST_ROUND_COUNT = 16;
+/** How many iterations a solve that stops at the iteration cap reports on. */
+export const RECORDED_ITERATION_COUNT = 16;
 
 const INITIAL_SETTLE_STATE: SettleState = {
   alphaByNode: new Map(),
@@ -169,7 +169,7 @@ const INITIAL_SETTLE_STATE: SettleState = {
   previousCeilingSearchRoots: new Map(),
   replicaHistory: [],
   hasCallerHeldAtFullNode: false,
-  lastRounds: [],
+  lastIterations: [],
 };
 
 const getReplicasAt = (
@@ -592,8 +592,8 @@ export interface LastIteration {
   divergingCycle?: DivergingCycle;
   unsettledCycleNodeIds: readonly string[];
   scaleFloors: ReadonlyMap<string, number>;
-  /** The last rounds of a solve that stopped at the iteration cap, oldest first. */
-  lastRounds?: readonly SettleRound[];
+  /** The last iterations of a solve that stopped at the iteration cap, oldest first. */
+  lastIterations?: readonly IterationRecord[];
 }
 
 export interface Flow extends LastIteration {
@@ -698,7 +698,7 @@ const settle = (
         ...(divergingCycle ? { divergingCycle } : {}),
         ...(divergence ? { divergence } : {}),
         scaleFloors: new Map(),
-        lastRounds: state.lastRounds,
+        lastIterations: state.lastIterations,
       },
       straddledFloors:
         status === "oscillating" ? getReplicaFloors(state.replicaHistory) : new Map(),
@@ -781,8 +781,8 @@ const settle = (
         previousCeilingSearchRoots: ceilingSearchRoots,
         replicaHistory: [...state.replicaHistory, replicas],
         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
-        lastRounds: [
-          ...state.lastRounds.slice(1 - LAST_ROUND_COUNT),
+        lastIterations: [
+          ...state.lastIterations.slice(1 - RECORDED_ITERATION_COUNT),
           { offered, undamped, facts, replicas },
         ],
       });
