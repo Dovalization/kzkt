@@ -1,7 +1,7 @@
 import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
-import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
+import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
@@ -145,7 +145,7 @@ const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] =>
 const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: Paint): string => {
   const [annotation] = places;
   if (annotation === undefined) return "";
-  const severity = annotation.severity.padEnd(5);
+  const severity = SEVERITY_WORD[annotation.severity].padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
   const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}`;
   const claim =

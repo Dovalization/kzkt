@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: cache.is-the-store
-severity: warn
+severity: info
 title: Cache used as the only store
 
 message: >-

@@ -10,6 +10,9 @@ rule fires on says so here, because a build can go red with no change to the des
   less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
   "Load swings". It names the figure that moved, the range of the requests served and the cause in
   the design. The rule ids stay, but a build can go red or green with no change to the design.
+- **Two rules are notes now.** "Cache used as the only store" and "Traffic shares over 100%" ask a
+  question that only a person can answer, so they are no longer warnings. A build with
+  `--fail-on=warn` passes where only a note is left. The command line prints "note".
 - **A new rule, `circuit-breaker.open`**, warns on a call whose breaker is set open for a share of
   the time, and lists the nodes that fail because of it. It does not block in this version.
 - **A new rule, `timeout.close-to-the-response-time`**, warns where 1% to 5% of the calls reach their
