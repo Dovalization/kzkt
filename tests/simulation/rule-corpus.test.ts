@@ -444,7 +444,7 @@ const CASES: RuleCase[] = [
   {
     ruleId: "timeout.close-to-the-response-time",
     repair: "raise the timeout above the p99",
-    trips: { design: chain(6, 3, { timeoutMs: 20 }), trafficFactor: 1 },
+    trips: { design: chain(6, 3, { timeoutMs: 15 }), trafficFactor: 1 },
     repaired: { design: chain(6, 3, { timeoutMs: 200 }), trafficFactor: 1 },
   },
   {
