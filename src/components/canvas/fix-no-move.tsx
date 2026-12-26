@@ -1,4 +1,4 @@
-import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { formatErrorRate, formatErrorRateOf } from "kzkt/simulation/figure-format";
 
 import { toLinkedSubject } from "@/board/subject-links";
 import { findWorstLimit } from "@/simulation/moved-limits";
@@ -42,7 +42,7 @@ export const buildNoMoveNote = ({ command, after }: NoMoveInput): NoMoveNote => 
   const limitNodeId = findWorstLimit(after);
   if (limitNodeId === undefined) return { lead };
 
-  const errors = formatErrorRate(after.system.errorRate);
+  const errors = formatErrorRateOf(after.system, after.system.errorRate);
   return errors === NO_ERRORS ? { lead, limitNodeId } : { lead, errors, limitNodeId };
 };
 

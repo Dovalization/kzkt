@@ -1,4 +1,4 @@
-import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf, formatLatencyOf, formatRpsOf } from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
@@ -90,13 +90,13 @@ const buildReadings = (
   state: NodeState,
   { sources = {} }: NodeReadingOptions,
 ): Partial<Record<ReadingKey, HeaderReading>> => {
-  const offeredText = `${formatRps(state.offeredRps)} rps`;
+  const offeredText = `${formatRpsOf(state, state.offeredRps)} rps`;
   const times = {
-    p50: { label: "p50", value: formatLatency(state.latencyP50Ms) },
-    p99: { label: "p99", value: formatLatency(state.latencyP99Ms), source: sources.p99 },
+    p50: { label: "p50", value: formatLatencyOf(state, state.latencyP50Ms) },
+    p99: { label: "p99", value: formatLatencyOf(state, state.latencyP99Ms), source: sources.p99 },
     errors: {
       label: capitaliseLabel("errors"),
-      value: formatErrorRate(state.errorRate),
+      value: formatErrorRateOf(state, state.errorRate),
       source: sources.errors,
       ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
     },
@@ -110,7 +110,7 @@ const buildReadings = (
     offered: { label: capitaliseLabel("offered"), value: offeredText },
     inQueue: {
       label: capitaliseLabel("in queue"),
-      value: formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0),
+      value: formatLatencyOf(state, state.latencyP99BreakdownMs?.queueingMs ?? 0),
     },
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
     ...(inFlight && {

@@ -1,3 +1,5 @@
+import { toMeterFigure, toPastBreakFigure, toPastBreakShare } from "./past-the-break";
+
 /**
  * How a system figure is written, so the board and a report of the command line write one value
  * in one way.
@@ -208,3 +210,47 @@ export const formatRps = (rps: number): string => {
   const { value, decimals } = getPrintedRate(rps, unit);
   return `${value.toFixed(decimals)}${unit.suffix}`;
 };
+
+/** The sign before a figure past the break. A surface that a screen reader reads says "about". */
+export const APPROXIMATE_SIGN = "≈";
+
+/** A latency past the break: "≈800ms", "≈1.4s". */
+export const formatPastBreakLatency = (ms: number): string =>
+  `${APPROXIMATE_SIGN}${formatLatency(toPastBreakFigure(ms))}`;
+
+/**
+ * An error share past the break: "≈20%", "≈95%". No errors and only errors are verdicts, and print
+ * as they are, with no sign.
+ */
+export const formatPastBreakErrorRate = (errorRate: number): string => {
+  if (!(errorRate > 0) || errorRate >= 1) return formatErrorRate(errorRate);
+
+  const percent = Number((toPastBreakShare(errorRate) * 100).toPrecision(12));
+  return `${APPROXIMATE_SIGN}${String(percent)}%`;
+};
+
+/** A rate past the break, with no tenth that it does not have: "≈6k", "≈1.4k", "≈200". */
+export const formatPastBreakRps = (rps: number): string =>
+  `${APPROXIMATE_SIGN}${formatRps(toPastBreakFigure(rps)).replace(/\.0(?=[kM]?$)/, "")}`;
+
+/** The rate on a meter past the break, to two digits: "≈2.4k", "≈13k". */
+export const formatMeterPastBreakRps = (rps: number): string =>
+  `${APPROXIMATE_SIGN}${formatRps(toMeterFigure(rps)).replace(/\.0(?=[kM]?$)/, "")}`;
+
+/** What a node or an edge says about its figures. */
+export interface PastBreakMarks {
+  isPastBreak?: true;
+  isRatePastBreak?: true;
+}
+
+/** A latency of a node, an edge or the system, rounded and marked where it is past the break. */
+export const formatLatencyOf = (marks: PastBreakMarks, ms: number): string =>
+  marks.isPastBreak ? formatPastBreakLatency(ms) : formatLatency(ms);
+
+/** An error share of a node, an edge or the system, rounded and marked where it is past the break. */
+export const formatErrorRateOf = (marks: PastBreakMarks, errorRate: number): string =>
+  marks.isPastBreak ? formatPastBreakErrorRate(errorRate) : formatErrorRate(errorRate);
+
+/** The requests per second of a node or an edge, rounded and marked where retries or refusals feed them. */
+export const formatRpsOf = (marks: PastBreakMarks, rps: number): string =>
+  marks.isRatePastBreak ? formatPastBreakRps(rps) : formatRps(rps);

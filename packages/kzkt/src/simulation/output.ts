@@ -99,6 +99,8 @@ export interface SolveResult {
      * converted it would be a second place doing the same job, quietly.
      */
     costUnits: number;
+    /** The latency and the errors above are past the break. The traffic is the input and stays exact. Absent means exact. */
+    isPastBreak?: true;
   };
   findings: Finding[];
 }
@@ -263,6 +265,10 @@ export interface NodeState {
    * while the node it waits on reads healthy.
    */
   waitedOnEdgeId?: string;
+  /** Its latency and errors are past the break: a surface rounds them and marks them with ≈. Absent means exact. */
+  isPastBreak?: true;
+  /** The requests per second that reach it are past the break, because retries or refusals feed them. Absent means exact. */
+  isRatePastBreak?: true;
 }
 
 export interface Derivation {
@@ -369,6 +375,10 @@ export interface EdgeState {
    * node the caller waits on.
    */
   holdsCallerPool: boolean;
+  /** Its latency and errors are past the break: a surface rounds them and marks them with ≈. Absent means exact. */
+  isPastBreak?: true;
+  /** Its requests per second are past the break, because retries or refusals feed them. Absent means exact. */
+  isRatePastBreak?: true;
 }
 
 export interface FindingSubject {

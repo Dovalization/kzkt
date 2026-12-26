@@ -67,7 +67,7 @@ export const Failing: Story = {
     await waitFor(
       () => {
         expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
-          /Errors6\.7%/,
+          /Errors≈7about 7%/,
         );
       },
       { timeout: 20_000 },

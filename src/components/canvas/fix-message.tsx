@@ -1,5 +1,5 @@
 import { getEdge } from "kzkt/design/lookup";
-import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { servesLess } from "kzkt/simulation/figure-moves";
 import { TriangleExclamationPoint, X } from "lucide-react";
 
@@ -196,7 +196,7 @@ const writeMessage = (
               <>
                 <NodeInText nodeId={limit.nodeId} onSelect={onSelect} />{" "}
                 {sizedNodeIds.has(limit.nodeId) ? "is still full" : "is full next"} and refuses{" "}
-                {formatErrorRate(limit.refusedShare)} of its requests
+                {formatErrorRateOf(limit, limit.refusedShare)} of its requests
                 {isIssueThere && ", so this issue moves there"}.{" "}
               </>
             )}
@@ -215,9 +215,10 @@ const writeMessage = (
       };
     case "movesLimit": {
       const { nodeId, refusedShare } = message.limit;
+      const refusedText = formatErrorRateOf(message.limit, refusedShare);
       const isStillFull = sizedNodeIds.has(nodeId);
       const isIssueThere = isIssueAt(nodeId, remainingIssue, design);
-      const refusal = `It ${isStillFull ? "still" : "then"} refuses ${formatErrorRate(refusedShare)} of its requests`;
+      const refusal = `It ${isStillFull ? "still" : "then"} refuses ${refusedText} of its requests`;
       return {
         title: (
           <>

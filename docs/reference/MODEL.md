@@ -219,6 +219,35 @@ The node status is the first value that applies, in this order: `down`, `unconve
 from below. Headroom does not stop at `failing`, because a failing node takes its errors from
 what it calls, and the limit is that node's.
 
+**Past the break.** Past the point where a node refuses calls, the model gives an estimate and not
+a measurement. `solve()` marks those figures in one place (`packages/kzkt/src/simulation/past-the-break.ts`),
+and each surface rounds and marks them with ≈:
+
+- `isPastBreak` on a node: its latency and errors. The node is `saturated`, `shedding` or `limited`,
+  or its status is `failing` or `unconverged`. A node that waits through a sync call on a node past
+  the break is past it too. A node that only queues (`queueing`) stays exact. Its error is known (§8).
+- `isRatePastBreak` on a node: the requests per second that reach it. A node that refuses feeds
+  them, or retries that add 1% of calls or more to a node past the break. Retries into a node with
+  room stay exact, because the model gives that rate well.
+- `isPastBreak` and `isRatePastBreak` on an edge, with the same meaning, and `isPastBreak` on the
+  system where a node where traffic enters is past the break.
+- A solve with no final value (`solve.oscillates`, `solve.did-not-converge`) marks every figure.
+- Traffic, replicas, capacity, utilisation, cost and the headroom factor stay exact.
+
+A latency or a rate rounds in steps that add at most 12.5% to its error. From 1 to 1.9, the step is 1
+in the second digit. From 2 to 4.9, the step is 5 in the second digit. From 5 to 9, the figure keeps
+one digit. An error share rounds the same way, on its smaller side: the share that fails or the share
+that the node answers. So 792 ms is ≈800 ms, 246 ms is ≈250 ms, 1.4 s stays ≈1.4 s, and 95% stays
+≈95%.
+
+The rate on a meter keeps two digits, because the meter sets it over the capacity and beside the
+utilisation. Where two digits move that quotient more than three points, the rate stays exact. A flag
+is present only where it is true.
+
+A comparison of two solves compares the rounded figures when either side is past the break. Two
+figures that round to one value are "about the same", and the surface does not call one better.
+A screen reader says "about 800 ms" and does not read the sign.
+
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
 refused. A rate limit refuses the requests above it, so `limited` paints orange too, and its badge

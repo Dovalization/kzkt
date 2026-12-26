@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
-import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf, formatLatencyOf, formatRps } from "kzkt/simulation/figure-format";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { COPING_STATUSES } from "kzkt/simulation/traffic-sweep";
 import {
@@ -16,7 +16,14 @@ import { STATUS_MEANING } from "@/board/node-badges";
 import { findStatusExplanation } from "@/board/status-explanations";
 import { useDelayedFlag } from "@/components/ui/use-delayed-flag";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { capitaliseLabel, formatFactor, isVisibleChange } from "@/shared/lib/format";
+import {
+  capitaliseLabel,
+  describeErrorRateChange,
+  describeP99Change,
+  formatFactor,
+  isVisibleChange,
+  toSpokenFigure,
+} from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "../findings-provider";
@@ -204,7 +211,7 @@ const buildNowCell = (input: NowCellInput): HealthCellWords => {
   ) : (
     <span className={figureTone}>{input.statusValue.split(" ")[0]}</span>
   );
-  const value = input.hasNoAnswers ? NO_UTILISATION_WORDS : input.statusValue;
+  const value = input.hasNoAnswers ? NO_UTILISATION_WORDS : toSpokenFigure(input.statusValue);
 
   return {
     kind: "now",
@@ -228,7 +235,10 @@ const withCause = (
     <span className={TEXT_TONE[STATUS_COLOUR.failing]}>{failedShare}</span>
   );
   const causeWords = cause && toNodeCauseWords(cause);
-  const failedName = failedShare ? `${STATUS_LABEL.failing}, ${failedShare} errors` : now.name;
+  const spokenFailedShare = failedShare && toSpokenFigure(failedShare);
+  const failedName = spokenFailedShare
+    ? `${STATUS_LABEL.failing}, ${spokenFailedShare} errors`
+    : now.name;
   const name = neverSettlesReason
     ? `${STATUS_LABEL.unconverged}. ${neverSettlesReason}`
     : failedName;
@@ -490,13 +500,14 @@ function OutcomeValue({ outcome }: { outcome: ImpactOutcome }) {
  * requests that are answered, which is not all of them once the node is down.
  */
 function WholeDesignChanges({ comparison }: { comparison: SolveComparison }) {
-  const hasErrorsChanged = isVisibleChange(comparison.errorRate * 100, 1);
-  const hasP99Changed = isVisibleChange(comparison.p99Ms);
+  const { before, after } = comparison;
+  const hasErrorsChanged = isVisibleChange(describeErrorRateChange(before, after).shownDelta, 1);
+  const hasP99Changed = isVisibleChange(describeP99Change(before, after).shownDelta);
   if (!hasErrorsChanged && !hasP99Changed) return null;
 
   const errorsTone = comparison.errorRate > 0 ? TEXT_TONE[STATUS_COLOUR.saturated] : undefined;
-  const errorsText = formatErrorRate(comparison.after.errorRate);
-  const p99Text = formatLatency(comparison.after.p99Ms);
+  const errorsText = formatErrorRateOf(after, after.errorRate);
+  const p99Text = formatLatencyOf(after, after.p99Ms);
   return (
     <>
       <PanelGroupHeading>Whole design</PanelGroupHeading>
