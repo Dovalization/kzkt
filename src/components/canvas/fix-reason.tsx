@@ -28,6 +28,9 @@ export const isTimeoutOnly = (command: Command): boolean =>
       each.op === "patchEdge" && Object.keys(each.patch).every((key) => key === "timeoutMs"),
   );
 
+const isRetryBudget = (command: Command): boolean =>
+  listCommands(command).some((each) => each.op === "patchEdge" && each.patch.retry !== undefined);
+
 /** The nodes that a fix gives another size. */
 export const listSizedNodeIds = (command: Command): ReadonlySet<string> =>
   new Set(
@@ -93,6 +96,9 @@ export const writeFixReason = ({
   const sizedIds = [...listSizedNodeIds(command)];
   const names = listNodeLinks(sizedIds, onSelect);
   const isOne = sizedIds.length === 1;
+
+  // A budget takes the place of the change that the rule names, and of its reason.
+  if (isRetryBudget(command)) return undefined;
 
   switch (valueFrom?.kind) {
     case "callerWait": {

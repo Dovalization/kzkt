@@ -375,3 +375,45 @@ describe("the names in the preview", () => {
     });
   });
 });
+
+describe("the fix of a retry storm that a budget ends", () => {
+  /** An app that calls a store with retries, where a burst can start a storm. */
+  const retriedStore: Design = {
+    title: "Retried store",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 4 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
+    ],
+    edges: [
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
+      {
+        id: "api-db",
+        from: { nodeId: "api" },
+        to: { nodeId: "db" },
+        mode: "sync",
+        fanout: 1,
+        timeoutMs: 40,
+        retry: { attempts: 3 },
+      },
+    ],
+  };
+
+  it("changes the retry budget of the call, and no node", async () => {
+    const dialog = await openPreview(
+      retriedStore,
+      { ...buildDefaultWorkload("client"), rps: 2000 },
+      { ruleId: "retry.storm-can-start", trafficFactor: 1 },
+    );
+
+    expect(dialog).toHaveTextContent("App server to SQL storeRetry budget None to 20%");
+    expect(dialog).not.toHaveTextContent("Replicas");
+    expect(dialog).toHaveTextContent(/Issue cleared/);
+  });
+});

@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { findBudgetPercent, resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
@@ -864,7 +864,9 @@ describe("resolveFix", () => {
   });
 
   it("retry.storm: adds replicas alone past the shard count", () => {
-    const rule = ruleFor("retry.storm");
+    const stated = ruleFor("retry.storm");
+    // Without the budget, which holds here: this is the replica search itself.
+    const rule: ChangeRule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
     const design: Design = {
       title: "Retry storm, sharded downstream",
       nodes: [
@@ -970,7 +972,35 @@ describe("a fix for a retry storm", () => {
     };
   };
 
-  it("retry.storm-can-start: adds store replicas until no burst can start a storm", () => {
+  const budgetOn = (edgeId: string): Command => ({
+    op: "patchEdge",
+    edgeId,
+    patch: { retry: { attempts: 3, budgetShare: 0.2 } },
+  });
+
+  /** The same design with a second store, which the app calls in the same way. */
+  const withSecondStore = (design: Design, timeoutMs: number): Design => ({
+    ...design,
+    nodes: [
+      ...design.nodes,
+      { id: "other", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+    ],
+    edges: [
+      ...design.edges,
+      edge("api-other", "api", "other", { retry: { attempts: 3 }, timeoutMs }),
+    ],
+  });
+
+  const solveShown = (design: Design, { input }: ReturnType<typeof retriedStore>) => {
+    const next = { ...input, design };
+    return {
+      design,
+      input: next,
+      solution: solveWithRetryStorm(next, { components: COMPONENTS }),
+    };
+  };
+
+  it("retry.storm-can-start: sets a budget of 20%, and no burst can start a storm", () => {
     const rule = ruleFor("retry.storm-can-start");
     const solved = retriedStore(2000, 40);
     expect(solved.solution.retryStorm?.state).toBe("fails-in-a-burst");
@@ -978,22 +1008,89 @@ describe("a fix for a retry storm", () => {
 
     const { commands, repaired } = resolveAndApply(rule, solved);
 
-    expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 2 }]);
+    expect(commands).toEqual([budgetOn("api-db")]);
     expect(repaired.solution.retryStorm?.state).toBe("calm");
     expect(findingsOn(rule, repaired)).toEqual([]);
   });
 
-  it("retry.storm: in a storm that the calm figures do not show, adds replicas until it ends", () => {
+  /**
+   * A budget of 20% ends this storm at the traffic of the design, and at 1.3 times that traffic
+   * each request fails with it. A simulation of the events fails 12% with that budget already at
+   * the traffic of the design, so the budget is refused and the store gets more replicas.
+   */
+  it("retry.storm: adds replicas where no budget holds with more traffic", () => {
     const rule = ruleFor("retry.storm");
     const solved = retriedStore(3000, 16);
     expect(solved.solution.retryStorm?.state).toBe("retry-storm");
     expect(findingsOn(rule, solved)).toHaveLength(1);
+    const budgeted = solveShown(applyFix(solved.design, [budgetOn("api-db")]), solved);
+    expect(budgeted.solution.retryStorm?.state).toBe("calm");
 
     const { commands, repaired } = resolveAndApply(rule, solved);
 
     expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 3 }]);
     expect(repaired.solution.retryStorm?.state).toBe("calm");
     expect(findingsOn(rule, repaired)).toEqual([]);
+  });
+
+  it("puts a budget on each call that retries, where one on the named call is not enough", () => {
+    const rule = ruleFor("retry.storm-can-start");
+    const base = retriedStore(2000, 40);
+    const solved = solveShown(withSecondStore(base.design, 40), base);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([budgetOn("api-db"), budgetOn("api-other")]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+  });
+
+  it("keeps a tighter budget, and leaves a request class that does not retry", () => {
+    const base = retriedStore(2000, 40);
+    const byClass: Design = {
+      ...base.design,
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", {
+          timeoutMs: 40,
+          retry: {
+            byRequestClass: { once: { attempts: 1 }, tight: { attempts: 3, budgetShare: 0.05 } },
+            default: { attempts: 3 },
+          },
+        }),
+      ],
+    };
+
+    const { commands } = resolveAndApply(
+      ruleFor("retry.storm-can-start"),
+      solveShown(byClass, base),
+    );
+
+    expect(commands).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-db",
+        patch: {
+          retry: {
+            byRequestClass: { once: { attempts: 1 }, tight: { attempts: 3, budgetShare: 0.05 } },
+            default: { attempts: 3, budgetShare: 0.2 },
+          },
+        },
+      },
+    ]);
+  });
+});
+
+describe("the retry budget that a fix takes", () => {
+  it.each([
+    { largest: 100, percent: 20 },
+    { largest: 20, percent: 20 },
+    { largest: 19, percent: 10 },
+    { largest: 9, percent: 9 },
+    { largest: 4, percent: 4 },
+    { largest: 0, percent: 0 },
+    { largest: -1, percent: undefined },
+  ])("is $percent where $largest% is the largest that holds", ({ largest, percent }) => {
+    expect(findBudgetPercent((each) => each <= largest)).toBe(percent);
   });
 });
 

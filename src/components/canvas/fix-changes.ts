@@ -1,5 +1,6 @@
 import { getEdgeDisplayName, getNodeDisplayName } from "kzkt/design/display-name";
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { listDeclaredValues } from "kzkt/simulation/solver/by-request-class";
 
 import { type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
 import { plural } from "@/shared/lib/format";
@@ -40,6 +41,19 @@ const describeValue = (value: unknown, unit = ""): string => {
   return typeof value === "object" ? VALUE_FOR_EACH_CLASS : `${String(value)}${unit}`;
 };
 
+/** The budget of the calls that retry, as the inspector writes it. */
+const describeBudget = (retry: Edge["retry"]): string => {
+  const budgets = listDeclaredValues(retry)
+    .filter((policy) => policy.attempts >= 2)
+    .map((policy) =>
+      policy.budgetShare === undefined
+        ? NO_VALUE
+        : `${String(Math.round(policy.budgetShare * 10000) / 100)}%`,
+    );
+  const [first = NO_VALUE, ...others] = budgets;
+  return others.every((each) => each === first) ? first : VALUE_FOR_EACH_CLASS;
+};
+
 /** One line for each field that a person sets. The call is one setting that the edge keeps in two fields. */
 const listEdgeSettings = (edge: Edge, patch: EdgePatch): SettingChange[] => {
   const patched: Edge = { ...edge, ...patch } as Edge;
@@ -56,6 +70,13 @@ const listEdgeSettings = (edge: Edge, patch: EdgePatch): SettingChange[] => {
           label: "Timeout",
           before: describeValue(edge.timeoutMs, "ms"),
           after: describeValue(patched.timeoutMs, "ms"),
+        };
+      }
+      if (key === "retry") {
+        return {
+          label: "Retry budget",
+          before: describeBudget(edge.retry),
+          after: describeBudget(patched.retry),
         };
       }
       return {

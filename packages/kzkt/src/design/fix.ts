@@ -1,13 +1,17 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
+import {
+  isByRequestClassWrapped,
+  listDeclaredValues,
+} from "kzkt/simulation/solver/by-request-class";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
 import { getEdge, getNode } from "./lookup";
 
-import type { Design, Edge, NodeInstance } from "./design";
+import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
 import type { Command } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
@@ -349,6 +353,99 @@ const canCallStartStorm = ({ retryStorm }: SolveResult, edgeId: string): boolean
   STORM_STATES.has(retryStorm.state) &&
   (retryStorm.edgeId === undefined || retryStorm.edgeId === edgeId);
 
+/** The budgets that a fix tries before it searches below the last one. */
+const USUAL_BUDGET_PERCENTS = [20, 10] as const;
+
+/** The largest whole percent that ends the storm, between one that does and one that does not. */
+const findLargestPercent = (
+  ends: number,
+  fails: number,
+  endsStorm: (percent: number) => boolean,
+): number => {
+  if (fails - ends <= 1) return ends;
+  const mid = Math.floor((ends + fails) / 2);
+  return endsStorm(mid)
+    ? findLargestPercent(mid, fails, endsStorm)
+    : findLargestPercent(ends, mid, endsStorm);
+};
+
+export const findBudgetPercent = (endsStorm: (percent: number) => boolean): number | undefined => {
+  const usual = USUAL_BUDGET_PERCENTS.find(endsStorm);
+  if (usual !== undefined) return usual;
+  return endsStorm(0) ? findLargestPercent(0, USUAL_BUDGET_PERCENTS[1], endsStorm) : undefined;
+};
+
+/** The retry policy with no budget above `budgetShare`, for each request class that retries. */
+const withBudget = (retry: NonNullable<Edge["retry"]>, budgetShare: number) => {
+  const toCappedPolicy = (policy: RetryPolicy): RetryPolicy =>
+    policy.attempts < 2
+      ? policy
+      : { ...policy, budgetShare: Math.min(budgetShare, policy.budgetShare ?? budgetShare) };
+  if (!isByRequestClassWrapped(retry)) return toCappedPolicy(retry);
+
+  const byRequestClass = Object.fromEntries(
+    Object.entries(retry.byRequestClass).map(([id, policy]) => [id, toCappedPolicy(policy)]),
+  );
+  return retry.default === undefined
+    ? { byRequestClass }
+    : { byRequestClass, default: toCappedPolicy(retry.default) };
+};
+
+const toBudgetPatch = ({ id, retry }: Edge, percent: number): readonly Command[] =>
+  retry === undefined
+    ? []
+    : [{ op: "patchEdge", edgeId: id, patch: { retry: withBudget(retry, percent / 100) } }];
+
+const isRetriedCall = (edge: Edge): boolean =>
+  listDeclaredValues(edge.retry).some((policy) => policy.attempts >= 2);
+
+/** A budget must also hold with this much more traffic: the formulas are too hopeful near a storm. */
+const SPARE_TRAFFIC = 1.3;
+
+/** The most that a budget may add, with that traffic, to the failed share of the calm design now. */
+const ADDED_FAILED_SHARE = 0.01;
+
+/**
+ * The retry budget with which the design can start no retry storm, by ordinary variation or in a
+ * burst, and fails about as few requests with more traffic as it does now: on the calls that the
+ * issue names, or else on each call that retries, because a storm can move to another call. Nothing
+ * where no budget does both, so that the fix of the rule is offered instead.
+ */
+const planRetryBudget = (
+  { design, components, solution, input }: FixContext,
+  namedIds: ReadonlySet<string>,
+): readonly Command[] | undefined => {
+  const retried = design.edges.filter(isRetriedCall);
+  const named = retried.filter((edge) => namedIds.has(edge.id));
+  const { retryStorm } = solution;
+  const calmShare =
+    retryStorm?.state === "retry-storm" && retryStorm.otherState !== undefined
+      ? retryStorm.otherState.errorRate
+      : solution.system.errorRate;
+
+  const holds = (commands: readonly Command[]): boolean => {
+    const { design: candidate } = applyCommands(design, commands);
+    const now = solveWithRetryStorm({ ...input, design: candidate }, { components });
+    if (now.status !== "converged" || STORM_STATES.has(now.retryStorm?.state ?? "calm")) {
+      return false;
+    }
+    const busier = solveWithRetryStorm(
+      { ...input, design: candidate, trafficFactor: (input.trafficFactor ?? 1) * SPARE_TRAFFIC },
+      { components, shouldCheckBurst: false },
+    );
+    return (
+      busier.status === "converged" && busier.system.errorRate <= calmShare + ADDED_FAILED_SHARE
+    );
+  };
+
+  for (const calls of [named, retried]) {
+    const patchAt = (percent: number) => calls.flatMap((edge) => toBudgetPatch(edge, percent));
+    const percent = findBudgetPercent((candidate) => holds(patchAt(candidate)));
+    if (percent !== undefined) return patchAt(percent);
+  }
+  return undefined;
+};
+
 /** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
 const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
   const { rule, subject, design } = context;
@@ -617,7 +714,8 @@ const buildTrafficSolver = (
   };
 };
 
-export const resolveFix = (
+/** The change that the `field` of a rule's fix names, for one subject. */
+const resolveChange = (
   rule: ChangeRule,
   subject: FindingSubject,
   design: Design,
@@ -641,6 +739,22 @@ export const resolveFix = (
   return target.kind === "node"
     ? planNodeFix(context, fix, target.nodeId)
     : planEdgeFix(context, fix, target.edgeId);
+};
+
+export const resolveFix = (
+  rule: ChangeRule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  solution: SolveResult,
+  input: SolveInput,
+): readonly Command[] => {
+  const solveAtTraffic = buildTrafficSolver(design, input, components);
+  const context = { rule, subject, design, components, solution, input, solveAtTraffic };
+  const budgets = rule.fix.retryBudgetFirst
+    ? planRetryBudget(context, new Set([subject.id]))
+    : undefined;
+  return budgets ?? resolveChange(rule, subject, design, components, solution, input);
 };
 
 /** The node, and the setting where it is not the replicas, that a sizing command writes. */
@@ -714,12 +828,23 @@ export const resolveFixForFinding = (
   const resolveOn = (current: Design): readonly Command[] =>
     mergeCommands(
       finding.subjects.flatMap((subject) =>
-        resolveFix(rule, subject, current, components, solution, input, solveAtTraffic),
+        resolveChange(rule, subject, current, components, solution, input, solveAtTraffic),
       ),
     );
+  /** One budget for all the calls of the issue, proved together. */
+  const planBudgets = (): readonly Command[] | undefined => {
+    const [subject] = finding.subjects;
+    if (!rule.fix.retryBudgetFirst || subject === undefined) return undefined;
+    const context = { rule, subject, design, components, solution, input, solveAtTraffic };
+    return planRetryBudget(context, new Set(finding.subjects.map((each) => each.id)));
+  };
+
   const { valueFrom } = rule.fix;
-  const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
-  const commands = isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
+  const planChanges = (): readonly Command[] => {
+    const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
+    return isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
+  };
+  const commands = planBudgets() ?? planChanges();
 
   const [only, ...rest] = commands;
   if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);

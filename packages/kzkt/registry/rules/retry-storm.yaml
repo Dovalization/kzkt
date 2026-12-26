@@ -49,3 +49,4 @@ fix:
   kind: change
   field: to.replicas
   valueFrom: { kind: scaleOutSearch }
+  retryBudgetFirst: true
