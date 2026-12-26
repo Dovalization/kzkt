@@ -1,3 +1,4 @@
+import { attachFailingNodes } from "./failing-nodes";
 import { isEmpty, matchSubjects } from "./matcher";
 
 import type { RuleContext } from "./context";
@@ -114,12 +115,14 @@ const compareByRank = (left: Finding, right: Finding): number =>
  * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
  * and this project's lib is ES2022 on purpose.
  */
-export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
-  findReportedFindings(
+export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] => {
+  const ranked = findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
     context.design.edges,
   ).sort(compareByRank);
+  return attachFailingNodes(ranked, context.design, context.solution);
+};
 
 /**
  * The one finding to show on each subject, for a surface with room for one mark.

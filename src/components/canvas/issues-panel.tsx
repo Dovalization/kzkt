@@ -55,6 +55,10 @@ interface IssuePlaceProps {
   onSelect: () => void;
 }
 
+interface AlsoFailingProps {
+  nodeIds: readonly string[];
+}
+
 interface IssueRowProps {
   finding: Finding;
   onShow: () => void;
@@ -200,6 +204,7 @@ function IssueLine({ finding, onShow }: IssueLineProps) {
         place={place && <span className="ml-2 flex min-w-0 text-sm">{place}</span>}
         className="pl-3"
       />
+      {finding.alsoFailing && <AlsoFailing nodeIds={finding.alsoFailing} />}
       {isOpen && links.length > 1 && (
         <ul className="flex flex-col items-start gap-1 pt-0.5 pr-3 pb-1.5 pl-9 text-sm">
           {links.map(({ key, linked }) => (
@@ -210,6 +215,21 @@ function IssueLine({ finding, onShow }: IssueLineProps) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** The nodes that fail only because of this issue, which have no line of their own. */
+function AlsoFailing({ nodeIds }: AlsoFailingProps) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-1 pr-3 pb-1 pl-9 text-xs text-muted-foreground">
+      Also failing:
+      {nodeIds.map((nodeId, index) => (
+        <span key={nodeId} className="inline-flex min-w-0">
+          <SubjectLink subject={toLinkedSubject("node", nodeId)} className={SUBJECT_CLASS} />
+          {index < nodeIds.length - 1 && ","}
+        </span>
+      ))}
+    </p>
   );
 }
 

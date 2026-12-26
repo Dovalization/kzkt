@@ -32,6 +32,8 @@ export interface Annotation {
   message: string;
   /** The profile that produced it, when the config named more than one. */
   profile: string | undefined;
+  /** The names of the nodes that fail because of this issue, as one line. */
+  alsoFailing?: string | undefined;
 }
 
 export interface Report {
@@ -66,8 +68,10 @@ export const annotations = (
   file: string,
   positions: PositionMap | undefined,
   profile: string | undefined,
+  nameNode: (nodeId: string) => string = (nodeId) => nodeId,
 ): Annotation[] => {
   const shared = {
+    alsoFailing: finding.alsoFailing?.map(nameNode).join(", "),
     file,
     severity: finding.severity,
     ruleId: finding.ruleId,
@@ -113,6 +117,10 @@ const formatReportOnlyNote = (report: Report, ruleId: string): string =>
     ? ` — new in kzkt ${report.versions.engine}, reported and not blocking`
     : "";
 
+/** The nodes that fail because of an issue, as a sentence after its message. */
+const formatAlsoFailing = (annotation: Annotation): string =>
+  annotation.alsoFailing === undefined ? "" : ` Also failing: ${annotation.alsoFailing}.`;
+
 // ── human ──
 
 const formatPlace = (annotation: Annotation): string =>
@@ -148,6 +156,9 @@ const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: 
     wrap(heading, `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  `, indent),
     ...[...new Set(places.map(formatPlace))].map((place) => `${indent}${place}`),
     wrap(claim, indent),
+    ...(annotation.alsoFailing === undefined
+      ? []
+      : [wrap(`Also failing: ${annotation.alsoFailing}`, indent)]),
   ].join("\n");
 };
 
@@ -211,7 +222,7 @@ export const formatGithubReport = (report: Report): string =>
         `title=${toCommandProperty(each.title)}`,
       ].join(",");
       const body =
-        `${each.message} (${each.ruleId})` +
+        `${each.message}${formatAlsoFailing(each)} (${each.ruleId})` +
         formatReportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
       return `::${GITHUB_LEVEL[each.severity]} ${where}::${toCommandData(body)}`;
@@ -274,6 +285,7 @@ export const formatSarifReport = (report: Report): string => {
             message: {
               text:
                 each.message +
+                formatAlsoFailing(each) +
                 formatReportOnlyNote(report, each.ruleId) +
                 (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
             },
@@ -324,7 +336,9 @@ export const toReport = (
     return [
       ...outcome.profiles.flatMap((each) =>
         each.findings.flatMap((finding) =>
-          annotations(finding, designPath, positions, each.profile),
+          annotations(finding, designPath, positions, each.profile, (nodeId) =>
+            outcome.nameNode(nodeId),
+          ),
         ),
       ),
       ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),

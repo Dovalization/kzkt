@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **An error names the nodes that fail because of it.** `kzkt check` prints "Also failing: Shoppers,
+  Load balancer" under the error at the cause, and the other formats put it after the message. No
+  issue is added or removed.
 - **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool

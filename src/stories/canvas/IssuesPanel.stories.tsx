@@ -166,6 +166,19 @@ export const Fixing: Story = {
   },
 };
 
+/**
+ * A node that fails only because of a node below has no line of its own: the issue at the cause
+ * names it, and its name selects it.
+ */
+export const AlsoFailing: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16 })],
+  play: async ({ canvas }) => {
+    await expect(
+      (await canvas.findAllByText(/^Also failing:/, undefined, AFTER_THE_SOLVE))[0],
+    ).toBeVisible();
+  },
+};
+
 /** A trust zone around the store: the hop into it has no network time, and only the user knows it. */
 export const AskingForAFigure: Story = {
   decorators: [
