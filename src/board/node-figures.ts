@@ -1,4 +1,10 @@
-import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import {
+  formatErrorRate,
+  formatErrorRateOf,
+  formatLatencyOf,
+  formatRps,
+  formatRpsOf,
+} from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
@@ -51,13 +57,14 @@ export const getNominalRps = (
  */
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   const workedOnRps = state.rateLimit?.conformingRps ?? state.offeredRps;
-  if (nominalRps <= 0) return `${formatRps(workedOnRps)} rps`;
+  const workedOnText = formatRpsOf(state, workedOnRps);
+  if (nominalRps <= 0) return `${workedOnText} rps`;
 
   const capacityAtThisMix =
     state.utilisation > 0 && workedOnRps > 0
       ? workedOnRps / state.utilisation
       : nominalRps / (state.skewPenalty ?? 1);
-  return `${formatRps(workedOnRps)} / ${formatRps(capacityAtThisMix)} rps`;
+  return `${workedOnText} / ${formatRps(capacityAtThisMix)} rps`;
 };
 
 interface Figure {
@@ -97,7 +104,7 @@ const UTILISATION: Figure = {
     state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
 };
 
-const P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
+const P99: Figure = { label: "p99", read: (state) => formatLatencyOf(state, state.latencyP99Ms) };
 
 /**
  * Whether the latency of a node is the life of a connection, and so says nothing to show.
@@ -125,7 +132,7 @@ export const hasNoAnswers = (state: NodeState): boolean =>
 /** A client does no work, so with nothing below it there is no wait to state. */
 const CLIENT_P99: Figure = {
   label: "p99",
-  read: (state) => (state.latencyP99Ms > 0 ? formatLatency(state.latencyP99Ms) : "—"),
+  read: (state) => (state.latencyP99Ms > 0 ? formatLatencyOf(state, state.latencyP99Ms) : "—"),
 };
 
 /**
@@ -178,7 +185,10 @@ const REFUSED: Figure = {
  */
 const CALL_WAIT: Figure = {
   label: "call wait",
-  read: (state) => formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
+  read: (state) =>
+    formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, (ms) =>
+      formatLatencyOf(state, ms),
+    ),
 };
 
 /** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
@@ -239,7 +249,10 @@ const describeErrors = (state: NodeState): string => {
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
-    read: (state) => formatIfAbove(state.errorRate, FAILING_ERROR_SHARE, formatErrorRate),
+    read: (state) =>
+      formatIfAbove(state.errorRate, FAILING_ERROR_SHARE, (errorRate) =>
+        formatErrorRateOf(state, errorRate),
+      ),
     description: describeErrors,
   },
 ];

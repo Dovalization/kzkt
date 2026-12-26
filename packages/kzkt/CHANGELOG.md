@@ -16,6 +16,11 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A figure past the break says so.** A node, an edge and the system of `SolveResult` have new
   fields, `isPastBreak` and `isRatePastBreak`. They are present only where the figure is an estimate,
   because a node refuses calls, fails or never settles. No figure changes.
+- **`kzkt solve` prints a figure past the break as an estimate.** It rounds the figure to one
+  significant digit, two where the first digit is 1, and puts `≈` before it: `≈800 ms`, `≈20%`. A
+  note under the table says what the mark means. No errors and only errors print as they are.
+  `figure-format` exports the same formatting as `formatLatencyOf`, `formatErrorRateOf` and
+  `formatRpsOf`, and `compareSolves` now gives the figures before the change.
 - **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool

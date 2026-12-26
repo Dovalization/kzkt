@@ -122,9 +122,11 @@ describe("what a screen reader has of a card", () => {
     expect(words).toMatch(/Failing/);
     expect(words).toMatch(/from\s*Checkout API/);
     expect(words).toMatch(/\d\s*rps/);
-    expect(words).toMatch(/Wait p50\d/);
-    expect(words).toMatch(/Wait p99\d/);
-    expect(words).toMatch(/Errors\d/);
+    // The call fails, so its figures are past the break, and a screen reader hears "about".
+    expect(words).toMatch(/Wait p50about \d/);
+    expect(words).toMatch(/Wait p99about \d/);
+    expect(words).toMatch(/Errorsabout \d/);
+    expect(words).not.toMatch(/≈/);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 

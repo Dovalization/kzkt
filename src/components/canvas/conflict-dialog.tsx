@@ -25,7 +25,12 @@ import {
 import { toast, toNamedMessage } from "@/components/ui/toast";
 import { type FailureTitle, showFailure } from "@/components/workspace/show-failure";
 import { describeBesideChanges, mergeBeside } from "@/design/merge-beside";
-import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
+import {
+  describeErrorRateChange,
+  describeP99Change,
+  isVisibleChange,
+  plural,
+} from "@/shared/lib/format";
 
 import { CommitForm } from "./commit-form";
 import { describeChanges } from "./describe-changes";
@@ -302,6 +307,10 @@ export function ConflictDialog() {
   const { branch } = repository.snapshot;
   const theirs = parseTheirs(diverged.text, input);
   const difference = theirs ? compareSolves(solution, theirs.solution) : undefined;
+  const p99Change = difference && describeP99Change(difference.before, difference.after);
+  const errorsChange = difference && describeErrorRateChange(difference.before, difference.after);
+  const isNotCompared =
+    difference === undefined || p99Change === undefined || errorsChange === undefined;
 
   /*
    * **What each side DID, which needs a common ancestor and nothing else.**
@@ -329,8 +338,8 @@ export function ConflictDialog() {
     difference.affected.length === 0 &&
     difference.appeared.length === 0 &&
     difference.disappeared.length === 0 &&
-    !isVisibleChange(difference.p99Ms) &&
-    !isVisibleChange(difference.errorRate * 100, 1);
+    !isVisibleChange(p99Change?.shownDelta ?? 0) &&
+    !isVisibleChange(errorsChange?.shownDelta ?? 0, 1);
 
   const isDirty = hasWorkUnderTheirs(repository.snapshot);
   // A version this build cannot read is not one to take or replay onto. The
@@ -439,7 +448,7 @@ export function ConflictDialog() {
           </div>
         )}
 
-        {difference === undefined ? (
+        {isNotCompared ? (
           <p className="text-sm text-muted-foreground">
             The repository&rsquo;s version could not be read as a design, so it cannot be compared.
             Keeping yours is the only answer that loses nothing.
@@ -449,13 +458,13 @@ export function ConflictDialog() {
             <p className="text-sm text-muted-foreground">Taking theirs, at this traffic:</p>
             <Reading
               label="p99"
-              value={signedFixed(difference.p99Ms, " ms")}
-              isWorse={difference.p99Ms > 0 && isVisibleChange(difference.p99Ms)}
+              value={p99Change.text}
+              isWorse={p99Change.shownDelta > 0 && isVisibleChange(p99Change.shownDelta)}
             />
             <Reading
               label="errors"
-              value={signedFixed(difference.errorRate * 100, "%", 1)}
-              isWorse={difference.errorRate > 0 && isVisibleChange(difference.errorRate * 100, 1)}
+              value={errorsChange.text}
+              isWorse={errorsChange.shownDelta > 0 && isVisibleChange(errorsChange.shownDelta, 1)}
             />
             {nodeClauses.length > 0 && (
               <p className="text-sm text-muted-foreground">{nodeClauses.join(", ")}.</p>

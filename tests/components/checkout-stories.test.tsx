@@ -24,7 +24,8 @@ const type = (field: HTMLElement, value: string) => {
 
 const readHeaderP99 = (): string => {
   const [, p99] =
-    /p99\s*([\d.]+m?s)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ?? [];
+    /p99\s*(≈?[\d.]+m?s)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ??
+    [];
   if (p99 === undefined) throw new Error("the header should show a p99");
   return p99;
 };
@@ -102,7 +103,9 @@ describe("a dependency that the team does not run", () => {
     type(await screen.findByRole("spinbutton", { name: "Rate limit" }), "1");
 
     expect(frame.findNode("Payment provider").rateLimitRps).toBe(1);
-    await frame.user.click(screen.getByRole("button", { name: /^Rate limited, \d+% refused$/ }));
+    await frame.user.click(
+      screen.getByRole("button", { name: /^Rate limited, about [\d.]+% refused$/ }),
+    );
     expect(await screen.findByRole("dialog", { name: "Status" })).toHaveTextContent(
       "Refuses above its rate limit of 1 rps.",
     );

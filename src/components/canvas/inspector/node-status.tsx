@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRps } from "kzkt/simulation/figure-format";
+import { formatRps, formatRpsOf } from "kzkt/simulation/figure-format";
 
 import {
   getMeterReading,
@@ -145,7 +145,7 @@ export function NodeStatusSection({
     ) : (
       <NoValue reason={noUtilisationReason} />
     );
-  const offeredText = `${formatRps(state.offeredRps)} rps`;
+  const offeredText = `${formatRpsOf(state, state.offeredRps)} rps`;
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
   const nominalRps = getNominalRps(node, component, state.replicas);

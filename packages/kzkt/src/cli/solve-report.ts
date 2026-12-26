@@ -1,3 +1,5 @@
+import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
+import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
@@ -6,6 +8,7 @@ import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap }
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { PastBreakMarks } from "kzkt/simulation/figure-format";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -36,6 +39,27 @@ const formatDuration = (milliseconds: number): string => {
 
 const formatPct = (fraction: number, digits: number): string =>
   `${(fraction * 100).toFixed(digits)}%`;
+
+/** A duration of a node or the system, rounded and marked where it is past the break. */
+const formatDurationOf = (marks: PastBreakMarks, milliseconds: number): string =>
+  marks.isPastBreak
+    ? `${APPROXIMATE_SIGN}${formatDuration(toPastBreakFigure(milliseconds))}`
+    : formatDuration(milliseconds);
+
+/** An error share of a node or the system. No errors and only errors print exactly. */
+const formatErrorsOf = (marks: PastBreakMarks, errorRate: number): string => {
+  const isEstimate = marks.isPastBreak === true && errorRate > 0 && errorRate < 1;
+  return isEstimate ? formatPastBreakErrorRate(errorRate) : formatPct(errorRate, 2);
+};
+
+/** A rate of a node, rounded and marked where retries or refusals feed it. */
+const formatRateOf = (marks: PastBreakMarks, rps: number): string =>
+  marks.isRatePastBreak
+    ? `${APPROXIMATE_SIGN}${formatRate(toPastBreakFigure(rps))}`
+    : formatRate(rps);
+
+const PAST_BREAK_NOTE =
+  "≈ marks a figure past the break. Refusals and retries feed it, so it is rounded.";
 
 const BAR_CELLS = 6;
 const PARTIAL_BLOCKS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
@@ -191,8 +215,8 @@ const buildNodeRow = (
     };
   }
 
-  const served = formatRate(state.throughputRps);
-  const offered = formatRate(state.offeredRps);
+  const served = formatRateOf(state, state.throughputRps);
+  const offered = formatRateOf(state, state.offeredRps);
   // The board blanks the same figures on the same nodes: on a loop that never settles, or waiting on one.
   const hasEndValues = unsettled === undefined;
   return {
@@ -203,13 +227,17 @@ const buildNodeRow = (
     utilisation: component?.archetype === "client" || !hasEndValues ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: hasEndValues ? formatDuration(state.latencyP99Ms) : "—",
-    errors: formatPct(state.errorRate, 2),
+    p99: hasEndValues ? formatDurationOf(state, state.latencyP99Ms) : "—",
+    errors: formatErrorsOf(state, state.errorRate),
     inputs,
     defaultInputs,
     tone: STATUS_TONE[state.status],
   };
 };
+
+const hasPastBreak = (solution: SolveResult): boolean =>
+  solution.system.isPastBreak === true ||
+  Object.values(solution.nodes).some((state) => state.isPastBreak || state.isRatePastBreak);
 
 export interface SolvedDesign {
   path: string;
@@ -464,9 +492,9 @@ export const formatSolvedDesign = (
     formatFigure("Traffic in", formatTrafficIn(workload)),
     // Traffic in is an input, so it holds whether or not the solve converged. These do not.
     formatFigure("Throughput", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
-    formatFigure("p50", isConverged ? formatDuration(system.p50) : "—"),
-    formatFigure("p99", isConverged ? formatDuration(system.p99) : "—"),
-    formatFigure("Errors", isConverged ? formatPct(system.errorRate, 2) : "—"),
+    formatFigure("p50", isConverged ? formatDurationOf(system, system.p50) : "—"),
+    formatFigure("p99", isConverged ? formatDurationOf(system, system.p99) : "—"),
+    formatFigure("Errors", isConverged ? formatErrorsOf(system, system.errorRate) : "—"),
     formatFigure("Cost", isConverged ? `${system.costUnits.toFixed(1)} units` : "—"),
     isConverged
       ? formatFigure("Converged", `after ${formatIterations(solution)}`)
@@ -484,6 +512,7 @@ export const formatSolvedDesign = (
           "",
           wrap("Throughput is the last iteration's load. It shows where the load grows.", "  "),
         ]),
+    ...(isConverged && hasPastBreak(solution) ? ["", wrap(PAST_BREAK_NOTE, "  ")] : []),
     "",
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0

@@ -9,13 +9,16 @@
  */
 
 import {
+  APPROXIMATE_SIGN,
   formatErrorRate,
   formatLatency,
   formatRps,
   getRoundedErrorPercent,
 } from "kzkt/simulation/figure-format";
+import { toPastBreakFigure, toPastBreakShare } from "kzkt/simulation/past-the-break";
 
 import type { Objective } from "kzkt/scenario/scenario";
+import type { PastBreakMarks } from "kzkt/simulation/figure-format";
 
 /**
  * Past this, a utilisation is written as a bound rather than a figure.
@@ -252,4 +255,52 @@ export const formatSloValue = (metric: Objective["metric"], value: number): stri
     case "costUsdPerMonth":
       return `$${Math.round(value).toString()}`;
   }
+};
+
+/** The words a screen reader says for a figure: "about 800ms" for "≈800ms", and the figure otherwise. */
+export const toSpokenFigure = (figure: string): string =>
+  figure.startsWith(APPROXIMATE_SIGN) ? `about ${figure.slice(APPROXIMATE_SIGN.length)}` : figure;
+
+/** What the change of a figure between two solves says, with the change in the unit it prints. */
+export interface FigureChange {
+  shownDelta: number;
+  text: string;
+}
+
+/** Two figures past the break that round to one figure are the same, never better or worse. */
+export const ABOUT_THE_SAME = "about the same";
+
+const isEitherPastBreak = (before: PastBreakMarks, after: PastBreakMarks): boolean =>
+  before.isPastBreak === true || after.isPastBreak === true;
+
+const describeRoundedChange = (shownDelta: number, unit: string, digits: number): FigureChange => {
+  const cleanDelta = Number(shownDelta.toPrecision(12));
+  const text =
+    cleanDelta === 0
+      ? ABOUT_THE_SAME
+      : `${APPROXIMATE_SIGN}${signedFixed(cleanDelta, unit, digits)}`;
+  return { shownDelta: cleanDelta, text };
+};
+
+type LatencyFigure = PastBreakMarks & { p99Ms: number };
+type ErrorFigure = PastBreakMarks & { errorRate: number };
+
+/** A p99's change, in milliseconds. Past the break on either side, between the rounded figures. */
+export const describeP99Change = (before: LatencyFigure, after: LatencyFigure): FigureChange => {
+  if (isEitherPastBreak(before, after)) {
+    const roundedDelta = toPastBreakFigure(after.p99Ms) - toPastBreakFigure(before.p99Ms);
+    return describeRoundedChange(roundedDelta, " ms", 0);
+  }
+  const shownDelta = after.p99Ms - before.p99Ms;
+  return { shownDelta, text: signedFixed(shownDelta, " ms") };
+};
+
+/** An error share's change, in percentage points. Past the break on either side, between the rounded figures. */
+export const describeErrorRateChange = (before: ErrorFigure, after: ErrorFigure): FigureChange => {
+  if (isEitherPastBreak(before, after)) {
+    const roundedDelta = toPastBreakShare(after.errorRate) - toPastBreakShare(before.errorRate);
+    return describeRoundedChange(roundedDelta * 100, "%", 1);
+  }
+  const shownDelta = (after.errorRate - before.errorRate) * 100;
+  return { shownDelta, text: signedFixed(shownDelta, "%", 1) };
 };

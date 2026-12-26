@@ -227,7 +227,8 @@ and each surface rounds and marks them with ≈:
   or its status is `failing` or `unconverged`. A node that waits through a sync call on a node past
   the break is past it too. A node that only queues (`queueing`) stays exact. Its error is known (§8).
 - `isRatePastBreak` on a node: the requests per second that reach it. A node that refuses feeds
-  them, or retries that add 1% of calls or more.
+  them, or retries that add 1% of calls or more to a node past the break. Retries into a node with
+  room stay exact, because the model gives that rate well.
 - `isPastBreak` and `isRatePastBreak` on an edge, with the same meaning, and `isPastBreak` on the
   system where a node where traffic enters is past the break.
 - A solve with no final value (`solve.oscillates`, `solve.did-not-converge`) marks every figure.
@@ -236,6 +237,10 @@ and each surface rounds and marks them with ≈:
 A latency or a rate keeps one significant digit, or two where the first digit is 1. An error share
 rounds the smaller side, the share that fails or the share that the node answers, the same way. So 792 ms
 is ≈800 ms, 1.4 s stays ≈1.4 s, and 95% stays ≈95%. A flag is present only where it is true.
+
+A comparison of two solves compares the rounded figures when either side is past the break. Two
+figures that round to one value are "about the same", and the surface does not call one better.
+A screen reader says "about 800 ms" and does not read the sign.
 
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share

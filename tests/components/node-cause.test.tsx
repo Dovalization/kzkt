@@ -60,7 +60,7 @@ describe("a node whose store refuses", () => {
   it("reads Failing, with its errors and the store that they come from", () => {
     const { now, wayOut } = open(STORE_REFUSES);
 
-    expect(now).toHaveAccessibleName("Failing, 52% errors, from Event store");
+    expect(now).toHaveAccessibleName("Failing, about 50% errors, from Event store");
     expect(now).toHaveTextContent(/^Failing$/);
     expect(wayOut).toHaveTextContent(/^fromEvent store$/);
   });
@@ -227,7 +227,7 @@ describe("a node with nothing to explain", () => {
       patch: { rateLimitRps: 1000 },
     });
 
-    expect(now).toHaveAccessibleName("Rate limited, 17% refused");
+    expect(now).toHaveAccessibleName("Rate limited, about 17% refused");
     expect(wayOut).toHaveTextContent(/^refuses above 1\.0k rps$/);
   });
 
@@ -252,7 +252,7 @@ describe("a node that fails by itself", () => {
       patch: { params: { errorRate: 0.05 } },
     });
 
-    expect(now).toHaveAccessibleName("Failing, 5.0% errors, from its own error rate");
+    expect(now).toHaveAccessibleName("Failing, about 5% errors, from its own error rate");
   });
 });
 

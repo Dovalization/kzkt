@@ -3,8 +3,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { PlainNamesContext } from "@/components/ui/plain-names";
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TEXT_TONE } from "@/shared/lib/colours";
+import { toSpokenFigure } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { HoverPanel } from "../hover-panel";
@@ -363,6 +365,7 @@ function CornerFigure({ figure, unitClassName }: CornerFigureProps) {
 function StatusFigureBlock({ figure, size, className }: StatusFigureBlockProps) {
   const sizes = SIZE[size];
   const { figure: number, unit } = splitStatusFigure(figure.value);
+  const spokenNumber = toSpokenFigure(number);
   const tone = figure.tone && TEXT_TONE[figure.tone];
   const wordsClassName = cn("text-foreground", sizes.figure);
 
@@ -381,7 +384,7 @@ function StatusFigureBlock({ figure, size, className }: StatusFigureBlockProps) 
         ) : (
           <>
             <span className={cn("font-mono text-foreground tabular-nums", sizes.figure, tone)}>
-              {number}
+              <SpokenFigure figure={number} spokenFigure={spokenNumber} />
             </span>
             {unit && (
               <span className={cn("ml-1 text-muted-foreground-subtle", sizes.unit)}>{unit}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { carriesItsTraffic } from "kzkt/scenario/objective";
-import { formatErrorRate, formatLatency } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf, formatLatencyOf } from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -11,9 +11,10 @@ import { formatNoEndValue } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Noted } from "@/components/ui/noted";
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import { formatAnsweredRate } from "@/shared/lib/format";
+import { formatAnsweredRate, toSpokenFigure } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
@@ -105,12 +106,16 @@ export function TrafficBar() {
     Math.max(0, ...workload.requestClasses.map((requestClass) => requestClass.label.length)),
   );
   const slowestSlot = { width: `${String(longestNameLength)}ch` };
-  const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
-  const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
+  const { system } = solution;
+  const p50Text = isMeasurable && slowest ? formatLatencyOf(system, slowest.p50) : NOTHING_MEASURED;
+  const p99Text = isMeasurable && slowest ? formatLatencyOf(system, slowest.p99) : NOTHING_MEASURED;
+  const p50Spoken = toSpokenFigure(p50Text);
+  const p99Spoken = toSpokenFigure(p99Text);
   const errorsTitle = isMeasurable ? ERRORS_TITLE : noEndValueTitle;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= FAILING_ERROR_SHARE;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
-  const errorsText = isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED;
+  const errorsText = isMeasurable ? formatErrorRateOf(system, system.errorRate) : NOTHING_MEASURED;
+  const errorsSpoken = toSpokenFigure(errorsText);
   const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
     hasVisibleErrors &&
@@ -205,13 +210,13 @@ export function TrafficBar() {
             <span className={cn(slowestName && AFTER_THE_NAME, DROP_P50)} data-figure="p50">
               p50{" "}
               <LiveFigure width={6} align="right">
-                {p50Text}
+                <SpokenFigure figure={p50Text} spokenFigure={p50Spoken} />
               </LiveFigure>
             </span>
             <span className="ml-3.5" data-figure="p99">
               p99{" "}
               <LiveFigure width={6} align="right">
-                {p99Text}
+                <SpokenFigure figure={p99Text} spokenFigure={p99Spoken} />
               </LiveFigure>
             </span>
           </Noted>
@@ -228,7 +233,7 @@ export function TrafficBar() {
             <X aria-hidden className="size-3.5" />
             <span data-figure="errors">
               <LiveFigure width={5} align="right">
-                {errorsText}
+                <SpokenFigure figure={errorsText} spokenFigure={errorsSpoken} />
               </LiveFigure>
               <span className={cn("font-sans", DROP_ERRORS_WORD)}> errors</span>
             </span>

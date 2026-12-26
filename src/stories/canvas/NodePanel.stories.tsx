@@ -702,7 +702,7 @@ export const RateLimited: Story = {
     const panel = within(canvasElement);
 
     await expect(panel.getByRole("spinbutton", { name: "Rate limit" })).toHaveValue("100");
-    await expect(healthCell(canvasElement, /^Rate limited, 43% refused$/)).toBeVisible();
+    await expect(healthCell(canvasElement, /^Rate limited, about 40% refused$/)).toBeVisible();
     // It has no capacity of its own to fill, so the corner says what it is offered.
     await expect(panel.getByText("refuses above 100 rps")).toBeVisible();
     await expect(panel.getByText("Offered")).toBeVisible();
@@ -910,7 +910,7 @@ export const HeaderCompactFailing: Story = {
     await waitForTheHeader(panel.getByRole("region", { name: "History cache, now" }), "compact");
     const status = await header().findByRole(
       "button",
-      { name: "Failing, 2.2% errors, from Order ledger" },
+      { name: "Failing, about 2% errors, from Order ledger" },
       AFTER_THE_SOLVE,
     );
     await expect(status).toHaveTextContent(/^Failing$/);

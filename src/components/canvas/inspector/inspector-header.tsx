@@ -72,7 +72,7 @@ const READINGS_FROM = 0.55;
 const WHOLE_RISE_PX = 34;
 const READINGS_RISE_PX = 14;
 
-const FIGURE_AND_UNIT = /^([<>]?[\d.,]+[kM]?%?)\s*(.*)$/;
+const FIGURE_AND_UNIT = /^([<>≈]?[\d.,]+[kM]?%?)\s*(.*)$/;
 
 export const splitFigure = (value: string): { figure: string; unit: string } => {
   const match = FIGURE_AND_UNIT.exec(value);

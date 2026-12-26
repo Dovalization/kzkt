@@ -105,7 +105,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Author profiles is full nextIt then refuses 41% of its requests. This adds 2 issues.",
+      "Author profiles is full nextIt then refuses ≈40% of its requests. This adds 2 issues.",
     );
     expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      /Fan-out queue is full nextIt then refuses 69% of its requests\. 1 other node is full too\./,
+      /Fan-out queue is full nextIt then refuses ≈70% of its requests\. 1 other node is full too\./,
     );
   });
 
@@ -131,7 +131,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests. 1 other node is full too. This adds 4 issues.",
+      "Serves fewer requests than nowOrder records is full next and refuses ≈60% of its requests. 1 other node is full too. This adds 4 issues.",
     );
   });
 
@@ -152,7 +152,7 @@ describe("what a fix does to the issue of its window", () => {
 
     expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(dialog).toHaveTextContent(
-      "Event store is still fullIt still refuses 7.2% of its requests.",
+      "Event store is still fullIt still refuses ≈7% of its requests.",
     );
   });
 
@@ -306,7 +306,7 @@ describe("a fix that moves no figure at this traffic", () => {
 
     expect(within(dialog).queryByText("Nothing else changes.")).toBeNull();
     expect(dialog).toHaveTextContent(
-      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at \d+(\.\d)?%\. The bottleneck is Order ledger\./,
+      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at ≈\d+(\.\d)?%\. The bottleneck is Order ledger\./,
     );
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Order ledger" }));

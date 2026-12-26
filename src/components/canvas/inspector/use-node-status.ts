@@ -1,4 +1,4 @@
-import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
@@ -34,7 +34,7 @@ export const useNodeStatus = (
   const utilisationReading = state ? formatUtilisationReading(state.utilisation, shedAbove) : "";
   const statusReading =
     state?.status === "limited"
-      ? `${formatErrorRate(getRefusedShare(state))} refused`
+      ? `${formatErrorRateOf(state, getRefusedShare(state))} refused`
       : utilisationReading;
   // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
   const hasCeiling =
@@ -72,7 +72,8 @@ export const useNodeStatus = (
         }),
       }),
     });
-  const failedShare = state?.status === "failing" ? formatErrorRate(state.errorRate) : undefined;
+  const failedShare =
+    state?.status === "failing" ? formatErrorRateOf(state, state.errorRate) : undefined;
 
   return {
     shedAbove,

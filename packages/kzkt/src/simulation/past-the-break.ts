@@ -10,8 +10,19 @@ const REFUSING_STATUSES: readonly LoadStatus[] = ["saturated", "shedding", "limi
 /** The issues of a solve that found no final value, where no figure of the design is exact. */
 const NO_FINAL_VALUE_RULE_IDS: readonly string[] = ["solve.oscillates", "solve.did-not-converge"];
 
-/** From this, the retries on an edge add as many calls as the failing limit, and its rate is a guess. */
+/** From this, the retries on an edge add as many calls as the failing limit. */
 const RETRIED_AMPLIFICATION = 1 + FAILING_ERROR_SHARE;
+
+/**
+ * Retries into a node past the break feed its own load back to it, so the rate on the call is a
+ * guess. Retries into a node with room are a rate that the model gives well.
+ */
+const isRetriedIntoPastBreak = (
+  edge: Edge,
+  edges: PastBreakInput["edges"],
+  nodeIds: ReadonlySet<string>,
+): boolean =>
+  nodeIds.has(edge.to.nodeId) && (edges[edge.id]?.amplification ?? 1) >= RETRIED_AMPLIFICATION;
 
 export interface PastBreakInput {
   nodes: Readonly<Record<string, NodeState>>;
@@ -61,11 +72,16 @@ const findPastBreakNodeIds = ({ nodes, designEdges }: PastBreakInput): ReadonlyS
   );
 };
 
-const findRateNodeIds = ({ nodes, edges, designEdges }: PastBreakInput): ReadonlySet<string> => {
-  const isRetried = (edge: Edge) => (edges[edge.id]?.amplification ?? 1) >= RETRIED_AMPLIFICATION;
+const findRateNodeIds = (
+  { nodes, edges, designEdges }: PastBreakInput,
+  nodeIds: ReadonlySet<string>,
+): ReadonlySet<string> => {
   const seedIds = new Set(
     designEdges
-      .filter((edge) => isRetried(edge) || isRefusing(nodes[edge.from.nodeId]))
+      .filter(
+        (edge) =>
+          isRetriedIntoPastBreak(edge, edges, nodeIds) || isRefusing(nodes[edge.from.nodeId]),
+      )
       .map((edge) => edge.to.nodeId),
   );
   const refusingIds = Object.keys(nodes).filter((nodeId) => isRefusing(nodes[nodeId]));
@@ -97,7 +113,7 @@ export const findPastBreak = (input: PastBreakInput): PastBreak => {
   }
 
   const nodeIds = findPastBreakNodeIds(input);
-  const rateNodeIds = findRateNodeIds(input);
+  const rateNodeIds = findRateNodeIds(input, nodeIds);
   const edgeIds = new Set(
     designEdges
       .filter(
@@ -110,7 +126,7 @@ export const findPastBreak = (input: PastBreakInput): PastBreak => {
     designEdges
       .filter(
         (edge) =>
-          (edges[edge.id]?.amplification ?? 1) >= RETRIED_AMPLIFICATION ||
+          isRetriedIntoPastBreak(edge, edges, nodeIds) ||
           rateNodeIds.has(edge.from.nodeId) ||
           isRefusing(nodes[edge.from.nodeId]),
       )

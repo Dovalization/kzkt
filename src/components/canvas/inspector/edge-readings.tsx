@@ -1,4 +1,9 @@
-import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import {
+  formatErrorRateOf,
+  formatLatency,
+  formatLatencyOf,
+  formatRpsOf,
+} from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { getRequestClassValueOr, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
@@ -12,7 +17,7 @@ import {
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
 import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
-import { capitaliseLabel, formatCount } from "@/shared/lib/format";
+import { capitaliseLabel, formatCount, toSpokenFigure } from "@/shared/lib/format";
 
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -113,13 +118,16 @@ const buildStatusCell = (
   }
 
   const isFailing = status === "failing";
-  const figureText = isFailing ? formatErrorRate(state.errorRate) : formatAmplification(state);
+  const figureText = isFailing
+    ? formatErrorRateOf(state, state.errorRate)
+    : formatAmplification(state);
   const caption = isFailing ? "errors" : "amplification";
   const captionLabel = capitaliseLabel(caption);
   const cause: CauseWords = isFailing
     ? toFailureWords(findCallFailure(state), edge, timeoutMs)
     : { words: `${formatAmplification(state)} calls to`, nodeId: edge.to.nodeId };
   const figure = <span className={TEXT_TONE[tone]}>{figureText}</span>;
+  const spokenFigureText = toSpokenFigure(figureText);
 
   return {
     ...base,
@@ -128,7 +136,7 @@ const buildStatusCell = (
     figure,
     caption,
     cause: <CauseLine {...cause} />,
-    name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
+    name: `${label}, ${spokenFigureText} ${caption}, ${formatCause(cause, design)}`,
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />
@@ -162,7 +170,7 @@ const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): Reac
   const isTimingOut = timeoutRate >= FAILING_ERROR_SHARE;
   if (!isRetrying && !isTimingOut) return undefined;
 
-  const carriesText = `${formatRps(baseRps)} rps`;
+  const carriesText = `${formatRpsOf(state, baseRps)} rps`;
   const amplificationText = formatAmplification(state);
   const lateAnswersLabel = describeLateAnswers(timeoutMs);
   return (
@@ -225,7 +233,7 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const hasCause = isWaitedOnLongest || isTargetAtALimit || isCutOff || status === "retrying";
   if (!hasCause) return undefined;
 
-  const waitText = formatLatency(waitP99Ms);
+  const waitText = formatLatencyOf(state, waitP99Ms);
   const timeoutText = timeoutMs === undefined ? "None" : formatLatency(timeoutMs);
   const attemptCount = getSharedValue<RetryPolicy>(edge.retry)?.attempts ?? 1;
   const attemptsText = String(attemptCount);
@@ -262,7 +270,7 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
   if (status !== "failing") return undefined;
 
   const { targetFailedRate, timedOutRate, breakerRejectedRate } = state.errorBreakdown;
-  const errorsText = formatErrorRate(state.errorRate);
+  const errorsText = formatErrorRateOf(state, state.errorRate);
   const timeoutsText =
     timeoutMs === undefined ? "Timed out" : `Timed out at ${formatLatency(timeoutMs)}`;
   return (
@@ -333,7 +341,7 @@ export const useEdgeReadings = ({
   const { callerWaitMs } = state;
   const carries = {
     label: "Carries",
-    value: `${formatRps(state.baseRps)} rps`,
+    value: `${formatRpsOf(state, state.baseRps)} rps`,
     source: buildCarriesPanel(input),
   };
   const waitWords = getWaitWords(edge, target);
@@ -342,16 +350,16 @@ export const useEdgeReadings = ({
   const waitFigures = waitWords === undefined ? callerWaitMs : undefined;
   const waitP50 = waitFigures && {
     label: "Wait p50",
-    value: formatLatency(waitFigures.p50),
+    value: formatLatencyOf(state, waitFigures.p50),
   };
   const waitP99 = waitFigures && {
     label: "Wait p99",
-    value: formatLatency(waitFigures.p99),
+    value: formatLatencyOf(state, waitFigures.p99),
     source: buildWaitPanel(input, waitFigures.p99),
   };
   const errors: HeaderReading = {
     label: "Errors",
-    value: formatErrorRate(state.errorRate),
+    value: formatErrorRateOf(state, state.errorRate),
     source: buildErrorsPanel(input),
     ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
   };

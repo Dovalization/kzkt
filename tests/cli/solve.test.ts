@@ -4,6 +4,7 @@ import { buildNodeRows, type NodeRow } from "kzkt/cli/solve-report";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
+import { toPastBreakFigure, toPastBreakShare } from "kzkt/simulation/past-the-break";
 import { solve } from "kzkt/simulation/solver";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,8 +88,8 @@ const lineOf = (output: string, row: NodeRow): string => {
 /** The output with its line breaks and indents gone, to read wrapped prose. */
 const asProse = (output: string): string => output.replaceAll(/\s+/g, " ");
 
-/** A grouped whole number, or a power of ten, back into a number. */
-const asNumber = (printed: string): number => Number(printed.replaceAll(",", ""));
+/** A grouped whole number, or a power of ten, back into a number, with any ≈ before it dropped. */
+const asNumber = (printed: string): number => Number(printed.replace("≈", "").replaceAll(",", ""));
 
 const sandbox = { root: "" };
 afterEach(() => {
@@ -115,11 +116,16 @@ const expectTheSolvesFigures = (output: string, text: string) => {
     const [served = "", offered = served] = row.served.split(" of ");
 
     expect(row.status).toBe(STATUS_LABEL[state.status]);
-    // Printed whole at 100 rps and above, to a tenth below.
-    const precision = state.throughputRps >= 100 ? 0.5 : 0.05;
-    expect(Math.abs(asNumber(served) - state.throughputRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(asNumber(offered) - state.offeredRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(Number.parseFloat(row.errors) - state.errorRate * 100)).toBeLessThanOrEqual(
+    // Printed whole at 100 rps and above, to a tenth below. Past the break, rounded first.
+    const toPrintedRate = state.isRatePastBreak ? toPastBreakFigure : (rps: number) => rps;
+    const servedRps = toPrintedRate(state.throughputRps);
+    const offeredRps = toPrintedRate(state.offeredRps);
+    const precision = servedRps >= 100 ? 0.5 : 0.05;
+    expect(Math.abs(asNumber(served) - servedRps)).toBeLessThanOrEqual(precision);
+    expect(Math.abs(asNumber(offered) - offeredRps)).toBeLessThanOrEqual(precision);
+    const isErrorsRounded = state.isPastBreak && state.errorRate > 0 && state.errorRate < 1;
+    const errorRate = isErrorsRounded ? toPastBreakShare(state.errorRate) : state.errorRate;
+    expect(Math.abs(asNumber(row.errors.replace("%", "")) - errorRate * 100)).toBeLessThanOrEqual(
       0.005,
     );
 
@@ -150,9 +156,26 @@ describe("kzkt solve", () => {
     const mailer = rowOf(rowsFor(text), "mailer");
 
     expect(mailer.status).toBe("Saturated");
-    expect(mailer.served).toMatch(/^\d+ of \d+$/);
+    expect(mailer.served).toMatch(/^≈\d+ of ≈\d+$/);
     expect(asProse(output)).toContain("Busiest Receipt mailer, at ");
     expectTheSolvesFigures(output, text);
+  });
+
+  it("rounds a figure past the break, marks it with ≈, and says what the mark means", () => {
+    const text = readFileSync(CHECKOUT, "utf8").replace(
+      "label: Receipt mailer\n    replicas: 3",
+      "label: Receipt mailer\n    replicas: 1",
+    );
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
+
+    expect(asProse(output)).toContain("≈ marks a figure past the break.");
+    expect(lineOf(output, rowOf(rowsFor(text), "mailer"))).toContain("≈");
+  });
+
+  it("prints a design that no node strains without a ≈ or its note", () => {
+    const { output } = solveCommand([CHECKOUT]);
+
+    expect(output).not.toContain("≈");
   });
 
   it("says a solve did not settle before it prints any figure", () => {

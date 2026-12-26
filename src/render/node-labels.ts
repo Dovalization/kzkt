@@ -1,4 +1,4 @@
-import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf, formatRpsOf } from "kzkt/simulation/figure-format";
 import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
@@ -64,8 +64,8 @@ const buildHeadline = (renderable: RenderableNode): { figure: string; caption: s
   if (!state) return { figure: "", caption: "" };
   if (renderable.component?.archetype === "client") {
     return state.errorRate >= HEADLINE_ERROR_FLOOR
-      ? { figure: formatErrorRate(state.errorRate), caption: "errors" }
-      : { figure: formatRps(state.offeredRps), caption: "rps" };
+      ? { figure: formatErrorRateOf(state, state.errorRate), caption: "errors" }
+      : { figure: formatRpsOf(state, state.offeredRps), caption: "rps" };
   }
   return {
     figure: formatUtilisation(state.utilisation, renderable.component?.baseline.shedAbove),

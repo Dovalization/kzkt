@@ -1,7 +1,13 @@
-import { formatErrorRate } from "kzkt/simulation/figure-format";
+import { formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
-import { formatFactor, formatUtilisation, isVisibleChange, signedFixed } from "@/shared/lib/format";
+import {
+  describeErrorRateChange,
+  formatFactor,
+  formatUtilisation,
+  isVisibleChange,
+  signedFixed,
+} from "@/shared/lib/format";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact } from "kzkt/simulation/solve-diff";
@@ -59,13 +65,15 @@ const formatImpactName = (label: string, impact: NodeImpact): string => {
 };
 
 export const describeImpactOutcome = (label: string, impact: NodeImpact): ImpactOutcome => {
-  const hasErrorsRisen = impact.errorRate > 0 && isVisibleChange(impact.errorRate * 100, 1);
+  const before = { ...impact.after, errorRate: impact.after.errorRate - impact.errorRate };
+  const errorChange = describeErrorRateChange(before, impact.after);
+  const hasErrorsRisen = errorChange.shownDelta > 0 && isVisibleChange(errorChange.shownDelta, 1);
   const from = impact.status?.from;
 
   return {
     status: impact.after.status,
     fromStatus: from === "healthy" ? undefined : from,
-    errors: hasErrorsRisen ? formatErrorRate(impact.after.errorRate) : undefined,
+    errors: hasErrorsRisen ? formatErrorRateOf(impact.after, impact.after.errorRate) : undefined,
     name: formatImpactName(label, impact),
   };
 };

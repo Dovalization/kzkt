@@ -279,7 +279,7 @@ export const TimingOut: Story = {
   play: async ({ canvasElement }) => {
     const status = await within(canvasElement).findByRole(
       "button",
-      { name: "Failing, 87% errors, timed out at 250ms" },
+      { name: "Failing, about 87% errors, timed out at 250ms" },
       AFTER_THE_SOLVE,
     );
     await expect(status).toBeVisible();

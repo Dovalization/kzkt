@@ -122,8 +122,9 @@ describe("the share answered, in the note on the readings", () => {
       </CanvasProviders>,
     );
 
-    expect(screen.getByText(/^p99/).textContent).toMatch(/^p99 \S+$/);
-    expect(screen.getByText("72%")).toBeTruthy();
+    // One figure, and past the break the words a screen reader says for it in place of the sign.
+    expect(screen.getByText(/^p99/).textContent).toMatch(/^p99 ≈?[\d.]+m?s(about [\d.]+m?s)?$/);
+    expect(screen.getByText("≈70%")).toBeTruthy();
     expect(screen.getByText(/errors$/)).toBeTruthy();
   });
 

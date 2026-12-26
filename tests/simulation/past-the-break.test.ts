@@ -90,15 +90,18 @@ describe("which figures are past the break", () => {
     expect([...queueing.nodeIds]).toEqual([]);
   });
 
-  it("marks the rate after a node that refuses, and after retries that add 1% of calls or more", () => {
+  it("marks the rate after a node that refuses, and of retries that add 1% of calls or more to a node past the break", () => {
+    const failingStore = { ...HEALTHY_NODES, store: nodeOf("healthy", "failing") };
     const refusing = findWith({ ...HEALTHY_NODES, api: nodeOf("limited") });
-    const retried = findWith(HEALTHY_NODES, { "api-store": edgeStateOf(1.2) });
-    const barelyRetried = findWith(HEALTHY_NODES, { "api-store": edgeStateOf(1.001) });
+    const retried = findWith(failingStore, { "api-store": edgeStateOf(1.2) });
+    const barelyRetried = findWith(failingStore, { "api-store": edgeStateOf(1.001) });
+    const retriedWithRoom = findWith(HEALTHY_NODES, { "api-store": edgeStateOf(1.2) });
 
     expect([...refusing.rateNodeIds].sort()).toEqual(["api", "mail", "store", "worker"]);
     expect([...retried.rateNodeIds]).toEqual(["store"]);
     expect([...retried.rateEdgeIds]).toEqual(["api-store"]);
     expect([...barelyRetried.rateNodeIds]).toEqual([]);
+    expect([...retriedWithRoom.rateNodeIds, ...retriedWithRoom.rateEdgeIds]).toEqual([]);
   });
 
   it("marks an edge to a node past the break, and an edge where 1% of calls fail", () => {

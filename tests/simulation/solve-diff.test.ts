@@ -67,7 +67,13 @@ describe("compareSolves", () => {
     const killed = run(at(1, stopped(CHAIN, "db")));
     const delta = compareSolves(alive, killed);
 
-    expect(delta.after).toEqual({ p99Ms: killed.system.p99, errorRate: killed.system.errorRate });
+    // A store that is down fails its callers, so where the design ends is past the break.
+    expect(delta.after).toEqual({
+      p99Ms: killed.system.p99,
+      errorRate: killed.system.errorRate,
+      isPastBreak: true,
+    });
+    expect(delta.before).toEqual({ p99Ms: alive.system.p99, errorRate: alive.system.errorRate });
     expect(delta.after.errorRate).not.toBe(alive.system.errorRate);
   });
 
@@ -97,6 +103,7 @@ describe("compareSolves", () => {
       errorRate: 0,
       availability: 0,
       totalRps: 0,
+      before: { p99Ms: alive.system.p99, errorRate: alive.system.errorRate },
       after: { p99Ms: alive.system.p99, errorRate: alive.system.errorRate },
       affected: [],
       appeared: [],
