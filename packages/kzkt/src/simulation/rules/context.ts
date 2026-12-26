@@ -68,7 +68,10 @@ export interface RuleContext {
    * accident. See `NodePredicate.hasDownstream`.
    */
   nodesWithDownstream: ReadonlySet<string>;
-  /** For `refusesWithoutCaches`. Solved on the first read, so a design no rule asks about pays nothing. */
+  /**
+   * For `refusesWithoutCaches`. Solved on the first read where no answer is given, so a design that
+   * no rule asks about pays nothing.
+   */
   getRefusingWithoutCaches: () => ReadonlySet<string>;
 }
 
@@ -79,10 +82,14 @@ export const buildRuleContext = (
   workload: WorkloadInput,
   /** The traffic that `solution` was solved at, for the one rule that solves again. */
   trafficFactor = 1,
+  /** The answer of those solves, from a caller that runs them off its thread. */
+  refusingWithoutCaches?: ReadonlySet<string>,
 ): RuleContext => {
   const reach = buildRequestClassReach(design, components, workload);
 
-  const cold: { refusing?: ReadonlySet<string> } = {};
+  const cold: { refusing?: ReadonlySet<string> } = refusingWithoutCaches
+    ? { refusing: refusingWithoutCaches }
+    : {};
   const getRefusingWithoutCaches = (): ReadonlySet<string> => {
     cold.refusing ??= findRefusingWithoutCaches(
       { design, workload, trafficFactor, registryVersion: "empty-caches" },

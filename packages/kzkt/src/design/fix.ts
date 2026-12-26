@@ -396,7 +396,7 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       solve({ ...input, design: each }, { components });
     const isRefusing = (solved: SolveResult): boolean => {
       const state = solved.nodes[node.id];
-      return state !== undefined && REFUSING_STATUSES.has(state.status);
+      return state !== undefined && REFUSING_STATUSES.has(state.loadStatus);
     };
     // With one cache empty at a time, the solve that decides is one where the node still refuses.
     const cold = search.isWithoutCaches
