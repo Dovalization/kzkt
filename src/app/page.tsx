@@ -10,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
 const REPOSITORY_URL = "https://github.com/Dovalization/kzkt";
-const KNOWN_ERRORS_URL = `${REPOSITORY_URL}/blob/main/docs/reference/MODEL.md`;
+const KNOWN_ERRORS_URL = `${REPOSITORY_URL}/blob/main/docs/reference/MODEL.md#102-the-strongest-check-of-each-figure`;
 const AUTHOR_URL = "https://doval.dev";
 const AUTHOR_GITHUB_URL = "https://github.com/Dovalization";
 const LARGE_BUTTON = cn(buttonVariants({ size: "lg" }), "h-10 px-5 text-base");
@@ -102,7 +102,8 @@ export default function LandingPage() {
           <div>
             <h3 className="text-xl font-semibold">How accurate is it?</h3>
             <p className="mt-2 text-muted-foreground">
-              The known errors that matter most are{" "}
+              It is checked against our own simulation, not against real systems. The known errors
+              that matter most are{" "}
               <a href={KNOWN_ERRORS_URL} className={QUESTION_LINK}>
                 on one page
               </a>
