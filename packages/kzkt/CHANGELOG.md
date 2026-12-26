@@ -5,6 +5,19 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The figures show a retry storm.** Where the usual changes in traffic are enough to start a retry
+  storm that lasts, `kzkt solve` and `kzkt check` now read the figures of the storm. The target of
+  the call has the status "Retry storm", and each figure of the system is an estimate. The field
+  `retryStorm` of `SolveResult` gives the state, and an edge has `retryStorm` too. A build can go red
+  with no change to the design.
+- **`retry.storm` fires on more calls.** It also fires where the solve shows the storm, which finds
+  storms with 2 attempts that the old test missed. A build can go red with no change to the design.
+- **A new rule, `retry.storm-can-start`**, warns on a call where a burst of traffic can start a retry
+  storm that lasts after the burst. It does not block in this version.
+- **A retry storm that alone fills a node is the one issue there.** In a storm, `capacity.at-limit`
+  and five other rules about capacity do not fire on a node that keeps up in the calm state.
+  The node is in the "Also failing" line of `retry.storm`. A build that ignores `retry.storm` can go
+  green with no change to the design.
 - **`kzkt explain` has one list.** The issues that had their own list "from the solver" are in it,
   and it now explains `file.unread-key`, `file.unknown-entry` and `kzkt.unreadable`.
 - **`ignore` takes more than the ids of rules.** It also takes the id of an issue of the solver or of

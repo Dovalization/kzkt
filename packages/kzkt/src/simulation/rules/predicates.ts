@@ -200,6 +200,7 @@ export const matchesNode = (
           state.replicas >= node.autoscale.maxReplicas) === want,
     ) &&
     isClauseMet(where.waitsOnCall, (want) => (state?.waitedOnEdgeId !== undefined) === want) &&
+    isClauseMet(where.heldByStorm, (want) => (state?.isHeldByStorm === true) === want) &&
     isClauseMet(where.declaredOutboundShare, (want) =>
       matchesPredicate(getDeclaredOutboundShare(node.id, context), want),
     ) &&
@@ -329,6 +330,7 @@ export const matchesEdge = (
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.retryStorm, (want) => state?.retryStorm === want) &&
     isClauseMet(where.manyCallsFailureShare, (want) =>
       matchesPredicate(getManyCallsFailureShare(edge, context, reachingRequestClassIds), want),
     ) &&

@@ -1,0 +1,37 @@
+schema: kzkt/rule@1
+id: retry.storm-can-start
+introducedIn: "0.4.0"
+severity: warn
+title: Retry storm risk
+
+message: >-
+  A burst of traffic can start a retry storm here, and it can last after the
+  burst is over.
+
+meaning: >-
+  The calm figures hold only until then. A storm can also start without a
+  burst.
+
+howToFix: >-
+  Add replicas to the target, so that a burst does not fill it. Or set a Retry
+  budget, so that retries cannot keep it full.
+
+match:
+  kind: edge
+  where:
+    edge:
+      retryStorm: burst
+
+# A call that is in a storm says so, and the warning that one can start says
+# less.
+supersededBy:
+  - retry.storm
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: change
+  field: to.replicas
+  valueFrom: { kind: replicasThatEndTheStorm }

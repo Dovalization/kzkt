@@ -14,4 +14,5 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
   down: "Down",
   failing: "Failing",
   unconverged: "Never settles",
+  "retry-storm": "Retry storm",
 };

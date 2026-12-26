@@ -1,4 +1,4 @@
-import { solve, solveKey } from "kzkt/simulation/solver";
+import { solveKey, solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -72,7 +72,7 @@ export function createSolveCache(
       }
 
       state.misses += 1;
-      const result = solve(input, { components });
+      const result = solveWithRetryStorm(input, { components });
       state.entries.set(key, result);
 
       // `Map` iterates in insertion order, so the first key is the oldest.

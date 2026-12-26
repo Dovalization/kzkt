@@ -25,6 +25,7 @@ match:
       archetype: [service, proxy]
       status: queueing
       waitsOnCall: true
+      heldByStorm: false
 
 supersededBy:
   - solve.did-not-converge

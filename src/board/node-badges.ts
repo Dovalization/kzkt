@@ -96,6 +96,7 @@ const LEVEL_BY_STATUS: Record<NodeStatus, BadgeLevel> = {
   healthy: "quiet",
   failing: "lost",
   unconverged: "lost",
+  "retry-storm": "lost",
 };
 
 const LEVEL_BY_SEVERITY: Record<Severity, BadgeLevel> = {
@@ -202,4 +203,6 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   down: "No replicas, so nothing here can serve at all.",
   failing: "Requests through this node are not getting a response.",
   unconverged: "Its load never settles, so its figures have no end value.",
+  "retry-storm":
+    "Retries hold it full: each call that times out or is refused comes back as one more call.",
 };

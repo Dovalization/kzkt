@@ -1,5 +1,5 @@
 import { buildDesignWithNodeDown } from "kzkt/simulation/blast-radius";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
@@ -243,7 +243,7 @@ export const StatusPanelHasTheBar: Story = {
 const solveWithNodeDown = (nodeId: string) => {
   const scene = designScene();
   if (scene.name !== "design" || !scene.design.workload) throw new Error("a design scene");
-  return solve(
+  return solveWithRetryStorm(
     {
       design: buildDesignWithNodeDown(scene.design.design, nodeId),
       workload: scene.design.workload,
@@ -284,8 +284,10 @@ const buildChangedNodeStory = (nodeId: string, patch: Partial<NodeInstance>) => 
   const workload = scene.name === "design" ? scene.design.workload : undefined;
   if (!workload) throw new Error("the fixture scenario should carry a workload");
   const node = nodeOrThrow(design, nodeId);
-  const state = solve({ design, workload, trafficFactor: 1, registryVersion }, { components })
-    .nodes[nodeId];
+  const state = solveWithRetryStorm(
+    { design, workload, trafficFactor: 1, registryVersion },
+    { components },
+  ).nodes[nodeId];
   return {
     args: { node, component: componentOrThrow(node.componentId), state },
     decorators: [canvasHarness({ scene })],
@@ -674,7 +676,7 @@ const PAYMENTS: Design = {
   groups: [],
 };
 
-const PAYMENTS_SOLVED = solve(
+const PAYMENTS_SOLVED = solveWithRetryStorm(
   {
     design: PAYMENTS,
     workload: {

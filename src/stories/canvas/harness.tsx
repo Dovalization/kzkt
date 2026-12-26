@@ -6,7 +6,7 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { buildEdgeSelection, buildGroupSelection, buildNodeSelection } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -125,7 +125,7 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
   const workload = scene.design.workload;
   if (!workload) throw new Error("the fixture scenario should carry a workload");
 
-  return solve(
+  return solveWithRetryStorm(
     { design: scene.design.design, workload, trafficFactor, registryVersion },
     { components },
   );

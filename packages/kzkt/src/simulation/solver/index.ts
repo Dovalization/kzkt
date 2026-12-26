@@ -20,5 +20,12 @@ export {
   type ResolvedCapacity,
   toCapacity,
 } from "./node";
+export {
+  findOnsetTryShare,
+  readRetryStormState,
+  type RetryStormOptions,
+  type ShownSolveResult,
+  solveWithRetryStorm,
+} from "./retry-storm";
 export { solve, SOLVE_FINDING_CATALOGUE, type SolveOptions } from "./solve";
 export { buildLadderInputKey, solveKey } from "./solve-key";

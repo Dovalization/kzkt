@@ -49,9 +49,23 @@ export const attachFailingNodes = (
         return findCauses(edge.to.nodeId, seen);
       });
 
+  // A node that a retry storm alone holds full is failing because of the calls into it.
+  const findStormCauses = (nodeId: string): Finding[] =>
+    design.edges
+      .filter(
+        (edge) => edge.to.nodeId === nodeId && solution.edges[edge.id]?.retryStorm === "storm",
+      )
+      .flatMap((edge) => findCause("edge", edge.id) ?? []);
+
   const listed = design.nodes
-    .filter((node) => solution.nodes[node.id]?.status === "failing" && !findCause("node", node.id))
-    .map((node) => ({ nodeId: node.id, causes: new Set(findCauses(node.id, new Set([node.id]))) }));
+    .filter((node) => !findCause("node", node.id))
+    .flatMap((node) => {
+      const state = solution.nodes[node.id];
+      if (state?.isHeldByStorm)
+        return [{ nodeId: node.id, causes: new Set(findStormCauses(node.id)) }];
+      if (state?.status !== "failing") return [];
+      return [{ nodeId: node.id, causes: new Set(findCauses(node.id, new Set([node.id]))) }];
+    });
 
   return findings.map((finding) => {
     const alsoFailing = listed

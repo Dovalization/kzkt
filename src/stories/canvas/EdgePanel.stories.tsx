@@ -1,4 +1,4 @@
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
@@ -93,7 +93,10 @@ const solveUnsent = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = unsentScene.design;
-  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 1, registryVersion },
+    { components },
+  );
 };
 
 /** The caller serves traffic, but none of its mix takes this call: it sends nothing here. */
@@ -269,7 +272,10 @@ const solveTimingOut = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = timingOutScene.design;
-  return solve({ design, workload, trafficFactor: 8, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 8, registryVersion },
+    { components },
+  );
 };
 
 /** Most calls reach the timeout before the store answers, so the cause is the timeout. */
@@ -298,7 +304,10 @@ const solveBreaking = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = breakingScene.design;
-  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 1, registryVersion },
+    { components },
+  );
 };
 
 /** The timeout takes the way out, so the panel of the status gives the issues after it. */

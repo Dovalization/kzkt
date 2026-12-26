@@ -115,6 +115,7 @@ export const STATUS_COLOUR = {
   down: "status-down",
   failing: "status-saturated",
   unconverged: "status-saturated",
+  "retry-storm": "status-saturated",
 } as const satisfies Record<NodeStatus, Tone>;
 
 /**
@@ -194,7 +195,9 @@ export const isQuietStatus = (status: NodeStatus): boolean =>
 export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
   retrying: "warning",
+  "storm-can-start": "warning",
   failing: STATUS_COLOUR.failing,
+  "retry-storm": STATUS_COLOUR["retry-storm"],
 } as const satisfies Record<string, Tone>;
 
 /**

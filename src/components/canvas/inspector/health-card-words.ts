@@ -40,6 +40,7 @@ const HEADROOM_CAUSE: Record<Exclude<GivingWayStatus, "shedding">, string> = {
   saturated: "capacity",
   down: "no replicas running",
   unconverged: "a load that never settles",
+  "retry-storm": "a retry storm",
 };
 
 export const formatHeadroomCause = (status: NodeStatus, shedAbove?: number): string | undefined => {

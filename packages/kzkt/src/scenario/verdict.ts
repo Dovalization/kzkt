@@ -1,4 +1,4 @@
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { gradeDesign, type ObjectiveReading } from "./objective";
 import { type Submission, toSolveInput } from "./submission";
@@ -37,7 +37,10 @@ const gradeAttempt = (
   components: ReadonlyMap<string, ComponentDefinition>,
   usdPerCostUnit: number | undefined,
 ): SubmissionVerdict => {
-  const solution = solve(toSolveInput(attempt), { components });
+  const solution = solveWithRetryStorm(toSolveInput(attempt), {
+    components,
+    shouldCheckBurst: false,
+  });
   const readings = gradeDesign(
     scenario.objectives,
     attempt.design,

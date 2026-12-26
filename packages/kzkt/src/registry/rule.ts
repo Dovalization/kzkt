@@ -134,6 +134,13 @@ export const NodePredicate = z.object({
     waitsOnCall: z.boolean().optional(),
 
     /**
+     * Whether a retry storm alone holds it full: it keeps up in the calm state, and the retries of
+     * a call into it fill it. A rule about its capacity says `false`, so that the issue stands at
+     * the storm. Where the node is full in the calm state too, its capacity is a cause of its own.
+     */
+    heldByStorm: z.boolean().optional(),
+
+    /**
      * The largest sum, over the request types that arrive here, of the shares that the
      * outgoing edges DECLARE for one type.
      *
@@ -223,6 +230,14 @@ export const EdgePredicate = z.object({
      * per request class figures for anything that needs to tell them apart.
      */
     timeoutRate: NumericPredicate.optional(),
+
+    /**
+     * Solver output — the state that the retries of this call can hold: `storm` where ordinary
+     * variation starts it and the figures are the storm, `burst` where it takes a burst and the
+     * figures are calm. `solveWithRetryStorm` names one call. Where it names none, as when the
+     * calls retry with no timeout, each retried call matches.
+     */
+    retryStorm: z.enum(["storm", "burst"]).optional(),
 
     /**
      * The share of the retried calls on this edge that the stated rate limit of its target
@@ -335,13 +350,15 @@ export const ChangeFix = z.object({
        * states is gone. None has an authored number. They differ in what they read: a node's own
        * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
        * of an edge still refuses requests, for its rate or for its threads. One reads the design with
-       * one cache empty at a time.
+       * one cache empty at a time. The last one reads only whether the call can still start a
+       * retry storm.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
       z.object({ kind: z.literal("replicasThatRefuseNothing") }),
       z.object({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
       z.object({ kind: z.literal("scaleOutSearch") }),
+      z.object({ kind: z.literal("replicasThatEndTheStorm") }),
     ])
     .optional(),
 });

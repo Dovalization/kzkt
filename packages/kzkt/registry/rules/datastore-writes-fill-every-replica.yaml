@@ -20,6 +20,7 @@ match:
     node:
       status: [saturated, shedding, queueing]
       sizeCanTakeWrites: false
+      heldByStorm: false
 
 # Where one key range takes most of the load, that is the reason, and the key is what to change.
 supersededBy:

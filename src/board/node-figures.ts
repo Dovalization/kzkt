@@ -394,6 +394,7 @@ const STATUS_ROWS: Record<NodeStatus, string | undefined> = {
   healthy: undefined,
   failing: undefined,
   unconverged: undefined,
+  "retry-storm": "utilisation",
 };
 
 /** The statuses the body writes. `idle` and `healthy` stay quiet: a word on every working node marks nothing. */

@@ -167,6 +167,14 @@ protecting itself, and a buffer holds its work as backlog.
 suits the platform of the user. The edge predicate `awaited` reads the solver's `isAwaited`, so the
 rules and the solver agree on which edges a caller waits on.
 
+Two clauses read what `solveWithRetryStorm` finds, and a plain solve sets neither:
+
+- The edge clause `retryStorm` is `storm` where the usual changes in traffic start a retry storm on
+  the call, and `burst` where it takes a burst.
+- The node clause `heldByStorm` is true where a retry storm alone fills a node that keeps up in the
+  calm state. The rules about the capacity of a node say `heldByStorm: false`, so that the storm is
+  the one issue there.
+
 Six clauses ask about request classes: `carries`, `carriesKind`, `fanout`, `hasRetry`,
 `hasTimeout` and `timeoutHeadroomMs`. They read only the classes that reach the edge, and one class
 must meet all of them. `rules/reach.ts` walks from the entry node of each class, and the rule

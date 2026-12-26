@@ -3,7 +3,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { solve, SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_FINDING_CATALOGUE, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,7 +56,7 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
     RULES,
     buildRuleContext(
       subject,
-      solve(
+      solveWithRetryStorm(
         { design: subject, workload: fixed, registryVersion: "test", trafficFactor },
         { components: COMPONENTS },
       ),
@@ -69,7 +69,7 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
 
 /** The solve that `firedOn` reads, for a test that shows its set-up reaches the condition it names. */
 const solvedOn = (subject: Design, trafficFactor: number) =>
-  solve(
+  solveWithRetryStorm(
     {
       design: subject,
       workload: buildDefaultWorkload(subject.nodes[0]?.id ?? ""),
@@ -119,6 +119,13 @@ const chain = (
   );
 
 const ROOMY_STORE_REPLICAS = 8;
+
+const STORM_READS: WorkloadInput = {
+  rps: 3000,
+  requestClasses: [
+    { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+  ],
+};
 
 /**
  * A store that answers each call in 40ms and refuses none. A store at its rate
@@ -629,6 +636,35 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "retry.storm-can-start",
+    repair: "set a retry budget, so that the retries cannot keep the store full",
+    trips: {
+      design: design(
+        [CLIENT, { ...api(4), autoscale: { maxReplicas: 20 } }, sqlStore(2)],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs: 40 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: STORM_READS,
+    },
+    repaired: {
+      design: design(
+        [CLIENT, { ...api(4), autoscale: { maxReplicas: 20 } }, sqlStore(2)],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", {
+            retry: { attempts: 3, budgetShare: 0.1 },
+            timeoutMs: 40,
+          }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: STORM_READS,
+    },
+  },
+  {
     ruleId: "ownership.crosses-into-datastore",
     // The tag is the claim, so the repair is correcting it rather than
     // deleting the check: the caller genuinely belongs to the same team as
@@ -869,8 +905,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships thirty-two rules, not sixty", () => {
-    expect(RULES).toHaveLength(32);
+  it("ships thirty-three rules, not sixty", () => {
+    expect(RULES).toHaveLength(33);
   });
 
   it("tests every rule it ships", () => {

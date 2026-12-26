@@ -1,6 +1,6 @@
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { expect } from "storybook/test";
 
 import { getMeterReading } from "@/board/node-figures";
@@ -48,7 +48,7 @@ const sceneOf = (scenarioId: string): CanvasScene => {
 const solveNode = (scenarioId: string, trafficFactor: number, nodeId: string) => {
   const scenario = scenarioOf(scenarioId);
   const design = buildScenarioStarterDesign(scenario);
-  const solution = solve(
+  const solution = solveWithRetryStorm(
     { design, workload: scenario.workload, trafficFactor, registryVersion },
     { components },
   );

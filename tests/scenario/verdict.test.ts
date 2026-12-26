@@ -2,7 +2,11 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { type Submission } from "kzkt/scenario/submission";
 import { buildVerdict } from "kzkt/scenario/verdict";
+import { solve } from "kzkt/simulation/solver";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
+
+import type { Design, Edge } from "kzkt/design/design";
 
 /**
  * The verdict, which is the reason attempts are stored at all.
@@ -119,5 +123,55 @@ describe("a metric solve() does not report", () => {
 
     expect(verdict.latest.gradableCount).toBe(1);
     expect(verdict.latest.metCount).toBe(0);
+  });
+});
+
+describe("grading a design in a retry storm", () => {
+  const callTo = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+    id,
+    from: { nodeId: from },
+    to: { nodeId: to },
+    mode: "sync",
+    fanout: 1,
+    ...rest,
+  });
+  const design: Design = {
+    title: "Retried store",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 4 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
+    ],
+    edges: [
+      callTo("client-api", "client", "api"),
+      callTo("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs: 16 }),
+    ],
+  };
+  const attempt: Submission = {
+    design,
+    workload: { ...buildDefaultWorkload("client"), rps: 3000 },
+    trafficFactor: 1,
+    registryVersion: "test",
+    submittedAtMs: 1_000,
+  };
+  const scenario = {
+    ...SCENARIO,
+    objectives: [
+      {
+        metric: "errorRate" as const,
+        comparison: "<=" as const,
+        threshold: 0.01,
+        unit: "share" as const,
+      },
+    ],
+  };
+
+  it("fails the objective that the calm figures would meet", () => {
+    const calm = solve(attempt, { components: COMPONENTS });
+    const verdict = buildVerdict([attempt], scenario, COMPONENTS);
+
+    expect(calm.system.errorRate).toBeLessThan(0.01);
+    expect(verdict?.latest.metCount).toBe(0);
+    expect(verdict?.latest.gradableCount).toBe(1);
   });
 });

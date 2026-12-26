@@ -1,5 +1,5 @@
 import { compareSolves, type SolveComparison } from "./solve-diff";
-import { solve } from "./solver";
+import { solveWithRetryStorm } from "./solver";
 
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -30,5 +30,8 @@ export const findBlastRadius = (
 ): SolveComparison =>
   compareSolves(
     baseline,
-    solve({ ...input, design: buildDesignWithNodeDown(input.design, nodeId) }, { components }),
+    solveWithRetryStorm(
+      { ...input, design: buildDesignWithNodeDown(input.design, nodeId) },
+      { components, shouldCheckBurst: false },
+    ),
   );

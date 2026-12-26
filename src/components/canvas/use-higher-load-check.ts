@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import {
   type CheckedRung,
@@ -60,7 +60,7 @@ const buildCheckedRungs = (asks: readonly RungAsk[], answers: readonly Settled[]
 const solveInline = (asks: readonly RungAsk[]): CheckedRung[] =>
   buildCheckedRungs(
     asks,
-    asks.map((ask) => solve(ask.input, { components })),
+    asks.map((ask) => solveWithRetryStorm(ask.input, { components, shouldCheckBurst: false })),
   );
 
 /**

@@ -18,6 +18,7 @@ match:
   where:
     node:
       status: [saturated, shedding, queueing, limited]
+      heldByStorm: false
 
 # Each of these is about the same node and says why it is full, or what follows from it.
 supersededBy:

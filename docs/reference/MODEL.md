@@ -206,15 +206,16 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 | `queueing`  | the thread pool is at its limit (§1.7)             | Thread pool full   |
 
 These seven values are the load status, `loadStatus`. The rules read it. The node status,
-`status`, adds two values and is the one word that the board and the command line show:
+`status`, adds three values and is the one word that the board and the command line show:
 
 | Status        | Condition                                         | Word on the legend |
 | ------------- | ------------------------------------------------- | ------------------ |
 | `failing`     | error rate ≥ 1% (`FAILING_ERROR_SHARE`)           | Failing            |
 | `unconverged` | on the loop of the issue `solve.did-not-converge` | Never settles      |
+| `retry-storm` | the target of a call in a retry storm (§4)        | Retry storm        |
 
 The node status is the first value that applies, in this order: `down`, `unconverged`,
-`saturated`, `shedding`, `limited`, `queueing`, `failing`, `idle`, `healthy`
+`retry-storm`, `saturated`, `shedding`, `limited`, `queueing`, `failing`, `idle`, `healthy`
 (`packages/kzkt/src/simulation/node-status.ts`). A limit at the node itself comes before errors
 from below. Headroom does not stop at `failing`, because a failing node takes its errors from
 what it calls, and the limit is that node's.
@@ -232,6 +233,7 @@ and each surface rounds and marks them with ≈:
 - `isPastBreak` and `isRatePastBreak` on an edge, with the same meaning, and `isPastBreak` on the
   system where a node where traffic enters is past the break.
 - A solve with no final value (`solve.oscillates`, `solve.did-not-converge`) marks every figure.
+- In a retry storm (§4), `isPastBreak` is on the system, so each figure of the system has ≈.
 - Traffic, replicas, capacity, utilisation, cost and the headroom factor stay exact.
 
 A latency or a rate rounds in steps that add at most 12.5% to its error. From 1 to 1.9, the step is 1
@@ -860,7 +862,9 @@ stays only if it settles. Item 32 of §8.
 **The recovery figure** _(Phase 56, step 6)_. Each rung below the first break gets a second
 solve, from a storm: each node starts at the load where each retried call spends each attempt that
 its budget allows. In a design with a wait cycle, it starts at 20 times its calm load. A rung
-recovers where both solves settle and the storm offers each node its calm load within 1%. At the
+recovers where the board shows no storm warning: the error rate of the storm solve is less than 0.2
+above that of the calm solve. Until 2026-12-26, a rung recovered where both solves settled and the
+storm offered each node its calm load within 1%. No example, starter or bench tree moved. At the
 first rung that does not recover, the ladder searches the steps of the slider below it, as for a
 break.
 
@@ -869,6 +873,31 @@ level. Where no level recovers, it says "Does not recover from a storm at any tr
 figure does not report a level above the first failure that recovers again. The solve offers each
 node its load whatever happens to the requests, so the figure assumes clients that do not wait for
 an answer. `traffic-sweep.ts` `readLadder`.
+
+**The board shows a retry storm** _(2026-12-26)_. A design with a retried call can have two steady
+states: the calm state and a storm that its own retries hold. `solveWithRetryStorm`
+(`solver/retry-storm.ts`) gives the figures that each surface shows. First it solves from the calm
+start and reads the onset share there. That is the share of the tries of the likeliest retried call
+that wait long enough for their retries to fill the target alone. Then it solves from a storm, and
+`readRetryStormState` reads the state:
+
+| State              | Condition                                                | What the result shows                                                |
+| ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `calm`             | the storm solve fails less than 0.2 more of the requests | the calm figures                                                     |
+| `retry-storm`      | a gap of 0.2 or more, and a share of 10⁻⁴ or more        | the storm figures. The rule `retry.storm` fires                      |
+| `fails-in-a-burst` | a gap of 0.2 or more, and a share of less than 10⁻⁴      | the calm figures. The rule `retry.storm-can-start` warns on the call |
+
+In a storm, the target of the call has the status `retry-storm`, and each figure of the system is
+past the break. A target that keeps up in the calm state is `isHeldByStorm`. The rules about its
+capacity do not fire on it, and it is in the "Also failing" line of the storm. A target over its
+limit in the calm state has a cause of its own, so both issues stay. Where no call can leave the
+calm state, a caller that needs no burst check gets the calm solve alone, with the state
+`calm-or-burst`.
+
+The ladder reads the state with the same function. Where the board shows a storm that breaks a node
+below the first calm break, the break is there. The solver calls 234 designs a retry storm. In 20 of
+them, the event simulation showed less than 1% failed requests and no storm that lasts. The edge case
+is a timeout close to the time that the target needs to empty its queue. Item 66 of §8.
 
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
@@ -1025,8 +1054,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 65 items, 29 have a repair, and the repair of item 12 was
-declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 66 items, 29 have a repair, and the repair of item 12 was
+declined. The other 36 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
 forms.
 
@@ -1670,6 +1699,12 @@ probes and the prototypes are kept outside the repository.
     figure is 52.7% or 26.7% low. At 8 and 16 times the traffic the solve gives the same rates.
     The headroom panel reads the storm solve, so it can show a worse state than the system holds.
     The direction is safe. Found on 2026-12-21, against the event simulation. Open.
+
+66. At the edge, the board shows a retry storm where the event simulation does not always fail — §4.
+    A small server runs at 95%, and its queue empties in about the time of the timeout of the call
+    into it. The board shows "Retry storm", and 100% of the requests fail. The solver calls 234
+    designs a retry storm. In 20 of them, the event simulation showed less than 1% failed requests
+    and no storm that lasts. The item, found on 2026-12-26, is open, and its direction is safe.
 
 ---
 

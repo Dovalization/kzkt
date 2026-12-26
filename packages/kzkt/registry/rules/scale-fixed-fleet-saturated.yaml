@@ -35,6 +35,7 @@ match:
       archetype: [service, proxy]
       status: [saturated, shedding]
       autoscales: false
+      heldByStorm: false
 
 # The first two say what the full fleet does to the requests that a queue or a sender gives it.
 supersededBy:

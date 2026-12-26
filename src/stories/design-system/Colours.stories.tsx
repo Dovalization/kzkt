@@ -120,6 +120,7 @@ const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   down: "not a worse busy",
   failing: "requests lost below it",
   unconverged: "no end value",
+  "retry-storm": "retries hold it full",
 };
 
 export const Tokens: Story = {

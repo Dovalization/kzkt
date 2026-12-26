@@ -7,7 +7,7 @@ import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { GitPullRequestClosed } from "lucide-react";
 
 import { TextWithArrows } from "@/components/ui/arrow-to";
@@ -80,7 +80,7 @@ const parseTheirs = (text: string, input: SolveInput) => {
     return {
       design,
       workload,
-      solution: solve(
+      solution: solveWithRetryStorm(
         { ...input, design, ...(workload === undefined ? {} : { workload }) },
         { components },
       ),

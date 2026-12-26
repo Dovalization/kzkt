@@ -37,6 +37,7 @@ import {
   PowerOff,
   Quote,
   Radio,
+  RefreshCcw,
   RotateCwFadingClock,
   Scale,
   Server,
@@ -380,6 +381,7 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
   // a smudge at badge size.
   saturated: { name: "arrow-big-down-dash", node: ArrowBigDownDash as IconNode },
   down: { name: "power-off", node: PowerOff as IconNode },
+  "retry-storm": { name: "refresh-ccw", node: RefreshCcw as IconNode },
 };
 
 /**

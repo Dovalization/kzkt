@@ -4,15 +4,23 @@ import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { formatUtilisation } from "@/shared/lib/format";
 
+import { rules } from "../registry";
+
 import type { EdgeStatus } from "@/board/edge-cause";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { NodeState } from "kzkt/simulation/output";
 import type { RequestClass } from "kzkt/simulation/workload";
 
+/** The yellow state is named in its rule file alone, so that its word lives in one place. */
+const stormCanStartRule = rules.find((rule) => rule.id === "retry.storm-can-start");
+if (stormCanStartRule === undefined) throw new Error("the corpus has no retry.storm-can-start");
+
 /** What the calls on an edge do. */
 export const EDGE_STATUS_LABEL: Record<EdgeStatus, string> = {
+  "retry-storm": STATUS_LABEL["retry-storm"],
   failing: STATUS_LABEL.failing,
+  "storm-can-start": stormCanStartRule.title,
   retrying: "Retrying",
   healthy: STATUS_LABEL.healthy,
 };
@@ -32,6 +40,7 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
   down: "goes down",
   failing: "starts failing",
   unconverged: "never settles",
+  "retry-storm": "falls into a retry storm",
 };
 
 /**

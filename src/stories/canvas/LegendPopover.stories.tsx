@@ -1,6 +1,7 @@
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
-import { expect, screen } from "storybook/test";
+import { expect, screen, within } from "storybook/test";
 
+import { EDGE_STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { LegendPopover } from "@/components/canvas/legend-popover";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -78,5 +79,30 @@ export const SpeaksTheAppsVocabulary: Story = {
       const [row] = await screen.findAllByRole("button", { name: label });
       await expect(row).toBeVisible();
     }
+  },
+};
+
+/**
+ * Each colour a call can take on the board has a row under Edges, in the words its hover panel
+ * uses. A healthy call is the "Moving" row, so it is left out here.
+ */
+export const NamesEveryCallStatus: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Help" }));
+
+    const heading = await screen.findByRole("heading", { name: "Edges" });
+    const section = heading.parentElement;
+    if (section === null) throw new Error("the Edges heading has no section");
+    const edges = within(section);
+
+    const { healthy: _moving, ...troubled } = EDGE_STATUS_LABEL;
+    for (const label of Object.values(troubled)) {
+      await expect(edges.getByRole("button", { name: label })).toBeVisible();
+    }
+
+    await userEvent.click(
+      edges.getByRole("button", { name: EDGE_STATUS_LABEL["storm-can-start"] }),
+    );
+    await expect(await edges.findByText(/it can last after the burst/i)).toBeVisible();
   },
 };
