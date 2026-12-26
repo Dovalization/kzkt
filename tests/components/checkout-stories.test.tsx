@@ -366,9 +366,10 @@ describe("a finding on the starter of a scenario", () => {
     openStarter();
 
     expect(await screen.findAllByText(FINDING)).toHaveLength(1);
-    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*1$/i);
+    // The other line is the calls with no timeout and no retry.
+    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*2$/i);
     expect(
-      screen.getByRole("button", { name: "1 errors, 0 warnings — open Issues" }),
+      screen.getByRole("button", { name: "0 errors, 2 warnings — open Issues" }),
     ).toBeInTheDocument();
   });
 

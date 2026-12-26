@@ -76,7 +76,7 @@ describe("a rule that is new in this version", () => {
 describe("the report for a person", () => {
   it("starts a block with the level, the title and the rule id", () => {
     expect(formatReport(reportFor("checkout.fan-out"), "human")).toMatch(
-      /^ {2}error {2}Retries with no timeout \(retry\.without-timeout\)\n {9}\S+:\d+\n/,
+      /^ {2}warn {3}Call with no timeout \(call\.without-timeout\)\n {9}\S+:\d+\n/,
     );
   });
 
@@ -90,7 +90,7 @@ describe("the report for a person", () => {
     retries.forEach((each) => {
       expect(printed).toContain(`:${String(each.line)}\n`);
     });
-    expect(printed).toContain("1 design read. 1 issue\n");
+    expect(printed).toContain("1 design read. 2 issues\n");
   });
 });
 
@@ -194,7 +194,7 @@ describe("the GitHub report", () => {
 
   it("emits a workflow command Actions turns into an annotation", () => {
     expect(written).toMatch(
-      /^::error file=kzkt\/checkout\.fan-out\/checkout\.fan-out\.design\.yaml,line=\d+,title=/m,
+      /^::warning file=kzkt\/checkout\.fan-out\/checkout\.fan-out\.design\.yaml,line=\d+,title=/m,
     );
   });
 

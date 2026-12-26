@@ -50,9 +50,9 @@ const mount = (scene: CanvasScene) =>
     </CanvasProviders>,
   );
 
-/** Opens the line that says how many calls its issue is on. */
+/** Opens the line that says how many calls the retried ones are. */
 const openSubjects = () => {
-  fireEvent.click(screen.getByRole("button", { name: /^\d+ calls:/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^\d+ calls: retries/ }));
 };
 
 describe("the issues panel", () => {
@@ -104,7 +104,7 @@ describe("the issues panel", () => {
     mount(asDraftScene());
 
     expect(screen.queryByText("(retry.without-timeout)")).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Why / })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Why / })).toHaveLength(2);
   });
 
   it("says how many calls an issue is on, and opens to a link to each", () => {
@@ -130,7 +130,7 @@ describe("the issues panel", () => {
     expect(
       screen.getByRole("button", { name: "Checkout API to Order ledger" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^\d+ calls:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^\d+ calls: retries/ })).toBeNull();
   });
 
   it("tells an edge from another with the same ends by what it carries, muted and on one line", () => {

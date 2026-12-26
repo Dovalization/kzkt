@@ -313,7 +313,7 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
     isCleared: ({ reading }, rule) => isUnderThreshold(reading, "timeoutRate", rule),
   },
   replicasThatRefuseNothing: {
-    subjectKind: "edge",
+    subjectKind: "node",
     read: () => undefined,
     isCleared: ({ hasRoom }) => hasRoom,
   },

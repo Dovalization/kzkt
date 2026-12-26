@@ -46,6 +46,9 @@ const plant = (name: string, at: string, mutate?: (text: string) => string) => {
   writeFileSync(join(directory, `${name}.design.yaml`), mutate ? mutate(text) : text, "utf8");
 };
 
+/** The checkout at sixteen times its traffic, where its retries are a storm and the check blocks. */
+const underLoad = (text: string): string => text.replace("  rps: 1200\n", "  rps: 19200\n");
+
 /** The path `plant` wrote to, which every assertion here names. */
 const planted = (name: string, at: string) => join(sandbox.repo, at, `${name}.design.yaml`);
 
@@ -75,7 +78,7 @@ describe("kzkt check", () => {
   });
 
   it("exits 1 on a finding, naming the file and the rule", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(run(["check", "--format=human"], write)).toBe(FOUND);
     expect(written()).toContain("infra/checkout/kzkt/checkout.fan-out.design.yaml");
@@ -128,7 +131,7 @@ describe("kzkt check", () => {
   });
 
   it("finds every design in a tree, and only the files that claim to be ours", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
     plant("feed.read-path", "infra/feed/kzkt");
     // Somebody else's `.design.yaml`, which the schema line is the only way to
     // tell apart — FORMAT §2.
@@ -143,7 +146,7 @@ describe("kzkt check", () => {
   });
 
   it("takes a single file as readily as a directory", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(
       run(["check", "infra/checkout/kzkt/checkout.fan-out.design.yaml", "--format=human"], write),
@@ -259,7 +262,7 @@ describe("kzkt check, configured", () => {
 
     beforeEach(() => {
       errors.length = 0;
-      plant("checkout.fan-out", "infra/checkout/kzkt");
+      plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
       configure("ignore:\n  - datastore.hot-partition\n  - fanout.into-loaded-dependency\n");
     });
 
@@ -338,7 +341,7 @@ describe("kzkt check, configured", () => {
   });
 
   it("takes `failOn` from the config, and lets a flag override it", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
     configure("failOn: never\n");
 
     expect(run(["check", "--format=human"], write)).toBe(OK);

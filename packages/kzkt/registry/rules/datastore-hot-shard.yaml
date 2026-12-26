@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: datastore.hot-shard
-severity: warn
+severity: error
 title: Store limited by a hot shard
 
 message: >-

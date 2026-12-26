@@ -1,0 +1,39 @@
+schema: kzkt/rule@1
+id: capacity.at-limit
+severity: error
+title: Node at its limit
+
+message: >-
+  This node is at its limit, so it refuses part of its requests.
+
+meaning: >-
+  Each request above what the node can take fails at once.
+
+howToFix: >-
+  Give the node more capacity or a higher rate limit. Or send it fewer
+  requests.
+
+match:
+  kind: node
+  where:
+    node:
+      status: [saturated, shedding, queueing, limited]
+
+# Each of these is about the same node and says why it is full, or what follows from it.
+supersededBy:
+  - scale.fixed-fleet-saturated
+  - scale.autoscaler-at-max-replicas
+  - service.thread-pool-full
+  - datastore.hot-shard
+  - queue.consumer-cannot-keep-up
+  - async.silent-loss
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+# More replicas, or shards, until the node refuses nothing.
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothing }

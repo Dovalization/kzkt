@@ -62,7 +62,8 @@ type Story = StoryObj<typeof meta>;
 
 const RETRY = "retry.without-timeout";
 const ONE_REPLICA = "spof.single-instance-store";
-const FULL_TARGET = "sync.without-timeout-into-saturated";
+const FULL_TARGET = "capacity.at-limit";
+const FULL_FLEET = "scale.fixed-fleet-saturated";
 const FAN_OUT = "fan-out.into-loaded-dependency";
 const BREAKER = "circuit-breaker.would-be-tripping";
 
@@ -90,10 +91,18 @@ const withLongNames = (design: Design): Design => ({
   })),
 });
 
+/** The starter with no timeout on a call: the fixes of a full node need a wait that nothing limits. */
+const withoutTimeouts = (design: Design): Design => ({
+  ...design,
+  edges: design.edges.map(({ timeoutMs, ...edge }) => edge),
+});
+
 const starterAt = (starterId: string, trafficFactor: number, change = asIs) => {
   const scenario = scenarios.get(starterId);
   if (!scenario) throw new Error(`the registry should carry ${starterId}`);
-  const design = change({ ...buildScenarioStarterDesign(scenario), scenarioId: undefined });
+  const design = change(
+    withoutTimeouts({ ...buildScenarioStarterDesign(scenario), scenarioId: undefined }),
+  );
   const scene: CanvasScene = {
     name: "design",
     design: { id: "story-design", design, workload: scenario.workload },
@@ -168,12 +177,12 @@ export const LongNames: Story = {
 
 /** The fix helps, and the issue moves to the next node. */
 export const TheNextNodeIsFull: Story = {
-  args: { ruleId: FULL_TARGET, trafficFactor: 4 },
+  args: { ruleId: FULL_FLEET, trafficFactor: 4 },
   decorators: starterAt("feed.read-path", 4, withOneReplicaEach),
 };
 
 export const MoreThanOneNodeIsFull: Story = {
-  args: { ruleId: FULL_TARGET, trafficFactor: 8 },
+  args: { ruleId: FULL_FLEET, trafficFactor: 8 },
   decorators: starterAt("feed.read-path", 8, withOneReplicaEach),
 };
 
@@ -184,12 +193,12 @@ export const TheSameNodeIsStillFull: Story = {
 };
 
 export const ItAddsAnIssue: Story = {
-  args: { ruleId: FULL_TARGET, trafficFactor: 4 },
+  args: { ruleId: FULL_FLEET, trafficFactor: 4 },
   decorators: starterAt("timeline.fan-out", 4),
 };
 
 export const ItServesLess: Story = {
-  args: { ruleId: FULL_TARGET, trafficFactor: 4 },
+  args: { ruleId: FULL_FLEET, trafficFactor: 4 },
   decorators: starterAt("checkout.fan-out", 4, withOneReplicaEach),
 };
 

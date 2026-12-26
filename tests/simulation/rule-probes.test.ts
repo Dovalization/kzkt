@@ -398,18 +398,28 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "75% of the capacity",
   },
   {
+    ruleId: "call.without-timeout",
+    fires: storeBehindApp("sql-store", reads(100), 2),
+    nearMiss: withStoreTimeout(storeBehindApp("sql-store", reads(100), 2), 1000),
+    nearMissLabel: "a timeout",
+  },
+  {
+    ruleId: "capacity.at-limit",
+    fires: storeBehindApp("sql-store", reads(8000)),
+    nearMiss: storeBehindApp("sql-store", reads(8000), 4),
+    nearMissLabel: "4 replicas",
+  },
+  {
+    ruleId: "capacity.no-replicas",
+    fires: storeBehindApp("sql-store", reads(100), 0),
+    nearMiss: storeBehindApp("sql-store", reads(100), 1),
+    nearMissLabel: "1 replica",
+  },
+  {
     ruleId: "spof.single-instance-store",
     fires: storeBehindApp("sql-store", reads(100)),
     nearMiss: storeBehindApp("sql-store", reads(100), 2),
     nearMissLabel: "2 replicas",
-  },
-  {
-    ruleId: "sync.without-timeout-into-saturated",
-    // The store is past its rate. Below it, the app's threads fill first: see
-    // "a caller whose threads all wait on a store below its rate".
-    fires: saturatingPair({}, 20_000),
-    nearMiss: saturatingPair({ timeoutMs: 100 }, 20_000),
-    nearMissLabel: "a timeout",
   },
   {
     ruleId: "queue.no-consumer",
@@ -574,7 +584,6 @@ describe("probe G: where a developer expects a warning", () => {
     const heldPool = saturatingPair({}, 9000);
 
     expect(firedRuleIds(heldPool)).toContain("service.thread-pool-full");
-    expect(firedRuleIds(heldPool)).not.toContain("sync.without-timeout-into-saturated");
   });
 
   it.each([
@@ -591,12 +600,7 @@ describe("probe G: where a developer expects a warning", () => {
       // full pool, below 70% utilisation and above it.
       const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 
-      expect(
-        fired.filter(
-          (ruleId) =>
-            ruleId.startsWith("service.") || ruleId === "sync.without-timeout-into-saturated",
-        ),
-      ).toEqual([rule]);
+      expect(fired.filter((ruleId) => ruleId.startsWith("service."))).toEqual([rule]);
     },
   );
 

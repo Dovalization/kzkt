@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: scale.autoscaler-at-max-replicas
-severity: warn
+severity: error
 introducedIn: "0.2.0"
 title: Autoscaler at its maximum
 

@@ -81,7 +81,7 @@ The engine also runs as a command line tool, `kzkt`, with no account, no credent
 | `kzkt fmt [paths…]`         | Writes each design in canonical form                            |
 | `kzkt version`              | Prints the versions of the engine, the registry and the rules   |
 
-<img src="docs/media/readme/check-finding.png" width="832" alt="A terminal where kzkt check finds a retry with no timeout in shop.design.yaml, reports one error and exits with code 1.">
+<img src="docs/media/readme/check-finding.png" width="832" alt="A terminal where kzkt check finds a mailer that is slower than its queue in shop.design.yaml, reports one error and exits with code 1.">
 
 In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check` a path:
 `pnpm kzkt check designs-template` checks the example design in `designs-template/`, and CI also

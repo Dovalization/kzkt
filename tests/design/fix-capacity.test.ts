@@ -307,8 +307,8 @@ describe("how far a search looks", () => {
   });
 });
 
-describe("a wait with no timeout on a target that is full", () => {
-  const RULE_ID = "sync.without-timeout-into-saturated";
+describe("a node at its limit", () => {
+  const RULE_ID = "capacity.at-limit";
   const solveAfter = (loaded: Loaded) => {
     const { design } = applyCommand(loaded.design, resolveOn(RULE_ID, loaded));
     return findingOf(RULE_ID, { ...loaded, design });
@@ -355,7 +355,8 @@ describe("a wait with no timeout on a target that is full", () => {
     const loaded: Loaded = {
       design: {
         ...starter,
-        edges: starter.edges.map((each) =>
+        // With no timeout, so that the wait on a full target has no limit.
+        edges: starter.edges.map(({ timeoutMs, ...each }) =>
           each.id === "edge-feed" ? { ...each, fanout: 5 } : each,
         ),
       },

@@ -335,6 +335,44 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "call.without-timeout",
+    repair: "set a timeout",
+    trips: {
+      design: chain(6, 3),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
+    ruleId: "capacity.at-limit",
+    repair: "add replicas to the store",
+    trips: {
+      design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(4)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+  },
+  {
+    ruleId: "capacity.no-replicas",
+    repair: "set a replica",
+    trips: {
+      design: design([CLIENT, store(0)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -362,15 +400,6 @@ const CASES: RuleCase[] = [
     repair: "bound the wait with a timeout",
     trips: { design: chain(6, 4, { retry: { attempts: 3 } }), trafficFactor: 1 },
     repaired: { design: chain(6, 4, { retry: { attempts: 3 }, timeoutMs: 50 }), trafficFactor: 1 },
-  },
-  {
-    ruleId: "sync.without-timeout-into-saturated",
-    repair: "give the downstream service room",
-    trips: { design: chain(6, 1), trafficFactor: 8 },
-    repaired: {
-      design: chain(6, ROOMY_STORE_REPLICAS),
-      trafficFactor: 8,
-    },
   },
   {
     ruleId: "service.thread-pool-full",
@@ -776,8 +805,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-five rules, not sixty", () => {
-    expect(RULES).toHaveLength(25);
+  it("ships twenty-seven rules, not sixty", () => {
+    expect(RULES).toHaveLength(27);
   });
 
   it("tests every rule it ships", () => {
@@ -1079,11 +1108,11 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
   });
 
-  it("sync.no-timeout: nothing until the downstream service is actually saturated", () => {
-    expect(firedOn(chain(6, 1), 1)).not.toContain("sync.without-timeout-into-saturated");
+  it("capacity.at-limit: nothing until a node is full", () => {
+    expect(firedOn(chain(6, 1), 1)).not.toContain("capacity.at-limit");
   });
 
-  it("sync.no-timeout: fires on a saturated node behind a caller whose pool never binds", () => {
+  it("capacity.at-limit: fires on a saturated store behind a caller whose pool never binds", () => {
     // 2,048 threads a replica on the api, so it sends the store all of its
     // traffic and the store saturates.
     const wideCaller = design(
@@ -1091,15 +1120,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(wideCaller, 8)).toContain("sync.without-timeout-into-saturated");
-  });
-
-  it("sync.no-timeout: nothing when the caller bounds its own wait", () => {
-    // The other repair. Scaling the downstream service is one fix; a timeout is the other,
-    // and the rule has to accept both or it is really a rule about capacity.
-    expect(firedOn(chain(6, 1, { timeoutMs: 50 }), 8)).not.toContain(
-      "sync.without-timeout-into-saturated",
-    );
+    expect(firedOn(wideCaller, 8)).toContain("capacity.at-limit");
   });
 
   it("thread-pool-full: fires on a busy service too, one rule for one state", () => {

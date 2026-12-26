@@ -56,9 +56,9 @@ describe("submitting a scenario", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-    // `checkout.fan-out` ships its retry finding in the starter, so this is the
+    // `checkout.fan-out` ships its two timeout findings in the starter, so this is the
     // concrete thing being handed over rather than an abstract count.
-    expect(findingCount()).toBe("1");
+    expect(findingCount()).toBe("2");
   });
 
   it("scores the attempt against the scenario's own objectives", async () => {
@@ -75,7 +75,7 @@ describe("submitting a scenario", () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(findingCount()).toBe("1");
+    expect(findingCount()).toBe("2");
 
     await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
 

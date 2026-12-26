@@ -1,0 +1,26 @@
+schema: kzkt/rule@1
+id: capacity.no-replicas
+severity: error
+title: No replicas running
+
+message: >-
+  This node has no replicas, so each request to it fails.
+
+meaning: >-
+  Nothing here can serve a request.
+
+howToFix: >-
+  Set Replicas to 1 or more.
+
+match:
+  kind: node
+  where:
+    node:
+      status: down
+      receivesTraffic: true
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
