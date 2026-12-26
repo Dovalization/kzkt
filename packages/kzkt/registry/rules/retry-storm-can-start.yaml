@@ -1,5 +1,6 @@
 schema: kzkt/rule@1
 id: retry.storm-can-start
+introducedIn: "0.4.0"
 severity: warn
 title: Fails in a burst
 
