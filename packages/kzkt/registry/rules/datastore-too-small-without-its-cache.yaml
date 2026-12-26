@@ -2,14 +2,15 @@ schema: kzkt/rule@1
 id: datastore.too-small-without-its-cache
 introducedIn: "0.4.0"
 severity: warn
-title: Database too small without its cache
+title: Empty cache overloads the database
 
 message: >-
-  With its cache empty, this database gets more reads than it can take.
+  After a restart the cache is empty, and this database cannot take all the
+  reads.
 
 meaning: >-
-  A restart or a flush empties a cache. The database then gets each read until
-  the cache is warm again.
+  Until the cache is warm again, the database gets each read. A flush of the
+  cache does the same as a restart.
 
 howToFix: >-
   Give the database more capacity. Or warm the cache before it takes traffic.
