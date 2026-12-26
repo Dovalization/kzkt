@@ -18,20 +18,25 @@ vi.stubGlobal("Worker", StandInWorker);
 const { CanvasProviders } = await import("@/components/canvas/canvas-providers");
 const { useInteractionStore } = await import("@/components/canvas/interaction-provider");
 const { useSolveInput } = await import("@/components/canvas/solution-provider");
+const { useDesignStore } = await import("@/components/canvas/design-provider");
 const { useFindings } = await import("@/components/canvas/findings-provider");
 
 type InteractionStore = ReturnType<typeof useInteractionStore>;
 
-const tap: { store?: InteractionStore } = {};
+type DesignStore = ReturnType<typeof useDesignStore>;
+
+const tap: { store?: InteractionStore; design?: DesignStore } = {};
 
 function Probe() {
   const store = useInteractionStore();
+  const design = useDesignStore();
   const input = useSolveInput();
   const isWarned = useFindings().some((finding) => finding.ruleId === COLD_CACHE_RULE);
 
   useEffect(() => {
     tap.store = store;
-  }, [store]);
+    tap.design = design;
+  }, [store, design]);
 
   return (
     <>
@@ -90,6 +95,21 @@ describe("the second solve of an empty cache, in its worker", () => {
     replyNext("without-caches");
 
     expect(readText("warned")).toBe("quiet");
+  });
+
+  it("asks nothing after an edit that no figure reads", () => {
+    mount();
+    editTo(0.1);
+    replyNext("without-caches");
+
+    act(() => {
+      tap.design
+        ?.getState()
+        .dispatch({ op: "setNodeLabel", nodeId: "db", label: "Ledger" }, "label");
+    });
+    replyNext("solve");
+
+    expect(listWorkersAsked("without-caches")[0]?.unanswered()).toEqual([]);
   });
 
   it("drops the reply to a question that a newer edit replaced", () => {
