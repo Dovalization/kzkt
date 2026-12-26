@@ -5,6 +5,10 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **"Consumer slower than its queue" fires on more consumers.** Before, it fired only where the
+  consumer was saturated. Now it fires where the consumer serves less than the queue or stream gives
+  it: a full thread pool, a rate limit, no replicas, or a node that sheds load. A build can go red
+  with no change to the design.
 - **The figures show a retry storm.** Where the usual changes in traffic are enough to start a retry
   storm that lasts, `kzkt solve` and `kzkt check` now read the figures of the storm. The target of
   the call has the status "Retry storm", and each figure of the system is an estimate. The field

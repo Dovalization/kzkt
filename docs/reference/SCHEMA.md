@@ -152,8 +152,12 @@ the answer sets `awaited`.
 **The two rules for a refused write read the ends of an edge differently.** `async.silent-loss` fires
 when the target is `shedding` or `saturated`, because a refused publish is gone. It has no bound on the
 archetype of the target: a producer that does not wait loses a write to a saturated service as to a
-broker. `queue.consumer-cannot-keep-up` fires on `saturated` only, because a consumer that sheds is
-protecting itself, and a buffer holds its work as backlog.
+broker. `queue.consumer-cannot-keep-up` reads the node clause `refusesCalls`: the consumer serves
+less than the queue gives it. The clause compares the two rates and does not read the status. So the
+rule fires for a saturated consumer, a full thread pool, a rate limit and a consumer with no
+replicas. It does not fire where a consumer fails by its own error rate, or fails because a call
+that it makes fails. The rule does not say that the messages are lost: most brokers keep a message
+that the consumer does not take.
 
 **A rule predicate asks about one node or one edge.** Four predicates ask about a relationship:
 

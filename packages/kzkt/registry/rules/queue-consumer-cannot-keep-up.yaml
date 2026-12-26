@@ -25,7 +25,8 @@ match:
           archetype: [queue, stream]
       to:
         node:
-          status: saturated
+          refusesCalls: true
+          heldByStorm: false
 
 supersededBy:
   - solve.did-not-converge

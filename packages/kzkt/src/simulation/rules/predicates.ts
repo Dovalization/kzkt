@@ -148,6 +148,9 @@ const getSizeCanTakeWrites = (
   return writeLoad <= resolved.replicaCapacityRps * resolved.shedAbove;
 };
 
+/** A served rate this close to the offered rate differs from it only by rounding. */
+const ROUNDING_SHARE = 1e-6;
+
 export const matchesNode = (
   node: NodeInstance,
   predicate: NodePredicate,
@@ -166,6 +169,12 @@ export const matchesNode = (
     isClauseMet(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
     isClauseMet(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
     isClauseMet(where.status, (want) => matchesAny(state?.loadStatus, want)) &&
+    isClauseMet(
+      where.refusesCalls,
+      (want) =>
+        state !== undefined &&
+        state.throughputRps < state.offeredRps * (1 - ROUNDING_SHARE) === want,
+    ) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
     isClauseMet(
