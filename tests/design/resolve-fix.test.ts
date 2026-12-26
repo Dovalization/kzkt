@@ -4,7 +4,7 @@ import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader"
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -923,6 +923,77 @@ describe("resolveFix", () => {
     const atThree = amplificationAt(3);
     expect(atOne).toBeGreaterThan(atTwo);
     expect(atTwo).toBeGreaterThan(atThree);
+  });
+});
+
+describe("a fix for a retry storm", () => {
+  /** An app that calls a SQL store with retries and a timeout, at a stated rate. */
+  const retriedStore = (rps: number, timeoutMs: number) => {
+    const design: Design = {
+      title: "Retried store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4, params: { shedAbove: 1 } },
+        { id: "db", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs }),
+      ],
+    };
+    const input: SolveInput = {
+      design,
+      workload: { ...buildDefaultWorkload("client"), rps },
+      registryVersion: "test",
+      trafficFactor: 1,
+    };
+    return { design, input, solution: solveWithRetryStorm(input, { components: COMPONENTS }) };
+  };
+
+  const findingsOn = (rule: Rule, { design, input, solution }: ReturnType<typeof retriedStore>) =>
+    evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
+
+  const resolveAndApply = (rule: ChangeRule, solved: ReturnType<typeof retriedStore>) => {
+    const commands = resolveFix(
+      rule,
+      { kind: "edge", id: "api-db" },
+      solved.design,
+      COMPONENTS,
+      solved.solution,
+      solved.input,
+    );
+    const design = applyFix(solved.design, commands);
+    const input = { ...solved.input, design };
+    return {
+      commands,
+      repaired: { design, input, solution: solveWithRetryStorm(input, { components: COMPONENTS }) },
+    };
+  };
+
+  it("retry.storm-can-start: adds store replicas until no burst can start a storm", () => {
+    const rule = ruleFor("retry.storm-can-start");
+    const solved = retriedStore(2000, 40);
+    expect(solved.solution.retryStorm?.state).toBe("fails-in-a-burst");
+    expect(findingsOn(rule, solved)).toHaveLength(1);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 2 }]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+    expect(findingsOn(rule, repaired)).toEqual([]);
+  });
+
+  it("retry.storm: in a storm that the calm figures do not show, adds replicas until it ends", () => {
+    const rule = ruleFor("retry.storm");
+    const solved = retriedStore(3000, 16);
+    expect(solved.solution.retryStorm?.state).toBe("retry-storm");
+    expect(findingsOn(rule, solved)).toHaveLength(1);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 3 }]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+    expect(findingsOn(rule, repaired)).toEqual([]);
   });
 });
 

@@ -225,6 +225,14 @@ export const EdgePredicate = z.object({
     timeoutRate: NumericPredicate.optional(),
 
     /**
+     * Solver output — the state that the retries of this call can hold: `storm` where ordinary
+     * variation starts it and the figures are the storm, `burst` where it takes a burst and the
+     * figures are calm. `solveWithRetryStorm` names one call. Where it names none, as when the
+     * calls retry with no timeout, each retried call matches.
+     */
+    retryStorm: z.enum(["storm", "burst"]).optional(),
+
+    /**
      * The share of the retried calls on this edge that the stated rate limit of its target
      * refuses, over the request classes that the edge carries. Zero where the edge retries
      * nothing. Absent unless the target states a limit.
@@ -335,13 +343,15 @@ export const ChangeFix = z.object({
        * states is gone. None has an authored number. They differ in what they read: a node's own
        * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
        * of an edge still refuses requests, for its rate or for its threads. One reads the design with
-       * one cache empty at a time.
+       * one cache empty at a time. The last one reads only whether the call can still start a
+       * retry storm.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
       z.object({ kind: z.literal("replicasThatRefuseNothing") }),
       z.object({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
       z.object({ kind: z.literal("scaleOutSearch") }),
+      z.object({ kind: z.literal("replicasThatEndTheStorm") }),
     ])
     .optional(),
 });

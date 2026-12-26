@@ -2,7 +2,7 @@ import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
 import { findParamKeyFor } from "kzkt/registry/component";
 
 import { getEdgeRefusedShare } from "../refused-share";
-import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
+import { getRequestClassValue, getTimeoutMs, listDeclaredValues } from "../solver/by-request-class";
 import { pow } from "../solver/correctly-rounded";
 import { isAwaited } from "../solver/edge";
 import { resolveCapacity, toCapacity, writeServiceRatio } from "../solver/node";
@@ -301,6 +301,20 @@ const getManyCallsFailureShare = (
   return shares.length === 0 ? undefined : Math.max(...shares);
 };
 
+const RETRY_STORM_FACT = { "retry-storm": "storm", "fails-in-a-burst": "burst" } as const;
+
+/** `EdgePredicate.retryStorm`: the state of the solve, on the call that it names. */
+const getEdgeRetryStorm = (edge: Edge, context: RuleContext): "storm" | "burst" | undefined => {
+  const retryStorm = context.solution.retryStorm;
+  if (retryStorm?.state !== "retry-storm" && retryStorm?.state !== "fails-in-a-burst")
+    return undefined;
+  const isNamed =
+    retryStorm.edgeId === undefined
+      ? listDeclaredValues(edge.retry).some((policy) => policy.attempts >= 2)
+      : retryStorm.edgeId === edge.id;
+  return isNamed ? RETRY_STORM_FACT[retryStorm.state] : undefined;
+};
+
 export const matchesEdge = (
   edge: Edge,
   predicate: EdgePredicate,
@@ -329,6 +343,7 @@ export const matchesEdge = (
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.retryStorm, (want) => getEdgeRetryStorm(edge, context) === want) &&
     isClauseMet(where.manyCallsFailureShare, (want) =>
       matchesPredicate(getManyCallsFailureShare(edge, context, reachingRequestClassIds), want),
     ) &&

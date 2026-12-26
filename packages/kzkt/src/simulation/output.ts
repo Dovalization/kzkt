@@ -65,6 +65,17 @@ export type Divergence =
 export const isConverged = (result: { status: SolveStatus }): boolean =>
   result.status === "converged";
 
+/** `calm-or-burst` is the answer of a solve that does not check for a burst: the figures are calm either way. */
+export type RetryStormState = "calm" | "fails-in-a-burst" | "retry-storm" | "calm-or-burst";
+
+export interface RetryStorm {
+  state: RetryStormState;
+  /** The retried call whose tries leave the calm state first. Absent when no call can. */
+  edgeId?: string;
+  /** The state that the figures do not show. Absent when the design has one state. */
+  otherState?: { errorRate: number };
+}
+
 export interface SolveResult {
   status: SolveStatus;
   iterations: number;
@@ -103,6 +114,8 @@ export interface SolveResult {
     isPastBreak?: true;
   };
   findings: Finding[];
+  /** What the retries of the design can do to it. Only `solveWithRetryStorm` sets it. */
+  retryStorm?: RetryStorm;
 }
 
 export interface LatencySplit {

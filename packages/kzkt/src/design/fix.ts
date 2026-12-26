@@ -1,6 +1,6 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
@@ -57,7 +57,7 @@ const parseFieldPath = (field: string): FieldPath => {
 
 /** The clause that names the subject of a rule and states its fields: the first clause of an `all`. */
 const findStatedMatch = (match: Matcher): Matcher =>
-  match.kind === "all" ? findStatedMatch(match.of[0] ?? match) : match;
+  match.kind === "all" || match.kind === "any" ? findStatedMatch(match.of[0] ?? match) : match;
 
 /**
  * The raw predicate `match` already states for `field`. Only meaningful when a
@@ -152,6 +152,8 @@ interface Trial {
   utilisation: number | undefined;
   /** The figure that the rule states a boundary for. */
   reading: number | undefined;
+  /** Whether the subject call can still start a retry storm, by ordinary variation or in a burst. */
+  canStartStorm: boolean;
 }
 
 /** The outcome of a search: the size, or the last candidate tried where no size clears. */
@@ -292,9 +294,11 @@ interface CapacitySearch {
   subjectKind: FindingSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
-  isCleared: (trial: Pick<Trial, "reading" | "hasRoom">, rule: Rule) => boolean;
+  isCleared: (trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">, rule: Rule) => boolean;
   /** Each candidate is solved once for each cache, with that cache empty. */
   isWithoutCaches?: boolean;
+  /** The search reads whether a call can start a retry storm, which needs the burst check. */
+  asksAboutStorm?: true;
 }
 
 const isUnderThreshold = (reading: number | undefined, field: string, rule: Rule): boolean =>
@@ -325,9 +329,25 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
   scaleOutSearch: {
     subjectKind: "edge",
     read: ({ edges }, edgeId) => edges[edgeId]?.amplification,
-    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "amplification", rule),
+    isCleared: ({ reading, canStartStorm }, rule) =>
+      !canStartStorm && isUnderThreshold(reading, "amplification", rule),
+    asksAboutStorm: true,
+  },
+  replicasThatEndTheStorm: {
+    subjectKind: "edge",
+    read: () => undefined,
+    isCleared: ({ canStartStorm }) => !canStartStorm,
+    asksAboutStorm: true,
   },
 };
+
+const STORM_STATES = new Set(["retry-storm", "fails-in-a-burst"]);
+
+/** Whether the solve says that this call can start a retry storm. Where it names no call, each one can. */
+const canCallStartStorm = ({ retryStorm }: SolveResult, edgeId: string): boolean =>
+  retryStorm !== undefined &&
+  STORM_STATES.has(retryStorm.state) &&
+  (retryStorm.edgeId === undefined || retryStorm.edgeId === edgeId);
 
 /** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
 const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
@@ -393,7 +413,10 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     }
     const { design: candidate } = applyCommands(design, commands);
     const solveOf = (each: Design): SolveResult =>
-      solve({ ...input, design: each }, { components });
+      solveWithRetryStorm(
+        { ...input, design: each },
+        { components, shouldCheckBurst: search.asksAboutStorm === true },
+      );
     const isRefusing = (solved: SolveResult): boolean => {
       const state = solved.nodes[node.id];
       return state !== undefined && REFUSING_STATUSES.has(state.loadStatus);
@@ -406,14 +429,18 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
     const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.loadStatus);
+    const canStartStorm = subject.kind === "edge" && canCallStartStorm(solution, subject.id);
     return {
       solution,
-      clears: solution.status === "converged" && search.isCleared({ reading, hasRoom }, rule),
+      clears:
+        solution.status === "converged" &&
+        search.isCleared({ reading, hasRoom, canStartStorm }, rule),
       hasRoom,
       replicas: sized?.replicas ?? replicas,
       shards: atShards,
       utilisation: sized?.utilisation,
       reading,
+      canStartStorm,
     };
   };
 
@@ -581,7 +608,10 @@ const buildTrafficSolver = (
   return (trafficFactor) => {
     const known = solved.get(trafficFactor);
     if (known) return known;
-    const result = solve({ ...input, design, trafficFactor }, { components });
+    const result = solveWithRetryStorm(
+      { ...input, design, trafficFactor },
+      { components, shouldCheckBurst: false },
+    );
     solved.set(trafficFactor, result);
     return result;
   };

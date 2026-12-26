@@ -1,0 +1,37 @@
+schema: kzkt/rule@1
+id: retry.storm-can-start
+severity: warn
+title: Fails in a burst
+
+message: >-
+  A short burst of traffic can start a retry storm on this call, and the
+  design does not come out of it by itself.
+
+meaning: >-
+  The figures are for normal traffic, and they hold while it stays normal. A
+  burst fills the target for a moment, and the retries of the calls that time
+  out keep it full.
+
+howToFix: >-
+  Add replicas to the target, so that a burst does not fill it. Or set a Retry
+  budget, so that retries cannot keep it full.
+
+match:
+  kind: edge
+  where:
+    edge:
+      retryStorm: burst
+
+# A call that is in a storm says so, and the warning that one can start says
+# less.
+supersededBy:
+  - retry.storm
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: change
+  field: to.replicas
+  valueFrom: { kind: replicasThatEndTheStorm }

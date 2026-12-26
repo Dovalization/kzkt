@@ -5,23 +5,18 @@ import { erlangBlockingProbability, resolveCapacity } from "./node";
 import { solve, type SolveOptions } from "./solve";
 
 import type { Design, Edge } from "kzkt/design/design";
-import type { EdgeState, NodeState, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type {
+  EdgeState,
+  NodeState,
+  RetryStorm,
+  SolveInput,
+  SolveResult,
+} from "kzkt/simulation/output";
 
 const TWO_STATES_ERROR_RATE_GAP = 0.2;
 const TIPPING_SHARE_OF_TRIES = 1e-4;
 const MOST_TIMEOUT_SHARE = 0.99;
 const BISECTION_STEPS = 50;
-
-/** `calm-or-burst` is the answer of a solve that does not check for a burst: the figures are calm either way. */
-export type RetryStormState = "calm" | "fails-in-a-burst" | "retry-storm" | "calm-or-burst";
-
-export interface RetryStorm {
-  state: RetryStormState;
-  /** The retried call whose tries leave the calm state first. Absent when no call can. */
-  edgeId?: string;
-  /** The state that the figures do not show. Absent when the design has one state. */
-  otherState?: { errorRate: number };
-}
 
 export interface RetryStormOptions extends SolveOptions {
   /** False for a caller that needs only the figures and whether they are a storm. */

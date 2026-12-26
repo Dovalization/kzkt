@@ -1,7 +1,7 @@
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, Group, NodeInstance } from "kzkt/design/design";
@@ -100,7 +100,7 @@ const withGroups = (harness: Harness, groups: Group[]): Harness => ({
 
 /** The app's own path: the solve, then every rule, then the supersession between them. */
 const firedRuleIds = ({ design: probed, workload }: Harness): string[] => {
-  const solution = solve(
+  const solution = solveWithRetryStorm(
     { design: probed, workload, registryVersion: "test", trafficFactor: 1 },
     { components: COMPONENTS },
   );
@@ -404,6 +404,12 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "a retry budget of 10%",
   },
   {
+    ruleId: "retry.storm-can-start",
+    fires: saturatingPair({ retry: { attempts: 3 }, timeoutMs: 40 }, 3000),
+    nearMiss: saturatingPair({ retry: { attempts: 3, budgetShare: 0.1 }, timeoutMs: 40 }, 3000),
+    nearMissLabel: "a retry budget of 10%",
+  },
+  {
     ruleId: "retry.without-timeout",
     fires: quietPair({ retry: { attempts: 3 } }),
     nearMiss: quietPair({ retry: { attempts: 3 }, timeoutMs: 100 }),
@@ -585,7 +591,7 @@ describe("retry.into-rate-limit behind a fleet that is also full", () => {
 
   it("fires on the retried edge", () => {
     const retried = fullBehindItsLimit({ retry: { attempts: 2 } });
-    const solution = solve(
+    const solution = solveWithRetryStorm(
       {
         design: retried.design,
         workload: retried.workload,
