@@ -5,6 +5,11 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
+  exact" is a warning. It fires where each load, latency and error share of each node moved by 1% or
+  less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
+  "Load swings". It names the figure that moved, the range of the requests served and the cause in
+  the design. The rule ids stay, but a build can go red or green with no change to the design.
 - **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool

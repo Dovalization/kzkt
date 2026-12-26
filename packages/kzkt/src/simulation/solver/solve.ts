@@ -20,10 +20,13 @@ import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { toFileOrder, toFilePositions, toIdOrder, toRecordInFileOrder } from "./id-order";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
+import { readLastRounds } from "./last-rounds";
+import { describeFix, describeMovement } from "./last-rounds-words";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
 import { findContributorsTo, type LastIterationNode, toNodeState } from "./node-state";
 
+import type { LastRoundsReading } from "./last-rounds";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type {
@@ -63,6 +66,18 @@ export function solve(
   const unknownRequestClassValues = findUnknownRequestClassValues(boundedInput, components);
   const requestClassIds = toRequestClassIds(input);
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
+  const lastRounds =
+    flow.lastRounds && (flow.status === "oscillating" || flow.status === "unfinished")
+      ? readLastRounds(flow.lastRounds, {
+          nodeIds: toFileOrder([...declaredIndex.nodes.keys()], nodePositions),
+          edges: boundedInput.design.edges,
+          clientNodeIds: new Set(
+            [...declaredIndex.nodes]
+              .filter(([, entry]) => entry.component?.archetype === "client")
+              .map(([nodeId]) => nodeId),
+          ),
+        })
+      : undefined;
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
   const settledNodes = new Map<string, LastIterationNode>(
@@ -211,6 +226,7 @@ export function solve(
     unreachedRequestClassIds: unreached,
     unknownRequestClassValues,
     boundedValues,
+    lastRounds,
     getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
   });
 
@@ -427,6 +443,8 @@ interface SolveFacts {
   unknownRequestClassValues: readonly UnknownRequestClassValue[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];
+  /** What the last rounds did, for a solve that stopped at the iteration cap and did not grow. */
+  lastRounds: LastRoundsReading | undefined;
   getNodeName: (nodeId: string) => string;
 }
 
@@ -444,6 +462,8 @@ interface SolveFinding {
   /** The two texts are static on purpose: they explain the CLASS. See `Finding`. */
   meaning: string;
   howToFix: string;
+  /** The fix for this design, with its names, where one can be found. `kzkt explain` shows `howToFix`. */
+  howToFixHere?: (facts: SolveFacts) => string | undefined;
   /** Whether this applies at all. The firing test, and the only one. */
   when: (facts: SolveFacts) => boolean;
   /**
@@ -511,8 +531,25 @@ const describeGrowth = ({ flow, getNodeName }: SolveFacts): string => {
   return `${names} send load to each other, and ${noneOfThem} has a capacity limit, so the load grows with no end.`;
 };
 
-const describeSwing = ({ flow, getNodeName }: SolveFacts): string =>
-  `The load${flow.divergence ? ` on ${getNodeName(flow.divergence.nodeId)}` : ""} goes up and down between two values and does not settle.`;
+/** The nodes that the text of "Figures keep moving" names. */
+const listMovingSubjects = ({ lastRounds }: SolveFacts): FindingSubject[] => {
+  const cause = lastRounds?.cause;
+  const causeIds =
+    cause === undefined
+      ? []
+      : cause.kind === "retried-into-refusing"
+        ? [cause.callerId, cause.targetId]
+        : cause.kind === "loop"
+          ? cause.nodeIds
+          : [cause.nodeId];
+  const mostMovingIds = lastRounds?.mostMoving ? [lastRounds.mostMoving.nodeId] : [];
+  return toNodeSubjects([...new Set([...mostMovingIds, ...causeIds])]);
+};
+
+/** Stopped at the iteration cap with no load that grows, and no wait cycle with no end to say instead. */
+const isStalled = ({ flow }: SolveFacts): boolean =>
+  (flow.status === "oscillating" || flow.status === "unfinished") &&
+  flow.unsettledCycleNodeIds.length === 0;
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
@@ -560,30 +597,26 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.oscillates",
     severity: "error",
-    title: "Load swings",
-    message: describeSwing,
-    meaning: "The figures for these nodes have no end value, so do not rely on them.",
+    title: "Figures keep moving",
+    message: ({ lastRounds, getNodeName }) => describeMovement(lastRounds, getNodeName),
+    meaning: "No final value was found, so do not rely on these figures.",
     howToFix:
-      "Look for a node that autoscales, or for a Fan-out, a Share or a Carries that differs by request class. Change one of them and see if the load settles.",
-    when: ({ flow }) => flow.status === "oscillating",
-    subjects: listDivergentSubjects,
+      "Find what keeps the figures moving: a node that adds and removes replicas, a call that is tried again while its target refuses calls, or nodes that call each other. Change it, and see if the figures settle.",
+    howToFixHere: ({ lastRounds, getNodeName }) => describeFix(lastRounds?.cause, getNodeName),
+    // Both stand down for `solve.sync-cycle-latency-unbounded`, which reaches the cap the same way
+    // and says why. `supersededBy` is the registry's spelling of this; the solver's own findings
+    // are a fixed list, so it is spelled in `when`.
+    when: (facts) => isStalled(facts) && facts.lastRounds?.isClose !== true,
+    subjects: listMovingSubjects,
   },
   {
     ruleId: "solve.still-converging",
     severity: "warn",
     title: "Figures close, not exact",
-    message: (facts) =>
-      `The figures stopped just short of their end value, so they are close, not exact.${formatWorstClause(facts)}`,
-    meaning:
-      "This is not a problem in the design. The figures are close to their end value, but not exact.",
-    howToFix: "You do not need to change anything. A shorter chain of calls settles sooner.",
-    // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
-    // cap the same way and says something sharper about why. Load movement
-    // genuinely was small in that case — the LATENCY is what kept climbing —
-    // so both are true at once and "close to settled" would be the half a
-    // user acts on. `supersededBy` is the registry's spelling of this; the
-    // solver's own findings are a hardcoded list, so it is spelled in `when`.
-    when: ({ flow }) => flow.status === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
+    message: () => "The figures still moved by 1% or less at the end.",
+    meaning: "You can use them. They are close to the final value, but not exact.",
+    howToFix: "You do not need to change anything.",
+    when: (facts) => isStalled(facts) && facts.lastRounds?.isClose === true,
     subjects: listDivergentSubjects,
   },
   {
@@ -666,13 +699,13 @@ export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
 
 const solveFindings = (facts: SolveFacts): Finding[] =>
   SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
-    ({ ruleId, severity, title, message, meaning, howToFix, subjects }) => ({
+    ({ ruleId, severity, title, message, meaning, howToFix, howToFixHere, subjects }) => ({
       ruleId,
       severity,
       title,
       message: message(facts),
       meaning,
-      howToFix,
+      howToFix: howToFixHere?.(facts) ?? howToFix,
       subjects: subjects(facts),
     }),
   );
