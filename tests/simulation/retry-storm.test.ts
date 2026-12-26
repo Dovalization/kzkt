@@ -1,0 +1,101 @@
+import { buildComponentRegistry } from "kzkt/registry/loader";
+import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
+
+import type { Design } from "kzkt/design/design";
+import type { SolveInput } from "kzkt/simulation/output";
+
+const components = { components: buildComponentRegistry() };
+
+/** An API that calls one SQL Store. Neither refuses before it is full. */
+const toInput = (rps: number, call: { timeoutMs: number; attempts: number }): SolveInput => {
+  const design: Design = {
+    title: "Retried store",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 4, params: { shedAbove: 1 } },
+      { id: "db", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+    ],
+    edges: [
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
+      {
+        id: "api-db",
+        from: { nodeId: "api" },
+        to: { nodeId: "db" },
+        mode: "sync",
+        fanout: 1,
+        timeoutMs: call.timeoutMs,
+        ...(call.attempts > 1 ? { retry: { attempts: call.attempts } } : {}),
+      },
+    ],
+  };
+  return {
+    design,
+    workload: { ...buildDefaultWorkload("client"), rps },
+    registryVersion: "test",
+    trafficFactor: 1,
+  };
+};
+
+describe("a solve with what the retries can do", () => {
+  it("is the calm solve where no call is retried", () => {
+    const input = toInput(3000, { timeoutMs: 16, attempts: 1 });
+
+    const shown = solveWithRetryStorm(input, components);
+
+    expect(shown).toEqual({ ...solve(input, components), retryStorm: { state: "calm" } });
+  });
+
+  it("is the calm solve where a storm has nothing that holds it", () => {
+    const input = toInput(500, { timeoutMs: 40, attempts: 3 });
+
+    const shown = solveWithRetryStorm(input, components);
+
+    expect(shown).toEqual({ ...solve(input, components), retryStorm: { state: "calm" } });
+  });
+
+  it("shows the calm figures and names the call where only a burst starts the storm", () => {
+    const input = toInput(2000, { timeoutMs: 40, attempts: 3 });
+    const storm = solve(input, { ...components, from: "storm" });
+
+    const shown = solveWithRetryStorm(input, components);
+
+    expect(shown.nodes).toEqual(solve(input, components).nodes);
+    expect(shown.nodes.db?.status).toBe("healthy");
+    expect(shown.retryStorm).toEqual({
+      state: "fails-in-a-burst",
+      edgeId: "api-db",
+      otherState: { errorRate: storm.system.errorRate },
+    });
+    expect(storm.system.errorRate).toBeGreaterThan(0.9);
+  });
+
+  it("shows the storm where a timeout near the answer time lets ordinary variation start it", () => {
+    const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
+    const calm = solve(input, components);
+
+    const shown = solveWithRetryStorm(input, components);
+
+    expect(calm.nodes.db?.status).toBe("healthy");
+    expect(shown.nodes).toEqual(solve(input, { ...components, from: "storm" }).nodes);
+    expect(shown.nodes.db?.status).toBe("saturated");
+    expect(shown.retryStorm).toEqual({
+      state: "retry-storm",
+      edgeId: "api-db",
+      otherState: { errorRate: calm.system.errorRate },
+    });
+  });
+
+  it("gives the same result for the same input", () => {
+    const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
+
+    expect(solveWithRetryStorm(input, components)).toEqual(solveWithRetryStorm(input, components));
+  });
+});
