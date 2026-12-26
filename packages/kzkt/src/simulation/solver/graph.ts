@@ -144,7 +144,20 @@ interface SettleState {
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
   readonly hasCallerHeldAtFullNode: boolean;
+  /** References to the last iterations, not copies, so a solve that settles pays only for the array. */
+  readonly lastIterations: readonly IterationRecord[];
 }
+
+/** One iteration of a solve: what it was offered, what it asked for next, and what it found. */
+export interface IterationRecord {
+  offered: ReadonlyMap<string, RequestClassRates>;
+  undamped: ReadonlyMap<string, RequestClassRates>;
+  facts: IterationFacts;
+  replicas: ReadonlyMap<string, number>;
+}
+
+/** How many iterations a solve that stops at the iteration cap reports on. */
+export const RECORDED_ITERATION_COUNT = 16;
 
 const INITIAL_SETTLE_STATE: SettleState = {
   alphaByNode: new Map(),
@@ -156,6 +169,7 @@ const INITIAL_SETTLE_STATE: SettleState = {
   previousCeilingSearchRoots: new Map(),
   replicaHistory: [],
   hasCallerHeldAtFullNode: false,
+  lastIterations: [],
 };
 
 const getReplicasAt = (
@@ -578,6 +592,8 @@ export interface LastIteration {
   divergingCycle?: DivergingCycle;
   unsettledCycleNodeIds: readonly string[];
   scaleFloors: ReadonlyMap<string, number>;
+  /** The last iterations of a solve that stopped at the iteration cap, oldest first. */
+  lastIterations?: readonly IterationRecord[];
 }
 
 export interface Flow extends LastIteration {
@@ -682,6 +698,7 @@ const settle = (
         ...(divergingCycle ? { divergingCycle } : {}),
         ...(divergence ? { divergence } : {}),
         scaleFloors: new Map(),
+        lastIterations: state.lastIterations,
       },
       straddledFloors:
         status === "oscillating" ? getReplicaFloors(state.replicaHistory) : new Map(),
@@ -727,6 +744,7 @@ const settle = (
     }),
   );
   const next = applyDamping(offered, undamped, alphaByNode, nodeIds, requestClassIds);
+  const replicas = getReplicasAt(offered, designIndex);
 
   const hasSettledLoad = hasConverged(offered, undampedDelta, nodeIds);
   const hasSettled =
@@ -761,8 +779,12 @@ const settle = (
         calmIterationsByNode,
         hasOscillated: state.hasOscillated || flipped.size > 0,
         previousCeilingSearchRoots: ceilingSearchRoots,
-        replicaHistory: [...state.replicaHistory, getReplicasAt(offered, designIndex)],
+        replicaHistory: [...state.replicaHistory, replicas],
         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
+        lastIterations: [
+          ...state.lastIterations.slice(1 - RECORDED_ITERATION_COUNT),
+          { offered, undamped, facts, replicas },
+        ],
       });
 };
 
