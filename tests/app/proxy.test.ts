@@ -60,11 +60,12 @@ describe("a request with no session", () => {
     }
   });
 
+  // Not `/_not-found`: on Vercel a rewrite there answers 200, which no local server shows.
   it.each(UNKNOWN_PATHS)("gets the not-found page at %s, and never the address itself", (path) => {
     for (const address of [path, ...QUERIES.map((query) => `${path}${query}`)]) {
       expect(readReturn(address)).toBeNull();
       expect(isLetThrough(send(address))).toBe(false);
-      expect(send(address).headers.get(REWRITE_HEADER)).toBe(`${ORIGIN}/_not-found`);
+      expect(send(address).headers.get(REWRITE_HEADER)).toBe(`${ORIGIN}/_no-page`);
     }
   });
 
