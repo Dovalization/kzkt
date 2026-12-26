@@ -896,8 +896,8 @@ calm state, a caller that needs no burst check gets the calm solve alone, with t
 
 The ladder reads the state with the same function. Where the board shows a storm that breaks a node
 below the first calm break, the break is there. On 234 designs that the solver calls a retry storm,
-the event simulation showed no failure in 20. The edge case is a timeout close to the time that the
-target needs to empty its queue. Item 66 of §8.
+the event simulation showed less than 1% failed requests in 20, and no storm that lasts. The edge
+case is a timeout close to the time that the target needs to empty its queue. Item 66 of §8.
 
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
@@ -1703,8 +1703,9 @@ probes and the prototypes are kept outside the repository.
 66. At the edge, the board shows a retry storm where the event simulation does not always fail — §4.
     A small server runs at 95%, and its queue empties in about the time of the timeout of the call
     into it. The board shows "Retry storm", and 100% of the requests fail. On 234 designs that the
-    solver calls a retry storm, the event simulation showed no failure in 20. The direction is safe.
-    Found on 2026-12-26, against the event simulation, and open.
+    solver calls a retry storm, the event simulation showed less than 1% failed requests in 20, and
+    no storm that lasts. The direction is safe. Found on 2026-12-26, against the event simulation,
+    and open.
 
 ---
 
