@@ -361,6 +361,11 @@ export const ChangeFix = z.object({
       z.object({ kind: z.literal("replicasThatEndTheStorm") }),
     ])
     .optional(),
+  /**
+   * The fix offers a retry budget on the calls first, and changes `field` only where no budget
+   * holds: with no retry storm now, and few failed requests with more traffic.
+   */
+  retryBudgetFirst: z.boolean().optional(),
 });
 export type ChangeFix = z.infer<typeof ChangeFix>;
 

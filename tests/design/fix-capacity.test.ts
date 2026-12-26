@@ -182,8 +182,15 @@ describe("why no size clears it", () => {
     );
     const workload = { ...buildDefaultWorkload("client"), rps: 12_000 };
 
-    expect(reasonFor("retry.storm", { design, trafficFactor: 1, workload }).reason).toBe(
-      "failsWithCapacity",
+    const loaded = { design, trafficFactor: 1, workload };
+    const { finding, input, solution } = findingOf("retry.storm", loaded);
+    if (!finding) throw new Error("fixture: expected retry.storm to fire");
+    const stated = ruleFor("retry.storm");
+    // Without the budget, which holds here: this is what the replica search says by itself.
+    const rule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
+
+    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+      expect.objectContaining({ reason: "failsWithCapacity" }) as Error,
     );
   });
 });
