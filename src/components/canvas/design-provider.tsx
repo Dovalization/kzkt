@@ -29,7 +29,7 @@ import { bindRepository, initialSnapshot } from "./repository-binding";
 import { showNotReversed } from "./undo-toast";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
 import { createUnwrittenEdits } from "./unwritten-edits";
-import { FileSlipsContext, useFileSlips } from "./use-file-slips";
+import { FileSlipsProvider, useFileSlips } from "./use-file-slips";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
@@ -554,7 +554,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   return (
     <DesignStoreContext value={store}>
       <BoundRepositoryContext value={boundRepository}>
-        <FileSlipsContext value={fileSlips}>{children}</FileSlipsContext>
+        <FileSlipsProvider value={fileSlips}>{children}</FileSlipsProvider>
       </BoundRepositoryContext>
       {slipsDialog}
       {unreadableAttempt && scene.name === "scenario" && (

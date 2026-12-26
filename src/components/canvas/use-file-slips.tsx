@@ -34,7 +34,16 @@ export interface FileLines {
   onEntryChange: (slip: FileSlip, nodeId: string) => void;
 }
 
-export const FileSlipsContext = createContext<FileSlipsValue | null>(null);
+const FileSlipsContext = createContext<FileSlipsValue | null>(null);
+
+interface FileSlipsProviderProps {
+  value: FileSlipsValue;
+  children: ReactNode;
+}
+
+export function FileSlipsProvider({ value, children }: FileSlipsProviderProps) {
+  return <FileSlipsContext value={value}>{children}</FileSlipsContext>;
+}
 
 const getSlipKey = ({ keyPath, written }: FileSlip): string => JSON.stringify([keyPath, written]);
 

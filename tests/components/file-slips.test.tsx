@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -53,7 +53,8 @@ function Probe() {
   return null;
 }
 
-const openFile = async (text: string) => {
+/** `beside` is a part of the app that the test reads, on the same board. */
+const openFile = async (text: string, beside: ReactNode = null) => {
   const home: RepositoryHome = {
     repositoryId: "local-slips",
     workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
@@ -76,7 +77,7 @@ const openFile = async (text: string) => {
     <>
       <CanvasProviders scene={{ ...scene }}>
         <Probe />
-        <IssuesPanel />
+        {beside}
       </CanvasProviders>
       <Toaster />
     </>
@@ -191,13 +192,14 @@ describe("more than one", () => {
   });
 });
 
+const openWithIssues = async (text: string) => await openFile(text, <IssuesPanel />);
 const findFileGroup = async () => await screen.findByRole("region", { name: "File" });
 const queryFileGroup = () => screen.queryByRole("region", { name: "File" });
 
 describe("the group File in Issues", () => {
   it("lists a line of the file, and its button takes the line out of the group", async () => {
     const user = userEvent.setup();
-    const { store } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+    const { store } = await openWithIssues(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
 
     const group = await findFileGroup();
     expect(group).toHaveTextContent("timeout: 200");
@@ -208,7 +210,7 @@ describe("the group File in Issues", () => {
   });
 
   it("drops a line with nothing to offer once a change writes the file without it", async () => {
-    const { store } = await openFile(swap(TEMPLATE, NODE, `${NODE}    colour: red\n`));
+    const { store } = await openWithIssues(swap(TEMPLATE, NODE, `${NODE}    colour: red\n`));
     expect(await findFileGroup()).toHaveTextContent("colour: red");
 
     const [node] = store.getState().design.nodes;
@@ -225,7 +227,7 @@ describe("the group File in Issues", () => {
   });
 
   it("keeps a line that the board can still take, also after a change", async () => {
-    const { store } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+    const { store } = await openWithIssues(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
     await findFileGroup();
 
     const [node] = store.getState().design.nodes;
@@ -241,7 +243,7 @@ describe("the group File in Issues", () => {
 
   it("lists a request that enters nowhere until it has an entry point", async () => {
     const user = userEvent.setup();
-    await openFile(swap(TEMPLATE, ENTRY, ENTRY.replace("client", "clint")));
+    await openWithIssues(swap(TEMPLATE, ENTRY, ENTRY.replace("client", "clint")));
 
     const group = await findFileGroup();
     await user.click(within(group).getByRole("combobox", { name: "Entry point of Buy" }));

@@ -6,11 +6,13 @@ import { SlipRow } from "./file-slips-dialog";
 
 import type { FileLines } from "./use-file-slips";
 
+type FileGroupProps = FileLines;
+
 /**
  * The problems of the design file, in the Issues panel. They are about the text of the file and not
  * about the design, so they give no node a status.
  */
-export function FileGroup({ slips, board, onRepair, onEntryChange }: FileLines) {
+export function FileGroup({ slips, board, onRepair, onEntryChange }: FileGroupProps) {
   const headingId = useId();
   const rows = slips.map((slip) => ({ key: slip.keyPath.join("/"), slip }));
 
