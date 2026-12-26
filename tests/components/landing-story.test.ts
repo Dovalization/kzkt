@@ -1,4 +1,3 @@
-import { formatErrorRate } from "kzkt/simulation/figure-format";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +11,7 @@ import {
   type StoryBreak,
   type StoryVariant,
 } from "@/components/landing/landing-story";
-import { buildStopWords } from "@/components/landing/landing-story-words";
+import { buildStopWords, describeFailingShare } from "@/components/landing/landing-story-words";
 import { formatFactor } from "@/shared/lib/format";
 
 import type { Design } from "kzkt/design/design";
@@ -49,7 +48,7 @@ describe("the landing story of the example as it is", () => {
       const shown = designs[index];
       expect(shown).toBeDefined();
       expect(stop.figure).toBe(
-        formatErrorRate(getErrorRateAt(shown ?? design, story.trafficFactor)),
+        describeFailingShare(getErrorRateAt(shown ?? design, story.trafficFactor)).figure,
       );
     });
   });
@@ -132,7 +131,8 @@ describe("the words of each stop", () => {
 
     expect(first?.headline).toBe("Orders breaks first");
     expect(first?.sentences).toEqual(["At 4.25× today's traffic, it is full."]);
-    expect(first?.figureCaption).toBe("of requests fail at 6.5×");
+    expect(first?.figure).toBe("About 1 in 5");
+    expect(first?.figureCaption).toBe("requests fail at 6.5×");
   });
 
   it("gives no store's reason when more replicas of another part do not help", () => {
@@ -207,5 +207,35 @@ describe("the words of each stop", () => {
     const stops = buildStopWords(buildStory({ base: buildVariant(0.001, BREAK) }));
 
     expect(stops.map((stop) => stop.headline)).toEqual(["Orders breaks first"]);
+  });
+});
+
+describe("the share of requests that fail, as the page says it", () => {
+  it.each([
+    [0.201, "About 1 in 5", true],
+    [0.5, "About 1 in 2", true],
+    [0.34, "About 1 in 3", true],
+    [0.098, "About 1 in 10", true],
+    [0.02, "About 1 in 50", true],
+    [0.3, "About 30%", false],
+    [0.27, "About 30%", false],
+    [0.14, "About 14%", false],
+    [0.73, "About 70%", false],
+    [0.95, "About 95%", false],
+  ])("says %f as %s, past the break", (errorRate, figure, isOneIn) => {
+    expect(describeFailingShare(errorRate)).toEqual({ figure, isOneIn });
+  });
+
+  it("keeps a share exact where the design copes, and where every request fails", () => {
+    expect(describeFailingShare(0.001)).toEqual({ figure: "0.1%", isOneIn: false });
+    expect(describeFailingShare(1)).toEqual({ figure: "100%", isOneIn: false });
+  });
+
+  it("says every stop's share the same way, and its caption to match", () => {
+    const [first, replicas, capacity] = buildStopWords(buildStory());
+
+    expect(first).toMatchObject({ figure: "About 1 in 5", figureCaption: "requests fail at 5×" });
+    expect(replicas?.figure).toBe("About 18%");
+    expect(capacity).toMatchObject({ figure: "0.1%", figureCaption: "of requests fail at 5×" });
   });
 });

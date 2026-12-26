@@ -14,6 +14,6 @@ describe("the traffic bar over the landing page's board", () => {
     render(<LandingTrafficBar points={[]} railEnd={8} />);
 
     expect(screen.getByText("4.5×")).toBeTruthy();
-    expect(screen.getByText("11% fail")).toBeTruthy();
+    expect(screen.getByText("About 11% fail")).toBeTruthy();
   });
 });

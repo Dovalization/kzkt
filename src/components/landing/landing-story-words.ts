@@ -48,10 +48,49 @@ const toNoHelpWords = ({ archetype }: StoryBreak): string[] =>
     ? ["Every replica has to do every write.", "Another one fills up just as fast."]
     : ["Its failures fall by less than half."];
 
+/** The "1 in N" that a share of failed requests is said as, where it is near one. */
+const ONE_IN_COUNTS = [2, 3, 4, 5, 10, 20, 50] as const;
+
+/** A share is near 1 in N where it is within a twentieth of it. */
+const NEAR_SHARE_RATIO = 0.05;
+
+/** One significant digit, or two where the first digit is 1: 27 is 30, 14 stays 14. */
+const toSpokenDigits = (value: number): number =>
+  Number(value.toPrecision(value.toExponential().startsWith("1") ? 2 : 1));
+
+/** The share as a person says it, from its smaller side: 73% is about 70%, 95% stays 95%. */
+const toSpokenPercent = (share: number): number => {
+  const smallerShare = share <= 0.5 ? share : 1 - share;
+  const spokenShare = toSpokenDigits(smallerShare);
+  return Number(((share <= 0.5 ? spokenShare : 1 - spokenShare) * 100).toPrecision(12));
+};
+
+/**
+ * The share of requests that fail, as the page says it. A design past its break gives an estimate,
+ * so a bad share is in words: "About 1 in 5" near a 1 in N, and "About 30%" otherwise. A share
+ * below the bad one is a design that copes, and stays exact: "0.1%".
+ */
+export const describeFailingShare = (errorRate: number): { figure: string; isOneIn: boolean } => {
+  if (errorRate < BAD_SHARE || errorRate >= 1) {
+    return { figure: formatErrorRate(errorRate), isOneIn: false };
+  }
+
+  const oneIn = ONE_IN_COUNTS.find(
+    (count) => Math.abs(errorRate - 1 / count) <= NEAR_SHARE_RATIO / count,
+  );
+  return oneIn === undefined
+    ? { figure: `About ${String(toSpokenPercent(errorRate))}%`, isOneIn: false }
+    : { figure: `About 1 in ${String(oneIn)}`, isOneIn: true };
+};
+
 const failWords = (errorRate: number) => ({
-  figure: formatErrorRate(errorRate),
+  figure: describeFailingShare(errorRate).figure,
   isBad: errorRate >= BAD_SHARE,
 });
+
+/** "1 in 5" names requests itself, and "30%" needs them: "requests fail", "of requests fail". */
+const describeRequestsFail = (errorRate: number, trafficFactor: number): string =>
+  `${describeFailingShare(errorRate).isOneIn ? "requests" : "of requests"} fail at ${formatFactor(trafficFactor)}`;
 
 /**
  * The three stops, or fewer: a fix is judged only where requests fail at the story's traffic, so a
@@ -59,7 +98,6 @@ const failWords = (errorRate: number) => ({
  */
 export const buildStopWords = (story: LandingStory): StopWords[] => {
   const { base, replicas, replicaCount, capacity } = story;
-  const atTraffic = `of requests fail at ${formatFactor(story.trafficFactor)}`;
   const broken = base.firstBreak;
   if (!broken) {
     return [
@@ -67,7 +105,7 @@ export const buildStopWords = (story: LandingStory): StopWords[] => {
         headline: "Nothing breaks",
         sentences: ["Up to the end of the scale, every part copes."],
         ...failWords(base.errorRate),
-        figureCaption: atTraffic,
+        figureCaption: describeRequestsFail(base.errorRate, story.trafficFactor),
       },
     ];
   }
@@ -79,7 +117,7 @@ export const buildStopWords = (story: LandingStory): StopWords[] => {
         `At ${formatFactor(broken.trafficFactor)} today's traffic, ${toFullWords(broken)}`,
       ],
       ...failWords(base.errorRate),
-      figureCaption: atTraffic,
+      figureCaption: describeRequestsFail(base.errorRate, story.trafficFactor),
     },
   ];
   if (base.errorRate < BAD_SHARE) return stops;
@@ -114,7 +152,7 @@ export const buildStopWords = (story: LandingStory): StopWords[] => {
       headline: hasHelped ? "Twice the capacity will" : "Twice the capacity is not enough",
       sentences: holds,
       ...failWords(capacity.errorRate),
-      figureCaption: atTraffic,
+      figureCaption: describeRequestsFail(capacity.errorRate, story.trafficFactor),
     });
   }
 
