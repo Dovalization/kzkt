@@ -12,8 +12,12 @@ import type { NextAuthConfig, NextAuthRequest } from "next-auth";
 /** With the event, Auth.js reads this as a middleware and not as a route. */
 type Gate = (request: NextAuthRequest, event: NextFetchEvent) => NextResponse;
 
-/** The address of `not-found.tsx` in Next. The browser keeps the address that it asked for. */
-const NOT_FOUND_PATH = "/_not-found";
+/**
+ * An address that no route answers, and none can, because the underscore makes a folder private. Next
+ * answers it with `not-found.tsx` and 404, and the browser keeps the address that it asked for.
+ * `/_not-found`, the route of that page, answers 200 on Vercel and 404 with `next start`.
+ */
+const NOT_FOUND_PATH = "/_no-page";
 
 /**
  * Next 16's name for middleware.
