@@ -7,6 +7,7 @@ import {
   Activity,
   ChevronDown,
   CircleQuestionMark,
+  FlagTriangleRight,
   Hourglass,
   RotateCwFadingClock,
   X,
@@ -59,6 +60,7 @@ const MOVING_MEANING =
   "Traffic flows on this edge. It turns amber or red when retries or failures show.";
 const ERROR_MEANING = "A rule found a serious problem.";
 const WARNING_MEANING = "A rule found a risk or a limit worth a look.";
+const NOTE_MEANING = "A rule asks a question that only you can answer.";
 
 const NODE_COLUMN = "w-4.5";
 const EDGE_COLUMN = "w-10";
@@ -228,6 +230,16 @@ export function LegendPopover() {
                 }
                 label="Warning"
                 meaning={WARNING_MEANING}
+              />
+              <ExplainedRow
+                markerColumn={NODE_COLUMN}
+                marker={
+                  <MarkDisc tone={SEVERITY_COLOUR.info}>
+                    <FlagTriangleRight className={GLYPH_CLASS} strokeWidth={3} />
+                  </MarkDisc>
+                }
+                label="Note"
+                meaning={NOTE_MEANING}
               />
             </LegendSection>
           </TabsPanel>

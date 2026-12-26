@@ -6,10 +6,14 @@ rule fires on says so here, because a build can go red with no change to the des
 ## Unreleased
 
 - **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
-  exact" is a warning. It fires where each load, latency and error share of each node moved by 1% or
+  exact" is a note. It fires where each load, latency and error share of each node moved by 1% or
   less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
   "Load swings". It names the figure that moved, the range of the requests served and the cause in
   the design. The rule ids stay, but a build can go red or green with no change to the design.
+- **Five issues are notes now.** "Cache used as the only store", "Traffic shares over 100%", "The
+  same call, drawn twice" and "Datastore with no shared owner, called directly" ask a question that
+  only a person can answer. "Figures close, not exact" asks for no change. None of them is a warning,
+  so a build with `--fail-on=warn` passes where only a note is left. The command line prints "note".
 - **A new rule, `circuit-breaker.open`**, warns on a call whose breaker is set open for a share of
   the time, and lists the nodes that fail because of it. It does not block in this version.
 - **A new rule, `timeout.close-to-the-response-time`**, warns where 1% to 5% of the calls reach their

@@ -2,7 +2,14 @@
 
 import { Fragment, type ReactNode, type Ref, useRef, useState } from "react";
 
-import { ChevronRight, CircleX, EyeOff, TriangleExclamationPoint, Wrench } from "lucide-react";
+import {
+  ChevronRight,
+  CircleX,
+  EyeOff,
+  FlagTriangleRight,
+  TriangleExclamationPoint,
+  Wrench,
+} from "lucide-react";
 
 import { toLinkedSubject } from "@/board/subject-links";
 import { Button } from "@/components/ui/button";
@@ -284,7 +291,7 @@ function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
 export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
   error: CircleX,
   warn: TriangleExclamationPoint,
-  info: TriangleExclamationPoint,
+  info: FlagTriangleRight,
 };
 
 /**

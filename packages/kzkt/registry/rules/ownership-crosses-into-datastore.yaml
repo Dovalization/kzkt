@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: ownership.crosses-into-datastore
-severity: warn
+severity: info
 title: Datastore with no shared owner, called directly
 
 message: >-

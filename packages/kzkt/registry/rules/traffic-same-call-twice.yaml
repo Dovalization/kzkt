@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: traffic.same-call-twice
-severity: warn
+severity: info
 introducedIn: "0.4.0"
 title: The same call, drawn twice
 

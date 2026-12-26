@@ -41,6 +41,13 @@ export const STATUS_TONE: Record<NodeStatus, Tone> = {
   unconverged: "red",
 };
 
+/** What a report calls a level. A rule file says `info`; a person reads "note". */
+export const SEVERITY_WORD: Record<Severity, string> = {
+  error: "error",
+  warn: "warn",
+  info: "note",
+};
+
 export const SEVERITY_TONE: Record<Severity, Tone> = {
   error: "red",
   warn: "orange",

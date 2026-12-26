@@ -1,4 +1,5 @@
 import { run } from "kzkt/cli/main";
+import { SEVERITY_WORD } from "kzkt/cli/terminal";
 import { RULES } from "kzkt/registry/loader";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
@@ -39,7 +40,9 @@ describe("kzkt explain", () => {
       const { exitCode, output } = explain(rule.id);
 
       expect(exitCode).toBe(OK);
-      expect(output).toContain(`${rule.id}\n${rule.title} (${rule.severity}, a rule)`);
+      expect(output).toContain(
+        `${rule.id}\n${rule.title} (${SEVERITY_WORD[rule.severity]}, a rule)`,
+      );
       expect(output).toContain(`What it means\n${opening(rule.meaning)}`);
       expect(output).toContain(`How to fix it\n${opening(rule.howToFix)}`);
     });
@@ -51,7 +54,7 @@ describe("kzkt explain", () => {
 
       expect(exitCode).toBe(OK);
       expect(output).toContain(
-        `${finding.ruleId}\n${finding.title} (${finding.severity}, from the solver)`,
+        `${finding.ruleId}\n${finding.title} (${SEVERITY_WORD[finding.severity]}, from the solver)`,
       );
       expect(output).toContain(`What it means\n${opening(finding.meaning)}`);
       expect(output).toContain(`How to fix it\n${opening(finding.howToFix)}`);

@@ -1,4 +1,4 @@
-import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
+import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { Fix, Rule, Severity } from "kzkt/registry/rule";
 
@@ -39,7 +39,7 @@ const formatHeading = (
   paint: Paint,
 ) => [
   paint(id, "dim"),
-  `${paint(title, "bold")} (${paint(severity, SEVERITY_TONE[severity])}, ${kind})`,
+  `${paint(title, "bold")} (${paint(SEVERITY_WORD[severity], SEVERITY_TONE[severity])}, ${kind})`,
 ];
 
 const FIX_SENTENCES = {
@@ -95,7 +95,7 @@ const formatListing = (
   const titleColumn = " ".repeat(2 + idWidth + 1 + 5 + 2);
   const formatLine = (id: string, severity: Severity, title: string) =>
     wrap(
-      `  ${id.padEnd(idWidth)} ${paint(severity.padEnd(5), SEVERITY_TONE[severity])}  ${title}`,
+      `  ${id.padEnd(idWidth)} ${paint(SEVERITY_WORD[severity].padEnd(5), SEVERITY_TONE[severity])}  ${title}`,
       "",
       titleColumn,
     );
