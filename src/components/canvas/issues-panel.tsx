@@ -227,7 +227,12 @@ function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
   );
 
   const fixLabel = getFixLabel(rule, finding);
-  if (fixLabel === undefined) return severity;
+  // The same slot with a wrench and without one, so that the titles start at one column.
+  if (fixLabel === undefined) {
+    return (
+      <span className="inline-flex size-4 shrink-0 items-center justify-center">{severity}</span>
+    );
+  }
 
   return (
     <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
