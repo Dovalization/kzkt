@@ -17,6 +17,7 @@ const router = {
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { SLIP_TEXTS } from "kzkt/design/format/slips";
 import { parseDesignText } from "kzkt/design/format/text";
 import { readFileSync } from "node:fs";
 
@@ -202,16 +203,39 @@ describe("the group File in Issues", () => {
     const { store } = await openWithIssues(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
 
     const group = await findFileGroup();
-    expect(group).toHaveTextContent("timeout: 200");
+    expect(group).toHaveTextContent("“timeout” has no effect");
 
-    await user.click(within(group).getByRole("button", { name: "Use timeoutMs" }));
+    await user.click(
+      within(group).getByRole("button", { name: "Use timeoutMs for “timeout” has no effect" }),
+    );
     expect(edgeTimeouts(store)).toEqual([200]);
     expect(queryFileGroup()).not.toBeInTheDocument();
   });
 
+  it("says what is wrong, why and how to fix it, with the line and its button", async () => {
+    const user = userEvent.setup();
+    const { store } = await openFile(
+      swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`),
+      <IssuesPanel />,
+    );
+
+    await user.click(
+      within(await findFileGroup()).getByRole("button", {
+        name: "Why “timeout” has no effect",
+      }),
+    );
+    const explanation = await screen.findByRole("dialog");
+    expect(explanation).toHaveTextContent("Did you mean timeoutMs?");
+    expect(explanation).toHaveTextContent("timeout: 200");
+    expect(explanation).toHaveTextContent(SLIP_TEXTS["unread-key"].howToFix);
+
+    await user.click(within(explanation).getByRole("button", { name: "Use timeoutMs" }));
+    expect(edgeTimeouts(store)).toEqual([200]);
+  });
+
   it("drops a line with nothing to offer once a change writes the file without it", async () => {
     const { store } = await openWithIssues(swap(TEMPLATE, NODE, `${NODE}    colour: red\n`));
-    expect(await findFileGroup()).toHaveTextContent("colour: red");
+    expect(await findFileGroup()).toHaveTextContent("“colour” has no effect");
 
     const [node] = store.getState().design.nodes;
     if (!node) throw new Error("The design has no node.");
@@ -238,7 +262,7 @@ describe("the group File in Issues", () => {
         .dispatch({ op: "setNodeLabel", nodeId: node.id, label: "Renamed" }, "rename");
     });
 
-    expect(queryFileGroup()).toHaveTextContent("timeout: 200");
+    expect(queryFileGroup()).toHaveTextContent("“timeout” has no effect");
   });
 
   it("lists a request that enters nowhere until it has an entry point", async () => {
@@ -246,7 +270,8 @@ describe("the group File in Issues", () => {
     await openWithIssues(swap(TEMPLATE, ENTRY, ENTRY.replace("client", "clint")));
 
     const group = await findFileGroup();
-    await user.click(within(group).getByRole("combobox", { name: "Entry point of Buy" }));
+    await user.click(within(group).getByRole("button", { name: "Why buy has no entry point" }));
+    await user.click(await screen.findByRole("combobox", { name: "Entry point of Buy" }));
     await user.click(await screen.findByRole("option", { name: "Load balancer" }));
     expect(queryFileGroup()).not.toBeInTheDocument();
   });

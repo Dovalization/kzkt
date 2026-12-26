@@ -150,6 +150,23 @@ export const findUnknownEntries = ({ nodes, workload }: WithEntries): FileSlip[]
       };
     });
 
+/** What each kind of slip is, for Issues, the command line and `kzkt explain`. */
+export const SLIP_TEXTS: Record<
+  FileSlip["kind"],
+  { title: string; meaning: string; howToFix: string }
+> = {
+  "unread-key": {
+    title: "A key that has no effect",
+    meaning: "The format does not have this key, so nothing reads its value.",
+    howToFix: "Change the key to the name that the format has, or remove it.",
+  },
+  "unknown-entry": {
+    title: "An entry that is not in the design",
+    meaning: "A request class enters at a node that the design does not have.",
+    howToFix: "Choose a node of the design where the request class enters, or remove the class.",
+  },
+};
+
 /** One slip in a sentence or two, for the command line and for the app. */
 export const describeSlip = ({ kind, written, nearestName }: FileSlip): string => {
   const problem =

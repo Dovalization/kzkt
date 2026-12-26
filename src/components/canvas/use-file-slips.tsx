@@ -7,7 +7,13 @@ import { useStore } from "zustand";
 import { toast } from "@/components/ui/toast";
 
 import { FileSlipsDialog } from "./file-slips-dialog";
-import { buildSlipMessage, isSlipOpen, setEntryOn, setNearestNameOn } from "./slip-repair";
+import {
+  buildSlipMessage,
+  isSameBoard,
+  isSlipOpen,
+  setEntryOn,
+  setNearestNameOn,
+} from "./slip-repair";
 
 import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { FileSlip } from "kzkt/design/format/slips";
@@ -30,6 +36,8 @@ interface FileSlipsValue {
 export interface FileLines {
   slips: readonly FileSlip[];
   board: Board;
+  /** Whether the file still holds the lines: nothing changed on the board since it was read. */
+  isAsRead: boolean;
   onRepair: (slip: FileSlip) => void;
   onEntryChange: (slip: FileSlip, nodeId: string) => void;
 }
@@ -68,6 +76,7 @@ export const useFileLines = (): FileLines => {
 
   return {
     board,
+    isAsRead: file !== undefined && isSameBoard(board, file.board),
     slips: file ? file.slips.filter((slip) => isSlipOpen(slip, board, file.board)) : [],
     onRepair: (slip) => {
       applyNearestName(store, slip);

@@ -40,6 +40,11 @@ interface SlipRowProps extends Pick<FileSlipsDialogProps, "onRepair" | "onEntryC
   board: Pick<DesignStoreState, "design" | "workload">;
 }
 
+interface EntrySelectProps extends Pick<SlipRowProps, "slip" | "board" | "onEntryChange"> {
+  /** Names the request class for a screen reader. */
+  place: string;
+}
+
 /** What a design file says and nothing reads, one row for each, with what puts it right. */
 export function FileSlipsDialog({
   slips,
@@ -122,12 +127,7 @@ export function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) 
   );
 }
 
-function EntrySelect({
-  slip,
-  board,
-  place,
-  onEntryChange,
-}: Pick<SlipRowProps, "slip" | "board" | "onEntryChange"> & { place: string }) {
+export function EntrySelect({ slip, board, place, onEntryChange }: EntrySelectProps) {
   const names = Object.fromEntries(
     board.design.nodes.map(({ id }) => [id, getNodeDisplayName(id, board.design, components)]),
   );

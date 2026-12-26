@@ -1,3 +1,5 @@
+import { SLIP_TEXTS } from "kzkt/design/format/slips";
+
 import type { IssueText } from "./explain";
 import type { FileSlip } from "kzkt/design/format/slips";
 
@@ -17,17 +19,13 @@ export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
     ruleId: "file.unread-key",
     isSwitchable: true,
     severity: "info",
-    title: "A key that has no effect",
-    meaning: "The format does not have this key, so nothing reads its value.",
-    howToFix: "Change the key to the name that the format has, or remove it.",
+    ...SLIP_TEXTS["unread-key"],
   },
   "unknown-entry": {
     ruleId: "file.unknown-entry",
     isSwitchable: true,
     severity: "info",
-    title: "An entry that is not in the design",
-    meaning: "A request class enters at a node that the design does not have.",
-    howToFix: "Change `entryNodeId` to a node of the design, or remove the request class.",
+    ...SLIP_TEXTS["unknown-entry"],
   },
 };
 
