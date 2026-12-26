@@ -4,12 +4,11 @@ severity: error
 title: Many calls add up to failures
 
 message: >-
-  One request makes so many calls here that even a rare failure reaches 1% of
-  requests.
+  One request makes several calls here. Each fails rarely, but together 1% or
+  more of requests fail.
 
 meaning: >-
-  Each call fails rarely, but the request waits on all of them, so one failure
-  fails the request.
+  The request waits on all of them, so one failure fails the request.
 
 howToFix: >-
   Ask for many items in one call. Measure the error rate of one call too: the
