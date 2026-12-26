@@ -29,14 +29,19 @@ export const attachFailingNodes = (
     errors.find((finding) =>
       finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
     );
-  const isFailingCall = (edge: Edge): boolean =>
-    isAwaited(edge) && (solution.edges[edge.id]?.errorRate ?? 0) >= FAILING_CALL_SHARE;
+  const getFailingShare = (edge: Edge): number => solution.edges[edge.id]?.errorRate ?? 0;
 
   const findCauses = (nodeId: string, seen: Set<string>): Finding[] =>
     design.edges
-      .filter((edge) => edge.from.nodeId === nodeId && isFailingCall(edge))
+      .filter((edge) => edge.from.nodeId === nodeId && isAwaited(edge) && getFailingShare(edge) > 0)
       .flatMap((edge) => {
-        const cause = findCause("edge", edge.id) ?? findCause("node", edge.to.nodeId);
+        // A call with an issue of its own is the cause at any share: many calls of a rare failure
+        // add up.
+        const onCall = findCause("edge", edge.id);
+        if (onCall) return [onCall];
+        if (getFailingShare(edge) < FAILING_CALL_SHARE) return [];
+
+        const cause = findCause("node", edge.to.nodeId);
         if (cause) return [cause];
         if (seen.has(edge.to.nodeId)) return [];
 
