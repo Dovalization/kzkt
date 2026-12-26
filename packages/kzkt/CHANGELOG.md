@@ -15,6 +15,12 @@ rule fires on says so here, because a build can go red with no change to the des
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool
   full" and "Store limited by a hot shard" were warnings and are errors. Both new rules block in this
   version, so a build can go red with no change to the design.
+- **A new rule, `datastore.writes-fill-every-replica`**, is an error on a full store where no size
+  takes its writes: each replica takes each write, and the component has no shards to add. It takes
+  the place of the full-node error on that store.
+- **A new rule, `datastore.too-small-without-its-cache`** ("Empty cache overloads the database"),
+  warns on a store that would be full with one of its caches empty, and does not block in this version. It replaces "Most reads rest on one cache"
+  (`cache.single-instance`), which an `ignore` list may still name.
 - **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
   fails for it.
 - **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where

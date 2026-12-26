@@ -64,6 +64,7 @@ const RETRY = "retry.without-timeout";
 const ONE_REPLICA = "spof.single-instance-store";
 const FULL_TARGET = "capacity.at-limit";
 const FULL_FLEET = "scale.fixed-fleet-saturated";
+const STORM = "retry.storm";
 const FAN_OUT = "fan-out.into-loaded-dependency";
 const BREAKER = "circuit-breaker.would-be-tripping";
 
@@ -233,8 +234,8 @@ export const ItServesLessWhenTrafficGrows: Story = {
 
 /** No number of replicas helps a store where each copy takes every write. */
 export const NoReplicasHelp: Story = {
-  args: { ruleId: FULL_TARGET, trafficFactor: 8 },
-  decorators: starterAt("checkout.fan-out", 8),
+  args: { ruleId: STORM, trafficFactor: 12 },
+  decorators: starterAt("checkout.fan-out", 12),
 };
 
 export const TheTimeoutIsTooShort: Story = {

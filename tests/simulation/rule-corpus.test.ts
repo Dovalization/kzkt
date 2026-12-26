@@ -62,6 +62,7 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
       ),
       COMPONENTS,
       fixed,
+      trafficFactor,
     ),
   ).map((finding) => finding.ruleId);
 };
@@ -138,8 +139,7 @@ interface RuleCase {
  * This was `replicas: 1` and shared by every cache case, including the ones
  * asserting a GOOD design draws no finding — so the corpus held up a design it
  * warned about, and nothing failed because each assertion named a different
- * rule. `cache.single-instance` is the rule that now says so out loud, which
- * means the shared fixture has to be a cache there is nothing to say about.
+ * rule. So the shared fixture is a cache that there is nothing to say about.
  */
 const cache = (replicas: number, params?: Record<string, number>) => ({
   id: "cache",
@@ -385,15 +385,31 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "cache.single-instance",
-    // The repair is replication, and it is a real one rather than a reframing:
-    // three instances means losing one hands the origin a third of the reads
-    // it was answering instead of all of them. Turning the hit rate down would
-    // also silence the rule and would be the non-fix — that changes what the
-    // design claims about itself, not what happens when the cache goes.
-    repair: "replicate the cache, so a loss is partial",
-    trips: { design: cachedStore(cache(1)), trafficFactor: 1 },
-    repaired: { design: cachedStore(cache(3)), trafficFactor: 1 },
+    ruleId: "datastore.too-small-without-its-cache",
+    // The cache keeps five reads in six from the store. Empty, it keeps none.
+    repair: "give the store capacity for each read",
+    trips: { design: cachedStore(cache(3)), trafficFactor: 30 },
+    repaired: {
+      design: design(
+        [CLIENT, cache(3), store(12)],
+        [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+      ),
+      trafficFactor: 30,
+    },
+  },
+  {
+    ruleId: "datastore.writes-fill-every-replica",
+    repair: "send fewer writes",
+    trips: {
+      design: design([CLIENT, sqlStore(3)], [edge("client-db", "client", "db")]),
+      trafficFactor: 16,
+      workload: READ_WRITE,
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(3)], [edge("client-db", "client", "db")]),
+      trafficFactor: 0.5,
+      workload: READ_WRITE,
+    },
   },
   {
     ruleId: "retry.without-timeout",
@@ -805,8 +821,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-seven rules, not sixty", () => {
-    expect(RULES).toHaveLength(27);
+  it("ships twenty-eight rules, not sixty", () => {
+    expect(RULES).toHaveLength(28);
   });
 
   it("tests every rule it ships", () => {
@@ -1031,27 +1047,37 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(cachedStore(cache(1)), 1)).not.toContain("spof.single-instance-store");
   });
 
-  it("cache.single-instance: nothing about a cache answering few of the reads", () => {
-    // The discriminator, and the reason the rule needed `hitRate` rather than
-    // topology alone. Same one instance, same position: at 0.3 the origin sees
-    // 1.4x its read load if the cache goes, against nearly 7x at the default.
-    // Without this the rule would be "you have one of something", which does
-    // not tell a user whether it matters.
-    const marginal = cachedStore(cache(1, { hitRate: 0.3 }));
+  it("too small without its cache: nothing about a store that is full now", () => {
+    // It has an error of its own already, and "without its cache" would not be the reason.
+    const smallStore = design(
+      [CLIENT, cache(3), sqlStore(1)],
+      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    );
 
-    expect(firedOn(marginal, 1)).not.toContain("cache.single-instance");
+    expect(firedOn(smallStore, 30)).not.toContain("datastore.too-small-without-its-cache");
   });
 
-  it("cache.single-instance: nothing about a cache with nothing behind it", () => {
-    // The reason this rule matches the miss edge and not the cache. Its claim
-    // is that the reads land on the origin, and a cache nobody connected a
-    // store to has no origin for them to land on — the sentence would be
-    // about nothing. A half-drawn design is allowed to be half-drawn
-    // (invariant 6); what it must not draw is a finding that is vacuously
-    // true, which is the failure mode the whole corpus is written against.
-    const dangling = design([CLIENT, cache(1)], [edge("client-cache", "client", "cache")]);
+  it("too small without its cache: nothing where only two empty caches would fill it", () => {
+    // The one in front takes 60% of the reads and the one behind it 60% of the rest. With either
+    // empty the store gets 40% of the reads, and with both empty it would get each one.
+    const half = { hitRate: 0.6 };
+    const twoCaches = design(
+      [CLIENT, { ...cache(3, half), id: "edge-cache" }, cache(3, half), store(3)],
+      [
+        edge("client-edge", "client", "edge-cache"),
+        edge("edge-app", "edge-cache", "cache"),
+        edge("cache-db", "cache", "db"),
+      ],
+    );
 
-    expect(firedOn(dangling, 1)).not.toContain("cache.single-instance");
+    expect(firedOn(twoCaches, 30)).not.toContain("datastore.too-small-without-its-cache");
+  });
+
+  it("writes fill every replica: nothing where reads fill the store", () => {
+    // Each replica more serves more reads, so the answer is more replicas.
+    const readsOnly = design([CLIENT, store(1)], [edge("client-db", "client", "db")]);
+
+    expect(firedOn(readsOnly, 8)).not.toContain("datastore.writes-fill-every-replica");
   });
 
   it("cache.on-write-path: nothing about a cache with nothing behind it", () => {

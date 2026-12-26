@@ -300,10 +300,16 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "the writes routed past the cache",
   },
   {
-    ruleId: "cache.single-instance",
+    ruleId: "datastore.too-small-without-its-cache",
     fires: cacheInFront(0),
-    nearMiss: withParams(cacheInFront(0), "cache", { replicas: 2 }),
-    nearMissLabel: "2 replicas",
+    nearMiss: withParams(cacheInFront(0), "store", { replicas: 8 }),
+    nearMissLabel: "8 replicas of the store",
+  },
+  {
+    ruleId: "datastore.writes-fill-every-replica",
+    fires: storeBehindApp("sql-store", readsAndWrites(20_000, 0.5), 2),
+    nearMiss: storeBehindApp("sql-store", reads(20_000), 2),
+    nearMissLabel: "reads only",
   },
   {
     ruleId: "datastore.hot-shard",

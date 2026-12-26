@@ -1,4 +1,5 @@
 import { findParamKeyFor } from "kzkt/registry/component";
+import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
 import { solve } from "kzkt/simulation/solver";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
@@ -8,7 +9,6 @@ import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
-import type { LoadStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -157,9 +157,6 @@ interface Trial {
 /** The outcome of a search: the size, or the last candidate tried where no size clears. */
 type SearchResult = { size: number } | { last: Trial };
 
-/** The statuses of a node that refuses requests because of its own size: its rate or its threads. */
-const REFUSING_STATUSES: ReadonlySet<LoadStatus> = new Set(["saturated", "shedding", "queueing"]);
-
 /** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
 
@@ -296,6 +293,8 @@ interface CapacitySearch {
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
   isCleared: (trial: Pick<Trial, "reading" | "hasRoom">, rule: Rule) => boolean;
+  /** Each candidate is solved once for each cache, with that cache empty. */
+  isWithoutCaches?: boolean;
 }
 
 const isUnderThreshold = (reading: number | undefined, field: string, rule: Rule): boolean =>
@@ -316,6 +315,12 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
     subjectKind: "node",
     read: () => undefined,
     isCleared: ({ hasRoom }) => hasRoom,
+  },
+  replicasThatRefuseNothingWithoutCaches: {
+    subjectKind: "node",
+    read: () => undefined,
+    isCleared: ({ hasRoom }) => hasRoom,
+    isWithoutCaches: true,
   },
   scaleOutSearch: {
     subjectKind: "edge",
@@ -387,7 +392,17 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       commands.push({ op: "setParam", nodeId: node.id, key: shardParamKey, value: atShards });
     }
     const { design: candidate } = applyCommands(design, commands);
-    const solution = solve({ ...input, design: candidate }, { components });
+    const solveOf = (each: Design): SolveResult =>
+      solve({ ...input, design: each }, { components });
+    const isRefusing = (solved: SolveResult): boolean => {
+      const state = solved.nodes[node.id];
+      return state !== undefined && REFUSING_STATUSES.has(state.loadStatus);
+    };
+    // With one cache empty at a time, the solve that decides is one where the node still refuses.
+    const cold = search.isWithoutCaches
+      ? buildColdCacheDesigns(candidate, components).map(solveOf)
+      : [];
+    const solution = cold.find(isRefusing) ?? cold[0] ?? solveOf(candidate);
     const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
     const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.loadStatus);
