@@ -1,0 +1,52 @@
+import { isAwaited } from "kzkt/simulation/solver/edge";
+
+import type { Design, Edge } from "kzkt/design/design";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
+
+/**
+ * The share of the calls on an edge that fail, from which the edge passes a failure up. Above each
+ * default error rate of a component, so a call that fails only by that rate is not followed.
+ */
+const FAILING_CALL_SHARE = 0.001;
+
+/**
+ * A node that fails only because of a node below it gets no issue of its own: the issue at the
+ * cause lists it. The walk follows the calls that a node waits on and that fail, down to the first
+ * call or node that has an error.
+ */
+export const attachFailingNodes = (
+  findings: readonly Finding[],
+  design: Design,
+  solution: SolveResult,
+): Finding[] => {
+  const errors = findings.filter((finding) => finding.severity === "error");
+  const findCause = (kind: "node" | "edge", id: string): Finding | undefined =>
+    errors.find((finding) =>
+      finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
+    );
+  const isFailingCall = (edge: Edge): boolean =>
+    isAwaited(edge) && (solution.edges[edge.id]?.errorRate ?? 0) >= FAILING_CALL_SHARE;
+
+  const findCauses = (nodeId: string, seen: Set<string>): Finding[] =>
+    design.edges
+      .filter((edge) => edge.from.nodeId === nodeId && isFailingCall(edge))
+      .flatMap((edge) => {
+        const cause = findCause("edge", edge.id) ?? findCause("node", edge.to.nodeId);
+        if (cause) return [cause];
+        if (seen.has(edge.to.nodeId)) return [];
+
+        seen.add(edge.to.nodeId);
+        return findCauses(edge.to.nodeId, seen);
+      });
+
+  const listed = design.nodes
+    .filter((node) => solution.nodes[node.id]?.status === "failing" && !findCause("node", node.id))
+    .map((node) => ({ nodeId: node.id, causes: new Set(findCauses(node.id, new Set([node.id]))) }));
+
+  return findings.map((finding) => {
+    const alsoFailing = listed
+      .filter(({ causes }) => causes.has(finding))
+      .map((each) => each.nodeId);
+    return alsoFailing.length === 0 ? finding : { ...finding, alsoFailing };
+  });
+};

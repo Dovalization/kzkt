@@ -7,6 +7,8 @@ import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
+import { getNodeDisplayName } from "../design/display-name";
+
 import type { Design } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
 import type { FileSlip } from "kzkt/design/format/slips";
@@ -45,6 +47,8 @@ export type CheckResult =
       design: DiscoveredDesign;
       migrated: boolean;
       profiles: CheckedProfile[];
+      /** What the report calls a node of this design. */
+      getNodeName: (nodeId: string) => string;
       slips: readonly FileSlip[];
     }
   /** The file is the problem: it did not parse, or it does not hold together. */
@@ -205,7 +209,14 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
             return { profile: profileId, findings: getFindings(read.design, scoped, options) };
           });
 
-    return { kind: "checked", design, migrated: read.migrated, profiles, slips: read.slips };
+    return {
+      kind: "checked",
+      design,
+      migrated: read.migrated,
+      profiles,
+      getNodeName: (nodeId) => getNodeDisplayName(nodeId, read.design, options.components),
+      slips: read.slips,
+    };
   } catch (error) {
     if (error instanceof ConfiguredProfileMissing) throw error;
     return { ...toRefusal(error), design };

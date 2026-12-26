@@ -25,6 +25,7 @@ import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useShowFinding } from "./issues-panel";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
@@ -40,6 +41,8 @@ interface BadgeContext {
   /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
   pressable: Finding | undefined;
   cause: NodeCause | undefined;
+  /** The issues at the cause, where this node fails only because of them. */
+  causeIssues: readonly Finding[];
   errorSources: ErrorSources;
   shedAbove: number;
   /** A component that states neither a rate nor a pool has no utilisation to show. */
@@ -50,6 +53,10 @@ interface BadgeSectionProps {
   badge: StatusBadge;
   tone: Tone;
   context: BadgeContext;
+}
+
+interface CauseIssuesProps {
+  issues: readonly Finding[];
 }
 
 interface BoardErrorsRowsProps {
@@ -129,6 +136,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
       shedAbove,
       mainErrorSource: errorSources.main,
     }),
+    causeIssues: findings.filter((each) => each.alsoFailing?.includes(hovered.nodeId)),
     errorSources,
     shedAbove,
     hasCeiling,
@@ -252,15 +260,48 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
     );
   }
   // A failing node's own limits are not the story: where its errors come from is.
-  if (cause?.kind === "errors") return <CauseSentence cause={cause} />;
+  if (cause?.kind === "errors") {
+    return (
+      <>
+        <CauseSentence cause={cause} />
+        <CauseIssues issues={context.causeIssues} />
+      </>
+    );
+  }
 
   return (
     <>
       {meaning}
       <CauseSentence cause={cause} />
+      <CauseIssues issues={context.causeIssues} />
     </>
   );
 };
+
+/** Each issue at the cause, as a press that selects where it is. */
+function CauseIssues({ issues }: CauseIssuesProps) {
+  const interaction = useInteractionStore();
+  const show = useShowFinding();
+
+  return issues.map((issue) => {
+    const handlePress = () => {
+      show(issue);
+      interaction.getState().setKept(undefined);
+    };
+    return (
+      <p key={issue.ruleId}>
+        Issue:{" "}
+        <button
+          type="button"
+          className="focus-ring rounded-sm text-left font-medium text-foreground underline underline-offset-4"
+          onClick={handlePress}
+        >
+          {issue.title}
+        </button>
+      </p>
+    );
+  });
+}
 
 /** The rows of the inspector's Errors panel. A node named in one leads away, so the kept panel closes. */
 function BoardErrorsRows({ context }: BoardErrorsRowsProps) {
