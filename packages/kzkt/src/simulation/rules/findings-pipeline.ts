@@ -121,7 +121,7 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
     rules,
     context.design.edges,
   ).sort(compareByRank);
-  return attachFailingNodes(ranked, context.design, context.solution);
+  return attachFailingNodes(ranked, context.design, context.solution, rules);
 };
 
 /**

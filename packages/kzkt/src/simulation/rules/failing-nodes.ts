@@ -1,6 +1,7 @@
 import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design, Edge } from "kzkt/design/design";
+import type { Rule } from "kzkt/registry/rule";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -12,26 +13,35 @@ const FAILING_CALL_SHARE = 0.001;
 /**
  * A node that fails only because of a node below it gets no issue of its own: the issue at the
  * cause lists it. The walk follows the calls that a node waits on and that fail, down to the first
- * call or node that has an error.
+ * call or node that has an issue which explains a failure.
  */
 export const attachFailingNodes = (
   findings: readonly Finding[],
   design: Design,
   solution: SolveResult,
+  rules: readonly Rule[],
 ): Finding[] => {
-  const errors = findings.filter((finding) => finding.severity === "error");
+  const explaining = new Set(rules.filter((rule) => rule.explainsFailures).map((rule) => rule.id));
+  const errors = findings.filter(
+    (finding) => finding.severity === "error" || explaining.has(finding.ruleId),
+  );
   const findCause = (kind: "node" | "edge", id: string): Finding | undefined =>
     errors.find((finding) =>
       finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
     );
-  const isFailingCall = (edge: Edge): boolean =>
-    isAwaited(edge) && (solution.edges[edge.id]?.errorRate ?? 0) >= FAILING_CALL_SHARE;
+  const getFailingShare = (edge: Edge): number => solution.edges[edge.id]?.errorRate ?? 0;
 
   const findCauses = (nodeId: string, seen: Set<string>): Finding[] =>
     design.edges
-      .filter((edge) => edge.from.nodeId === nodeId && isFailingCall(edge))
+      .filter((edge) => edge.from.nodeId === nodeId && isAwaited(edge) && getFailingShare(edge) > 0)
       .flatMap((edge) => {
-        const cause = findCause("edge", edge.id) ?? findCause("node", edge.to.nodeId);
+        // A call with an issue of its own is the cause at any share: many calls of a rare failure
+        // add up.
+        const onCall = findCause("edge", edge.id);
+        if (onCall) return [onCall];
+        if (getFailingShare(edge) < FAILING_CALL_SHARE) return [];
+
+        const cause = findCause("node", edge.to.nodeId);
         if (cause) return [cause];
         if (seen.has(edge.to.nodeId)) return [];
 

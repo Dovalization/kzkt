@@ -1,0 +1,27 @@
+schema: kzkt/rule@1
+id: node.fails-by-its-own-error-rate
+severity: error
+title: Node fails by its own error rate
+
+message: >-
+  This node fails 1% or more of its calls by its own error rate, at any load.
+
+meaning: >-
+  More capacity does not lower this rate.
+
+howToFix: >-
+  Retry the call, or use a second provider. If the rate is not measured,
+  measure it.
+
+match:
+  kind: node
+  where:
+    node:
+      ownErrorRate: { gte: 0.01 }
+      receivesTraffic: true
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
