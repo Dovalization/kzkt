@@ -1,0 +1,32 @@
+schema: kzkt/rule@1
+id: call.many-calls-add-up
+severity: error
+title: Many calls add up to failures
+
+message: >-
+  One request makes so many calls here that even a rare failure reaches 1% of
+  requests.
+
+meaning: >-
+  Each call fails rarely, but the request waits on all of them, so one failure
+  fails the request.
+
+howToFix: >-
+  Ask for many items in one call. Measure the error rate of one call too: the
+  default is 1 in 10,000.
+
+match:
+  kind: edge
+  where:
+    edge:
+      awaited: true
+      manyCallsFailureShare: { gte: 0.01 }
+      to:
+        node:
+          status: healthy
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded

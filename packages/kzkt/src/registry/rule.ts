@@ -225,6 +225,14 @@ export const EdgePredicate = z.object({
     refusedShare: NumericPredicate.optional(),
 
     /**
+     * The share of the caller's requests that fail because one request makes many calls here, and
+     * one failure fails it: `1 - (1 - p) ^ fanout`. Only where each call fails rarely (`p` under
+     * 1%), so that a target which fails by itself is not read as this. It counts `fanout`, never
+     * the tries of a retry. Absent with a fanout of 1.
+     */
+    manyCallsFailureShare: NumericPredicate.optional(),
+
+    /**
      * What the declared timeout leaves the far end after the wire is paid:
      * `timeoutMs − networkMs`, in milliseconds.
      *

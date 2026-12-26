@@ -312,6 +312,13 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "reads only",
   },
   {
+    ruleId: "call.many-calls-add-up",
+    // 20 reads a second, so 150 calls for each are load that the cache can take.
+    fires: withEdge({ ...cacheInFront(0), workload: reads(20) }, "app->cache", { fanout: 150 }),
+    nearMiss: withEdge({ ...cacheInFront(0), workload: reads(20) }, "app->cache", { fanout: 1 }),
+    nearMissLabel: "one call for each request",
+  },
+  {
     ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),

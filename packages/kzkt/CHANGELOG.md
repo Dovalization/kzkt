@@ -10,6 +10,9 @@ rule fires on says so here, because a build can go red with no change to the des
   less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
   "Load swings". It names the figure that moved, the range of the requests served and the cause in
   the design. The rule ids stay, but a build can go red or green with no change to the design.
+- **A new rule, `call.many-calls-add-up`**, is an error where one request makes so many calls that a
+  rare failure of each reaches 1% of requests. It blocks in this version, so a build can go red with
+  no change to the design.
 - **An error names the nodes that fail because of it.** `kzkt check` prints "Also failing: Shoppers,
   Load balancer" under the error at the cause, and the other formats put it after the message. No
   issue is added or removed.

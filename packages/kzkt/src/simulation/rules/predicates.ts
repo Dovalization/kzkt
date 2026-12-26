@@ -3,6 +3,7 @@ import { findParamKeyFor } from "kzkt/registry/component";
 
 import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
+import { pow } from "../solver/correctly-rounded";
 import { isAwaited } from "../solver/edge";
 import { resolveCapacity, toCapacity, writeServiceRatio } from "../solver/node";
 import { REFUSING_STATUSES } from "./empty-caches";
@@ -273,6 +274,27 @@ const asksAboutTypes = (where: EdgePredicate["edge"]): boolean =>
     where.timeoutHeadroomMs,
   ].some((clause) => clause !== undefined);
 
+/** The share of calls that fail, from which the failures are the target's and not the fanout's. */
+const RARE_CALL_FAILURE = 0.01;
+
+/** `EdgePredicate.manyCallsFailureShare`, the largest over the request types that arrive. */
+const getManyCallsFailureShare = (
+  edge: Edge,
+  context: RuleContext,
+  requestClassIds: readonly string[],
+): number | undefined => {
+  const state = context.solution.edges[edge.id];
+  if (!state) return undefined;
+
+  const shares = requestClassIds.flatMap((requestClassId) => {
+    const fanout = getRequestClassValue<number>(edge.fanout, requestClassId) ?? 1;
+    const failing = state.byRequestClass?.[requestClassId]?.errorRate ?? state.errorRate;
+    const isRare = fanout > 1 && failing < RARE_CALL_FAILURE;
+    return isRare ? [1 - pow(1 - failing, fanout)] : [];
+  });
+  return shares.length === 0 ? undefined : Math.max(...shares);
+};
+
 export const matchesEdge = (
   edge: Edge,
   predicate: EdgePredicate,
@@ -298,6 +320,9 @@ export const matchesEdge = (
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.manyCallsFailureShare, (want) =>
+      matchesPredicate(getManyCallsFailureShare(edge, context, reachingRequestClassIds), want),
+    ) &&
     isClauseMet(where.refusedShare, (want) => {
       const target = context.solution.nodes[edge.to.nodeId];
       return matchesPredicate(
