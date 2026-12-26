@@ -165,15 +165,42 @@ describe("kzkt solve", () => {
     expect(output.indexOf("NOT CONVERGED")).toBeLessThan(output.indexOf("  Throughput "));
     expect(asProse(output)).toContain("Converged no (diverging after");
     expect(output).not.toContain("Busiest");
-    // The last iteration says where the load grows, and nothing else.
     const client = rowOf(rowsFor(readFileSync(path, "utf8")), "client");
-    expect([client.status, client.p99, client.errors]).toEqual(["—", "—", "—"]);
+    expect([client.status, client.p99]).toEqual(["Never settles", "—"]);
     expect(client.utilisation).toBeUndefined();
     expect(asNumber(client.served)).toBeGreaterThan(1e9);
     ["Throughput", "p50", "p99", "Errors", "Cost"].forEach((label) => {
       expect(output).toMatch(new RegExp(`^ {2}${label} +—$`, "m"));
     });
     expect(output).toContain("Throughput is the last iteration's load.");
+  });
+
+  it("blanks what the board blanks when a solve does not settle, and gives every node the board's word", () => {
+    const text = readFileSync(join(ROOT, "tests/fixtures/cli/unsettled-loop.design.yaml"), "utf8")
+      .replace(
+        "nodes:\n",
+        "nodes:\n  front:\n    componentId: app-server\n    replicas: 1\n  side:\n    componentId: app-server\n    replicas: 1\n",
+      )
+      .replace(
+        "edges:\n",
+        "edges:\n  front-client:\n    from:\n      nodeId: front\n    to:\n      nodeId: client\n    mode: sync\n    fanout: 1\n",
+      )
+      .replace(
+        "      entryNodeId: client\n      traffic:\n        share: 1\n",
+        "      entryNodeId: front\n      traffic:\n        share: 1\n    other:\n      label: Other\n      entryNodeId: side\n      traffic:\n        share: 1\n",
+      );
+    const rows = rowsFor(text);
+
+    const onTheLoop = rowOf(rows, "client");
+    const waiting = rowOf(rows, "front");
+    const outside = rowOf(rows, "side");
+    expect([onTheLoop.status, onTheLoop.p99]).toEqual(["Never settles", "—"]);
+    expect(waiting.status).not.toBe("Never settles");
+    expect(waiting.p99).toBe("—");
+    expect(waiting.utilisation).toBeUndefined();
+    expect(outside.status).toBe("Healthy");
+    expect(outside.p99).not.toBe("—");
+    expect(outside.utilisation).toBeDefined();
   });
 
   it("names a value the solve read differently from the design", () => {

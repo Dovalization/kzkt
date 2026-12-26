@@ -273,15 +273,14 @@ the label of the replicas row, as the word alone, in the status colour: `thread 
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
-**One order decides which word a card writes.** The statuses `saturated`, `shedding`, `queueing`,
-`limited` and `down` win over `failing`. The word `failing` wins over the statuses `healthy` and `idle`,
-when the error rate of the node is 1% or more. A node with none of these is quiet. The source is
-`formatStatusWord` and `isFailingBehindItsStatus` in `node-figures.ts`, and the badges follow
-the same order (`node-badges.ts`).
+**The engine decides the word that a card writes.** It is the node status, the first value that
+applies in one order: `down`, `never settles`, `saturated`, `shedding`, `rate limited`,
+`thread pool full`, `failing`, `no traffic`, `healthy` (`node-status.ts` in the package). The
+card, the badges, the inspector and `kzkt solve` read the same field, so they cannot disagree.
 
 Every card whose status is not quiet has three marks in one colour: the status word, the
 outline and a ring on the crest. A card is quiet when it writes no status word: its status is
-`healthy` or `idle`, and it is not failing. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
+`healthy` or `idle`. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
 `getCardStatusColour` reads off the row that writes the status (`theme.ts`).
 
 The colours are amber for `shedding`, `thread pool full` and `rate limited`, red for `failing`
@@ -1544,7 +1543,7 @@ The inspector shows three groups, in this order:
      capacity of its own has none either.
    - The cause explains the word that the board shows, and only when the figure does not say it.
      `src/board/node-cause.ts` decides it.
-     - "Failing" is a quiet status with 1% errors or more, as on the board. Its figure is the
+     - "Failing" is the status of a node with 1% errors or more and no limit of its own. Its figure is the
        error rate, and its icon is the red mark for errors. Its cause is where the errors come
        from: "from Event store", "from 2 calls", "from here and 2 calls" or "from its own error
        rate".

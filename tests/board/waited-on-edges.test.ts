@@ -14,6 +14,7 @@ const state = (waitedOnEdgeId?: string): NodeState => ({
   errorRate: 0,
   replicas: 1,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   ...(waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId }),
 });

@@ -20,7 +20,8 @@ export interface ImpactOutcome {
 }
 
 /** A status that a node gives way into. A node in the other two still copes. */
-type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy">;
+/** A failing node takes its errors from what it calls, so the limit it meets is that node's. */
+type GivingWayStatus = Exclude<NodeStatus, "idle" | "healthy" | "failing">;
 
 /**
  * The limit that a node reaches where it gives way, cause first. The phrase is the same whether the
@@ -32,10 +33,12 @@ const HEADROOM_CAUSE: Record<Exclude<GivingWayStatus, "shedding">, string> = {
   limited: "rate limit",
   saturated: "capacity",
   down: "no replicas running",
+  unconverged: "a load that never settles",
 };
 
 export const formatHeadroomCause = (status: NodeStatus, shedAbove?: number): string | undefined => {
-  if (status === "idle" || status === "healthy") return undefined;
+  const isAtNoLimitOfItsOwn = status === "idle" || status === "healthy" || status === "failing";
+  if (isAtNoLimitOfItsOwn) return undefined;
   if (status === "shedding") return `refuses above ${formatUtilisation(shedAbove ?? 1)}`;
   return HEADROOM_CAUSE[status];
 };

@@ -1,4 +1,5 @@
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { findUnsettledNodes, type Unsettled } from "kzkt/simulation/unsettled-nodes";
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
@@ -10,7 +11,6 @@ import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { findUnsettledNodes, type Unsettled } from "@/board/unsettled-nodes";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
 import { type FooterFrame } from "./animation/footer-ease";

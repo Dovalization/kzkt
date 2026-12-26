@@ -12,4 +12,6 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
   saturated: "Saturated",
   shedding: "Shedding",
   down: "Down",
+  failing: "Failing",
+  unconverged: "Never settles",
 };

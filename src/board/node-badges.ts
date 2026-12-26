@@ -1,5 +1,3 @@
-import { isFailing } from "@/shared/lib/format";
-
 import { type CardRow, FAULT_BADGES, formatStatusWord } from "./node-figures";
 
 import type { NodeStatus } from "kzkt/primitives";
@@ -21,26 +19,14 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const buildStatusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
-  if (state.status === "healthy" && !isNodeFailing) return [];
+const buildStatusRows = (state: NodeState): CardRow[] => {
+  if (state.status === "healthy") return [];
 
-  /*
-   * `isFailing` marks the case where the STATUS would otherwise lie, and only that case.
-   *
-   * It was set whenever `isFailing`, on any status, and that mis-coloured the badge: a node
-   * with no replicas is `down` AND failing, so it took the failure's red instead of the
-   * violet `down` is deliberately given — and violet is off the severity ramp precisely
-   * because "not there at all" is a different kind of thing from "past capacity".
-   *
-   * The condition matches `formatStatusWord`'s for the same reason: both exist to stop a
-   * healthy-looking status describing a node whose dependency is rejecting everything.
-   */
-  const isStatusMisleading = state.status === "idle" || state.status === "healthy";
   return [
     {
       label: formatStatusWord(state),
       status: state.status,
-      ...(isNodeFailing && isStatusMisleading ? { isFailing: true } : {}),
+      ...(state.status === "failing" || state.status === "unconverged" ? { isFailing: true } : {}),
     },
   ];
 };
@@ -57,18 +43,9 @@ export const buildStatusBadges = (
 ): StatusBadge[] => {
   if (!state) return [];
 
-  const status: StatusBadge[] = buildStatusRows(state, isFailing(state)).map((row) => ({
+  const status: StatusBadge[] = buildStatusRows(state).map((row) => ({
     ...row,
-    /*
-     * Keyed on `row.isFailing`, not on `isFailing(state)`.
-     *
-     * The same slip as the colour, one line further on: a node with no replicas is `down`
-     * AND failing, so keying on the raw predicate gave it the failure's description —
-     * "its own capacity may be fine" — for a node whose capacity is exactly the problem.
-     * `buildStatusRows` already resolved when the status would mislead; this reads its answer
-     * rather than recomputing a different one.
-     */
-    description: row.isFailing ? FAILING_MEANING : STATUS_MEANING[state.status],
+    description: STATUS_MEANING[state.status],
   }));
 
   const faults = FAULT_BADGES.flatMap<StatusBadge>((fault) => {
@@ -117,6 +94,8 @@ const LEVEL_BY_STATUS: Record<NodeStatus, BadgeLevel> = {
   limited: "refused",
   idle: "quiet",
   healthy: "quiet",
+  failing: "lost",
+  unconverged: "lost",
 };
 
 const LEVEL_BY_SEVERITY: Record<Severity, BadgeLevel> = {
@@ -130,17 +109,10 @@ const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
   errors: "lost",
 };
 
-/**
- * One mark's level, from whichever of the three things it is.
- *
- * A failing node reads `lost` whatever its status says, on the same grounds the
- * colour did: `status` is derived from capacity and stays `healthy` while a
- * dependency rejects everything, so trusting it would put a green-ish level on a
- * node losing every request.
- */
+/** One mark's level, from whichever of the three things it is. */
 export const getBadgeLevel = (badge: StatusBadge): BadgeLevel => {
   if (badge.severity) return LEVEL_BY_SEVERITY[badge.severity];
-  if (badge.status) return badge.isFailing ? "lost" : LEVEL_BY_STATUS[badge.status];
+  if (badge.status) return LEVEL_BY_STATUS[badge.status];
 
   return LEVEL_BY_FAULT[badge.label] ?? "lost";
 };
@@ -219,8 +191,6 @@ export interface StatusBadge extends CardRow {
  * from originates here, and a track's or a finding's borrowing of the same
  * colour does not get its own meaning.
  */
-export const FAILING_MEANING = "Requests through this node are not getting a response.";
-
 export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
   healthy: "Inside every limit it declares.",
@@ -230,4 +200,6 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   shedding: "Busier than it accepts, so it refuses some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
+  failing: "Requests through this node are not getting a response.",
+  unconverged: "Its load never settles, so its figures have no end value.",
 };

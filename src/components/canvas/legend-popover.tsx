@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 
-import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
+import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
@@ -149,16 +149,6 @@ export function LegendPopover() {
                   meaning={STATUS_MEANING[status]}
                 />
               ))}
-              <ExplainedRow
-                markerColumn={NODE_COLUMN}
-                marker={
-                  <MarkDisc tone={STATUS_COLOUR.saturated}>
-                    <X className={GLYPH_CLASS} strokeWidth={3} />
-                  </MarkDisc>
-                }
-                label="Failing"
-                meaning={FAILING_MEANING}
-              />
             </LegendSection>
 
             <LegendSection title="Edges">
@@ -275,6 +265,8 @@ const STATUS_KEY: NodeStatus[] = [
   "saturated",
   "down",
   "idle",
+  "failing",
+  "unconverged",
 ];
 
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
@@ -315,6 +307,14 @@ function StatusMark({ status }: { status: NodeStatus }) {
         status={status}
         className="size-4.5 shrink-0 p-px text-muted-foreground"
       />
+    );
+  }
+
+  if (status === "failing" || status === "unconverged") {
+    return (
+      <MarkDisc tone={STATUS_COLOUR[status]}>
+        <X className={GLYPH_CLASS} strokeWidth={3} />
+      </MarkDisc>
     );
   }
 

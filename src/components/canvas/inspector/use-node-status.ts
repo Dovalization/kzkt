@@ -4,7 +4,7 @@ import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { findNodeCause } from "@/board/node-cause";
-import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
+import { hasNoAnswers } from "@/board/node-figures";
 
 import { useSolution, useSolveInput } from "../solution-provider";
 import { buildNodeReadings } from "./node-readings";
@@ -72,8 +72,7 @@ export const useNodeStatus = (
         }),
       }),
     });
-  const failedShare =
-    state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;
+  const failedShare = state?.status === "failing" ? formatErrorRate(state.errorRate) : undefined;
 
   return {
     shedAbove,
@@ -92,7 +91,7 @@ export const useNodeStatus = (
       hasNoAnswers: state !== undefined && hasNoAnswers(state),
       failedShare,
       cause,
-      neverSettlesReason: noEndValue?.unsettled === "loop" ? noEndValue.reason : undefined,
+      neverSettlesReason: state?.status === "unconverged" ? noEndValue?.reason : undefined,
     },
   };
 };

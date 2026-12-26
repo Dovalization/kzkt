@@ -52,6 +52,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   errorRate: 0,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 50, queueingMs: 0, callWaitMs: 30 },
   ...over,
@@ -83,7 +84,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "Failing, with its errors. Overlapped, these two read as one wide mark.",
-    state: state({ errorRate: 0.5, throughputRps: 1000 }),
+    state: state({ errorRate: 0.5, throughputRps: 1000, status: "failing" }),
     statusRow: "failing",
   },
   {
@@ -122,7 +123,7 @@ function BadgeRow({ row }: { row: Row }) {
   // No component: the card then reads as a service, which has a usage row.
   const bodyRows = buildBodyRows(row.state, undefined);
   const statusRow = bodyRows.find((bodyRow) => bodyRow.status !== undefined);
-  const ringStatus = statusRow?.isFailing ? "saturated" : statusRow?.status;
+  const ringStatus = statusRow?.status;
   const ringTone = ringStatus && TEXT_TONE[STATUS_COLOUR[ringStatus]];
   const statusRowText = statusRow
     ? [statusRow.label, statusRow.limit, statusRow.value].filter(Boolean).join(" ")

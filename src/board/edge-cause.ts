@@ -1,4 +1,4 @@
-import { isFailing } from "@/shared/lib/format";
+import { isFailing } from "kzkt/simulation/node-status";
 
 import { RETRYING_AMPLIFICATION_RATIO } from "./edge-badges";
 

@@ -1,4 +1,6 @@
-import { findUnsettledNodes, formatNoEndValue, type Unsettled } from "@/board/unsettled-nodes";
+import { findUnsettledNodes, type Unsettled } from "kzkt/simulation/unsettled-nodes";
+
+import { formatNoEndValue } from "@/board/unsettled-nodes";
 
 import { components } from "../registry";
 import { useSolution, useSolveInput } from "../solution-provider";

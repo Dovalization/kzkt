@@ -48,6 +48,7 @@ const buildState = (over: Partial<NodeState>): NodeState => ({
   errorRate: 0,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 60, queueingMs: 0, callWaitMs: 20 },
   ...over,
@@ -137,7 +138,11 @@ describe("the colour of a card's status word", () => {
       }),
       token: STATUS_COLOUR.limited,
     },
-    { name: "failing", nodeState: buildState({ errorRate: 0.5 }), token: STATUS_COLOUR.saturated },
+    {
+      name: "failing",
+      nodeState: buildState({ errorRate: 0.5, status: "failing" }),
+      token: STATUS_COLOUR.failing,
+    },
   ])("stays the status colour for $name, on the replicas row", ({ nodeState, token }) => {
     const rows = renderRows(new Map(), nodeState);
 

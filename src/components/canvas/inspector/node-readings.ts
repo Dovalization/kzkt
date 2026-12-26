@@ -1,8 +1,9 @@
 import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import { capitaliseLabel, ERROR_FLOOR, formatCount, formatUtilisation } from "@/shared/lib/format";
+import { capitaliseLabel, formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";
@@ -97,7 +98,7 @@ const buildReadings = (
       label: capitaliseLabel("errors"),
       value: formatErrorRate(state.errorRate),
       source: sources.errors,
-      ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
+      ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
     },
   };
   // A source has no capacity, so nothing of it is offered or refused.

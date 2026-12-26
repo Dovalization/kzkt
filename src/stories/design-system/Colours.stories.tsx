@@ -118,6 +118,8 @@ const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   shedding: "requests refused",
   saturated: "requests lost",
   down: "not a worse busy",
+  failing: "requests lost below it",
+  unconverged: "no end value",
 };
 
 export const Tokens: Story = {

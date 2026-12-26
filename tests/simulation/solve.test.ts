@@ -83,7 +83,7 @@ describe("the milestone chain", () => {
 
     expect(result.nodes.db?.status).toBe("saturated");
     expect(result.nodes.db?.utilisation).toBeGreaterThan(1);
-    expect(result.nodes.api?.status).toBe("healthy");
+    expect(result.nodes.api?.loadStatus).toBe("healthy");
     expect(result.nodes.api?.throughputRps).toBeCloseTo(16000, 6);
   });
 
@@ -757,7 +757,7 @@ describe("backpressure", () => {
 
     expect(mostlyFastApi?.throughputRps).toBeCloseTo(16000, 6);
     expect(heldOnTheTotalRate).toBeGreaterThan(640);
-    expect(mostlyFastApi?.status).toBe("healthy");
+    expect(mostlyFastApi?.loadStatus).toBe("healthy");
     expect(allSlowApi?.throughputRps).toBeLessThan(allSlowApi?.offeredRps ?? 0);
   });
 });

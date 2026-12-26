@@ -72,20 +72,16 @@ describe("compareSolves", () => {
   });
 
   it("measures the blast in errors, because a dead dependency fails fast", () => {
-    // The finding that reshaped this comparison. Killing the store does NOT
-    // change the app server's status: a down node answers immediately, so the
-    // caller is never blocked, its occupancy never rises, and `status` — driven
-    // by utilisation and in-flight work — sits still at "healthy". What moves
-    // is its error rate, from ~0 to ~1. Reporting status alone would have shown
-    // an empty answer for the case the feature exists to explain.
+    // A down store answers at once, so the app server's load does not change and its load status
+    // stays `healthy`. Its errors rise from ~0 to ~1, and its node status says `failing`.
     const alive = run(at(1));
     const killed = run(at(1, stopped(CHAIN, "db")));
     const delta = compareSolves(alive, killed);
 
     const api = delta.affected.find((impact) => impact.nodeId === "api");
-    expect(api?.status).toBeUndefined();
+    expect(api?.status).toEqual({ from: "healthy", to: "failing" });
     expect(api?.errorRate).toBeGreaterThan(0.9);
-    expect(api?.after.status).toBe("healthy");
+    expect(killed.nodes.api?.loadStatus).toBe("healthy");
     expect(api?.after.errorRate).toBe(killed.nodes.api?.errorRate);
 
     // And the store itself moves on both axes.

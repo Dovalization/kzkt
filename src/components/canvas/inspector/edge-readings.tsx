@@ -1,4 +1,5 @@
 import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { getRequestClassValueOr, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { Gauge, RotateCw, X } from "lucide-react";
@@ -11,7 +12,7 @@ import {
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
 import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
-import { capitaliseLabel, ERROR_FLOOR, formatCount } from "@/shared/lib/format";
+import { capitaliseLabel, formatCount } from "@/shared/lib/format";
 
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -156,8 +157,9 @@ const describeLateAnswers = (timeoutMs: number | undefined): string =>
 
 const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;
-  const isRetrying = status === "retrying" || attemptedRps - baseRps >= baseRps * ERROR_FLOOR;
-  const isTimingOut = timeoutRate >= ERROR_FLOOR;
+  const isRetrying =
+    status === "retrying" || attemptedRps - baseRps >= baseRps * FAILING_ERROR_SHARE;
+  const isTimingOut = timeoutRate >= FAILING_ERROR_SHARE;
   if (!isRetrying && !isTimingOut) return undefined;
 
   const carriesText = `${formatRps(baseRps)} rps`;
@@ -351,7 +353,7 @@ export const useEdgeReadings = ({
     label: "Errors",
     value: formatErrorRate(state.errorRate),
     source: buildErrorsPanel(input),
-    ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
+    ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
   };
 
   return {

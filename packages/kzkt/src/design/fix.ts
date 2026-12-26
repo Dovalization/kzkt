@@ -8,7 +8,7 @@ import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
-import type { NodeStatus } from "kzkt/primitives";
+import type { LoadStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -158,7 +158,7 @@ interface Trial {
 type SearchResult = { size: number } | { last: Trial };
 
 /** The statuses of a node that refuses requests because of its own size: its rate or its threads. */
-const REFUSING_STATUSES: ReadonlySet<NodeStatus> = new Set(["saturated", "shedding", "queueing"]);
+const REFUSING_STATUSES: ReadonlySet<LoadStatus> = new Set(["saturated", "shedding", "queueing"]);
 
 /** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
@@ -390,7 +390,7 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     const solution = solve({ ...input, design: candidate }, { components });
     const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
-    const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.status);
+    const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.loadStatus);
     return {
       solution,
       clears: solution.status === "converged" && search.isCleared({ reading, hasRoom }, rule),

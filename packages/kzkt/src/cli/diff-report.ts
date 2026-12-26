@@ -1,4 +1,5 @@
 import { describeSlip } from "kzkt/design/format/slips";
+import { isWorseStatus } from "kzkt/simulation/node-status";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
@@ -41,7 +42,11 @@ const WORKLOAD_CAVEAT = "workload changed too, so this is not attributable to th
 const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
   impact.status === undefined
     ? `${quote(impact.nodeId)} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
-    : `${quote(impact.nodeId)} ${paint(impact.status.from, STATUS_TONE[impact.status.from])} → ${paint(impact.status.to, STATUS_TONE[impact.status.to])}`;
+    : `${quote(impact.nodeId)} ${formatPaintedStatus(impact.status.from, paint)} → ${formatPaintedStatus(impact.status.to, paint)}`;
+
+/** The word the board writes on a card. */
+const formatPaintedStatus = (status: NodeStatus, paint: Paint): string =>
+  paint(STATUS_LABEL[status].toLowerCase(), STATUS_TONE[status]);
 
 /**
  * The deltas worth printing, and only those.
@@ -107,17 +112,6 @@ const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
     ),
   );
 
-/** How bad a status is. A change to a higher rank is a change for the worse. */
-const STATUS_RANK: Record<NodeStatus, number> = {
-  idle: 0,
-  healthy: 0,
-  queueing: 1,
-  limited: 1,
-  shedding: 1,
-  saturated: 2,
-  down: 3,
-};
-
 const formatBold = (text: string): string => `**${text}**`;
 
 const formatTable = ({ figures, statuses }: BoardChange): string[] => {
@@ -130,7 +124,7 @@ const formatTable = ({ figures, statuses }: BoardChange): string[] => {
     ...statuses.map(({ name, from, to }) => [
       toMarkdownName(name),
       STATUS_LABEL[from],
-      STATUS_RANK[to] > STATUS_RANK[from] ? formatBold(STATUS_LABEL[to]) : STATUS_LABEL[to],
+      isWorseStatus(from, to) ? formatBold(STATUS_LABEL[to]) : STATUS_LABEL[to],
     ]),
   ];
   if (rows.length === 0) return [];

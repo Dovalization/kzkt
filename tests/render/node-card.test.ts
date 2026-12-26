@@ -67,6 +67,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   errorRate: 0,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 60, queueingMs: 0, callWaitMs: 20 },
   ...over,
@@ -155,7 +156,11 @@ const UNHEALTHY_CASES: StatusCase[] = [
     nodeState: state({ status: "down", replicas: 0, errorRate: 1 }),
     colourToken: STATUS_COLOUR.down,
   },
-  { name: "failing", nodeState: state({ errorRate: 0.5 }), colourToken: STATUS_COLOUR.saturated },
+  {
+    name: "failing",
+    nodeState: state({ errorRate: 0.5, status: "failing" }),
+    colourToken: STATUS_COLOUR.failing,
+  },
 ];
 
 const QUIET_CASES: { name: string; nodeState: NodeState }[] = [

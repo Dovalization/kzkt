@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
+import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
 import { getNodeDisplayName } from "../design/display-name";
 import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
@@ -6,6 +7,7 @@ import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap }
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -167,7 +169,7 @@ const buildNodeRow = (
   { name, shortId }: RowNames,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
-  isConverged: boolean,
+  unsettled: Unsettled | undefined,
 ): NodeRow => {
   const counts =
     component === undefined ? new Map<InputSource, number>() : countInputs(node, component);
@@ -191,21 +193,21 @@ const buildNodeRow = (
 
   const served = formatRate(state.throughputRps);
   const offered = formatRate(state.offeredRps);
+  // The board blanks the same figures on the same nodes: on a loop that never settles, or waiting on one.
+  const hasEndValues = unsettled === undefined;
   return {
     id: node.id,
     name,
     shortId,
-    // A solve that did not converge says only where the load grows, which is what throughput shows.
-    // Its status, utilisation, p99 and errors would read as figures, and they are not.
-    status: isConverged ? STATUS_LABEL[state.status] : "—",
-    utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
+    status: STATUS_LABEL[state.status],
+    utilisation: component?.archetype === "client" || !hasEndValues ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: isConverged ? formatDuration(state.latencyP99Ms) : "—",
-    errors: isConverged ? formatPct(state.errorRate, 2) : "—",
+    p99: hasEndValues ? formatDuration(state.latencyP99Ms) : "—",
+    errors: formatPct(state.errorRate, 2),
     inputs,
     defaultInputs,
-    tone: isConverged ? STATUS_TONE[state.status] : undefined,
+    tone: STATUS_TONE[state.status],
   };
 };
 
@@ -221,6 +223,7 @@ export const buildNodeRows = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeRow[] => {
   const shortIds = buildShortIds(solved.design.nodes.map((node) => node.id));
+  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.findings);
   return listInFlowOrder(solved.design, solved.workload).map((node) =>
     buildNodeRow(
       node,
@@ -230,7 +233,7 @@ export const buildNodeRows = (
       },
       solved.solution.nodes[node.id],
       components.get(node.componentId),
-      solved.solution.status === "converged",
+      unsettledNodes.get(node.id),
     ),
   );
 };
@@ -444,13 +447,13 @@ export const formatSolvedDesign = (
     paint(solved.path, "dim"),
     paint(design.title, "bold"),
     "",
-    // Before any figure: what follows is the last iteration, not an answer.
+    // Before any figure: some of what follows has no end value.
     ...(isConverged
       ? []
       : [
           paint(
             wrap(
-              `NOT CONVERGED (${solution.status} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
+              `NOT CONVERGED (${solution.status} after ${formatIterations(solution)}). A node on the loop, or waiting on it, shows — where a figure has no end value.`,
               "",
             ),
             "red",

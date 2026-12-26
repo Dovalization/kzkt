@@ -36,6 +36,7 @@ const saturatedState: NodeState = {
   errorRate: 0.5,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "saturated",
   status: "saturated",
   latencyP99BreakdownMs: { serviceMs: 60, queueingMs: 0, callWaitMs: 20 },
 };

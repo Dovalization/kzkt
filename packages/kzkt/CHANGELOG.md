@@ -48,6 +48,12 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The command line says "issue" where it said "finding".** `kzkt check` ends with "4 issues", and
   `kzkt explain` says what an issue means. The exit codes, the rule ids and the SARIF output do not
   change. A script that reads the last line of `kzkt check` must read the new word.
+- **`kzkt solve` and `kzkt diff` give each node one status, the word that the board shows.** A
+  node with 1% errors or more and no limit of its own is "Failing", where it was "Healthy". A node
+  on a loop that does not settle is "Never settles", where it was "—". When a solve does not
+  settle, only the nodes on the loop and the nodes that wait on it show "—", for utilisation and
+  p99, as on the board. The other nodes show their figures. The rules, their issues and the exit
+  codes do not change.
 - **`kzkt solve` names a status as the board does.** It prints "Thread pool full", "Rate limited" and
   "No traffic" for `queueing`, `limited` and `idle`, and each status with a capital letter.
 - **Nine rules have new titles.** The ids do not change, so an `ignore` list keeps its effect, and
