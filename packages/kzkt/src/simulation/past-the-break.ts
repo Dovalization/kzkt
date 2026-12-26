@@ -148,11 +148,29 @@ const toCleanDecimal = (value: number): number => Number(value.toPrecision(12));
 const toSignificantDigits = (value: number, digitCount: number): number =>
   Number(value.toPrecision(digitCount));
 
-/** One significant digit, or two where the first digit is 1: one digit at 1 is a step of 100%. */
-const toBreakDigits = (value: number): number =>
-  toSignificantDigits(value, value.toExponential().startsWith("1") ? 2 : 1);
+/**
+ * The steps of a figure past the break, so that the mark adds at most 12.5% to its error: steps of 1
+ * in the second digit from 1 to 1.9 (≈140), steps of 5 in the second digit from 2 to 4.9 (≈250),
+ * and one digit from 5 to 9 (≈800).
+ */
+const toBreakDigits = (value: number): number => {
+  const [mantissaText = "", exponentText = ""] = value.toExponential().split("e");
+  const leadingDigit = mantissaText.charAt(0);
+  if (leadingDigit === "1") return toSignificantDigits(value, 2);
+  if (leadingDigit >= "5") return toSignificantDigits(value, 1);
 
-/** A latency or a rate past the break, as `toBreakDigits` gives it: 792 is 800, 1,400 stays. */
+  const halfStepMantissa = Math.round(Number(mantissaText) * 2) / 2;
+  return Number(`${String(halfStepMantissa)}e${exponentText}`);
+};
+
+/**
+ * The rate on a meter past the break, to two digits. The meter sets it over the capacity, beside the
+ * utilisation, and a coarser step would make the three disagree.
+ */
+export const toMeterFigure = (value: number): number =>
+  value > 0 && Number.isFinite(value) ? toSignificantDigits(value, 2) : value;
+
+/** A latency or a rate past the break, as `toBreakDigits` gives it: 792 is 800, 246 is 250. */
 export const toPastBreakFigure = (value: number): number =>
   value > 0 && Number.isFinite(value) ? toBreakDigits(value) : value;
 

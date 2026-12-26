@@ -97,6 +97,6 @@ export const WriteChargedStoreAtEightTimes: Story = {
 
     await expect(ledger.state.status).toBe("saturated");
     await expect(ledger.state.utilisation).toBeCloseTo(1.05, 2);
-    await expect(getMeterReading(ledger.state, ledger.nominalRps)).toBe("2.5k / 2.3k rps");
+    await expect(getMeterReading(ledger.state, ledger.nominalRps)).toBe("≈2.5k / 2.3k rps");
   },
 };

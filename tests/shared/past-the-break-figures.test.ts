@@ -26,6 +26,7 @@ describe("a figure past the break", () => {
     [1400, "≈1.4s"],
     [1960, "≈2s"],
     [140, "≈140ms"],
+    [246, "≈250ms"],
   ])("prints a latency of %f ms as %s", (ms, printed) => {
     expect(formatPastBreakLatency(ms)).toBe(printed);
   });
@@ -33,7 +34,7 @@ describe("a figure past the break", () => {
   it.each([
     [0.201, "≈20%"],
     [0.14, "≈14%"],
-    [0.73, "≈70%"],
+    [0.73, "≈75%"],
     [0.95, "≈95%"],
     [0.012, "≈1.2%"],
   ])("prints an error share of %f as %s", (share, printed) => {

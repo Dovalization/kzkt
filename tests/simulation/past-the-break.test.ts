@@ -143,6 +143,10 @@ describe("rounding past the break", () => {
     [140, 140],
     [95, 100],
     [0.53, 0.5],
+    [246, 250],
+    [2380, 2500],
+    [3640, 3500],
+    [4800, 5000],
   ])("rounds the figure %d to %d", (value, rounded) => {
     expect(toPastBreakFigure(value)).toBe(rounded);
   });
@@ -150,12 +154,19 @@ describe("rounding past the break", () => {
   it.each([
     [0.201, 0.2],
     [0.14, 0.14],
-    [0.73, 0.7],
+    [0.73, 0.75],
     [0.95, 0.95],
     [0.996, 0.996],
     [0.012, 0.012],
   ])("rounds the error share %d to %d, on its smaller side", (share, rounded) => {
     expect(toPastBreakShare(share)).toBe(rounded);
+  });
+
+  it("adds at most 12.5% to a figure", () => {
+    const figures = Array.from({ length: 4000 }, (_, index) => 1 + index * 0.0025);
+    const errors = figures.map((figure) => Math.abs(toPastBreakFigure(figure) - figure) / figure);
+
+    expect(Math.max(...errors)).toBeLessThanOrEqual(0.125);
   });
 
   it("leaves no failure and complete failure as they are", () => {

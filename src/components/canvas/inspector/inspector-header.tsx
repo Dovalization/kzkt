@@ -3,7 +3,9 @@
 import { createContext, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { CutText } from "@/components/ui/cut-text";
+import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { TEXT_TONE, type Tone } from "@/shared/lib/colours";
+import { toSpokenFigure } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { NoValue } from "./reading";
@@ -475,6 +477,7 @@ export function CompactHeader({ name, actions, status, readings }: CompactHeader
 
 function CompactFigure({ value, noValueReason, isWords, tone }: CompactFigureProps) {
   const { figure, unit } = splitFigure(value);
+  const spokenFigure = toSpokenFigure(figure);
   if (isWords) return <span className="text-sm text-foreground">{value}</span>;
   if (noValueReason) {
     return (
@@ -489,7 +492,7 @@ function CompactFigure({ value, noValueReason, isWords, tone }: CompactFigurePro
       <span
         className={cn("font-mono text-sm text-foreground tabular-nums", tone && TEXT_TONE[tone])}
       >
-        {figure}
+        <SpokenFigure figure={figure} spokenFigure={spokenFigure} />
       </span>
       {unit && <span className="ml-1 text-xs text-muted-foreground-subtle">{unit}</span>}
     </span>

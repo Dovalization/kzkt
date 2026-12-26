@@ -55,7 +55,7 @@ export const SaysWhatShareIsAnsweredInTheNote: Story = {
         ).toBeInTheDocument(),
       AFTER_THE_SOLVE,
     );
-    await expect(canvas.getByText(/^p99/)).toHaveTextContent(/^p99 \S+$/);
+    await expect(canvas.getByText(/^p99/)).toHaveTextContent(/^p99 ≈[\d.]+m?sabout [\d.]+m?s$/);
   },
 };
 

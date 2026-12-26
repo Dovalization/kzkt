@@ -2,10 +2,12 @@ import {
   formatErrorRate,
   formatErrorRateOf,
   formatLatencyOf,
+  formatMeterPastBreakRps,
   formatRps,
   formatRpsOf,
 } from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+import { toMeterFigure } from "kzkt/simulation/past-the-break";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
@@ -46,7 +48,7 @@ export const getNominalRps = (
 /**
  * The text on a card's meter: the rate that the node works on, against the rate it can take at
  * today's mix of requests. The first over the second is the utilisation, which is the fill, so the
- * two figures and the bar never disagree. The capacity comes from that quotient, because skew and the
+ * two figures and the bar never disagree, past the break too. The capacity comes from that quotient, because skew and the
  * charge of a write both already sit in the utilisation: a skewed store takes less than
  * `replicas × rate`, and a store that charges its writes takes less again.
  *
@@ -57,14 +59,25 @@ export const getNominalRps = (
  */
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   const workedOnRps = state.rateLimit?.conformingRps ?? state.offeredRps;
-  const workedOnText = formatRpsOf(state, workedOnRps);
-  if (nominalRps <= 0) return `${workedOnText} rps`;
+  if (nominalRps <= 0) return `${formatRpsOf(state, workedOnRps)} rps`;
 
   const capacityAtThisMix =
     state.utilisation > 0 && workedOnRps > 0
       ? workedOnRps / state.utilisation
       : nominalRps / (state.skewPenalty ?? 1);
+  const workedOnText = formatMeterRps(state, workedOnRps, capacityAtThisMix);
   return `${workedOnText} / ${formatRps(capacityAtThisMix)} rps`;
+};
+
+/**
+ * The rate a meter works on. Past the break it has two digits, and it stays exact where even two
+ * digits would move the quotient more than three points off the utilisation beside it.
+ */
+const formatMeterRps = (state: NodeState, workedOnRps: number, capacityRps: number): string => {
+  if (!state.isRatePastBreak) return formatRps(workedOnRps);
+
+  const quotientGap = Math.abs((toMeterFigure(workedOnRps) - workedOnRps) / capacityRps);
+  return quotientGap <= 0.03 ? formatMeterPastBreakRps(workedOnRps) : formatRps(workedOnRps);
 };
 
 interface Figure {

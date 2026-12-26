@@ -1,4 +1,4 @@
-import { toPastBreakFigure, toPastBreakShare } from "./past-the-break";
+import { toMeterFigure, toPastBreakFigure, toPastBreakShare } from "./past-the-break";
 
 /**
  * How a system figure is written, so the board and a report of the command line write one value
@@ -232,6 +232,10 @@ export const formatPastBreakErrorRate = (errorRate: number): string => {
 /** A rate past the break, with no tenth that it does not have: "≈6k", "≈1.4k", "≈200". */
 export const formatPastBreakRps = (rps: number): string =>
   `${APPROXIMATE_SIGN}${formatRps(toPastBreakFigure(rps)).replace(/\.0(?=[kM]?$)/, "")}`;
+
+/** The rate on a meter past the break, to two digits: "≈2.4k", "≈13k". */
+export const formatMeterPastBreakRps = (rps: number): string =>
+  `${APPROXIMATE_SIGN}${formatRps(toMeterFigure(rps)).replace(/\.0(?=[kM]?$)/, "")}`;
 
 /** What a node or an edge says about its figures. */
 export interface PastBreakMarks {

@@ -795,6 +795,19 @@ describe("the reading beside a card's meter", () => {
     expect(getMeterReading(ledger, 8000)).toBe("2.5k / 2.3k rps");
   });
 
+  it("gives a rate past the break two digits, so it agrees with the fill beside it", () => {
+    // Order ledger in checkout at 5x sheds above 90%: one digit read "≈2k / 2.4k" on a full bar.
+    const ledger = state({ offeredRps: 2380, utilisation: 0.99, isRatePastBreak: true });
+
+    expect(getMeterReading(ledger, 8000)).toBe("≈2.4k / 2.4k rps");
+  });
+
+  it("keeps a rate past the break exact where two digits would move the fill", () => {
+    const small = state({ offeredRps: 105, utilisation: 1, isRatePastBreak: true });
+
+    expect(getMeterReading(small, 400)).toBe("105 / 105 rps");
+  });
+
   it("leaves out what a rate limit refuses, so the two figures give the fill", () => {
     // One gateway of 15k with a limit of 800: it works on 800 of the 2.0k that it is offered.
     const limited = state({
