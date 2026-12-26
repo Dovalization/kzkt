@@ -124,7 +124,7 @@ export function TrafficBar() {
   return (
     <header className="traffic-bar @container border-b border-border bg-card">
       <div
-        className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2", CLOSE_GAP_COLUMN)}
+        className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2", CLOSE_GAP_COLUMN)}
       >
         {/* Flow, not traffic — the numbers do not change when this is off, so
           the icon is a transport control and never reads as a stop button for
