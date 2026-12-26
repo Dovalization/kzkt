@@ -26,6 +26,7 @@ type Statuses = Record<string, NodeStatus>;
 
 const summarise = (statuses: Statuses): RungSummary => ({
   status: "converged",
+  errorRate: 0,
   nodes: Object.fromEntries(
     Object.entries(statuses).map(([nodeId, status]) => [
       nodeId,
@@ -67,6 +68,27 @@ const expectOneWayBounds = (readings: readonly Map<string, HeadroomRange>[]) => 
 const HEALTHY: Statuses = { a: "healthy", b: "healthy" };
 
 describe("the headroom range while a ladder runs", () => {
+  it("waits for the storm solve of a retried design, and counts a retry storm that breaks", () => {
+    // `a` holds from the calm start at each rung up to 3. At 2 the storm solve is a retry storm,
+    // with `a` full: the board shows it full at 2.
+    const retried = (summary: RungSummary): RungSummary => ({ ...summary, onsetTryShare: 0.01 });
+    const rungs = TRAFFIC_LADDER.map((rung): [LadderSolve, RungSummary] => [
+      { trafficFactor: rung, from: "calm" },
+      retried(summarise(rung < 3 ? HEALTHY : { a: "saturated", b: "healthy" })),
+    ]);
+    const storms = [1, 1.5, 2].map((rung): [LadderSolve, RungSummary] => [
+      { trafficFactor: rung, from: "storm" },
+      rung === 2
+        ? { ...summarise({ a: "saturated", b: "healthy" }), errorRate: 0.9 }
+        : summarise(HEALTHY),
+    ]);
+
+    const readings = listRangesInTurn([...rungs, ...storms]);
+    expectOneWayBounds(readings);
+    expect(readings[rungs.length - 1]?.get("a")?.lowerFactor).toBe(0);
+    expect(readings.at(-1)?.get("a")).toEqual({ lowerFactor: 1.5, upperFactor: 2 });
+  });
+
   it("does not move the lower bound back when a step below a held rung fails", () => {
     // `a` holds at 3 and at 4. `b` first breaks at 4, so the ladder asks for the steps between
     // 3 and 4, and `a` breaks at 3.5. Held at every rung up to 4 is not proof of 4.

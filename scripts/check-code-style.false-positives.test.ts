@@ -1182,8 +1182,8 @@ describe("BD005 — the plain solve outside the ladder", () => {
     );
     writeRepoFile(
       repoRoot,
-      "src/components/canvas/solve-protocol.ts",
-      'import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";',
+      "packages/kzkt/src/simulation/traffic-sweep.ts",
+      'import { solve, solveWithRetryStorm } from "./solver";',
     );
     writeRepoFile(
       repoRoot,

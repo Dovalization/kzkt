@@ -177,12 +177,9 @@ const JSON_BOUNDARY_MODULES = new Set<string>([
 /**
  * The modules that may call the plain `solve`. Each other module calls `solveWithRetryStorm`, which
  * gives the state that a person reads. The ladder asks for one start on purpose and reads the two
- * starts together.
+ * starts together, with the same test.
  */
-const PLAIN_SOLVE_MODULES = new Set<string>([
-  "packages/kzkt/src/simulation/traffic-sweep.ts",
-  "src/components/canvas/solve-protocol.ts",
-]);
+const PLAIN_SOLVE_MODULES = new Set<string>(["packages/kzkt/src/simulation/traffic-sweep.ts"]);
 
 function plainSolveImportFindings(file: SourceFile): Finding[] {
   const isAllowed =

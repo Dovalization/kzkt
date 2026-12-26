@@ -1,8 +1,8 @@
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
 import { findBlastRadius } from "kzkt/simulation/blast-radius";
 import { findRefusingWithoutCaches } from "kzkt/simulation/rules/empty-caches";
-import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
-import { type RungSummary, summariseRung } from "kzkt/simulation/traffic-sweep";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
+import { type RungSummary, solveRung } from "kzkt/simulation/traffic-sweep";
 
 import { components } from "./registry";
 
@@ -92,7 +92,7 @@ export const answer = (request: SolveRequest): SolveReply => {
       return {
         id: request.id,
         kind: "rung",
-        summary: summariseRung(solve(request.input, { components, from: request.from })),
+        summary: solveRung(request.input, components, request.from),
       };
     case "system": {
       const { system, status } = solveWithRetryStorm(request.input, {

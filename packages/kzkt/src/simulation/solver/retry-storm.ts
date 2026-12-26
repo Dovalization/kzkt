@@ -251,6 +251,34 @@ const findLikeliestOnset = (
 };
 
 /**
+ * The share of its tries at which the likeliest retried call leaves the calm state, read from the
+ * calm solve. Absent where no call retries, and zero where no call can leave the calm state.
+ */
+export const findOnsetTryShare = (
+  design: Design,
+  components: SolveOptions["components"],
+  calm: SolveResult,
+): number | undefined =>
+  design.edges.some((edge) => getMostAttempts(edge) >= 2)
+    ? (findLikeliestOnset(design, components, calm)?.shareOfTries ?? 0)
+    : undefined;
+
+/** The two states, read from the error rate of each and the onset share: the one test of a storm. */
+export const readRetryStormState = ({
+  calmErrorRate,
+  stormErrorRate,
+  onsetTryShare,
+}: {
+  calmErrorRate: number;
+  stormErrorRate: number;
+  onsetTryShare: number | undefined;
+}): "calm" | "fails-in-a-burst" | "retry-storm" => {
+  if (onsetTryShare === undefined || stormErrorRate - calmErrorRate < TWO_STATES_ERROR_RATE_GAP)
+    return "calm";
+  return onsetTryShare >= TIPPING_SHARE_OF_TRIES ? "retry-storm" : "fails-in-a-burst";
+};
+
+/**
  * Marks the call that can start a storm, or each retried call where none is named. In a storm, its
  * target shows the storm as its status, and the figures of the whole design are past the break. A
  * target that keeps up in the calm state is held full by the storm alone.
@@ -314,11 +342,15 @@ export function solveWithRetryStorm(
   if (!canTip && !shouldCheckBurst) return { ...calm, retryStorm: { state: "calm-or-burst" } };
 
   const storm = solve(input, { ...options, from: "storm" });
-  if (storm.system.errorRate - calm.system.errorRate < TWO_STATES_ERROR_RATE_GAP)
-    return { ...calm, retryStorm: { state: "calm" } };
+  const state = readRetryStormState({
+    calmErrorRate: calm.system.errorRate,
+    stormErrorRate: storm.system.errorRate,
+    onsetTryShare: onset?.shareOfTries ?? 0,
+  });
+  if (state === "calm") return { ...calm, retryStorm: { state: "calm" } };
 
   const edgeId = onset === undefined ? {} : { edgeId: onset.edgeId };
-  return canTip
+  return state === "retry-storm"
     ? markStorm(input.design, storm, calm, {
         state: "retry-storm",
         ...edgeId,
