@@ -5,6 +5,12 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt explain` has one list.** The issues that had their own list "from the solver" are in it,
+  and it now explains `file.unread-key`, `file.unknown-entry` and `kzkt.unreadable`.
+- **`ignore` takes more than the ids of rules.** It also takes the id of an issue of the solver or of
+  a note about a file, where that one can be switched off. Before, `kzkt check` stopped with an error.
+  "Load never settles", "Figures keep moving", "Synchronous cycle with no timeout", "Traffic that
+  enters nowhere" and a file that cannot be read cannot be switched off, and the command says why.
 - **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
   exact" is a note. It fires where each load, latency and error share of each node moved by 1% or
   less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was

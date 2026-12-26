@@ -22,6 +22,7 @@ import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
+import { FILE_ISSUES } from "./file-issues";
 import { formatRenameNotice, formatRetiredNotice, resolveIgnoredRules } from "./ignored-rules";
 import {
   withoutWorkflowCommands,
@@ -281,6 +282,34 @@ const toFormat = (flags: Args["flags"]): ReportFormat => {
 
 class UsageError extends Error {}
 
+const NO_END_VALUE = "the figures have no end value";
+
+/** Why each issue that cannot be switched off stays on. */
+const REASONS_TO_STAY_ON: Readonly<Record<string, string>> = {
+  "solve.did-not-converge": NO_END_VALUE,
+  "solve.oscillates": NO_END_VALUE,
+  "solve.sync-cycle-latency-unbounded": NO_END_VALUE,
+  "solve.request-class-source-missing": "the figures leave its traffic out",
+  "kzkt.unreadable": "the file has no other result",
+};
+
+const assertCanSwitchOff = (ids: readonly string[]): void => {
+  const id = ids.find((each) => Object.hasOwn(REASONS_TO_STAY_ON, each));
+  if (id === undefined) return;
+  throw new UsageError(
+    `${CONFIG_FILE}: "${id}" cannot be switched off: ${REASONS_TO_STAY_ON[id] ?? ""}.`,
+  );
+};
+
+/** The ids that the `ignore` list of the config file can name. */
+const listSwitchableIds = (): ReadonlySet<string> =>
+  new Set([
+    ...RULES.map((rule) => rule.id),
+    ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]
+      .filter((issue) => issue.isSwitchable)
+      .map((issue) => issue.ruleId),
+  ]);
+
 const runCheck = (
   root: string,
   args: Args,
@@ -310,10 +339,11 @@ const runCheck = (
     notices,
   } = resolveIgnoredRules(
     config.ignore ?? [],
-    new Set(RULES.map((rule) => rule.id)),
+    listSwitchableIds(),
     RENAMED_RULE_IDS,
     RETIRED_RULE_IDS,
   );
+  assertCanSwitchOff(unknownIds);
   if (unknownIds.length > 0) {
     throw new UsageError(
       `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
@@ -606,7 +636,7 @@ export function run(
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
+      const text = explainText(id, RULES, [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES], paint);
       if (text === undefined) {
         throw new UsageError(
           `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,

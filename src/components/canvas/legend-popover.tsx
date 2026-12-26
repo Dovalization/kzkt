@@ -60,7 +60,7 @@ const MOVING_MEANING =
   "Traffic flows on this edge. It turns amber or red when retries or failures show.";
 const ERROR_MEANING = "A rule found a serious problem.";
 const WARNING_MEANING = "A rule found a risk or a limit worth a look.";
-const NOTE_MEANING = "A rule asks a question that only you can answer.";
+const NOTE_MEANING = "Worth knowing. It may need no change.";
 
 const NODE_COLUMN = "w-4.5";
 const EDGE_COLUMN = "w-10";

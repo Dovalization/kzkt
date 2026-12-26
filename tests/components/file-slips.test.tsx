@@ -1,8 +1,8 @@
 import "fake-indexeddb/auto";
 
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,11 +17,13 @@ const router = {
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { SLIP_TEXTS } from "kzkt/design/format/slips";
 import { parseDesignText } from "kzkt/design/format/text";
 import { readFileSync } from "node:fs";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
+import { IssuesPanel } from "@/components/canvas/issues-panel";
 import { toast, Toaster } from "@/components/ui/toast";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -52,7 +54,8 @@ function Probe() {
   return null;
 }
 
-const openFile = async (text: string) => {
+/** `beside` is a part of the app that the test reads, on the same board. */
+const openFile = async (text: string, beside: ReactNode = null) => {
   const home: RepositoryHome = {
     repositoryId: "local-slips",
     workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
@@ -75,6 +78,7 @@ const openFile = async (text: string) => {
     <>
       <CanvasProviders scene={{ ...scene }}>
         <Probe />
+        {beside}
       </CanvasProviders>
       <Toaster />
     </>
@@ -186,6 +190,93 @@ describe("more than one", () => {
     expect(edgeTimeouts(store)).toEqual([200]);
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
     expect(within(dialog).getByText("colour: red")).toBeInTheDocument();
+  });
+});
+
+const openWithIssues = async (text: string) => await openFile(text, <IssuesPanel />);
+const findFileGroup = async () => await screen.findByRole("region", { name: "File" });
+const queryFileGroup = () => screen.queryByRole("region", { name: "File" });
+
+describe("the group File in Issues", () => {
+  it("lists a line of the file, and its button takes the line out of the group", async () => {
+    const user = userEvent.setup();
+    const { store } = await openWithIssues(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+
+    const group = await findFileGroup();
+    expect(group).toHaveTextContent("“timeout” has no effect");
+
+    await user.click(
+      within(group).getByRole("button", { name: "Use timeoutMs for “timeout” has no effect" }),
+    );
+    expect(edgeTimeouts(store)).toEqual([200]);
+    expect(queryFileGroup()).not.toBeInTheDocument();
+  });
+
+  it("says what is wrong, why and how to fix it, with the line and its button", async () => {
+    const user = userEvent.setup();
+    const { store } = await openFile(
+      swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`),
+      <IssuesPanel />,
+    );
+
+    await user.click(
+      within(await findFileGroup()).getByRole("button", {
+        name: "Why “timeout” has no effect",
+      }),
+    );
+    // The message at open is a dialog too, so this one is found by its heading.
+    const heading = await screen.findByRole("heading", { name: "What it means" });
+    const explanation = heading.closest<HTMLElement>("[role=dialog]");
+    if (!explanation) throw new Error("The explanation is not in a dialog.");
+    expect(explanation).toHaveTextContent("Did you mean timeoutMs?");
+    expect(explanation).toHaveTextContent("timeout: 200");
+    expect(explanation).toHaveTextContent(SLIP_TEXTS["unread-key"].howToFix);
+
+    await user.click(within(explanation).getByRole("button", { name: "Use timeoutMs" }));
+    expect(edgeTimeouts(store)).toEqual([200]);
+  });
+
+  it("drops a line with nothing to offer once a change writes the file without it", async () => {
+    const { store } = await openWithIssues(swap(TEMPLATE, NODE, `${NODE}    colour: red\n`));
+    expect(await findFileGroup()).toHaveTextContent("“colour” has no effect");
+
+    const [node] = store.getState().design.nodes;
+    if (!node) throw new Error("The design has no node.");
+    act(() => {
+      store
+        .getState()
+        .dispatch({ op: "setNodeLabel", nodeId: node.id, label: "Renamed" }, "rename");
+    });
+
+    await waitFor(() => {
+      expect(queryFileGroup()).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps a line that the board can still take, also after a change", async () => {
+    const { store } = await openWithIssues(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+    await findFileGroup();
+
+    const [node] = store.getState().design.nodes;
+    if (!node) throw new Error("The design has no node.");
+    act(() => {
+      store
+        .getState()
+        .dispatch({ op: "setNodeLabel", nodeId: node.id, label: "Renamed" }, "rename");
+    });
+
+    expect(queryFileGroup()).toHaveTextContent("“timeout” has no effect");
+  });
+
+  it("lists a request that enters nowhere until it has an entry point", async () => {
+    const user = userEvent.setup();
+    await openWithIssues(swap(TEMPLATE, ENTRY, ENTRY.replace("client", "clint")));
+
+    const group = await findFileGroup();
+    await user.click(within(group).getByRole("button", { name: "Why buy has no entry point" }));
+    await user.click(await screen.findByRole("combobox", { name: "Entry point of Buy" }));
+    await user.click(await screen.findByRole("option", { name: "Load balancer" }));
+    expect(queryFileGroup()).not.toBeInTheDocument();
   });
 });
 

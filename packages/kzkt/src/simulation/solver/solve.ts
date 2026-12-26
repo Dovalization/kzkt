@@ -496,6 +496,8 @@ interface SolveFacts {
 
 interface SolveFinding {
   ruleId: string;
+  /** Whether a config file can stop it from blocking a build. */
+  isSwitchable: boolean;
   severity: Severity;
   title: string;
   /**
@@ -600,6 +602,7 @@ const isStalled = ({ flow }: SolveFacts): boolean =>
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.did-not-converge",
+    isSwitchable: false,
     severity: "error",
     title: "Load never settles",
     message: (facts) => `${describeGrowth(facts)}${formatWorstClause(facts)}`,
@@ -612,6 +615,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.request-class-source-missing",
+    isSwitchable: false,
     severity: "error",
     title: "Traffic that enters nowhere",
     message: ({ unreachedRequestClassIds }) =>
@@ -625,6 +629,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.unknown-request-class",
+    isSwitchable: true,
     severity: "warn",
     title: "Request class not declared",
     message: ({ unknownRequestClassValues }) =>
@@ -642,6 +647,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.oscillates",
+    isSwitchable: false,
     severity: "error",
     title: "Figures keep moving",
     message: ({ lastIterations, getNodeName }) => describeMovement(lastIterations, getNodeName),
@@ -658,6 +664,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.still-converging",
+    isSwitchable: true,
     severity: "info",
     title: "Figures close, not exact",
     message: () => "The figures still moved by 1% or less at the end.",
@@ -668,6 +675,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.sync-cycle-latency-unbounded",
+    isSwitchable: false,
     severity: "error",
     title: "Synchronous cycle with no timeout",
     // Nothing to quote: the subjects ARE the answer, and a number would be the
@@ -683,6 +691,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.value-out-of-range",
+    isSwitchable: true,
     severity: "warn",
     title: "Value outside its range",
     message: ({ boundedValues }) =>
@@ -735,8 +744,9 @@ const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubj
 
 /** What each of the solver's own findings is, with no solve: `kzkt explain` reads it. */
 export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
-  ({ ruleId, severity, title, meaning, howToFix }) => ({
+  ({ ruleId, isSwitchable, severity, title, meaning, howToFix }) => ({
     ruleId,
+    isSwitchable,
     severity,
     title,
     meaning,
