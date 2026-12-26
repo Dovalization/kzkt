@@ -1,0 +1,28 @@
+schema: kzkt/rule@1
+id: circuit-breaker.open
+introducedIn: "0.4.0"
+severity: warn
+explainsFailures: true
+title: Open breaker refuses calls
+
+message: >-
+  This call has a breaker that is open for a share of the time, and it refuses
+  each call then.
+
+meaning: >-
+  The figures show the system while the breaker is open.
+
+howToFix: >-
+  Set the open share to 0 to see the system with the breaker closed.
+
+match:
+  kind: edge
+  where:
+    edge:
+      breakerOpenShare: { gte: 0.01 }
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded

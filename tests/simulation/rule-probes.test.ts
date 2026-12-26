@@ -335,6 +335,16 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "a timeout of 200 ms",
   },
   {
+    ruleId: "circuit-breaker.open",
+    fires: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      circuitBreaker: { openShare: 0.5 },
+    }),
+    nearMiss: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      circuitBreaker: { openShare: 0 },
+    }),
+    nearMissLabel: "a breaker that is closed",
+  },
+  {
     ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),

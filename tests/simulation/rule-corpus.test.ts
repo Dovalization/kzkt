@@ -448,6 +448,18 @@ const CASES: RuleCase[] = [
     repaired: { design: chain(6, 3, { timeoutMs: 200 }), trafficFactor: 1 },
   },
   {
+    ruleId: "circuit-breaker.open",
+    repair: "close the breaker",
+    trips: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0.5 } }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0 } }),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "retry.without-timeout",
     repair: "bound the wait with a timeout",
     trips: { design: chain(6, 4, { retry: { attempts: 3 } }), trafficFactor: 1 },
@@ -857,8 +869,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships thirty rules, not sixty", () => {
-    expect(RULES).toHaveLength(30);
+  it("ships thirty-one rules, not sixty", () => {
+    expect(RULES).toHaveLength(31);
   });
 
   it("tests every rule it ships", () => {
