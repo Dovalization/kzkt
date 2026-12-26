@@ -22,6 +22,7 @@ import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
+import { FILE_ISSUES } from "./file-issues";
 import { formatRenameNotice, formatRetiredNotice, resolveIgnoredRules } from "./ignored-rules";
 import {
   withoutWorkflowCommands,
@@ -606,7 +607,7 @@ export function run(
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
+      const text = explainText(id, RULES, [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES], paint);
       if (text === undefined) {
         throw new UsageError(
           `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,

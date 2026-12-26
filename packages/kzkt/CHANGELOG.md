@@ -5,6 +5,8 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt explain` has one list.** The issues that had their own list "from the solver" are in it,
+  and it now explains `file.unread-key`, `file.unknown-entry` and `kzkt.unreadable`.
 - **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
   exact" is a note. It fires where each load, latency and error share of each node moved by 1% or
   less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was

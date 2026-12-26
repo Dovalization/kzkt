@@ -7,7 +7,8 @@ import type { Fix, Rule, Severity } from "kzkt/registry/rule";
  * has no app open. The same two texts the board shows when they ask why.
  */
 
-export interface SolverFindingText {
+/** The texts of an issue that no rule file declares. */
+export interface IssueText {
   ruleId: string;
   severity: Severity;
   title: string;
@@ -31,15 +32,9 @@ const formatExplanation = (
 ];
 
 /** The id, then the title in bold and the severity in its colour. */
-const formatHeading = (
-  id: string,
-  title: string,
-  severity: Severity,
-  kind: string,
-  paint: Paint,
-) => [
+const formatHeading = (id: string, title: string, severity: Severity, paint: Paint) => [
   paint(id, "dim"),
-  `${paint(title, "bold")} (${paint(SEVERITY_WORD[severity], SEVERITY_TONE[severity])}, ${kind})`,
+  `${paint(title, "bold")} (${paint(SEVERITY_WORD[severity], SEVERITY_TONE[severity])})`,
 ];
 
 const FIX_SENTENCES = {
@@ -65,7 +60,7 @@ const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
 
 const formatRuleText = (rule: Rule, paint: Paint): string =>
   [
-    ...formatHeading(rule.id, rule.title, rule.severity, "a rule", paint),
+    ...formatHeading(rule.id, rule.title, rule.severity, paint),
     "",
     ...formatExplanation(rule, paint),
     ...(rule.fix === undefined
@@ -75,22 +70,20 @@ const formatRuleText = (rule: Rule, paint: Paint): string =>
     ...(rule.introducedIn === undefined ? [] : ["", `New in kzkt ${rule.introducedIn}.`]),
   ].join("\n");
 
-const formatSolverText = (finding: SolverFindingText, paint: Paint): string =>
+const formatIssueText = (issue: IssueText, paint: Paint): string =>
   [
-    ...formatHeading(finding.ruleId, finding.title, finding.severity, "from the solver", paint),
+    ...formatHeading(issue.ruleId, issue.title, issue.severity, paint),
     "",
-    ...formatExplanation(finding, paint),
+    ...formatExplanation(issue, paint),
   ].join("\n");
 
 const formatListing = (
   rules: readonly Rule[],
-  solverFindings: readonly SolverFindingText[],
+  issues: readonly IssueText[],
   paint: Paint,
 ): string => {
-  const idWidth = Math.max(
-    ...rules.map((rule) => rule.id.length),
-    ...solverFindings.map((finding) => finding.ruleId.length),
-  );
+  const entries = [...rules.map((rule) => ({ ...rule, ruleId: rule.id })), ...issues];
+  const idWidth = Math.max(...entries.map((entry) => entry.ruleId.length));
   // A long title wraps under its own column, so the ids stay a column a reader can scan.
   const titleColumn = " ".repeat(2 + idWidth + 1 + 5 + 2);
   const formatLine = (id: string, severity: Severity, title: string) =>
@@ -101,14 +94,9 @@ const formatListing = (
     );
   return [
     paint("Rules", "bold"),
-    ...[...rules]
-      .sort((one, other) => one.id.localeCompare(other.id))
-      .map((rule) => formatLine(rule.id, rule.severity, rule.title)),
-    "",
-    paint("From the solver", "bold"),
-    ...[...solverFindings]
+    ...entries
       .sort((one, other) => one.ruleId.localeCompare(other.ruleId))
-      .map((finding) => formatLine(finding.ruleId, finding.severity, finding.title)),
+      .map((entry) => formatLine(entry.ruleId, entry.severity, entry.title)),
     "",
     "kzkt explain <id> says what one of them means.",
   ].join("\n");
@@ -118,14 +106,14 @@ const formatListing = (
 export const explainText = (
   id: string | undefined,
   rules: readonly Rule[],
-  solverFindings: readonly SolverFindingText[],
+  issues: readonly IssueText[],
   paint: Paint = plain,
 ): string | undefined => {
-  if (id === undefined) return `${formatListing(rules, solverFindings, paint)}\n`;
+  if (id === undefined) return `${formatListing(rules, issues, paint)}\n`;
 
   const rule = rules.find((each) => each.id === id);
   if (rule !== undefined) return `${formatRuleText(rule, paint)}\n`;
 
-  const finding = solverFindings.find((each) => each.ruleId === id);
-  return finding === undefined ? undefined : `${formatSolverText(finding, paint)}\n`;
+  const issue = issues.find((each) => each.ruleId === id);
+  return issue === undefined ? undefined : `${formatIssueText(issue, paint)}\n`;
 };
