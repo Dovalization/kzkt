@@ -4,7 +4,8 @@
 design can say, and to `docs/reference/GLOSSARY.md` for the name of each domain term.
 
 **How accurate is it?** No real system was available to measure against. Each error in this
-document is the difference from an exact formula or from an event simulation of our own (§9, §10).
+document is the difference from an exact formula or from an event simulation of our own. §9 and
+§10 describe the one in the repository. Where a figure comes from a second one, the text says so.
 The table of §10.2 gives the known error of each figure. §8 lists the known defects.
 
 Every choice below names its reason and where the evidence lives, so that a number on the board can
@@ -896,8 +897,9 @@ calm state, a caller that needs no burst check gets the calm solve alone, with t
 
 The ladder reads the state with the same function. Where the board shows a storm that breaks a node
 below the first calm break, the break is there. The solver calls 234 designs a retry storm. In 20 of
-them, the event simulation showed less than 1% failed requests and no storm that lasts. The edge case
-is a timeout close to the time that the target needs to empty its queue. Item 66 of §8.
+them, a second event simulation, which is not in the repository, showed less than 1% failed requests
+and no storm that lasts. The edge case is a timeout close to the time that the target needs to empty
+its queue. Item 66 of §8.
 
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
@@ -1054,8 +1056,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 66 items, 29 have a repair, and the repair of item 12 was
-declined. The other 36 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+signed off before it lands. Of the 70 items, 29 have a repair, and the repair of item 12 was
+declined. The other 40 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
 sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
 forms.
 
@@ -1700,11 +1702,76 @@ probes and the prototypes are kept outside the repository.
     The headroom panel reads the storm solve, so it can show a worse state than the system holds.
     The direction is safe. Found on 2026-12-21, against the event simulation. Open.
 
-66. At the edge, the board shows a retry storm where the event simulation does not always fail — §4.
-    A small server runs at 95%, and its queue empties in about the time of the timeout of the call
-    into it. The board shows "Retry storm", and 100% of the requests fail. The solver calls 234
-    designs a retry storm. In 20 of them, the event simulation showed less than 1% failed requests
-    and no storm that lasts. The item, found on 2026-12-26, is open, and its direction is safe.
+66. At the edge, the board shows a retry storm where a simulation does not always fail — §4. A small
+    server runs at 95%, and its queue empties in about the time of the timeout of the call into it.
+    The board shows "Retry storm", and 100% of the requests fail. The solver calls 234 designs a
+    retry storm. In 20 of them, a second event simulation, which is not in the repository, showed
+    less than 1% failed requests and no storm that lasts. That simulation is written separately from
+    the one of §9, with its own code, and it can make a surge in the traffic. The item, found on
+    2026-12-26, is open, and its direction is safe.
+
+67. A node with a short queue refuses too little where its calls hold its threads — §1.7. Take an
+    app server with 2 threads, no queue and a `shedAbove` of 1, which calls a second app server.
+    Its own work takes 5 ms at the p50 and 15 ms at the p99. The work of the second server takes
+    40 ms and 120 ms at the same two points.
+
+    At 32 rps the event simulation refuses 33.2% of the requests at the first server, in 5 seeds of
+    2,000 s. The board shows that server as healthy, and it fails 0.12% of the requests. With a
+    queue of 8 places, at 38 rps, the event simulation refuses 4.6%, and the board fails 0.10%.
+
+    The cause is not traced. No design on the board meets this today. A component with a thread pool
+    has a queue of 256 places or more, or 4,096 threads or more. Only the Message queue has a
+    setting for its queue, and it has none for its threads. A design file that sets a queue on
+    another component has no effect, and no import sets one. The direction is not safe. Found on
+    2026-12-26, against the event simulation. Open.
+
+68. A node with a shallow buffer and a measured service time reads its wait low near its rate —
+    §2.1. Take one replica with 1 server, 1 thread, a queue of 20 and a measured pair with a p99 of
+    5 times the p50. The mean work is 20 ms. The mean of the board is that of the log-normal through
+    its p50 and its p99. The simulation here is a second event simulation, which is not in the
+    repository, with 3 seeds of 200,000 requests.
+
+    | Load | Mean time, simulation | Mean time, board | Error | Refused, simulation | Refused, board |
+    | ---: | --------------------: | ---------------: | ----: | ------------------: | -------------: |
+    | 0.90 |              133.8 ms |         135.4 ms |   +1% |                0.8% |           1.2% |
+    | 0.95 |              172.1 ms |         152.3 ms |  −12% |                1.8% |           2.5% |
+    | 0.99 |              207.8 ms |         164.4 ms |  −21% |                3.2% |           4.1% |
+
+    A queue of 5 gives −11% to −17%. With 4 servers and a queue of 5 the largest error is −8%, and
+    with 16 servers it is −3%. A narrow pair, with a p99 of 1.5 times the p50, reads at most 12%
+    low. At a load of 0.9 and a queue of 20, that pair reads 30% high. With no measured pair, the
+    largest error in these cases is −11%. The refused share of the board is high in each case, which
+    is the safe direction. A low time is not. The cause is not traced. No design on the board meets
+    this at so few servers, for the reason that item 67 gives. Found on 2026-12-26. Open.
+
+69. A retry budget can leave short storms that the solver does not show — §3.3. Take 4 app servers
+    that call one SQL store of 4,000 rps, with a timeout of 16 ms and 3 attempts. At 3,000 rps with
+    a retry budget of 0.2, the board fails 0.14% of the requests, from a calm start and from a
+    storm.
+
+    A second event simulation, which is not in the repository, fails 12.5% with a budget that counts
+    the last 10 s. With a budget that counts the last second, it fails 10.0%. It goes into a storm
+    and out of it. In 120 s it has 13 to 17 storms, each about 0.9 s long, and between them it fails
+    0.25%. The solver looks for one steady state, and this system does not stay in one.
+
+    With a budget of 0.1, the board fails 0.57% and that simulation 1.3%. In these runs the store
+    refuses work only when its queue is full. With a store that refuses above its `shedAbove`, that
+    simulation fails 13.5% at a budget of 0.2. The direction is not safe. Found on 2026-12-26. Open.
+
+70. The solve from a storm can return to calm where a store with no shed threshold does not — §4.
+    Take `checkout.fan-out` with four changes. Orders are 65% of the traffic and the order history
+    is 35%. No node has an autoscaler. The Checkout API has a timeout of 36 ms on its call to the
+    Order records, and of 208 ms on its call to the Order ledger.
+
+    At its own traffic the board fails 0.06% of the requests from the two starts, so it shows no
+    warning. In a second event simulation, which is not in the repository, 4 times the traffic for
+    6.9 s starts a storm. After it, 65% of the requests fail, in 3 of 3 runs. At 0.9 times the
+    traffic the solve from a storm fails 65.8%, and the board warns that a burst can start a storm.
+    There, 2 of 3 runs stay in the storm, and one leaves it.
+
+    In these runs a store refuses work only when its queue is full. With a store that refuses above
+    its `shedAbove`, as the board assumes, each run leaves the storm. The direction is not safe.
+    Found on 2026-12-26. Open.
 
 ---
 
