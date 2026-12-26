@@ -658,7 +658,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.still-converging",
-    severity: "warn",
+    severity: "info",
     title: "Figures close, not exact",
     message: () => "The figures still moved by 1% or less at the end.",
     meaning: "You can use them. They are close to the final value, but not exact.",

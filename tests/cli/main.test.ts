@@ -92,7 +92,7 @@ describe("kzkt check", () => {
 
     expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
     expect(written().replaceAll(/\n */g, " ")).toMatch(
-      /info {3}A key that has no effect \(file\.unread-key\) infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\?/,
+      /note {3}A key that has no effect \(file\.unread-key\) infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\?/,
     );
 
     output.length = 0;

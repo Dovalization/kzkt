@@ -4,7 +4,16 @@ import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
 import { getNodeDisplayName } from "../design/display-name";
-import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
+import {
+  type Paint,
+  plain,
+  SEVERITY_TONE,
+  SEVERITY_WORD,
+  STATUS_TONE,
+  type Tone,
+  WIDTH,
+  wrap,
+} from "./terminal";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -395,9 +404,9 @@ const UNSETTLED_FINDINGS = new Set([
 const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
   findings.map((finding) =>
     wrap(
-      `${paint(finding.severity, SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
+      `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
       "  ",
-      " ".repeat(2 + finding.severity.length + 2),
+      " ".repeat(2 + SEVERITY_WORD[finding.severity].length + 2),
     ),
   );
 
