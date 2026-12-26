@@ -1,6 +1,6 @@
 import { isConverged } from "kzkt/simulation/output";
 
-import { solve } from "./solver";
+import { solve, solveWithRetryStorm } from "./solver";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -419,9 +419,9 @@ export const findHighestHoldingRps = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): number => {
   const holdsAt = (rps: number): boolean => {
-    const solution = solve(
+    const solution = solveWithRetryStorm(
       { ...input, workload: { ...input.workload, rps }, trafficFactor: 1 },
-      { components },
+      { components, shouldCheckBurst: false },
     );
 
     return (

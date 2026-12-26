@@ -174,6 +174,47 @@ const JSON_BOUNDARY_MODULES = new Set<string>([
  * `CLAUDE.md` records about a glob that matches nothing, inside the checker
  * that exists to catch it. `BD003` below is the guard that stops it recurring.
  */
+/**
+ * The modules that may call the plain `solve`. Each other module calls `solveWithRetryStorm`, which
+ * gives the state that a person reads. The ladder asks for one start on purpose and reads the two
+ * starts together.
+ */
+const PLAIN_SOLVE_MODULES = new Set<string>([
+  "packages/kzkt/src/simulation/traffic-sweep.ts",
+  "src/components/canvas/solve-protocol.ts",
+]);
+
+function plainSolveImportFindings(file: SourceFile): Finding[] {
+  const isAllowed =
+    PLAIN_SOLVE_MODULES.has(file.path) ||
+    file.path.startsWith("packages/kzkt/src/simulation/solver/") ||
+    isTestOrStoryFile(file);
+  if (isAllowed) return [];
+
+  return walkAst(file).flatMap((node) => {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return [];
+    const isSolverModule = /(?:^|\/)solver(?:\/index)?$/.test(node.moduleSpecifier.text);
+    const bindings = node.importClause?.namedBindings;
+    const importsPlainSolve =
+      isSolverModule &&
+      bindings !== undefined &&
+      ts.isNamedImports(bindings) &&
+      bindings.elements.some((element) => (element.propertyName ?? element.name).text === "solve");
+    if (!importsPlainSolve) return [];
+
+    return [
+      finding({
+        ruleId: "BD005",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message:
+          "Call `solveWithRetryStorm`: it gives the state that a person reads, a retry storm included. Only the ladder calls the plain `solve`.",
+      }),
+    ];
+  });
+}
+
 /** The one module that reads `process.env`. Each other module destructures its `env`. */
 const ENV_MODULE = "src/shared/infra/env.ts";
 
@@ -3474,6 +3515,12 @@ const boundaryRules: Rule[] = [
     run: ({ sourceFiles }) => sourceFiles.flatMap(environmentReadFindings),
   },
   {
+    id: "BD005",
+    family: "BD",
+    description: "Only the ladder calls the plain solve.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(plainSolveImportFindings),
+  },
+  {
     id: "BD003",
     family: "BD",
     description: "The path allow-lists above name files that exist.",
@@ -3488,7 +3535,7 @@ const boundaryRules: Rule[] = [
      * Both sets, because they fail the same way for the same reason.
      */
     run: ({ repoRoot }) =>
-      [...SERVER_ONLY_MODULES, ...JSON_BOUNDARY_MODULES, ENV_MODULE]
+      [...SERVER_ONLY_MODULES, ...JSON_BOUNDARY_MODULES, ...PLAIN_SOLVE_MODULES, ENV_MODULE]
         .filter((listed) => {
           /*
            * The filesystem rather than `sourceFiles`, which walks `src` and

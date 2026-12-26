@@ -6,7 +6,7 @@ import { applyCommand } from "kzkt/design/commands";
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { Check, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -131,7 +131,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
 
   const { command } = work.resolution;
   const { design: candidate } = applyCommand(input.design, command);
-  const after = solve({ ...input, design: candidate }, { components: components });
+  const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
   const candidateFindings = collectFindings(
     rules,
     buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
