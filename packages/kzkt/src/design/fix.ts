@@ -353,27 +353,12 @@ const canCallStartStorm = ({ retryStorm }: SolveResult, edgeId: string): boolean
   STORM_STATES.has(retryStorm.state) &&
   (retryStorm.edgeId === undefined || retryStorm.edgeId === edgeId);
 
-/** The budgets that a fix tries before it searches below the last one. */
-const USUAL_BUDGET_PERCENTS = [20, 10] as const;
-
-/** The largest whole percent that ends the storm, between one that does and one that does not. */
-const findLargestPercent = (
-  ends: number,
-  fails: number,
-  endsStorm: (percent: number) => boolean,
-): number => {
-  if (fails - ends <= 1) return ends;
-  const mid = Math.floor((ends + fails) / 2);
-  return endsStorm(mid)
-    ? findLargestPercent(mid, fails, endsStorm)
-    : findLargestPercent(ends, mid, endsStorm);
-};
-
-export const findBudgetPercent = (endsStorm: (percent: number) => boolean): number | undefined => {
-  const usual = USUAL_BUDGET_PERCENTS.find(endsStorm);
-  if (usual !== undefined) return usual;
-  return endsStorm(0) ? findLargestPercent(0, USUAL_BUDGET_PERCENTS[1], endsStorm) : undefined;
-};
+/**
+ * A fix tries these budgets and no more, because on a large design one try takes seconds. The
+ * first refuses retries only where many calls fail, and the second where fewer do.
+ */
+const BUDGET_PERCENT = 20;
+const TIGHTER_BUDGET_PERCENT = 10;
 
 /** The retry policy with no budget above `budgetShare`, for each request class that retries. */
 const withBudget = (retry: NonNullable<Edge["retry"]>, budgetShare: number) => {
@@ -422,21 +407,27 @@ const planRetryBudget = (
   const named = retried.filter((edge) => namedIds.has(edge.id));
   const holds = (commands: readonly Command[]): boolean => {
     const { design: candidate } = applyCommands(design, commands);
-    const now = solveWithRetryStorm({ ...input, design: candidate }, { components });
-    if (now.status !== "converged" || STORM_STATES.has(now.retryStorm?.state ?? "calm")) {
-      return false;
-    }
+    // The busier solve first: it skips the burst check, so it costs less and refuses as much.
     const busier = solveWithRetryStorm(
       { ...input, design: candidate, trafficFactor: (input.trafficFactor ?? 1) * SPARE_TRAFFIC },
       { components, shouldCheckBurst: false },
     );
-    return busier.status === "converged" && busier.system.errorRate <= MOST_FAILED_SHARE;
+    if (busier.status !== "converged" || busier.system.errorRate > MOST_FAILED_SHARE) return false;
+
+    const now = solveWithRetryStorm({ ...input, design: candidate }, { components });
+    return now.status === "converged" && !STORM_STATES.has(now.retryStorm?.state ?? "calm");
   };
 
-  for (const calls of [named, retried]) {
-    const patchAt = (percent: number) => calls.flatMap((edge) => toBudgetPatch(edge, percent));
-    const percent = findBudgetPercent((candidate) => holds(patchAt(candidate)));
-    if (percent !== undefined) return patchAt(percent);
+  const widened =
+    retried.length > named.length ? [{ calls: retried, percent: BUDGET_PERCENT }] : [];
+  const tries = [
+    { calls: named, percent: BUDGET_PERCENT },
+    ...widened,
+    { calls: retried, percent: TIGHTER_BUDGET_PERCENT },
+  ];
+  for (const { calls, percent } of tries) {
+    const commands = calls.flatMap((edge) => toBudgetPatch(edge, percent));
+    if (commands.length > 0 && holds(commands)) return commands;
   }
   return undefined;
 };

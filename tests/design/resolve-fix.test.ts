@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { findBudgetPercent, resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
@@ -1037,6 +1037,33 @@ describe("a fix for a retry storm", () => {
     expect(findingsOn(rule, repaired)).toEqual([]);
   });
 
+  it("sets 10% where 20% does not hold", () => {
+    const design: Design = {
+      title: "Retried store under a wide app",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        {
+          id: "api",
+          componentId: "app-server",
+          replicas: 8,
+          params: { shedAbove: 1, concurrency: 1000 },
+        },
+        { id: "db", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs: 20 }),
+      ],
+    };
+    const solved = solveShown(design, retriedStore(2600, 20));
+
+    const { commands } = resolveAndApply(ruleFor("retry.storm-can-start"), solved);
+
+    expect(commands).toEqual([
+      { op: "patchEdge", edgeId: "api-db", patch: { retry: { attempts: 3, budgetShare: 0.1 } } },
+    ]);
+  });
+
   it("puts a budget on each call that retries, where one on the named call is not enough", () => {
     const rule = ruleFor("retry.storm-can-start");
     const base = retriedStore(2000, 40);
@@ -1081,20 +1108,6 @@ describe("a fix for a retry storm", () => {
         },
       },
     ]);
-  });
-});
-
-describe("the retry budget that a fix takes", () => {
-  it.each([
-    { largest: 100, percent: 20 },
-    { largest: 20, percent: 20 },
-    { largest: 19, percent: 10 },
-    { largest: 9, percent: 9 },
-    { largest: 4, percent: 4 },
-    { largest: 0, percent: 0 },
-    { largest: -1, percent: undefined },
-  ])("is $percent where $largest% is the largest that holds", ({ largest, percent }) => {
-    expect(findBudgetPercent((each) => each <= largest)).toBe(percent);
   });
 });
 
