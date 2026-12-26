@@ -869,8 +869,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships thirty-one rules, not sixty", () => {
-    expect(RULES).toHaveLength(31);
+  it("ships thirty-two rules, not sixty", () => {
+    expect(RULES).toHaveLength(32);
   });
 
   it("tests every rule it ships", () => {
