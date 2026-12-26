@@ -252,11 +252,13 @@ const findLikeliestOnset = (
 
 /**
  * Marks the call that can start a storm, or each retried call where none is named. In a storm, its
- * target shows the storm as its status, and the figures of the whole design are past the break.
+ * target shows the storm as its status, and the figures of the whole design are past the break. A
+ * target that keeps up in the calm state is held full by the storm alone.
  */
 const markStorm = (
   design: Design,
   result: SolveResult,
+  calm: SolveResult,
   retryStorm: RetryStorm & { state: "retry-storm" | "fails-in-a-burst" },
 ): ShownSolveResult => {
   const isStorm = retryStorm.state === "retry-storm";
@@ -276,8 +278,11 @@ const markStorm = (
         Object.entries(result.nodes).map(([nodeId, state]) => {
           const isStormTarget =
             targetIds.has(nodeId) && state.status !== "down" && state.status !== "unconverged";
+          const calmLoadStatus = calm.nodes[nodeId]?.loadStatus;
+          const isCopingInCalm = calmLoadStatus === "idle" || calmLoadStatus === "healthy";
+          const held = isCopingInCalm ? { isHeldByStorm: true as const } : {};
           return isStormTarget
-            ? [nodeId, { ...state, status: "retry-storm" as const }]
+            ? [nodeId, { ...state, status: "retry-storm" as const, ...held }]
             : [nodeId, state];
         }),
       )
@@ -314,12 +319,12 @@ export function solveWithRetryStorm(
 
   const edgeId = onset === undefined ? {} : { edgeId: onset.edgeId };
   return canTip
-    ? markStorm(input.design, storm, {
+    ? markStorm(input.design, storm, calm, {
         state: "retry-storm",
         ...edgeId,
         otherState: { errorRate: calm.system.errorRate },
       })
-    : markStorm(input.design, calm, {
+    : markStorm(input.design, calm, calm, {
         state: "fails-in-a-burst",
         ...edgeId,
         otherState: { errorRate: storm.system.errorRate },

@@ -87,7 +87,11 @@ describe("a solve with what the retries can do", () => {
     const storm = solve(input, { ...components, from: "storm" });
     expect(calm.nodes.db?.status).toBe("healthy");
     expect(shown.nodes.api).toEqual(storm.nodes.api);
-    expect(shown.nodes.db).toEqual({ ...storm.nodes.db, status: "retry-storm" });
+    expect(shown.nodes.db).toEqual({
+      ...storm.nodes.db,
+      status: "retry-storm",
+      isHeldByStorm: true,
+    });
     expect(shown.nodes.db?.loadStatus).toBe("saturated");
     expect(shown.edges["api-db"]?.retryStorm).toBe("storm");
     expect(shown.system.isPastBreak).toBe(true);

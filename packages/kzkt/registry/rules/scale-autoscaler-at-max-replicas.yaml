@@ -25,6 +25,7 @@ match:
     node:
       status: [saturated, shedding]
       atMaxReplicas: true
+      heldByStorm: false
 
 supersededBy:
   - datastore.writes-fill-every-replica

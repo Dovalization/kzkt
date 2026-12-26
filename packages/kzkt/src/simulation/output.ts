@@ -282,6 +282,11 @@ export interface NodeState {
   isPastBreak?: true;
   /** The requests per second that reach it are past the break, because retries or refusals feed them. Absent means exact. */
   isRatePastBreak?: true;
+  /**
+   * A retry storm holds it full, and in the calm state it keeps up: the retries are the cause, and
+   * its capacity is not. Only `solveWithRetryStorm` sets it.
+   */
+  isHeldByStorm?: true;
 }
 
 export interface Derivation {

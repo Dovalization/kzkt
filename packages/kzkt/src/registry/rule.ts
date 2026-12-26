@@ -134,6 +134,13 @@ export const NodePredicate = z.object({
     waitsOnCall: z.boolean().optional(),
 
     /**
+     * Whether a retry storm alone holds it full: it keeps up in the calm state, and the retries of
+     * a call into it fill it. A rule about its capacity says `false`, so that the issue stands at
+     * the storm. Where the node is full in the calm state too, its capacity is a cause of its own.
+     */
+    heldByStorm: z.boolean().optional(),
+
+    /**
      * The largest sum, over the request types that arrive here, of the shares that the
      * outgoing edges DECLARE for one type.
      *

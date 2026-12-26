@@ -26,6 +26,7 @@ match:
       archetype: datastore
       utilisation: { gte: 1 }
       skewPenalty: { gte: 1.5 }
+      heldByStorm: false
 
 supersededBy:
   - solve.did-not-converge

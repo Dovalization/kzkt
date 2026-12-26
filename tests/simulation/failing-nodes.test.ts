@@ -3,7 +3,8 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -114,5 +115,59 @@ describe("the nodes that fail because of an issue", () => {
 
     // The worker waits on the full store. Its caller does not wait on it.
     expect(findings.flatMap((finding) => finding.alsoFailing ?? [])).toEqual(["worker"]);
+  });
+});
+
+describe("a store that a retry storm holds full", () => {
+  const callTo = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+    id,
+    from: { nodeId: from },
+    to: { nodeId: to },
+    mode: "sync",
+    fanout: 1,
+    ...rest,
+  });
+  const readStorm = (apiReplicas: number, rps: number, retried: Partial<Edge>) => {
+    const design: Design = {
+      title: "Retried store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: apiReplicas },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [callTo("client-api", "client", "api"), callTo("api-db", "api", "db", retried)],
+    };
+    const workload = { ...buildDefaultWorkload("client"), rps };
+    const solution = solveWithRetryStorm(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components },
+    );
+    const findings = collectFindings(
+      rules,
+      buildRuleContext(design, solution, components, workload),
+    );
+    return { solution, findings };
+  };
+  const listRuleIdsOn = (findings: readonly { ruleId: string; subjects: { id: string }[] }[]) =>
+    findings
+      .filter((finding) => finding.subjects.some((subject) => subject.id === "db"))
+      .map((finding) => finding.ruleId);
+
+  it("has its issue at the storm when it keeps up in the calm state", () => {
+    const { solution, findings } = readStorm(4, 3000, { retry: { attempts: 3 }, timeoutMs: 16 });
+    const storm = findings.find((finding) => finding.ruleId === "retry.storm");
+
+    expect(solution.nodes.db?.isHeldByStorm).toBe(true);
+    expect(listRuleIdsOn(findings)).not.toContain("capacity.at-limit");
+    expect(storm?.alsoFailing).toContain("db");
+  });
+
+  it("keeps its own issue when it is over its limit in the calm state too", () => {
+    const { solution, findings } = readStorm(8, 3500, { retry: { attempts: 2 }, timeoutMs: 25 });
+
+    expect(solution.retryStorm?.state).toBe("retry-storm");
+    expect(solution.nodes.db?.isHeldByStorm).toBeUndefined();
+    expect(listRuleIdsOn(findings)).toContain("capacity.at-limit");
+    expect(findings.map((finding) => finding.ruleId)).toContain("retry.storm");
   });
 });
