@@ -54,7 +54,7 @@ describe("kzkt explain", () => {
 
       expect(exitCode).toBe(OK);
       expect(output).toContain(
-        `${finding.ruleId}\n${finding.title} (${finding.severity}, from the solver)`,
+        `${finding.ruleId}\n${finding.title} (${SEVERITY_WORD[finding.severity]}, from the solver)`,
       );
       expect(output).toContain(`What it means\n${opening(finding.meaning)}`);
       expect(output).toContain(`How to fix it\n${opening(finding.howToFix)}`);
