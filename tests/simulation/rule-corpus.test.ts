@@ -89,6 +89,24 @@ const store = (replicas: number, params?: Record<string, number>) => ({
 });
 const sqlStore = (replicas: number) => ({ id: "db", componentId: "sql-store", replicas });
 
+/** An app that reads from a cache on each request, as often as the edge says. */
+const fanOutToCache = (apiToCache: Partial<Edge>) =>
+  design(
+    [CLIENT, api(40), cache(12)],
+    [edge("client-api", "client", "api"), edge("api-cache", "api", "cache", apiToCache)],
+  );
+
+/** An app that calls a provider which fails a share of its calls by itself. */
+const callProvider = (errorRate: number) =>
+  design(
+    [
+      CLIENT,
+      api(40),
+      { id: "db", componentId: "external-api", replicas: 40, params: { errorRate } },
+    ],
+    [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+  );
+
 const chain = (
   apiReplicas: number,
   dbReplicas: number,
@@ -409,6 +427,36 @@ const CASES: RuleCase[] = [
       design: design([CLIENT, sqlStore(3)], [edge("client-db", "client", "db")]),
       trafficFactor: 0.5,
       workload: READ_WRITE,
+    },
+  },
+  {
+    ruleId: "call.many-calls-add-up",
+    repair: "ask for many items in one call",
+    trips: { design: fanOutToCache({ fanout: 150 }), trafficFactor: 0.1 },
+    repaired: { design: fanOutToCache({ fanout: 1 }), trafficFactor: 0.1 },
+  },
+  {
+    ruleId: "node.fails-by-its-own-error-rate",
+    repair: "use a provider that fails less",
+    trips: { design: callProvider(0.02), trafficFactor: 0.01 },
+    repaired: { design: callProvider(0.005), trafficFactor: 0.01 },
+  },
+  {
+    ruleId: "timeout.close-to-the-response-time",
+    repair: "raise the timeout above the p99",
+    trips: { design: chain(6, 3, { timeoutMs: 15 }), trafficFactor: 1 },
+    repaired: { design: chain(6, 3, { timeoutMs: 200 }), trafficFactor: 1 },
+  },
+  {
+    ruleId: "circuit-breaker.open",
+    repair: "close the breaker",
+    trips: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0.5 } }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0 } }),
+      trafficFactor: 1,
     },
   },
   {
@@ -821,8 +869,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-eight rules, not sixty", () => {
-    expect(RULES).toHaveLength(28);
+  it("ships thirty-two rules, not sixty", () => {
+    expect(RULES).toHaveLength(32);
   });
 
   it("tests every rule it ships", () => {
@@ -1078,6 +1126,23 @@ describe("what the rules deliberately do not say", () => {
     const readsOnly = design([CLIENT, store(1)], [edge("client-db", "client", "db")]);
 
     expect(firedOn(readsOnly, 8)).not.toContain("datastore.writes-fill-every-replica");
+  });
+
+  it("many calls: nothing where the target fails by itself", () => {
+    // Then the target is the cause, and fewer calls would not make it fail less.
+    const failing = { id: "db", componentId: "external-api", replicas: 40 };
+    const flaky = design(
+      [CLIENT, api(40), { ...failing, params: { errorRate: 0.02 } }],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 150 })],
+    );
+
+    expect(firedOn(flaky, 0.01)).not.toContain("call.many-calls-add-up");
+  });
+
+  it("many calls: nothing about the tries of one call", () => {
+    const retried = fanOutToCache({ fanout: 1, retry: { attempts: 150 } });
+
+    expect(firedOn(retried, 0.1)).not.toContain("call.many-calls-add-up");
   });
 
   it("cache.on-write-path: nothing about a cache with nothing behind it", () => {

@@ -312,6 +312,39 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "reads only",
   },
   {
+    ruleId: "call.many-calls-add-up",
+    // 20 reads a second, so 150 calls for each are load that the cache can take.
+    fires: withEdge({ ...cacheInFront(0), workload: reads(20) }, "app->cache", { fanout: 150 }),
+    nearMiss: withEdge({ ...cacheInFront(0), workload: reads(20) }, "app->cache", { fanout: 1 }),
+    nearMissLabel: "one call for each request",
+  },
+  {
+    ruleId: "node.fails-by-its-own-error-rate",
+    fires: withParams(storeBehindApp("external-api", reads(100), 40), "store", {
+      params: { errorRate: 0.02 },
+    }),
+    nearMiss: storeBehindApp("external-api", reads(100), 40),
+    nearMissLabel: "the default rate",
+  },
+  {
+    ruleId: "timeout.close-to-the-response-time",
+    fires: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", { timeoutMs: 20 }),
+    nearMiss: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      timeoutMs: 200,
+    }),
+    nearMissLabel: "a timeout of 200 ms",
+  },
+  {
+    ruleId: "circuit-breaker.open",
+    fires: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      circuitBreaker: { openShare: 0.5 },
+    }),
+    nearMiss: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      circuitBreaker: { openShare: 0 },
+    }),
+    nearMissLabel: "a breaker that is closed",
+  },
+  {
     ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),

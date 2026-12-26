@@ -90,6 +90,25 @@ describe("the nodes that fail because of an issue", () => {
     ]);
   });
 
+  it("lists the caller of many calls, each of which fails too rarely to see alone", () => {
+    const design: Design = {
+      title: "Many calls",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 40 },
+        { id: "cache", componentId: "cache", replicas: 12 },
+      ],
+      edges: [edge("client", "api"), edge("api", "cache", { fanout: 150 })],
+    };
+
+    const { findings } = solveAndRead(design, { ...workload, rps: 200 });
+
+    expect(findings.find((each) => each.ruleId === "call.many-calls-add-up")?.alsoFailing).toEqual([
+      "client",
+      "api",
+    ]);
+  });
+
   it("passes no failure up a call that nothing waits on", () => {
     const { findings } = solveAndRead(buildChain("async"), workload);
 

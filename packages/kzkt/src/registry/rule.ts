@@ -64,6 +64,11 @@ export const NodePredicate = z.object({
      * that turned it down is judged on the number the solver actually used.
      */
     hitRate: NumericPredicate.optional(),
+    /**
+     * The share of calls that this node fails by itself, at any load: the setting, not what it
+     * refuses. Every component has one; no default is 1% or more.
+     */
+    ownErrorRate: NumericPredicate.optional(),
 
     /**
      * False where no size of a store takes its writes: each replica takes every write, the writes
@@ -176,6 +181,8 @@ export const EdgePredicate = z.object({
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
+    /** The share of the time that the edge declares its breaker open. Absent where it declares none. */
+    breakerOpenShare: NumericPredicate.optional(),
     /**
      * Whether the edge prices its hop: `networkMs` present. A hop priced at `0` is
      * priced, because the user said that it is free.
@@ -223,6 +230,14 @@ export const EdgePredicate = z.object({
      * nothing. Absent unless the target states a limit.
      */
     refusedShare: NumericPredicate.optional(),
+
+    /**
+     * The share of the caller's requests that fail because one request makes many calls here, and
+     * one failure fails it: `1 - (1 - p) ^ fanout`. Only where each call fails rarely (`p` under
+     * 1%), so that a target which fails by itself is not read as this. It counts `fanout`, never
+     * the tries of a retry. Absent with a fanout of 1.
+     */
+    manyCallsFailureShare: NumericPredicate.optional(),
 
     /**
      * What the declared timeout leaves the far end after the wire is paid:
@@ -353,6 +368,11 @@ export const Rule = SchemaFileBase.extend({
     message: "a rule id may not start with `solve.`, which marks the solver's own issues",
   }),
   severity: Severity,
+  /**
+   * A warning whose subject is why nodes fail: it lists them, as an error does. An error always
+   * does.
+   */
+  explainsFailures: z.boolean().optional(),
   title: z.string(),
   /** The one line about this design. */
   message: z.string(),
