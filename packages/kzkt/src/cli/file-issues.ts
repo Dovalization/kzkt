@@ -5,6 +5,7 @@ import type { FileSlip } from "kzkt/design/format/slips";
 
 export const UNREADABLE_FILE: IssueText = {
   ruleId: "kzkt.unreadable",
+  isSwitchable: false,
   severity: "error",
   title: "A file that cannot be read",
   meaning: "The report has no issue and no figure for this design, and the build fails.",
@@ -14,6 +15,7 @@ export const UNREADABLE_FILE: IssueText = {
 export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
   "unread-key": {
     ruleId: "file.unread-key",
+    isSwitchable: true,
     severity: "info",
     title: "A key that has no effect",
     meaning: "The format does not have this key, so nothing reads its value.",
@@ -21,6 +23,7 @@ export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
   },
   "unknown-entry": {
     ruleId: "file.unknown-entry",
+    isSwitchable: true,
     severity: "info",
     title: "An entry that is not in the design",
     meaning: "A request class enters at a node that the design does not have.",

@@ -282,6 +282,15 @@ const toFormat = (flags: Args["flags"]): ReportFormat => {
 
 class UsageError extends Error {}
 
+/** The ids that the `ignore` list of the config file can name. */
+const listSwitchableIds = (): ReadonlySet<string> =>
+  new Set([
+    ...RULES.map((rule) => rule.id),
+    ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]
+      .filter((issue) => issue.isSwitchable)
+      .map((issue) => issue.ruleId),
+  ]);
+
 const runCheck = (
   root: string,
   args: Args,
@@ -311,7 +320,7 @@ const runCheck = (
     notices,
   } = resolveIgnoredRules(
     config.ignore ?? [],
-    new Set(RULES.map((rule) => rule.id)),
+    listSwitchableIds(),
     RENAMED_RULE_IDS,
     RETIRED_RULE_IDS,
   );

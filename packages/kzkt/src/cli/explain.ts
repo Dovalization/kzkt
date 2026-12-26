@@ -14,6 +14,8 @@ export interface IssueText {
   title: string;
   meaning: string;
   howToFix: string;
+  /** Whether the `ignore` list of the config file can name it, which stops it from blocking. */
+  isSwitchable: boolean;
 }
 
 /** One paragraph broken into lines at a word, never inside one. */
