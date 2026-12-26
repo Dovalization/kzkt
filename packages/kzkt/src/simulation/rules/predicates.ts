@@ -1,6 +1,7 @@
 import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
 import { findParamKeyFor } from "kzkt/registry/component";
 
+import { FAILING_ERROR_SHARE } from "../node-status";
 import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
 import { pow } from "../solver/correctly-rounded";
@@ -148,8 +149,10 @@ const getSizeCanTakeWrites = (
   return writeLoad <= resolved.replicaCapacityRps * resolved.shedAbove;
 };
 
-/** A served rate this close to the offered rate differs from it only by rounding. */
-const ROUNDING_SHARE = 1e-6;
+/** `refusesCalls` of `NodePredicate`. */
+const isRefusingCalls = (state: { offeredRps: number; throughputRps: number }): boolean =>
+  state.offeredRps > 0 &&
+  state.offeredRps - state.throughputRps >= state.offeredRps * FAILING_ERROR_SHARE;
 
 export const matchesNode = (
   node: NodeInstance,
@@ -171,9 +174,7 @@ export const matchesNode = (
     isClauseMet(where.status, (want) => matchesAny(state?.loadStatus, want)) &&
     isClauseMet(
       where.refusesCalls,
-      (want) =>
-        state !== undefined &&
-        state.throughputRps < state.offeredRps * (1 - ROUNDING_SHARE) === want,
+      (want) => state !== undefined && isRefusingCalls(state) === want,
     ) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&

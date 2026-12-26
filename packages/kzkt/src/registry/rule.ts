@@ -45,9 +45,10 @@ export const NodePredicate = z.object({
     utilisation: NumericPredicate.optional(),
     status: z.union([LoadStatus, z.array(LoadStatus)]).optional(),
     /**
-     * Whether the node serves less than it is offered: it refuses part of what it gets. It reads
-     * the two rates and not the status, because a full thread pool can refuse nothing, and a node
-     * with no replicas has no load to give it a status. A node's own error rate is not a refusal.
+     * Whether the node refuses at least `FAILING_ERROR_SHARE` of what it is offered, the share at
+     * which a node is failing. It reads the offered and the served rate and not the status, because
+     * a full thread pool can refuse nothing. A smaller share is a burst that a short queue drops,
+     * from a node that keeps up. A node's own error rate is not a refusal.
      */
     refusesCalls: z.boolean().optional(),
     /**

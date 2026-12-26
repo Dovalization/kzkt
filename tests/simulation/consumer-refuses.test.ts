@@ -97,6 +97,44 @@ describe("a consumer that refuses part of what its queue gives it", () => {
     expect(getRefusingCalls(bufferInto(consumer), messages(rps))).toEqual([]);
   });
 
+  // A rate limit of 300 messages a second refuses the share of the traffic above it, exactly.
+  const limited = bufferInto({ replicas: 4, rateLimitRps: 300 });
+
+  it("has no issue where it refuses just under 1% of what it gets", () => {
+    expect(getRefusingCalls(limited, messages(302.7))).toEqual([]);
+  });
+
+  it("has the issue where it refuses just over 1% of what it gets", () => {
+    expect(getRefusingCalls(limited, messages(303.3))).toEqual(["consume"]);
+  });
+
+  it("has no issue where a short queue drops a rare burst at half its rate", () => {
+    const worker = components.get("worker");
+    if (!worker) throw new Error("the registry has a worker");
+    const shortQueue = new Map(components).set("worker", {
+      ...worker,
+      baseline: { ...worker.baseline, queueCapacity: 4 },
+    });
+    const design = bufferInto({
+      ...smallWorker,
+      params: { ...smallWorker.params, concurrency: 4 },
+    });
+    const workload = messages(50);
+    const solution = solve(
+      { design, workload, registryVersion: "test" },
+      { components: shortQueue },
+    );
+    const consumer = solution.nodes["consumer"];
+    const findings = collectFindings(
+      rules,
+      buildRuleContext(design, solution, shortQueue, workload),
+    );
+
+    expect(consumer?.throughputRps).toBeLessThan(consumer?.offeredRps ?? 0);
+    expect(consumer?.status).toBe("healthy");
+    expect(findings.map((finding) => finding.ruleId)).not.toContain(RULE_ID);
+  });
+
   it("has the issue beside the full thread pool that causes it", () => {
     const { design, workload } = readTestbed("checkout-queued");
     const findings = readFindings(design, workload, solveAt(design, workload, 2.15));
