@@ -9,7 +9,7 @@ message: >-
   reads.
 
 meaning: >-
-  Until the cache is warm again, the database gets each read. A flush of the
+  Until the cache is warm again, the database gets every read. A flush of the
   cache does the same as a restart.
 
 howToFix: >-
