@@ -327,6 +327,14 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "the default rate",
   },
   {
+    ruleId: "timeout.close-to-the-response-time",
+    fires: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", { timeoutMs: 20 }),
+    nearMiss: withEdge(storeBehindApp("sql-store", reads(2000), 3), "app->store", {
+      timeoutMs: 200,
+    }),
+    nearMissLabel: "a timeout of 200 ms",
+  },
+  {
     ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),

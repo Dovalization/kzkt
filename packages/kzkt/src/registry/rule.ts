@@ -366,6 +366,11 @@ export const Rule = SchemaFileBase.extend({
     message: "a rule id may not start with `solve.`, which marks the solver's own issues",
   }),
   severity: Severity,
+  /**
+   * A warning whose subject is why nodes fail: it lists them, as an error does. An error always
+   * does.
+   */
+  explainsFailures: z.boolean().optional(),
   title: z.string(),
   /** The one line about this design. */
   message: z.string(),

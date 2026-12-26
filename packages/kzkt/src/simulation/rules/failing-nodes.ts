@@ -1,6 +1,7 @@
 import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design, Edge } from "kzkt/design/design";
+import type { Rule } from "kzkt/registry/rule";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -12,14 +13,18 @@ const FAILING_CALL_SHARE = 0.001;
 /**
  * A node that fails only because of a node below it gets no issue of its own: the issue at the
  * cause lists it. The walk follows the calls that a node waits on and that fail, down to the first
- * call or node that has an error.
+ * call or node that has an issue which explains a failure.
  */
 export const attachFailingNodes = (
   findings: readonly Finding[],
   design: Design,
   solution: SolveResult,
+  rules: readonly Rule[],
 ): Finding[] => {
-  const errors = findings.filter((finding) => finding.severity === "error");
+  const explaining = new Set(rules.filter((rule) => rule.explainsFailures).map((rule) => rule.id));
+  const errors = findings.filter(
+    (finding) => finding.severity === "error" || explaining.has(finding.ruleId),
+  );
   const findCause = (kind: "node" | "edge", id: string): Finding | undefined =>
     errors.find((finding) =>
       finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
