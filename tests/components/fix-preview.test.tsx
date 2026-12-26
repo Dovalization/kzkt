@@ -413,6 +413,7 @@ describe("the fix of a retry storm that a budget ends", () => {
     );
 
     expect(dialog).toHaveTextContent("App server to SQL storeRetry budget None to 20%");
+    expect(dialog).toHaveTextContent("Past the budget, a failed call is not tried again.");
     expect(dialog).not.toHaveTextContent("Replicas");
     expect(dialog).toHaveTextContent(/Issue cleared/);
   });

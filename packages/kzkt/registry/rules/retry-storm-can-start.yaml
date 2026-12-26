@@ -13,8 +13,8 @@ meaning: >-
   burst.
 
 howToFix: >-
-  Add replicas to the target, so that a burst does not fill it. Or set a Retry
-  budget, so that retries cannot keep it full.
+  Set a Retry budget on this call, so that retries cannot pile up. If the node
+  is also full without retries, give it more capacity.
 
 match:
   kind: edge

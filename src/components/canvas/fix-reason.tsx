@@ -98,7 +98,7 @@ export const writeFixReason = ({
   const isOne = sizedIds.length === 1;
 
   // A budget takes the place of the change that the rule names, and of its reason.
-  if (isRetryBudget(command)) return undefined;
+  if (isRetryBudget(command)) return "Past the budget, a failed call is not tried again.";
 
   switch (valueFrom?.kind) {
     case "callerWait": {

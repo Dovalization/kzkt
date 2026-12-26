@@ -12,10 +12,9 @@ meaning: >-
   the figures show that state.
 
 howToFix: >-
-  Add replicas to the target, so that it stops refusing calls. Set a Retry
-  budget too, because it limits the load that retries can add. A timeout
-  shorter than the slow responses makes the storm worse, because more calls
-  fail.
+  Add replicas to the target, so that it stops refusing calls. Or let fewer
+  calls be tried again, with a Retry budget. A timeout shorter than the slow
+  responses makes the storm worse, because more calls fail.
 
 # Two ways to be in a storm. The first is a storm the figures already show:
 # amplification is attempted over base, so anything above 1 is retry traffic,
