@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { useEffect } from "react";
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
+import { IssuesPanel } from "@/components/canvas/issues-panel";
 import { toast, Toaster } from "@/components/ui/toast";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -75,6 +76,7 @@ const openFile = async (text: string) => {
     <>
       <CanvasProviders scene={{ ...scene }}>
         <Probe />
+        <IssuesPanel />
       </CanvasProviders>
       <Toaster />
     </>
@@ -186,6 +188,65 @@ describe("more than one", () => {
     expect(edgeTimeouts(store)).toEqual([200]);
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
     expect(within(dialog).getByText("colour: red")).toBeInTheDocument();
+  });
+});
+
+const findFileGroup = async () => await screen.findByRole("region", { name: "File" });
+const queryFileGroup = () => screen.queryByRole("region", { name: "File" });
+
+describe("the group File in Issues", () => {
+  it("lists a line of the file, and its button takes the line out of the group", async () => {
+    const user = userEvent.setup();
+    const { store } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+
+    const group = await findFileGroup();
+    expect(group).toHaveTextContent("timeout: 200");
+
+    await user.click(within(group).getByRole("button", { name: "Use timeoutMs" }));
+    expect(edgeTimeouts(store)).toEqual([200]);
+    expect(queryFileGroup()).not.toBeInTheDocument();
+  });
+
+  it("drops a line with nothing to offer once a change writes the file without it", async () => {
+    const { store } = await openFile(swap(TEMPLATE, NODE, `${NODE}    colour: red\n`));
+    expect(await findFileGroup()).toHaveTextContent("colour: red");
+
+    const [node] = store.getState().design.nodes;
+    if (!node) throw new Error("The design has no node.");
+    act(() => {
+      store
+        .getState()
+        .dispatch({ op: "setNodeLabel", nodeId: node.id, label: "Renamed" }, "rename");
+    });
+
+    await waitFor(() => {
+      expect(queryFileGroup()).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps a line that the board can still take, also after a change", async () => {
+    const { store } = await openFile(swap(TEMPLATE, EDGE, `${EDGE}    timeout: 200\n`));
+    await findFileGroup();
+
+    const [node] = store.getState().design.nodes;
+    if (!node) throw new Error("The design has no node.");
+    act(() => {
+      store
+        .getState()
+        .dispatch({ op: "setNodeLabel", nodeId: node.id, label: "Renamed" }, "rename");
+    });
+
+    expect(queryFileGroup()).toHaveTextContent("timeout: 200");
+  });
+
+  it("lists a request that enters nowhere until it has an entry point", async () => {
+    const user = userEvent.setup();
+    await openFile(swap(TEMPLATE, ENTRY, ENTRY.replace("client", "clint")));
+
+    const group = await findFileGroup();
+    await user.click(within(group).getByRole("combobox", { name: "Entry point of Buy" }));
+    await user.click(await screen.findByRole("option", { name: "Load balancer" }));
+    expect(queryFileGroup()).not.toBeInTheDocument();
   });
 });
 

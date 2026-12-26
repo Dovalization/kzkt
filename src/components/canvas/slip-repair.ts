@@ -89,6 +89,21 @@ export const setEntryOn = (store: DesignStore, slip: FileSlip, entryNodeId: stri
   });
 };
 
+/**
+ * Whether a line still has something to say: the file still holds it, or the board can still take its
+ * value. The next change of the design writes the file again, and a line that nothing reads goes.
+ */
+export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): boolean => {
+  if (slip.kind === "unknown-entry") {
+    const [, , classId] = slip.keyPath;
+    return board.workload.requestClasses.some(
+      (each) => each.id === classId && each.entryNodeId === slip.written,
+    );
+  }
+  const isAsRead = board.design === boardAsRead.design && board.workload === boardAsRead.workload;
+  return isAsRead || buildSlipRepair(slip, board) !== undefined;
+};
+
 /** The line as the file has it, in short. */
 export const formatSlipLine = ({ keyPath, value }: FileSlip): string => {
   const isLong = typeof value === "object" && value !== null;
