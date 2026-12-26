@@ -13,6 +13,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **An error names the nodes that fail because of it.** `kzkt check` prints "Also failing: Shoppers,
   Load balancer" under the error at the cause, and the other formats put it after the message. No
   issue is added or removed.
+- **A figure past the break says so.** A node, an edge and the system of `SolveResult` have new
+  fields, `isPastBreak` and `isRatePastBreak`. They are present only where the figure is an estimate,
+  because a node refuses calls, fails or never settles. No figure changes.
 - **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool

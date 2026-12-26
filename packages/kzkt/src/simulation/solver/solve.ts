@@ -1,5 +1,6 @@
 import { getNodeDisplayName } from "../../design/display-name";
 import { toNodeStatus } from "../node-status";
+import { findPastBreak } from "../past-the-break";
 import { findNeverSettlingNodeIds } from "../unsettled-nodes";
 import { toWriteRequestClassIds } from "../workload";
 import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
@@ -26,10 +27,12 @@ import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
 import { findContributorsTo, type LastIterationNode, toNodeState } from "./node-state";
 
+import type { PastBreak } from "../past-the-break";
 import type { StallReading } from "./last-iterations";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type {
+  EdgeState,
   Finding,
   FindingSubject,
   LatencySplit,
@@ -231,22 +234,64 @@ export function solve(
     getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
   });
 
+  const statusNodes = withUnconvergedStatus(nodes, findings);
+  const pastBreak = findPastBreak({
+    nodes: statusNodes,
+    edges,
+    designEdges: input.design.edges,
+    entryNodeIds: [...entries.keys()],
+    findings,
+  });
+
   return {
     status: flow.status,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
-    nodes: toRecordInFileOrder(withUnconvergedStatus(nodes, findings), nodePositions),
-    edges: toRecordInFileOrder(edges, edgePositions),
-    system: buildSystemMetrics(
-      nodes,
-      entries,
-      latencyByNodeRequestClass,
-      latencyP50ByNodeRequestClass,
-      flow.errorRateByNodeRequestClass,
-    ),
+    nodes: toRecordInFileOrder(withPastBreakNodes(statusNodes, pastBreak), nodePositions),
+    edges: toRecordInFileOrder(withPastBreakEdges(edges, pastBreak), edgePositions),
+    system: {
+      ...buildSystemMetrics(
+        nodes,
+        entries,
+        latencyByNodeRequestClass,
+        latencyP50ByNodeRequestClass,
+        flow.errorRateByNodeRequestClass,
+      ),
+      ...(pastBreak.isSystemPastBreak && { isPastBreak: true as const }),
+    },
     findings,
   };
 }
+
+const withPastBreakNodes = (
+  nodes: Record<string, NodeState>,
+  { nodeIds, rateNodeIds }: PastBreak,
+): Record<string, NodeState> =>
+  Object.fromEntries(
+    Object.entries(nodes).map(([nodeId, state]) => [
+      nodeId,
+      {
+        ...state,
+        ...(nodeIds.has(nodeId) && { isPastBreak: true as const }),
+        ...(rateNodeIds.has(nodeId) && { isRatePastBreak: true as const }),
+      },
+    ]),
+  );
+
+const withPastBreakEdges = (
+  edges: Record<string, EdgeState>,
+  { edgeIds, rateEdgeIds }: PastBreak,
+): Record<string, EdgeState> =>
+  Object.fromEntries(
+    Object.entries(edges).map(([edgeId, state]) => [
+      edgeId,
+      {
+        ...state,
+        ...(edgeIds.has(edgeId) && { isPastBreak: true as const }),
+        ...(rateEdgeIds.has(edgeId) && { isRatePastBreak: true as const }),
+      },
+    ]),
+  );
 
 /** The nodes of a cycle that never settles show `unconverged`, from the same issue the board reads. */
 const withUnconvergedStatus = (

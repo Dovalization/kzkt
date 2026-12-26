@@ -1,0 +1,151 @@
+import { FAILING_ERROR_SHARE } from "./node-status";
+
+import type { Edge } from "kzkt/design/design";
+import type { LoadStatus } from "kzkt/primitives";
+import type { EdgeState, Finding, NodeState } from "kzkt/simulation/output";
+
+/** A node in one of these refuses calls, so its own figures and the rate it passes on are a model's guess. */
+const REFUSING_STATUSES: readonly LoadStatus[] = ["saturated", "shedding", "limited"];
+
+/** The issues of a solve that found no final value, where no figure of the design is exact. */
+const NO_FINAL_VALUE_RULE_IDS: readonly string[] = ["solve.oscillates", "solve.did-not-converge"];
+
+/** From this, the retries on an edge add as many calls as the failing limit, and its rate is a guess. */
+const RETRIED_AMPLIFICATION = 1 + FAILING_ERROR_SHARE;
+
+export interface PastBreakInput {
+  nodes: Readonly<Record<string, NodeState>>;
+  edges: Readonly<Record<string, EdgeState>>;
+  designEdges: readonly Edge[];
+  /** The nodes where traffic enters, whose latency and errors the top bar shows. */
+  entryNodeIds: readonly string[];
+  findings: readonly Finding[];
+}
+
+/** Which figures are past the break: rounded and marked with ≈ on every surface. */
+export interface PastBreak {
+  /** Latency and errors. */
+  nodeIds: ReadonlySet<string>;
+  /** The requests per second that reach the node, which retries or refusals feed. */
+  rateNodeIds: ReadonlySet<string>;
+  edgeIds: ReadonlySet<string>;
+  rateEdgeIds: ReadonlySet<string>;
+  /** The latency and the errors on the top bar. */
+  isSystemPastBreak: boolean;
+}
+
+const isRefusing = (state: NodeState | undefined): boolean =>
+  state !== undefined && REFUSING_STATUSES.includes(state.loadStatus);
+
+/** Adds each id that `reaches` says is reached from the set, until nothing changes. */
+const findClosure = (
+  seedIds: ReadonlySet<string>,
+  reaches: (reachedIds: ReadonlySet<string>) => readonly string[],
+): ReadonlySet<string> => {
+  const reached = reaches(seedIds).filter((id) => !seedIds.has(id));
+  return reached.length === 0 ? seedIds : findClosure(new Set([...seedIds, ...reached]), reaches);
+};
+
+const findPastBreakNodeIds = ({ nodes, designEdges }: PastBreakInput): ReadonlySet<string> => {
+  const seedIds = new Set(
+    Object.entries(nodes)
+      .filter(
+        ([, state]) =>
+          isRefusing(state) || state.status === "failing" || state.status === "unconverged",
+      )
+      .map(([nodeId]) => nodeId),
+  );
+  const syncEdges = designEdges.filter((edge) => edge.mode === "sync");
+  return findClosure(seedIds, (pastIds) =>
+    syncEdges.filter((edge) => pastIds.has(edge.to.nodeId)).map((edge) => edge.from.nodeId),
+  );
+};
+
+const findRateNodeIds = ({ nodes, edges, designEdges }: PastBreakInput): ReadonlySet<string> => {
+  const isRetried = (edge: Edge) => (edges[edge.id]?.amplification ?? 1) >= RETRIED_AMPLIFICATION;
+  const seedIds = new Set(
+    designEdges
+      .filter((edge) => isRetried(edge) || isRefusing(nodes[edge.from.nodeId]))
+      .map((edge) => edge.to.nodeId),
+  );
+  const refusingIds = Object.keys(nodes).filter((nodeId) => isRefusing(nodes[nodeId]));
+  return findClosure(new Set([...seedIds, ...refusingIds]), (rateIds) =>
+    designEdges.filter((edge) => rateIds.has(edge.from.nodeId)).map((edge) => edge.to.nodeId),
+  );
+};
+
+/**
+ * Which figures of a solve are past the break. A node is past it where it refuses calls, fails, or
+ * never settles, and where it waits on such a node through a sync call. A solve with no final value
+ * puts every figure past it.
+ */
+export const findPastBreak = (input: PastBreakInput): PastBreak => {
+  const { nodes, edges, designEdges, entryNodeIds, findings } = input;
+  const hasNoFinalValue = findings.some((finding) =>
+    NO_FINAL_VALUE_RULE_IDS.includes(finding.ruleId),
+  );
+  if (hasNoFinalValue) {
+    const allNodeIds = new Set(Object.keys(nodes));
+    const allEdgeIds = new Set(Object.keys(edges));
+    return {
+      nodeIds: allNodeIds,
+      rateNodeIds: allNodeIds,
+      edgeIds: allEdgeIds,
+      rateEdgeIds: allEdgeIds,
+      isSystemPastBreak: true,
+    };
+  }
+
+  const nodeIds = findPastBreakNodeIds(input);
+  const rateNodeIds = findRateNodeIds(input);
+  const edgeIds = new Set(
+    designEdges
+      .filter(
+        (edge) =>
+          nodeIds.has(edge.to.nodeId) || (edges[edge.id]?.errorRate ?? 0) >= FAILING_ERROR_SHARE,
+      )
+      .map((edge) => edge.id),
+  );
+  const rateEdgeIds = new Set(
+    designEdges
+      .filter(
+        (edge) =>
+          (edges[edge.id]?.amplification ?? 1) >= RETRIED_AMPLIFICATION ||
+          rateNodeIds.has(edge.from.nodeId) ||
+          isRefusing(nodes[edge.from.nodeId]),
+      )
+      .map((edge) => edge.id),
+  );
+  return {
+    nodeIds,
+    rateNodeIds,
+    edgeIds,
+    rateEdgeIds,
+    isSystemPastBreak: entryNodeIds.some((nodeId) => nodeIds.has(nodeId)),
+  };
+};
+
+/** Drops the noise that a subtraction from 1 leaves in a decimal figure. */
+const toCleanDecimal = (value: number): number => Number(value.toPrecision(12));
+
+/** `toPrecision` rounds the same way in every engine, which `Math.log10` and `**` do not. */
+const toSignificantDigits = (value: number, digitCount: number): number =>
+  Number(value.toPrecision(digitCount));
+
+/** One significant digit, or two where the first digit is 1: one digit at 1 is a step of 100%. */
+const toBreakDigits = (value: number): number =>
+  toSignificantDigits(value, value.toExponential().startsWith("1") ? 2 : 1);
+
+/** A latency or a rate past the break, as `toBreakDigits` gives it: 792 is 800, 1,400 stays. */
+export const toPastBreakFigure = (value: number): number =>
+  value > 0 && Number.isFinite(value) ? toBreakDigits(value) : value;
+
+/**
+ * An error share past the break. The smaller side, failed or answered, is rounded, so 0.95 stays 0.95
+ * and neither side rounds to nothing while some requests are on it.
+ */
+export const toPastBreakShare = (share: number): number => {
+  if (!(share > 0) || share >= 1) return share;
+
+  return share <= 0.5 ? toBreakDigits(share) : toCleanDecimal(1 - toBreakDigits(1 - share));
+};
