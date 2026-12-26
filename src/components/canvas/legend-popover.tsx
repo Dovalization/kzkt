@@ -149,16 +149,6 @@ export function LegendPopover() {
                   meaning={STATUS_MEANING[status]}
                 />
               ))}
-              <ExplainedRow
-                markerColumn={NODE_COLUMN}
-                marker={
-                  <MarkDisc tone={STATUS_COLOUR.failing}>
-                    <X className={GLYPH_CLASS} strokeWidth={3} />
-                  </MarkDisc>
-                }
-                label={STATUS_LABEL.failing}
-                meaning={STATUS_MEANING.failing}
-              />
             </LegendSection>
 
             <LegendSection title="Edges">
@@ -275,6 +265,8 @@ const STATUS_KEY: NodeStatus[] = [
   "saturated",
   "down",
   "idle",
+  "failing",
+  "unconverged",
 ];
 
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
@@ -315,6 +307,14 @@ function StatusMark({ status }: { status: NodeStatus }) {
         status={status}
         className="size-4.5 shrink-0 p-px text-muted-foreground"
       />
+    );
+  }
+
+  if (status === "failing" || status === "unconverged") {
+    return (
+      <MarkDisc tone={STATUS_COLOUR[status]}>
+        <X className={GLYPH_CLASS} strokeWidth={3} />
+      </MarkDisc>
     );
   }
 

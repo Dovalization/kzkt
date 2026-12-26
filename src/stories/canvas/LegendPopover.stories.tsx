@@ -73,8 +73,10 @@ export const SpeaksTheAppsVocabulary: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Help" }));
 
+    // "Failing" names a node row and an edge row.
     for (const label of Object.values(STATUS_LABEL)) {
-      await expect(await screen.findByRole("button", { name: label })).toBeVisible();
+      const [row] = await screen.findAllByRole("button", { name: label });
+      await expect(row).toBeVisible();
     }
   },
 };
