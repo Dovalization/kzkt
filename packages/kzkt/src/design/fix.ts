@@ -1,5 +1,5 @@
 import { findParamKeyFor } from "kzkt/registry/component";
-import { buildColdCacheDesign, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
+import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
 import { solve } from "kzkt/simulation/solver";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
@@ -293,7 +293,7 @@ interface CapacitySearch {
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
   isCleared: (trial: Pick<Trial, "reading" | "hasRoom">, rule: Rule) => boolean;
-  /** Each candidate is solved with each cache empty. */
+  /** Each candidate is solved once for each cache, with that cache empty. */
   isWithoutCaches?: boolean;
 }
 
@@ -392,10 +392,17 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       commands.push({ op: "setParam", nodeId: node.id, key: shardParamKey, value: atShards });
     }
     const { design: candidate } = applyCommands(design, commands);
-    const solved = search.isWithoutCaches
-      ? (buildColdCacheDesign(candidate, components) ?? candidate)
-      : candidate;
-    const solution = solve({ ...input, design: solved }, { components });
+    const solveOf = (each: Design): SolveResult =>
+      solve({ ...input, design: each }, { components });
+    const isRefusing = (solved: SolveResult): boolean => {
+      const state = solved.nodes[node.id];
+      return state !== undefined && REFUSING_STATUSES.has(state.status);
+    };
+    // With one cache empty at a time, the solve that decides is one where the node still refuses.
+    const cold = search.isWithoutCaches
+      ? buildColdCacheDesigns(candidate, components).map(solveOf)
+      : [];
+    const solution = cold.find(isRefusing) ?? cold[0] ?? solveOf(candidate);
     const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
     const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.loadStatus);

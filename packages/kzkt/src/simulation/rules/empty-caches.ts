@@ -13,37 +13,37 @@ export const REFUSING_STATUSES: ReadonlySet<LoadStatus> = new Set([
 ]);
 
 /**
- * The design with each cache empty, as after a restart or a flush: a cache answers nothing, so what
- * is behind it gets each read. Absent where the design has no cache.
+ * For each cache that calls something, the design with that cache empty, as after a restart or a
+ * flush: it answers nothing, so what is behind it gets each read. One cache at a time, because a
+ * CDN and the cache of an application do not restart together.
  */
-export const buildColdCacheDesign = (
+export const buildColdCacheDesigns = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
-): Design | undefined => {
-  const isCache = (componentId: string): boolean =>
-    components.get(componentId)?.archetype === "cache";
-  if (!design.nodes.some((node) => isCache(node.componentId))) return undefined;
+): readonly Design[] => {
+  const callers = new Set(design.edges.map((edge) => edge.from.nodeId));
 
-  return {
-    ...design,
-    nodes: design.nodes.map((node) =>
-      isCache(node.componentId) ? { ...node, params: { ...node.params, hitRate: 0 } } : node,
-    ),
-  };
+  return design.nodes
+    .filter(
+      (node) => callers.has(node.id) && components.get(node.componentId)?.archetype === "cache",
+    )
+    .map((cache) => ({
+      ...design,
+      nodes: design.nodes.map((node) =>
+        node.id === cache.id ? { ...node, params: { ...node.params, hitRate: 0 } } : node,
+      ),
+    }));
 };
 
-/** The nodes that refuse requests with each cache empty. It costs one more solve. */
+/** The nodes that refuse requests with one cache empty. It costs one more solve for each cache. */
 export const findRefusingWithoutCaches = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): ReadonlySet<string> => {
-  const design = buildColdCacheDesign(input.design, components);
-  if (!design) return new Set();
-
-  const { nodes } = solve({ ...input, design }, { components });
-  return new Set(
-    Object.entries(nodes)
-      .filter(([, state]) => REFUSING_STATUSES.has(state.loadStatus))
-      .map(([nodeId]) => nodeId),
+): ReadonlySet<string> =>
+  new Set(
+    buildColdCacheDesigns(input.design, components).flatMap((design) =>
+      Object.entries(solve({ ...input, design }, { components }).nodes)
+        .filter(([, state]) => REFUSING_STATUSES.has(state.loadStatus))
+        .map(([nodeId]) => nodeId),
+    ),
   );
-};

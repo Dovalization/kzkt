@@ -14,7 +14,7 @@ rule fires on says so here, because a build can go red with no change to the des
   takes its writes: each replica takes each write, and the component has no shards to add. It takes
   the place of the full-node error on that store.
 - **A new rule, `datastore.too-small-without-its-cache`**, warns on a store that would be full with
-  each cache empty, and does not block in this version. It replaces "Most reads rest on one cache"
+  one of its caches empty, and does not block in this version. It replaces "Most reads rest on one cache"
   (`cache.single-instance`), which an `ignore` list may still name.
 - **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
   fails for it.

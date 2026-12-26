@@ -1057,6 +1057,22 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(smallStore, 30)).not.toContain("datastore.too-small-without-its-cache");
   });
 
+  it("too small without its cache: nothing where only two empty caches would fill it", () => {
+    // The one in front takes 60% of the reads and the one behind it 60% of the rest. With either
+    // empty the store gets 40% of the reads, and with both empty it would get each one.
+    const half = { hitRate: 0.6 };
+    const twoCaches = design(
+      [CLIENT, { ...cache(3, half), id: "edge-cache" }, cache(3, half), store(3)],
+      [
+        edge("client-edge", "client", "edge-cache"),
+        edge("edge-app", "edge-cache", "cache"),
+        edge("cache-db", "cache", "db"),
+      ],
+    );
+
+    expect(firedOn(twoCaches, 30)).not.toContain("datastore.too-small-without-its-cache");
+  });
+
   it("writes fill every replica: nothing where reads fill the store", () => {
     // Each replica more serves more reads, so the answer is more replicas.
     const readsOnly = design([CLIENT, store(1)], [edge("client-db", "client", "db")]);

@@ -73,8 +73,8 @@ export const NodePredicate = z.object({
     sizeCanTakeWrites: z.boolean().optional(),
 
     /**
-     * Whether the node refuses nothing now and would refuse with each cache empty. It costs one
-     * more solve of the design.
+     * Whether the node refuses nothing now and would refuse with one of the caches empty. It costs
+     * one more solve of the design for each cache.
      */
     refusesWithoutCaches: z.boolean().optional(),
 
@@ -320,7 +320,7 @@ export const ChangeFix = z.object({
        * states is gone. None has an authored number. They differ in what they read: a node's own
        * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
        * of an edge still refuses requests, for its rate or for its threads. One reads the design with
-       * each cache empty.
+       * one cache empty at a time.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
