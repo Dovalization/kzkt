@@ -282,6 +282,25 @@ const toFormat = (flags: Args["flags"]): ReportFormat => {
 
 class UsageError extends Error {}
 
+const NO_END_VALUE = "the figures have no end value";
+
+/** Why each issue that cannot be switched off stays on. */
+const REASONS_TO_STAY_ON: Readonly<Record<string, string>> = {
+  "solve.did-not-converge": NO_END_VALUE,
+  "solve.oscillates": NO_END_VALUE,
+  "solve.sync-cycle-latency-unbounded": NO_END_VALUE,
+  "solve.request-class-source-missing": "the figures leave its traffic out",
+  "kzkt.unreadable": "the file has no other result",
+};
+
+const refuseToSwitchOff = (ids: readonly string[]): void => {
+  const id = ids.find((each) => Object.hasOwn(REASONS_TO_STAY_ON, each));
+  if (id === undefined) return;
+  throw new UsageError(
+    `${CONFIG_FILE}: "${id}" cannot be switched off: ${REASONS_TO_STAY_ON[id] ?? ""}.`,
+  );
+};
+
 /** The ids that the `ignore` list of the config file can name. */
 const listSwitchableIds = (): ReadonlySet<string> =>
   new Set([
@@ -324,6 +343,7 @@ const runCheck = (
     RENAMED_RULE_IDS,
     RETIRED_RULE_IDS,
   );
+  refuseToSwitchOff(unknownIds);
   if (unknownIds.length > 0) {
     throw new UsageError(
       `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,

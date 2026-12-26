@@ -615,7 +615,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
   {
     ruleId: "solve.request-class-source-missing",
-    isSwitchable: true,
+    isSwitchable: false,
     severity: "error",
     title: "Traffic that enters nowhere",
     message: ({ unreachedRequestClassIds }) =>

@@ -1,4 +1,7 @@
+import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
+import { RULES } from "kzkt/registry/loader";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -270,6 +273,39 @@ describe("kzkt check, configured", () => {
 
     expect(run(["check", "--fail-on=warn"], write, { writeError })).toBe(OK);
     expect(writtenErrors()).toBe("");
+  });
+
+  it("can switch off each id that a report prints, or says why it cannot", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    const printedIds = [
+      ...RULES.map((rule) => rule.id),
+      ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
+    ];
+    const staysOn = printedIds.filter((id) => {
+      errorOutput.length = 0;
+      configure(`ignore:\n  - ${id}\n`);
+      if (run(["check"], write, { writeError }) === OK) return false;
+      expect(writtenErrors()).toContain(`"${id}" cannot be switched off: `);
+      return true;
+    });
+
+    expect(staysOn.sort()).toEqual([
+      "kzkt.unreadable",
+      "solve.did-not-converge",
+      "solve.oscillates",
+      "solve.request-class-source-missing",
+      "solve.sync-cycle-latency-unbounded",
+    ]);
+  });
+
+  it("says why an issue cannot be switched off", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    configure("ignore:\n  - solve.oscillates\n");
+
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toBe(
+      'kzkt: kzkt.config.yaml: "solve.oscillates" cannot be switched off: the figures have no end value.\n',
+    );
   });
 
   describe("an ignored id that a rule used to have", () => {
