@@ -38,6 +38,7 @@ match:
 
 # The first two say what the full fleet does to the requests that a queue or a sender gives it.
 supersededBy:
+  - datastore.writes-fill-every-replica
   - queue.consumer-cannot-keep-up
   - async.silent-loss
   - solve.did-not-converge

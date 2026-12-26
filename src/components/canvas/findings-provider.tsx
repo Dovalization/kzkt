@@ -9,6 +9,7 @@ import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { useAttempts } from "./attempt-provider";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
+import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
 import type { Finding } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
@@ -51,7 +52,8 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   // the same request classes solve() actually ran, not whatever the store's own
   // workload happens to hold underneath it. The solution already moves when
   // the resolved workload does, so this adds no recompute the memo did not do.
-  const { workload } = useSolveInput();
+  const input = useSolveInput();
+  const { workload } = input;
 
   /**
    * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
@@ -64,12 +66,25 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
 
   const isWithheld = shouldWithholdFindings(design, isRevealed);
 
+  // Asked for the solved input, so the figures are on screen before this second question goes out.
+  const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
+
   const findings = useMemo(
     () =>
       isWithheld
         ? []
-        : collectFindings(rules, buildRuleContext(design, solution, components, workload)),
-    [design, solution, workload, isWithheld],
+        : collectFindings(
+            rules,
+            buildRuleContext(
+              design,
+              solution,
+              components,
+              workload,
+              input.trafficFactor,
+              refusingWithoutCaches,
+            ),
+          ),
+    [design, solution, workload, input.trafficFactor, refusingWithoutCaches, isWithheld],
   );
 
   return (
