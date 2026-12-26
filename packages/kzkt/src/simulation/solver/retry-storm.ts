@@ -12,7 +12,8 @@ const TIPPING_SHARE_OF_TRIES = 1e-4;
 const MOST_TIMEOUT_SHARE = 0.99;
 const BISECTION_STEPS = 50;
 
-export type RetryStormState = "calm" | "fails-in-a-burst" | "retry-storm";
+/** `calm-or-burst` is the answer of a solve that does not check for a burst: the figures are calm either way. */
+export type RetryStormState = "calm" | "fails-in-a-burst" | "retry-storm" | "calm-or-burst";
 
 export interface RetryStorm {
   state: RetryStormState;
@@ -20,6 +21,11 @@ export interface RetryStorm {
   edgeId?: string;
   /** The state that the figures do not show. Absent when the design has one state. */
   otherState?: { errorRate: number };
+}
+
+export interface RetryStormOptions extends SolveOptions {
+  /** False for a caller that needs only the figures and whether they are a storm. */
+  shouldCheckBurst?: boolean;
 }
 
 export interface ShownSolveResult extends SolveResult {
@@ -255,19 +261,28 @@ const findLikeliestOnset = (
  * A design with a retried call can have two states: a calm one, and a storm that its own retries hold.
  * Where ordinary variation is enough to leave the calm state, the result is the storm. Where it takes
  * a burst, the result is the calm state and `retryStorm.state` says that it fails in a burst.
+ *
+ * The solve from a storm can cost many times the calm one, so it runs only where its answer can
+ * change the result: always where the call can tip, and where it cannot, only to check for a burst.
  */
-export function solveWithRetryStorm(input: SolveInput, options: SolveOptions): ShownSolveResult {
+export function solveWithRetryStorm(
+  input: SolveInput,
+  { shouldCheckBurst = true, ...options }: RetryStormOptions,
+): ShownSolveResult {
   const calm = solve(input, { ...options, from: "calm" });
   const hasRetriedCall = input.design.edges.some((edge) => getMostAttempts(edge) >= 2);
   if (!hasRetriedCall) return { ...calm, retryStorm: { state: "calm" } };
+
+  const onset = findLikeliestOnset(input.design, options.components, calm);
+  const canTip = onset !== undefined && onset.shareOfTries >= TIPPING_SHARE_OF_TRIES;
+  if (!canTip && !shouldCheckBurst) return { ...calm, retryStorm: { state: "calm-or-burst" } };
 
   const storm = solve(input, { ...options, from: "storm" });
   if (storm.system.errorRate - calm.system.errorRate < TWO_STATES_ERROR_RATE_GAP)
     return { ...calm, retryStorm: { state: "calm" } };
 
-  const onset = findLikeliestOnset(input.design, options.components, calm);
   const edgeId = onset === undefined ? {} : { edgeId: onset.edgeId };
-  return onset !== undefined && onset.shareOfTries >= TIPPING_SHARE_OF_TRIES
+  return canTip
     ? {
         ...storm,
         retryStorm: {

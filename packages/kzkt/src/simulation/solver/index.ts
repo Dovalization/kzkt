@@ -22,6 +22,7 @@ export {
 } from "./node";
 export {
   type RetryStorm,
+  type RetryStormOptions,
   type RetryStormState,
   type ShownSolveResult,
   solveWithRetryStorm,

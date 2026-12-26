@@ -93,6 +93,22 @@ describe("a solve with what the retries can do", () => {
     });
   });
 
+  it("skips the burst check where it is not asked for, with the same figures", () => {
+    const input = toInput(2000, { timeoutMs: 40, attempts: 3 });
+
+    const shown = solveWithRetryStorm(input, { ...components, shouldCheckBurst: false });
+
+    expect(shown).toEqual({ ...solve(input, components), retryStorm: { state: "calm-or-burst" } });
+  });
+
+  it("still shows the storm where it is not asked for a burst", () => {
+    const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
+
+    expect(solveWithRetryStorm(input, { ...components, shouldCheckBurst: false })).toEqual(
+      solveWithRetryStorm(input, components),
+    );
+  });
+
   it("gives the same result for the same input", () => {
     const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
 
